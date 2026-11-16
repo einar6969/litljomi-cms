@@ -96,7 +96,12 @@ Completed, 2026-11-16:
 
 Owed by Einar (manual, hosted): paste the six email templates and their four changed subjects into the Supabase dashboard, and change the SMTP sender's display name. Until then, mails still say „Litljómi vefumsjón".
 
-Pending, not decided:
+Decided 2026-11-16, being built (workflow `internal-links`):
+- **Internal links, Einar:** „I approve your proposed approach of supporting safe, root-relative URLs, including the additional DLD rewrite hardening. The two proposed Icelandic editor-facing strings are also approved. Proceed through the usual implementation, security review, CI and deployment workflow." The strings: the error „Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á / (t.d. /verk/…). Ekki vistað." and the help line „Tengill á síðu á vefnum ykkar: byrjaðu á / , t.d. /verk/ingolfstorg."
+- **Email templates and sender name, Einar:** the coordinator does them in the Supabase dashboard through the built-in browser, with his approval to save on production; results recorded below when done.
+- **E7:** „Keep E7 on hold until these items are completed and verified."
+
+Background to the link decision:
 - **Internal links.** Einar wants relative internal addresses such as `/verk/…` to work on both `dld.litljomi.is` and `dld.is`: „Before implementing anything, investigate how the editor currently validates, stores, and renders links. Assess whether relative internal URLs can be supported safely and generically across tenants, without breaking existing imported content or external links. Recommend the cleanest solution." Investigated; recommendation with Einar: accept a strict path that starts with one `/` in the one shared link rule (stored in canonical form, rendered as is), for text links and link fields alike; two editor strings to approve. Nothing is built until he rules.
 - **The handbook** is not approved; it is updated for the decided points and waits on the link ruling.
 - **E7:** „Do not proceed to E7 yet."
