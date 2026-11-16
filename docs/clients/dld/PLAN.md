@@ -49,9 +49,9 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 | ◐ | **WP7** Copy and handbook | Copy done; the handbook's approval is on hold | none | **E6** approves |
 | ☐ | **WP8** Editors | On hold at Einar's word | none | **E7**: email, invitations, walkthrough |
 | ☐ | **WP9** Leave-behind | Waits for Einar's word („dont start WP9 yet", 2026-11-16) | none | none |
-| ◐ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 but for the remote branches | none | runs the branch deletion |
+| ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
-**Running now:** nothing. WP1 to WP6 are done; WP7's last step, WP8 and WP9 wait for Einar's word; the clean-up is done but for the remote branches (2026-11-16).
+**Running now:** nothing. WP1 to WP6 and the clean-up are done; WP7's last step, WP8 and WP9 wait for Einar's word (2026-11-16).
 
 ## 4. Einar's steps, in order
 
