@@ -6,6 +6,8 @@ import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
 import { entryHref } from '@/editor/entry-url';
 import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
+import { entryPill, formatOverviewTime } from '@/editor/overview';
+import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
 import { structureLabel } from '@/editor/structure';
@@ -13,7 +15,7 @@ import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilte
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
+import { StatusBadge } from '@/ui/StatusBadge';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -37,12 +39,9 @@ type Row = {
 
 const MAX_ROWS = 200;
 
-// Green is what is live; amber is a live entry whose draft has moved on; the rest are neutral.
-const STATUS_TONE: Partial<Record<Row['status'], BadgeTone>> = { published: 'ok', changed: 'warning', archived: 'hollow', draft: 'neutral' };
 
 const FILTER_LABELS: Record<StatusFilter, string> = { ...t.entries.statuses, unpublished: t.entries.filter.unpublished };
 
-const formatTime = (iso: string) => new Date(iso).toLocaleString('is-IS', { timeZone: 'Atlantic/Reykjavik' });
 
 /** The type's name in the editor: its label in the module's navigation, else the type's own. */
 const typeHeading = (tenantSlug: string, typeName: string): string | null => {
@@ -84,7 +83,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       </>
     );
   }
-  const query = (await createEditorClient())
+  const client = await createEditorClient();
+  const query = client
     .from('entry_list')
     .select('id, slug, first_published_at, archived_at, title, status, updated_at')
     .eq('tenant_id', tenant.id)
@@ -94,9 +94,12 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const manual = isManuallyOrdered(type);
   const narrowed = applyEntryListFilter(query, filter);
   const ordered = manual ? narrowed.order('order_position', { ascending: true }).order('id', { ascending: true }) : narrowed.order('updated_at', { ascending: false });
-  const { data, error } = await ordered.limit(MAX_ROWS);
+  // The status column says what the start page says (editor/overview.ts entryPill): an entry the
+  // site has not confirmed is never shown as plainly live.
+  const [{ data, error }, proof] = await Promise.all([ordered.limit(MAX_ROWS), loadPublishProof(client, tenant.id)]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const rows = (data ?? []) as Row[];
+  const now = new Date();
   const base = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   const filtered = isFiltered(filter);
   // Archived entries have no place on the site, and api.move_entry refuses them: listed, not moved.
@@ -105,10 +108,10 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     id: row.id,
     href: entryHref(tenant.slug, type.name, row),
     title: row.title,
-    statusLabel: t.entries.statuses[row.status] ?? row.status,
-    tone: STATUS_TONE[row.status] ?? 'neutral',
+    statusLabel: entryPill(row, proof).label,
+    tone: entryPill(row, proof).tone,
     updatedAt: row.updated_at,
-    updatedText: formatTime(row.updated_at),
+    updatedText: formatOverviewTime(row.updated_at, now),
   }));
   return (
     <>
@@ -184,11 +187,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                       </Link>
                     </td>
                     <td role="cell">
-                      <StatusBadge tone={STATUS_TONE[row.status] ?? 'neutral'}>{t.entries.statuses[row.status] ?? row.status}</StatusBadge>
+                      <StatusBadge tone={entryPill(row, proof).tone}>{entryPill(row, proof).label}</StatusBadge>
                     </td>
                     <td role="cell">
                       <time className="mono text-muted" dateTime={row.updated_at}>
-                        {formatTime(row.updated_at)}
+                        {formatOverviewTime(row.updated_at, now)}
                       </time>
                     </td>
                   </tr>

@@ -137,7 +137,7 @@ export const is = {
     statuses: {
       draft: 'Uppkast',
       published: 'Birt',
-      changed: 'Breytt eftir birtingu',
+      changed: 'Óbirtar breytingar',
       archived: 'Í skjalasafni',
     },
     // M2-10: the list's title search and status filter.
@@ -363,16 +363,21 @@ export const is = {
     heading: 'Birting',
     publish: 'Birta',
     unpublish: 'Taka af vef',
+    // Approved by Einar 2026-11-16: "Taka af vef" asks first, as archiving does.
+    unpublishConfirm: 'Viltu taka færsluna af vef? Hún hverfur af vefnum en er áfram hér og þú getur birt hana aftur.',
+    unpublishConfirmButton: 'Já, taka af vef',
+    cancel: 'Hætta við',
     none: 'Ekki birt',
     inProgress: 'Í birtingu…',
     revalidated: 'Bíður eftir vefnum',
-    live: 'Birt á vef ✓',
+    // The check mark is an icon beside the text (PublishPanel), so screen readers do not read it.
+    live: 'Birt á vef',
     removed: 'Tekið af vef',
     removedDetail: 'Færslan sést ekki lengur á þeim síðum vefsins sem voru athugaðar. Eldri afrit geta enn verið til um tíma í skyndiminni vafra, leitarvéla og annarra.',
     // A7 (draft): delivered, but no page of the site is checked for this kind of content, so it is never shown as confirmed.
     liveNothingChecked: 'Birt, ekki staðfest á vef',
     liveNothingCheckedDetail: 'Vefurinn tók við breytingunni, en engin síða vefsins er athuguð fyrir þessa tegund efnis. Því er ekki hægt að staðfesta að færslan sjáist þar.',
-    removedNothingChecked: 'Tekið úr birtingu, ekki staðfest á vef',
+    removedNothingChecked: 'Tekið af vef, ekki staðfest á vef',
     removedNothingCheckedDetail: 'Vefurinn tók við breytingunni, en engin síða vefsins er athuguð fyrir þessa tegund efnis. Því er ekki hægt að staðfesta að færslan sé horfin þaðan.',
     invalid: 'Ekki hægt að birta:',
     invalidGeneric: 'efnið stenst ekki kröfur efnisflokksins',

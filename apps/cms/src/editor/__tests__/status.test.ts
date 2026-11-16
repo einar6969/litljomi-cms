@@ -91,37 +91,37 @@ describe('displayState: requested, committed and delivered (§7.4)', () => {
 });
 
 describe('displayState: live (decision 35)', () => {
-  it('"Birt á vef ✓" when every active site\'s live_status is ok', () => {
+  it('"Birt á vef" when every active site\'s live_status is ok', () => {
     const state = displayState(row({}));
-    expect(state).toEqual({ label: 'Birt á vef ✓', tone: 'ok' });
+    expect(state).toEqual({ label: 'Birt á vef', tone: 'ok' });
     expect(isFinal(state)).toBe(true);
-    expect(displayState(row({ site_count: 1, sites_notified: 1, sites_live_ok: 1 })).label).toBe('Birt á vef ✓');
+    expect(displayState(row({ site_count: 1, sites_notified: 1, sites_live_ok: 1 })).label).toBe('Birt á vef');
   });
 
-  it('"Birt á vef ✓" appears for no other combination', () => {
+  it('"Birt á vef" appears for no other combination', () => {
     let live = 0;
     for (const r of deliveredCombinations()) {
       const state = displayState(r);
       const everySiteOk = r.sites_live_ok === r.site_count;
-      if (state.label === 'Birt á vef ✓') {
+      if (state.label === 'Birt á vef') {
         live++;
         expect(r).toMatchObject({ action: 'publish', status: 'committed', release_status: 'delivered', omitted: false, nothing_checked: false });
         expect(everySiteOk).toBe(true);
       }
-      if (r.action === 'publish' && !r.omitted && !r.nothing_checked && everySiteOk) expect(state.label).toBe('Birt á vef ✓');
+      if (r.action === 'publish' && !r.omitted && !r.nothing_checked && everySiteOk) expect(state.label).toBe('Birt á vef');
     }
     expect(live).toBeGreaterThan(0);
     for (const status of ['pending', 'validating', 'failed_validation', 'superseded', 'rejected', 'failed'] as const) {
-      expect(displayState(row({ status })).label).not.toBe('Birt á vef ✓');
+      expect(displayState(row({ status })).label).not.toBe('Birt á vef');
     }
     for (const release_status of [null, 'building', 'failed'] as const) {
-      expect(displayState(row({ release_status })).label).not.toBe('Birt á vef ✓');
+      expect(displayState(row({ release_status })).label).not.toBe('Birt á vef');
     }
   });
 
   // The exact state ("Enginn vefur tengdur", a warning) is pinned below.
-  it('never "Birt á vef ✓" for a tenant without an active site (no proof exists)', () => {
-    expect(displayState(row({ site_count: 0, sites_notified: 0, sites_live_ok: 0 })).label).not.toBe('Birt á vef ✓');
+  it('never "Birt á vef" for a tenant without an active site (no proof exists)', () => {
+    expect(displayState(row({ site_count: 0, sites_notified: 0, sites_live_ok: 0 })).label).not.toBe('Birt á vef');
   });
 
   it('every combination maps to one of the §7.4 labels', () => {
@@ -205,7 +205,7 @@ describe('displayState: failures', () => {
   });
 
   it('every active site live ok wins over a stale exhausted flag (success is proven)', () => {
-    expect(displayState(row({ retries_exhausted: true })).label).toBe('Birt á vef ✓');
+    expect(displayState(row({ retries_exhausted: true })).label).toBe('Birt á vef');
   });
 
   it('live not confirmed and retried (M3-03): "Ekki enn staðfest á vef, reynt aftur…", pending (it changes on its own)', () => {
@@ -478,11 +478,11 @@ describe('displayState: unpublish', () => {
     expect(state.detail).toMatch(/skyndiminni/);
   });
 
-  it('an unpublish is never "Birt á vef ✓", and is "Tekið af vef" only when every active site confirmed', () => {
+  it('an unpublish is never "Birt á vef", and is "Tekið af vef" only when every active site confirmed', () => {
     for (const r of deliveredCombinations()) {
       if (r.action !== 'unpublish') continue;
       const label = displayState(r).label;
-      expect(label).not.toBe('Birt á vef ✓');
+      expect(label).not.toBe('Birt á vef');
       if (label === 'Tekið af vef') expect(r.sites_live_ok).toBe(r.site_count);
     }
   });
@@ -493,7 +493,7 @@ describe('displayState: unpublish', () => {
 });
 
 describe('tones', () => {
-  it('only "Birt á vef ✓" is ok, only "Tekið af vef" is neutral, and only "Enginn vefur tengdur" and the nothing-checked states are warnings', () => {
+  it('only "Birt á vef" is ok, only "Tekið af vef" is neutral, and only "Enginn vefur tengdur" and the nothing-checked states are warnings', () => {
     const rows = [...deliveredCombinations()].flatMap((r) => [r, { ...r, site_count: 0, sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 0 }]);
     const warnings = new Set<string>([t.publish.noSite, t.publish.liveNothingChecked, t.publish.removedNothingChecked]);
     for (const r of rows) {

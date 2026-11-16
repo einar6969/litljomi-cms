@@ -9,7 +9,7 @@ import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { tenantMetadata } from '@/editor/page-title';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
-import { readEntryDetail } from '@/editor/server/entry-detail';
+import { readEntryDetail, readPublicationStatus } from '@/editor/server/entry-detail';
 import { resolveEntryKey } from '@/editor/server/entry-ref';
 import { loadRevisionHistory } from '@/editor/server/restore-revision';
 import { t } from '@/i18n/is';
@@ -82,7 +82,9 @@ export default async function EntryPage({ params, searchParams }: Props) {
   // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
   // which shows no form until it is updated.
   const outdated = entry.schema_version < type.version;
-  const revisions = outdated ? [] : await loadRevisionHistory(client, tenant.id, entryId);
+  const [revisions, initialStatus] = outdated
+    ? [[], undefined]
+    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId), readPublicationStatus(client, entryId)]);
   const restored = (await searchParams)?.[RESTORED_PARAM] === '1';
   const published = entry.status === 'published' || entry.status === 'changed';
   const fields = describeFields(type);
@@ -127,6 +129,7 @@ export default async function EntryPage({ params, searchParams }: Props) {
             archivable={!singleton}
             revisions={revisions}
             restored={restored}
+            initialStatus={initialStatus}
           />
         )}
       </main>

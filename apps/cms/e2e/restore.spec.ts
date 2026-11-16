@@ -79,5 +79,6 @@ test('publish twice, restore the first publication, publish: the site gets the f
 
   // Taken down again, so later specs do not see it.
   await page.getByRole('button', { name: t.publish.unpublish }).click();
+  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
 });

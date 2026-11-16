@@ -79,6 +79,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
 
   // Unpublish: "Tekið af vef", and its detail promises nothing about caches.
   await page.getByRole('button', { name: t.publish.unpublish }).click();
+  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   await expect(page.getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
   expect(await currentHash(entryId)).toBeNull();
@@ -89,6 +90,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
 
   // The stale panel's unpublish is a plain refusal; the entry's status does not change.
   await stale.getByRole('button', { name: t.publish.unpublish }).click();
+  await stale.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   // (Next.js's own route announcer is also an alert, so the notice is picked by its text.)
   await expect(stale.getByRole('alert').filter({ hasText: t.publish.notPublished })).toBeVisible();
   await page.reload();

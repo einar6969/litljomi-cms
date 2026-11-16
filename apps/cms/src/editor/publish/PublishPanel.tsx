@@ -1,16 +1,20 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { requestPublishAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow } from './status';
 
 /** The panel polls the entry's status this often while it is not final (plan Task 25). */
 export const POLL_MS = 2000;
+
+/** Where the form puts its save status below 1024 px, beside the publication state in the pinned bar. */
+export const PANEL_SAVE_SLOT_ID = 'pub-save-slot';
 
 type Props = {
   entryId: string;
@@ -27,6 +31,12 @@ type Props = {
   publishedVersion?: number | null;
   /** The type's field labels by key, to name the fields a validation failure is about. */
   fieldLabels: Readonly<Record<string, string>>;
+  /**
+   * The entry's `api.publication_status` row as the page read it on the server (null: none), so the
+   * panel opens with its state instead of "Sæki stöðu…". Undefined when it was not read: the panel
+   * reads it first, as before. Either way the panel then reads it itself until the state is final.
+   */
+  initialStatus?: PublicationStatusRow | null;
   publish?: typeof requestPublishAction;
   unpublish?: typeof requestUnpublishAction;
   loadStatus?: (entryId: string) => Promise<PublicationStatusRow | null>;
@@ -109,11 +119,15 @@ export function PublishPanel({
   loadTitles = loadEntryTitles,
   loadPublishedVersion = loadEntryPublishedVersion,
   onArchivableChange,
+  initialStatus,
   children,
 }: Props) {
-  const [row, setRow] = useState<PublicationStatusRow | null>(null);
-  // False until the first status read answers: until then nothing is claimed (probe §14, 10).
-  const [loaded, setLoaded] = useState(false);
+  const [row, setRow] = useState<PublicationStatusRow | null>(initialStatus ?? null);
+  // False until a status read has answered, the page's or the panel's own: until then nothing is
+  // claimed (probe §14, 10).
+  const [loaded, setLoaded] = useState(initialStatus !== undefined);
+  // "Taka af vef" asks first (Einar, 2026-11-16), as archiving does.
+  const [asking, setAsking] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [published, setPublished] = useState(initiallyPublished);
   const [publishedVersion, setPublishedVersion] = useState<number | null>(initialPublishedVersion);
@@ -244,50 +258,113 @@ export function PublishPanel({
 
   const track = state ? TRACKS[state.label] : undefined;
   const label = state?.label ?? (loaded ? t.publish.none : t.publish.loading);
+  // A question left open closes when a request starts or the entry is no longer published.
+  useEffect(() => {
+    if (inFlight || !published) setAsking(false);
+  }, [inFlight, published]);
+  const unpublishControl = (placement: string) =>
+    published ? (
+      <Unpublish
+        className={placement}
+        asking={asking}
+        disabled={inFlight}
+        ask={() => setAsking(true)}
+        cancel={() => setAsking(false)}
+        confirm={() => void send(() => unpublish(entryId), null)}
+      />
+    ) : null;
 
   return (
-    <section aria-labelledby="publish-heading" className="card pub">
-      <h2 id="publish-heading">{t.publish.heading}</h2>
-      {/* Not role="status": the form's save status is the page's one status region. */}
-      <StatusBadge as="p" look="state" tone={state?.tone ?? 'neutral'} data-testid="publish-state" data-tone={state?.tone ?? 'none'} aria-live="polite">
-        {label}
-      </StatusBadge>
-      {track ? (
-        <div className="track" aria-hidden="true">
-          {track.map((step, index) => (
-            <i key={index} className={step} />
-          ))}
+    <>
+      <section aria-labelledby="publish-heading" className="card pub" data-tone={state?.tone ?? 'none'}>
+        <h2 id="publish-heading">{t.publish.heading}</h2>
+        <div className="pub-head">
+          {/* Not role="status": the form's save status is the page's one status region. */}
+          <StatusBadge as="p" look="state" tone={state?.tone ?? 'neutral'} data-testid="publish-state" data-tone={state?.tone ?? 'none'} aria-live="polite">
+            {label}
+            {state?.label === t.publish.live ? <Icon name="check" /> : null}
+          </StatusBadge>
+          {/* Below 1024 px the form's save status is shown here, in the pinned bar (EntryForm). */}
+          <div id={PANEL_SAVE_SLOT_ID} className="pub-save" />
         </div>
-      ) : null}
-      {state?.lines ? (
-        <ul data-testid="publish-lines" className="text-sm">
-          {state.lines.map((line, index) => (
-            <li key={index}>{line}</li>
-          ))}
-        </ul>
-      ) : null}
-      {state?.detail ? (
-        <p data-testid="publish-detail" className="text-sm text-muted">
-          {state.detail}
-        </p>
-      ) : null}
-      {loadFailed ? <Notice role="note">{t.publish.statusUnavailable}</Notice> : null}
-      {notice ? (
-        <Notice tone="error" role="alert">
-          {notice}
-        </Notice>
-      ) : null}
-      <div className={published ? 'btns' : 'btns one'}>
-        <Button variant="primary" disabled={disabled || inFlight} onClick={() => void send(() => publish(entryId, version), version)}>
-          {t.publish.publish}
-        </Button>
-        {published ? (
-          <Button variant="danger" disabled={inFlight} onClick={() => void send(() => unpublish(entryId), null)}>
-            {t.publish.unpublish}
-          </Button>
+        {track ? (
+          <div className="track" aria-hidden="true">
+            {track.map((step, index) => (
+              <i key={index} className={step} />
+            ))}
+          </div>
         ) : null}
+        {state?.lines ? (
+          <ul data-testid="publish-lines" className="text-sm">
+            {state.lines.map((line, index) => (
+              <li key={index}>{line}</li>
+            ))}
+          </ul>
+        ) : null}
+        {state?.detail ? (
+          <p data-testid="publish-detail" className="pub-detail text-sm text-muted">
+            {state.detail}
+          </p>
+        ) : null}
+        {loadFailed ? <Notice role="note">{t.publish.statusUnavailable}</Notice> : null}
+        {notice ? (
+          <Notice tone="error" role="alert">
+            {notice}
+          </Notice>
+        ) : null}
+        <div className="pub-acts">
+          <div className={published ? 'btns' : 'btns one'}>
+            <Button variant="primary" disabled={disabled || inFlight} onClick={() => void send(() => publish(entryId, version), version)}>
+              {t.publish.publish}
+            </Button>
+            {unpublishControl('unpub-in')}
+          </div>
+          {children}
+        </div>
+      </section>
+      {/* Below 1024 px "Taka af vef" is not in the pinned bar but after the form (Einar, 2026-11-16). */}
+      {published ? <div className="card unpub-out">{unpublishControl('')}</div> : null}
+    </>
+  );
+}
+
+type UnpublishProps = { className: string; asking: boolean; disabled: boolean; ask: () => void; cancel: () => void; confirm: () => void };
+
+/**
+ * "Taka af vef", and the question it asks first. The panel renders it twice, in the card and after
+ * the form, and CSS shows one per width; both read the panel's one `asking`. The question takes the
+ * focus on "Hætta við"; cancelling gives it back to "Taka af vef". A hidden copy cannot take focus.
+ */
+function Unpublish({ className, asking, disabled, ask, cancel, confirm }: UnpublishProps) {
+  const box = useRef<HTMLDivElement>(null);
+  const questionId = useId();
+  const was = useRef(asking);
+  useEffect(() => {
+    const buttons = box.current?.querySelectorAll('button');
+    if (asking && !was.current) buttons?.[1]?.focus();
+    if (!asking && was.current && (document.activeElement === null || document.activeElement === document.body)) buttons?.[0]?.focus();
+    was.current = asking;
+  }, [asking]);
+  if (!asking) {
+    return (
+      <div ref={box} className={`unpub ${className}`.trim()}>
+        <Button variant="danger" disabled={disabled} onClick={ask}>
+          {t.publish.unpublish}
+        </Button>
       </div>
-      {children}
-    </section>
+    );
+  }
+  return (
+    <div ref={box} className={`unpub unpub-ask ${className}`.trim()} role="group" aria-labelledby={questionId}>
+      <p id={questionId} className="text-sm">
+        {t.publish.unpublishConfirm}
+      </p>
+      <div className="btns">
+        <Button variant="danger" disabled={disabled} onClick={confirm}>
+          {t.publish.unpublishConfirmButton}
+        </Button>
+        <Button onClick={cancel}>{t.publish.cancel}</Button>
+      </div>
+    </div>
   );
 }

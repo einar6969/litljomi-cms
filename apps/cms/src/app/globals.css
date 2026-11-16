@@ -1483,6 +1483,38 @@
     padding: 16px;
   }
 
+  /* "Birt á vef": the check is an icon after the text, not a character screen readers read. */
+  .state > span .ic {
+    margin-left: 6px;
+    vertical-align: -3px;
+  }
+
+  .pub-save,
+  .unpub-out {
+    display: none;
+  }
+
+  .pub-acts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* "Taka af vef" is the second cell of the panel's buttons; its question takes the whole row. */
+  .unpub-in {
+    display: contents;
+  }
+
+  .unpub-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .unpub-in.unpub-ask {
+    grid-column: 1 / -1;
+  }
+
   .slot-hist {
     display: flex;
     flex-direction: column;
@@ -2520,6 +2552,63 @@
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: 0 -10px 24px -18px rgba(64, 54, 30, 0.3);
+    }
+
+    /* The pinned bar (Einar, 2026-11-16): one row with the publication state and the save status,
+       one with Birta and Forskoða. The steps and the explanation stay off it unless something went
+       wrong; "Taka af vef" and its question sit after the form instead (.unpub-out). */
+    .pub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pub-head .state {
+      min-width: 0;
+    }
+
+    .pub-save {
+      display: block;
+      flex: none;
+    }
+
+    .top-save {
+      display: none;
+    }
+
+    .pub .track,
+    .pub .pub-detail {
+      display: none;
+    }
+
+    .pub[data-tone='error'] .pub-detail {
+      display: block;
+    }
+
+    .pub-acts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .pub-acts > .btns {
+      display: contents;
+    }
+
+    .unpub-in,
+    .unpub-in.unpub-ask {
+      display: none;
+    }
+
+    .unpub-out {
+      display: block;
+      order: 1;
+      padding: 16px;
+    }
+
+    .unpub-out .unpub > .btn {
+      width: 100%;
     }
 
     /* The panel stays in view over the form, so it keeps to what it must show. */
