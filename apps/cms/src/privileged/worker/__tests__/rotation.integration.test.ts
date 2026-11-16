@@ -24,7 +24,7 @@ import { buildRelease } from '../build-release';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processPendingRequests } from '../process-request';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite, type Recorded } from './fake-site';
-import { prepareLabak } from './labak-setup';
+import { prepareLabak, settleEntryChecks } from './labak-setup';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
 
 /** The fake site's port: the stack slot's (3193 on slot 1), so the two slots can run at once. */
@@ -149,6 +149,8 @@ beforeAll(async () => {
   // What earlier files left unreleased goes out here, so each release links only this file's requests.
   await processPendingRequests(100);
   expect((await buildRelease(TENANT.labak)).status).toBe('delivered');
+  // Earlier files' labak entries never reached this site: not this file's to check.
+  await settleEntryChecks(TENANT.labak, siteId);
   rendered = await loadBundle();
 });
 afterAll(async () => {

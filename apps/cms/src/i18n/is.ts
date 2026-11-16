@@ -391,6 +391,12 @@ export const is = {
     // Approved by Einar 2026-11-04 (not a draft): the same, for an unpublish (the entry must leave the site).
     notConfirmedRetryingUnpublishDetail: 'Beiðnin var send á vefinn en færslan hefur ekki enn horfið þaðan. Kerfið reynir aftur sjálfkrafa.',
     noSite: 'Enginn vefur tengdur',
+    // Approved by Einar (not a draft): an entry published before its site was connected, checked there by the sweep.
+    checkPending: 'Bíður athugunar á vefnum',
+    checkPendingDetail: 'Færslan var birt áður en vefurinn var tengdur. Kerfið athugar hana þar sjálfkrafa.',
+    // Approved by Einar (not a draft): the same, once the checks ran out without confirming it.
+    checkFinal: 'Birt, ekki athugað á vef',
+    checkFinalDetail: 'Færslan var birt áður en vefurinn var tengdur og hefur ekki verið athuguð þar.',
     requestFailed: 'Ekki tókst að senda beiðnina. Reyndu aftur.',
     // M5-01 (draft): a second unpublish from a stale panel, in the action's response only. It says nothing about what the site shows.
     notPublished: 'Ekkert var gert því færslan er ekki birt.',

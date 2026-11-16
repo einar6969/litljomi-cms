@@ -29,6 +29,10 @@
 //      request is still that unpublish: when their next attempt is due, or once the hour after the
 //      release ended unalerted (the alert, once, if they still miss). These run at once, also while
 //      the tenant builds: a new release never re-checks them.
+//   3b. Entries published before a site was connected, whose own release never reached that site,
+//      are live-checked there against the release the site serves, at most ENTRY_CHECKS_PER_SWEEP
+//      per sweep, on M3-02's schedule after a miss (entry-checks.ts; nothing is published again).
+//      After steps 2 and 3, so it reads the latest release they delivered.
 //   4. Originals in media-private with no assets row, older than a day, are removed
 //      (api.worker_private_orphans; M3-07).
 //   5. Releases older than the previous one, an hour after the newer delivery, are removed from
@@ -61,6 +65,8 @@ import {
   type DeliveryOptions,
   type WithdrawalState,
 } from './deliver';
+import { readBundle } from './bundles';
+import { checkEntriesBeforeSite } from './entry-checks';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { removeExpiredReleaseFiles } from './retention';
@@ -160,6 +166,7 @@ const STEP_LABELS = {
   deliveries_to_retry: 'listing deliveries to retry',
   release: 'a release',
   delivery_retry: 'a delivery retry',
+  entry_checks: 'checking entries published before a site was connected',
   private_orphans: 'removing orphaned originals',
   release_cleanup: 'removing expired release files',
 } as const;
@@ -226,6 +233,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
     ...[...retries].filter(([tenantId]) => !building.has(tenantId)).map(([, groups]) => retryReleases(db, groups, options, failed)),
   ]);
 
+  // 3b. Entries published before a site was connected.
+  await checkEntriesBeforeSite(db, options).catch(failed('entry_checks'));
+
   // 4. Orphaned private originals.
   await removePrivateOrphans(db).catch(failed('private_orphans'));
 
@@ -277,13 +287,7 @@ async function retryRelease(db: SupabaseClient, rows: RetryRow[], options: Deliv
   }
   if (first.bundle_path === null) throw new Error(`release ${first.release_number} of ${first.tenant_slug}: no bundle to retry`);
   const storage = supabaseReleaseStorage(db);
-  const read = async (path: string, release: number | null): Promise<Bundle> => {
-    const bundle = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await storage.download('delivery', path))) as Bundle;
-    if (bundle?.format !== 1 || bundle.tenant !== first.tenant_slug || (release !== null && bundle.release !== release)) {
-      throw new Error(`bundle ${path} is not release ${String(release)} of ${first.tenant_slug}`);
-    }
-    return bundle;
-  };
+  const read = (path: string, release: number | null): Promise<Bundle> => readBundle(storage, path, first.tenant_slug, release);
   const release: DeliveredRelease = {
     tenantId: first.tenant_id,
     tenantSlug: first.tenant_slug,

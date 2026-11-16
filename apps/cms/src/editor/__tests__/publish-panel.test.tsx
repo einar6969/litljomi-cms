@@ -37,6 +37,8 @@ const row = (patch: Partial<PublicationStatusRow>): PublicationStatusRow => ({
   retries_exhausted: false,
   live_retrying: false,
   nothing_checked: false,
+  sites_check_pending: 0,
+  sites_check_unconfirmed: 0,
   ...patch,
 });
 const live = (patch: Partial<PublicationStatusRow> = {}) =>
@@ -158,6 +160,21 @@ describe('PublishPanel', () => {
     await advance(POLL_MS * 5);
     expect(loadStatus).toHaveBeenCalledTimes(calls);
     expect(button(t.publish.publish)!.disabled).toBe(false);
+  });
+
+  it('an entry published before its site was connected can be published or taken down while the sweep checks it', async () => {
+    const checking = live({ sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 1, sites_check_pending: 1 });
+    const answers = [checking, live()];
+    const loadStatus = vi.fn(async () => answers.shift() ?? live());
+    await renderPanel({ loadStatus, initiallyPublished: true });
+    expect(stateText()).toBe(t.publish.checkPending);
+    expect(container.querySelector('[data-testid="publish-detail"]')?.textContent).toBe(t.publish.checkPendingDetail);
+    // Nothing of the editor's is on its way: neither button waits for the check.
+    expect(button(t.publish.publish)!.disabled).toBe(false);
+    expect(button(t.publish.unpublish)!.disabled).toBe(false);
+    // The panel follows the check until it is final.
+    await advance(POLL_MS);
+    expect(stateText()).toBe('Birt á vef ✓');
   });
 
   it('names the failing fields by their labels', async () => {

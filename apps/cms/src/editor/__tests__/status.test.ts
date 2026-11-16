@@ -24,6 +24,8 @@ const base: PublicationStatusRow = {
   retries_exhausted: false,
   live_retrying: false,
   nothing_checked: false,
+  sites_check_pending: 0,
+  sites_check_unconfirmed: 0,
 };
 const row = (patch: Partial<PublicationStatusRow>): PublicationStatusRow => ({ ...base, ...patch });
 const unpublish = (patch: Partial<PublicationStatusRow> = {}) => row({ action: 'unpublish', ...patch });
@@ -279,6 +281,63 @@ describe('displayState: failures', () => {
     expect(isFinal(state)).toBe(true);
     // The same final state as a request that failed (Task 25 quality r1: one branch for both).
     expect(state).toEqual(displayState(row({ status: 'failed' })));
+  });
+});
+
+// An entry published before its site was connected: the site's state is the entry's own check
+// there (20261116120000_site_entry_checks.sql). Pending and its final "not checked" state are never
+// a failure and never the tick; a genuine failure on any site keeps today's error.
+describe('displayState: published before the site was connected', () => {
+  const before = (patch: Partial<PublicationStatusRow> = {}) =>
+    row({ site_count: 1, sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 1, sites_check_pending: 1, ...patch });
+
+  it('a check still to run is "Bíður athugunar á vefnum", pending, with the approved text', () => {
+    const state = displayState(before());
+    expect(state).toEqual({ label: t.publish.checkPending, tone: 'pending', detail: t.publish.checkPendingDetail, reconciling: true });
+    expect(state.label).toBe('Bíður athugunar á vefnum');
+    expect(state.detail).toBe('Færslan var birt áður en vefurinn var tengdur. Kerfið athugar hana þar sjálfkrafa.');
+    expect(isFinal(state)).toBe(false);
+  });
+
+  it('checks that ran out are "Birt, ekki athugað á vef", a final warning with the approved text', () => {
+    const state = displayState(before({ sites_check_pending: 0, sites_check_unconfirmed: 1 }));
+    expect(state).toEqual({ label: t.publish.checkFinal, tone: 'warning', detail: t.publish.checkFinalDetail });
+    expect(state.label).toBe('Birt, ekki athugað á vef');
+    expect(state.detail).toBe('Færslan var birt áður en vefurinn var tengdur og hefur ekki verið athuguð þar.');
+    expect(isFinal(state)).toBe(true);
+  });
+
+  it('stays pending while any site still checks, also beside one confirmed or one that ran out', () => {
+    expect(displayState(before({ site_count: 2, sites_notified: 1, sites_live_ok: 1 })).label).toBe(t.publish.checkPending);
+    expect(displayState(before({ site_count: 2, sites_not_confirmed: 2, sites_check_unconfirmed: 1 })).label).toBe(t.publish.checkPending);
+    expect(displayState(before({ site_count: 2, sites_live_ok: 1, sites_check_pending: 0, sites_check_unconfirmed: 1 })).label).toBe(t.publish.checkFinal);
+  });
+
+  it('a confirmed check is the confirmed state, nothing else', () => {
+    expect(displayState(row({ site_count: 1, sites_notified: 1, sites_live_ok: 1 }))).toEqual({ label: t.publish.live, tone: 'ok' });
+  });
+
+  it('a genuine failure on another site keeps today\'s state: "Ekki staðfest á vef", or its retry', () => {
+    const two = { site_count: 2, sites_not_confirmed: 2 };
+    expect(displayState(before(two))).toMatchObject({ label: t.publish.notConfirmed, tone: 'error' });
+    expect(displayState(before({ ...two, live_retrying: true }))).toMatchObject({ label: t.publish.notConfirmedRetrying, tone: 'pending' });
+    expect(displayState(before({ ...two, live_retrying: true })).reconciling).toBeUndefined();
+    expect(displayState(before({ ...two, sites_check_pending: 0, sites_check_unconfirmed: 1 }))).toMatchObject({ label: t.publish.notConfirmed, tone: 'error' });
+  });
+
+  it('a failure the release recorded wins: omitted, or retries exhausted', () => {
+    expect(displayState(before({ omitted: true })).label).toBe(t.publish.deliveryFailed);
+    expect(displayState(before({ retries_exhausted: true })).label).toBe(t.publish.deliveryFailed);
+  });
+
+  it('never applies to an unpublish (the view never counts one), nor while a site is still being notified', () => {
+    expect(displayState(before({ action: 'unpublish' })).label).toBe(t.publish.notConfirmed);
+    expect(displayState(before({ site_count: 2 })).label).toBe(t.publish.inProgress);
+  });
+
+  it('a row that does not carry the counts (an older view) is today\'s "Ekki staðfest á vef", never the tick', () => {
+    const { sites_check_pending: _p, sites_check_unconfirmed: _u, ...unread } = before();
+    expect(displayState(unread as PublicationStatusRow).label).toBe(t.publish.notConfirmed);
   });
 });
 

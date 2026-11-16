@@ -29,7 +29,7 @@ import { t } from '@/i18n/is';
 import { processPendingRequests, processRequestById } from '../process-request';
 import { removeExpiredReleaseFiles } from '../retention';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite } from './fake-site';
-import { prepareLabak } from './labak-setup';
+import { prepareLabak, settleEntryChecks } from './labak-setup';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
 
 /** The fake site's port: the stack slot's (3198 on slot 1), so the two slots can run at once. */
@@ -147,6 +147,8 @@ beforeAll(async () => {
   // are processed and released here first (buildRelease alone notifies no site).
   await processPendingRequests(100);
   expect((await buildRelease(TENANT.labak)).status).toBe('delivered');
+  // Earlier files' labak entries never reached this site: not this file's to check.
+  await settleEntryChecks(TENANT.labak, siteId);
 
   site = await startLabakSite();
   rendered = await loadBundle();

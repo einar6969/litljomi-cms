@@ -229,7 +229,9 @@ export function PublishPanel({
 
   const shown = answering ? displayState(answering, { fieldLabels, entryTitles: titles }) : null;
   const requestState = shown ?? (awaiting !== null ? IN_PROGRESS : null);
-  const inFlight = busy || (requestState !== null && !isFinal(requestState));
+  // The sweep's own check of an entry published before its site was connected is no request of the
+  // editor's: it keeps being polled, but holds back neither button.
+  const inFlight = busy || (requestState !== null && !isFinal(requestState) && !requestState.reconciling);
   // Live, but the draft has saved changes since the published version (probe §14, 11).
   const state: DisplayState | null =
     requestState?.tone === 'ok' && publishedVersion !== null && version !== publishedVersion

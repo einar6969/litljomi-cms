@@ -34,6 +34,8 @@ const row = (overrides: Partial<OverviewStatusRow> = {}): OverviewStatusRow => (
   live_retrying: false,
   latest_action: 'publish',
   nothing_checked: false,
+  sites_check_pending: 0,
+  sites_check_unconfirmed: 0,
   ...overrides,
 });
 
@@ -42,6 +44,9 @@ const failed = (entry_id: string) => row({ entry_id, sites_live_ok: 0, retries_e
 const notConfirmed = (entry_id: string) => row({ entry_id, sites_live_ok: 0, sites_not_confirmed: 1 });
 const removed = (entry_id: string) => row({ entry_id, action: 'unpublish' });
 const retrying = (entry_id: string) => row({ entry_id, sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true });
+/** Published before the site was connected: its check there still to run, or run out (final). */
+const checkPending = (entry_id: string) => row({ entry_id, sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 1, sites_check_pending: 1 });
+const checkFinal = (entry_id: string) => row({ entry_id, sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 1, sites_check_unconfirmed: 1 });
 const noSite = (entry_id: string) => row({ entry_id, site_count: 0, sites_notified: 0, sites_live_ok: 0 });
 /** A request that ended before any release: the view's row has no release and no delivery. */
 const ended = (entry_id: string, overrides: Partial<OverviewStatusRow>) => row({ entry_id, release_status: null, sites_notified: 0, sites_live_ok: 0, ...overrides });
@@ -166,6 +171,29 @@ describe('the status summary', () => {
     ['no site', noSite('a'), false],
   ])('sets failed rightly for %s', (_name, input, expected) => {
     expect(summarizeStatus([input]).failed).toBe(expected);
+  });
+});
+
+describe('entries published before the site was connected', () => {
+  it('neither wait nor fail while their check is pending or after it ran out; the pill says which', () => {
+    const summary = summarizeStatus([checkPending('a'), checkFinal('b')]);
+    expect(waitingIds([], summary)).toEqual([]);
+    expect(summary.failed).toBe(false);
+    expect(summary.proven.size).toBe(0);
+    expect(entryPill({ id: 'a', status: 'published' }, ok(summary))).toEqual({ label: t.publish.checkPending, tone: 'pending' });
+    expect(entryPill({ id: 'b', status: 'published' }, ok(summary))).toEqual({ label: t.publish.checkFinal, tone: 'warning' });
+    expect(OVERVIEW_STATUS_FIELDS).toContain('sites_check_pending');
+    expect(OVERVIEW_STATUS_FIELDS).toContain('sites_check_unconfirmed');
+  });
+
+  it('leave "up to date" and the tag to the proven rows, not "n breytingar bíða birtingar"', () => {
+    const rows = [row({ entry_id: 'x' }), ...Array.from({ length: 60 }, (_, i) => (i % 2 ? checkPending(`p${i}`) : checkFinal(`f${i}`)))];
+    expect(band({ status: ok(rows) })).toMatchObject({ heading: UP_TO_DATE, tag: true, viewChanges: false });
+  });
+
+  it('a genuine failure beside them still waits and takes the tag away', () => {
+    const result = band({ status: ok([row({ entry_id: 'x' }), checkPending('a'), notConfirmed('b')]) });
+    expect(result).toMatchObject({ heading: waitingHeading(1), tag: false, viewChanges: true });
   });
 });
 

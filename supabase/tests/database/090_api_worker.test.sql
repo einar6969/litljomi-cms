@@ -139,6 +139,10 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_record_pointer_lag', 'boolean'),
             -- M5-01 (115_withdrawal_safety).
             ('worker_entry_was_delivered', 'boolean'),
+            -- The before-site checks (119_site_entry_checks).
+            ('worker_entry_check_candidates', 'TABLE(tenant_id uuid, tenant_slug text, site_id uuid, entry_id uuid, request_id uuid, revision_id uuid, release_id uuid, release_number integer, bundle_path text, previous_bundle_path text)'),
+            ('worker_claim_entry_checks', 'TABLE(tenant_id uuid, tenant_slug text, site_id uuid, entry_id uuid, request_id uuid, revision_id uuid, release_id uuid, release_number integer, bundle_path text, previous_bundle_path text, attempts integer, claimed_at timestamp with time zone)'),
+            ('worker_record_entry_check', 'TABLE(status text, attempts integer, alert boolean)'),
             -- M2-13 (104_draft_migration).
             ('admin_outdated_drafts', 'TABLE(entry_id uuid, version integer, schema_version integer, data jsonb)'),
             ('admin_migrate_draft', 'integer'),

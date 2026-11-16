@@ -496,6 +496,8 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
       latest_request_id: 'r1',
       latest_action: 'publish',
       nothing_checked: false,
+      sites_check_pending: 0,
+      sites_check_unconfirmed: 0,
     };
     const out = { action: 'unpublish', latest_action: 'unpublish' };
     const rows: Array<[name: string, label: string, row: Record<string, unknown>]> = [
@@ -507,6 +509,9 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
       ['retrying-unpublish', t.publish.notConfirmedRetrying, { ...out, sites_not_confirmed: 1, live_retrying: true }],
       ['not-confirmed', t.publish.notConfirmed, { sites_not_confirmed: 1 }],
       ['not-confirmed-unpublish', t.publish.notConfirmed, { ...out, sites_not_confirmed: 1 }],
+      // Published before the site was connected: its check there pending, then run out.
+      ['check-pending', t.publish.checkPending, { sites_notified: 0, sites_not_confirmed: 1, sites_check_pending: 1 }],
+      ['check-final', t.publish.checkFinal, { sites_notified: 0, sites_not_confirmed: 1, sites_check_unconfirmed: 1 }],
       ['delivery-failed', t.publish.deliveryFailed, { retries_exhausted: true }],
       ['invalid-fields', t.publish.invalid, { status: 'failed_validation', error: { issues: [{ path: ['title'] }, { path: ['startDate'] }] } }],
       ['invalid-generic', t.publish.invalid, { status: 'failed_validation', error: {} }],
