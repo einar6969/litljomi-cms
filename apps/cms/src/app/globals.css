@@ -871,6 +871,30 @@
     background: var(--danger);
   }
 
+  /* "Birt á vef": a check in the dot's place, in the dot's box. It draws (250 ms) only when the
+     panel saw the entry go live (PublishPanel); on load it is simply there. */
+  .dot-check {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dot-check path {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+
+  .dot-check[data-draw] path {
+    animation: sky-draw var(--t-2) var(--ease-out) both;
+  }
+
+  /* The way to the site: each step fills from the left in --t-1, the next 60 ms after it. */
   .track {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -878,23 +902,53 @@
   }
 
   .track i {
+    position: relative;
     display: block;
     height: 4px;
+    overflow: hidden;
     border-radius: 2px;
     background: var(--border);
   }
 
-  .track i.on {
+  .track i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ink-muted);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition:
+      transform var(--t-1) var(--ease-out),
+      background-color var(--t-1) var(--ease-out);
+  }
+
+  .track i:nth-child(2)::after {
+    transition-delay: 60ms;
+  }
+
+  .track i:nth-child(3)::after {
+    transition-delay: 120ms;
+  }
+
+  .track i.on::after,
+  .track i.now::after,
+  .track i.go::after {
+    transform: none;
+  }
+
+  .track i.on::after {
     background: var(--ink);
   }
 
-  .track i.now {
-    background: var(--ink-muted);
-  }
-
-  .track i.go {
+  .track i.go::after {
     background: var(--accent);
     box-shadow: inset 0 0 0 1px rgba(23, 23, 20, 0.18);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track i::after {
+      transition-delay: 0s;
+    }
   }
 
   /* ---- notices: a tone is a fill, an icon and words, never a coloured edge ---- */
@@ -1047,6 +1101,12 @@
     box-shadow: var(--sh-1);
     font: 600 14.5px/18px var(--body);
     text-decoration: none;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .ten:active {
+    background: var(--muted);
+    transition-duration: 0s;
   }
 
   .tile {
@@ -1090,11 +1150,21 @@
     text-align: left;
     text-decoration: none;
     box-shadow: none;
+    --tint: var(--t-0-out);
+    transition: background-color var(--tint) var(--ease-out);
   }
 
   .nav a:hover,
   .side-foot button:hover {
+    --tint: var(--t-0);
     background: var(--muted);
+  }
+
+  /* Pressed: a step darker at once, on pointerdown (tier 0: no travel). */
+  .nav a:active,
+  .side-foot button:active {
+    background: var(--border);
+    transition-duration: 0s;
   }
 
   .nav a[aria-current='page'] {
@@ -1102,6 +1172,45 @@
     background: var(--surface);
     box-shadow: var(--sh-1);
     font-weight: 600;
+  }
+
+  /* The glider (Sidebar.tsx): once it is placed, it is the current item's surface, behind the link,
+     and travels on the glide spring when the page changes; it never moves on the first render or a
+     resize (data-glide='still'). Reduced motion makes it jump. */
+  .side nav {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .glider {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--sh-1);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .side nav[data-glide] .glider {
+    opacity: 1;
+  }
+
+  .side nav[data-glide='move'] .glider {
+    transition:
+      transform var(--dur-glide) var(--spring-glide),
+      height var(--dur-glide) var(--spring-glide);
+  }
+
+  .side nav[data-glide] .nav a[aria-current='page'] {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
 
   .side-foot {
@@ -1166,7 +1275,8 @@
     text-decoration: none;
   }
 
-  .crumbs a:hover {
+  .crumbs a:hover,
+  .crumbs a:active {
     color: var(--ink);
     text-decoration: underline;
   }
@@ -1357,6 +1467,22 @@
     color: var(--ink-muted);
     font-size: 14px;
     text-decoration: none;
+  }
+
+  .back:hover,
+  .back:active {
+    color: var(--ink);
+  }
+
+  /* Arriving on a page: its content comes in from 94 % opacity in 100 ms, nothing moves. */
+  .work > main {
+    animation: hub-arrive 100ms var(--ease-out);
+  }
+
+  @keyframes hub-arrive {
+    from {
+      opacity: 0.94;
+    }
   }
 
   .page {
@@ -1560,6 +1686,10 @@
     background: var(--canvas);
   }
 
+  .pg-row:active {
+    background: var(--muted);
+  }
+
   .tc-h .ic,
   .tr .ic {
     color: var(--ink-muted);
@@ -1640,6 +1770,7 @@
     padding: 4px 16px;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
+    transition: background-color var(--t-0-out) var(--ease-out);
   }
 
   .tbl tbody tr:last-child td {
@@ -1648,6 +1779,36 @@
 
   .tbl tbody tr:hover td {
     background: var(--canvas);
+    transition-duration: var(--t-0);
+  }
+
+  /* A row's link pressed: the row a step darker at once (tier 0). */
+  .tbl tbody tr:has(a.t:active) td {
+    background: var(--muted);
+    transition-duration: 0s;
+  }
+
+  /* An entry's row is the target of its editor's way back (#e-<id>), clear of a sticky bar. The
+     row an editor came back from is marked, and the mark fades out over 800 ms (ReturnMark). */
+  .entry-table tr[id] {
+    scroll-margin-top: 72px;
+  }
+
+  .entry-table tr[data-return] td {
+    animation: hub-return 800ms var(--ease-out);
+  }
+
+  @keyframes hub-return {
+    from {
+      background-color: var(--muted);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .entry-table tr[data-return] td {
+      animation: none;
+      background-color: var(--muted);
+    }
   }
 
   .tbl .w-status {
@@ -1748,12 +1909,6 @@
     flex-direction: column;
     gap: 12px;
     padding: 16px;
-  }
-
-  /* "Birt á vef": the check is an icon after the text, not a character screen readers read. */
-  .state > span .ic {
-    margin-left: 6px;
-    vertical-align: -3px;
   }
 
   .pub-save,
@@ -2125,6 +2280,10 @@
 
   .chip:hover {
     border-color: var(--control);
+  }
+
+  .chip:active {
+    background: var(--muted);
   }
 
   .chip[aria-current='true'] {

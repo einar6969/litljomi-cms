@@ -5,7 +5,6 @@ import { requestPublishAction, requestUnpublishAction, type PublishActionResult 
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow } from './status';
@@ -306,6 +305,14 @@ export function PublishPanel({
   const label = state?.label ?? (loaded ? t.publish.none : t.publish.loading);
   const head = useRef<HTMLDivElement>(null);
   useStateWidth(head, label);
+  // "Birt á vef" has a check in the dot's place. It draws only when this panel saw the state become
+  // live during this visit, never on load: the label it showed first is remembered, and each new one.
+  const shownLabel = state?.label ?? null;
+  const [seen, setSeen] = useState<{ label: string | null; draw: boolean }>({ label: shownLabel, draw: false });
+  if (shownLabel !== null && shownLabel !== seen.label) {
+    setSeen({ label: shownLabel, draw: shownLabel === t.publish.live && seen.label !== null });
+  }
+  const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
   // A question left open closes when a request starts or the entry is no longer published.
   useEffect(() => {
     if (inFlight || !published) setAsking(false);
@@ -328,9 +335,8 @@ export function PublishPanel({
         <h2 id="publish-heading">{t.publish.heading}</h2>
         <div ref={head} className="pub-head">
           {/* Not role="status": the form's save status is the page's one status region. */}
-          <StatusBadge as="p" look="state" tone={state?.tone ?? 'neutral'} data-testid="publish-state" data-tone={state?.tone ?? 'none'} aria-live="polite">
+          <StatusBadge as="p" look="state" tone={state?.tone ?? 'neutral'} check={check} data-testid="publish-state" data-tone={state?.tone ?? 'none'} aria-live="polite">
             {label}
-            {state?.label === t.publish.live ? <Icon name="check" /> : null}
           </StatusBadge>
           {/* Below 1024 px the form's save status is shown here, in the pinned bar (EntryForm). */}
           <div id={PANEL_SAVE_SLOT_ID} className="pub-save" />

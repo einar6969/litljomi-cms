@@ -9,6 +9,7 @@ import { Notice } from '@/ui/Notice';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { useHydrated } from '@/ui/useHydrated';
 import { applyMove, dropPlace, isNoMove, stepMove, type Move, type Place } from './entry-order';
+import { entryRowId } from './entry-url';
 import { LinkPending } from '@/ui/LinkPending';
 
 /** One row of the list, prepared by the page (no data from the database beyond what it shows). */
@@ -169,6 +170,7 @@ export function OrderedEntryTable({ rows, filtered }: Props) {
             {order.map((row, index) => (
               <tr
                 key={row.id}
+                id={entryRowId(row.id)}
                 role="row"
                 data-entry-row={row.id}
                 data-drop={drag?.over?.id === row.id ? drag.over.place : undefined}

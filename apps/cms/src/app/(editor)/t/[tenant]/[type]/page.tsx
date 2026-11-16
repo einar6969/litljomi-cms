@@ -4,8 +4,9 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
-import { entryHref } from '@/editor/entry-url';
+import { entryHref, entryRowId } from '@/editor/entry-url';
 import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
+import { ReturnMark } from '@/editor/ReturnMark';
 import { entryPill, formatOverviewTime } from '@/editor/overview';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
@@ -119,6 +120,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       {bar}
       <main className="page">
         <SearchShortcut inputId="entry-search" />
+        <ReturnMark />
         <div className="head">
           <h1>{heading}</h1>
           {/* An empty list has its one action in the empty state. */}
@@ -181,7 +183,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
               </thead>
               <tbody role="rowgroup">
                 {rows.map((row) => (
-                  <tr key={row.id} role="row">
+                  <tr key={row.id} id={entryRowId(row.id)} role="row">
                     <td role="cell">
                       <Link href={entryHref(tenant.slug, type.name, row)} className={row.title ? 't' : 't text-muted'}>
                         {row.title ?? t.entries.untitled}
