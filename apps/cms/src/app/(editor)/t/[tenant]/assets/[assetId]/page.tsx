@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { cache } from 'react';
 import { assetIdShape } from '@/editor/media/asset-metadata';
 import { AssetDetail } from '@/editor/media/AssetDetail';
+import { tenantMetadata } from '@/editor/page-title';
 import { assetUse, loadLibraryFile } from '@/editor/server/library';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -11,6 +14,15 @@ import { Icon } from '@/ui/Icon';
 import { TopBar } from '@/ui/TopBar';
 
 type Props = { params: Promise<{ tenant: string; assetId: string }> };
+
+/** The file, read once per request for the page and its title. */
+const loadFile = cache(async (tenantId: string, assetId: string) => loadLibraryFile(await createEditorClient(), tenantId, assetId));
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { tenant, assetId } = await params;
+  if (!assetIdShape.safeParse(assetId).success) return {};
+  return tenantMetadata(tenant, async (resolved) => (await loadFile(resolved.id, assetId))?.file.filename ?? null);
+}
 
 // One asset's own page (spec §5.6), linked from the image field: the library's detail panel
 // (docs/plans/media-library.md section 6.1) on a page of its own. The asset is read from
@@ -25,7 +37,7 @@ export default async function AssetPage({ params }: Props) {
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
-  const detail = await loadLibraryFile(await createEditorClient(), tenant.id, assetId);
+  const detail = await loadFile(tenant.id, assetId);
   if (!detail) notFound();
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const libraryPath = `${tenantPath}/assets`;

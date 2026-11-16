@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SearchShortcut } from '@/editor/SearchShortcut';
@@ -8,6 +9,7 @@ import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/m
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
 import { assetUse, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts } from '@/editor/server/library';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
+import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
@@ -22,6 +24,10 @@ type Props = {
   params: Promise<{ tenant: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  return tenantMetadata((await params).tenant, () => t.library.title);
+}
 
 const FILTER_LABELS: Record<LibraryFilter, string> = { 'missing-alt': t.library.filter.missingAlt, unused: t.library.filter.unused };
 

@@ -13,7 +13,7 @@ const positionIn = (entries: SiteEntry[], e: SiteEntry): number => entries.findI
 export default defineModule({
   tenant: 'labak',
   locale: 'is',
-  branding: { name: 'LABAK' },
+  branding: { name: 'LABAK', shortName: 'LABAK' },
   types: [
     extendType(newsType, {
       label: 'Frétt',

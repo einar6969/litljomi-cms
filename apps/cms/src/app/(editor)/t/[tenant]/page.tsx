@@ -1,5 +1,7 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { parseChangesParam } from '@/editor/overview';
+import { tenantMetadata } from '@/editor/page-title';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
 import { structureLabel } from '@/editor/structure';
 import { TenantOverview } from '@/editor/TenantOverview';
@@ -13,6 +15,10 @@ type Props = {
   params: Promise<{ tenant: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
+
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  return tenantMetadata((await params).tenant, () => t.tenant.home);
+}
 
 // A tenant's start page: its name over a greeting, and the overview of its site and content, read
 // under the editor's session. There is no top bar here from 1024 px up. The layout shows the "Vefur

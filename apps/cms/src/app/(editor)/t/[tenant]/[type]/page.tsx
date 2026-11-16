@@ -1,9 +1,11 @@
 import { isManuallyOrdered, isSingleton } from '@litljomi/cms-schema';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
 import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
+import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
 import { structureLabel } from '@/editor/structure';
 import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type StatusFilter } from '@/editor/entry-list-filter';
@@ -33,6 +35,17 @@ const FILTER_LABELS: Record<StatusFilter, string> = { ...t.entries.statuses, unp
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString('is-IS', { timeZone: 'Atlantic/Reykjavik' });
 
+/** The type's name in the editor: its label in the module's navigation, else the type's own. */
+const typeHeading = (tenantSlug: string, typeName: string): string | null => {
+  const type = getType(tenantSlug, typeName);
+  return type ? (structureLabel(getModule(tenantSlug)!.structure, type.name) ?? type.label) : null;
+};
+
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  const { tenant, type } = await params;
+  return tenantMetadata(tenant, (resolved) => typeHeading(resolved.slug, type));
+}
+
 // The entries of one content type, newest edit first, or for a manually ordered type (A12, §5.1)
 // in the order the site shows, which the editor changes here. The tenant is resolved through
 // api.my_tenants and the type must be in its module; the rows come from api.entry_list under the
@@ -48,7 +61,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const type = getType(tenant.slug, typeName);
   if (!type) notFound();
   const manifest = getModule(tenant.slug)!;
-  const heading = structureLabel(manifest.structure, type.name) ?? type.label;
+  const heading = typeHeading(tenant.slug, type.name)!;
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const bar = <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: heading }]} />;
   if (isSingleton(manifest, type.name)) {

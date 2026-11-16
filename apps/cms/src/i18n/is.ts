@@ -2,6 +2,9 @@
 export const is = {
   app: {
     title: 'Litljómi vefstjórn',
+    // The browser title of a tenant's pages (Einar, 2026-11-16): `{page}` is the page's name,
+    // `{tenant}` the tenant's short name (the module's branding.shortName, else the tenant's name).
+    tenantTitle: '{page} | {tenant} Vefstjórn',
     signOut: 'Skrá út',
     help: 'Hjálp',
     helpEmail: 'einsi@litljomi.is',
@@ -93,6 +96,8 @@ export const is = {
     contentTypes: 'Efnisflokkar',
     navigation: 'Efni vefsins',
     greeting: 'Góðan daginn.',
+    // The tenant's start page, in its browser title.
+    home: 'Yfirlit',
   },
   // The tenant home's overview. `{n}` and `{d}` are numbers; which of the two words applies is
   // decided in editor/overview.ts (singular when n ends in 1 but not in 11).
