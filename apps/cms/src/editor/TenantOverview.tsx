@@ -5,7 +5,7 @@ import { linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
-import { entryPill, formatOverviewTime, type OverviewEntry, type Read, type StatusSummary } from './overview';
+import { entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
 import type { TenantOverviewData } from './server/tenant-overview';
 import { StructureNav } from './StructureNav';
 
@@ -33,7 +33,8 @@ function Time({ iso, now, className = '' }: { iso: string; now: Date; className?
   );
 }
 
-function RecentTable({ rows, base, typeLabel, status, now }: { rows: OverviewEntry[]; base: string; typeLabel: Props['typeLabel']; status: Read<StatusSummary>; now: Date }) {
+function RecentTable({ rows, base, structure, typeLabel, status, now }: { rows: OverviewEntry[]; base: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; status: Read<StatusSummary>; now: Date }) {
+  const singletons = new Set(overviewTypes(structure).singletons.map((item) => item.type));
   return (
     // Below 768 px the table is stacked (globals.css), so its roles are stated, as in the entry list.
     <table role="table" className="tbl entry-table">
@@ -51,13 +52,15 @@ function RecentTable({ rows, base, typeLabel, status, now }: { rows: OverviewEnt
       <tbody role="rowgroup">
         {rows.map((row) => {
           const label = typeLabel(row.type);
+          // A singleton with no stored title is named by its type; the small label then would repeat it.
+          const named = !row.title && singletons.has(row.type) && label ? label : null;
           return (
             <tr key={row.id} role="row">
               <td role="cell">
-                <Link href={`${base}/${encodeURIComponent(row.type)}/${encodeURIComponent(row.id)}`} className={row.title ? 't' : 't text-muted'}>
-                  {row.title ?? t.entries.untitled}
+                <Link href={`${base}/${encodeURIComponent(row.type)}/${encodeURIComponent(row.id)}`} className={row.title || named ? 't' : 't text-muted'}>
+                  {row.title || named || t.entries.untitled}
                 </Link>
-                {label ? <span className="ov-type">{label}</span> : null}
+                {label && !named ? <span className="ov-type">{label}</span> : null}
               </td>
               <td role="cell">
                 <Pill entry={row} status={status} />
@@ -136,7 +139,7 @@ export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, o
               <p>{t.entries.empty}</p>
             </div>
           ) : (
-            <RecentTable rows={recent.value} base={base} typeLabel={typeLabel} status={status} now={now} />
+            <RecentTable rows={recent.value} base={base} structure={structure} typeLabel={typeLabel} status={status} now={now} />
           )}
         </section>
         {pages.length > 0 ? (

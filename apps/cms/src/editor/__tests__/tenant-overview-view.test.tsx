@@ -86,6 +86,39 @@ describe('the tenant overview', () => {
     expect(link).not.toContain('Fréttir');
   });
 
+  it('shows a singleton without a title by its type label, printed once on the row', () => {
+    const home = { id: 'h1', type: 'home', title: null, status: 'published' as const, updated_at: '2026-11-05T14:32:00Z' };
+    const html = renderToStaticMarkup(
+      <TenantOverview
+        tenantSlug="acme"
+        tenantName="Acme"
+        structure={[{ type: 'news', label: 'Fréttir' }, { type: 'home', label: 'Forsíða', singleton: true }]}
+        typeLabel={(type) => (type === 'home' ? 'Forsíða' : 'Fréttir')}
+        overview={overview({ recent: { ok: true, value: [home] } })}
+        now={NOW}
+      />,
+    );
+    expect(html).toContain('<a href="/t/acme/home/h1" class="t">Forsíða</a>');
+    expect(html).not.toContain(t.entries.untitled);
+    expect(html).not.toContain('class="ov-type"');
+  });
+
+  it('keeps the untitled fallback and the type label for an untitled entry of a list type', () => {
+    const untitled = { ...ENTRY, title: null };
+    const html = render({ recent: { ok: true, value: [untitled] } });
+    expect(html).toContain(t.entries.untitled);
+    expect(html).toContain('<span class="ov-type">Fréttir</span>');
+  });
+
+  it('keeps a singleton\'s own title and its type label', () => {
+    const titled = { id: 'h1', type: 'home', title: 'Velkomin', status: 'published' as const, updated_at: '2026-11-05T14:32:00Z' };
+    const html = renderToStaticMarkup(
+      <TenantOverview tenantSlug="acme" tenantName="Acme" structure={[{ type: 'home', label: 'Forsíða', singleton: true }]} typeLabel={() => 'Forsíða'} overview={overview({ recent: { ok: true, value: [titled] } })} now={NOW} />,
+    );
+    expect(html).toContain('class="t">Velkomin</a>');
+    expect(html).toContain('<span class="ov-type">Forsíða</span>');
+  });
+
   it('shows the label it is given, whatever the structure says', () => {
     const html = renderToStaticMarkup(
       <TenantOverview tenantSlug="acme" tenantName="Acme" structure={[]} typeLabel={() => 'Tilkynning'} overview={overview({ recent: { ok: true, value: [{ ...ENTRY, type: 'notice' }] } })} now={NOW} />,
