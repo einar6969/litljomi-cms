@@ -56,9 +56,17 @@ State checked at the source before starting: the eight PRs' heads, passes and CI
 
 **WP7, batch 2, ready for E6:** [copy-batch-2.md](copy-batch-2.md), 73 strings (56 from the content model, 17 builder-written), 12 points that need a decision. The handbook draft is in the DLD workspace, `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md`, with 13 open questions and 12 items marked unconfirmed. The site's vendored packages now record Hub `main` (`cms/integration` = `2007fd7`; contents byte-identical).
 
-**Paused by Einar, 2026-11-13 (resume here).** Production is at rest: `production` = `810d4ba`; tenant `dld` exists and holds only its two empty singletons, no files, no imported entry, no release. No import process is running. The import editor (the second address) has accepted its invitation, has a password and no authenticator; three first-batch attempts stopped at sign-in and wrote nothing.
+**E4 done by Einar, 2026-11-16: DLD's content is on production.** Checked at the source by the coordinator:
 
-Next, in order: E4 first batch (`--first-batch-only`, as the import editor), the coordinator's check on production, then the rest with `--report`; E5; E6 (copy batch 2 and the handbook draft are ready). The export is in the DLD workspace, `reports/2026-11-13-dld-import/export/`. Run CLI commands from the Hub repo with `--filter ./tools/cli`. The slot-2 stack is stopped (its data kept; start it from the `hub-rehearsal` scratch worktree). Open for Einar: delete the unused Auth account of the mistyped address or leave it.
+- Tenant `dld`: 62 entries, all 62 published (40 projects, 18 news posts, 2 people, `home`, `contact`); 227 library files, 227 thumbnails.
+- The public pointer names release 22. Projects and people are delivered in the manifest's order. All 227 image addresses in the release answer 200.
+- The import's report: 62 entries, 227 files and 2 orders compared; 0 differences, nothing unchecked.
+- Hosted storage took about 3 minutes for the 227 files (107 MB). The first batch's three releases went out at +63 s, +114 s and +185 s; the whole import ran about 25 minutes over two commands.
+- Advisors: only the leaked-password-protection warning, as before.
+- The report and the production ledger are in the DLD workspace, `reports/2026-11-13-dld-import/`.
+- Entries end at „Enginn vefur tengdur" until E5.
+
+Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are ready). A8 (the outage test on the demo site) has not been run; put to Einar before the merge to `dld-is` `main`. Open for Einar: delete the unused Auth account of the mistyped address or leave it. CLI commands run from the Hub repo with `--filter ./tools/cli`. The slot-2 stack is stopped (data kept; start it from the `hub-rehearsal` scratch worktree).
 
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
