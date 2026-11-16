@@ -18,7 +18,15 @@ Read, in this order, and nothing else first:
 4. docs/clients/dld/START.md, the notes under this prompt ("Easy to miss").
 5. The DLD workspace's CLAUDE.md, for the client side (scope, commitments, what is internal-only, the two operating modes).
 
-Then check the state at the source before you believe the files: main and production in the Hub, main in the site repository (git ls-remote; never trust that workspace's checkout), open PRs, the tenant's current release, that dld.litljomi.is and vefstjorn.is/login answer, that no local stack is running. Tell me in a few lines what you found.
+Then check the state at the source before you believe the files (read-only): main and production in the Hub, main in the site repository (git ls-remote; never trust that workspace's checkout), open PRs, the tenant's current release, that dld.litljomi.is and vefstjorn.is/login answer, that no local stack is running.
+
+Your first response, and nothing else until I answer it. Keep it short, in this order:
+1. The overall task in three or four sentences: the destination, what is done, the one part still open.
+2. Anything the source check found that differs from the files. One line if nothing does.
+3. The next steps available, as a short list: which are mine, which are on hold at my word, which you could start without me.
+4. Your recommendation: the one thing you would do next, and why.
+5. If "My notes for this session" below has anything in it, say in one line each how you will apply it.
+Start no work, no agent and no workflow before I reply. That includes the things listed under "You may start without me": name them, don't begin them.
 
 How the work runs, from my rulings:
 - Improve the platform, don't work around it. Generic only; nothing DLD-shaped in core. Track B is not approved.
@@ -38,8 +46,14 @@ You may start without me:
 - WP9, the leave-behind docs for the next client.
 - Clearing disk and finished worktrees and branches (the list is in the notes below). Disk was at 3.6 GB free.
 
-Come to me only with my steps, each with its commands filled in, and with what is truly mine to decide.
+After my reply, come to me only with my steps, each with its commands filled in, and with what is truly mine to decide.
+
+My notes for this session (I fill these in before pasting; they override anything above they conflict with):
+- 
+- 
 ```
+
+Einar: put any specific changes for the session on the dash lines above before pasting, for example a hold you are lifting or a different first priority. Leave them empty to run it as written.
 
 ## Easy to miss
 
