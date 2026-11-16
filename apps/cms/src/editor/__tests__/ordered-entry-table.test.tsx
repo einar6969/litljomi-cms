@@ -10,7 +10,7 @@ import { t } from '@/i18n/is';
 
 const moveEntryAction = vi.hoisted(() => vi.fn());
 vi.mock('@/app/(editor)/t/[tenant]/order-actions', () => ({ moveEntryAction }));
-vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 const { OrderedEntryTable } = await import('../OrderedEntryTable');
 type OrderedRow = import('../OrderedEntryTable').OrderedRow;

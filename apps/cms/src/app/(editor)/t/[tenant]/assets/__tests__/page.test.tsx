@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   }),
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
 }));
-vi.mock('next/link', () => ({
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }),
   default: ({ href, children, scroll: _scroll, ...rest }: { href: string; children: React.ReactNode; scroll?: boolean }) => (
     <a href={href} {...rest}>
       {children}

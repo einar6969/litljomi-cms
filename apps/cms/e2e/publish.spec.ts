@@ -74,7 +74,11 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
 
   // M5-01: a second panel, opened before the withdrawal, goes stale.
   const stale = await page.context().newPage();
+  // The panel opens with the status the page read on the server; it is stale only once its own
+  // first read has answered (and found the state final), so the test waits for that read.
+  const staleRead = stale.waitForResponse((response) => response.url().includes('/rest/v1/publication_status'));
   await stale.goto(page.url());
+  await staleRead;
   await expect(state(stale)).toHaveText(t.publish.live, CONFIRMED);
 
   // Unpublish: "Tekið af vef", and its detail promises nothing about caches.

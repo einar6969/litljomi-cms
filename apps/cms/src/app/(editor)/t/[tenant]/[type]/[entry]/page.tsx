@@ -19,6 +19,7 @@ import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
 import { Icon } from '@/ui/Icon';
 import { TopBar, type Crumb } from '@/ui/TopBar';
+import { LinkPending } from '@/ui/LinkPending';
 
 type Props = {
   /** `entry`: the entry's slug or id (editor/entry-url.ts). */
@@ -105,6 +106,7 @@ export default async function EntryPage({ params, searchParams }: Props) {
     <Link href={backTo} className="back">
       <Icon name="chevronLeft" />
       {backName}
+      <LinkPending />
     </Link>
   );
   return (

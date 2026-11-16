@@ -1529,24 +1529,17 @@
     overflow-wrap: anywhere;
   }
 
-  /* The content area while the next page is read (loading.tsx): nothing for 150 ms, then a quiet
-     outline. The delay is the point, so it stays under reduced motion; only the fade goes. */
-  .page-loading {
-    animation: hub-appear 0.18s ease-out 0.15s both;
-  }
-
-  .sk {
-    border-radius: 8px;
-    background: var(--muted);
-  }
-
-  .sk-h {
-    width: min(320px, 60%);
-    height: 32px;
-  }
-
-  .sk-block {
-    height: 240px;
+  /* A link's page being read (LinkPending, useLinkStatus): a small spinner beside it, after 150 ms,
+     so a quick navigation shows nothing. */
+  .link-pending {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    vertical-align: -1px;
+    animation:
+      hub-spin 0.8s linear infinite,
+      hub-appear 0.18s ease-out 0.15s both;
   }
 
   @keyframes hub-appear {
@@ -2540,7 +2533,11 @@
       box-shadow: var(--sh-3);
       transform: translateX(-100%);
       visibility: hidden;
-      /* It slides shut a little faster than it opens, and is hidden once it is out of view. */
+    }
+
+    /* Closing (Shell's is-closing, 200 ms): it slides shut a little faster than it opens, and is
+       hidden once out of view. Only a real close animates; crossing 1024 px does not. */
+    .app.is-closing .side {
       transition:
         transform 0.16s cubic-bezier(0.4, 0, 1, 1),
         visibility 0s linear 0.16s;

@@ -9,6 +9,7 @@ import { entryHref } from './entry-url';
 import { entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
 import type { TenantOverviewData } from './server/tenant-overview';
 import { StructureNav } from './StructureNav';
+import { LinkPending } from '@/ui/LinkPending';
 
 type Props = {
   tenantSlug: string;
@@ -60,6 +61,7 @@ function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { 
               <td role="cell">
                 <Link href={entryHref(tenantSlug, row.type, row)} className={row.title || named ? 't' : 't text-muted'}>
                   {row.title || named || t.entries.untitled}
+                  <LinkPending />
                 </Link>
                 {label && !named ? <span className="ov-type">{label}</span> : null}
               </td>
@@ -155,7 +157,10 @@ export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, o
             ) : null}
             {pages.map(({ type, label, entry }) => (
               <Link key={type} href={`${base}/${encodeURIComponent(type)}`} className="pg-row">
-                <span>{label}</span>
+                <span>
+                  {label}
+                  <LinkPending />
+                </span>
                 {entry ? <Pill entry={entry} status={status} /> : null}
               </Link>
             ))}

@@ -9,6 +9,7 @@ import { Notice } from '@/ui/Notice';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { useHydrated } from '@/ui/useHydrated';
 import { applyMove, dropPlace, isNoMove, stepMove, type Move, type Place } from './entry-order';
+import { LinkPending } from '@/ui/LinkPending';
 
 /** One row of the list, prepared by the page (no data from the database beyond what it shows). */
 export type OrderedRow = {
@@ -208,6 +209,7 @@ export function OrderedEntryTable({ rows, filtered }: Props) {
                 <td role="cell" className="c-title">
                   <Link href={row.href} className={row.title ? 't' : 't text-muted'}>
                     {titleOf(row)}
+                    <LinkPending />
                   </Link>
                 </td>
                 <td role="cell" className="c-status">

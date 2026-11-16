@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/link', () => ({ default: ({ href, children }: { href: string; children: unknown }) => <a href={href}>{children as string}</a> }));
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children }: { href: string; children: unknown }) => <a href={href}>{children as string}</a> }));
 
 const { TopBar, SAVE_SLOT_ID } = await import('../TopBar');
 

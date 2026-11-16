@@ -21,6 +21,7 @@ import { Cloud } from '@/ui/Wordmark';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
+import { LinkPending } from '@/ui/LinkPending';
 
 type Props = {
   params: Promise<{ tenant: string; type: string }>;
@@ -184,6 +185,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                     <td role="cell">
                       <Link href={entryHref(tenant.slug, type.name, row)} className={row.title ? 't' : 't text-muted'}>
                         {row.title ?? t.entries.untitled}
+                        <LinkPending />
                       </Link>
                     </td>
                     <td role="cell">

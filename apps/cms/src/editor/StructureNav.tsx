@@ -5,6 +5,7 @@ import { Icon } from '@/ui/Icon';
 import { NewEntryButton } from './NewEntryButton';
 import { entriesLine, type EntryCount } from './overview';
 import { navSections } from './structure';
+import { LinkPending } from '@/ui/LinkPending';
 
 /**
  * The tenant home's content types (spec §3.2 `structure`): the tenant's groups and list types in the
@@ -38,7 +39,10 @@ export function StructureNav({
               return (
                 <li key={item.type} className="card tc tc-data">
                   <Link href={`${base}/${encodeURIComponent(item.type)}`} className="tc-h">
-                    <span>{item.label}</span>
+                    <span>
+                      {item.label}
+                      <LinkPending />
+                    </span>
                     <Icon name="arrowRight" />
                   </Link>
                   {count ? <p className="meta-l">{entriesLine(count.total, count.drafts)}</p> : null}

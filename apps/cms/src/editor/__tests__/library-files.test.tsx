@@ -6,7 +6,7 @@ import { t } from '@/i18n/is';
 
 const actions = vi.hoisted(() => ({ ensureThumbnailAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
-vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 const { LibraryFiles } = await import('../media/LibraryFiles');
 type Files = Parameters<typeof LibraryFiles>[0]['files'];

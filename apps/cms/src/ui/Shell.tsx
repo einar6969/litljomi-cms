@@ -16,6 +16,8 @@ export const useShell = () => useContext(ShellContext);
  */
 export function Shell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
+  // True for the drawer's closing slide only (globals.css): crossing 1024 px changes it at once.
+  const [isClosing, setIsClosing] = useState(false);
   const pathname = usePathname();
   const menuButton = useRef<HTMLButtonElement>(null);
   const state = useMemo(() => ({ open: () => setIsOpen(true), close: () => setIsOpen(false), menuButton }), []);
@@ -25,11 +27,14 @@ export function Shell({ sidebar, children }: { sidebar: ReactNode; children: Rea
   // it just went hidden, the menu button that opened it takes focus.
   const wasOpen = useRef(false);
   useEffect(() => {
-    if (wasOpen.current && !isOpen) {
-      const active = document.activeElement;
-      if (!active || active === document.body || active.closest('aside.side')) menuButton.current?.focus();
-    }
+    const closed = wasOpen.current && !isOpen;
     wasOpen.current = isOpen;
+    if (!closed) return;
+    const active = document.activeElement;
+    if (!active || active === document.body || active.closest('aside.side')) menuButton.current?.focus();
+    setIsClosing(true);
+    const done = setTimeout(() => setIsClosing(false), 200);
+    return () => clearTimeout(done);
   }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
@@ -42,7 +47,7 @@ export function Shell({ sidebar, children }: { sidebar: ReactNode; children: Rea
 
   return (
     <ShellContext.Provider value={state}>
-      <div className={isOpen ? 'app is-open' : 'app'}>
+      <div className={isOpen ? 'app is-open' : isClosing ? 'app is-closing' : 'app'}>
         {sidebar}
         <div className="scrim" aria-hidden="true" onClick={state.close} />
         <div className="work">{children}</div>
