@@ -177,6 +177,15 @@ Nothing was deleted or changed. The choice is back with Einar.
 - In the editor: the library reads 227 files and does not list the image; the picker opened from a staff entry does not offer it (closed without choosing). The live site answers 200 on `/`, `/um-okkur`, `/frettir`, `/verk`.
 - Reversible: setting `archived_at` back to null on that one row lists it again. Permanent removal waits for B1.
 
+**Rulings, 2026-11-16 (handbook and pre-launch).** Einar:
+- Captions and credits: „State plainly that these fields are saved in the CMS but are not currently displayed on the website."
+- Messages to DLD: „I'll communicate any important limitations, workflows and arrangements directly to DLD by email. The handbook should still explain the relevant functionality, but it shouldn't be the first or only place they learn about important arrangements."
+- „Leave pricing, warranty terms and other commercial arrangements out of the handbook."
+- Editable texts: approved; the handbook reflects current functionality, slogans and footer text included.
+- Filing: after his final review the approved version moves into its own dated folder under `drafts/`; „Don't file it as final before my approval."
+- Pre-launch checks handed to the coordinator: A8 on the demo environment („without intentionally disrupting DLD's production site or other tenants"; a defect is investigated and a fix proposed „before implementing anything that changes production behavior"); a browser-based visual review at desktop and mobile widths with screenshots, defects kept apart from design observations; the DLD workspace's `CLAUDE.md` brought up to date from the code; the four small clean-up items investigated with a recommendation each. „Do not delete accounts, revoke access or publish content without my explicit approval."
+- E7 stays on hold until the handbook review. In progress: workflow `dld-prelaunch`.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
