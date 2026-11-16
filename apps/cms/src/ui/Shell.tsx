@@ -1,11 +1,11 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 
-type ShellState = { open: () => void; close: () => void };
+type ShellState = { open: () => void; close: () => void; menuButton: RefObject<HTMLButtonElement | null> };
 
-const ShellContext = createContext<ShellState>({ open: () => undefined, close: () => undefined });
+const ShellContext = createContext<ShellState>({ open: () => undefined, close: () => undefined, menuButton: { current: null } });
 
 /** Opens and closes the drawer from anything inside the shell. */
 export const useShell = () => useContext(ShellContext);
@@ -17,9 +17,20 @@ export const useShell = () => useContext(ShellContext);
 export function Shell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
-  const state = useMemo(() => ({ open: () => setIsOpen(true), close: () => setIsOpen(false) }), []);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const state = useMemo(() => ({ open: () => setIsOpen(true), close: () => setIsOpen(false), menuButton }), []);
 
   useEffect(() => setIsOpen(false), [pathname]);
+  // When the drawer closes with focus left inside it, or lost to <body> because the control that held
+  // it just went hidden, the menu button that opened it takes focus.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !isOpen) {
+      const active = document.activeElement;
+      if (!active || active === document.body || active.closest('aside.side')) menuButton.current?.focus();
+    }
+    wasOpen.current = isOpen;
+  }, [isOpen]);
   useEffect(() => {
     if (!isOpen) return;
     const onKey = (event: KeyboardEvent) => {

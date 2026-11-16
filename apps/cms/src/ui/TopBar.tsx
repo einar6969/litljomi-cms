@@ -30,10 +30,10 @@ type Props = {
 
 /** The bar over a page: the menu button on small screens, breadcrumbs on large ones, the save status. */
 export function TopBar({ title, crumbs = [], home = false, saves = false, menuLabel = t.app.menu }: Props) {
-  const { open } = useShell();
+  const { open, menuButton } = useShell();
   return (
     <header className={home ? 'top-home' : saves ? 'top top-saves' : 'top'}>
-      <button type="button" className="icbtn top-menu" aria-label={menuLabel} onClick={open}>
+      <button ref={menuButton} type="button" className="icbtn top-menu" aria-label={menuLabel} onClick={open}>
         <Icon name="menu" size={20} />
       </button>
       <span className="top-name">{title}</span>
