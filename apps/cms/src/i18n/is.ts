@@ -430,6 +430,8 @@ export const is = {
     unsaved: 'Breytingar eru enn að vistast. Reyndu aftur eftir augnablik.',
     unavailable: 'Forskoðun er ekki í boði fyrir þennan vef.',
     failed: 'Ekki tókst að opna forskoðun. Reyndu aftur.',
+    // Approved wording; `{reitir}` is the fields at fault by their labels, joined as the publish refusal joins them.
+    invalid: 'Ekki hægt að forskoða fyrr en þetta er lagað: {reitir}',
   },
   asset: {
     title: 'Mynd',

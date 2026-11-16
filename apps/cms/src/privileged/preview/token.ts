@@ -7,6 +7,7 @@ import { getModule } from '@/modules/registry';
 // Not '@/lib/tenant': that module loads the editor's cookie-bound client (next/headers).
 import { isActive } from '@/lib/tenant-status';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { validate } from '../worker/validate';
 
 /**
  * The preview token route's logic (spec §7.5, plan M3-10). The editor's session is verified with
@@ -39,11 +40,17 @@ export type MintFailure =
   /** The tenant has no site that can preview (a preview URL and a preview secret). */
   | 'preview_unavailable'
   /** The tenant has more than one site that can preview and none was named. */
-  | 'site_required';
+  | 'site_required'
+  /**
+   * The draft does not satisfy its type's publishing requirements (the publish validator's), so the
+   * preview endpoint would refuse it. `fields` are the keys of the top-level fields at fault, once
+   * each; empty when the draft cannot be upcast or the cause is not a field.
+   */
+  | 'draft_invalid';
 
 export type MintResult =
   | { ok: true; token: string; expiresAt: number; url: string }
-  | { ok: false; failure: MintFailure };
+  | { ok: false; failure: MintFailure; fields?: string[] };
 
 type PreviewSite = { id: string; preview_url: string; preview_secret: string };
 type EntryRow = { id: string; tenant_id: string; type: string; slug: string | null; sort_at: string | null; draft_version: number };
@@ -70,6 +77,34 @@ function entryPath(tenant: string, e: EntryRow): string {
 }
 
 const fail = (failure: MintFailure): MintResult => ({ ok: false, failure });
+
+type DraftRead = { draft: { data: unknown; version: number; schema_version: number } } | null;
+
+/**
+ * The top-level fields the draft fails on, by the publish validator the worker uses (so the two
+ * agree), after the same in-memory upcast the preview endpoint does; null when it passes, or when
+ * the tenant's module does not know the type (the endpoint then answers for itself). The first
+ * path segment of each issue, once each, in order: the same naming the publish refusal uses.
+ */
+function invalidFields(tenant: string, type: string, read: NonNullable<DraftRead>): string[] | null {
+  const contentType = getModule(tenant)?.types.find((t) => t.name === type);
+  if (!contentType) return null;
+  let data: unknown;
+  try {
+    data = contentType.upcast(read.draft.data, read.draft.schema_version);
+  } catch {
+    return [];
+  }
+  const failure = validate(contentType, data);
+  if (failure === null) return null;
+  const keys: string[] = [];
+  const issues = Array.isArray(failure.issues) ? (failure.issues as Array<{ path?: unknown[] }>) : [];
+  for (const issue of issues) {
+    const first = Array.isArray(issue.path) ? issue.path[0] : undefined;
+    if (typeof first === 'string' && first !== '') keys.push(first);
+  }
+  return [...new Set(keys)];
+}
 
 // IPv4 loopback (127.0.0.0/8) as the URL parser normalises it, `localhost` and IPv6 `[::1]`.
 const LOOPBACK_IPV4 = /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/;
@@ -136,6 +171,16 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
   }
   if (!isAllowedPreviewUrl(url)) return fail('preview_unavailable');
 
+  // Option A: a draft the preview endpoint would refuse (the publish validator) is refused here,
+  // with the fields at fault. Read with the secret key, after the editor's RLS read above has
+  // decided the editor may see this entry; the answer is the editor's own draft's field keys.
+  const draft = await deps.admin.schema('api').rpc('worker_preview_draft', { p_tenant_id: tenantId, p_entry_id: input.entryId });
+  if (draft.error) throw new Error(`worker_preview_draft: ${draft.error.code}`);
+  const read = draft.data as DraftRead;
+  if (!read) return fail('not_found');
+  const fields = invalidFields(slug, row.type, read);
+  if (fields !== null) return { ok: false, failure: 'draft_invalid', fields };
+
   const exp = Math.floor(deps.nowSeconds()) + PREVIEW_TOKEN_TTL_SECONDS;
   const token = signPreviewToken({ tenant: slug, entry_id: input.entryId, draft_version: draftVersion, exp }, site.preview_secret);
   url.searchParams.set('token', token);
@@ -148,7 +193,7 @@ export async function mintPreviewToken(deps: MintDeps, input: MintInput): Promis
 
 const body = z.strictObject({ entryId: canonicalUuid, siteId: canonicalUuid.optional() });
 
-const STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409 };
+const STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409, draft_invalid: 422 };
 
 /** Never cached (§7.5, §13.2): the token is the editor's and short-lived. */
 const NO_STORE = { 'cache-control': 'private, no-store' };
@@ -160,8 +205,9 @@ const json = (status: number, value: unknown) =>
  * POST /api/preview-token with `{ entryId, siteId? }` as JSON. 200 `{ token, expiresAt, url }`;
  * 400 for another body; 401 without a valid session; 403 for a cross-origin request; 404 when the
  * editor cannot read the entry or names a site that is not one of its tenant's preview sites; 409
- * when the tenant has no preview site, or several and none named. The body of a failure is
- * `{ error: <code> }` only.
+ * when the tenant has no preview site, or several and none named; 422 `draft_invalid` when the
+ * draft fails the type's publishing requirements. The body of a failure is `{ error: <code> }`,
+ * with `fields` (the keys at fault) for 422.
  *
  * Cross-site requests: the session cookies are SameSite=Lax, so a cross-site POST carries none; a
  * request with an `Origin` other than the route's own is refused as well, and only a JSON body is
@@ -182,7 +228,7 @@ export async function handlePreviewTokenRequest(req: Request, deps: () => Promis
   if (!parsed.success) return json(400, { error: 'bad_request' });
   try {
     const result = await mintPreviewToken(await deps(), parsed.data);
-    if (!result.ok) return json(STATUS[result.failure], { error: result.failure });
+    if (!result.ok) return json(STATUS[result.failure], result.fields ? { error: result.failure, fields: result.fields } : { error: result.failure });
     return json(200, { token: result.token, expiresAt: result.expiresAt, url: result.url });
   } catch (error) {
     // The error carries codes only, never a secret or the token.

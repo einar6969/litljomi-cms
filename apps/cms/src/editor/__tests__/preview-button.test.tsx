@@ -26,7 +26,9 @@ afterEach(async () => {
 const button = () => container.querySelector('button')!;
 const alertText = () => container.querySelector('[role="alert"]')?.textContent ?? null;
 
-async function render(o: { answer?: PreviewTokenAnswer | Error; unsaved?: boolean; disabled?: boolean; blocked?: boolean } = {}) {
+const LABELS = { title: 'Titill', startDate: 'Upphaf', program: 'Dagskrá' };
+
+async function render(o: { answer?: PreviewTokenAnswer | Error; unsaved?: boolean; disabled?: boolean; blocked?: boolean; version?: number } = {}) {
   const request = vi.fn(async () => {
     if (o.answer instanceof Error) throw o.answer;
     return o.answer ?? { status: 200, body: { token: 'a.b', expiresAt: 1, url: URL_OK } };
@@ -37,7 +39,7 @@ async function render(o: { answer?: PreviewTokenAnswer | Error; unsaved?: boolea
   const navigateHere = vi.fn();
   await act(async () =>
     root.render(
-      <PreviewButton entryId={ENTRY} unsaved={() => o.unsaved ?? false} disabled={o.disabled} request={request} openTab={openTab} navigateHere={navigateHere} />,
+      <PreviewButton entryId={ENTRY} unsaved={() => o.unsaved ?? false} disabled={o.disabled} request={request} openTab={openTab} navigateHere={navigateHere} fieldLabels={LABELS} version={o.version} />,
     ),
   );
   return { request, navigate, close, openTab, navigateHere };
@@ -112,5 +114,71 @@ describe('PreviewButton', () => {
     expect(close).toHaveBeenCalledTimes(1);
     expect(alertText()).toBe(text);
     expect(button().disabled).toBe(false);
+  });
+
+  describe('a draft that cannot be previewed (422 draft_invalid)', () => {
+    const invalid = (fields: string[]): PreviewTokenAnswer => ({ status: 422, body: { error: 'draft_invalid', fields } });
+
+    it('opens no preview: the blank tab is closed, nothing is navigated, and the editor tab names the fields by label', async () => {
+      const { navigate, close, navigateHere } = await render({ answer: invalid(['title', 'startDate']) });
+      await act(async () => button().click());
+      expect(navigate).not.toHaveBeenCalled();
+      expect(navigateHere).not.toHaveBeenCalled();
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(alertText()).toBe('Ekki hægt að forskoða fyrr en þetta er lagað: Titill, Upphaf');
+      expect(button().disabled).toBe(false);
+    });
+
+    it('names the fields as the publish refusal does: a key without a label as itself, generic when none is known', async () => {
+      await render({ answer: invalid(['location']) });
+      await act(async () => button().click());
+      expect(alertText()).toBe('Ekki hægt að forskoða fyrr en þetta er lagað: location');
+      await render({ answer: invalid([]) });
+      await act(async () => button().click());
+      expect(alertText()).toBe(`Ekki hægt að forskoða fyrr en þetta er lagað: ${t.publish.invalidGeneric}`);
+    });
+
+    it('with the browser blocking the new tab, still navigates nowhere', async () => {
+      const { navigateHere, request } = await render({ blocked: true, answer: invalid(['title']) });
+      await act(async () => button().click());
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(navigateHere).not.toHaveBeenCalled();
+      expect(alertText()).toContain('Titill');
+    });
+
+    it('is cleared when the draft changes', async () => {
+      const mount = (version: number) =>
+        act(async () =>
+          root.render(
+            <PreviewButton entryId={ENTRY} unsaved={() => false} fieldLabels={LABELS} version={version} request={async () => invalid(['title'])} openTab={() => ({ navigate: vi.fn(), close: vi.fn() })} />,
+          ),
+        );
+      await mount(4);
+      await act(async () => button().click());
+      expect(alertText()).not.toBeNull();
+      await mount(5);
+      expect(alertText()).toBeNull();
+    });
+
+    it('is cleared when a later preview succeeds', async () => {
+      const answers: PreviewTokenAnswer[] = [invalid(['title']), { status: 200, body: { token: 'a.b', expiresAt: 1, url: URL_OK } }];
+      const navigate = vi.fn();
+      await act(async () =>
+        root.render(<PreviewButton entryId={ENTRY} unsaved={() => false} fieldLabels={LABELS} request={async () => answers.shift()!} openTab={() => ({ navigate, close: vi.fn() })} />),
+      );
+      await act(async () => button().click());
+      expect(alertText()).not.toBeNull();
+      await act(async () => button().click());
+      expect(alertText()).toBeNull();
+      expect(navigate).toHaveBeenCalledWith(URL_OK);
+    });
+
+    it('leaves the unsaved guard first: with unsaved edits no tab opens and no token is asked for', async () => {
+      const { request, openTab } = await render({ unsaved: true, answer: invalid(['title']) });
+      await act(async () => button().click());
+      expect(openTab).not.toHaveBeenCalled();
+      expect(request).not.toHaveBeenCalled();
+      expect(alertText()).toBe(t.preview.unsaved);
+    });
   });
 });

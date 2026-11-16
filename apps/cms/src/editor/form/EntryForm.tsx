@@ -158,7 +158,7 @@ export function EntryForm({
             onArchivableChange={archivable ? setNotPublished : undefined}
           >
             {/* Preview shows the saved draft (spec §7.5, M3-12). */}
-            <PreviewButton entryId={entryId} disabled={blocked} unsaved={() => autosave.state === 'saving' || autosave.pendingData() !== null} />
+            <PreviewButton entryId={entryId} disabled={blocked} fieldLabels={fieldLabels} version={autosave.version} unsaved={() => autosave.state === 'saving' || autosave.pendingData() !== null} />
           </PublishPanel>
           <div className="slot-hist">
             <RevisionHistory entryId={entryId} revisions={revisions} version={autosave.version} disabled={blocked} hasUnsaved={hasUnsaved} />

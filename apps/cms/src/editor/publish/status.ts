@@ -249,6 +249,15 @@ function referenceLine(ref: RefusedReference, labels: Readonly<Record<string, st
   return p.line.replace('{field}', field).replace('{target}', target).replace('{reason}', reason);
 }
 
+/** A field's name in a refusal: its editor label, or its key when it has none. Publish and preview name fields alike. */
+export const fieldName = (key: string, labels: Readonly<Record<string, string>>): string => (Object.hasOwn(labels, key) ? labels[key]! : key);
+
+/** The fields a refused preview names, joined as the publish refusal joins them; generic when none is known. */
+export function previewRefusal(keys: readonly string[], labels: Readonly<Record<string, string>>): string {
+  const names = keys.map((key) => fieldName(key, labels));
+  return t.preview.invalid.replace('{reitir}', names.length > 0 ? names.join(', ') : t.publish.invalidGeneric);
+}
+
 function invalidState(row: PublicationStatusRow, labels: Readonly<Record<string, string>>, titles: Readonly<Record<string, string | null>>): DisplayState {
   const error = isObject(row.error) ? row.error : {};
   const named = (names: string[], detail?: string, lines?: string[]): DisplayState => ({
@@ -265,7 +274,7 @@ function invalidState(row: PublicationStatusRow, labels: Readonly<Record<string,
   if (error.code === DRAFT_OUTDATED) return { label: `${t.publish.invalid} ${t.publish.outdated}`, tone: 'error', detail: t.publish.outdatedDetail };
   if (error.code === 'slug_required') return named([t.editor.slug.label], t.publish.invalidDetail);
   const keys = fieldKeysOf(error);
-  const names = keys.map((key) => (Object.hasOwn(labels, key) ? labels[key]! : key));
+  const names = keys.map((key) => fieldName(key, labels));
   if (error.code === 'invalid_reference') {
     const refs = refusedReferences(error);
     const lines = refs.map((ref) => referenceLine(ref, labels, titles)).filter((line): line is string => line !== null);

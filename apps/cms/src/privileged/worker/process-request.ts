@@ -26,6 +26,7 @@ import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import { contextFromRead, localStackOrigin, publicMediaUrl, type ReadRef } from './projection-context';
 import { callRpc, isApiError } from './rpc';
+import { depthGuarded, issuesOf, validate, type Failure } from './validate';
 import { MEDIA_PRIVATE, privateMediaPath } from './storage-paths';
 
 export type RequestStatus = 'committed' | 'failed_validation' | 'superseded' | 'rejected' | 'failed' | 'skipped';
@@ -421,29 +422,6 @@ async function mismatchedOriginals(
   return results.filter((m): m is MetadataMismatch => m !== null);
 }
 
-type Failure = Record<string, unknown> | null;
-
-/**
- * Runs a check. A RangeError (the validator's or a projection's recursion overflowing the stack on
- * very deep nesting; Task 14 security r1) is a failed validation, not a crash.
- */
-function depthGuarded(check: () => Failure): Failure {
-  try {
-    return check();
-  } catch (error) {
-    if (error instanceof RangeError) return { code: 'too_deep' };
-    throw error;
-  }
-}
-
-/** Strict validation (the publish validator). */
-function validate(type: ContentType, data: unknown): Failure {
-  return depthGuarded(() => {
-    const parsed = type.publishValidator().safeParse(data);
-    return parsed.success ? null : { code: 'invalid_data', issues: issuesOf(parsed.error.issues) };
-  });
-}
-
 /** The pre-commit projection; its result is discarded, only its failure matters. */
 function project(type: ContentType, data: unknown, ctx: ProjectionContext): Failure {
   return depthGuarded(() => {
@@ -455,13 +433,4 @@ function project(type: ContentType, data: unknown, ctx: ProjectionContext): Fail
       throw error;
     }
   });
-}
-
-/** Zod issues as stored on the request: code, path and message only (JSON-safe). */
-function issuesOf(issues: ReadonlyArray<{ code: string; path: ReadonlyArray<PropertyKey>; message: string }>) {
-  return issues.map((i) => ({
-    code: i.code,
-    path: i.path.map((p) => (typeof p === 'symbol' ? String(p) : p)),
-    message: i.message,
-  }));
 }
