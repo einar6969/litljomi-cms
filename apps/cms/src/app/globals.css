@@ -440,6 +440,28 @@
     background: var(--danger-bg);
   }
 
+  /* Pressed (Einar, 2026-11-16): a step past hover, colour only, at once; never on a disabled button. */
+  .btn:not(:disabled):active {
+    transition-duration: 0s;
+  }
+
+  .btn-go:not(:disabled):active {
+    filter: brightness(0.9);
+  }
+
+  .btn-ink:not(:disabled):active {
+    background: #3a3a34;
+  }
+
+  .btn-line:not(:disabled):active,
+  .btn-quiet:not(:disabled):active {
+    background: var(--border);
+  }
+
+  .btn-off:not(:disabled):active {
+    background: var(--danger-line);
+  }
+
   .btn:disabled,
   .btn[aria-disabled='true'] {
     border-color: var(--border);
@@ -1483,6 +1505,70 @@
     padding: 16px;
   }
 
+  /* "Birt á vef": the check is an icon after the text, not a character screen readers read. */
+  .state > span .ic {
+    margin-left: 6px;
+    vertical-align: -3px;
+  }
+
+  .pub-save,
+  .unpub-out {
+    display: none;
+  }
+
+  /* An entry's heading: its type above, its title as typed (EntryForm). */
+  .ed-kicker {
+    margin-bottom: 2px;
+    color: var(--ink-muted);
+    font: 600 13px/18px var(--display);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .ed-head h1 {
+    overflow-wrap: anywhere;
+  }
+
+  /* A link's page being read (LinkPending, useLinkStatus): a small spinner beside it, after 150 ms,
+     so a quick navigation shows nothing. */
+  .link-pending {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    vertical-align: -1px;
+    animation:
+      hub-spin 0.8s linear infinite,
+      hub-appear 0.18s ease-out 0.15s both;
+  }
+
+  @keyframes hub-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .pub-acts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* "Taka af vef" is the second cell of the panel's buttons; its question takes the whole row. */
+  .unpub-in {
+    display: contents;
+  }
+
+  .unpub-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .unpub-in.unpub-ask {
+    grid-column: 1 / -1;
+  }
+
   .slot-hist {
     display: flex;
     flex-direction: column;
@@ -1861,6 +1947,33 @@
 
   .help-dialog::backdrop {
     background: rgba(32, 28, 20, 0.45);
+  }
+
+  /* The two dialogs open with a short fade and settle from 98 % (Einar, 2026-11-16); they close at
+     once. A browser without @starting-style opens them at once. */
+  .help-dialog[open],
+  .picker[open] {
+    transition:
+      opacity 0.16s ease-out,
+      transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .help-dialog[open]::backdrop,
+  .picker[open]::backdrop {
+    transition: background-color 0.16s ease-out;
+  }
+
+  @starting-style {
+    .help-dialog[open],
+    .picker[open] {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+
+    .help-dialog[open]::backdrop,
+    .picker[open]::backdrop {
+      background-color: transparent;
+    }
   }
 
   .help-dialog-head,
@@ -2422,10 +2535,20 @@
       visibility: hidden;
     }
 
+    /* Closing (Shell's is-closing, 200 ms): it slides shut a little faster than it opens, and is
+       hidden once out of view. Only a real close animates; crossing 1024 px does not. */
+    .app.is-closing .side {
+      transition:
+        transform 0.16s cubic-bezier(0.4, 0, 1, 1),
+        visibility 0s linear 0.16s;
+    }
+
     .app.is-open .side {
       transform: none;
       visibility: visible;
-      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+      transition:
+        transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+        visibility 0s;
     }
 
     .csl-side {
@@ -2520,6 +2643,63 @@
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: 0 -10px 24px -18px rgba(64, 54, 30, 0.3);
+    }
+
+    /* The pinned bar (Einar, 2026-11-16): one row with the publication state and the save status,
+       one with Birta and Forskoða. The steps and the explanation stay off it unless something went
+       wrong; "Taka af vef" and its question sit after the form instead (.unpub-out). */
+    .pub-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .pub-head .state {
+      min-width: 0;
+    }
+
+    .pub-save {
+      display: block;
+      flex: none;
+    }
+
+    .top-save {
+      display: none;
+    }
+
+    .pub .track,
+    .pub .pub-detail {
+      display: none;
+    }
+
+    .pub[data-tone='error'] .pub-detail {
+      display: block;
+    }
+
+    .pub-acts {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 8px;
+    }
+
+    .pub-acts > .btns {
+      display: contents;
+    }
+
+    .unpub-in,
+    .unpub-in.unpub-ask {
+      display: none;
+    }
+
+    .unpub-out {
+      display: block;
+      order: 1;
+      padding: 16px;
+    }
+
+    .unpub-out .unpub > .btn {
+      width: 100%;
     }
 
     /* The panel stays in view over the form, so it keeps to what it must show. */

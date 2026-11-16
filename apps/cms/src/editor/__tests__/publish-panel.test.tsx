@@ -62,6 +62,12 @@ const stateText = () => container.querySelector('[data-testid="publish-state"]')
 const button = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === name);
 const advance = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
+/** "Taka af vef", then "Já, taka af vef": it asks first (Einar, 2026-11-16). */
+async function confirmUnpublish() {
+  await act(async () => button(t.publish.unpublish)!.click());
+  await act(async () => button(t.publish.unpublishConfirmButton)!.click());
+}
+
 type PanelProps = Parameters<typeof PublishPanel>[0];
 async function renderPanel(props: Partial<PanelProps> & Pick<PanelProps, 'loadStatus'>) {
   const publish = vi.fn<NonNullable<PanelProps['publish']>>(async () => ({ requestId: REQUEST }));
@@ -87,6 +93,34 @@ async function renderPanel(props: Partial<PanelProps> & Pick<PanelProps, 'loadSt
 }
 
 describe('PublishPanel', () => {
+  it('asks before taking an entry off the site; "Hætta við" keeps it there', async () => {
+    const loadStatus = vi.fn(async () => live());
+    const { unpublish } = await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 4 });
+    await act(async () => button(t.publish.unpublish)!.click());
+    expect(unpublish).not.toHaveBeenCalled();
+    const question = container.querySelector('[role="group"]');
+    expect(question?.textContent).toContain(t.publish.unpublishConfirm);
+    expect(document.activeElement?.textContent).toBe(t.publish.cancel);
+    await act(async () => button(t.publish.cancel)!.click());
+    expect(container.querySelector('[role="group"]')).toBeNull();
+    expect(document.activeElement?.textContent).toBe(t.publish.unpublish);
+    expect(unpublish).not.toHaveBeenCalled();
+    await confirmUnpublish();
+    expect(unpublish).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens with the status the page read, then keeps reading it until it is final', async () => {
+    const loadStatus = vi.fn(async () => live());
+    await act(async () =>
+      root.render(<PublishPanel entryId={ENTRY} version={4} initiallyPublished publishedVersion={4} fieldLabels={{}} loadStatus={loadStatus} initialStatus={live()} />),
+    );
+    // Before any read of its own the panel shows the page's state, never "Sæki stöðu…".
+    expect(stateText()).toBe(t.publish.live);
+    await advance(0);
+    expect(loadStatus).toHaveBeenCalledTimes(1);
+    expect(stateText()).toBe(t.publish.live);
+  });
+
   it('shows "Ekki birt" for an entry without a request and does not poll', async () => {
     const loadStatus = vi.fn(async () => null);
     await renderPanel({ loadStatus });
@@ -111,7 +145,7 @@ describe('PublishPanel', () => {
     await advance(POLL_MS);
     expect(stateText()).toBe(t.publish.revalidated);
     await advance(POLL_MS);
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
     const calls = loadStatus.mock.calls.length;
     await advance(POLL_MS * 5);
     expect(loadStatus).toHaveBeenCalledTimes(calls);
@@ -124,12 +158,12 @@ describe('PublishPanel', () => {
     const answers = [live({ request_id: OLD_REQUEST }), live({ request_id: OLD_REQUEST }), live()];
     const loadStatus = vi.fn(async () => answers.shift() ?? live());
     await renderPanel({ loadStatus, initiallyPublished: true });
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
     await act(async () => button(t.publish.publish)!.click());
     await advance(0);
     expect(stateText()).toBe(t.publish.inProgress);
     await advance(POLL_MS);
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
     expect(loadStatus).toHaveBeenCalledTimes(3);
   });
 
@@ -137,7 +171,7 @@ describe('PublishPanel', () => {
     const answers = [live(), row({ action: 'unpublish' }), live({ action: 'unpublish' })];
     const loadStatus = vi.fn(async () => answers.shift() ?? live({ action: 'unpublish' }));
     const { unpublish } = await renderPanel({ loadStatus, initiallyPublished: true });
-    await act(async () => button(t.publish.unpublish)!.click());
+    await confirmUnpublish();
     await advance(0);
     expect(unpublish).toHaveBeenCalledWith(ENTRY);
     await advance(POLL_MS);
@@ -174,7 +208,7 @@ describe('PublishPanel', () => {
     expect(button(t.publish.unpublish)!.disabled).toBe(false);
     // The panel follows the check until it is final.
     await advance(POLL_MS);
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
   });
 
   it('names the failing fields by their labels', async () => {
@@ -192,7 +226,7 @@ describe('PublishPanel', () => {
     await renderPanel({ loadStatus, unpublish, initiallyPublished: true });
     expect(stateText()).toBe(before);
 
-    await act(async () => button(t.publish.unpublish)!.click());
+    await confirmUnpublish();
     await advance(0);
 
     expect(unpublish).toHaveBeenCalledWith(ENTRY);
@@ -208,7 +242,7 @@ describe('PublishPanel', () => {
     const unpublish = vi.fn(async () => ({ requestId: REPEAT }));
     await renderPanel({ loadStatus, unpublish, initiallyPublished: true });
 
-    await act(async () => button(t.publish.unpublish)!.click());
+    await confirmUnpublish();
     await advance(0);
 
     expect(stateText()).toBe(displayState(first).label);
@@ -246,11 +280,11 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe(t.publish.loading);
     expect(stateText()).not.toBe(t.publish.none);
     await act(async () => answer(live()));
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
   });
 
   // A10 (probe §14, 11): live, but the draft has moved on since.
-  it('does not show "Birt á vef ✓" while the draft has changes that are not published', async () => {
+  it('does not show "Birt á vef" while the draft has changes that are not published', async () => {
     const loadStatus = vi.fn(async () => live());
     await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 3, version: 5 });
     expect(stateText()).toBe(t.publish.changed);
@@ -263,7 +297,7 @@ describe('PublishPanel', () => {
     let shown = live();
     const loadStatus = vi.fn(async () => shown);
     const { publish } = await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 4, version: 4 });
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
     // The autosave saved an edit: version 5.
     await act(async () => root.render(<PublishPanel entryId={ENTRY} version={5} initiallyPublished publishedVersion={4} fieldLabels={{}} publish={publish} loadStatus={loadStatus} />));
     expect(stateText()).toBe(t.publish.changed);
@@ -273,7 +307,7 @@ describe('PublishPanel', () => {
     await act(async () => button(t.publish.publish)!.click());
     await advance(0);
     expect(publish).toHaveBeenLastCalledWith(ENTRY, 5);
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
   });
 
   // A publish this panel did not send (the page was opened while it was on its way) settles: the
@@ -291,14 +325,14 @@ describe('PublishPanel', () => {
     expect(stateText()).not.toContain('✓');
   });
 
-  it('a re-publish that settles after the page opened mid-flight shows "Birt á vef ✓" once everything is published', async () => {
+  it('a re-publish that settles after the page opened mid-flight shows "Birt á vef" once everything is published', async () => {
     const answers = [row({}), live()];
     const loadStatus = vi.fn(async () => answers.shift() ?? live());
     // Rendered while version 3 was the published one; the request on its way carried version 5.
     await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 3, version: 5, loadPublishedVersion: async () => 5 });
     expect(stateText()).toBe(t.publish.inProgress);
     await advance(POLL_MS);
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
   });
 
   it('claims nothing while the published version cannot be read, and reads it again', async () => {
@@ -343,7 +377,7 @@ describe('PublishPanel', () => {
     await act(async () => button(t.publish.publish)!.click());
     expect(onArchivableChange).toHaveBeenLastCalledWith(false);
     await advance(POLL_MS);
-    expect(stateText()).toBe('Birt á vef ✓');
+    expect(stateText()).toBe('Birt á vef');
     expect(onArchivableChange).toHaveBeenLastCalledWith(false);
   });
 

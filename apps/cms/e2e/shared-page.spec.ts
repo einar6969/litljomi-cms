@@ -48,6 +48,7 @@ async function startUnpublished(page: Page, withdrawn: string): Promise<void> {
   await expect(state(page)).not.toHaveText(t.publish.none, { timeout: 3_000 }).catch(() => undefined);
   if ((await unpublish.count()) === 0) return;
   await unpublish.click();
+  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   await expect(state(page)).toHaveText(withdrawn, CONFIRMED);
 }
 
@@ -94,6 +95,7 @@ test('a singleton shown on a shared page: publish and withdrawal confirmed there
   await page.goto(`/t/demo/events-page/${entryId}`);
   await expect(state(page)).toHaveText(t.publish.changed, CONFIRMED);
   await page.getByRole('button', { name: t.publish.unpublish }).click();
+  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   await expect(detail(page)).toHaveText(t.publish.removedDetail);
   const gone = await sitePage('/events');
@@ -117,6 +119,7 @@ test('a singleton with no site integration: published but not confirmed, in word
 
   // Withdrawn again, so the demo tenant's overview is as other specs expect it; never "Tekið af vef".
   await page.getByRole('button', { name: t.publish.unpublish }).click();
+  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   await expect(state(page)).toHaveText(t.publish.removedNothingChecked, CONFIRMED);
   await expect(detail(page)).toHaveText(t.publish.removedNothingCheckedDetail);
 });

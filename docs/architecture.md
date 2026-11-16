@@ -534,7 +534,7 @@ A site's own new deployment needs storage to be reachable at build time; it fail
 | **Committed** | `worker_commit_publish` committed: validated and recorded as the CMS's published version | "Í birtingu…" |
 | **Delivered** | Release N containing the commit was written, read back, and `current.json` read back shows N | "Í birtingu…" |
 | **Revalidated** | Each active site's revalidation route verified the signature, called `revalidateTag`, and returned 2xx (`site_deliveries.notify_status = ok`) | "Bíður eftir vefnum" |
-| **Live** | Every check the module declares for the entry passed (below), and every public media URL in the entry's new projection returns 200 | "Birt á vef ✓" |
+| **Live** | Every check the module declares for the entry passed (below), and every public media URL in the entry's new projection returns 200 | "Birt á vef", with a check icon |
 | **Delivered, nothing checked** | Revalidated, every public media URL in the entry's new projection returns 200, and the module declares no page check for the entry (below) | "Birt, ekki staðfest á vef" (unpublish: "Tekið úr birtingu, ekki staðfest á vef") |
 | **Published before the site, not checked yet** | The entry's release was delivered before the site's first delivery and never to that site; the sweep has not yet checked it there (below) | "Bíður athugunar á vefnum" (pending) |
 | **Published before the site, not checked** | As above, and the sweep's checks there ran out without passing (below) | "Birt, ekki athugað á vef" (a final warning) |

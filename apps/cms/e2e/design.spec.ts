@@ -436,6 +436,8 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     await shoot(page, 'form-restored');
 
     await page.getByRole('button', { name: t.publish.unpublish }).click();
+
+    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
     await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
     await expect(state(page)).toHaveAttribute('data-tone', 'neutral');
     await expect(state(page).locator('[class*="animate-pulse"]')).toHaveCount(0);

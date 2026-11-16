@@ -67,6 +67,7 @@ test.describe('A6: archive an entry that is not published', () => {
     await expect(page.getByRole('region', { name: t.editor.archive.title })).toHaveCount(0);
     // Taken down again, so later specs do not see it; then it can be archived.
     await page.getByRole('button', { name: t.publish.unpublish }).click();
+    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
     await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
     await expect(page.getByRole('region', { name: t.editor.archive.title })).toBeVisible();
   });
@@ -91,7 +92,8 @@ test.describe('A10: editor fixes from the probe', () => {
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
 
-    // Opening the published entry: while its status read is held back, the panel never says "Ekki birt".
+    // Opening the published entry: the page reads the status on the server and the panel opens with
+    // it, so while the browser's own read is held back the panel shows that, never "Ekki birt".
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => (release = resolve));
     await page.route('**/rest/v1/publication_status*', async (route: Route) => {
@@ -99,7 +101,7 @@ test.describe('A10: editor fixes from the probe', () => {
       await route.fallback().catch(() => undefined);
     });
     await page.reload();
-    await expect(state(page)).toHaveText(t.publish.loading);
+    await expect(state(page)).toHaveText(t.publish.live);
     release();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -116,6 +118,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
     await page.getByRole('button', { name: t.publish.unpublish }).click();
+    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
     await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   });
 

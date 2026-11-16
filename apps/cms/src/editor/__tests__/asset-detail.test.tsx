@@ -6,7 +6,7 @@ import { t } from '@/i18n/is';
 
 const actions = vi.hoisted(() => ({ assetPreviewAction: vi.fn(), updateAssetAction: vi.fn(), updateAssetTextAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
-vi.mock('next/link', () => ({ default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 
 const { AssetDetail } = await import('../media/AssetDetail');
 type DetailProps = Parameters<typeof AssetDetail>[0];

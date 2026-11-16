@@ -74,11 +74,16 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
 
   // M5-01: a second panel, opened before the withdrawal, goes stale.
   const stale = await page.context().newPage();
+  // The panel opens with the status the page read on the server; it is stale only once its own
+  // first read has answered (and found the state final), so the test waits for that read.
+  const staleRead = stale.waitForResponse((response) => response.url().includes('/rest/v1/publication_status'));
   await stale.goto(page.url());
+  await staleRead;
   await expect(state(stale)).toHaveText(t.publish.live, CONFIRMED);
 
   // Unpublish: "Tekið af vef", and its detail promises nothing about caches.
   await page.getByRole('button', { name: t.publish.unpublish }).click();
+  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   await expect(page.getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
   expect(await currentHash(entryId)).toBeNull();
@@ -89,6 +94,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
 
   // The stale panel's unpublish is a plain refusal; the entry's status does not change.
   await stale.getByRole('button', { name: t.publish.unpublish }).click();
+  await stale.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
   // (Next.js's own route announcer is also an alert, so the notice is picked by its text.)
   await expect(stale.getByRole('alert').filter({ hasText: t.publish.notPublished })).toBeVisible();
   await page.reload();

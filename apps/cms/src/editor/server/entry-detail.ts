@@ -1,4 +1,5 @@
 import 'server-only';
+import { PUBLICATION_STATUS_COLUMNS, type PublicationStatusRow } from '@/editor/publish/status';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
 export type EntryDetail = {
@@ -24,4 +25,14 @@ export async function readEntryDetail(client: SupabaseClient, entryId: string, t
   const result = await client.rpc('entry_detail_by_id', { p_entry_id: entryId });
   const row = result.data as EntryDetail | null;
   return { error: result.error, status: result.status, data: row?.tenant_id === tenantId ? row : null };
+}
+
+/**
+ * The entry's `api.publication_status` row (null: no request yet), read with the editor's session
+ * for the publish panel's first state: the same read the panel makes in the browser. Undefined
+ * when the read fails, so the panel reads it itself.
+ */
+export async function readPublicationStatus(client: SupabaseClient, entryId: string): Promise<PublicationStatusRow | null | undefined> {
+  const { data, error } = await client.from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('entry_id', entryId).maybeSingle();
+  return error ? undefined : ((data as PublicationStatusRow | null) ?? null);
 }

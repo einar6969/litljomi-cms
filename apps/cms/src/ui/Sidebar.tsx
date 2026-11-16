@@ -9,6 +9,7 @@ import { Icon } from './Icon';
 import { useShell } from './Shell';
 import { SignOutForm } from './SignOutForm';
 import { Wordmark } from './Wordmark';
+import { LinkPending } from './LinkPending';
 
 type Props = {
   tenant?: { slug: string; name: string };
@@ -49,6 +50,7 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
                       <li key={item.type}>
                         <Link href={href} aria-current={here ? 'page' : undefined}>
                           {item.label}
+                          <LinkPending />
                         </Link>
                       </li>
                     );
@@ -62,6 +64,7 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
                 <Link href={`${base}/assets`} aria-current={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`) ? 'page' : undefined}>
                   <Icon name="image" />
                   {t.library.title}
+                  <LinkPending />
                 </Link>
               </li>
             </ul>

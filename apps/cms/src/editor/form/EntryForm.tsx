@@ -11,7 +11,8 @@ import { Notice } from '@/ui/Notice';
 import { SAVE_SLOT_ID } from '@/ui/TopBar';
 import { useAutosave, type SaveDraft, type TheirVersion } from '../autosave';
 import { PreviewButton } from '../publish/PreviewButton';
-import { PublishPanel } from '../publish/PublishPanel';
+import { PANEL_SAVE_SLOT_ID, PublishPanel } from '../publish/PublishPanel';
+import type { PublicationStatusRow } from '../publish/status';
 import type { RevisionSummary } from '../revisions';
 import { onSignOut, unsavedStore } from '../unsaved';
 import { ArchiveEntry } from './ArchiveEntry';
@@ -42,6 +43,14 @@ type Props = {
   revisions?: readonly RevisionSummary[];
   /** The page was opened right after a restore: it says so once. */
   restored?: boolean;
+  /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
+  initialStatus?: PublicationStatusRow | null;
+  /**
+   * The page's heading (Einar, 2026-11-16): `back` is the way back to the list, `kicker` the type's
+   * name above the heading. The heading is the entry's title as it is typed, or `fixed` (a
+   * singleton's name).
+   */
+  heading?: { back: ReactNode; kicker?: string; fixed?: string };
 };
 
 /**
@@ -77,6 +86,8 @@ export function EntryForm({
   archivable = false,
   revisions = [],
   restored = false,
+  initialStatus,
+  heading,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const latest = useRef(data);
@@ -121,8 +132,18 @@ export function EntryForm({
   // Whether the publish panel says the entry is not published, with nothing on its way (A6).
   const [notPublished, setNotPublished] = useState(false);
 
+  const typedTitle = data[titleKey];
+  const title = typeof typedTitle === 'string' && typedTitle.trim() !== '' ? typedTitle : t.entries.untitled;
+
   return (
     <EditorTenantProvider value={tenant}>
+      {heading ? (
+        <div className="ed-head">
+          {heading.back}
+          {heading.kicker ? <p className="ed-kicker">{heading.kicker}</p> : null}
+          <h1>{heading.fixed ?? title}</h1>
+        </div>
+      ) : null}
       {restored ? (
         <Notice tone="success" role="status">
           {t.editor.history.restored}
@@ -135,7 +156,12 @@ export function EntryForm({
       ) : (
         <SaveProblem state={autosave.state} retry={autosave.retry} />
       )}
-      <SaveSlot>
+      {/* The save status is shown in the top bar, and below 1024 px in the publish panel's pinned bar,
+          where it stays in view; CSS shows one of the two. */}
+      <SaveSlot target={SAVE_SLOT_ID}>
+        <SaveLine state={autosave.state} />
+      </SaveSlot>
+      <SaveSlot target={PANEL_SAVE_SLOT_ID}>
         <SaveLine state={autosave.state} />
       </SaveSlot>
       <div className="ed">
@@ -156,6 +182,7 @@ export function EntryForm({
             publishedVersion={publishedVersion}
             fieldLabels={fieldLabels}
             onArchivableChange={archivable ? setNotPublished : undefined}
+            initialStatus={initialStatus}
           >
             {/* Preview shows the saved draft (spec §7.5, M3-12). */}
             <PreviewButton entryId={entryId} disabled={blocked} fieldLabels={fieldLabels} version={autosave.version} unsaved={() => autosave.state === 'saving' || autosave.pendingData() !== null} />
@@ -171,11 +198,14 @@ export function EntryForm({
   );
 }
 
-/** Puts the save status in the top bar, where it stays in view; without a bar it stays in place. */
-function SaveSlot({ children }: { children: ReactNode }) {
+/**
+ * Puts the save status in its slot (the top bar's, or the publish panel's), where it stays in view.
+ * Without the slot it renders nothing: the other slot shows the status.
+ */
+function SaveSlot({ target, children }: { target: string; children: ReactNode }) {
   const [slot, setSlot] = useState<Element | null>(null);
-  useEffect(() => setSlot(document.getElementById(SAVE_SLOT_ID)), []);
-  return slot ? createPortal(children, slot) : children;
+  useEffect(() => setSlot(document.getElementById(target)), [target]);
+  return slot ? createPortal(children, slot) : null;
 }
 
 function SaveLine({ state }: { state: ReturnType<typeof useAutosave>['state'] }) {

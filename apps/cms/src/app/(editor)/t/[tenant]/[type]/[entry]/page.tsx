@@ -9,7 +9,7 @@ import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { tenantMetadata } from '@/editor/page-title';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
-import { readEntryDetail } from '@/editor/server/entry-detail';
+import { readEntryDetail, readPublicationStatus } from '@/editor/server/entry-detail';
 import { resolveEntryKey } from '@/editor/server/entry-ref';
 import { loadRevisionHistory } from '@/editor/server/restore-revision';
 import { t } from '@/i18n/is';
@@ -19,6 +19,7 @@ import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
 import { Icon } from '@/ui/Icon';
 import { TopBar, type Crumb } from '@/ui/TopBar';
+import { LinkPending } from '@/ui/LinkPending';
 
 type Props = {
   /** `entry`: the entry's slug or id (editor/entry-url.ts). */
@@ -82,7 +83,9 @@ export default async function EntryPage({ params, searchParams }: Props) {
   // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
   // which shows no form until it is updated.
   const outdated = entry.schema_version < type.version;
-  const revisions = outdated ? [] : await loadRevisionHistory(client, tenant.id, entryId);
+  const [revisions, initialStatus] = outdated
+    ? [[], undefined]
+    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId), readPublicationStatus(client, entryId)]);
   const restored = (await searchParams)?.[RESTORED_PARAM] === '1';
   const published = entry.status === 'published' || entry.status === 'changed';
   const fields = describeFields(type);
@@ -99,17 +102,23 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const crumbs: Crumb[] = singleton
     ? [{ label: tenant.name, href: tenantPath, name: backName }, { label: listLabel }]
     : [{ label: tenant.name, href: tenantPath }, { label: listLabel, href: backTo, name: backName }, { label: title }];
+  const back = (
+    <Link href={backTo} className="back">
+      <Icon name="chevronLeft" />
+      {backName}
+      <LinkPending />
+    </Link>
+  );
   return (
     <>
       <TopBar title={tenant.name} crumbs={crumbs} saves={!outdated} />
       <main className="page">
-        <div>
-          <Link href={backTo} className="back">
-            <Icon name="chevronLeft" />
-            {backName}
-          </Link>
-          <h1>{type.label}</h1>
-        </div>
+        {outdated ? (
+          <div className="ed-head">
+            {back}
+            <h1>{type.label}</h1>
+          </div>
+        ) : null}
         {outdated ? (
           // §5.3, M2-14: a draft written at an older version is updated before it can be edited.
           <OutdatedDraft entryId={entryId} version={entry.draft_version} published={published} fieldLabels={fieldLabels} />
@@ -127,6 +136,8 @@ export default async function EntryPage({ params, searchParams }: Props) {
             archivable={!singleton}
             revisions={revisions}
             restored={restored}
+            initialStatus={initialStatus}
+            heading={singleton ? { back, fixed: type.label } : { back, kicker: type.label }}
           />
         )}
       </main>
