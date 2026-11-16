@@ -418,6 +418,9 @@ export const is = {
   preview: {
     open: 'Forskoða',
     opening: 'Opnar forskoðun…',
+    // The button's accessible name: its text plus the "(opnast í nýjum flipa)" wording already used by `asset.details`.
+    openLabel: 'Forskoða (opnast í nýjum flipa)',
+    openingLabel: 'Opnar forskoðun… (opnast í nýjum flipa)',
     unsaved: 'Breytingar eru enn að vistast. Reyndu aftur eftir augnablik.',
     unavailable: 'Forskoðun er ekki í boði fyrir þennan vef.',
     failed: 'Ekki tókst að opna forskoðun. Reyndu aftur.',

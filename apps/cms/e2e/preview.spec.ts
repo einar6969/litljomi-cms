@@ -27,8 +27,9 @@ async function visitorPage(path: string): Promise<{ status: number; html: string
   return { status: response.status, html: await response.text() };
 }
 
-test('Forskoða shows the draft on the demo site in draft mode; visitors keep the published page', async ({ page, browser }) => {
+test('Forskoða shows the draft on the demo site in draft mode; visitors keep the published page', async ({ page: editor, browser }) => {
   test.setTimeout(10 * 60_000);
+  let page = editor;
   await ensureDemoSite(page);
 
   const tag = randomBytes(3).toString('hex');
@@ -43,11 +44,19 @@ test('Forskoða shows the draft on the demo site in draft mode; visitors keep th
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
 
   // Forskoða: token route, then the site's preview route, then the entry's path in draft mode.
-  const previewRoute = page.waitForRequest((r) => r.url().startsWith(`${DEMO_SITE_URL}/api/cms/preview?`));
-  await page.getByRole('button', { name: t.preview.open }).click();
+  const previewRoute = page.context().waitForEvent('request', (r) => r.url().startsWith(`${DEMO_SITE_URL}/api/cms/preview?`));
+  const editorUrl = page.url();
+  const newPage = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: t.preview.openLabel }).click();
+  // The preview opens in a new tab; the editor tab stays on its entry, draft untouched.
+  const editorPage = page;
+  page = await newPage;
   const routeUrl = new URL((await previewRoute).url());
   expect(routeUrl.searchParams.get('path')).toBe(`/events/${slug}`);
   await page.waitForURL(`${DEMO_SITE_URL}/events/${slug}`);
+  expect(editorPage.url()).toBe(editorUrl);
+  await expect(editorPage.getByLabel(TITLE)).toHaveValue(draft);
+  expect(await page.evaluate(() => window.opener)).toBeNull();
   await expect(page.getByRole('heading', { name: draft })).toBeVisible();
   const previewHtml = await page.content();
   expect(previewHtml).not.toContain(published);

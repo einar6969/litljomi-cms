@@ -33,8 +33,31 @@ type Props = {
   /** True while an edit is not saved yet: the token names the saved draft version, so preview waits. */
   unsaved: () => boolean;
   request?: (entryId: string) => Promise<PreviewTokenAnswer>;
-  navigate?: (url: string) => void;
+  /** Opens the new tab; called synchronously in the click. Null when the browser blocked it. */
+  openTab?: () => PreviewTab | null;
+  /** Used only when the browser blocked the new tab: the old same-tab behaviour. */
+  navigateHere?: (url: string) => void;
 };
+
+export type PreviewTab = { navigate: (url: string) => void; close: () => void };
+
+/**
+ * A blank tab opened inside the click (so no popup blocker objects), cut loose from this page the
+ * moment it exists: `opener = null` means the site that loads into it cannot script the editor.
+ * (`noopener` in the features string would return no handle to navigate it later.)
+ */
+function openBlankTab(): PreviewTab | null {
+  const w = window.open('about:blank', '_blank');
+  if (!w) return null;
+  try {
+    w.opener = null;
+  } catch {
+    // Read-only in no browser we support; if it ever is, close rather than keep a reference.
+    w.close();
+    return null;
+  }
+  return { navigate: (url) => w.location.replace(url), close: () => w.close() };
+}
 
 const failureNotice = (a: PreviewTokenAnswer): string => {
   if (a.status === 401) return t.editor.signedOut;
@@ -45,11 +68,11 @@ const failureNotice = (a: PreviewTokenAnswer): string => {
 
 /**
  * "Forskoða" (spec §7.5, plan M3-12): asks the privileged token route for a preview token of the
- * saved draft and sends the browser to the site's preview route with it. The site verifies the
+ * saved draft and opens the site's preview route with it in a new tab. The site verifies the
  * token, turns on draft mode and shows the entry's page with the draft. The editor's own page never
  * sees a preview secret; the route answers only the token and the site's URL.
  */
-export function PreviewButton({ entryId, disabled = false, unsaved, request = requestPreviewToken, navigate = (url) => window.location.assign(url) }: Props) {
+export function PreviewButton({ entryId, disabled = false, unsaved, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -59,6 +82,8 @@ export function PreviewButton({ entryId, disabled = false, unsaved, request = re
       setNotice(t.preview.unsaved);
       return;
     }
+    // Opened here, before any await, so it counts as the user's own click. The editor tab stays put.
+    const tab = openTab();
     setBusy(true);
     let answer: PreviewTokenAnswer;
     try {
@@ -68,17 +93,19 @@ export function PreviewButton({ entryId, disabled = false, unsaved, request = re
     }
     const url = (answer.body as { url?: unknown } | null)?.url;
     if (answer.status === 200 && typeof url === 'string' && /^https?:\/\//.test(url)) {
-      // Stays busy: the browser is leaving the page.
-      navigate(url);
+      if (tab) tab.navigate(url);
+      else navigateHere(url);
+      if (tab) setBusy(false);
       return;
     }
+    tab?.close();
     setBusy(false);
     setNotice(failureNotice(answer));
   };
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="secondary" disabled={disabled || busy} onClick={() => void open()}>
+      <Button variant="secondary" disabled={disabled || busy} aria-label={busy ? t.preview.openingLabel : t.preview.openLabel} onClick={() => void open()}>
         {busy ? t.preview.opening : t.preview.open}
         <Icon name="arrowUpRight" />
       </Button>

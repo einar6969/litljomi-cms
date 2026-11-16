@@ -79,11 +79,14 @@ test('a singleton shown on a shared page: publish and withdrawal confirmed there
   const draft = `Uppkast kynningar ${tag}`;
   await page.getByLabel(INTRO).fill(draft);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-  const previewRoute = page.waitForRequest((r) => r.url().startsWith(`${DEMO_SITE_URL}/api/cms/preview?`));
+  const previewRoute = page.context().waitForEvent('request', (r) => r.url().startsWith(`${DEMO_SITE_URL}/api/cms/preview?`));
+  const newTab = page.context().waitForEvent('page');
   await page.getByRole('button', { name: t.preview.open }).click();
+  const previewPage = await newTab;
   expect(new URL((await previewRoute).url()).searchParams.get('path')).toBe('/events');
-  await page.waitForURL(`${DEMO_SITE_URL}/events`, { timeout: 30_000 });
-  await expect(page.getByText(draft)).toBeVisible();
+  await previewPage.waitForURL(`${DEMO_SITE_URL}/events`, { timeout: 30_000 });
+  await expect(previewPage.getByText(draft)).toBeVisible();
+  await previewPage.close();
   expect((await sitePage('/events')).html).not.toContain(draft);
 
   // Unpublish: confirmed once /events answers 200 without the entry (no 404 is asked of a shared page).
