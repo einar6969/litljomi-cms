@@ -164,6 +164,12 @@ Check 3, authentication email: **closed.** Einar, 2026-11-16: „The email arriv
 - **Left in place:** the test image `profun-thungamidja.jpg` is still in DLD's library, unused, with its focal point. The editor has no way to remove a file from the library yet (enhancement B1); removing it means a database change, which is Einar's call. The editor does offer „Fjarlægja þungamiðju".
 - The handbook's focal point passage is written; one unconfirmed marker remains (captions and credits).
 
+**Test image clean-up: stopped before deleting, 2026-11-16.** Einar approved removing `profun-thungamidja.jpg` under five safeguards and said to stop on any reference or doubt. The read-only check found:
+- The record: asset `8a0defb0-ec6f-4c45-8221-19be09990b00`, tenant `dld`, 2400 × 1600, 101,879 bytes, uploaded 2026-11-16 08:55 UTC by Einar's account (the coordinator's session), `public_path` null (never delivered). Two storage objects in `media-private`: the original and `thumb/480.webp`. Nothing in the public bucket.
+- **References exist:** two rows in `cms.draft_refs`, from the coordinator's own two test drafts (news `f52d1d62…`, person `4bd93dc9…`), both archived, neither ever published. No revision mentions it. The foreign key from `draft_refs` blocks a delete while they stand.
+- **No supported removal exists:** taking a file out of the library is enhancement B1, not built. The library does hide a file whose `archived_at` is set, and editors hold the right to set it, but no screen offers it.
+Nothing was deleted or changed. The choice is back with Einar.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
