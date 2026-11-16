@@ -4,7 +4,7 @@
 |---|---|
 | Approved | Einar, 2026-11-16: "Go ahead and implement the refined visual and motion direction in the real CMS" |
 | Direction | *Expensive, not animated.* Sophistication through precision, timing and proportion on the existing flat Litljómi identity |
-| Reference | The Motion Lab (`docs/design/motion-lab/`, local, untracked): a reference for Skýið, springs and timing only. Its gradients, tints, glows, Ljómi light sweep, travelling title, palette, pointer light and search behaviour are **dropped** |
+| Reference | The Motion Lab (`docs/design/motion-lab/`, an experimental reference outside the application; its README says what became of each concept): a reference for Skýið, springs and timing only. Its gradients, tints, glows, Ljómi light sweep, travelling title, palette, pointer light and search behaviour are **dropped** |
 
 ## Rules
 

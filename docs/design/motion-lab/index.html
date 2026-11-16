@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="is" data-mode="new" data-motion="full" data-light="on">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Yfirlit | Demo Vefstjórn</title>
+    <meta name="description" content="Motion Lab: a prototype of proposed motion and surfaces for Litljómi vefstjórn. Mock content only." />
+    <link rel="preload" href="./fonts/AlbertSans-VariableFont_wght.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/BricolageGrotesque-VariableFont_opsz.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="stylesheet" href="./lab.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='56 134 400 246'%3E%3Cg transform='translate(60,360.8) scale(.3176)'%3E%3Cpath fill='none' stroke='%234d6c37' stroke-width='110' stroke-linecap='round' d='M791.9 -654.5C689.4 -654.5 595.2 -598.1 546.7 -507.8C512.4 -533.7 470.6 -547.7 427.6 -547.8C318.2 -547.8 229.5 -459.1 229.5 -349.7C229.6 -347.7 229.7 -345.6 229.8 -343.5C224.8 -344.0 219.9 -344.2 214.9 -344.3C121.3 -344.3 45.5 -268.4 45.5 -174.9C45.5 -81.3 121.3 -5.5 214.9 -5.5H1019.3C1112.8 -5.5 1188.7 -81.3 1188.7 -174.9C1188.6 -249.8 1139.3 -315.9 1067.4 -337.2C1069.3 -350.0 1070.4 -363.0 1070.5 -376.0C1070.5 -529.8 945.8 -654.5 791.9 -654.5Z'/%3E%3C/g%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <div class="app" id="app" data-drawer="closed">
+      <aside class="side" id="side" aria-label="Valmynd"></aside>
+      <div class="scrim" id="scrim"></div>
+      <div class="work" id="work">
+        <header class="top" id="top"></header>
+        <main id="main" class="vt-page" tabindex="-1"></main>
+      </div>
+    </div>
+
+    <!-- Overlays: the top layer. -->
+    <dialog class="dlg picker" id="picker" aria-labelledby="picker-h"></dialog>
+    <dialog class="dlg pal" id="pal" aria-label="Leita"></dialog>
+    <div class="fly" id="fly" popover="manual" aria-hidden="true"></div>
+    <div class="tip" id="tip" popover="manual" role="tooltip"></div>
+    <div class="menu" id="menu" popover="auto" role="listbox" tabindex="-1"></div>
+    <ol class="toasts" id="toasts" aria-live="polite" aria-label="Tilkynningar"></ol>
+
+    <!-- The lab's own controls (English, for the reviewer). -->
+    <aside class="labp" id="labp" aria-label="Motion Lab"></aside>
+
+    <script type="module" src="./lab.js"></script>
+  </body>
+</html>
