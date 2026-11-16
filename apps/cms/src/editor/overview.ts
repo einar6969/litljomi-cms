@@ -27,6 +27,8 @@ export const OVERVIEW_STATUS_FIELDS = [
   'live_retrying',
   'latest_action',
   'nothing_checked',
+  'sites_check_pending',
+  'sites_check_unconfirmed',
 ] as const satisfies readonly (keyof PublicationStatusRow)[];
 
 export type OverviewStatusRow = Pick<PublicationStatusRow, (typeof OVERVIEW_STATUS_FIELDS)[number]>;
@@ -135,7 +137,8 @@ export function summarizeStatus(rows: readonly OverviewStatusRow[], abandoned: R
       if (lastPublished === null || Date.parse(row.requested_at) > Date.parse(lastPublished)) lastPublished = row.requested_at;
     }
     if (state.tone === 'pending' || state.tone === 'error' || state.tone === 'warning') unproven.set(row.entry_id, state);
-    if (state.tone === 'error' || (state.tone === 'pending' && row.sites_not_confirmed > 0)) failed = true;
+    // A check of an entry published before its site was connected is no failure (status.ts).
+    if (state.tone === 'error' || (state.tone === 'pending' && !state.reconciling && row.sites_not_confirmed > 0)) failed = true;
     if (row.action === 'publish' && row.status === 'superseded' && state.tone === 'neutral') cancelledPublish = true;
   }
   return { proven, unproven, failed, cancelledPublish, lastPublished };
@@ -144,10 +147,13 @@ export function summarizeStatus(rows: readonly OverviewStatusRow[], abandoned: R
 /**
  * The entries that wait: with a request on its way or gone wrong first, then changed since their
  * publication, in `changed`'s order. Each once. "No site" does not wait, or n would grow by every
- * published entry.
+ * published entry; nor does an entry published before its site was connected while the sweep checks
+ * it there (nothing is left to publish).
  */
 export function waitingIds(changed: readonly string[], summary: StatusSummary): string[] {
-  const unproven = [...summary.unproven].filter(([, state]) => state.tone === 'pending' || state.tone === 'error').map(([id]) => id);
+  const unproven = [...summary.unproven]
+    .filter(([, state]) => (state.tone === 'pending' && !state.reconciling) || state.tone === 'error')
+    .map(([id]) => id);
   return [...new Set([...unproven, ...changed])];
 }
 

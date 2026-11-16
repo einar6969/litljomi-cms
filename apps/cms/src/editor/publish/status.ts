@@ -9,7 +9,7 @@ import { t } from '@/i18n/is';
 
 export type RequestStatus = 'pending' | 'validating' | 'committed' | 'failed_validation' | 'superseded' | 'rejected' | 'failed';
 
-/** One row of `api.publication_status` (20261103193000_not_confirmed_retry.sql): an entry's latest request. */
+/** One row of `api.publication_status` (20261116120000_site_entry_checks.sql): an entry's latest request. */
 export type PublicationStatusRow = {
   request_id: string;
   tenant_id: string;
@@ -47,12 +47,20 @@ export type PublicationStatusRow = {
    * has no site integration, or the module's checks were empty), so nothing proves it live.
    */
   nothing_checked: boolean;
+  /**
+   * Of `sites_not_confirmed`, the sites where the entry was published before the site was connected
+   * (its release never reached them) and its own check there is still to run (pending) or ran out
+   * (unconfirmed); 20261116120000_site_entry_checks.sql. Neither is a failed delivery.
+   */
+  sites_check_pending: number;
+  sites_check_unconfirmed: number;
 };
 
 /**
  * `pending` changes on its own; every other tone is final. `ok` is "Birt á vef ✓", `neutral` is
- * "Tekið af vef", `warning` is "Enginn vefur tengdur" or a delivery with nothing checked (A7),
- * `error` every failure (Task 32).
+ * "Tekið af vef", `warning` is "Enginn vefur tengdur", a delivery with nothing checked (A7) or an
+ * entry published before its site was connected whose checks there ran out, `error` every failure
+ * (Task 32).
  */
 export type DisplayState = {
   label: string;
@@ -60,6 +68,11 @@ export type DisplayState = {
   detail?: string;
   /** One line per thing the refusal is about, when there is more to say than the field (a reference). */
   lines?: string[];
+  /**
+   * Pending on the sweep's own check of an entry published before its site was connected, not on
+   * the delivery: nothing waits to be published and nothing failed (the overview counts neither).
+   */
+  reconciling?: true;
 };
 
 export type DisplayOptions = {
@@ -76,7 +89,7 @@ export type RefusedReference = { path: string; kind: 'entry' | 'asset'; id: stri
 export const PUBLICATION_STATUS_COLUMNS =
   'request_id, tenant_id, entry_id, action, status, error, requested_at, release_number, release_status, omitted, ' +
   'missing_assets, site_count, sites_notified, sites_live_ok, sites_not_confirmed, retries_exhausted, live_retrying, latest_request_id, latest_action, ' +
-  'nothing_checked';
+  'nothing_checked, sites_check_pending, sites_check_unconfirmed';
 
 /** "Í birtingu…": a request on its way. The panel also shows it while it waits for its own new request's row. */
 export const IN_PROGRESS: Readonly<DisplayState> = Object.freeze({ label: t.publish.inProgress, tone: 'pending' });
@@ -99,6 +112,10 @@ export const isFinal = (state: DisplayState): boolean => state.tone !== 'pending
  *   confirmed", a final warning that says why (a row that does not say counts as nothing checked);
  * - left out of the release, or its retries exhausted (24 hours of failed builds, notifications or
  *   live checks, M3-02 and M3-03) → "Birting á vef mistókst";
+ * - every site settled, and every one not confirmed a site the entry was published before it was
+ *   connected to, where the sweep checks it itself (20261116120000_site_entry_checks.sql) → "Bíður
+ *   athugunar á vefnum", pending, while any such check is still to run, then "Birt, ekki athugað á
+ *   vef", a final warning, once they ran out. Never an error, and never the tick before its proof;
  * - every site settled, one not confirmed and checked again later (M3-03) → "Ekki enn staðfest á
  *   vef, reynt aftur…", pending (it changes on its own);
  * - every site settled, one not confirmed and no retry left (its release superseded by a newer
@@ -154,6 +171,15 @@ function deliveryState(row: PublicationStatusRow): DisplayState {
   // §7.4, M3-02: the sweep stops retrying 24 hours after the first failure and alerts.
   if (row.retries_exhausted) return deliveryFailed;
   if (row.sites_live_ok + row.sites_not_confirmed === sites) {
+    // Published before the site was connected, on every site not confirmed: the entry's own check
+    // there decides (a row of an older view carries no counts, and is today's state).
+    const pending = row.sites_check_pending ?? 0;
+    const ranOut = row.sites_check_unconfirmed ?? 0;
+    if (row.action === 'publish' && row.sites_not_confirmed > 0 && pending + ranOut === row.sites_not_confirmed) {
+      return pending > 0
+        ? { label: t.publish.checkPending, tone: 'pending', detail: t.publish.checkPendingDetail, reconciling: true }
+        : { label: t.publish.checkFinal, tone: 'warning', detail: t.publish.checkFinalDetail };
+    }
     // M3-03: the sweep notifies the site again and re-runs the live check on M3-02's schedule.
     if (row.live_retrying) {
       const detail = row.action === 'unpublish' ? t.publish.notConfirmedRetryingUnpublishDetail : t.publish.notConfirmedRetryingDetail;

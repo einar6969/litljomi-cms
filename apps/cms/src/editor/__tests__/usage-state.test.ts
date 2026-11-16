@@ -21,6 +21,8 @@ describe('usageState', () => {
     live_retrying: false,
     latest_action: 'publish',
     nothing_checked: false,
+    sites_check_pending: 0,
+    sites_check_unconfirmed: 0,
     ...o,
   });
   const used = { entry_id: ENTRY, in_draft: true, in_published: true };
