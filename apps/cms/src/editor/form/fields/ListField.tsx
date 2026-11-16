@@ -1,7 +1,7 @@
 'use client';
 
 import { newItemKey, type ListItem } from '@litljomi/cms-schema/src/fields/list.ts';
-import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type DragEvent, type KeyboardEvent } from 'react';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { appendImages, noRoomLine, type PickedFile } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
@@ -84,6 +84,11 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
   const [armed, setArmed] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
+  // Images added in this visit settle in place, 30 ms apart (globals.css, .settle): the class comes
+  // after mount, so the items a page load (or a remount) brings stay still.
+  const [settles, setSettles] = useState(false);
+  useEffect(() => setSettles(true), []);
+  const [fresh, setFresh] = useState<readonly string[]>([]);
 
   useEffect(() => {
     if (focus === null) return;
@@ -123,6 +128,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
   const add = () => {
     const key = newItemKey();
     commit([...latest.current, { _key: key, value: null }]);
+    setFresh([key]);
     setFocus({ key, target: 'control' });
   };
 
@@ -147,7 +153,10 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
 
   const addPicked = (files: PickedFile[]) => {
     const result = appendImages(latest.current, files, max);
-    if (result.added.length > 0) commit(result.items);
+    if (result.added.length > 0) {
+      commit(result.items);
+      setFresh(result.added);
+    }
     if (result.left > 0) {
       const said = noRoomLine(result.added.length);
       setNoRoom(said);
@@ -183,13 +192,15 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
     <FieldGroup id={id} label={label} required={required} help={help} error={error} describedBy={describedByOf(id, { help, error })}>
       <div ref={rootRef} className="flex flex-col gap-3">
       {items.length === 0 ? <p className="help">{l.empty}</p> : null}
-      <ol className="flex flex-col gap-2">
+      <ol className={settles && bulk ? 'flex flex-col gap-2 settle' : 'flex flex-col gap-2'}>
         {items.map((item, index) => {
           const name = itemLabel(index + 1);
           const fill = (s: string) => s.replace('{item}', name);
+          const settle = fresh.indexOf(item._key);
           return (
             <li
               key={item._key}
+              style={settle > 0 ? ({ '--settle': settle } as CSSProperties) : undefined}
               data-item-key={item._key}
               draggable={armed === item._key}
               onDragStart={(e) => {

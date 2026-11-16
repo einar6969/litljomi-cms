@@ -197,7 +197,14 @@ export function UploadQueueView({ snapshot, queue }: { snapshot: QueueSnapshot; 
         <ul className="lib-up-list">
           {items.map((item) => (
             <li key={item.key} data-state={item.state}>
-              <Icon name="image" />
+              {item.state === 'done' ? (
+                // Arrived: a check draws in the image's place (globals.css, .up-check).
+                <svg className="ic up-check" viewBox="0 0 24 24" aria-hidden="true">
+                  <path pathLength={1} d="M4 12.5 9 17.5 20 6.5" />
+                </svg>
+              ) : (
+                <Icon name="image" />
+              )}
               <span className="lib-up-name">{item.name}</span>
               {item.state === 'failed' ? (
                 <span role="alert" className="err">
@@ -206,7 +213,12 @@ export function UploadQueueView({ snapshot, queue }: { snapshot: QueueSnapshot; 
               ) : (
                 <span className="help">{stateText(item)}</span>
               )}
-              {item.state === 'uploading' ? <progress max={100} value={item.progress} aria-hidden="true" /> : null}
+              {/* The bar moves by transform, never width (docs/design/editor-craft.md section 4); the words say the percentage. */}
+              {item.state === 'uploading' ? (
+                <span className="up-bar" aria-hidden="true">
+                  <i style={{ transform: `scaleX(${Math.min(100, Math.max(0, item.progress)) / 100})` }} />
+                </span>
+              ) : null}
               {item.state === 'failed' || item.state === 'waiting' ? (
                 <span className="acts">
                   {item.state === 'failed' && item.reason === 'error' ? (

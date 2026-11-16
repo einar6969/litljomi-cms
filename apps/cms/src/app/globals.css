@@ -708,13 +708,43 @@
     border-radius: 8px;
     background: var(--canvas);
     text-align: center;
+    transition:
+      border-color var(--t-0) var(--ease-out),
+      background-color var(--t-0) var(--ease-out);
   }
 
-  /* A file dragged over the empty image field: the box takes it (media library L6). */
+  /* A file dragged over the empty image field: the box takes it (media library L6). A border and
+     a background, in --t-0. */
   .drop[data-over] {
     border-style: solid;
     border-color: var(--ink);
     background: var(--muted);
+  }
+
+  /* Images added in this visit settle where they land (ImageField, ListField): from 98 % and
+     transparent, on the snap spring, 30 ms apart. The class comes after mount, so a page load, and
+     whatever was there already, stays still. */
+  .imgf.settle > :first-child,
+  .settle > li {
+    transition:
+      opacity var(--dur-snap) var(--spring-snap),
+      transform var(--dur-snap) var(--spring-snap);
+    transition-delay: calc(var(--settle, 0) * 30ms);
+  }
+
+  @starting-style {
+    .imgf.settle > :first-child,
+    .settle > li {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .imgf.settle > :first-child,
+    .settle > li {
+      transition-delay: 0s;
+    }
   }
 
   .imgf {
@@ -2209,6 +2239,7 @@
     flex-direction: column;
   }
 
+  /* An upload's row arrives in --t-1 (it exists only once a file is chosen, so a page load is still). */
   .lib-up-list li {
     display: flex;
     flex-wrap: wrap;
@@ -2217,10 +2248,30 @@
     min-height: 52px;
     padding: 6px 0;
     border-top: 1px solid var(--border);
+    transition:
+      opacity var(--t-1) var(--ease-out),
+      transform var(--t-1) var(--ease-out);
+  }
+
+  @starting-style {
+    .lib-up-list li {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
   }
 
   .lib-up-list li > .ic {
     color: var(--ink-muted);
+  }
+
+  /* Arrived: the check draws in 180 ms. */
+  .lib-up-list li > .up-check {
+    color: var(--accent-text);
+  }
+
+  .up-check path {
+    stroke-dasharray: 1 1;
+    animation: sky-draw 180ms var(--ease-out) both;
   }
 
   .lib-up-name {
@@ -2230,10 +2281,22 @@
     font-weight: 500;
   }
 
-  .lib-up-list progress {
+  /* An upload's progress: the fill scales on the glide spring, never its width. */
+  .up-bar {
+    display: block;
     width: 120px;
     height: 6px;
-    accent-color: var(--ink);
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--border);
+  }
+
+  .up-bar i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+    transition: transform var(--dur-glide) var(--spring-glide);
   }
 
   .lib-dropping {
@@ -2249,6 +2312,13 @@
     background: rgba(251, 250, 247, 0.92);
     font: 600 18px/24px var(--display);
     pointer-events: none;
+    transition: opacity var(--t-0) var(--ease-out);
+  }
+
+  @starting-style {
+    .lib-dropping {
+      opacity: 0;
+    }
   }
 
   .lib-tools {
