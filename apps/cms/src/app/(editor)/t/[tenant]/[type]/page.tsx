@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
-import { entryHref, entryRowId } from '@/editor/entry-url';
+import { entryHref, entryRowId, entrySiteUrl } from '@/editor/entry-url';
 import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
 import { ReturnMark } from '@/editor/ReturnMark';
-import { entryPill, formatOverviewTime } from '@/editor/overview';
+import { RowActions } from '@/editor/RowActions';
+import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
+import { StatusFilterControl } from '@/editor/StatusFilterControl';
 import { structureLabel } from '@/editor/structure';
 import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type StatusFilter } from '@/editor/entry-list-filter';
 import { t } from '@/i18n/is';
@@ -35,6 +37,7 @@ type Row = {
   first_published_at: string | null;
   archived_at: string | null;
   title: string | null;
+  sort_at: string | null;
   status: keyof typeof t.entries.statuses;
   updated_at: string;
 };
@@ -88,7 +91,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const client = await createEditorClient();
   const query = client
     .from('entry_list')
-    .select('id, slug, first_published_at, archived_at, title, status, updated_at')
+    .select('id, slug, first_published_at, archived_at, title, sort_at, status, updated_at')
     .eq('tenant_id', tenant.id)
     .eq('type', type.name);
   // A manually ordered type: by api.entry_list's order_position, then id, as api.move_entry and
@@ -98,9 +101,15 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const ordered = manual ? narrowed.order('order_position', { ascending: true }).order('id', { ascending: true }) : narrowed.order('updated_at', { ascending: false });
   // The status column says what the start page says (editor/overview.ts entryPill): an entry the
   // site has not confirmed is never shown as plainly live.
-  const [{ data, error }, proof] = await Promise.all([ordered.limit(MAX_ROWS), loadPublishProof(client, tenant.id)]);
+  // The site's address, for a row's "Afrita slóð" (RowActions): none when it cannot be read.
+  const site = client.from('tenant_sites').select('base_url').eq('tenant_id', tenant.id).eq('active', true).order('base_url').limit(1);
+  const [{ data, error }, proof, { data: sites }] = await Promise.all([ordered.limit(MAX_ROWS), loadPublishProof(client, tenant.id), site]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const rows = (data ?? []) as Row[];
+  const siteBase = usableSiteUrl(((sites ?? []) as { base_url: string }[])[0]?.base_url ?? '');
+  const sitePath = manifest.site[type.name]?.path;
+  const siteUrlOf = (row: Row) => entrySiteUrl(siteBase, sitePath, { ...row, type: type.name });
+  const fieldLabels = Object.fromEntries(Object.entries(type.fields).map(([key, field]) => [key, (field as { label: string }).label]));
   const now = new Date();
   const base = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   const filtered = isFiltered(filter);
@@ -109,6 +118,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const orderedRows: OrderedRow[] = !movable ? [] : rows.map((row) => ({
     id: row.id,
     href: entryHref(tenant.slug, type.name, row),
+    siteUrl: siteUrlOf(row),
     title: row.title,
     statusLabel: entryPill(row, proof).label,
     tone: entryPill(row, proof).tone,
@@ -138,17 +148,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                 /
               </span>
             </div>
-            <label htmlFor="entry-status" className="sr-only">
-              {t.entries.filter.status}
-            </label>
-            <select id="entry-status" name="status" defaultValue={filter.status ?? ''}>
-              <option value="">{t.entries.filter.all}</option>
-              {STATUS_FILTERS.map((status) => (
-                <option key={status} value={status}>
-                  {FILTER_LABELS[status]}
-                </option>
-              ))}
-            </select>
+            <StatusFilterControl
+              legend={t.entries.filter.status}
+              options={[{ value: '', label: t.entries.filter.all }, ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status] }))]}
+              current={filter.status ?? ''}
+            />
             <Button type="submit">{t.entries.filter.submit}</Button>
             {filtered ? (
               <Link href={base} className="inline-flex min-h-[44px] items-center px-2 text-sm">
@@ -164,7 +168,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             {filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
           </div>
         ) : movable ? (
-          <OrderedEntryTable rows={orderedRows} filtered={filtered} />
+          <OrderedEntryTable rows={orderedRows} filtered={filtered} fieldLabels={fieldLabels} />
         ) : (
           <div className="card tbl-w">
             {/* Below 768 px the table is restyled as stacked rows (globals.css). Some screen readers
@@ -185,10 +189,13 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                 {rows.map((row) => (
                   <tr key={row.id} id={entryRowId(row.id)} role="row">
                     <td role="cell">
-                      <Link href={entryHref(tenant.slug, type.name, row)} className={row.title ? 't' : 't text-muted'}>
-                        {row.title ?? t.entries.untitled}
-                        <LinkPending />
-                      </Link>
+                      <div className="row-title">
+                        <Link id={`${entryRowId(row.id)}-t`} href={entryHref(tenant.slug, type.name, row)} className={row.title ? 't' : 't text-muted'}>
+                          {row.title ?? t.entries.untitled}
+                          <LinkPending />
+                        </Link>
+                        <RowActions entryId={row.id} titleId={`${entryRowId(row.id)}-t`} siteUrl={siteUrlOf(row)} fieldLabels={fieldLabels} />
+                      </div>
                     </td>
                     <td role="cell">
                       <StatusBadge tone={entryPill(row, proof).tone}>{entryPill(row, proof).label}</StatusBadge>

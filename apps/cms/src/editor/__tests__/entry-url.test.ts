@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { entryHref, entryKey, isEntryId } from '../entry-url';
+import { entryHref, entryKey, entrySiteUrl, isEntryId } from '../entry-url';
 
 const ID = 'f36cb95f-66d5-4a4f-8529-395baa2f1897';
 const PUBLISHED = '2026-11-16T10:00:00Z';
@@ -42,5 +42,33 @@ describe('isEntryId', () => {
     expect(isEntryId(ID.toUpperCase())).toBe(true);
     expect(isEntryId('jolakvedja-2016')).toBe(false);
     expect(isEntryId(`${ID}x`)).toBe(false);
+  });
+});
+
+describe('entrySiteUrl', () => {
+  const page = { id: 'a', type: 'project', slug: 'gardur', sort_at: null, status: 'published', archived_at: null };
+  const path = (e: { slug: string | null }) => `/verk/${e.slug}`;
+
+  it("is the site's URL with the type's path for an entry on the site", () => {
+    expect(entrySiteUrl('https://site.example', path, page)).toBe('https://site.example/verk/gardur');
+    expect(entrySiteUrl('https://site.example/', path, { ...page, status: 'changed' })).toBe('https://site.example/verk/gardur');
+  });
+
+  it('is null for an entry not on the site, a type without a page, or no usable site', () => {
+    expect(entrySiteUrl('https://site.example', path, { ...page, status: 'draft' })).toBeNull();
+    expect(entrySiteUrl('https://site.example', path, { ...page, archived_at: '2026-11-16T00:00:00Z' })).toBeNull();
+    expect(entrySiteUrl('https://site.example', undefined, page)).toBeNull();
+    expect(entrySiteUrl(null, path, page)).toBeNull();
+  });
+
+  it('is null when the path leaves the site or is not a path', () => {
+    expect(entrySiteUrl('https://site.example', () => '//evil.example/x', page)).toBeNull();
+    expect(entrySiteUrl('https://site.example', () => 'https://evil.example/x', page)).toBeNull();
+    expect(entrySiteUrl('https://site.example', () => 'verk/x', page)).toBeNull();
+    expect(
+      entrySiteUrl('https://site.example', () => {
+        throw new Error('no slug');
+      }, page),
+    ).toBeNull();
   });
 });

@@ -28,3 +28,25 @@ export function entryHref(tenantSlug: string, type: string, e: EntryAddress): st
  * list at it (ReturnMark, docs/design/editor-craft.md section 3).
  */
 export const entryRowId = (id: string): string => `e-${id}`;
+
+/** What an entry's address on the site is made from (the module's `SiteIntegration.path`). */
+export type SitePage = { id: string; type: string; slug: string | null; sort_at: string | null; status: string; archived_at: string | null };
+
+/**
+ * An entry's address on the site, for "Afrita slóð" (RowActions): the site's base URL and the
+ * type's own path for the entry, when the entry is on the site (published, or published with
+ * changes not yet published) and the path is a root-relative path on that site. Otherwise null:
+ * a type with no page of its own, an entry not on the site, a site with no usable URL.
+ */
+export function entrySiteUrl(siteUrl: string | null, path: ((e: { id: string; type: string; slug: string | null; sortAt: string | null }) => string) | undefined, e: SitePage): string | null {
+  if (!siteUrl || !path || e.archived_at || (e.status !== 'published' && e.status !== 'changed')) return null;
+  try {
+    const own = path({ id: e.id, type: e.type, slug: e.slug, sortAt: e.sort_at });
+    if (!own.startsWith('/') || own.startsWith('//')) return null;
+    const base = new URL(siteUrl);
+    const url = new URL(own, base);
+    return url.origin === base.origin ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}

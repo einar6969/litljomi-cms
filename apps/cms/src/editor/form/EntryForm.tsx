@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
 import { t } from '@/i18n/is';
@@ -223,29 +223,57 @@ const SKY_WORDS: Record<SkyState, string> = {
 };
 
 const CHECK_PATH = 'M192 266 L236 306 L322 222';
-const BANG_PATH = 'M257 222 L257 272 M257 304 L257 304.5';
 
 /**
- * Skýið, the save status (docs/design/editor-craft.md section 2). The line's text is exactly the
- * autosave state's, one text node, as before: "Vistar…", "Vistað", "Ekki vistað" or nothing; it is
- * `role="status"` except when a save did not land, where the notice above is the alert. That text
- * is also the visible label, visually hidden (clipped) when the cloud says enough: `sky` (sky.ts)
- * decides what the cloud draws and when the label shows. The cloud is decoration (`aria-hidden`);
- * where the line has no text, its title gives the word for what it shows.
+ * Skýið, the save status (docs/design/editor-craft.md section 2), drawn as the Motion Lab drew it.
+ * The line's text is exactly the autosave state's, one text node, as before: "Vistar…", "Vistað",
+ * "Ekki vistað" or nothing; it is `role="status"` except when a save did not land, where the notice
+ * above is the alert. That text is also the visible label, visually hidden (clipped) while the
+ * cloud alone says enough (`sky`, sky.ts). At rest the line also shows "Vistað", from `data-rest`
+ * as CSS generated content with empty alternative text: seen, never announced, not in the status
+ * text. The cloud is decoration (`aria-hidden`): a faint outline under the drawn one, which opens
+ * for an edit not yet saved, draws round while a save lasts, closes, and takes a check inside.
  */
 function SaveLine({ state, sky }: { state: AutosaveState; sky: SkySnapshot }) {
   const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
   const text = state === 'saving' ? t.editor.saving : state === 'saved' ? t.editor.saved : bad ? t.editor.notSaved : '';
+  const line = useRef<SVGPathElement>(null);
+  const lap = useRef<Animation | null>(null);
+  // Saving draws the outline round, a lap in 1.5 s (Web Animations, so the lap's place can be read
+  // when the save lands); saved closes it from there in 300 ms. Reduced motion: the CSS state alone.
+  useLayoutEffect(() => {
+    const path = line.current;
+    if (!path || typeof path.animate !== 'function') return;
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    if (sky.sky === 'saving') {
+      if (!still && lap.current === null) {
+        lap.current = path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: -1 }], { duration: 1500, iterations: Infinity, easing: 'cubic-bezier(0.45, 0.05, 0.55, 0.95)' });
+      }
+      return;
+    }
+    const running = lap.current;
+    if (running === null) return;
+    lap.current = null;
+    const from = Number.parseFloat(getComputedStyle(path).strokeDashoffset) || 0;
+    running.cancel();
+    if (sky.sky === 'saved') path.animate([{ strokeDashoffset: from }, { strokeDashoffset: 0 }], { duration: 300, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+  }, [sky.sky]);
+  useEffect(() => () => lap.current?.cancel(), []);
   return (
-    <p role={bad ? undefined : 'status'} className={bad ? 'save sky save-bad' : 'save sky'} data-sky={sky.sky} data-label={sky.label ? '' : undefined}>
-      <span className="sky-mark" aria-hidden="true" title={text === '' ? SKY_WORDS[sky.sky] : undefined}>
+    <p
+      role={bad ? undefined : 'status'}
+      className={bad ? 'save sky save-bad' : 'save sky'}
+      data-sky={sky.sky}
+      data-label={sky.label ? '' : undefined}
+      data-rest={t.editor.saved}
+    >
+      <span className="sky-mark" aria-hidden="true" title={text === '' && sky.sky !== 'rest' ? SKY_WORDS[sky.sky] : undefined}>
         <svg viewBox={CLOUD_VIEWBOX} className="sky-svg">
           <g transform={CLOUD_TRANSFORM}>
-            <path className="sky-line" pathLength={1} d={CLOUD_PATH} />
-            <path className="sky-run" pathLength={1} d={CLOUD_PATH} />
+            <path className="sky-base" d={CLOUD_PATH} />
+            <path ref={line} className="sky-line" pathLength={1} d={CLOUD_PATH} />
           </g>
           <path className="sky-check" pathLength={1} d={CHECK_PATH} />
-          <path className="sky-bang" d={BANG_PATH} />
         </svg>
       </span>
       <span className="sky-label">{text}</span>

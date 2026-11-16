@@ -1,12 +1,12 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type CSSProperties, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { pickerFilesAction, registerAssetAction, type PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
-import { useDialogExit } from '@/ui/dialog-exit';
+import { showModalFrom, useDialogExit } from '@/ui/dialog-exit';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
@@ -61,6 +61,11 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   const [hasMore, setHasMore] = useState(false);
   const [failure, setFailure] = useState<'auth' | 'error' | null>(null);
   const [selected, setSelected] = useState<string[]>([]);
+  // The selection as it was before its last change: a badge whose number changed slides to it.
+  const [marked, setMarked] = useState<{ now: string[]; before: string[] }>({ now: selected, before: [] });
+  if (marked.now !== selected) setMarked({ now: selected, before: marked.now });
+  // The grid's first files arrive in a short stagger (the Motion Lab's); later pages and searches at once.
+  const [settled, setSettled] = useState(false);
   const [current, setCurrent] = useState(0);
   const [snapshot, setSnapshot] = useState(EMPTY);
   /** Every file seen, for its default alt text once it has left the view (another search). */
@@ -78,7 +83,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   useEffect(() => {
     opener.current = document.activeElement;
     const element = dialog.current;
-    if (element && !element.open) element.showModal();
+    if (element && !element.open) showModalFrom(element, opener.current);
     search.current?.focus();
     // Taken away without closing: focus is given back if it was lost.
     return () => {
@@ -209,6 +214,12 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   const many = mode === 'many';
   const showQueue = snapshot.items.length > 0 || snapshot.result !== null || snapshot.dropped > 0 || snapshot.signedOut;
   const focusable = files === null ? 0 : Math.min(current, Math.max(0, files.length - 1));
+  const filled = files !== null && files.length > 0;
+  useEffect(() => {
+    if (!filled || settled) return;
+    const done = setTimeout(() => setSettled(true), 600);
+    return () => clearTimeout(done);
+  }, [filled, settled]);
 
   let body;
   if (failure === 'auth') {
@@ -254,9 +265,10 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   } else {
     body = (
       <>
-        <ul ref={list} role="listbox" aria-labelledby={titleId} aria-multiselectable={many || undefined} className="lib-grid picker-grid" data-testid="picker-grid" onKeyDown={onKeyDown}>
+        <ul ref={list} role="listbox" aria-labelledby={titleId} aria-multiselectable={many || undefined} className={settled ? 'lib-grid picker-grid' : 'lib-grid picker-grid stagger'} data-testid="picker-grid" onKeyDown={onKeyDown}>
           {files.map((f, i) => {
             const position = selected.indexOf(f.id);
+            const before = marked.before.indexOf(f.id);
             return (
               <li
                 key={f.id}
@@ -266,6 +278,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
                 tabIndex={i === focusable ? 0 : -1}
                 data-file-id={f.id}
                 className="lib-card picker-card"
+                style={{ '--i': Math.min(i, 8) } as CSSProperties}
                 onFocus={() => setCurrent(i)}
                 onClick={() => setSelected((s) => toggleSelection(s, f.id, mode))}
                 onDoubleClick={() => mode === 'one' && pick([f.id])}
@@ -275,7 +288,13 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
                 <span className="lib-meta mono">{fileMeta(f)}</span>
                 {position !== -1 ? (
                   <span className="picker-mark" aria-hidden="true">
-                    {many ? position + 1 : <Icon name="check" />}
+                    {many ? (
+                      <span key={position} className={before !== -1 && before !== position ? 'picker-n picker-n-moved' : 'picker-n'}>
+                        {position + 1}
+                      </span>
+                    ) : (
+                      <Icon name="check" />
+                    )}
                   </span>
                 ) : null}
               </li>

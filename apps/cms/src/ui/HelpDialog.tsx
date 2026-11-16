@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '@/i18n/is';
 import { linkButtonClasses, Button } from './Button';
-import { useDialogExit } from './dialog-exit';
+import { showModalFrom, useDialogExit } from './dialog-exit';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
 
@@ -54,7 +54,7 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
 
   useEffect(() => {
     const element = dialog.current;
-    if (element && !element.open) element.showModal();
+    if (element && !element.open) showModalFrom(element, trigger.current);
     // Taken away without closing (the sidebar left the page): focus is given back if it was lost.
     return () => {
       if (document.activeElement === null || document.activeElement === document.body) giveFocusBack();

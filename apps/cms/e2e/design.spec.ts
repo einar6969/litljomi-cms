@@ -557,8 +557,10 @@ test.describe('the tenant overview', () => {
   /** Every link of the overview and its "Ný færsla" buttons at phone width: 44 px or taller. */
   async function expectTapTargets(page: Page): Promise<void> {
     await page.setViewportSize({ width: 375, height: 900 });
+    // The layout height (offsetHeight): a button just pressed is still springing back from 97.5 %
+    // (globals.css, `.btn:active`), and a transform is not the target's size.
     const short = await page.locator('main a, main button').evaluateAll((els) =>
-      els.filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.textContent),
+      els.filter((el) => (el as HTMLElement).offsetHeight < 44).map((el) => el.textContent),
     );
     expect(short, 'tap targets under 44 px').toEqual([]);
     await page.setViewportSize({ width: 1280, height: 720 });

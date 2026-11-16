@@ -491,10 +491,11 @@
     background: var(--danger-bg);
   }
 
-  /* Pressed (Einar, 2026-11-16): a step past hover and 1 px down, at once, on pointerdown; never on
-     a disabled button. Letting go springs back (the transition above). */
+  /* Pressed (the Motion Lab's values, Einar, 2026-11-16): a step past hover, half a pixel down and
+     97.5 %, at once, on pointerdown; never on a disabled button. Letting go springs back (the
+     transition above). */
   .btn:not(:disabled, [aria-disabled='true']):active {
-    transform: translateY(1px);
+    transform: translateY(0.5px) scale(0.975);
     transition-duration: 0s;
   }
 
@@ -547,7 +548,9 @@
     color: var(--ink);
     cursor: pointer;
     --tint: var(--t-0-out);
-    transition: background-color var(--tint) var(--ease-out);
+    transition:
+      background-color var(--tint) var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap);
   }
 
   .icbtn:hover {
@@ -555,8 +558,10 @@
     background: var(--muted);
   }
 
+  /* Pressed: a step darker and 92 %, at once; letting go springs back. */
   .icbtn:not(:disabled):active {
     background: var(--border);
+    transform: scale(0.92);
     transition-duration: 0s;
   }
 
@@ -599,6 +604,8 @@
   }
 
   .seg {
+    position: relative;
+    isolation: isolate;
     display: inline-grid;
     grid-auto-flow: column;
     gap: 2px;
@@ -606,6 +613,72 @@
     padding: 3px;
     border-radius: 8px;
     background: var(--muted);
+  }
+
+  /* The glider (ui/seg-glider.ts): once placed it is the checked choice's surface, behind it, and
+     travels on the snap spring to a new choice; the choice's own surface goes. Reduced motion makes
+     it jump. */
+  .seg > .glider {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow:
+      var(--sh-1),
+      0 0 0 1px var(--border);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .seg[data-glide] > .glider {
+    opacity: 1;
+  }
+
+  .seg[data-glide='move'] > .glider {
+    transition:
+      transform var(--dur-snap) var(--spring-snap),
+      width var(--dur-snap) var(--spring-snap),
+      height var(--dur-snap) var(--spring-snap);
+  }
+
+  .seg[data-glide] label:has(input:checked) {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* A choice is as wide as its checked (600) weight, so choosing one moves none of the others. */
+  .seg-text {
+    display: inline-grid;
+  }
+
+  .seg-text::after {
+    content: attr(data-text) / '';
+    height: 0;
+    overflow: hidden;
+    font-weight: 600;
+    visibility: hidden;
+  }
+
+  /* The list's status filter (editor/StatusFilterControl.tsx): a segmented control in the search form; on a
+     narrow screen it scrolls sideways rather than wrap. */
+  fieldset.seg {
+    min-inline-size: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  .seg-filter {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seg-filter label {
+    white-space: nowrap;
   }
 
   .seg label {
@@ -626,9 +699,9 @@
       outline-offset 140ms var(--ease-out);
   }
 
-  /* The same press as a button's: a step darker and 1 px down, at once. */
+  /* The same press as a button's: a step darker, half a pixel down and 97.5 %, at once. */
   .seg label:active {
-    transform: translateY(1px);
+    transform: translateY(0.5px) scale(0.975);
     transition-duration: 0s;
   }
 
@@ -1237,10 +1310,21 @@
       height var(--dur-glide) var(--spring-glide);
   }
 
-  .side nav[data-glide] .nav a[aria-current='page'] {
+  /* With the glider placed, it is the surface: no link draws its own, and the weight goes with the
+     glider, so a click moves both at once while the page loads (aria-current stays truthful). */
+  .side nav[data-glide] .nav a[aria-current='page'],
+  .side nav[data-glide] .nav a[data-glide-at] {
     border-color: transparent;
     background: transparent;
     box-shadow: none;
+  }
+
+  .side nav[data-glide] .nav a[aria-current='page']:not([data-glide-at]) {
+    font-weight: 500;
+  }
+
+  .side nav[data-glide] .nav a[data-glide-at] {
+    font-weight: 600;
   }
 
   .side-foot {
@@ -1341,61 +1425,63 @@
   }
 
   /* ---- Skýið, the save status (EntryForm, docs/design/editor-craft.md section 2) ----
-     The cloud is the mark's outline, 18 px wide, its stroke the label's weight. The label sits to
-     its left, so the cloud stays where it is when the label shows (the slots are right-aligned),
-     and the line keeps its 20 px height either way: nothing moves. The outline is a dash of the
-     path's whole length (pathLength 1); its offset opens a gap at the path's end. */
+     As the Motion Lab drew it: the mark's outline, 30 px wide, a faint outline under the drawn one.
+     The label sits to its left, so the cloud stays where it is when the label shows (the slots are
+     right-aligned), and the line keeps its height either way: nothing moves. The drawn outline is a
+     dash of the path's whole length (pathLength 1); its offset opens it at the path's end (the right
+     shoulder), and while a save lasts EntryForm draws it round (Web Animations). */
   .sky {
     flex-direction: row-reverse;
+    gap: 8px;
     min-height: 20px;
+  }
+
+  /* At rest the line says "Vistað": generated content from data-rest, with empty alternative text,
+     so it is seen and never announced (the status text stays as it was). */
+  .sky[data-sky='rest']::after {
+    content: attr(data-rest) / '';
   }
 
   .sky-mark {
     display: flex;
     flex: none;
-    margin-bottom: 2px;
   }
 
   .sky-svg {
     display: block;
-    width: 18px;
-    height: 11px;
+    width: 30px;
+    height: 18.5px;
     overflow: visible;
     fill: none;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
-  .sky-line,
-  .sky-run {
-    stroke-width: 96;
+  .sky-base,
+  .sky-line {
+    stroke-width: 91;
+  }
+
+  .sky-base {
+    stroke: #e1ded4;
+    transition: stroke var(--t-1) var(--ease-out);
   }
 
   .sky-line {
     stroke: var(--ink-muted);
     stroke-dasharray: 1 1;
     stroke-dashoffset: 0;
-  }
-
-  .sky-run,
-  .sky-check,
-  .sky-bang {
-    opacity: 0;
-  }
-
-  .sky-check,
-  .sky-bang {
-    stroke-width: 30;
+    transition:
+      stroke-dashoffset var(--t-1) var(--ease-out),
+      stroke var(--t-1) var(--ease-out);
   }
 
   .sky-check {
     stroke: var(--accent-text);
+    stroke-width: 34;
     stroke-dasharray: 1 1;
-    stroke-dashoffset: 1;
-  }
-
-  .sky-bang {
-    stroke: var(--danger-text);
+    stroke-dashoffset: 0;
+    transition: opacity 120ms var(--ease-out);
   }
 
   /* The label is the status text itself, clipped when the cloud says enough; hovering shows it. */
@@ -1419,59 +1505,47 @@
     animation: hub-appear var(--t-1) var(--ease-out);
   }
 
-  /* An edit not yet sent: a small gap at the end, drawn once, no motion while typing. */
+  /* Hovering at rest shows the rest word only, not an empty label beside it. */
+  .sky[data-sky='rest']:hover .sky-label:empty {
+    display: none;
+  }
+
+  /* An edit not yet saved: the outline opens at the right shoulder in 180 ms and the check goes;
+     nothing moves while typing. */
   .sky[data-sky='pending'] .sky-line {
-    stroke-dashoffset: 0.08;
+    stroke-dashoffset: 0.14;
   }
 
-  /* A save that has lasted: a short segment travels the faint outline, a lap in 1.2 s. */
+  .sky:is([data-sky='pending'], [data-sky='saving'], [data-sky='problem'], [data-sky='restored']) .sky-check {
+    opacity: 0;
+  }
+
+  /* A save that has lasted 300 ms: the outline draws round over the faint one (EntryForm); without
+     the animation (reduced motion) half of it stands drawn. */
   .sky[data-sky='saving'] .sky-line {
-    stroke: var(--border);
-    transition: stroke var(--t-1) var(--ease-out);
+    stroke-dashoffset: 0.5;
   }
 
-  .sky[data-sky='saving'] .sky-run {
-    opacity: 1;
-    stroke: var(--ink-muted);
-    stroke-dasharray: 0.14 0.86;
-    animation: sky-run 1.2s linear infinite;
-  }
-
-  /* Saved: the gap closes and a check draws inside, 180 ms. */
-  .sky[data-sky='saved'] .sky-line {
-    transition:
-      stroke-dashoffset 180ms var(--ease-out),
-      stroke 180ms var(--ease-out);
-  }
-
+  /* Saved: the outline closes (from the pending gap here, from the lap in EntryForm), and the check
+     draws inside after it, 260 ms from 160 ms. */
   .sky[data-sky='saved'] .sky-check {
-    opacity: 1;
-    stroke-dashoffset: 0;
-    animation: sky-draw 180ms var(--ease-out) both;
+    animation: sky-draw 260ms var(--ease-out) 160ms both;
   }
 
-  /* Not saved: the outline open, in the danger tone, a "!" inside; nothing moves. */
+  /* Not saved: the outline broken, in the danger tone, over a danger-tinted faint one; it stays. */
   .sky[data-sky='problem'] .sky-line {
     stroke: var(--danger-text);
-    stroke-dashoffset: 0.22;
+    stroke-dasharray: 0.8 0.2;
+    stroke-dashoffset: -0.08;
   }
 
-  .sky[data-sky='problem'] .sky-bang {
-    opacity: 1;
+  .sky[data-sky='problem'] .sky-base {
+    stroke: var(--danger-line);
   }
 
-  /* The tab's copy of unsaved changes: the outline open, in the info tone. */
+  /* The tab's copy of unsaved changes: the outline open, until the editor chooses. */
   .sky[data-sky='restored'] .sky-line {
     stroke-dashoffset: 0.22;
-  }
-
-  @keyframes sky-run {
-    from {
-      stroke-dashoffset: 0;
-    }
-    to {
-      stroke-dashoffset: -1;
-    }
   }
 
   @keyframes sky-draw {
@@ -1480,9 +1554,14 @@
     }
   }
 
-  /* Reduced motion keeps the meaning: the segment stands still and the shapes swap at once. */
+  /* Reduced motion keeps the meaning: the shapes swap at once and nothing draws. */
   @media (prefers-reduced-motion: reduce) {
-    .sky[data-sky='saving'] .sky-run {
+    .sky .sky-line,
+    .sky .sky-check {
+      transition: none;
+    }
+
+    .sky[data-sky='saved'] .sky-check {
       animation: none;
     }
   }
@@ -1502,17 +1581,6 @@
   .back:hover,
   .back:active {
     color: var(--ink);
-  }
-
-  /* Arriving on a page: its content comes in from 94 % opacity in 100 ms, nothing moves. */
-  .work > main {
-    animation: hub-arrive 100ms var(--ease-out);
-  }
-
-  @keyframes hub-arrive {
-    from {
-      opacity: 0.94;
-    }
   }
 
   .page {
@@ -1772,6 +1840,7 @@
     top: 11px;
   }
 
+
   .tools select {
     width: 236px;
   }
@@ -1819,25 +1888,27 @@
   }
 
   /* An entry's row is the target of its editor's way back (#e-<id>), clear of a sticky bar. The
-     row an editor came back from is marked, and the mark fades out over 800 ms (ReturnMark). */
+     row an editor came back from is marked a step past hover, held for 0.4 s and then fading out,
+     1.4 s in all (ReturnMark). */
   .entry-table tr[id] {
     scroll-margin-top: 72px;
   }
 
   .entry-table tr[data-return] td {
-    animation: hub-return 800ms var(--ease-out);
+    animation: hub-return 1400ms var(--ease-out);
   }
 
   @keyframes hub-return {
-    from {
-      background-color: var(--muted);
+    0%,
+    30% {
+      background-color: var(--border);
     }
   }
 
   @media (prefers-reduced-motion: reduce) {
     .entry-table tr[data-return] td {
       animation: none;
-      background-color: var(--muted);
+      background-color: var(--border);
     }
   }
 
@@ -1893,6 +1964,67 @@
 
   .tbl a.t:hover {
     text-decoration: underline;
+  }
+
+  /* A row's title and its quiet actions (editor/RowActions.tsx, the Motion Lab's): the actions sit at
+     the cell's end and appear when the row is hovered or holds the focus, in --t-0, moving nothing.
+     A preview that cannot open says why on a line of its own. Touch screens, which cannot hover,
+     keep them on the entry's page. */
+  .row-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+
+  .row-title > a.t {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .row-title > .note {
+    flex-basis: 100%;
+    margin-bottom: 8px;
+  }
+
+  .row-acts {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .tbl tbody tr:is(:hover, :focus-within) .row-acts,
+  .row-acts[data-active] {
+    opacity: 1;
+    transition-duration: var(--t-0);
+  }
+
+  .row-acts .icbtn {
+    width: 36px;
+    height: 36px;
+    color: var(--ink-muted);
+  }
+
+  .row-acts .icbtn:hover {
+    color: var(--ink);
+  }
+
+  /* "Slóð afrituð": the link's icon gives way to a check that draws. */
+  .row-acts .ic-drawn {
+    color: var(--accent-text);
+  }
+
+  .ic-drawn path {
+    stroke-dasharray: 1 1;
+    animation: sky-draw 220ms var(--ease-out) both;
+  }
+
+  @media (hover: none) {
+    .row-acts {
+      display: none;
+    }
   }
 
   .empty {
@@ -2419,8 +2551,9 @@
     box-shadow: var(--sh-3);
   }
 
-  /* The two dialogs (docs/design/editor-craft.md section 1) open on the snap spring, fading in and
-     settling from 98.5 %, and close in 120 ms back to it; the dim fades with them, without blur.
+  /* The two dialogs (docs/design/editor-craft.md section 1) grow out of the control that opened them
+     (ui/dialog-exit.ts showModalFrom sets --ox and --oy) from 94 %, on the glide spring, fading in
+     over 150 ms, and go back to it in 140 ms; the dim fades with them, without blur.
      A browser without @starting-style opens them at once. Closing keeps them in the top layer until
      the exit has run (display and overlay, allow-discrete; ui/dialog-exit.ts waits for it), only
      where `overlay` can be transitioned: elsewhere a closing dialog would drop out of the top layer
@@ -2428,7 +2561,7 @@
   .help-dialog,
   .picker {
     opacity: 0;
-    transform: scale(0.985);
+    transform: translate(var(--ox, 0), var(--oy, 0)) scale(0.94);
   }
 
   .help-dialog[open],
@@ -2436,8 +2569,8 @@
     opacity: 1;
     transform: none;
     transition:
-      opacity var(--dur-snap) var(--spring-snap),
-      transform var(--dur-snap) var(--spring-snap);
+      opacity 150ms var(--ease-out),
+      transform var(--dur-glide) var(--spring-glide);
   }
 
   .help-dialog::backdrop,
@@ -2455,7 +2588,7 @@
     .help-dialog[open],
     .picker[open] {
       opacity: 0;
-      transform: scale(0.985);
+      transform: translate(var(--ox, 0), var(--oy, 0)) scale(0.94);
     }
 
     .help-dialog[open]::backdrop,
@@ -2476,18 +2609,18 @@
     .help-dialog,
     .picker {
       transition:
-        opacity 120ms var(--ease-in),
-        transform 120ms var(--ease-in),
-        overlay 120ms var(--ease-in) allow-discrete,
-        display 120ms var(--ease-in) allow-discrete;
+        opacity 140ms var(--ease-in),
+        transform 140ms var(--ease-in),
+        overlay 140ms var(--ease-in) allow-discrete,
+        display 140ms var(--ease-in) allow-discrete;
     }
 
     .help-dialog::backdrop,
     .picker::backdrop {
       transition:
-        background-color 120ms var(--ease-in),
-        overlay 120ms var(--ease-in) allow-discrete,
-        display 120ms var(--ease-in) allow-discrete;
+        background-color 140ms var(--ease-in),
+        overlay 140ms var(--ease-in) allow-discrete,
+        display 140ms var(--ease-in) allow-discrete;
     }
   }
 
@@ -2611,10 +2744,50 @@
     min-width: 28px;
     height: 28px;
     padding: 0 6px;
+    overflow: hidden;
     border-radius: 14px;
     background: var(--ink);
     color: var(--canvas);
     font: 600 13px/1 var(--body);
+    transition:
+      opacity 120ms var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap);
+  }
+
+  /* A choice's badge arrives from 60 % on the snap spring; when an earlier choice is let go, the
+     later numbers count down and the new digit slides in from above (the Motion Lab's). */
+  .picker-n-moved {
+    transition:
+      opacity 120ms var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap);
+  }
+
+  @starting-style {
+    .picker-mark {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+
+    .picker-n-moved {
+      opacity: 0;
+      transform: translateY(-70%);
+    }
+  }
+
+  /* The picker's first files arrive in a stagger: 18 ms apart, at most eight steps, opacity and a
+     4 px rise on the snap spring (LibraryPicker, `.stagger` for its first 600 ms). */
+  .picker-grid.stagger > li {
+    transition:
+      opacity 180ms var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap);
+    transition-delay: calc(var(--i, 0) * 18ms);
+  }
+
+  @starting-style {
+    .picker-grid.stagger > li {
+      opacity: 0;
+      transform: translateY(4px);
+    }
   }
 
   .lib-grid {

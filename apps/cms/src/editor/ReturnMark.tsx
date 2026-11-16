@@ -3,7 +3,7 @@
 import { useEffect } from 'react';
 
 /** How long the row an editor came back from stays marked (globals.css, `hub-return`). */
-const MARK_MS = 800;
+const MARK_MS = 1400;
 
 /**
  * The return mark (docs/design/editor-craft.md section 3): an entry's way back to its list links to
