@@ -133,6 +133,13 @@ Check 2, relative links:
 
 Check 3, authentication email: **closed.** Einar, 2026-11-16: „The email arrived with the new name and subject". So the templates, the sender name and SMTP (stored password intact) all work on production. Before that: „Send password recovery" for `einsi@litljomi.is` in the Supabase dashboard; Supabase answered „Sent password recovery to einsi@litljomi.is". That is acceptance of the request, not proof of delivery. Einar checks the inbox: delivery, sender name, subject „Nýtt lykilorð í Litljómi vefstjórn", content.
 
+**Rulings, 2026-11-16 (third set).** Einar:
+- **The 60 entries:** „Yes, proceed with the generic platform-level fix … republishing all 60 entries is the wrong workaround. We should preserve their revision history and original publication dates." Requirements, his words: generic across tenants; „Preserve the distinction between genuinely unverified content and successfully verified content"; „Avoid unnecessary republishing, new revisions or changes to publication timestamps"; „safe, idempotent and handles failures gracefully"; „Verify the actual results in production rather than relying solely on tests." Both status messages approved: „Bíður athugunar á vefnum" / „Færslan var birt áður en vefurinn var tengdur. Kerfið athugar hana þar sjálfkrafa." and „Birt, ekki athugað á vef" / „Færslan var birt áður en vefurinn var tengdur og hefur ekki verið athuguð þar."
+- **Preview of a draft that is not publishable:** Option A. „Keep the existing rule that drafts must satisfy publishing requirements before they can be previewed. Instead of opening a broken preview page, the editor should clearly explain what is missing or invalid." String approved: „Ekki hægt að forskoða fyrr en þetta er lagað: {reitir}". Generic.
+- New-tab preview continues; both preview changes are verified together on production. **E7 stays on hold.**
+
+In progress: workflow `reconcile-live` (the reconciliation); workflow `preview-new-tab`; Option A is built on top of the new-tab change once it lands.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
