@@ -45,6 +45,12 @@ type Props = {
   restored?: boolean;
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
+  /**
+   * The page's heading (Einar, 2026-11-16): `back` is the way back to the list, `kicker` the type's
+   * name above the heading. The heading is the entry's title as it is typed, or `fixed` (a
+   * singleton's name).
+   */
+  heading?: { back: ReactNode; kicker?: string; fixed?: string };
 };
 
 /**
@@ -81,6 +87,7 @@ export function EntryForm({
   revisions = [],
   restored = false,
   initialStatus,
+  heading,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const latest = useRef(data);
@@ -125,8 +132,18 @@ export function EntryForm({
   // Whether the publish panel says the entry is not published, with nothing on its way (A6).
   const [notPublished, setNotPublished] = useState(false);
 
+  const typedTitle = data[titleKey];
+  const title = typeof typedTitle === 'string' && typedTitle.trim() !== '' ? typedTitle : t.entries.untitled;
+
   return (
     <EditorTenantProvider value={tenant}>
+      {heading ? (
+        <div className="ed-head">
+          {heading.back}
+          {heading.kicker ? <p className="ed-kicker">{heading.kicker}</p> : null}
+          <h1>{heading.fixed ?? title}</h1>
+        </div>
+      ) : null}
       {restored ? (
         <Notice tone="success" role="status">
           {t.editor.history.restored}

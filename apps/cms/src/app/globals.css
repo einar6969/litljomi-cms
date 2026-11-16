@@ -1494,6 +1494,45 @@
     display: none;
   }
 
+  /* An entry's heading: its type above, its title as typed (EntryForm). */
+  .ed-kicker {
+    margin-bottom: 2px;
+    color: var(--ink-muted);
+    font: 600 13px/18px var(--display);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .ed-head h1 {
+    overflow-wrap: anywhere;
+  }
+
+  /* The content area while the next page is read (loading.tsx): nothing for 150 ms, then a quiet
+     outline. The delay is the point, so it stays under reduced motion; only the fade goes. */
+  .page-loading {
+    animation: hub-appear 0.18s ease-out 0.15s both;
+  }
+
+  .sk {
+    border-radius: 8px;
+    background: var(--muted);
+  }
+
+  .sk-h {
+    width: min(320px, 60%);
+    height: 32px;
+  }
+
+  .sk-block {
+    height: 240px;
+  }
+
+  @keyframes hub-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
   .pub-acts {
     display: flex;
     flex-direction: column;

@@ -101,17 +101,22 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const crumbs: Crumb[] = singleton
     ? [{ label: tenant.name, href: tenantPath, name: backName }, { label: listLabel }]
     : [{ label: tenant.name, href: tenantPath }, { label: listLabel, href: backTo, name: backName }, { label: title }];
+  const back = (
+    <Link href={backTo} className="back">
+      <Icon name="chevronLeft" />
+      {backName}
+    </Link>
+  );
   return (
     <>
       <TopBar title={tenant.name} crumbs={crumbs} saves={!outdated} />
       <main className="page">
-        <div>
-          <Link href={backTo} className="back">
-            <Icon name="chevronLeft" />
-            {backName}
-          </Link>
-          <h1>{type.label}</h1>
-        </div>
+        {outdated ? (
+          <div className="ed-head">
+            {back}
+            <h1>{type.label}</h1>
+          </div>
+        ) : null}
         {outdated ? (
           // §5.3, M2-14: a draft written at an older version is updated before it can be edited.
           <OutdatedDraft entryId={entryId} version={entry.draft_version} published={published} fieldLabels={fieldLabels} />
@@ -130,6 +135,7 @@ export default async function EntryPage({ params, searchParams }: Props) {
             revisions={revisions}
             restored={restored}
             initialStatus={initialStatus}
+            heading={singleton ? { back, fixed: type.label } : { back, kicker: type.label }}
           />
         )}
       </main>
