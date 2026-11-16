@@ -20,7 +20,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "next15": "npm:next@15.5.28",
-    "next16": "npm:next@16.4.3",
+    "next16": "npm:next@16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   }
