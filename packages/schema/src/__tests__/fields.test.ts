@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { date, link, text } from '../index.ts';
+import { ACCEPTED_HREFS, REJECTED_HREFS } from '../../../rich-text/src/__tests__/href-cases.ts';
 
 const id = '6f0d3c2e-8a41-4b7e-9c55-1d2e3f4a5b6c';
 
@@ -34,7 +35,7 @@ describe('link', () => {
     expect(s.safeParse({ href: 'javascript:alert(1)' }).success).toBe(false);
     expect(s.safeParse({ href: ' javascript:alert(1)' }).success).toBe(false);
     expect(s.safeParse({ href: 'data:text/html,x' }).success).toBe(false);
-    expect(s.safeParse({ href: '/relative' }).success).toBe(false);
+    expect(s.safeParse({ href: 'relative' }).success).toBe(false);
   });
   it.each(['https://labak.is@evil.com', 'https://u:p@x.is', 'http://user@x.is/a', 'https://:secret@x.is', 'HTTPS://U@X.IS'])(
     'rejects a URL with credentials: %s (decision 32)',
@@ -69,6 +70,21 @@ describe('link', () => {
       expect(r.success).toBe(true);
       expect(r.data).toEqual({ href });
     }
+  });
+  // The shared table of packages/rich-text: the link field and rich-text links follow one rule.
+  it.each(ACCEPTED_HREFS)('accepts %j on draft and publish and stores %j', (input, href) => {
+    for (const schema of [s, link({ label: 'L' }).draftSchema()]) {
+      const r = schema.safeParse({ href: input });
+      expect(r.success).toBe(true);
+      expect(r.data).toEqual({ href });
+    }
+  });
+  it.each(REJECTED_HREFS)('rejects %j on draft and publish', (input) => {
+    expect(s.safeParse({ href: input }).success).toBe(false);
+    expect(link({ label: 'L' }).draftSchema().safeParse({ href: input }).success).toBe(false);
+  });
+  it('projects a path unchanged', () => {
+    expect(link({ label: 'L' }).project({ href: '/verk/x?a=1#b' }, {} as never)).toEqual({ href: '/verk/x?a=1#b' });
   });
   it('required link rejects null on publish; draft accepts it', () => {
     const r = link({ label: 'L', required: true });

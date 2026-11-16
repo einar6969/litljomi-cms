@@ -154,6 +154,41 @@ describe('processRequestById (publish)', () => {
     expect(await revisionCount(entry.id)).toBe(0);
   });
 
+  // A link to a path on the site itself (spec §5.2, §5.4): one shared rule for the publish validator.
+  const linkedBody = (href: string) => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Verkin', marks: [{ type: 'link', attrs: { href } }] }] }],
+  });
+
+  it('commits a draft whose rich text links to a canonical path on the site, unchanged', async () => {
+    const data = validNews(await labakAsset(), { body: linkedBody('/verk/%C3%B0?a=1#b') });
+    const entry = await newsEntry(data);
+    const requestId = await rpc<string>('request_publish', { p_entry_id: entry.id, p_expected_draft_version: entry.version });
+
+    expect((await processRequestById(requestId)).status).toBe('committed');
+    const [rev] = await ownerQuery<{ data: unknown }>(
+      'select r.data from cms.revisions r join cms.publish_requests p on p.revision_id = r.id where p.id = $1',
+      [requestId],
+    );
+    expect(rev!.data).toEqual(data);
+  });
+
+  it.each(['//evil.example', '/\\evil.example', '/.//evil.example', 'verk/x'])(
+    'refuses a draft whose rich text links to %j (direct-RPC bypass): failed_validation, no revision',
+    async (href) => {
+      const entry = await newsEntry(validNews(await labakAsset(), { body: linkedBody(href) }));
+      const requestId = await rpc<string>('request_publish', { p_entry_id: entry.id, p_expected_draft_version: entry.version });
+
+      const outcome = await processRequestById(requestId);
+
+      expect(outcome.status).toBe('failed_validation');
+      const errors = outcome.errors as { code: string; issues: Array<{ path: unknown[] }> };
+      expect(errors.code).toBe('invalid_data');
+      expect(errors.issues.map((i) => i.path[0])).toContain('body');
+      expect(await revisionCount(entry.id)).toBe(0);
+    },
+  );
+
   it('marks a request superseded when the draft was saved after it (review focus 3)', async () => {
     const image = await labakAsset();
     const entry = await newsEntry(validNews(image));

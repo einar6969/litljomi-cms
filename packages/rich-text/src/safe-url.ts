@@ -9,20 +9,63 @@ const UNSAFE_CHARS = /[\u0000- \u007f]/;
 const BASE = 'http://site.invalid';
 
 /**
- * A path on the same site: starts with a single `/`, not `//` or `/\`, no whitespace or control
- * characters, and still a path on the same site once dot segments are resolved: `/.//evil.com` and
- * `/%2e//evil.com` resolve to the path `//evil.com`, which a site that re-emits the resolved path
- * would turn into a protocol-relative URL.
+ * A path on the same site: starts with a single `/`, not `//` or `/\`, no backslash anywhere (the
+ * URL parser reads one as `/`), no whitespace or control characters, and still a path on the same
+ * site once dot segments are resolved: `/.//evil.com` and `/%2e//evil.com` resolve to the path
+ * `//evil.com`, which a site that re-emits the resolved path would turn into a protocol-relative URL.
  */
 export function isRootRelativePath(s: string): boolean {
-  if (!s.startsWith('/') || s[1] === '/' || s[1] === '\\' || UNSAFE_CHARS.test(s)) return false;
+  return canonicalRootPath(s) !== null;
+}
+
+/**
+ * The canonical form of a path `isRootRelativePath` accepts, or null: the pathname, query and
+ * fragment of `new URL(s, base)`, so dot segments are resolved and non-ASCII characters are
+ * percent-encoded (`/verk/ð` is `/verk/%C3%B0`). A canonical form read again gives itself back.
+ */
+export function canonicalRootPath(s: string): string | null {
+  if (!s.startsWith('/') || s[1] === '/' || s.includes('\\') || UNSAFE_CHARS.test(s)) return null;
   let url: URL;
   try {
     url = new URL(s, BASE);
   } catch {
-    return false;
+    return null;
   }
-  return url.origin === BASE && !url.pathname.startsWith('//');
+  if (url.origin !== BASE || url.pathname.startsWith('//')) return null;
+  return url.pathname + url.search + url.hash;
+}
+
+// A link's absolute address (spec §5.2, §5.4): https:, http: and mailto: only, with no user name or
+// password (decision 32: `https://labak.is@evil.com` goes to evil.com) and no surrounding
+// whitespace.
+const LINK_PROTOCOLS = new Set(['https:', 'http:', 'mailto:']);
+
+function canonicalAbsoluteHref(s: string): string | null {
+  if (s !== s.trim()) return null;
+  let u: URL;
+  try {
+    u = new URL(s);
+  } catch {
+    return null;
+  }
+  return LINK_PROTOCOLS.has(u.protocol) && u.username === '' && u.password === '' ? u.href : null;
+}
+
+/**
+ * The one rule for a link's href (spec §5.2, §5.4), used by the rich-text document, the editor,
+ * the schema package's `link` field and the CLI's manifest check: an absolute `https:`, `http:` or
+ * `mailto:` address without credentials or surrounding whitespace, stored as `new URL(s).href`; or
+ * a path on the site itself (`isRootRelativePath`), stored as `canonicalRootPath` gives it. Returns
+ * the stored (canonical) form, or null when the href is refused. No input is both: an absolute
+ * address never starts with `/`, and a path never parses without a base.
+ */
+export function canonicalHref(s: string): string | null {
+  return canonicalRootPath(s) ?? canonicalAbsoluteHref(s);
+}
+
+/** Whether `canonicalHref` accepts the href. */
+export function isSafeHref(s: string): boolean {
+  return canonicalHref(s) !== null;
 }
 
 /**

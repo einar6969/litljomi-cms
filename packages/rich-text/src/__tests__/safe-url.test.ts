@@ -3,7 +3,7 @@ import { canonicalHttpsUrl, canonicalMediaUrl, isHttpsUrl, isRootRelativePath, l
 
 it('isRootRelativePath', () => {
   for (const ok of ['/', '/a', '/a/b?c=1#d']) expect(isRootRelativePath(ok)).toBe(true);
-  for (const bad of ['', 'a', '//evil.com', '/\\evil.com', '/\t/evil.com', '/a b', '/a\nb', 'https://a.is', 'javascript:1'])
+  for (const bad of ['', 'a', '//evil.com', '/\\evil.com', '/\t/evil.com', '/a b', '/a\nb', '/a\\b', '/a/\\', 'https://a.is', 'javascript:1'])
     expect(isRootRelativePath(bad)).toBe(false);
 });
 // Security review B2: dot segments that resolve to a protocol-relative path.

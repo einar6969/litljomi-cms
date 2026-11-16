@@ -1,3 +1,4 @@
+import { canonicalHref } from '@litljomi/rich-text';
 import { z } from 'zod';
 import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
 import { refSchema, type Ref } from '../ref.ts';
@@ -10,29 +11,25 @@ export interface LinkOptions {
 }
 
 export type LinkValue = { href: string } | { entry: Ref<'entry'> };
-/** Delivered form: external links keep their canonical href; entry links carry the target's summary (null when unpublished). */
+/** Delivered form: an address or a path on the site keeps its canonical href; entry links carry the target's summary (null when unpublished). */
 export type LinkProjected = { href: string } | { entry: EntrySummary | null };
 export type LinkField = FieldKind<LinkValue, LinkProjected> & { entryTypes: string[] | undefined };
 
-// Same rule as packages/rich-text/src/doc-schema.ts (isSafeHref, canonicalHref); keep the two
-// copies identical. Valid hrefs are stored as new URL(s).href.
-const ALLOWED_PROTOCOLS = new Set(['https:', 'http:', 'mailto:']);
-
-function isSafeHref(s: string): boolean {
-  if (s !== s.trim()) return false;
-  try {
-    const u = new URL(s);
-    // No credentials (decision 32): `https://labak.is@evil.com` goes to evil.com.
-    return ALLOWED_PROTOCOLS.has(u.protocol) && u.username === '' && u.password === '';
-  } catch {
-    return false;
-  }
-}
+// The one link rule, shared with rich-text links (packages/rich-text/src/safe-url.ts): an absolute
+// https:, http: or mailto: address without credentials, or a path on the site that starts with one
+// `/`. A valid href is stored in the canonical form `canonicalHref` gives it.
+const HREF_MESSAGE = 'href must be https:, http: or mailto: without credentials, or a path on the site that starts with one /';
+const hrefSchema = z.string().transform((s, ctx) => {
+  const href = canonicalHref(s);
+  if (href !== null) return href;
+  ctx.addIssue({ code: 'custom', message: HREF_MESSAGE });
+  return z.NEVER;
+});
 
 export function link(o: LinkOptions): LinkField {
   const required = o.required ?? false;
   const base = z.union([
-    z.strictObject({ href: z.string().refine(isSafeHref, 'href must be https:, http: or mailto:, without credentials').transform((s) => new URL(s).href) }),
+    z.strictObject({ href: hrefSchema }),
     z.strictObject({ entry: refSchema('entry') }),
   ]) as unknown as z.ZodType<LinkValue>;
   return {

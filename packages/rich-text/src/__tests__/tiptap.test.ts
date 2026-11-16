@@ -169,6 +169,34 @@ it('isAllowedUri allows an entry link (undefined) and safe strings only', () => 
   expect(isAllowedUri('mailto:a@b.is')).toBe(true);
   expect(isAllowedUri('javascript:alert(1)')).toBe(false);
   expect(isAllowedUri('')).toBe(false);
+  expect(isAllowedUri('/verk/x')).toBe(true);
+  expect(isAllowedUri('//evil.example')).toBe(false);
+});
+
+// A path on the site itself (spec §5.4): kept from a paste when it passes the one rule, stored in
+// canonical form; a path that fails it, or a relative address that is not root-relative, is dropped.
+it('keeps a pasted root-relative link and stores it in canonical form', () => {
+  const json = generateJSON('<p><a href="/verk/ð?a=1#b">ok</a></p>', richTextExtensions());
+  const parsed = richTextDocSchema.safeParse(json);
+  expect(parsed.success).toBe(true);
+  expect(JSON.stringify(parsed.data)).toContain('"href":"/verk/%C3%B0?a=1#b"');
+});
+
+it.each(['//evil.example/x', '/\\evil.example', '/a\\b', '/.//evil.example', 'verk/x', '#anchor', '?q=1'])('drops a pasted link to %j', (href) => {
+  const json = generateJSON(`<p><a href="${href}">t</a></p>`, richTextExtensions());
+  expect(JSON.stringify(json)).not.toContain('"link"');
+  expect(richTextDocSchema.safeParse(json).success).toBe(true);
+});
+
+it('setLink takes a path on the site and refuses a protocol-relative one', () => {
+  const editor = new Editor({ extensions: richTextExtensions(), content: '<p>text</p>', element: document.createElement('div') });
+  editor.commands.selectAll();
+  expect(editor.commands.setLink({ href: '//evil.example' })).toBe(false);
+  expect(JSON.stringify(editor.getJSON())).not.toContain('"link"');
+  expect(editor.commands.setLink({ href: '/verk/x' })).toBe(true);
+  expect(editor.getHTML()).toContain('href="/verk/x"');
+  expect(richTextDocSchema.safeParse(editor.getJSON()).success).toBe(true);
+  editor.destroy();
 });
 
 it('a pasted <ol start="abc"> between paragraphs keeps the rest of the document', () => {

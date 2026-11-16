@@ -51,6 +51,16 @@ it('resolves images and entry links', () => {
   expect(text.marks).toEqual([{ type: 'link', attrs: { href: '/frettir/x' } }, { type: 'bold' }]);
 });
 
+it('passes a link to a path on the site through unchanged', () => {
+  const withPath = richTextDocSchema.parse({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 't', marks: [{ type: 'link', attrs: { href: '/verk/ð?a=1#b' } }] }] }],
+  });
+  const out = projectRichText(withPath, resolver({}));
+  const text = (out.content?.[0] as { content: { marks?: unknown[] }[] }).content[0]!;
+  expect(text.marks).toEqual([{ type: 'link', attrs: { href: '/verk/%C3%B0?a=1#b' } }]);
+});
+
 it('keeps an ordered list start through projection', () => {
   const li = { type: 'listItem', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
   const d = richTextDocSchema.parse({
