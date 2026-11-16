@@ -108,8 +108,8 @@ function unconfirmedState(targets: LiveTarget[]): { withdrawals: StoredWithdrawa
 }
 
 // Runs `fn` at most once per run: `done` is set before the call, so a resend that throws is not
-// repeated (theoretical here, since `notifySite` never throws).
-const once = (fn: () => Promise<unknown>) => {
+// repeated (theoretical here, since `notifySite` never throws). Shared with entry-checks.ts.
+export const once = (fn: () => Promise<unknown>) => {
   let done = false;
   return async () => {
     if (done) return;

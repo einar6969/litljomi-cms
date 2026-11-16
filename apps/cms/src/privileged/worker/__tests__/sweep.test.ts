@@ -82,6 +82,7 @@ beforeEach(() => {
     worker_deliveries_to_retry: () => ({ data: [] }),
     worker_private_orphans: () => ({ data: [] }),
     worker_claim_release_cleanup: () => ({ data: [] }),
+    worker_claim_entry_checks: () => ({ data: [] }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
   };
 });
@@ -132,6 +133,7 @@ describe('runSweep', () => {
       'worker_tenants_to_release',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
+      'worker_claim_entry_checks',
       'worker_private_orphans',
       'worker_claim_release_cleanup',
     ]);
@@ -164,6 +166,7 @@ describe('runSweep', () => {
       'worker_tenants_to_release',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
+      'worker_claim_entry_checks',
       'worker_private_orphans',
       'worker_claim_release_cleanup',
     ]);
@@ -216,6 +219,28 @@ describe('runSweep', () => {
     expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual([
       'worker_claim_release_cleanup: 57014 canceling statement due to statement timeout',
     ]);
+  });
+
+  it('a failing check of entries published before a site was connected is reported like any other step', async () => {
+    handlers.worker_claim_entry_checks = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+
+    const error = await runSweep(clock).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual([
+      'worker_claim_entry_checks: 57014 canceling statement due to statement timeout',
+    ]);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([
+      ['worker.step_failed', { step: 'entry_checks', failures: 1, bucket: '2026-11-03T12' }],
+    ]);
+  });
+
+  it('checks entries published before a site was connected after the builds and retries, at its clock', async () => {
+    await runSweep(clock);
+
+    expect(args.find((c) => c.fn === 'worker_claim_entry_checks')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 10 });
   });
 
   it('reads retention at its clock: the hour after delivery is the database\'s to decide (M3-06)', async () => {

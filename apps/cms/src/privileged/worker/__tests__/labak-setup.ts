@@ -15,6 +15,28 @@ export async function failAsStale(releaseId: string): Promise<string[]> {
 }
 
 /**
+ * Marks every entry the tenant has published so far as already checked on `siteId`, unconfirmed
+ * (migration 20261116120000_site_entry_checks), so the sweep never checks them there. A file whose
+ * fake site was connected after earlier files published labak content tests its own entries only,
+ * and the sweep's checks of the others (their releases never reached this site) would notify and
+ * fetch its fake site in the middle of its assertions. Owner SQL, idempotent.
+ */
+export async function settleEntryChecks(tenantId: string, siteId: string): Promise<void> {
+  await ownerQuery(
+    `insert into cms.site_entry_checks (site_id, entry_id, tenant_id, request_id, revision_id, status)
+     select $2, e.id, e.tenant_id, n.id, n.revision_id, 'unconfirmed'
+     from cms.entries e
+     cross join lateral (select pr.id, pr.revision_id from cms.publish_requests pr
+                         where pr.tenant_id = e.tenant_id and pr.entry_id = e.id
+                         order by pr.requested_at desc, pr.id desc limit 1) as n
+     where e.tenant_id = $1 and e.published_rev_id is not null and n.revision_id = e.published_rev_id
+     on conflict (site_id, entry_id) do update
+       set request_id = excluded.request_id, revision_id = excluded.revision_id, status = 'unconfirmed', claimed_at = null`,
+    [tenantId, siteId],
+  );
+}
+
+/**
  * Leftovers of earlier runs. A building release blocks the tenant: it is failed the way the sweep
  * fails it (Task 30), only once it is stale, so a build that is genuinely running is never killed;
  * a younger one stops the run with a clear message. Published originals must exist to be copied.
