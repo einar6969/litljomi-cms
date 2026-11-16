@@ -81,11 +81,19 @@ Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are re
 
 **Batch 2 built and deployed, 2026-11-16.** PR #86 at `28dddb5` (`Review: PASS` by the reviewer on that head, CI green), merge commit `1332723`. It also makes the dashboard show a singleton by its type name when it has no title, generically. `production` fast-forwarded `810d4ba..1332723`; no migration; `vefstjorn` and `vefstjorn-demo` Ready on `1332723`; `vefstjorn.is/login`, `demo.vefstjorn.is/events` and `dld.litljomi.is` answer 200. Labels only, so the site's generated types are unchanged. The handbook draft carries the six new labels.
 
-**Rulings, 2026-11-16: the handbook's questions.** Einar, in his words:
-- Name: „lets change the name to "Litljómi vefstjórn"." (Scope put back to him: the interface, the six Auth emails and the handbook.)
-- Help: „lets change the help contact email to 'einsi@litljomi.is'", and the sidebar's „Hjálp" should open „a nice-looking modal … with the relevant message and a mailto link from there. please advise before moving on." The modal's copy is drafted for his approval; nothing is built yet.
-- Logo: „lets keep the logo not editable, no need to state that in the editor cms, leave that to me to communicate that to the client." So the handbook does not mention it.
-- Links to DLD's own pages: he asked for the question to be explained. Image advice and the video's position: he asked for a recommendation (given: export at most 2,400 px and strip location; the video stays after the text).
+**Rulings, 2026-11-16: the handbook's questions (Einar's second answer supersedes the first).**
+
+Decided, being built (workflow `dld-name-help-links`):
+- **Name.** „Confirm the platform-wide change to „Litljómi vefstjórn", covering the interface, all six Supabase Auth email templates, and the handbook. Prepare the updated email templates and instructions for the manual Supabase changes." The interface and the template files are the coordinator's (PR, review, deploy); pasting the six templates into the hosted project is Einar's.
+- **Help.** „Change the help contact to `einsi@litljomi.is` platform-wide." A modal replaces the bare mailto link. Copy approved by Einar: title „Vantar þig aðstoð?"; body „Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent mér tölvupóst."; the address visible and selectable; primary button „Senda tölvupóst"; secondary action „Afrita netfang". „Use the existing dialog conventions, with a polished, accessible, responsive design." Two strings he did not give are the builder's and owed to him: the copy confirmation and the close label.
+- **Images.** „JPEG, maximum 2,400 px on the longest edge, and remove location metadata. We can revisit automatic image optimization as a separate platform improvement later." Handbook only.
+- **Logo.** „Keep it non-editable. Do not mention this limitation in the editor interface or handbook."
+- **Videos.** „Keep videos after page text for now and document this behavior in the handbook."
+
+Pending, not decided:
+- **Internal links.** Einar wants relative internal addresses such as `/verk/…` to work on both `dld.litljomi.is` and `dld.is`: „Before implementing anything, investigate how the editor currently validates, stores, and renders links. Assess whether relative internal URLs can be supported safely and generically across tenants, without breaking existing imported content or external links. Recommend the cleanest solution." Investigation running; nothing is built until he rules.
+- **The handbook** is not approved; it is updated for the decided points and waits on the link ruling.
+- **E7:** „Do not proceed to E7 yet."
 
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
