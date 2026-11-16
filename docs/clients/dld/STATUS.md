@@ -131,7 +131,7 @@ Check 2, relative links:
 - **Found (platform):** the 60 entries published before the site was connected show „Ekki staðfest á vef" and the dashboard says „60 breytingar bíða birtingar." though all are on the site. Under investigation in the same workflow; to be settled before E7.
 - Minor: „Setja tengil" with no text selected closes without doing anything and says nothing.
 
-Check 3, authentication email: **triggered, awaiting Einar's verification.** „Send password recovery" for `einsi@litljomi.is` in the Supabase dashboard; Supabase answered „Sent password recovery to einsi@litljomi.is". That is acceptance of the request, not proof of delivery. Einar checks the inbox: delivery, sender name, subject „Nýtt lykilorð í Litljómi vefstjórn", content.
+Check 3, authentication email: **closed.** Einar, 2026-11-16: „The email arrived with the new name and subject". So the templates, the sender name and SMTP (stored password intact) all work on production. Before that: „Send password recovery" for `einsi@litljomi.is` in the Supabase dashboard; Supabase answered „Sent password recovery to einsi@litljomi.is". That is acceptance of the request, not proof of delivery. Einar checks the inbox: delivery, sender name, subject „Nýtt lykilorð í Litljómi vefstjórn", content.
 
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
