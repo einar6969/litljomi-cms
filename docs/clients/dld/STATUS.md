@@ -77,6 +77,8 @@ Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are re
 - The proxy on Vercel: about 155 ms to first byte on a project or post page against about 120 ms on a page it does not run on, so about 30 to 40 ms. Kept.
 - **Einar, 2026-11-16: „Yes, it reached Live"** (his test publish on Ingólfstorg). Checked: the pointer and the site both show release 24, and the page's title is restored. The webhook secret on Vercel therefore matches the stored one. **WP6 is done; destination points 1 and 2 are met.** Not done: a look at the pages by eye (Einar's), A8.
 
+**Ruling, 2026-11-16: copy batch 2 (E6).** Einar: „the E6 copy batch 2 is approved." Given in answer to the coordinator's recommendations, which are therefore what is built: `footerText` becomes „Texti aftan við höfundarréttarmerki í fæti"; the address lines „Gata og húsnúmer" and „Póstnúmer og staður"; the social link's name „Nafn miðils"; the news kind „Tegund færslu"; the bio list's label „Atriði undir fyrirsögn" (item label stays „Atriði"); the staff portrait „Andlitsmynd". Everything else in [copy-batch-2.md](copy-batch-2.md) stands as written. No help texts for launch. The handbook draft is not yet approved: six questions are with Einar.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
