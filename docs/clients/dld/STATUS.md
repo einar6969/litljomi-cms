@@ -138,7 +138,9 @@ Check 3, authentication email: **closed.** Einar, 2026-11-16: „The email arriv
 - **Preview of a draft that is not publishable:** Option A. „Keep the existing rule that drafts must satisfy publishing requirements before they can be previewed. Instead of opening a broken preview page, the editor should clearly explain what is missing or invalid." String approved: „Ekki hægt að forskoða fyrr en þetta er lagað: {reitir}". Generic.
 - New-tab preview continues; both preview changes are verified together on production. **E7 stays on hold.**
 
-In progress: workflow `reconcile-live` (the reconciliation); workflow `preview-new-tab`; Option A is built on top of the new-tab change once it lands.
+**Preview in a new tab: merged, deployed and verified, 2026-11-16.** PR #90 at `1ff689a` after two fix rounds (`Spec review: PASS`, `Security review: PASS`, `Review: PASS` on that head, posted by reviewers; CI green), merge commit `ea17b7f`; `production` fast-forwarded `018a588..ea17b7f`; no migration. The click opens a blank tab at once, cuts its link to the editor tab, asks for the token as before and sends only the new tab to the site; on failure the tab closes and the error shows in the editor. The server side is unchanged. The coordinator's browser pane blocks new windows and took the documented same-tab fallback, so the new tab was Einar's to see. **Einar: „The new tab works in my browser, labels approved".** The labels: „Forskoða (opnast í nýjum flipa)" and „Opnar forskoðun… (opnast í nýjum flipa)". Firefox and Safari remain untested.
+
+In progress: workflow `reconcile-live` (the reconciliation); workflow `preview-invalid-message` (Option A, built on the new-tab change).
 
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
