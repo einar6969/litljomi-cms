@@ -1,10 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { previewRefusal } from './status';
 
 export type PreviewTokenAnswer = { status: number; body: unknown };
 
@@ -32,6 +33,10 @@ type Props = {
   disabled?: boolean;
   /** True while an edit is not saved yet: the token names the saved draft version, so preview waits. */
   unsaved: () => boolean;
+  /** The type's field labels by key, to name the fields of a draft that cannot be previewed (as the publish panel does). */
+  fieldLabels?: Readonly<Record<string, string>>;
+  /** The draft version the editor sees: a message about the draft is cleared when it changes. */
+  version?: number;
   request?: (entryId: string) => Promise<PreviewTokenAnswer>;
   /** Opens the new tab; called synchronously in the click. Null when the browser blocked it. */
   openTab?: () => PreviewTab | null;
@@ -59,8 +64,12 @@ function openBlankTab(): PreviewTab | null {
   return { navigate: (url) => w.location.replace(url), close: () => w.close() };
 }
 
-const failureNotice = (a: PreviewTokenAnswer): string => {
+const failureNotice = (a: PreviewTokenAnswer, labels: Readonly<Record<string, string>>): string => {
   if (a.status === 401) return t.editor.signedOut;
+  if (a.status === 422 && (a.body as { error?: unknown } | null)?.error === 'draft_invalid') {
+    const fields = (a.body as { fields?: unknown }).fields;
+    return previewRefusal(Array.isArray(fields) ? fields.filter((f): f is string => typeof f === 'string') : [], labels);
+  }
   const code = (a.body as { error?: unknown } | null)?.error;
   if (a.status === 409 && (code === 'preview_unavailable' || code === 'site_required')) return t.preview.unavailable;
   return t.preview.failed;
@@ -70,11 +79,15 @@ const failureNotice = (a: PreviewTokenAnswer): string => {
  * "Forskoða" (spec §7.5, plan M3-12): asks the privileged token route for a preview token of the
  * saved draft and opens the site's preview route with it in a new tab. The site verifies the
  * token, turns on draft mode and shows the entry's page with the draft. The editor's own page never
- * sees a preview secret; the route answers only the token and the site's URL.
+ * sees a preview secret; the route answers only the token and the site's URL. A draft that does not
+ * satisfy its type's publishing requirements gets no token (422 `draft_invalid` with the fields at
+ * fault): the new tab is closed and the editor tab names the fields, as a refused publish does.
  */
-export function PreviewButton({ entryId, disabled = false, unsaved, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: Props) {
+export function PreviewButton({ entryId, disabled = false, unsaved, fieldLabels = {}, version, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: Props) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  // What the notice says is about the draft as it was: a changed draft clears it.
+  useEffect(() => setNotice(null), [version]);
 
   const open = async () => {
     setNotice(null);
@@ -100,7 +113,7 @@ export function PreviewButton({ entryId, disabled = false, unsaved, request = re
     }
     tab?.close();
     setBusy(false);
-    setNotice(failureNotice(answer));
+    setNotice(failureNotice(answer, fieldLabels));
   };
 
   return (

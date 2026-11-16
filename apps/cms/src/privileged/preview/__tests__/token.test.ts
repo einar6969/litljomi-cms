@@ -23,8 +23,13 @@ type State = {
   entry: { data: Row; error: { code: string } | null; status?: number };
   tenant: { data: Row; error: { code: string } | null; status?: number };
   sites: { data: unknown[] | null; error: { code: string } | null };
+  /** The answer of `api.worker_preview_draft`. */
+  draft: { data: unknown; error: { code: string } | null };
   calls: string[];
 };
+
+const draftOf = (data: unknown, schema_version = 1) => ({ data: { draft: { data, version: 4, schema_version } }, error: null });
+const VALID_EVENT = { title: 'Tónleikar', startDate: '2026-12-01' };
 let state: State;
 
 function fakes(): MintDeps {
@@ -56,7 +61,7 @@ function fakes(): MintDeps {
       return {
         rpc: async (fn: string, args: Record<string, unknown>) => {
           state.calls.push(`${fn}:${String(args.p_tenant_id)}`);
-          return state.sites;
+          return fn === 'worker_preview_draft' ? state.draft : state.sites;
         },
       };
     },
@@ -71,6 +76,7 @@ beforeEach(() => {
     entry: { data: { id: ENTRY, tenant_id: TENANT, type: 'event', slug: 'tonleikar', sort_at: null, draft_version: 4 }, error: null },
     tenant: { data: { id: TENANT, slug: 'demo', status: 'active' }, error: null },
     sites: { data: [{ id: SITE, preview_url: 'https://demo.example/api/cms/preview', preview_secret: SECRET }], error: null },
+    draft: draftOf(VALID_EVENT),
     calls: [],
   };
 });
@@ -103,6 +109,7 @@ describe('mintPreviewToken', () => {
   it("sends the editor to the first checked page for a type without its own path, with or without a slug", async () => {
     for (const slug of [null, 'x']) {
       state.entry.data = { ...state.entry.data, type: 'events-page', slug };
+      state.draft = draftOf({ intro: 'x' });
       const r = await mintPreviewToken(fakes(), { entryId: ENTRY });
       expect(r.ok && new URL(r.url).searchParams.get('path')).toBe('/events');
     }
@@ -121,7 +128,49 @@ describe('mintPreviewToken', () => {
 
   it('reads the entry and its tenant with the editor client before reading any secret', async () => {
     await mintPreviewToken(fakes(), { entryId: ENTRY });
-    expect(state.calls).toEqual([`entry_list:id=${ENTRY}`, `my_tenants:id=${TENANT}`, `worker_preview_sites:${TENANT}`]);
+    expect(state.calls).toEqual([`entry_list:id=${ENTRY}`, `my_tenants:id=${TENANT}`, `worker_preview_sites:${TENANT}`, `worker_preview_draft:${TENANT}`]);
+  });
+
+  // Option A: the draft must satisfy the type's publishing requirements, as the publish validator
+  // (the worker's own) judges them, before a token is minted; the fields at fault are named.
+  describe('a draft that cannot be previewed', () => {
+    it('is draft_invalid with the top-level fields at fault, once each, and mints nothing', async () => {
+      state.draft = draftOf({ title: '', program: { highlights: 'nope' } });
+      const r = await mintPreviewToken(fakes(), { entryId: ENTRY });
+      expect(r).toEqual({ ok: false, failure: 'draft_invalid', fields: ['title', 'startDate', 'program'] });
+    });
+
+    it('names a missing required field', async () => {
+      state.draft = draftOf({ title: 'x' });
+      expect(await mintPreviewToken(fakes(), { entryId: ENTRY })).toEqual({ ok: false, failure: 'draft_invalid', fields: ['startDate'] });
+    });
+
+    it('is draft_invalid with no fields when the draft cannot be upcast', async () => {
+      state.draft = draftOf(VALID_EVENT, 9);
+      expect(await mintPreviewToken(fakes(), { entryId: ENTRY })).toEqual({ ok: false, failure: 'draft_invalid', fields: [] });
+    });
+
+    it('keeps "no site" ahead of the draft: a tenant with no preview site is still preview_unavailable', async () => {
+      state.draft = draftOf({});
+      state.sites.data = [];
+      expect(await mintPreviewToken(fakes(), { entryId: ENTRY })).toEqual({ ok: false, failure: 'preview_unavailable' });
+    });
+
+    it('mints for a type the module does not know, leaving the endpoint to answer', async () => {
+      state.entry.data = { ...state.entry.data, type: 'nope' };
+      state.draft = draftOf({});
+      expect((await mintPreviewToken(fakes(), { entryId: ENTRY })).ok).toBe(true);
+    });
+
+    it('is not_found when the draft cannot be read', async () => {
+      state.draft = { data: null, error: null };
+      expect(await mintPreviewToken(fakes(), { entryId: ENTRY })).toEqual({ ok: false, failure: 'not_found' });
+    });
+
+    it('throws on a database error reading the draft, with the code only', async () => {
+      state.draft = { data: null, error: { code: '42501' } };
+      await expect(mintPreviewToken(fakes(), { entryId: ENTRY })).rejects.toThrow('worker_preview_draft: 42501');
+    });
   });
 
   it.each([
@@ -256,6 +305,12 @@ describe('handlePreviewTokenRequest', () => {
     state.sites.data = [];
     res = await send(post({ entryId: ENTRY }));
     expect([res.status, await res.json()]).toEqual([409, { error: 'preview_unavailable' }]);
+  });
+
+  it('answers 422 draft_invalid with the field keys only, never cached', async () => {
+    state.draft = draftOf({ title: 'x' });
+    const res = await send(post({ entryId: ENTRY }));
+    expect([res.status, await res.json(), res.headers.get('cache-control')]).toEqual([422, { error: 'draft_invalid', fields: ['startDate'] }, 'private, no-store']);
   });
 
   it('answers 500 on a database error and logs no secret', async () => {
