@@ -10,6 +10,31 @@ export interface CmsClient {
 const BUNDLE_PATH = /^releases\/\d+\.json$/;
 const ERROR_CODE = /^[a-z_]{1,40}$/;
 
+/**
+ * How long one content read waits for its response, body included, before it gives up: the
+ * pointer, the bundle, and in draft mode the preview endpoint, each with a timer of its own (spec
+ * §7.3). A read that storage never answers would otherwise hold the visitor's request until the
+ * host's function limit (300 s on Vercel, plan A8). `createCmsClient`'s `readTimeoutMs` overrides it.
+ */
+export const CMS_READ_TIMEOUT_MS = 10_000;
+
+/** The longest delay a timer holds (2^31 - 1 ms); a longer one fires at once. */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * A content read did not finish within its timeout (CMS_READ_TIMEOUT_MS or `readTimeoutMs`). The
+ * render that asked for it fails, as on any other read error, so Next.js keeps the page it had.
+ */
+export class CmsTimeoutError extends Error {
+  constructor(
+    readonly url: string,
+    readonly timeoutMs: number,
+  ) {
+    super(`cms: ${url} did not answer within ${timeoutMs} ms`);
+    this.name = 'CmsTimeoutError';
+  }
+}
+
 export type CmsPreviewOptions = {
   /** The CMS's origin (`CMS_PREVIEW_BASE_URL`, such as https://cms.litljomi.is). */
   cmsBaseUrl: string;
@@ -27,36 +52,86 @@ export type CmsPreviewOptions = {
  * header, `no-store` (draft mode renders per request anyway). A refusal throws CmsPreviewError with
  * the endpoint's code; `draft_changed` means the editor previews again for a new token. Without a
  * token the published release is read as above.
+ *
+ * Every read gives up after `readTimeoutMs` (default CMS_READ_TIMEOUT_MS), from the request to the
+ * end of its body, and rejects with CmsTimeoutError; it never answers with partial, empty or default
+ * content. The timer races the fetch and also aborts it: the abort frees the connection, and the
+ * race holds where the abort cannot reach (Next.js drops `signal` on the fetch it makes to refresh a
+ * stale cache entry). A failed read leaves Next.js's fetch cache as it was: Next.js stores a
+ * response only once its whole body has arrived with status 200, and an aborted body is not stored.
  */
-export function createCmsClient(o: { deliveryBaseUrl: string; tenant: string; fetch?: typeof fetch; preview?: CmsPreviewOptions }): CmsClient {
+export function createCmsClient(o: {
+  deliveryBaseUrl: string;
+  tenant: string;
+  fetch?: typeof fetch;
+  preview?: CmsPreviewOptions;
+  /** Milliseconds each read may take, body included (default CMS_READ_TIMEOUT_MS). */
+  readTimeoutMs?: number;
+}): CmsClient {
   const doFetch = o.fetch ?? fetch;
   const base = o.deliveryBaseUrl.replace(/\/+$/, '');
+  const timeoutMs = o.readTimeoutMs ?? CMS_READ_TIMEOUT_MS;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMER_MS) {
+    throw new Error('cms: readTimeoutMs must be a whole number of milliseconds from 1 to 2147483647');
+  }
+
+  /**
+   * Runs `read` (the fetch and the reading of its body) with an abort signal, and rejects with
+   * CmsTimeoutError once `timeoutMs` has passed, whether or not the fetch honours the signal. The
+   * timer is cleared as soon as the read settles.
+   */
+  async function timed<T>(url: string, read: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const expired = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new CmsTimeoutError(url, timeoutMs);
+        reject(error); // first, so the race settles with the timeout rather than the abort's error
+        controller.abort(error);
+      }, timeoutMs);
+    });
+    const work = read(controller.signal);
+    // After a timeout the abandoned read may still reject (with the abort); that is not a failure.
+    work.catch(() => {});
+    try {
+      return await Promise.race([work, expired]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   // Untyped on purpose: the caller checks `format`, tenant and release before trusting the shape.
-  async function readJson(url: string, init: object): Promise<unknown> {
-    const res = await doFetch(url, init);
-    if (!res.ok) throw new Error(`cms: ${url} responded ${res.status}`);
-    return res.json();
+  function readJson(url: string, init: object): Promise<unknown> {
+    return timed(url, async (signal) => {
+      const res = await doFetch(url, { ...init, signal });
+      if (!res.ok) {
+        // Not read: free the connection. Next.js caches only a 200, so nothing of this is stored.
+        res.body?.cancel().catch(() => {});
+        throw new Error(`cms: ${url} responded ${res.status}`);
+      }
+      return res.json();
+    });
   }
 
   async function getPreviewBundle(preview: CmsPreviewOptions, token: string): Promise<Bundle> {
     // Read on use: a site without preview configured fails only the draft-mode request.
     const previewBase = preview.cmsBaseUrl.replace(/\/+$/, '');
-    const res = await doFetch(`${previewBase}/api/preview/${encodeURIComponent(o.tenant)}`, {
-      headers: { authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    });
-    if (!res.ok) {
-      let code = 'error';
-      try {
-        const body = (await res.json()) as { error?: unknown };
-        if (typeof body?.error === 'string' && ERROR_CODE.test(body.error)) code = body.error;
-      } catch {
-        // Not JSON: the status says enough.
+    const url = `${previewBase}/api/preview/${encodeURIComponent(o.tenant)}`;
+    // The same timeout as the delivery reads, the refusal's body included.
+    const bundle = await timed(url, async (signal) => {
+      const res = await doFetch(url, { headers: { authorization: `Bearer ${token}` }, cache: 'no-store', signal });
+      if (!res.ok) {
+        let code = 'error';
+        try {
+          const body = (await res.json()) as { error?: unknown };
+          if (typeof body?.error === 'string' && ERROR_CODE.test(body.error)) code = body.error;
+        } catch {
+          // Not JSON: the status says enough.
+        }
+        throw new CmsPreviewError(res.status, code);
       }
-      throw new CmsPreviewError(res.status, code);
-    }
-    const bundle = (await res.json()) as Bundle & { preview?: unknown };
+      return (await res.json()) as Bundle & { preview?: unknown };
+    });
     if (bundle?.format !== 1) throw new Error(`cms: unsupported preview format ${String(bundle?.format)}`);
     if (bundle.tenant !== o.tenant) throw new Error('cms: preview tenant does not match');
     if (!Number.isSafeInteger(bundle.release) || bundle.release < 0) throw new Error('cms: preview release is not a release number');
