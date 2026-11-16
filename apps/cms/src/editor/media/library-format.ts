@@ -1,6 +1,7 @@
 // The words and numbers of the media library (docs/plans/media-library.md sections 6 and 10), with
 // no I/O: sizes and dates in Icelandic form, the summary line's counts, the upload's result.
 import { t } from '@/i18n/is';
+import { formatDate } from '@/lib/icelandic-date';
 import type { BadgeTone } from '@/ui/StatusBadge';
 
 const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
@@ -23,14 +24,12 @@ export function formatBytes(bytes: number): string {
   return `${rounded} ${UNITS[unit]}`;
 }
 
-const DATE = new Intl.DateTimeFormat('is-IS', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Atlantic/Reykjavik' });
-
 /**
- * An upload date as "4. okt. 2026", in Reykjavík time. Called on the server only: a browser without
- * Icelandic locale data (Playwright's Chromium among them) would write it in English, and the page
- * would not hydrate.
+ * An upload date as "4. okt. 2026", in Reykjavík time. The server writes it and the client
+ * components get the text (`LibraryFiles`, `AssetDetail`); it does not depend on the browser's
+ * locale data either way (`@/lib/icelandic-date`).
  */
-export const formatUploadDate = (iso: string): string => DATE.format(new Date(iso));
+export const formatUploadDate = (iso: string): string => formatDate(iso);
 
 /** A card's line: "2048×716 · 60,5 KB", or the size alone for a file without dimensions. */
 export function fileMeta({ width, height, bytes }: { width: number | null; height: number | null; bytes: number }): string {

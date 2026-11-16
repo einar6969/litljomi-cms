@@ -80,8 +80,9 @@ describe('RevisionHistory', () => {
     expect(first!.querySelector('time')!.getAttribute('dateTime')).toBe(NEWER.committedAt);
     expect(second!.textContent).toContain(h.byMe);
     expect(second!.textContent).not.toContain(h.current);
-    // Reykjavik time, Icelandic format.
-    expect(second!.querySelector('time')!.textContent).toBe(new Date(OLDER.committedAt).toLocaleString('is-IS', { timeZone: 'Atlantic/Reykjavik', dateStyle: 'medium', timeStyle: 'short' }));
+    // Reykjavik time, Icelandic format, written the same in a browser without Icelandic locale data.
+    expect(first!.querySelector('time')!.textContent).toBe('2. nóv. 2026, 14:30');
+    expect(second!.querySelector('time')!.textContent).toBe('1. nóv. 2026, 09:05');
     expect(buttons(h.restore)).toHaveLength(2);
   });
 

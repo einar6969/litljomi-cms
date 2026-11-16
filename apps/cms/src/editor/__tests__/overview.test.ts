@@ -675,4 +675,8 @@ describe('the times, in Reykjavík', () => {
     expect(formatOverviewTime('2026-12-30T22:15:00Z', new Date('2027-01-01T00:05:00Z'))).toBe('30. des. 2026, 22:15');
     expect(formatOverviewTime('2025-11-02T13:12:00Z', now)).toBe('2. nóv. 2025, 13:12');
   });
+
+  it('gives nothing for a time it cannot read, and never throws', () => {
+    expect(formatOverviewTime('not a time', now)).toBe('');
+  });
 });

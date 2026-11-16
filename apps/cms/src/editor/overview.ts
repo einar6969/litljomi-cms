@@ -4,6 +4,7 @@
 // takes every claim about the site away.
 import type { StructureNode } from '@litljomi/cms-schema';
 import { t } from '@/i18n/is';
+import { formatDate, formatDayMonth, formatTime, reykjavikParts, type ReykjavikParts } from '@/lib/icelandic-date';
 import type { BadgeTone } from '@/ui/StatusBadge';
 import { displayState, type DisplayState, type PublicationStatusRow, type RequestStatus } from './publish/status';
 import { navSections, type NavItem } from './structure';
@@ -219,27 +220,18 @@ export function entryPill(entry: Pick<OverviewEntry, 'id' | 'status'>, status: R
   return { label, tone: STATUS_TONE[entry.status] ?? 'neutral' };
 }
 
-const TIME_ZONE = 'Atlantic/Reykjavik';
-const LOCALE = 'is-IS';
-const dayParts = new Intl.DateTimeFormat('en-US', { timeZone: TIME_ZONE, year: 'numeric', month: 'numeric', day: 'numeric' });
-const clock = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const dayMonth = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, day: 'numeric', month: 'short' });
-const dayMonthYear = new Intl.DateTimeFormat(LOCALE, { timeZone: TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' });
-
 /** The calendar day of an instant in Reykjavík, as a day number, so days can be subtracted. */
-function reykjavikDay(date: Date): { day: number; year: number } {
-  const part = (type: string) => Number(dayParts.formatToParts(date).find((p) => p.type === type)!.value);
-  const year = part('year');
-  return { year, day: Date.UTC(year, part('month') - 1, part('day')) / 86_400_000 };
-}
+const dayNumber = ({ year, month, day }: ReykjavikParts): number => Date.UTC(year, month - 1, day) / 86_400_000;
 
 /** `í dag, 14:32`, `í gær, 16:20`, `2. nóv., 13:12`, or with the year when it is not `now`'s. */
 export function formatOverviewTime(iso: string, now: Date): string {
   const date = new Date(iso);
-  const then = reykjavikDay(date);
-  const today = reykjavikDay(now);
-  const time = clock.format(date);
-  if (then.day === today.day) return `${t.overview.today}, ${time}`;
-  if (then.day === today.day - 1) return `${t.overview.yesterday}, ${time}`;
-  return `${(then.year === today.year ? dayMonth : dayMonthYear).format(date)}, ${time}`;
+  const then = reykjavikParts(date);
+  const today = reykjavikParts(now);
+  if (then === null || today === null) return '';
+  const time = formatTime(date);
+  const daysAgo = dayNumber(today) - dayNumber(then);
+  if (daysAgo === 0) return `${t.overview.today}, ${time}`;
+  if (daysAgo === 1) return `${t.overview.yesterday}, ${time}`;
+  return `${(then.year === today.year ? formatDayMonth : formatDate)(date)}, ${time}`;
 }
