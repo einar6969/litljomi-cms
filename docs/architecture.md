@@ -697,7 +697,7 @@ Scheduled publishing · approval workflows and multiple roles · multiple locale
 | A9 | Vault secrets are readable by the worker path via `service_role` | SQL test; otherwise use the fallback in §8.2 |
 | A10 | iOS uploads arrive as JPEG through file inputs | Manual test on iPhone |
 | A11 | Custom SMTP with Icelandic invite, password-reset and email-change templates delivers reliably | Staging |
-| A12 | The SDK works on Next.js 15 and 16 | Fixture sites on both |
+| A12 | The SDK works on Next.js 15 and 16 | The SDK's unit suite on both (`sdk-next15`, `sdk-next16`); the fixture site on 16. The Next.js 15 fixture site was removed on 2026-11-16: no Hub site runs Next.js 15 |
 | A13 | The recursive JSON path in the ref-extraction trigger finds `_ref` at any depth, including inside arrays and rich text | pgTAP |
 | A14 | pgTAP impersonation (role plus JWT claims) reproduces PostgREST behaviour closely enough | Cross-check A2 results with SQL results |
 

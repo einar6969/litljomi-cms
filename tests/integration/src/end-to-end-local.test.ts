@@ -11,9 +11,8 @@
 //   4. waits for the demo site's delivery of that release: live_status must be 'ok' (confirmed);
 //   5. stops the CMS and fetches /events/x again: still 200 with the same marker.
 //
-// Steps 2 to 5 run once per Next.js major the SDK supports (plan M3-13; spec §7.3, A12): the demo
-// site on Next.js 16 (apps/demo-site), then its copy on Next.js 15 (apps/demo-site-next15, synced
-// from apps/demo-site by its sync.mjs). The CMS is started again before each.
+// Steps 2 to 5 run once per entry in SITE_BUILDS (plan M3-13; spec §7.3, A12): today the demo site on
+// Next.js 16 (apps/demo-site); the SDK's unit tests cover Next.js 15. The CMS is started again before each.
 //
 // The CMS is run through scripts/cms-next.sh, which reads the stack's URL and keys from
 // `supabase status` at run time; this file never handles the secret key. No .env file is written.
@@ -36,14 +35,8 @@ const demoSiteDir = join(repoRoot, 'apps', 'demo-site');
 const cmsScript = join(repoRoot, 'tests', 'integration', 'scripts', 'cms-next.sh');
 const nextDirIn = (appDir: string) => dirname(createRequire(join(appDir, 'package.json')).resolve('next/package.json'));
 
-/** The demo site's builds, one per supported Next.js major; `dir` returns the app to build. */
-const SITE_BUILDS = [
-  { major: 16, dir: async () => demoSiteDir },
-  {
-    major: 15,
-    dir: async () => ((await import(join(repoRoot, 'apps', 'demo-site-next15', 'sync.mjs'))) as { syncDemoSite(): string }).syncDemoSite(),
-  },
-] as const;
+/** The demo site's builds, one per Next.js major it runs on; `dir` returns the app to build. */
+const SITE_BUILDS = [{ major: 16, dir: async () => demoSiteDir }] as const;
 
 const SLUG = 'x';
 const SITE_URL = DEMO_SITE.baseUrl; // http://localhost:3101 on stack slot 1

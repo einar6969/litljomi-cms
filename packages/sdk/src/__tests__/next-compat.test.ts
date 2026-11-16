@@ -6,8 +6,8 @@
 // (`next15` or `next16`, npm aliases of next@15 and next@16 in packages/sdk/package.json).
 //
 // Next.js's functions read its request stores (AsyncLocalStorage). Outside `next start` this test
-// provides them itself, with the fields the functions read; the fixture sites on both majors check
-// the same code inside a real server (apps/demo-site/e2e).
+// provides them itself, with the fields the functions read; the fixture site checks the same code
+// inside a real server on Next.js 16 (apps/demo-site/e2e).
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
