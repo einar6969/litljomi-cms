@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { NavSection } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { HelpDialog } from './HelpDialog';
@@ -21,17 +21,26 @@ type Props = {
 /**
  * The glider (docs/design/editor-craft.md section 3): one indicator behind the current item, with
  * today's active surface. It is placed under the `aria-current` link without motion on the first
- * render and when the layout changes, and travels to the new item on navigation (globals.css,
- * `[data-glide='move']`). Before it is placed, and without JavaScript, the link keeps its own look.
+ * render and when the layout changes, and travels on the glide spring (globals.css,
+ * `[data-glide='move']`). It answers the click: when a link starts a navigation (Link's
+ * `onNavigate`, only for a client-side navigation, never a new tab) it travels to that link at once,
+ * and the page follows when it has loaded (Einar, 2026-11-16). The link it is on carries
+ * `data-glide-at`. Until the new page is there it is the clicked link (`intent`); when the path
+ * changes, or the browser goes back or forward, it is the `aria-current` link again, so a navigation
+ * that ends elsewhere takes the glider with it. Before it is placed, and without JavaScript, the link
+ * keeps its own look.
  */
 function useGlider(nav: RefObject<HTMLElement | null>, glider: RefObject<HTMLElement | null>, pathname: string) {
   const at = useRef<{ link: Element; top: number; height: number } | null>(null);
+  const intent = useRef<HTMLElement | null>(null);
   const place = useRef((mode: 'still' | 'move') => {
     const box = nav.current;
     const mark = glider.current;
     if (!box || !mark) return;
-    const link = box.querySelector<HTMLElement>('a[aria-current="page"]');
+    const wanted = intent.current?.isConnected ? intent.current : null;
+    const link = wanted ?? box.querySelector<HTMLElement>('a[aria-current="page"]');
     if (!link) {
+      at.current?.link.removeAttribute('data-glide-at');
       at.current = null;
       delete box.dataset.glide;
       return;
@@ -40,20 +49,51 @@ function useGlider(nav: RefObject<HTMLElement | null>, glider: RefObject<HTMLEle
     const height = link.offsetHeight;
     const was = at.current;
     if (was && was.link === link && was.top === top && was.height === height) return;
+    if (was?.link !== link) {
+      was?.link.removeAttribute('data-glide-at');
+      link.setAttribute('data-glide-at', '');
+    }
     at.current = { link, top, height };
     box.dataset.glide = mode === 'move' && was !== null && was.link !== link ? 'move' : 'still';
     mark.style.transform = `translateY(${top}px)`;
     mark.style.height = `${height}px`;
   });
-  useLayoutEffect(() => place.current('move'), [pathname]);
-  // Labels that wrap, fonts that arrive, the drawer's own width: placed again, without motion.
+  useLayoutEffect(() => {
+    intent.current = null;
+    place.current('move');
+  }, [pathname]);
   useEffect(() => {
     const box = nav.current;
-    if (!box || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => place.current('still'));
-    observer.observe(box);
-    return () => observer.disconnect();
+    // Labels that wrap, fonts that arrive, the drawer's own width: placed again, without motion.
+    const observer = box && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => place.current('still')) : null;
+    if (box) observer?.observe(box);
+    // Back or forward while a click's page loads: the browser's navigation wins.
+    const settle = () => {
+      intent.current = null;
+      place.current('move');
+    };
+    window.addEventListener('popstate', settle);
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('popstate', settle);
+    };
   }, [nav]);
+  return (href: string) => {
+    const link = [...(nav.current?.querySelectorAll<HTMLElement>('a[href]') ?? [])].find((a) => a.getAttribute('href') === href);
+    if (!link) return;
+    intent.current = link;
+    place.current('move');
+  };
+}
+
+/** A sidebar link: `aria-current` on its page, the glider sent to it when it starts a navigation. */
+function NavLink({ href, here, go, children }: { href: string; here: boolean; go: (href: string) => void; children: ReactNode }) {
+  return (
+    <Link href={href} aria-current={here ? 'page' : undefined} onNavigate={() => go(href)}>
+      {children}
+      <LinkPending />
+    </Link>
+  );
 }
 
 /** The sidebar: the wordmark, the tenant, its content types and media library, help and "Skrá út". */
@@ -62,7 +102,7 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
   const { close } = useShell();
   const navRef = useRef<HTMLElement>(null);
   const gliderRef = useRef<HTMLSpanElement>(null);
-  useGlider(navRef, gliderRef, pathname);
+  const glideTo = useGlider(navRef, gliderRef, pathname);
   const base = tenant ? `/t/${encodeURIComponent(tenant.slug)}` : '';
   return (
     <aside className="side">
@@ -91,10 +131,9 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
                     const here = pathname === href || pathname.startsWith(`${href}/`);
                     return (
                       <li key={item.type}>
-                        <Link href={href} aria-current={here ? 'page' : undefined}>
+                        <NavLink href={href} here={here} go={glideTo}>
                           {item.label}
-                          <LinkPending />
-                        </Link>
+                        </NavLink>
                       </li>
                     );
                   })}
@@ -104,11 +143,10 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
             {/* The media library: a fixed link under the content types (docs/plans/media-library.md section 6.1). */}
             <ul className="nav nav-fixed">
               <li>
-                <Link href={`${base}/assets`} aria-current={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`) ? 'page' : undefined}>
+                <NavLink href={`${base}/assets`} here={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`)} go={glideTo}>
                   <Icon name="image" />
                   {t.library.title}
-                  <LinkPending />
-                </Link>
+                </NavLink>
               </li>
             </ul>
           </nav>

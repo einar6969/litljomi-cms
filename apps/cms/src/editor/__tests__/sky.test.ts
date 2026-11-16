@@ -3,7 +3,7 @@
 // 500 ms; saved never appears before the real saved, and only while the real state is saved; a
 // problem shows at once and stays while it lasts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { SAVED_LABEL_MS, SAVING_DELAY_MS, SAVING_MIN_MS, SkyTimeline, type SkyState } from '../form/sky';
+import { SAVING_DELAY_MS, SAVING_MIN_MS, SkyTimeline, type SkyState } from '../form/sky';
 
 let sky: SkyTimeline;
 let seen: SkyState[];
@@ -106,15 +106,14 @@ describe('Skýið', () => {
     expect(seen).toEqual(['pending', 'saving']);
   });
 
-  it('hides the "Vistað" label after 2.5 s and keeps the saved cloud', () => {
+  it('keeps the "Vistað" label until the next edit, which shows as pending without it', () => {
     sky.update('saving', true);
     sky.update('saved', false);
-    expect(label()).toBe(true);
-    wait(SAVED_LABEL_MS - 1);
-    expect(label()).toBe(true);
-    wait(1);
-    expect(label()).toBe(false);
-    expect(shown()).toBe('saved');
+    expect(sky.getSnapshot()).toEqual({ sky: 'saved', label: true });
+    wait(60_000);
+    expect(sky.getSnapshot()).toEqual({ sky: 'saved', label: true });
+    sky.update('idle', true);
+    expect(sky.getSnapshot()).toEqual({ sky: 'pending', label: false });
   });
 
   it('shows a problem at once, even during saving\'s minimum, and it persists', () => {

@@ -222,7 +222,7 @@ const SKY_WORDS: Record<SkyState, string> = {
   restored: t.editor.restoredCopy,
 };
 
-const CHECK_PATH = 'M192 266 L236 306 L322 222';
+const CHECK_PATH = 'M196 270 L238 308 L324 224';
 const BANG_PATH = 'M257 222 L257 272 M257 304 L257 304.5';
 
 /**

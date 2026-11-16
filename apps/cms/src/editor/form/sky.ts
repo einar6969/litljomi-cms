@@ -16,8 +16,6 @@ export type SkySnapshot = { readonly sky: SkyState; readonly label: boolean };
 export const SAVING_DELAY_MS = 300;
 /** Once shown, saving stays at least this long, so it never flickers. */
 export const SAVING_MIN_MS = 500;
-/** "Vistað" is shown this long, then the label is visually hidden again (the check stays). */
-export const SAVED_LABEL_MS = 2500;
 
 const targetOf = (state: AutosaveState, pending: boolean): SkyState => {
   switch (state) {
@@ -49,7 +47,6 @@ export class SkyTimeline {
   private savingSince: number | null = null;
   private delay: ReturnType<typeof setTimeout> | null = null;
   private hold: ReturnType<typeof setTimeout> | null = null;
-  private fade: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<() => void>();
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -67,8 +64,8 @@ export class SkyTimeline {
 
   /** Stops the timers (the form unmounts). */
   dispose(): void {
-    for (const timer of [this.delay, this.hold, this.fade]) if (timer !== null) clearTimeout(timer);
-    this.delay = this.hold = this.fade = null;
+    for (const timer of [this.delay, this.hold]) if (timer !== null) clearTimeout(timer);
+    this.delay = this.hold = null;
   }
 
   private apply(): void {
@@ -105,23 +102,11 @@ export class SkyTimeline {
       }
     }
     this.savingSince = null;
-    if (target === 'saved') {
-      if (this.snapshot.sky === 'saved') return;
-      this.show('saved', true);
-      this.fade = setTimeout(() => {
-        this.fade = null;
-        if (this.snapshot.sky === 'saved') this.show('saved', false);
-      }, SAVED_LABEL_MS);
-      return;
-    }
-    this.show(target, false);
+    // Saved keeps its "Vistað" until the next edit (Einar, 2026-11-16): the autosave's next state.
+    this.show(target, target === 'saved');
   }
 
   private show(sky: SkyState, label: boolean): void {
-    if (sky !== 'saved' && this.fade !== null) {
-      clearTimeout(this.fade);
-      this.fade = null;
-    }
     if (this.snapshot.sky === sky && this.snapshot.label === label) return;
     this.snapshot = { sky, label };
     for (const listener of [...this.listeners]) listener();
