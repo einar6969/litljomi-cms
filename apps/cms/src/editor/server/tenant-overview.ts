@@ -34,7 +34,7 @@ export type TenantOverviewData = {
 type Answer<T> = { data: T | null; error: { code?: string } | null; count?: number | null };
 type Query = PromiseLike<Answer<unknown>>;
 
-const ENTRY_COLUMNS = 'id, type, title, status, updated_at';
+const ENTRY_COLUMNS = 'id, type, title, status, updated_at, slug, first_published_at, archived_at';
 export const OVERVIEW_STATUS_COLUMNS = OVERVIEW_STATUS_FIELDS.join(', ');
 const RECENT_LIMIT = 5;
 /** The `.in('id', ...)` list goes in the URL, so it stays short. */
@@ -99,7 +99,8 @@ export async function loadPublishProof(client: SupabaseClient, tenantId: string)
 /**
  * Everything the tenant home's overview shows, read in parallel under the editor's own session
  * (§4.5): RLS decides the rows, and every read is also scoped to the tenant. Each read fails on its
- * own into a result the page can show. No read selects `slug`, `data` or a column it does not use.
+ * own into a result the page can show. No read selects `data` or a column it does not use (`slug` and the
+ * two dates make an entry's address, editor/entry-url.ts).
  *
  * Some reads wait for the first round. The two published counts run only when the band has reached
  * "nothing proven, n = 0"; with `showWaiting`, the list is the waiting entries when there are any

@@ -8,6 +8,9 @@ import type { SupabaseClient } from '@/lib/supabase/types';
 import { entryPill, waitingHeading } from '../../overview';
 import { loadTenantOverview, OVERVIEW_STATUS_COLUMNS } from '../tenant-overview';
 
+/** The columns of an entry row the overview lists (its address included, editor/entry-url.ts). */
+const ENTRY_ROW_COLUMNS = 'id, type, title, status, updated_at, slug, first_published_at, archived_at';
+
 type Answer = { data?: unknown; error?: { code: string; message?: string } | null; count?: number | null };
 type Call = {
   table: string;
@@ -138,12 +141,14 @@ describe('the reads', () => {
     for (const call of calls) expect(call.eq.tenant_id, call.table).toBe(TENANT);
   });
 
-  it('never select slug, data or more than they use', async () => {
+  // The entry rows select `slug` and its two dates for the entry's address (editor/entry-url.ts);
+  // nothing else does.
+  it('never select data or more than they use', async () => {
     const { client, calls } = fakeClient((c) => (isChanged(c) ? { data: [{ id: 'e9' }], count: 1 } : healthy(c)));
     await load(client, { showWaiting: true });
     for (const call of calls) {
       const columns = call.columns.split(',').map((c) => c.trim());
-      expect(columns, call.table).not.toContain('slug');
+      if (columns.includes('slug')) expect(columns, call.table).toEqual(ENTRY_ROW_COLUMNS.split(', '));
       expect(columns, call.table).not.toContain('data');
       expect(columns, call.table).not.toContain('*');
     }
@@ -196,7 +201,7 @@ describe('the reads', () => {
     const { client, calls } = fakeClient(healthy);
     await load(client);
     const recent = calls.find(isRecent)!;
-    expect(recent).toMatchObject({ columns: 'id, type, title, status, updated_at', is: { archived_at: null } });
+    expect(recent).toMatchObject({ columns: ENTRY_ROW_COLUMNS, is: { archived_at: null } });
     expect(recent.in.type).toEqual(['news', 'event', 'about']);
     expect(recent.order).toEqual([['updated_at', { ascending: false }]]);
   });
@@ -505,7 +510,7 @@ describe('the waiting view (?breytingar=1)', () => {
     const byId = calls.find(isById)!;
     expect(byId.in.id!.slice().sort()).toEqual(['e1', 'e2', 'e3']);
     expect(byId).toMatchObject({
-      columns: 'id, type, title, status, updated_at',
+      columns: ENTRY_ROW_COLUMNS,
       eq: { tenant_id: TENANT },
       order: [['updated_at', { ascending: false }]],
     });

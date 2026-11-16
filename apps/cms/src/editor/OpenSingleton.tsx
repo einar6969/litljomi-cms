@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { openSingletonAction } from '@/app/(editor)/t/[tenant]/actions';
+import { entryHref } from '@/editor/entry-url';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
@@ -23,7 +24,7 @@ export function OpenSingleton({ tenantSlug, type }: { tenantSlug: string; type: 
   const open = useCallback(async () => {
     setState('opening');
     const result = await openSingletonAction(tenantSlug, type).catch(() => ({ ok: false as const, code: 'error' as const }));
-    if (result.ok) router.current.replace(`/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(type)}/${result.entryId}`);
+    if (result.ok) router.current.replace(entryHref(tenantSlug, type, { id: result.entryId }));
     else setState(result.code === 'auth' ? 'auth' : 'failed');
   }, [tenantSlug, type]);
   useEffect(() => {

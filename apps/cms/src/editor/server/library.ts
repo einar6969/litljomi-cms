@@ -1,6 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl } from '../upload';
+import { entryHref } from '../entry-url';
 import type { AssetFile, AssetUse } from '../media/AssetDetail';
 import { applyLibraryFilter, LIBRARY_PAGE_SIZE, libraryRange, orderLibrary, type LibraryState } from '../media/library-filter';
 import { formatUploadDate } from '../media/library-format';
@@ -112,9 +113,9 @@ export type UsageRow = { entry_id: string; type: string; title: string | null; i
  * A usage row as the panel shows it: a link to the entry, its type's label, whether its published
  * revision uses the file, and the pill: "Á vefnum" only for a publish proven live (§7.4, `proof`).
  */
-export const assetUse = (row: UsageRow, tenantPath: string, typeLabel: (type: string) => string | undefined, proof: Read<StatusSummary>): AssetUse => ({
+export const assetUse = (row: UsageRow, tenantSlug: string, typeLabel: (type: string) => string | undefined, proof: Read<StatusSummary>): AssetUse => ({
   entryId: row.entry_id,
-  href: `${tenantPath}/${encodeURIComponent(row.type)}/${row.entry_id}`,
+  href: entryHref(tenantSlug, row.type, { id: row.entry_id }),
   title: row.title,
   typeLabel: typeLabel(row.type) ?? row.type,
   live: row.in_published,

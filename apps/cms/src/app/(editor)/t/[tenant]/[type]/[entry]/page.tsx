@@ -3,7 +3,6 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
-import { z } from 'zod';
 import { describeFields } from '@/editor/form/descriptors';
 import { EntryForm } from '@/editor/form/EntryForm';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
@@ -11,6 +10,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
 import { readEntryDetail } from '@/editor/server/entry-detail';
+import { resolveEntryKey } from '@/editor/server/entry-ref';
 import { loadRevisionHistory } from '@/editor/server/restore-revision';
 import { t } from '@/i18n/is';
 import { requireUserId } from '@/lib/auth/session';
@@ -21,14 +21,26 @@ import { Icon } from '@/ui/Icon';
 import { TopBar, type Crumb } from '@/ui/TopBar';
 
 type Props = {
-  params: Promise<{ tenant: string; type: string; entryId: string }>;
+  /** `entry`: the entry's slug or id (editor/entry-url.ts). */
+  params: Promise<{ tenant: string; type: string; entry: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** The entry and its draft, read once per request for the page and its title. */
-const loadEntry = cache(async (tenantId: string, entryId: string) => readEntryDetail(await createEditorClient(), entryId, tenantId));
+/**
+ * The entry a URL key names (its slug or id) and its draft, read once per request for the page and
+ * its title, under the editor's session and held to the tenant and type of the URL. `id` is the
+ * entry's own id, which everything past the URL uses. Null when the key names no such entry.
+ */
+const loadEntry = cache(async (tenantId: string, type: string, key: string) => {
+  const client = await createEditorClient();
+  const id = await resolveEntryKey(client, tenantId, type, key);
+  if (id === null) return null;
+  const { data: entry, error } = await readEntryDetail(client, id, tenantId);
+  if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
+  return entry?.type === type ? { id, entry } : null;
+});
 
 /** An entry's name in the editor: its preview title, or "Án titils". */
 const previewTitle = (type: ContentType, stored: Record<string, unknown>): string => {
@@ -39,24 +51,23 @@ const previewTitle = (type: ContentType, stored: Record<string, unknown>): strin
 // The browser title names the entry as the page's crumbs do: a singleton by its place in the
 // navigation, any other entry by its title.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const { tenant, type: typeName, entryId } = await params;
-  if (!z.uuid().safeParse(entryId).success) return {};
+  const { tenant, type: typeName, entry: key } = await params;
   return tenantMetadata(tenant, async (resolved) => {
     const type = getType(resolved.slug, typeName);
-    if (!type) return null;
-    const { data: entry, error } = await loadEntry(resolved.id, entryId);
-    if (error || entry?.type !== type.name) return null;
+    const loaded = type ? await loadEntry(resolved.id, type.name, key) : null;
+    if (!type || !loaded) return null;
+    const { entry } = loaded;
     const manifest = getModule(resolved.slug)!;
     if (isSingleton(manifest, type.name)) return structureLabel(manifest.structure, type.name) ?? type.label;
     return previewTitle(type, isObject(entry.data) ? entry.data : {});
   });
 }
 
-// One entry's form. The entry is read by id under the editor's session and held to the tenant and
-// type of the URL: a row of another tenant or type is simply not found.
+// One entry's form, at its slug or its id (editor/entry-url.ts). The entry is read under the
+// editor's session and held to the tenant and type of the URL: a row of another tenant or type is
+// simply not found. Past this point only the entry's id is used.
 export default async function EntryPage({ params, searchParams }: Props) {
-  const { tenant: slug, type: typeName, entryId } = await params;
-  if (!z.uuid().safeParse(entryId).success) notFound();
+  const { tenant: slug, type: typeName, entry: key } = await params;
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
@@ -65,9 +76,9 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const client = await createEditorClient();
   // The form keeps unsaved changes under this user and names them in every save (M2-17).
   const userId = await requireUserId(client);
-  const { data: entry, error } = await loadEntry(tenant.id, entryId);
-  if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
-  if (entry?.type !== type.name) notFound();
+  const loaded = await loadEntry(tenant.id, type.name, key);
+  if (!loaded) notFound();
+  const { id: entryId, entry } = loaded;
   // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
   // which shows no form until it is updated.
   const outdated = entry.schema_version < type.version;

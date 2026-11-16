@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { createEntryAction } from '@/app/(editor)/t/[tenant]/actions';
+import { entryHref } from '@/editor/entry-url';
 import { t } from '@/i18n/is';
 import { Button, type ButtonSize, type ButtonVariant } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -18,7 +19,7 @@ export function NewEntryButton({ tenantSlug, type, variant = 'ink', size = 'defa
     setState('creating');
     try {
       const { entryId } = await createEntryAction(tenantSlug, type);
-      router.push(`/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(type)}/${entryId}`);
+      router.push(entryHref(tenantSlug, type, { id: entryId }));
     } catch {
       setState('failed');
     }

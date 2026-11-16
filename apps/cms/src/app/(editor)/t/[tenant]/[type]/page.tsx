@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
+import { entryHref } from '@/editor/entry-url';
 import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
@@ -24,7 +25,15 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type Row = { id: string; slug: string | null; title: string | null; status: keyof typeof t.entries.statuses; updated_at: string };
+type Row = {
+  id: string;
+  slug: string | null;
+  first_published_at: string | null;
+  archived_at: string | null;
+  title: string | null;
+  status: keyof typeof t.entries.statuses;
+  updated_at: string;
+};
 
 const MAX_ROWS = 200;
 
@@ -77,7 +86,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   }
   const query = (await createEditorClient())
     .from('entry_list')
-    .select('id, slug, title, status, updated_at')
+    .select('id, slug, first_published_at, archived_at, title, status, updated_at')
     .eq('tenant_id', tenant.id)
     .eq('type', type.name);
   // A manually ordered type: by api.entry_list's order_position, then id, as api.move_entry and
@@ -94,7 +103,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const movable = manual && filter.status !== 'archived';
   const orderedRows: OrderedRow[] = !movable ? [] : rows.map((row) => ({
     id: row.id,
-    href: `${base}/${row.id}`,
+    href: entryHref(tenant.slug, type.name, row),
     title: row.title,
     statusLabel: t.entries.statuses[row.status] ?? row.status,
     tone: STATUS_TONE[row.status] ?? 'neutral',
@@ -170,7 +179,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                 {rows.map((row) => (
                   <tr key={row.id} role="row">
                     <td role="cell">
-                      <Link href={`${base}/${row.id}`} className={row.title ? 't' : 't text-muted'}>
+                      <Link href={entryHref(tenant.slug, type.name, row)} className={row.title ? 't' : 't text-muted'}>
                         {row.title ?? t.entries.untitled}
                       </Link>
                     </td>
