@@ -170,6 +170,13 @@ Check 3, authentication email: **closed.** Einar, 2026-11-16: „The email arriv
 - **No supported removal exists:** taking a file out of the library is enhancement B1, not built. The library does hide a file whose `archived_at` is set, and editors hold the right to set it, but no screen offers it.
 Nothing was deleted or changed. The choice is back with Einar.
 
+**Test image hidden, 2026-11-16.** Einar: „Let's go with Option 1 — hide the test image now … Do not delete the image, its storage files or either test draft … Permanent deletion can wait until the supported media-removal functionality (B1) is available."
+- Checked first: the only trigger an archive fires on `cms.assets` is the audit one; drafts and draft references do not depend on a file being listed.
+- The change, one statement on one row, guarded by id, tenant, file name and `archived_at is null`: `update cms.assets set archived_at = now()` for `8a0defb0-ec6f-4c45-8221-19be09990b00`. It returned exactly that row (09:04:14 UTC) and wrote one audit event, `system.asset.archived`.
+- After: 237 assets in all, 1 archived; an md5 over every other asset row is identical to before (`21680d60…`); the two test drafts' data and versions are identical (`4f28c99e…`) and both entries are still archived; the 2 draft references and the 2 storage objects are still there; release 24, 120 publish requests in all, both unchanged.
+- In the editor: the library reads 227 files and does not list the image; the picker opened from a staff entry does not offer it (closed without choosing). The live site answers 200 on `/`, `/um-okkur`, `/frettir`, `/verk`.
+- Reversible: setting `archived_at` back to null on that one row lists it again. Permanent removal waits for B1.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
