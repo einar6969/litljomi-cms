@@ -118,7 +118,7 @@ Background to the link decision:
 Check 1, help dialog:
 - Seen: title „Vantar þig aðstoð?", the approved body, `einsi@litljomi.is` visible and selectable, „Senda tölvupóst" → `mailto:einsi@litljomi.is`, „Afrita netfang", close „Loka". Modal, named by its title and described by its body. Focus lands on „Loka"; Tab cycles Loka → Senda tölvupóst → Afrita netfang → Loka and never leaves. Escape, „Loka" and a backdrop click each close it.
 - Sizes: 440 px wide on desktop; at 375 px and at 320 px it fits with 18 px margins, no horizontal scroll, every target 44 px high, buttons stacked at 320; opens from the mobile menu's „Hjálp".
-- **Defect found:** after closing, by any of the three ways, focus is on `<body>`, not back on „Hjálp". Fix in workflow `help-dialog-focus`.
+- **Defect found and fixed:** after closing, focus was on `<body>`, not back on „Hjálp". Cause: focus was restored while the native modal still made the page inert. PR #89 at `b5e6e0c` (`Review: PASS` by the reviewer, CI green), merge commit `018a588`, `production` fast-forwarded `a69a330..018a588`, no migration. **Re-tested on production:** after Escape, „Loka" and a backdrop click the focused element is the „Hjálp" button; from the mobile menu at 375 px, Escape closes dialog and drawer and focus is on the „Valmynd" button. A browser spec now covers it (it failed 6 of 9 without the fix). **Check 1 closed.**
 - Not provable in this browser pane: the copy success message. The pane denies clipboard writes, so the dialog took its fallback (the address was selected, no false „Netfang afritað"). The success path is covered by unit tests only.
 
 Check 2, relative links:
