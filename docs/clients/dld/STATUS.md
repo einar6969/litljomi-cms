@@ -79,6 +79,8 @@ Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are re
 
 **Ruling, 2026-11-16: copy batch 2 (E6).** Einar: „the E6 copy batch 2 is approved." Given in answer to the coordinator's recommendations, which are therefore what is built: `footerText` becomes „Texti aftan við höfundarréttarmerki í fæti"; the address lines „Gata og húsnúmer" and „Póstnúmer og staður"; the social link's name „Nafn miðils"; the news kind „Tegund færslu"; the bio list's label „Atriði undir fyrirsögn" (item label stays „Atriði"); the staff portrait „Andlitsmynd". Everything else in [copy-batch-2.md](copy-batch-2.md) stands as written. No help texts for launch. The handbook draft is not yet approved: six questions are with Einar.
 
+**Batch 2 built and deployed, 2026-11-16.** PR #86 at `28dddb5` (`Review: PASS` by the reviewer on that head, CI green), merge commit `1332723`. It also makes the dashboard show a singleton by its type name when it has no title, generically. `production` fast-forwarded `810d4ba..1332723`; no migration; `vefstjorn` and `vefstjorn-demo` Ready on `1332723`; `vefstjorn.is/login`, `demo.vefstjorn.is/events` and `dld.litljomi.is` answer 200. Labels only, so the site's generated types are unchanged. The handbook draft carries the six new labels.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
