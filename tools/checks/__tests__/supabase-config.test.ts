@@ -212,10 +212,10 @@ describe('supabase/config.toml security settings', () => {
   // Decision 72.3: the confirmation mail is the sign-in mail's twin, with its subject, heading and
   // the text Einar approved in decision 72.2.
   it.each(SIGNS_NO_ONE_IN)('[auth.email.template.%s] has the approved sign-in subject, heading and text (decision 72.2)', (name) => {
-    expect(setting(`auth.email.template.${name}.subject`)).toBe('Innskráning í Litljómi vefumsjón');
+    expect(setting(`auth.email.template.${name}.subject`)).toBe('Innskráning í Litljómi vefstjórn');
     const html = readFileSync(join(repoRoot, `supabase/templates/${name}.html`), 'utf8');
-    expect(html).toContain('<h1 style="margin:0 0 16px 0;font-size:20px;">Innskráning í Litljómi vefumsjón</h1>');
-    expect(html).toContain('Innskráning í Litljómi vefumsjón er með netfangi og lykilorði á {{ .SiteURL }}.');
+    expect(html).toContain('<h1 style="margin:0 0 16px 0;font-size:20px;">Innskráning í Litljómi vefstjórn</h1>');
+    expect(html).toContain('Innskráning í Litljómi vefstjórn er með netfangi og lykilorði á {{ .SiteURL }}.');
     expect(html).toContain('Ef þú baðst ekki um innskráningu geturðu hunsað þennan póst.');
   });
 

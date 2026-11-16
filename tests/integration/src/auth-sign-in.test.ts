@@ -60,7 +60,7 @@ const storedTokenHashes = async (userId: string) =>
  * length, none of the user's stored token hashes, and the CMS address to sign in at with a password.
  */
 function expectSignsNoOneIn(mail: MailMessage, tokenHashes: string[]) {
-  expect(mail.Subject).toBe('Innskráning í Litljómi vefumsjón');
+  expect(mail.Subject).toBe('Innskráning í Litljómi vefstjórn');
   for (const body of [mail.HTML, mail.Text]) {
     expect(body).not.toMatch(/href\s*=/i);
     expect(body).not.toContain('/auth/');

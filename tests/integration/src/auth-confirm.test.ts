@@ -72,7 +72,7 @@ describe('the CMS confirm link (decision 41.1) signs in through the sign-in hook
     expect(invited.status, brief(invited)).toBe(200);
     try {
       const [mail] = await waitMail(email);
-      expect(mail!.Subject).toBe('Þér er boðið í Litljómi vefumsjón');
+      expect(mail!.Subject).toBe('Þér er boðið í Litljómi vefstjórn');
       expect(mail!.HTML).toContain('lykilorð');
       expect(mail!.HTML).not.toContain('þarft ekkert lykilorð');
       expectNoCode(mail!);
@@ -95,7 +95,7 @@ describe('the CMS confirm link (decision 41.1) signs in through the sign-in hook
     const redirect = encodeURIComponent(`${SITE_URL}/auth/confirm`);
     await requestEmail(`/recover?redirect_to=${redirect}`, { email: user.email, code_challenge: challenge, code_challenge_method: 's256' });
     const [mail] = await waitMail(user.email);
-    expect(mail!.Subject).toBe('Nýtt lykilorð í Litljómi vefumsjón');
+    expect(mail!.Subject).toBe('Nýtt lykilorð í Litljómi vefstjórn');
     expect(mail!.HTML).toContain('<html lang="is">');
     expectNoCode(mail!);
     const tokenHash = confirmLinkIn(mail!, 'recovery');
