@@ -96,7 +96,12 @@ Completed, 2026-11-16:
 
 - **Email templates and sender name on production: done by the coordinator in the Supabase dashboard, 2026-11-16**, on Einar's instruction and approval. Before each change the hosted body was hashed and equalled the repository's previous file exactly; after saving and reloading, each of the six bodies' SHA-256 equals the current file in `supabase/templates/` (`magic_link`, `confirmation`, `invite`, `recovery`, `email_change`, `reauthentication`). Subjects after reload: „Innskráning í Litljómi vefstjórn" (magic link, confirm sign-up), „Þér er boðið í Litljómi vefstjórn", „Nýtt lykilorð í Litljómi vefstjórn"; „Staðfestu breytingu á netfangi" and „Staðfestingarkóði" unchanged. SMTP sender name after reload: „Litljómi vefstjórn"; address, host, port and user unchanged; the stored password was not touched. Not proven: that a mail still sends (no mail was triggered); the next invitation or reset shows it.
 
-Decided 2026-11-16, being built (workflow `internal-links`):
+- **Internal links, Hub: merged and deployed, 2026-11-16.** PR #88 at `7bacecd` with `Spec review: PASS`, `Security review: PASS` and `Review: PASS` on that head, all posted by reviewers; CI green; merge commit `a69a330`. `production` fast-forwarded `bcf5f87..a69a330`; no migration; `vefstjorn` Ready on it. One shared rule in `packages/rich-text/src/safe-url.ts` (the two older copies are gone); a path is stored in canonical form; absolute links are untouched; `@litljomi/rich-text` 0.2.2. Not seen by a signed-in editor on production: typing `/verk/…` in both link inputs. Security minors kept for later: the Hub's renderer does not re-check a stored href itself (nothing unvalidated reaches it today); percent-encoded slashes are accepted as written.
+- **Handbook draft** tells editors to start an own-site link with `/`.
+
+In progress (workflow `dld-site-links`): the DLD site's re-vendor to rich-text 0.2.2 and the own-host rewrite hardening, on branch `cms/links`, with a review; then merged to `dld-is` `main` under Einar's approval of the hardening.
+
+Decided 2026-11-16:
 - **Internal links, Einar:** „I approve your proposed approach of supporting safe, root-relative URLs, including the additional DLD rewrite hardening. The two proposed Icelandic editor-facing strings are also approved. Proceed through the usual implementation, security review, CI and deployment workflow." The strings: the error „Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á / (t.d. /verk/…). Ekki vistað." and the help line „Tengill á síðu á vefnum ykkar: byrjaðu á / , t.d. /verk/ingolfstorg."
 - **E7:** „Keep E7 on hold until these items are completed and verified."
 
