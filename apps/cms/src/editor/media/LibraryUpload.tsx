@@ -172,7 +172,7 @@ export function UploadQueueView({ snapshot, queue }: { snapshot: QueueSnapshot; 
   const running = progress.total > 0 && result === null;
   return (
     <>
-      <p aria-live="polite" data-testid="upload-summary">
+      <p aria-live="polite" className="tabular-nums" data-testid="upload-summary">
         {running
           ? t.upload.progress.replace('{done}', String(progress.done)).replace('{total}', String(progress.total))
           : result
