@@ -4,9 +4,9 @@ The living record. Rulings are Einar's words. Checked means checked at the sourc
 
 | | |
 |---|---|
-| Last updated | 2026-11-16, end of coordinator session #2 (handoff to session #3: [START.md](START.md)) |
+| Last updated | 2026-11-16, coordinator session #3 (clean-up done but for the remote branches) |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | Einar's, all three on hold at his word: approve the handbook, send the email to DLD, E7 (invite editors, walkthrough). Session #3 may do WP9 and the disk clean-up meanwhile. |
+| Next action | Einar's, all three on hold at his word: approve the handbook, send the email to DLD, E7 (invite editors, walkthrough). WP9 waits for his word too (2026-11-16). Einar has edits of his own to discuss. |
 | Rule for session #3 | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
 ## Today (2026-11-16, checked at the source at handoff unless marked)
@@ -27,8 +27,13 @@ The living record. Rulings are Einar's words. Checked means checked at the sourc
 **Open, on the path**
 - WP7: copy batch 2 is approved, built and deployed; only the handbook's approval remains (on hold).
 - WP8: E7 (on hold). Before the walkthrough: add one video through the live editor on a throwaway draft; nobody has yet.
-- WP9: leave-behind docs for the next client. Session #3 may start it.
-- Disk: 3.6 GB free at handoff. Clean-up of finished worktrees and branches is session #3's (list in [START.md](START.md)).
+- WP9: leave-behind docs for the next client. **Einar, 2026-11-16: „no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk."**
+- Clean-up, done by session #3 on 2026-11-16, checked at the source:
+  - Worktrees: the Hub and the site each have only their main checkout (six Hub and two site worktrees removed, none had uncommitted work).
+  - Local branches: every branch merged into `origin/main` deleted in both repositories. Kept: `cms/converter` in the site; in the Hub three local branches that were never merged (`acceptance/m2-m3`, `chore/acceptance-breaking-schema`, `probe/dld-shape`).
+  - **Remote branches not deleted:** the permission check refused `git push origin --delete`. Left: 25 in the Hub and 27 in the site, all merged into `main`. Einar runs the two commands or allows the deletion.
+  - Disk: 6.8 GB free at the start, **13 GB free** after. Freed by clearing the npm cache, pruning the pnpm store (1.5 GB), removing two Supabase images the CLI no longer pins (`postgres:17.11.0.004`, `storage-api:v1.82.1`; the pinned ones stay, so no re-pull) and clearing session #1's and #2's scratchpads. The import export is kept in the DLD workspace's `reports/2026-11-13-dld-import/export/`, with the same manifest and media as the scratchpad copies. Kept in session #2's scratchpad (27 MB): `scripts/` (the bypass scripts) and the A8 logs.
+  - OrbStack is running (Einar started it); no stack is up. The stack volumes of both slots are kept.
 
 **Parked (one line each; not to be raised unless Einar does)**
 - Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.
