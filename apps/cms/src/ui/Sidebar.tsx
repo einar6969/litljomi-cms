@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import type { NavSection } from '@/editor/structure';
 import { t } from '@/i18n/is';
+import { HelpDialog } from './HelpDialog';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
 import { SignOutForm } from './SignOutForm';
@@ -70,10 +71,7 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
       <div className="side-foot">
         <ul className="nav">
           <li>
-            <a href={`mailto:${t.app.helpEmail}`}>
-              <Icon name="help" />
-              {t.app.help}
-            </a>
+            <HelpDialog />
           </li>
           <li>
             <SignOutForm signOut={signOut} />

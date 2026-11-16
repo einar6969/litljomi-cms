@@ -4,7 +4,15 @@ export const is = {
     title: 'Litljómi vefstjórn',
     signOut: 'Skrá út',
     help: 'Hjálp',
-    helpEmail: 'hello@litljomi.is',
+    helpEmail: 'einsi@litljomi.is',
+    helpDialog: {
+      title: 'Vantar þig aðstoð?',
+      body: 'Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent mér tölvupóst.',
+      send: 'Senda tölvupóst',
+      copy: 'Afrita netfang',
+      copied: 'Netfang afritað', // DRAFT, not given by Einar
+      close: 'Loka', // DRAFT, not given by Einar
+    },
     breadcrumbs: 'Brauðmolar',
     menu: 'Valmynd',
     closeMenu: 'Loka valmynd',
