@@ -12,7 +12,7 @@ The living record. Rulings are Einar's words. Checked means checked at the sourc
 ## Today (2026-11-16, checked at the source at handoff unless marked)
 
 **Live**
-- Hub `main` = `d65d9d0` (docs only since the code at `67acb88`); `production` = `67acb88`; no open PR. 51 migrations applied (matched after `20261116120000`; not re-listed at handoff).
+- Hub `main` = the handoff commit or a docs-only descendant (code is at `67acb88`); `production` = `67acb88`; no open PR. 51 migrations applied (matched after `20261116120000`; not re-listed at handoff).
 - Site `dld-is` `main` = `4b99e13` (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
 - Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 25** is current; 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), 227 listed library files, all confirmed live. `dld.litljomi.is` and `vefstjorn.is/login` answer 200.
 - Packages: SDK 0.2.3, rich-text 0.2.2 (vendored in the site from Hub `67acb88`).
