@@ -21,6 +21,7 @@ const id = (n: number) => `00000000-0000-4000-8000-0000000000e${n}`;
 const row = (n: number, title: string | null): OrderedRow => ({
   id: id(n),
   href: `/t/acme/partner/${id(n)}`,
+  siteUrl: null,
   title,
   statusLabel: t.entries.statuses.published,
   tone: 'ok',
@@ -45,7 +46,7 @@ afterEach(async () => {
   container.remove();
 });
 
-const render = async (rows = ROWS, filtered = false) => act(async () => root.render(<OrderedEntryTable rows={rows} filtered={filtered} />));
+const render = async (rows = ROWS, filtered = false) => act(async () => root.render(<OrderedEntryTable rows={rows} filtered={filtered} fieldLabels={{}} />));
 const titles = () => [...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('a')!.textContent);
 const button = (name: string) => [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === name);
 const statusText = () => container.querySelector('[role="status"]')!.textContent;

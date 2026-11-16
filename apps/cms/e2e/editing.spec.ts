@@ -49,16 +49,17 @@ test('the entry list searches titles and filters by status, kept in the URL', as
   await expect(page.getByRole('link', { name: `Kleinur ${word}` })).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(1);
 
-  // A draft is found under "Uppkast", not under "Birt"; a reload keeps the search and the filter.
-  await search.getByLabel(t.entries.filter.status).selectOption('published');
-  await search.getByRole('button', { name: t.entries.filter.submit }).click();
+  // A draft is found under "Uppkast", not under "Birt"; one click on a status applies it, and a
+  // reload keeps the search and the filter.
+  const status = search.getByRole('group', { name: t.entries.filter.status });
+  await status.getByRole('radio', { name: t.entries.statuses.published, exact: true }).click();
   await expect(page).toHaveURL(/[?&]status=published(&|$)/);
   await expect(page.getByText(t.entries.filter.none)).toBeVisible();
   await page.reload();
   await expect(search.getByLabel(t.entries.filter.search)).toHaveValue(word.toLowerCase());
-  await expect(search.getByLabel(t.entries.filter.status)).toHaveValue('published');
-  await search.getByLabel(t.entries.filter.status).selectOption('draft');
-  await search.getByRole('button', { name: t.entries.filter.submit }).click();
+  await expect(status.getByRole('radio', { name: t.entries.statuses.published, exact: true })).toBeChecked();
+  await status.getByRole('radio', { name: t.entries.statuses.draft, exact: true }).click();
+  await expect(page).toHaveURL(/[?&]status=draft(&|$)/);
   await expect(page.getByRole('link', { name: `Kleinur ${word}` })).toBeVisible();
 
   // Clearing the filter goes back to the plain list.

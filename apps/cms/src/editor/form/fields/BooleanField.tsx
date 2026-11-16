@@ -1,7 +1,9 @@
 'use client';
 
+import { useRef } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, FieldGroup } from '@/ui/Field';
+import { useSegGlider } from '@/ui/seg-glider';
 import type { FieldProps } from '../field-registry';
 
 type Choice = { key: string; label: string; value: boolean | undefined };
@@ -14,6 +16,8 @@ type Choice = { key: string; label: string; value: boolean | undefined };
  */
 export function BooleanField({ id, label, required, value, onChange }: FieldProps) {
   const current = typeof value === 'boolean' ? value : undefined;
+  const seg = useRef<HTMLDivElement>(null);
+  useSegGlider(seg, current);
   // A stored value that is not a boolean selects no choice and is named in an error.
   const error = value !== undefined && value !== null && typeof value !== 'boolean' ? t.editor.invalidStored : null;
   const choices: Choice[] = [
@@ -23,7 +27,8 @@ export function BooleanField({ id, label, required, value, onChange }: FieldProp
   ];
   return (
     <FieldGroup id={id} label={label} required={required} error={error} describedBy={describedByOf(id, { error })}>
-      <div className="seg">
+      <div ref={seg} className="seg">
+        <span className="glider" aria-hidden="true" />
         {choices.map((choice) => (
           <label key={choice.key}>
             <input
@@ -35,7 +40,9 @@ export function BooleanField({ id, label, required, value, onChange }: FieldProp
               checked={error === null && current === choice.value}
               onChange={() => onChange(choice.value)}
             />
-            {choice.label}
+            <span className="seg-text" data-text={choice.label}>
+              {choice.label}
+            </span>
           </label>
         ))}
       </div>

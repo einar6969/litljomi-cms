@@ -22,15 +22,17 @@ vi.mock('@/lib/supabase/server', () => ({
       select: record('select'), eq: record('eq'), is: record('is'), ilike: record('ilike'), not: record('not'), order: record('order'),
       limit: async () => ({ data: rows.data, error: null }),
     };
-    return { from: () => query };
+    // The site's address (tenant_sites), for a row's "Afrita slóð": none here, and not recorded.
+    const sites = { select: () => sites, eq: () => sites, order: () => sites, limit: async () => ({ data: [], error: null }) };
+    return { from: (table: string) => (table === 'tenant_sites' ? sites : query) };
   }),
 }));
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as const };
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => TENANT) }));
 const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date' }));
 vi.mock('@/modules/registry', () => ({
-  getType: () => ({ name: 'news', label: 'Fréttir', orderBy: structure.orderBy }),
-  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }] }),
+  getType: () => ({ name: 'news', label: 'Fréttir', orderBy: structure.orderBy, fields: { title: { label: 'Titill' } } }),
+  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
 }));
 
 const { default: EntryListPage } = await import('../page');
@@ -101,16 +103,18 @@ describe('the entry list search and status filter (M2-10)', () => {
     expect(html).toMatch(/<label for="entry-search"[^>]*>Leita í titlum<\/label>/);
     const input = html.match(/<input id="entry-search"[^>]*>/)?.[0] ?? '';
     for (const attr of ['name="q"', 'type="search"', 'value="Brauð &quot;ársins&quot;"']) expect(input).toContain(attr);
-    expect(html).toMatch(/<option value="archived" selected="">Í skjalasafni<\/option>/);
-    expect(html).toContain('<option value="unpublished">Tekið af vef</option>');
+    // The status is a radio group (a segmented control, StatusFilterControl), named by its legend.
+    expect(html).toMatch(/<fieldset[^>]*class="seg seg-filter"[^>]*><legend class="sr-only">Staða<\/legend>/);
+    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="archived")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Í skjalasafni">Í skjalasafni<\/span><\/label>/);
+    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="unpublished")(?![^>]*checked)[^>]*\/><span class="seg-text" data-text="Tekið af vef">Tekið af vef<\/span><\/label>/);
     expect(html).toMatch(/<button type="submit"[^>]*>Sía<\/button>/);
   });
 
   it('offers every status in the filter, and "all but archived" first', async () => {
     const html = await render();
-    const options = [...html.matchAll(/<option value="([^"]*)"/g)].map((m) => m[1]);
+    const options = [...html.matchAll(/<input(?=[^>]*type="radio")(?=[^>]*name="status")[^>]*value="([^"]*)"/g)].map((m) => m[1]);
     expect(options).toEqual(['', 'draft', 'published', 'changed', 'unpublished', 'archived']);
-    expect(html).toMatch(/<option value="" selected="">Allar nema í skjalasafni<\/option>/);
+    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Allar nema í skjalasafni">Allar nema í skjalasafni<\/span><\/label>/);
   });
 
   it('offers to clear the filter only while one is applied', async () => {

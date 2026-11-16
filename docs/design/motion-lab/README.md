@@ -21,17 +21,20 @@ Skýið and the spring solver.
 
 | Concept in the lab | Outcome |
 |---|---|
-| **Skýið**, the save status drawn as the brand's cloud | **Shipped, refined:** an open gap while unsaved, saving shown only after 300 ms and for at least 500 ms, the check on save, the label hidden after 2.5 s, a persistent problem state. Einar: "I absolutely love Skýið". |
+| **Skýið**, the save status drawn as the brand's cloud | **Shipped** in PR #98 smaller and quieter than here; **rebuilt as drawn here** after Einar found it too subtle (2026-11-16): 30 px, the faint outline, the draw-round while saving, the close-then-check, "Vistað" visible. Kept from production: saving shown only after 300 ms and for at least 500 ms, an open gap while unsaved, the status text for screen readers. Dropped: the glow, "Reyna aftur". Einar: "I absolutely love Skýið". |
 | Springs as CSS `linear()` easings, computed from physics (`springs.js`) | **Shipped**, retuned shorter and critically damped (`--spring-snap`, `--spring-glide`) |
-| Press on `pointerdown`, the focus ring, the status pill's colour and width | **Shipped** |
-| The glider | **Shipped, revised**: neutral in the sidebar, not green |
-| Dialogs opening from their invoker, leaving quickly | **Shipped, revised**: a short spring in and a 120 ms exit with focus returned; no backdrop blur |
+| Press on `pointerdown`, the focus ring, the status pill's colour and width | **Shipped**; the press at this lab's values (`translateY(.5px) scale(.975)`, icon buttons 92 %) since PR #98's 1 px could not be seen |
+| The glider | **Shipped, revised**: neutral, not green; in the sidebar it moves on the click, and segmented controls have it too |
+| Dialogs opening from their invoker, leaving quickly | **Shipped** as here (from the control, 94 %, back in 140 ms, focus returned); no backdrop blur. PR #98 had opened them centred |
 | The publish sequence | **Shipped, revised**: line-based (the track fills; the dot draws into a check, only on an in-session confirmation) |
 | Images flying into the field | **Revised**: the picker closes and new thumbnails settle in place |
 | The travelling title (shared-element view transition) | **Rejected**: too dramatic. Navigation is quiet (a 100 ms opacity arrival) plus a return mark on the list. No View Transitions API. |
 | **Ljómi** (the light sweep) and every glow | **Rejected**: lighting effects |
 | Lit buttons, gradients, tinted surfaces, haloed dots ("Nýtt, at rest") | **Rejected**: production stays flat |
 | Live search, animated filtering, highlights, status counts | **Rejected**: new functionality for animation's sake; search is unchanged |
+| The status filter as a segmented control with the glider | **Shipped** without counts: one click applies the server's filter (Einar, 2026-11-16) |
+| Quiet row actions | **Shipped**: "Forskoða" and "Afrita slóð" on hover or focus (Einar, 2026-11-16, with the two strings) |
+| The picker's grid stagger and numbered badges | **Shipped**: the first files stagger in; badges arrive on a spring and count down. The drop zone's glow stays rejected |
 | The ⌘K palette, the pointer light, paper grain, the dashboard entrance | **Rejected** |
 | The validation nudge | **Revised**: focus, the error border and the message, without movement |
 | The draft Icelandic copy listed below | **Not used**: production added no new copy |

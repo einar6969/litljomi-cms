@@ -11,11 +11,14 @@ import { useHydrated } from '@/ui/useHydrated';
 import { applyMove, dropPlace, isNoMove, stepMove, type Move, type Place } from './entry-order';
 import { entryRowId } from './entry-url';
 import { LinkPending } from '@/ui/LinkPending';
+import { RowActions } from './RowActions';
 
 /** One row of the list, prepared by the page (no data from the database beyond what it shows). */
 export type OrderedRow = {
   id: string;
   href: string;
+  /** The entry's address on the site, for "Afrita slóð" (RowActions). */
+  siteUrl: string | null;
   title: string | null;
   statusLabel: string;
   tone: BadgeTone;
@@ -23,7 +26,7 @@ export type OrderedRow = {
   updatedText: string;
 };
 
-type Props = { rows: OrderedRow[]; filtered: boolean };
+type Props = { rows: OrderedRow[]; filtered: boolean; fieldLabels: Readonly<Record<string, string>> };
 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'moved'; text: string } | { kind: 'failed' };
 
@@ -42,7 +45,7 @@ const SCROLL_PX = 24;
  * a move asked for while one is being saved is ignored, and the controls are disabled until the
  * page is hydrated. In a filtered list, a move is relative to the rows shown (`entry-order.ts`).
  */
-export function OrderedEntryTable({ rows, filtered }: Props) {
+export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
   const o = t.entries.order;
   const hydrated = useHydrated();
   const [source, setSource] = useState(rows);
@@ -209,10 +212,13 @@ export function OrderedEntryTable({ rows, filtered }: Props) {
                   </span>
                 </td>
                 <td role="cell" className="c-title">
-                  <Link href={row.href} className={row.title ? 't' : 't text-muted'}>
-                    {titleOf(row)}
-                    <LinkPending />
-                  </Link>
+                  <div className="row-title">
+                    <Link id={`${entryRowId(row.id)}-t`} href={row.href} className={row.title ? 't' : 't text-muted'}>
+                      {titleOf(row)}
+                      <LinkPending />
+                    </Link>
+                    <RowActions entryId={row.id} titleId={`${entryRowId(row.id)}-t`} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />
+                  </div>
                 </td>
                 <td role="cell" className="c-status">
                   <StatusBadge tone={row.tone}>{row.statusLabel}</StatusBadge>

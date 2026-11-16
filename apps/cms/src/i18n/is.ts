@@ -134,6 +134,9 @@ export const is = {
     updated: 'Breytt',
     back: 'Til baka í lista',
     backHome: 'Til baka í efnisflokka',
+    // A row's quiet action (RowActions): copies the entry's address on the site. Einar, 2026-11-16 (the Motion Lab's wording).
+    copyLink: 'Afrita slóð',
+    linkCopied: 'Slóð afrituð',
     statuses: {
       draft: 'Uppkast',
       published: 'Birt',

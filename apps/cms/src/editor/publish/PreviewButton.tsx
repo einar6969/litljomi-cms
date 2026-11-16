@@ -75,15 +75,19 @@ const failureNotice = (a: PreviewTokenAnswer, labels: Readonly<Record<string, st
   return t.preview.failed;
 };
 
+/** What opening a preview needs: Props without the button's own `disabled`. */
+export type PreviewOptions = Omit<Props, 'disabled'>;
+
 /**
- * "Forskoða" (spec §7.5, plan M3-12): asks the privileged token route for a preview token of the
- * saved draft and opens the site's preview route with it in a new tab. The site verifies the
+ * Opening a preview (spec §7.5, plan M3-12): asks the privileged token route for a preview token
+ * of the saved draft and opens the site's preview route with it in a new tab. The site verifies the
  * token, turns on draft mode and shows the entry's page with the draft. The editor's own page never
  * sees a preview secret; the route answers only the token and the site's URL. A draft that does not
  * satisfy its type's publishing requirements gets no token (422 `draft_invalid` with the fields at
- * fault): the new tab is closed and the editor tab names the fields, as a refused publish does.
+ * fault): the new tab is closed and `notice` names the fields, as a refused publish does. Shared by
+ * the entry's "Forskoða" button and the list's row action (RowActions).
  */
-export function PreviewButton({ entryId, disabled = false, unsaved, fieldLabels = {}, version, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: Props) {
+export function usePreview({ entryId, unsaved, fieldLabels = {}, version, request = requestPreviewToken, openTab = openBlankTab, navigateHere = (url) => window.location.assign(url) }: PreviewOptions) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   // What the notice says is about the draft as it was: a changed draft clears it.
@@ -115,6 +119,13 @@ export function PreviewButton({ entryId, disabled = false, unsaved, fieldLabels 
     setBusy(false);
     setNotice(failureNotice(answer, fieldLabels));
   };
+
+  return { busy, notice, open };
+}
+
+/** "Forskoða" on the entry's page: `usePreview` as a button, its failure as a notice under it. */
+export function PreviewButton({ disabled = false, ...options }: Props) {
+  const { busy, notice, open } = usePreview(options);
 
   return (
     <div className="flex flex-col gap-2">
