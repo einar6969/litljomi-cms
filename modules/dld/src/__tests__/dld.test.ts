@@ -73,6 +73,22 @@ describe('dld module', () => {
     });
   });
 
+  it('editor labels of copy batch 2 are as approved', () => {
+    type L = AnyFieldKind & { label?: string; of?: L; fields?: Record<string, L> };
+    const f = (t: string, k: string) => field(t, k) as unknown as L;
+    expect(f('contact', 'footerText').label).toBe('Texti aftan við höfundarréttarmerki í fæti');
+    expect(f('contact', 'address').fields!.line1!.label).toBe('Gata og húsnúmer');
+    expect(f('contact', 'address').fields!.line2!.label).toBe('Póstnúmer og staður');
+    expect(f('contact', 'socials').of!.fields!.label!.label).toBe('Nafn miðils');
+    expect(f('news', 'kind').label).toBe('Tegund færslu');
+    const items = f('person', 'bio').of!.fields!.items!;
+    expect(items.label).toBe('Atriði undir fyrirsögn');
+    expect(items.of!.label).toBe('Atriði');
+    expect(f('person', 'portrait').label).toBe('Andlitsmynd');
+    expect(f('project', 'images').of!.label).toBe('Mynd');
+    expect(f('news', 'gallery').of!.label).toBe('Mynd');
+  });
+
   it('videos: video kind with a required still, at most six, on project and news', () => {
     for (const t of ['project', 'news']) {
       expect(field(t, 'videos')).toMatchObject({ kind: 'list', required: false, max: 6 });
