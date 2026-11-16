@@ -75,7 +75,7 @@ Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are re
 - On Einar's „Yes, merge": `cms/integration` (`2007fd7`) merged into `dld-is` `main` as `6e9bb7c`; rollback tag `pre-cms-2026-11` at `13f1df0`. Vercel's production build went Ready.
 - Checked on `dld.litljomi.is`: all 64 sitemap pages answer 200 with one `<h1>`, the release marker (22) and the noindex header; no page still points at the old image folders; an unknown address answers 404 with the site's own page; `robots.txt` still disallows all; all 227 images answer 200.
 - The proxy on Vercel: about 155 ms to first byte on a project or post page against about 120 ms on a page it does not run on, so about 30 to 40 ms. Kept.
-- Still to see: a publish reaching „Birt á vef ✓" and a preview, by a signed-in editor (Einar; it also proves the webhook secret on Vercel matches the stored one). Nobody has looked at the pages by eye. A8 not run.
+- **Einar, 2026-11-16: „Yes, it reached Live"** (his test publish on Ingólfstorg). Checked: the pointer and the site both show release 24, and the page's title is restored. The webhook secret on Vercel therefore matches the stored one. **WP6 is done; destination points 1 and 2 are met.** Not done: a look at the pages by eye (Einar's), A8.
 
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.

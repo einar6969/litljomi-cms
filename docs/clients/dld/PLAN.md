@@ -45,7 +45,7 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 | ☑ | **WP3** Finish DLD's module | Now, from WP1's branch | CI only | none |
 | ☑ | **WP4** The site reads from the CMS | Now, from WP1's branch | A stack, once WP5 has data | none |
 | ☑ | **WP5** Rehearse the import locally | WP1's branch builds, WP3 has a head | Slot 2 | none |
-| ☐ | **WP6** Production: tenant, import, connect the site | WP2, WP3 deployed, WP4 and WP5 passed | none | **E3, E4, E5** |
+| ☑ | **WP6** Production: tenant, import, connect the site | WP2, WP3 deployed, WP4 and WP5 passed | none | **E3, E4, E5** |
 | ☐ | **WP7** Copy and handbook | Now | none | **E1, E6** approves |
 | ☐ | **WP8** Editors | WP6 done, E6 given | none | **E7** invites |
 | ☐ | **WP9** Leave-behind | WP6 done | none | none |
