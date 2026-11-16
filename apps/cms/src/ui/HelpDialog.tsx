@@ -1,14 +1,15 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '@/i18n/is';
 import { linkButtonClasses, Button } from './Button';
 import { Icon } from './Icon';
+import { useShell } from './Shell';
 
 /**
  * The sidebar's "Hjálp": a button that opens a modal `<dialog>` (the library picker's pattern: native
- * modal, so Escape and the focus trap come with it; focus returns to the button on close). The
+ * modal, so Escape and the focus trap come with it; focus returns to the button once the dialog has gone). The
  * dialog offers the support address as selectable text, a mailto link and a copy action. The copy
  * is announced in a polite live region; if the clipboard is missing or refuses, the address text is
  * selected instead and nothing claims it was copied.
@@ -23,18 +24,14 @@ export function HelpDialog() {
         {t.app.help}
       </button>
       {open ? (
-        <HelpDialogBody
-          onClose={() => {
-            setOpen(false);
-            trigger.current?.focus();
-          }}
-        />
+        <HelpDialogBody trigger={trigger} onClose={() => setOpen(false)} />
       ) : null}
     </>
   );
 }
 
-function HelpDialogBody({ onClose }: { onClose: () => void }) {
+function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonElement | null>; onClose: () => void }) {
+  const { menuButton } = useShell();
   const d = t.app.helpDialog;
   const email = t.app.helpEmail;
   const uid = useId();
@@ -45,6 +42,15 @@ function HelpDialogBody({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
+    // Focus goes back after the dialog has left the document: while it is open as a modal the rest
+    // of the page is inert, and focus() on the trigger from the close handler does nothing. Below
+    // the sidebar breakpoint the trigger can be hidden again by then (Escape also closes the
+    // drawer); the drawer's menu button takes it then.
+    return () => {
+      const back = trigger.current;
+      back?.focus();
+      if (document.activeElement !== back) menuButton.current?.focus();
+    };
   }, []);
 
   function selectAddress() {
