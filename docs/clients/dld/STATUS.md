@@ -68,6 +68,15 @@ State checked at the source before starting: the eight PRs' heads, passes and CI
 
 Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are ready). A8 (the outage test on the demo site) has not been run; put to Einar before the merge to `dld-is` `main`. Open for Einar: delete the unused Auth account of the mistyped address or leave it. CLI commands run from the Hub repo with `--filter ./tools/cli`. The slot-2 stack is stopped (data kept; start it from the `hub-rehearsal` scratch worktree).
 
+**E5 done, 2026-11-16: `dld.litljomi.is` is fed by the CMS.**
+
+- Einar set the six variables on Vercel project `dld` (the three plain ones for Production and Preview) and provisioned site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b` at `https://dld.litljomi.is` with its webhook secret, preview URL and preview secret.
+- Trial first: the site branch's preview deployment rebuilt against the production tenant, Ready in 34 s, pages 200, unknown address 404.
+- On Einar's „Yes, merge": `cms/integration` (`2007fd7`) merged into `dld-is` `main` as `6e9bb7c`; rollback tag `pre-cms-2026-11` at `13f1df0`. Vercel's production build went Ready.
+- Checked on `dld.litljomi.is`: all 64 sitemap pages answer 200 with one `<h1>`, the release marker (22) and the noindex header; no page still points at the old image folders; an unknown address answers 404 with the site's own page; `robots.txt` still disallows all; all 227 images answer 200.
+- The proxy on Vercel: about 155 ms to first byte on a project or post page against about 120 ms on a page it does not run on, so about 30 to 40 ms. Kept.
+- Still to see: a publish reaching „Birt á vef ✓" and a preview, by a signed-in editor (Einar; it also proves the webhook secret on Vercel matches the stored one). Nobody has looked at the pages by eye. A8 not run.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
