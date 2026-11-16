@@ -6,7 +6,7 @@ export default defineConfig({
   esbuild: { jsx: 'automatic' },
   test: {
     name: 'demo-site-e2e',
-    include: ['e2e/site.spec.ts'],
+    include: ['e2e/site.spec.ts', 'e2e/outage.spec.ts'],
     hookTimeout: 300_000,
     testTimeout: 30_000,
     fileParallelism: false,

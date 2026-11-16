@@ -34,6 +34,8 @@ export interface RunningSite {
   fixtures: FixtureServer | null;
   /** The Next.js version the site was built and started with. */
   nextVersion: string;
+  /** The app's directory (its `.next` holds the fetch cache). */
+  appDir: string;
   stop(): Promise<void>;
 }
 
@@ -103,6 +105,7 @@ export async function startSite(o: { deliveryBaseUrl?: string; build?: SiteBuild
       url,
       fixtures,
       nextVersion: nextVersionIn(appDir),
+      appDir,
       async stop() {
         started.kill('SIGTERM');
         await exited; // the port and the .next handles are released before the run ends

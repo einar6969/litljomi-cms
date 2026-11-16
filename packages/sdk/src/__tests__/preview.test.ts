@@ -168,7 +168,7 @@ describe('createCmsClient in draft mode', () => {
     const { c, fetch } = client('tok');
     expect((await c.getEntries('event')).map((e) => e.id)).toEqual([ENTRY]);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith('https://cms.example/api/preview/demo', { headers: { authorization: 'Bearer tok' }, cache: 'no-store' });
+    expect(fetch).toHaveBeenCalledWith('https://cms.example/api/preview/demo', { headers: { authorization: 'Bearer tok' }, cache: 'no-store', signal: expect.any(AbortSignal) });
   });
   it('accepts release 0 (nothing delivered yet)', async () => {
     const { c } = client('tok', () => json({ ...previewed, release: 0 }));

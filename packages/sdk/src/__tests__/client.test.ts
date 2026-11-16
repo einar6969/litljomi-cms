@@ -22,8 +22,8 @@ describe('createCmsClient', () => {
     const { fetch, client } = setup();
     expect(await client.getBundle()).toEqual(bundle);
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(fetch).toHaveBeenNthCalledWith(1, 'https://cdn.example/delivery/t/current.json', { next: { tags: ['cms'], revalidate: 3600 } });
-    expect(fetch).toHaveBeenNthCalledWith(2, 'https://cdn.example/delivery/t/releases/5.json', { cache: 'force-cache' });
+    expect(fetch).toHaveBeenNthCalledWith(1, 'https://cdn.example/delivery/t/current.json', { next: { tags: ['cms'], revalidate: 3600 }, signal: expect.any(AbortSignal) });
+    expect(fetch).toHaveBeenNthCalledWith(2, 'https://cdn.example/delivery/t/releases/5.json', { cache: 'force-cache', signal: expect.any(AbortSignal) });
   });
   it('never uses no-store', async () => {
     const { fetch, client } = setup();

@@ -507,7 +507,7 @@ current.json
 
 A site:
 
-1. Reads content through the SDK: fetch `current.json` with the Next.js fetch cache, tag `cms`, `revalidate: 3600`; then fetch the bundle URL it names (immutable, cached indefinitely). **Never `no-store`**, which would make routes dynamic.
+1. Reads content through the SDK: fetch `current.json` with the Next.js fetch cache, tag `cms`, `revalidate: 3600`; then fetch the bundle URL it names (immutable, cached indefinitely). **Never `no-store`**, which would make routes dynamic. Each read, its body included, gives up after 10 s (`CMS_READ_TIMEOUT_MS`; `readTimeoutMs` overrides it) and rejects with `CmsTimeoutError`; the preview read (§7.5) has the same limit.
 2. Exposes a revalidation route using the SDK handler: verifies the HMAC signature and a timestamp within 5 minutes, then calls `revalidateTag('cms')` and returns 2xx.
 3. Renders an **entry marker** wherever it renders an entry. The SDK component `CmsEntryMarker` is given the same entry object the page renders and outputs a hidden element carrying the entry's `id` and `contentHash`. It must sit inside the component that renders the entry's content, not in a layout, so the marker can only come from the same data the visible content came from. The site must not render raw, author-written markup (inline scripts with comment-like text, hand-written HTML with unusual end tags) around entry markers: the live check reads markers with a linear HTML scanner, which treats a page it cannot scan to the end as inconclusive but can be misled by such markup (plan decision 36). The site also renders the **release marker** in its root layout. That marker is diagnostic only and is never proof of a live change.
 4. Allows `media-public`'s host in `next/image` `remotePatterns`.
@@ -517,7 +517,14 @@ With a single bundle per release, one tag per tenant is sufficient in v1; per-en
 
 The SDK must support the Next.js major versions Litljómi sites use (currently 15 and 16; `revalidateTag`'s signature differs between them).
 
-**Independence from the CMS.** Next.js documents that if revalidation fails, the last successfully generated page keeps being served. When the CMS, the database or storage is unavailable, sites keep serving their last good pages; only publishing waits. A site's own new deployment needs storage to be reachable at build time; it fails rather than deploying empty content.
+**Independence from the CMS.** A site reads only storage (the `delivery` bucket), so an outage of the CMS or the database changes nothing on it; only publishing waits. What a storage outage does was measured on Vercel (plan A8, 2026-11-16) and on `next start` of Next.js 15 and 16 (`apps/demo-site/e2e/outage.spec.ts`):
+
+- **No publish during the outage:** every page keeps serving, and a page not rendered before renders from the fetch cache. The hourly expiry of the pointer during an outage was not tested.
+- **Right after a publish** (the webhook expires the `cms` tag at once, so the pointer must be read again): on Vercel a page rendered before keeps its last good version, served stale while its regeneration fails; on `next start` it answers 500 until storage returns. **A page with no rendered copy (an address not prerendered and not requested since, a new entry among them) answers 500 until storage returns, on any host.** The read timeout does not change this.
+- **Storage that hangs** costs a request about 10 s, the read timeout, where it otherwise waited until the host's function limit (300 s on Vercel); a pointer read and a bundle read that each run close to the limit add up to about 20 s. Measured on `next start`; not yet measured on Vercel. The SDK aborts the read it gives up on, which frees the connection, so the first request after storage returns succeeds. Next.js does not pass the abort on when it refreshes a stale cache entry (the hourly expiry): there the read still gives up at the timeout, but the connection, and Next.js's lock on that cache entry, stay until the connection's own limit, and the entry is not refreshed before then.
+- **Nothing a failed read produced is cached or rendered.** A read that times out, answers an error status or breaks off rejects; the render that asked for it fails, and the SDK never answers with partial, empty or default content. Next.js stores a fetch only after its whole body has arrived with status 200, so no error, no aborted body and no half bundle reaches the fetch cache, and the first request after storage returns renders the current release. A whole 200 answer is stored before the SDK checks it: a pointer or bundle served whole but malformed would fail every render that reads it until the next publish, which names a new pointer and a new bundle.
+
+A site's own new deployment needs storage to be reachable at build time; it fails rather than deploying empty content.
 
 ### 7.4 Publication states and what proves them
 
