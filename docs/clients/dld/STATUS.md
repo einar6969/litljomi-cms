@@ -81,6 +81,12 @@ Next: E5 (connect the site), then E6 (copy batch 2 and the handbook draft are re
 
 **Batch 2 built and deployed, 2026-11-16.** PR #86 at `28dddb5` (`Review: PASS` by the reviewer on that head, CI green), merge commit `1332723`. It also makes the dashboard show a singleton by its type name when it has no title, generically. `production` fast-forwarded `810d4ba..1332723`; no migration; `vefstjorn` and `vefstjorn-demo` Ready on `1332723`; `vefstjorn.is/login`, `demo.vefstjorn.is/events` and `dld.litljomi.is` answer 200. Labels only, so the site's generated types are unchanged. The handbook draft carries the six new labels.
 
+**Rulings, 2026-11-16: the handbook's questions.** Einar, in his words:
+- Name: „lets change the name to "Litljómi vefstjórn"." (Scope put back to him: the interface, the six Auth emails and the handbook.)
+- Help: „lets change the help contact email to 'einsi@litljomi.is'", and the sidebar's „Hjálp" should open „a nice-looking modal … with the relevant message and a mailto link from there. please advise before moving on." The modal's copy is drafted for his approval; nothing is built yet.
+- Logo: „lets keep the logo not editable, no need to state that in the editor cms, leave that to me to communicate that to the client." So the handbook does not mention it.
+- Links to DLD's own pages: he asked for the question to be explained. Image advice and the video's position: he asked for a recommendation (given: export at most 2,400 px and strip location; the video stays after the text).
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
