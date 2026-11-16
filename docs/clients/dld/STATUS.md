@@ -186,6 +186,33 @@ Nothing was deleted or changed. The choice is back with Einar.
 - Pre-launch checks handed to the coordinator: A8 on the demo environment („without intentionally disrupting DLD's production site or other tenants"; a defect is investigated and a fix proposed „before implementing anything that changes production behavior"); a browser-based visual review at desktop and mobile widths with screenshots, defects kept apart from design observations; the DLD workspace's `CLAUDE.md` brought up to date from the code; the four small clean-up items investigated with a recommendation each. „Do not delete accounts, revoke access or publish content without my explicit approval."
 - E7 stays on hold until the handbook review. In progress: workflow `dld-prelaunch`.
 
+**Pre-launch checks, 2026-11-16 (workflow `dld-prelaunch`).**
+
+A8, outage test, run on a throwaway preview of the demo site with its delivery reads made to fail in two fixed windows (503, then a hang); production deployments, settings and tenants untouched; about 150 requests logged:
+- Storage down, no publish: every page keeps serving (cache HIT); even a new address renders from the data cache.
+- Storage answering 503 right after a publish (a signed revalidation): rendered pages keep serving the last good version at once (STALE). **A page never rendered before answers 500 with an empty error shell.**
+- Storage hanging right after a publish: **the first visitors to each invalidated page wait up to 300 s**, the function limit, then get the last good page; a never-rendered page answers 504 after 300 s.
+- Recovery is automatic on the first request after the outage; after a hang about 1.5 to 2 minutes later.
+- Causes: `packages/sdk/src/revalidate-handler.ts:41` expires the cache at once, so only Vercel's stale-on-error stands behind a page; `packages/sdk/src/client.ts:37` fetches with no timeout; no site has an error page for this case. The earlier local "500 on every page" is the self-hosted case, not Vercel's.
+- Proposed, **not built, Einar's call:** a timeout of about 10 s on the SDK's delivery reads (boundary; SDK 0.2.3; every site re-vendors); amend spec §7.3 to what holds; optionally a `global-error` page per site. Not tested: refused connections on Vercel, the hourly expiry during an outage, DLD's own site, the editor's display.
+- **Side effect to settle:** `vercel curl` created a "Protection Bypass for Automation" secret on Vercel project `vefstjorn-demo` (09:17 UTC) and its value appeared once in the agent's debug output (not stored). The coordinator's own `vercel curl` on project `dld` during E5's trial build on the same day very likely did the same there. Both are Einar's to revoke in the dashboard. The preview deployment, the test branch and the worktree are removed; the demo's production deployment is the same as before.
+
+Visual review, live site against a local build of the pre-CMS tag `pre-cms-2026-11`, 14 pages at four or five widths, 59 pairs, 118 full-page screenshots in the DLD workspace, `reports/2026-11-16-visual-review/` (58 MB, with a README of findings):
+- **0 confirmed defects.** Every pair has identical dimensions, text, headings, image count, order, alt text, crops and fonts; no broken image and no horizontal scroll at any width; the slideshow, video, lightbox, filters and phone menu behave alike.
+- 1 difference a visitor cannot see: three groups of byte-identical photographs are served under one file's name.
+- 2 design observations, the same on both sites: the 404 page's serif face and illustration; a single gallery image sitting in the left half of a two-column grid.
+- Not covered: Safari and iOS, retina, no-JS, hover and focus styles, 34 of 40 projects and 15 of 18 news posts.
+
+DLD workspace `CLAUDE.md`: rewritten from the code at `45fe898` (about the same length). The repo section, source of truth, current state, live surfaces, shipped history and backlog now describe the CMS-fed site. Einar's ten workflow rules are untouched; a note marked `[ASSUMED — confirm]` says the CMS work ran through Hub workflows instead, and that which way governs is his to settle. `docs/open-items.md` there is still in static-site terms; not edited.
+
+Handbook draft: the five decisions applied; no unconfirmed marker and no open question left; 575 lines; still a DRAFT in `drafts/`, pending Einar's read-through.
+
+Clean-up items, investigated, nothing done:
+- Contact entry „Breytt eftir birtingu": the status compares version numbers, not content; „Endurheimta" does not clear it; one „Birta" does, at the cost of one revision and one release of identical content. Comparing content instead is the generic fix (a view migration; backlog). Recommendation: one „Birta".
+- Empty draft „Án titils": affects nothing published. Recommendation: archive it from the editor, or leave it.
+- Import-only editor: `provision remove-editor` deletes only the membership; the account, the audit history and the 62 attributions stay; a re-import would need it re-added. Recommendation: remove now.
+- Mistyped-address account: nothing references it but possibly audit rows; no supported CLI route, the dashboard's Delete user is the way. Recommendation: delete after a count of references; leaving it is acceptable.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
