@@ -105,7 +105,7 @@ export function PreviewButton({ entryId, disabled = false, unsaved, request = re
 
   return (
     <div className="flex flex-col gap-2">
-      <Button variant="secondary" disabled={disabled || busy} onClick={() => void open()}>
+      <Button variant="secondary" disabled={disabled || busy} aria-label={busy ? t.preview.openingLabel : t.preview.openLabel} onClick={() => void open()}>
         {busy ? t.preview.opening : t.preview.open}
         <Icon name="arrowUpRight" />
       </Button>

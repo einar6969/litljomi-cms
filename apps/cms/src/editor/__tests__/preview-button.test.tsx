@@ -44,6 +44,22 @@ async function render(o: { answer?: PreviewTokenAnswer | Error; unsaved?: boolea
 }
 
 describe('PreviewButton', () => {
+  it('tells assistive tech it opens a new tab, in the existing "(opnast í nýjum flipa)" wording', async () => {
+    await render();
+    expect(t.preview.openLabel).toBe(`${t.preview.open} (opnast í nýjum flipa)`);
+    expect(button().getAttribute('aria-label')).toBe(t.preview.openLabel);
+    // While it works, the label follows the visible text but keeps the hint.
+    let release!: (a: PreviewTokenAnswer) => void;
+    const request = vi.fn(() => new Promise<PreviewTokenAnswer>((r) => (release = r)));
+    await act(async () =>
+      root.render(<PreviewButton entryId={ENTRY} unsaved={() => false} request={request} openTab={() => ({ navigate: vi.fn(), close: vi.fn() })} />),
+    );
+    await act(async () => button().click());
+    expect(button().getAttribute('aria-label')).toBe(t.preview.openingLabel);
+    expect(t.preview.openingLabel).toBe(`${t.preview.opening} (opnast í nýjum flipa)`);
+    await act(async () => release({ status: 500, body: null }));
+  });
+
   it('opens the tab in the click, asks for a token, and sends only the new tab to the preview URL', async () => {
     const { request, navigate, close, openTab, navigateHere } = await render();
     expect(button().textContent).toBe(t.preview.open);

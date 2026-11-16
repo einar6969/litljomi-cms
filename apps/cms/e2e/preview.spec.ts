@@ -47,7 +47,7 @@ test('Forskoða shows the draft on the demo site in draft mode; visitors keep th
   const previewRoute = page.context().waitForEvent('request', (r) => r.url().startsWith(`${DEMO_SITE_URL}/api/cms/preview?`));
   const editorUrl = page.url();
   const newPage = page.context().waitForEvent('page');
-  await page.getByRole('button', { name: t.preview.open }).click();
+  await page.getByRole('button', { name: t.preview.openLabel }).click();
   // The preview opens in a new tab; the editor tab stays on its entry, draft untouched.
   const editorPage = page;
   page = await newPage;
