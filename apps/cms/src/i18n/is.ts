@@ -1,10 +1,18 @@
 // The editor's interface text, in Icelandic for every tenant in v1 (spec §3.2). Later tasks add keys.
 export const is = {
   app: {
-    title: 'Litljómi vefumsjón',
+    title: 'Litljómi vefstjórn',
     signOut: 'Skrá út',
     help: 'Hjálp',
-    helpEmail: 'hello@litljomi.is',
+    helpEmail: 'einsi@litljomi.is',
+    helpDialog: {
+      title: 'Vantar þig aðstoð?',
+      body: 'Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent mér tölvupóst.',
+      send: 'Senda tölvupóst',
+      copy: 'Afrita netfang',
+      copied: 'Netfang afritað', // DRAFT, not given by Einar
+      close: 'Loka', // DRAFT, not given by Einar
+    },
     breadcrumbs: 'Brauðmolar',
     menu: 'Valmynd',
     closeMenu: 'Loka valmynd',
@@ -62,7 +70,7 @@ export const is = {
   // button uses the link.
   confirm: {
     title: 'Ljúka innskráningu',
-    intro: 'Smelltu á hnappinn til að skrá þig inn í Litljómi vefumsjón.',
+    intro: 'Smelltu á hnappinn til að skrá þig inn í Litljómi vefstjórn.',
     submit: 'Halda áfram',
     signedIn: 'Þú ert þegar skráð/ur inn',
     // M3-14: the question asked before a link replaces the visitor's session.

@@ -13,7 +13,7 @@ export function Cloud({ className = 'cloud' }: { className?: string }) {
   );
 }
 
-/** "Litljómi vefumsjón": the mark and the name. */
+/** "Litljómi vefstjórn": the mark and the name. */
 export function Wordmark() {
   return (
     <span className="wm">

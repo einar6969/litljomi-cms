@@ -1845,6 +1845,65 @@
     min-width: 0;
   }
 
+  /* The help dialog (Sidebar, "Hjálp"): a small modal, the picker's shell at a narrower width. */
+  .help-dialog {
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--canvas);
+    color: var(--ink);
+    box-shadow: var(--sh-3);
+  }
+
+  .help-dialog::backdrop {
+    background: rgba(32, 28, 20, 0.45);
+  }
+
+  .help-dialog-head,
+  .help-dialog-foot {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 20px;
+  }
+
+  .help-dialog-head {
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .help-dialog-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px;
+  }
+
+  .help-dialog-address code {
+    display: block;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font: 600 15px/22px var(--mono);
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
+
+  .help-dialog-foot {
+    flex-wrap: wrap;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .help-dialog-foot .btn {
+    flex: 1 1 140px;
+  }
+
   /* The library picker (docs/plans/media-library.md sections 6.3 to 6.5): a modal over the form. */
   .picker {
     width: min(960px, calc(100vw - 48px));
