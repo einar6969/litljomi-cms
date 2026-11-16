@@ -96,11 +96,20 @@ describe('preview tokens: who can obtain one (§7.5, §8.5 Escalation)', () => {
     expect(verifyPreviewToken({ token: r.token, secrets: [SITES.demo.previewSecret], nowSeconds: r.expiresAt })).toBeNull();
   });
 
+  // Option A: a draft that fails the type's publishing requirements gets no token; the real RPC and RLS path.
+  it('a fresh draft that is missing required fields gets draft_invalid with those fields, and no token', async () => {
+    expect(await mintPreviewToken(deps(await editorClient('editor_labak')), { entryId: entries.labak })).toEqual({
+      ok: false,
+      failure: 'draft_invalid',
+      fields: ['title', 'date', 'image'],
+    });
+  });
+
   it('the token names the current draft version', async () => {
-    await ownerQuery('update cms.drafts set version = version + 1 where entry_id = $1', [entries.labak]);
-    const [row] = await ownerQuery<{ version: number }>('select version from cms.drafts where entry_id = $1', [entries.labak]);
-    const r = await mintPreviewToken(deps(await editorClient('editor_labak')), { entryId: entries.labak });
-    expect(r.ok && verifyPreviewToken({ token: r.token, secrets: [SITES.labak.previewSecret], nowSeconds: Date.now() / 1000 })?.draft_version).toBe(row!.version);
+    await ownerQuery('update cms.drafts set version = version + 1 where entry_id = $1', [entries.demo]);
+    const [row] = await ownerQuery<{ version: number }>('select version from cms.drafts where entry_id = $1', [entries.demo]);
+    const r = await mintPreviewToken(deps(await editorClient('editor_demo')), { entryId: entries.demo, siteId: siteIds.demo });
+    expect(r.ok && verifyPreviewToken({ token: r.token, secrets: [SITES.demo.previewSecret], nowSeconds: Date.now() / 1000 })?.draft_version).toBe(row!.version);
   });
 
   it('an editor of tenant B cannot obtain a token for tenant A\'s entry, in either direction', async () => {

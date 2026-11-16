@@ -9,7 +9,7 @@
 import { randomBytes } from 'node:crypto';
 import { parseEntryMarkers } from '@litljomi/cms-sdk/src/parse-markers.ts';
 import { t } from '../src/i18n/is';
-import { ensureDemoSite, newDemoEvent, TITLE } from './support/demo-release';
+import { ensureDemoSite, newDemoEvent, START, TITLE } from './support/demo-release';
 import { DEMO_SITE_URL } from './support/demo-site';
 import { requireLoopback } from './support/local';
 import { sessionState } from './support/session';
@@ -88,4 +88,34 @@ test('Forskoða shows the draft on the demo site in draft mode; visitors keep th
   } finally {
     await other.close();
   }
+});
+
+// Option A: a draft that fails the type's publishing requirements is not previewed. No tab is left
+// open, the editor tab says which field, and once the field is fixed the preview opens in a new tab.
+test('Forskoða of a draft missing a required field opens nothing and names the field; fixed, it opens in a new tab', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  await ensureDemoSite(page);
+  const tag = randomBytes(3).toString('hex');
+  const { slug } = await newDemoEvent(page, `Ófullgert ${tag}`);
+
+  // Remove the required start date; the autosave stores the draft without it.
+  await page.getByLabel(START).fill('');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+
+  const open = page.context().pages().length;
+  const message = page.getByRole('alert').filter({ hasText: 'Ekki hægt að forskoða' });
+  await page.getByRole('button', { name: t.preview.openLabel }).click();
+  await expect(message).toHaveText(t.preview.invalid.replace('{reitir}', 'Start date'));
+  // A blank tab is opened inside the click and closed again at once: none is left, and none loaded the site.
+  await expect.poll(() => page.context().pages().length).toBe(open);
+  expect(page.context().pages().some((p) => p.url().startsWith(DEMO_SITE_URL))).toBe(false);
+
+  // Changing the draft clears the message; with the field fixed, the preview opens in a new tab.
+  await page.getByLabel(START).fill('2026-12-01');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await expect(message).toHaveCount(0);
+  const newPage = page.context().waitForEvent('page');
+  await page.getByRole('button', { name: t.preview.openLabel }).click();
+  const preview = await newPage;
+  await preview.waitForURL(`${DEMO_SITE_URL}/events/${slug}`);
 });

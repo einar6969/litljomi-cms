@@ -17,7 +17,7 @@ import { expect } from './test';
 
 // The demo module's own field labels (an English fixture tenant, decision 37.6).
 export const TITLE = 'Title';
-const START = 'Start date';
+export const START = 'Start date';
 const SAVED = { timeout: 10_000 };
 /** How long the first release may take to reach the public pointer (worker build and pointer write). */
 const POINTER_TIMEOUT_MS = 120_000;
