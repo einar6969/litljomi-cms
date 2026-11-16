@@ -25,8 +25,7 @@ Your first response, and nothing else until I answer it. Keep it short, in this 
 2. Anything the source check found that differs from the files. One line if nothing does.
 3. The next steps available, as a short list: which are mine, which are on hold at my word, which you could start without me.
 4. Your recommendation: the one thing you would do next, and why.
-5. If "My notes for this session" below has anything in it, say in one line each how you will apply it.
-Start no work, no agent and no workflow before I reply. That includes the things listed under "You may start without me": name them, don't begin them.
+Then stop and wait for me. Expect my reply to bring a few small adjustments (a hold lifted, a different first priority, a detail changed) before I name a step. Apply them, confirm each in a line, and only then proceed. Start no work, no agent and no workflow before that reply. That includes the things listed under "You may start without me": name them, don't begin them.
 
 How the work runs, from my rulings:
 - Improve the platform, don't work around it. Generic only; nothing DLD-shaped in core. Track B is not approved.
@@ -47,13 +46,7 @@ You may start without me:
 - Clearing disk and finished worktrees and branches (the list is in the notes below). Disk was at 3.6 GB free.
 
 After my reply, come to me only with my steps, each with its commands filled in, and with what is truly mine to decide.
-
-My notes for this session (I fill these in before pasting; they override anything above they conflict with):
-- 
-- 
 ```
-
-Einar: put any specific changes for the session on the dash lines above before pasting, for example a hold you are lifting or a different first priority. Leave them empty to run it as written.
 
 ## Easy to miss
 
