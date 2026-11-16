@@ -113,6 +113,26 @@ Background to the link decision:
 - **The handbook** is not approved; it is updated for the decided points and waits on the link ruling.
 - **E7:** „Do not proceed to E7 yet."
 
+**Production verification through the browser, 2026-11-16** (Einar's instruction; his signed-in sessions; tenant `dld`).
+
+Check 1, help dialog:
+- Seen: title „Vantar þig aðstoð?", the approved body, `einsi@litljomi.is` visible and selectable, „Senda tölvupóst" → `mailto:einsi@litljomi.is`, „Afrita netfang", close „Loka". Modal, named by its title and described by its body. Focus lands on „Loka"; Tab cycles Loka → Senda tölvupóst → Afrita netfang → Loka and never leaves. Escape, „Loka" and a backdrop click each close it.
+- Sizes: 440 px wide on desktop; at 375 px and at 320 px it fits with 18 px margins, no horizontal scroll, every target 44 px high, buttons stacked at 320; opens from the mobile menu's „Hjálp".
+- **Defect found:** after closing, by any of the three ways, focus is on `<body>`, not back on „Hjálp". Fix in workflow `help-dialog-focus`.
+- Not provable in this browser pane: the copy success message. The pane denies clipboard writes, so the dialog took its fallback (the address was selected, no false „Netfang afritað"). The success path is covered by unit tests only.
+
+Check 2, relative links:
+- Text link: in a new, never-published project draft, `/verk/ingolfstorg` was accepted on one word and `https://www.fila.is/` on another; both were there after a reload; stored as `/verk/ingolfstorg` and `https://www.fila.is/`. `//evil.example` was refused with the approved error text, shown under the input with the help line.
+- Link field: in the contact entry's draft, a second social link with `/um-okkur` was accepted and kept after a reload.
+- On the site, through „Forskoða": the text link rendered `href="/verk/ingolfstorg"`, no target, no rel, resolved to `https://dld.litljomi.is/verk/ingolfstorg` and a click landed on Ingólfstorg; the footer link rendered `/um-okkur` the same way. The external links kept `target="_blank" rel="noopener noreferrer"`.
+- Restored: the test social link removed; the contact draft's data is byte-identical to before (same md5); the dashboard count is back to 60. The test project was archived, never published. The public pointer is still release 24; the live site shows nothing of the test.
+- Slip: one click meant for „Forskoða" hit „Birta" on the empty test draft. The CMS refused it (no image), so nothing was published.
+- **Defect found (site):** „Forskoða" on a new project with no image answered HTTP 500 on `dld.litljomi.is`; with one image it rendered. Fix in workflow `dld-preview-and-unconfirmed`.
+- **Found (platform):** the 60 entries published before the site was connected show „Ekki staðfest á vef" and the dashboard says „60 breytingar bíða birtingar." though all are on the site. Under investigation in the same workflow; to be settled before E7.
+- Minor: „Setja tengil" with no text selected closes without doing anything and says nothing.
+
+Check 3, authentication email: **triggered, awaiting Einar's verification.** „Send password recovery" for `einsi@litljomi.is` in the Supabase dashboard; Supabase answered „Sent password recovery to einsi@litljomi.is". That is acceptance of the request, not proof of delivery. Einar checks the inbox: delivery, sender name, subject „Nýtt lykilorð í Litljómi vefstjórn", content.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
