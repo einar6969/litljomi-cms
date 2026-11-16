@@ -9,7 +9,8 @@ import { Button, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { SAVE_SLOT_ID } from '@/ui/TopBar';
-import { useAutosave, type SaveDraft, type TheirVersion } from '../autosave';
+import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
+import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { PreviewButton } from '../publish/PreviewButton';
 import { PANEL_SAVE_SLOT_ID, PublishPanel } from '../publish/PublishPanel';
 import type { PublicationStatusRow } from '../publish/status';
@@ -20,6 +21,7 @@ import { changedFields } from './conflict';
 import type { FieldDescriptor } from './descriptors';
 import { FieldInput } from './FieldInput';
 import { RevisionHistory } from './RevisionHistory';
+import { useSky, type SkySnapshot, type SkyState } from './sky';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 
 type Props = {
@@ -106,6 +108,8 @@ export function EntryForm({
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
   const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, onRestore: replaceValues });
   const { schedule, takeTheirs, pendingData, close, discardRestored } = autosave;
+  // The form renders again on every edit, so whether one waits to be saved is read here.
+  const sky = useSky(autosave.state, pendingData() !== null);
   useEffect(() => onSignOut(close), [close]);
   const discardCopy = useCallback(() => {
     discardRestored();
@@ -159,10 +163,10 @@ export function EntryForm({
       {/* The save status is shown in the top bar, and below 1024 px in the publish panel's pinned bar,
           where it stays in view; CSS shows one of the two. */}
       <SaveSlot target={SAVE_SLOT_ID}>
-        <SaveLine state={autosave.state} />
+        <SaveLine state={autosave.state} sky={sky} />
       </SaveSlot>
       <SaveSlot target={PANEL_SAVE_SLOT_ID}>
-        <SaveLine state={autosave.state} />
+        <SaveLine state={autosave.state} sky={sky} />
       </SaveSlot>
       <div className="ed">
         <form onSubmit={(e) => e.preventDefault()} className="card sheet">
@@ -208,34 +212,45 @@ function SaveSlot({ target, children }: { target: string; children: ReactNode })
   return slot ? createPortal(children, slot) : null;
 }
 
-function SaveLine({ state }: { state: ReturnType<typeof useAutosave>['state'] }) {
-  switch (state) {
-    case 'saving':
-      return (
-        <p role="status" className="save">
-          <span className="spin" />
-          {t.editor.saving}
-        </p>
-      );
-    case 'saved':
-      return (
-        <p role="status" className="save">
-          <Icon name="check" />
-          {t.editor.saved}
-        </p>
-      );
-    case 'error':
-    case 'signed_out':
-    case 'conflict':
-      return (
-        <p className="save save-bad">
-          <Icon name="alert" />
-          {t.editor.notSaved}
-        </p>
-      );
-    default:
-      return <p role="status" className="save" />;
-  }
+/** The words for what the cloud shows, as its title where the line itself says nothing. */
+const SKY_WORDS: Record<SkyState, string> = {
+  rest: t.editor.saved,
+  pending: t.editor.saving,
+  saving: t.editor.saving,
+  saved: t.editor.saved,
+  problem: t.editor.notSaved,
+  restored: t.editor.restoredCopy,
+};
+
+const CHECK_PATH = 'M192 266 L236 306 L322 222';
+const BANG_PATH = 'M257 222 L257 272 M257 304 L257 304.5';
+
+/**
+ * Skýið, the save status (docs/design/editor-craft.md section 2). The line's text is exactly the
+ * autosave state's, one text node, as before: "Vistar…", "Vistað", "Ekki vistað" or nothing; it is
+ * `role="status"` except when a save did not land, where the notice above is the alert. That text
+ * is also the visible label, visually hidden (clipped) when the cloud says enough: `sky` (sky.ts)
+ * decides what the cloud draws and when the label shows. The cloud is decoration (`aria-hidden`);
+ * where the line has no text, its title gives the word for what it shows.
+ */
+function SaveLine({ state, sky }: { state: AutosaveState; sky: SkySnapshot }) {
+  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+  const text = state === 'saving' ? t.editor.saving : state === 'saved' ? t.editor.saved : bad ? t.editor.notSaved : '';
+  return (
+    <p role={bad ? undefined : 'status'} className={bad ? 'save sky save-bad' : 'save sky'} data-sky={sky.sky} data-label={sky.label ? '' : undefined}>
+      <span className="sky-mark" aria-hidden="true" title={text === '' ? SKY_WORDS[sky.sky] : undefined}>
+        <svg viewBox={CLOUD_VIEWBOX} className="sky-svg">
+          <g transform={CLOUD_TRANSFORM}>
+            <path className="sky-line" pathLength={1} d={CLOUD_PATH} />
+            <path className="sky-run" pathLength={1} d={CLOUD_PATH} />
+          </g>
+          <path className="sky-check" pathLength={1} d={CHECK_PATH} />
+          <path className="sky-bang" d={BANG_PATH} />
+        </svg>
+      </span>
+      <span className="sky-label">{text}</span>
+    </p>
+  );
 }
 
 type ConflictProps = {

@@ -1195,17 +1195,156 @@
     white-space: nowrap;
   }
 
-  .save .ic {
-    color: var(--accent-text);
-  }
-
   .save-bad {
     color: var(--danger-text);
     font-weight: 500;
   }
 
-  .save-bad .ic {
-    color: var(--danger-text);
+  /* ---- Skýið, the save status (EntryForm, docs/design/editor-craft.md section 2) ----
+     The cloud is the mark's outline, 18 px wide, its stroke the label's weight. The label sits to
+     its left, so the cloud stays where it is when the label shows (the slots are right-aligned),
+     and the line keeps its 20 px height either way: nothing moves. The outline is a dash of the
+     path's whole length (pathLength 1); its offset opens a gap at the path's end. */
+  .sky {
+    flex-direction: row-reverse;
+    min-height: 20px;
+  }
+
+  .sky-mark {
+    display: flex;
+    flex: none;
+    margin-bottom: 2px;
+  }
+
+  .sky-svg {
+    display: block;
+    width: 18px;
+    height: 11px;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sky-line,
+  .sky-run {
+    stroke-width: 96;
+  }
+
+  .sky-line {
+    stroke: var(--ink-muted);
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+
+  .sky-run,
+  .sky-check,
+  .sky-bang {
+    opacity: 0;
+  }
+
+  .sky-check,
+  .sky-bang {
+    stroke-width: 30;
+  }
+
+  .sky-check {
+    stroke: var(--accent-text);
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+
+  .sky-bang {
+    stroke: var(--danger-text);
+  }
+
+  /* The label is the status text itself, clipped when the cloud says enough; hovering shows it. */
+  .sky-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sky[data-label] .sky-label,
+  .sky:hover .sky-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    animation: hub-appear var(--t-1) var(--ease-out);
+  }
+
+  /* An edit not yet sent: a small gap at the end, drawn once, no motion while typing. */
+  .sky[data-sky='pending'] .sky-line {
+    stroke-dashoffset: 0.08;
+  }
+
+  /* A save that has lasted: a short segment travels the faint outline, a lap in 1.2 s. */
+  .sky[data-sky='saving'] .sky-line {
+    stroke: var(--border);
+    transition: stroke var(--t-1) var(--ease-out);
+  }
+
+  .sky[data-sky='saving'] .sky-run {
+    opacity: 1;
+    stroke: var(--ink-muted);
+    stroke-dasharray: 0.14 0.86;
+    animation: sky-run 1.2s linear infinite;
+  }
+
+  /* Saved: the gap closes and a check draws inside, 180 ms. */
+  .sky[data-sky='saved'] .sky-line {
+    transition:
+      stroke-dashoffset 180ms var(--ease-out),
+      stroke 180ms var(--ease-out);
+  }
+
+  .sky[data-sky='saved'] .sky-check {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    animation: sky-draw 180ms var(--ease-out) both;
+  }
+
+  /* Not saved: the outline open, in the danger tone, a "!" inside; nothing moves. */
+  .sky[data-sky='problem'] .sky-line {
+    stroke: var(--danger-text);
+    stroke-dashoffset: 0.22;
+  }
+
+  .sky[data-sky='problem'] .sky-bang {
+    opacity: 1;
+  }
+
+  /* The tab's copy of unsaved changes: the outline open, in the info tone. */
+  .sky[data-sky='restored'] .sky-line {
+    stroke-dashoffset: 0.22;
+  }
+
+  @keyframes sky-run {
+    from {
+      stroke-dashoffset: 0;
+    }
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+
+  @keyframes sky-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  /* Reduced motion keeps the meaning: the segment stands still and the shapes swap at once. */
+  @media (prefers-reduced-motion: reduce) {
+    .sky[data-sky='saving'] .sky-run {
+      animation: none;
+    }
   }
 
   .back {
