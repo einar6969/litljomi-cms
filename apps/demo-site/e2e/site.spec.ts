@@ -28,8 +28,8 @@ function revalidate(o: { body?: string; secret?: string; signature?: string; ts?
   });
 }
 
-// The same site built on each supported Next.js major (plan M3-13; spec §7.3, A12): apps/demo-site on
-// Next.js 16 and apps/demo-site-next15, a copy of its source, on Next.js 15.
+// The site built on each Next.js major in SITE_BUILDS (plan M3-13; spec §7.3, A12): apps/demo-site on
+// Next.js 16. The SDK's unit tests cover Next.js 15.
 describe.each(SITE_BUILDS)('demo site (%s) against the fixture bundle', (build) => {
   beforeAll(async () => {
     site = await startSite({ build });

@@ -9,17 +9,13 @@ import { startFixtureServer, type FixtureServer } from './fixture-server.ts';
 const demoSiteDir = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
- * The demo fixture site's builds (plan M3-13): `next16` is apps/demo-site itself; `next15` is
- * apps/demo-site-next15, the same source copied there by its sync.mjs and built with Next.js 15.
+ * The demo fixture site's builds, one per Next.js major it runs on (plan M3-13): `next16` is
+ * apps/demo-site itself. Next.js 15 is covered by the SDK's own unit tests (vitest.workspace.ts).
  */
-export const SITE_BUILDS = ['next16', 'next15'] as const;
+export const SITE_BUILDS = ['next16'] as const;
 export type SiteBuild = (typeof SITE_BUILDS)[number];
 
-async function appDirFor(build: SiteBuild): Promise<string> {
-  if (build === 'next16') return demoSiteDir;
-  const sync = (await import(join(demoSiteDir, '..', 'demo-site-next15', 'sync.mjs'))) as { syncDemoSite(): string };
-  return sync.syncDemoSite();
-}
+const APP_DIRS: Record<SiteBuild, string> = { next16: demoSiteDir };
 
 const nextDirIn = (appDir: string) => dirname(createRequire(join(appDir, 'package.json')).resolve('next/package.json'));
 const nextBinIn = (appDir: string) => join(nextDirIn(appDir), 'dist', 'bin', 'next');
@@ -66,7 +62,7 @@ function runNext(appDir: string, args: string[], env: NodeJS.ProcessEnv): { chil
  * integration tests; plan M3-05). `build` picks the Next.js major (default `next16`, apps/demo-site).
  */
 export async function startSite(o: { deliveryBaseUrl?: string; build?: SiteBuild } = {}): Promise<RunningSite> {
-  const appDir = await appDirFor(o.build ?? 'next16');
+  const appDir = APP_DIRS[o.build ?? 'next16'];
   const fixtures = o.deliveryBaseUrl === undefined ? await startFixtureServer() : null;
   // Next.js keeps fetched data in .next/cache across builds: a pointer fetched by an earlier build
   // would be served instead of the current one (the local stack's pointer changes between runs).
