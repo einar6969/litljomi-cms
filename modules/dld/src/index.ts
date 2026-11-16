@@ -192,7 +192,7 @@ const positionIn = (entries: SiteEntry[], e: SiteEntry): number => entries.findI
 export default defineModule({
   tenant: 'dld',
   locale: 'is',
-  branding: { name: 'Dagný Land Design' },
+  branding: { name: 'Dagný Land Design', shortName: 'DLD' },
   types: [projectType, newsType, personType, homeType, contactType],
   structure: [
     { type: 'project', label: 'Verk' },

@@ -146,7 +146,7 @@ A module exports one typed manifest. v1 fields:
 |---|---|
 | `tenant` | Slug matching `cms.tenants.slug` |
 | `locale` | Content locale (`is` for LABAK). One locale per tenant in v1. The editor's own interface is Icelandic for every tenant in v1; it does not follow this setting |
-| `branding` | Display name and logo for the editor header |
+| `branding` | Display name and logo for the editor header; optional `shortName`, the tenant's name in the editor's browser titles (`{page} \| {shortName} Vefstjórn`; the tenant's own name without it) |
 | `types` | Content types: library types (with overrides of labels, help text, required flags, extra fields) and tenant-specific types |
 | `structure` | Editor navigation: groups, order, singletons |
 | `site` | For each type shown on the site: `checks(entry, release, previousRelease)`, the pages where the entry must be `present` or `absent` in a given release (used for live confirmation, §7.4), and, for a type with a page of its own, `path(entry)`, the entry's own site path (used for preview, and the reason the entry needs a slug). A type shown only on shared pages (a staff list, a home page's settings) declares no `path`: its entries need no slug, and preview opens the first page its checks show it on (§7.5) |

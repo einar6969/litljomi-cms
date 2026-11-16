@@ -1,9 +1,12 @@
 import { isManuallyOrdered, isSingleton } from '@litljomi/cms-schema';
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
+import { entryHref } from '@/editor/entry-url';
 import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
+import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
 import { structureLabel } from '@/editor/structure';
 import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type StatusFilter } from '@/editor/entry-list-filter';
@@ -22,7 +25,15 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-type Row = { id: string; slug: string | null; title: string | null; status: keyof typeof t.entries.statuses; updated_at: string };
+type Row = {
+  id: string;
+  slug: string | null;
+  first_published_at: string | null;
+  archived_at: string | null;
+  title: string | null;
+  status: keyof typeof t.entries.statuses;
+  updated_at: string;
+};
 
 const MAX_ROWS = 200;
 
@@ -32,6 +43,17 @@ const STATUS_TONE: Partial<Record<Row['status'], BadgeTone>> = { published: 'ok'
 const FILTER_LABELS: Record<StatusFilter, string> = { ...t.entries.statuses, unpublished: t.entries.filter.unpublished };
 
 const formatTime = (iso: string) => new Date(iso).toLocaleString('is-IS', { timeZone: 'Atlantic/Reykjavik' });
+
+/** The type's name in the editor: its label in the module's navigation, else the type's own. */
+const typeHeading = (tenantSlug: string, typeName: string): string | null => {
+  const type = getType(tenantSlug, typeName);
+  return type ? (structureLabel(getModule(tenantSlug)!.structure, type.name) ?? type.label) : null;
+};
+
+export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
+  const { tenant, type } = await params;
+  return tenantMetadata(tenant, (resolved) => typeHeading(resolved.slug, type));
+}
 
 // The entries of one content type, newest edit first, or for a manually ordered type (A12, §5.1)
 // in the order the site shows, which the editor changes here. The tenant is resolved through
@@ -48,7 +70,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const type = getType(tenant.slug, typeName);
   if (!type) notFound();
   const manifest = getModule(tenant.slug)!;
-  const heading = structureLabel(manifest.structure, type.name) ?? type.label;
+  const heading = typeHeading(tenant.slug, type.name)!;
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const bar = <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: heading }]} />;
   if (isSingleton(manifest, type.name)) {
@@ -64,7 +86,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   }
   const query = (await createEditorClient())
     .from('entry_list')
-    .select('id, slug, title, status, updated_at')
+    .select('id, slug, first_published_at, archived_at, title, status, updated_at')
     .eq('tenant_id', tenant.id)
     .eq('type', type.name);
   // A manually ordered type: by api.entry_list's order_position, then id, as api.move_entry and
@@ -81,7 +103,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const movable = manual && filter.status !== 'archived';
   const orderedRows: OrderedRow[] = !movable ? [] : rows.map((row) => ({
     id: row.id,
-    href: `${base}/${row.id}`,
+    href: entryHref(tenant.slug, type.name, row),
     title: row.title,
     statusLabel: t.entries.statuses[row.status] ?? row.status,
     tone: STATUS_TONE[row.status] ?? 'neutral',
@@ -157,7 +179,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                 {rows.map((row) => (
                   <tr key={row.id} role="row">
                     <td role="cell">
-                      <Link href={`${base}/${row.id}`} className={row.title ? 't' : 't text-muted'}>
+                      <Link href={entryHref(tenant.slug, type.name, row)} className={row.title ? 't' : 't text-muted'}>
                         {row.title ?? t.entries.untitled}
                       </Link>
                     </td>

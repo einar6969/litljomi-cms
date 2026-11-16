@@ -1,0 +1,24 @@
+// An entry's editor URL, `/t/<tenant>/<type>/<key>` (Einar, 2026-11-16). The key is the entry's
+// slug when the entry has been published and is not archived: the database locks a slug at first
+// publish (entries_lock_slug) and keeps it unique among a type's live entries
+// (entries_tenant_type_slug_key), so that address never changes and names one entry. Any other
+// entry (a draft, an archived entry, one without a slug) is addressed by its id. Both forms are
+// read back by editor/server/entry-ref.ts; everything past the URL works with the id.
+
+const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Whether a URL key is an entry's id. A slug of that shape is never used as an address. */
+export const isEntryId = (key: string): boolean => ID.test(key);
+
+/** What an entry's address is made from. Without the slug's state, the address is the id. */
+export type EntryAddress = { id: string; slug?: string | null; first_published_at?: string | null; archived_at?: string | null };
+
+/** The last segment of an entry's editor URL: its locked slug for a live entry, else its id. */
+export function entryKey(e: EntryAddress): string {
+  return e.slug && e.first_published_at && !e.archived_at && !isEntryId(e.slug) ? e.slug : e.id;
+}
+
+/** An entry's editor URL. */
+export function entryHref(tenantSlug: string, type: string, e: EntryAddress): string {
+  return `/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(type)}/${encodeURIComponent(entryKey(e))}`;
+}

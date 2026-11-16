@@ -5,6 +5,7 @@ import { linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
+import { entryHref } from './entry-url';
 import { entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
 import type { TenantOverviewData } from './server/tenant-overview';
 import { StructureNav } from './StructureNav';
@@ -33,7 +34,7 @@ function Time({ iso, now, className = '' }: { iso: string; now: Date; className?
   );
 }
 
-function RecentTable({ rows, base, structure, typeLabel, status, now }: { rows: OverviewEntry[]; base: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; status: Read<StatusSummary>; now: Date }) {
+function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { rows: OverviewEntry[]; tenantSlug: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; status: Read<StatusSummary>; now: Date }) {
   const singletons = new Set(overviewTypes(structure).singletons.map((item) => item.type));
   return (
     // Below 768 px the table is stacked (globals.css), so its roles are stated, as in the entry list.
@@ -57,7 +58,7 @@ function RecentTable({ rows, base, structure, typeLabel, status, now }: { rows: 
           return (
             <tr key={row.id} role="row">
               <td role="cell">
-                <Link href={`${base}/${encodeURIComponent(row.type)}/${encodeURIComponent(row.id)}`} className={row.title || named ? 't' : 't text-muted'}>
+                <Link href={entryHref(tenantSlug, row.type, row)} className={row.title || named ? 't' : 't text-muted'}>
                   {row.title || named || t.entries.untitled}
                 </Link>
                 {label && !named ? <span className="ov-type">{label}</span> : null}
@@ -139,7 +140,7 @@ export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, o
               <p>{t.entries.empty}</p>
             </div>
           ) : (
-            <RecentTable rows={recent.value} base={base} structure={structure} typeLabel={typeLabel} status={status} now={now} />
+            <RecentTable rows={recent.value} tenantSlug={tenantSlug} structure={structure} typeLabel={typeLabel} status={status} now={now} />
           )}
         </section>
         {pages.length > 0 ? (

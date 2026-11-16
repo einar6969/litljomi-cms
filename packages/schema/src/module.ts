@@ -38,7 +38,11 @@ export interface SiteIntegration {
 export interface ModuleManifest {
   tenant: string;
   locale: 'is';
-  branding: { name: string };
+  /**
+   * `shortName`: how the editor's browser titles name the tenant (`Verk | DLD Vefstjórn`); without
+   * it they use the tenant's own name.
+   */
+  branding: { name: string; shortName?: string };
   types: ContentType[];
   /** Editor navigation (§3.2): items and groups of items, in the order the editor shows them. */
   structure: StructureNode[];
@@ -117,6 +121,7 @@ function checkTypeNames(m: ModuleManifest): void {
  * structure does not fit its types (see `checkStructure`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
+  if (m.branding.shortName !== undefined && blank(m.branding.shortName)) throw new Error('branding: shortName is blank');
   checkTypeNames(m);
   checkStructure(m);
   return m;

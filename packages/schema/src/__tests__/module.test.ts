@@ -33,6 +33,12 @@ describe('defineModule', () => {
     expect(defineModule(m)).toBe(m);
   });
 
+  it('refuses a blank short name (branding.shortName, the editor\'s browser titles)', () => {
+    const m = (shortName: string): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T', shortName }, types: [], structure: [], site: {} });
+    expect(() => defineModule(m(' '))).toThrow('branding: shortName is blank');
+    expect(defineModule(m('T')).branding.shortName).toBe('T');
+  });
+
   // A type's list is the editor's page /t/<tenant>/<type>; a type named after one of the editor's
   // own pages there (/t/<tenant>/assets/…) could never be reached (A10).
   it('refuses a type named after one of the editor\'s own pages', () => {

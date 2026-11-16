@@ -36,7 +36,17 @@ export type OverviewStatusRow = Pick<PublicationStatusRow, (typeof OVERVIEW_STAT
 export type EntryStatus = keyof typeof t.entries.statuses;
 
 /** One entry as the recent list and the Síður card show it. */
-export type OverviewEntry = { id: string; type: string; title: string | null; status: EntryStatus; updated_at: string };
+export type OverviewEntry = {
+  id: string;
+  type: string;
+  title: string | null;
+  status: EntryStatus;
+  updated_at: string;
+  /** For the entry's address (editor/entry-url.ts); without them the address is the id. */
+  slug?: string | null;
+  first_published_at?: string | null;
+  archived_at?: string | null;
+};
 
 /** A card's count line: entries that are not archived, and the never-published drafts among them. */
 export type EntryCount = { total: number; drafts: number };
