@@ -46,11 +46,12 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 | ☑ | **WP4** The site reads from the CMS | Now, from WP1's branch | A stack, once WP5 has data | none |
 | ☑ | **WP5** Rehearse the import locally | WP1's branch builds, WP3 has a head | Slot 2 | none |
 | ☑ | **WP6** Production: tenant, import, connect the site | WP2, WP3 deployed, WP4 and WP5 passed | none | **E3, E4, E5** |
-| ☐ | **WP7** Copy and handbook | Now | none | **E1, E6** approves |
-| ☐ | **WP8** Editors | WP6 done, E6 given | none | **E7** invites |
-| ☐ | **WP9** Leave-behind | WP6 done | none | none |
+| ◐ | **WP7** Copy and handbook | Copy done; the handbook's approval is on hold | none | **E6** approves |
+| ☐ | **WP8** Editors | On hold at Einar's word | none | **E7**: email, invitations, walkthrough |
+| ☐ | **WP9** Leave-behind | Now; session #3 may start it | none | none |
+| ☐ | **Clean-up** disk, worktrees, branches | Now | none | none |
 
-**Running now, side by side:** WP1 (both stacks), WP3 and WP4's code (no stack), WP7's first batch (no code). WP5 takes slot 2 as soon as WP1's rehearsal releases it.
+**Running now:** nothing. WP1 to WP6 are done; WP7's last step and WP8 are on hold at Einar's word; WP9 and the clean-up may start (2026-11-16).
 
 ## 4. Einar's steps, in order
 
@@ -199,23 +200,44 @@ The eight PRs' own content is already passed. Reviewers read the integration-onl
 
 ### WP7. Copy and handbook
 
-**Batch 1, now.** Every new editor string in the platform: `git diff origin/production..origin/integration/track-a -- apps/cms/src/i18n/is.ts` (or `..origin/main` once merged). Hand Einar one list: the string, where it appears, and the few that change an approved string ("Velja mynd" became "Hlaða upp mynd"; "Velja 21 myndir" needs a form). His corrections go in one small PR.
+**Done:** copy batch 1 (E1) and copy batch 2 (E6's first half) are approved, built and on production. The handbook is revised to Einar's notes, with 14 screenshots, in the DLD workspace's `drafts/`.
 
-**Batch 2, after WP3.** The labels and help texts in `modules/dld`, and the handbook draft, written in the DLD workspace's `drafts/`. Icelandic, DRAFT until Einar approves. The admin's language for DLD's second editor is DLD's answer to give; a second language (A9) is built only if they ask.
+**Remaining steps.**
+1. Einar reads the handbook draft and approves it or sends changes. **On hold at his word; do not prompt for it.**
+2. On changes: edit the one file, re-check quoted interface strings against `apps/cms/src/i18n/is.ts` and `modules/dld/src/index.ts`, retake a screenshot only if its screen changed (from a local copy of the CMS, never production).
+3. On approval: remove the English preamble, move the file and `handbok-myndir/` into one dated folder under the DLD workspace's `drafts/`, and produce the format Einar wants to send (ask him: PDF or the Markdown).
 
-**Done when** E1 and E6 are given and the corrections are merged and deployed.
+**Done when** Einar has approved the handbook in writing and it is filed. **Einar's step:** E6, the approval.
 
 ### WP8. Editors
 
-Einar's step (E7): invitations, the four messages to DLD (content model §8), the walkthrough. The coordinator prepares the invitation commands and checks the first sign-in worked. Destination point 3.
+**Prepared, in the DLD workspace's `drafts/2026-11-16-e7/`:** one email to DLD (`postur-til-dld.md`), the invitation steps (`bodsferli-e7.md`), the walkthrough checklist (`kynning-gatlisti.md`).
+
+**Steps, all on hold at Einar's word.**
+1. Einar settles the email's three open decisions (`akvardanir-fyrir-einar.md`) and sends it himself. It asks DLD who gets access and when to meet.
+2. Before the walkthrough: add one video through the live editor on a throwaway draft and archive it. Nobody has yet.
+3. When DLD has named the editors in writing: hand Einar one `provision editor` command per address (tenant `a98c9da1-8c8e-45cc-ac96-03c016af94ef`), each address checked character by character. He runs them just before the meeting; the link lasts one hour.
+4. Check, read-only, that each editor has a membership and has signed in.
+5. Einar holds the walkthrough.
+
+**Done when** DLD's editors have signed in at vefstjorn.is and one of them has published a change that reached the site. Destination point 1 is then met for DLD. **Einar's step:** E7, all of it.
 
 ### WP9. Leave-behind
 
-- `docs/runbooks/`: what onboarding a client with an existing site and content adds to "New tenant in under an hour": the converter, the import, the rehearsal, connecting a site that is already live.
-- A module template, if `modules/dld` shows what one should hold.
-- [ENHANCEMENTS.md](ENHANCEMENTS.md) and `docs/king/OPEN-ISSUES.md` brought up to date; the spec amended where rulings overrode it.
+So the next client takes days, not weeks. Session #3 may start this without Einar. Docs only, straight to `main`.
 
-Destination point 4.
+**Steps.**
+1. `docs/runbooks/operations.md` §2: fold in what DLD taught (the order: content first, then the site; the import editor without an authenticator; one-line secret commands; the `--filter ./tools/cli` form; Preview variables; reconciliation is automatic; a publish takes about a minute).
+2. A client onboarding checklist under `docs/clients/` from this plan's work packages, stripped of DLD's names.
+3. `docs/agents/CONTEXT.md` and `docs/clients/dld/AGENT-CONTEXT.md`: bring up to date; move what is generic into the first.
+4. `docs/clients/dld/ENHANCEMENTS.md`: mark what shipped (A2 to A4, A7, A8's result, A11, A12, L1 to L6), leave Track B as it is.
+5. Fix the spec where practice moved: check `docs/architecture.md` against the list in STATUS.md's "Today".
+
+**Done when** a fresh session could onboard a second client from the runbook and the checklist alone; say so to Einar in one line. **Einar's step:** none.
+
+### Clean-up: disk, worktrees, branches
+
+Session #3 may do this without Einar. The list is in [START.md](START.md), "Left to clean up". Confirm a branch is merged before deleting it; keep the site's `cms/converter`. **Done when** `git worktree list` shows only the main checkouts, merged branches are gone, and the disk has at least 10 GB free.
 
 ## 6. Later, outside this plan
 

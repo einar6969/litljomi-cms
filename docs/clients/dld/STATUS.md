@@ -1,15 +1,55 @@
 # DLD onto the Hub: status
 
-The living record of onboarding DLD (Dagný Land Design) as a tenant. A later session should be able to continue from this file alone. Update it at every ruling and every stage change.
+The living record. Rulings are Einar's words. Checked means checked at the source on the date given.
 
 | | |
 |---|---|
-| Last updated | 2026-11-13, after Einar chose the fast lane and restated the destination |
-| **Current stage** | **Platform work and site work, side by side** (PLAN.md has replaced the roadmap's stages 3–8). Five PRs are merged. Eight more are built, reviewed and green, and none is merged |
-| Next action | **[PLAN.md](PLAN.md), work package WP1**, with WP3, WP4 and the first copy batch alongside. PLAN.md says what to do; this file says what is true |
-| How agents run | Models sized to the task. Briefs point at `docs/agents/CONTEXT.md` and `AGENT-CONTEXT.md` here. Parallel lanes run as workflow scripts. **Every pass on a final head is posted by a reviewer agent, never by the coordinator**; the coordinator merges |
+| Last updated | 2026-11-16, end of coordinator session #2 (handoff to session #3: [START.md](START.md)) |
+| Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
+| Next action | Einar's, all three on hold at his word: approve the handbook, send the email to DLD, E7 (invite editors, walkthrough). Session #3 may do WP9 and the disk clean-up meanwhile. |
+| Rule for session #3 | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
-## Running now (2026-11-13, new coordinator session)
+## Today (2026-11-16, checked at the source at handoff unless marked)
+
+**Live**
+- Hub `main` = `d65d9d0` (docs only since the code at `67acb88`); `production` = `67acb88`; no open PR. 51 migrations applied (matched after `20261116120000`; not re-listed at handoff).
+- Site `dld-is` `main` = `4b99e13` (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
+- Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 25** is current; 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), 227 listed library files, all confirmed live. `dld.litljomi.is` and `vefstjorn.is/login` answer 200.
+- Packages: SDK 0.2.3, rich-text 0.2.2 (vendored in the site from Hub `67acb88`).
+- Members of `dld`: Einar's account only. The import-only account exists with no membership.
+- Shipped on the platform since 2026-11-13, all generic: A7, A11, A12, L1 to L6, the import command with order and thumbnails, „Litljómi vefstjórn" (interface and the six hosted email templates), the help dialog, root-relative links, preview in a new tab, the preview-refused message, the live reconciliation (`cms.site_entry_checks`), the SDK read timeout. On the site: CMS source only, link hardening, tolerant drafts, focal point.
+
+**On hold at Einar's word (do not start)**
+- The handbook's final approval. Draft: DLD workspace `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` with `drafts/handbok-myndir/` (14 screenshots). Not filed; after approval it moves into its own dated folder under `drafts/`.
+- The email to DLD. Draft: DLD workspace `drafts/2026-11-16-e7/postur-til-dld.md`; decisions in `akvardanir-fyrir-einar.md` (three left: captions included or extra; mention Icelandic-only interface; when to send). The 13 November meeting did not take place.
+- E7: inviting DLD's editors and the walkthrough (`bodsferli-e7.md`, `kynning-gatlisti.md` in the same folder).
+
+**Open, on the path**
+- WP7: copy batch 2 is approved, built and deployed; only the handbook's approval remains (on hold).
+- WP8: E7 (on hold). Before the walkthrough: add one video through the live editor on a throwaway draft; nobody has yet.
+- WP9: leave-behind docs for the next client. Session #3 may start it.
+- Disk: 3.6 GB free at handoff. Clean-up of finished worktrees and branches is session #3's (list in [START.md](START.md)).
+
+**Parked (one line each; not to be raised unless Einar does)**
+- Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.
+- B1, removing media files: proposal in `docs/plans/2026-11-16-proposal-media-removal.md`; the test image `profun-thungamidja.jpg` (asset `8a0defb0…`) stays archived (hidden) in `dld`'s library until then.
+- Content-aware „Breytt eftir birtingu": proposal in `docs/plans/2026-11-16-proposal-content-aware-status.md`.
+- Firefox and Safari: preview in a new tab untested there.
+- Two rare preview cases still reach the site's error page (a draft linking to an unpublished entry; a draft missing only its address).
+- A path or `https://dld.is/…` link inside a formatted paragraph is a plain link, not rewritten (Hub renderer).
+- The contact form on the site still sends nothing: a gate for the `dld.is` launch, not for this.
+- The switch to `dld.is`: no date; redirect map from `src/content/data/legacy-paths.ts`, the two noindex switches, `siteConfig.url`, the CMS site's base URL.
+- Captions and photographer credits: stored, not shown; DLD to say where.
+- The nine conflicts between the two operating modes listed in the DLD workspace `CLAUDE.md`: Einar's to settle.
+- Root `tsconfig.json` brace globs make `pnpm typecheck` skip `apps/demo-site` (found by the timeout's builder).
+- Three archived test drafts and Einar's archived empty draft sit in `dld`'s archive; harmless.
+
+---
+
+## Log, 2026-11-13 to 2026-11-16 (coordinator session #2; history, newest rulings further down)
+
+*(was "Running now (2026-11-13, new coordinator session)")*
+
 
 State checked at the source before starting: the eight PRs' heads, passes and CI match the table below; `main` = `8676235`, `production` = `b8c702c`; `cms/integration` = `d604687`, `cms/converter` = `aef0cd1`; 7.3 GB free; Docker up, no stack running.
 
