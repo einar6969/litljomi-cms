@@ -438,6 +438,13 @@ unset PREVIEW_SECRET
 
 **Verify:** `vercel env ls production --cwd ~/vercel-link/<site-project>` lists `CMS_TENANT`, `CMS_DELIVERY_BASE_URL`, `CMS_MEDIA_HOST`, `CMS_WEBHOOK_SECRETS`, `CMS_PREVIEW_BASE_URL` and `CMS_PREVIEW_SECRETS`. The deployment is Ready. `curl -s -o /dev/null -w '%{http_code}\n' 'https://<site-host>/'` prints `200`. Then run the smoke test of §9.2, step 5: publish and reach "Birt á vef ✓" (section 1, "The check after a publish"), edit and reach it again, preview a draft, and unpublish to "Tekið af vef".
 
+**Entries published before the site existed are checked automatically.** Nothing to do, and nothing to publish again. Once the site has accepted a release (the smoke test's publish, or the sweep's delivery of the latest release to a new site within about 5 minutes), each entry published before the site was connected is checked there by the sweep, against the release the site serves, with the same proof as a publish: its own marker and content hash on its pages, and its media. The same happens when a second site is added to a live tenant. No request, revision or release is written, and no publication date changes.
+
+- **What the editor sees:** "Bíður athugunar á vefnum" (pending, not counted in "n breytingar bíða birtingar") until the entry's check passes, then "Birt á vef ✓" ("Birt, ekki staðfest á vef" for a type no page is checked for). If ten checks over about 8.5 hours, or 24 hours, never confirm it: "Birt, ekki athugað á vef", a final warning, also not counted as waiting.
+- **Pace:** at most 10 entries a sweep, one sweep a minute, so 60 entries take about 6 minutes when the site answers. A miss is checked again 1, 2, 4 … minutes later.
+- **What the operator sees:** one alert per site, `delivery.entry_checks_unconfirmed` (tenant, site, the first entry), when the first entry's checks run out. Then check the site's pages for the entry's marker, as for "Ekki staðfest á vef". Read-only, per tenant: `select status, count(*), max(attempts), max(updated_at) from cms.site_entry_checks where tenant_id = '<tenant-id>' group by 1;` (`pending`, `confirmed`, `nothing_checked`, `unconfirmed`).
+- **What it does not cover:** an entry whose own delivery to a site that already had deliveries went missing keeps "Ekki staðfest á vef", as before (publishing it again settles it). So does a withdrawal: an entry unpublished before the site was connected shows "Ekki staðfest á vef" for its unpublish, since only published entries are checked.
+
 ## 3. Webhook secret rotation
 
 **HOSTED, every step.** Owner: Einar. The approval must cover the test publishes too.
