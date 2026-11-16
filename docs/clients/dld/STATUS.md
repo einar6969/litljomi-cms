@@ -154,6 +154,8 @@ Check 3, authentication email: **closed.** Einar, 2026-11-16: „The email arriv
 
 **Residue of the coordinator's link-field test:** the contact entry reads „Breytt eftir birtingu" / „1 breyting bíður birtingar". Its draft is byte-identical to what is published, but its version number moved. One „Birta" on it clears it (a new revision of identical content); Einar's call.
 
+**Ruling, 2026-11-16: focal point.** Einar: „Yes, proceed with implementing image focal-point support in DLD's site … If editors can configure an image's focal point in the CMS, the published site should respect that setting." His conditions: images without a custom focal point keep today's centre crop; consistent across portraits, project images and cards; responsive on desktop and mobile; „No existing images, image metadata or content records are modified"; the usual review and deployment; then verified visually in the browser at desktop and mobile widths; handbook and STATUS.md updated. E7 stays on hold; the other decisions and gaps are taken separately. In progress: workflow `dld-focal-point`.
+
 **Coordinator's choices, 2026-11-13:**
 - WP4 runs in two parts. Part 1 adds the CMS source beside the site's own content source, chosen by the SDK's environment variables, so the default build stays today's 64 pages. Part 2 (after WP3 and WP5) re-vendors from merged `main`, proves parity against the local tenant and removes the old content files.
 - WP3 waits for the pushed integration branch rather than building on a private merge of A7 and A12.
