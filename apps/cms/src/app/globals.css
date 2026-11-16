@@ -70,6 +70,34 @@
   --display: 'Bricolage Grotesque', 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
   --body: 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Motion (docs/design/editor-craft.md): how much moves depends on what the action means. Tier 0
+     (hover, press, focus) is colour and opacity in --t-0; tier 1 (menus, dialogs, the status pill,
+     the glider) settles on a short spring; tier 2 (saved, published, uploaded) is drawn in line and
+     shape, never light. The springs are damped-spring step responses (mass 1) solved once and pasted
+     as linear() easings, each played over the time it takes to come within 0.1 % of rest, so it ends
+     without a snap; --dur-* is that time. snap is stiffness 700, damping 52 (within 5 % at ~175 ms),
+     glide 380 / 39 (~245 ms). Neither overshoots. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --spring-snap: linear(0, 0.035, 0.117, 0.219, 0.327, 0.431, 0.526, 0.61, 0.683, 0.744, 0.795, 0.837, 0.871, 0.898, 0.92, 0.938, 0.952, 0.963, 0.971, 0.978, 0.983, 0.987, 0.99, 0.993, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 1);
+  --dur-snap: 330ms;
+  --spring-glide: linear(0, 0.025, 0.086, 0.167, 0.255, 0.344, 0.429, 0.508, 0.58, 0.644, 0.699, 0.748, 0.789, 0.824, 0.854, 0.879, 0.901, 0.918, 0.933, 0.945, 0.955, 0.963, 0.97, 0.976, 0.98, 0.984, 0.987, 0.989, 0.991, 0.993, 0.994, 0.995, 0.996, 0.997, 0.998, 0.998, 0.998, 0.999, 1);
+  --dur-glide: 475ms;
+  --t-0: 90ms;
+  --t-0-out: 160ms;
+  --t-1: 180ms;
+  --t-2: 250ms;
+}
+
+/* Where linear() is missing, the springs fall back to the ease-out curve, over their settle times. */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-snap: var(--ease-out);
+    --dur-snap: 180ms;
+    --spring-glide: var(--ease-out);
+    --dur-glide: 260ms;
+  }
 }
 
 /* The console: the one dark surface. Green may be text here. */
@@ -144,7 +172,7 @@
 
   h1 {
     font: 600 26px/32px var(--display);
-    letter-spacing: -0.018em;
+    letter-spacing: -0.022em;
     color: var(--ink);
     text-wrap: balance;
   }
@@ -295,6 +323,14 @@
     font-weight: 400;
   }
 
+  /* Counts and times keep their width as they change: tabular figures. */
+  time,
+  .mono,
+  .picker-mark,
+  .lib-up-list .help {
+    font-variant-numeric: tabular-nums;
+  }
+
   .ic {
     flex: none;
     width: 16px;
@@ -380,10 +416,25 @@
     text-decoration: none;
     white-space: nowrap;
     cursor: pointer;
+    /* Hover comes in at --t-0 and goes at --t-0-out; a press is at once and lets go on the snap
+       spring; the keyboard's focus ring grows out from the edge (docs/design/editor-craft.md). */
+    --tint: var(--t-0-out);
+    outline-offset: 0;
     transition:
-      background-color 0.12s,
-      border-color 0.12s,
-      filter 0.12s;
+      background-color var(--tint) var(--ease-out),
+      border-color var(--tint) var(--ease-out),
+      color var(--tint) var(--ease-out),
+      filter var(--tint) var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap),
+      outline-offset 140ms var(--ease-out);
+  }
+
+  .btn:hover {
+    --tint: var(--t-0);
+  }
+
+  .btn:focus-visible {
+    outline-offset: 2px;
   }
 
   .btn-go {
@@ -440,25 +491,27 @@
     background: var(--danger-bg);
   }
 
-  /* Pressed (Einar, 2026-11-16): a step past hover, colour only, at once; never on a disabled button. */
-  .btn:not(:disabled):active {
+  /* Pressed (Einar, 2026-11-16): a step past hover and 1 px down, at once, on pointerdown; never on
+     a disabled button. Letting go springs back (the transition above). */
+  .btn:not(:disabled, [aria-disabled='true']):active {
+    transform: translateY(1px);
     transition-duration: 0s;
   }
 
-  .btn-go:not(:disabled):active {
+  .btn-go:not(:disabled, [aria-disabled='true']):active {
     filter: brightness(0.9);
   }
 
-  .btn-ink:not(:disabled):active {
+  .btn-ink:not(:disabled, [aria-disabled='true']):active {
     background: #3a3a34;
   }
 
-  .btn-line:not(:disabled):active,
-  .btn-quiet:not(:disabled):active {
+  .btn-line:not(:disabled, [aria-disabled='true']):active,
+  .btn-quiet:not(:disabled, [aria-disabled='true']):active {
     background: var(--border);
   }
 
-  .btn-off:not(:disabled):active {
+  .btn-off:not(:disabled, [aria-disabled='true']):active {
     background: var(--danger-line);
   }
 
@@ -493,10 +546,18 @@
     background: transparent;
     color: var(--ink);
     cursor: pointer;
+    --tint: var(--t-0-out);
+    transition: background-color var(--tint) var(--ease-out);
   }
 
   .icbtn:hover {
+    --tint: var(--t-0);
     background: var(--muted);
+  }
+
+  .icbtn:not(:disabled):active {
+    background: var(--border);
+    transition-duration: 0s;
   }
 
   /* ---- fields ---- */
@@ -558,6 +619,21 @@
     font-size: 14.5px;
     font-weight: 500;
     cursor: pointer;
+    outline-offset: 0;
+    transition:
+      background-color var(--t-0-out) var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap),
+      outline-offset 140ms var(--ease-out);
+  }
+
+  /* The same press as a button's: a step darker and 1 px down, at once. */
+  .seg label:active {
+    transform: translateY(1px);
+    transition-duration: 0s;
+  }
+
+  .seg label:not(:has(input:checked)):active {
+    background: var(--border);
   }
 
   .seg label:has(input:checked) {
@@ -571,6 +647,16 @@
   .seg label:has(input:focus-visible) {
     outline: 2px solid var(--accent-text);
     outline-offset: 1px;
+  }
+
+  /* A checkbox or radio of its own: the focus ring grows out like a button's. */
+  input:is([type='checkbox'], [type='radio']) {
+    outline-offset: 0;
+    transition: outline-offset 140ms var(--ease-out);
+  }
+
+  input:is([type='checkbox'], [type='radio']):focus-visible {
+    outline-offset: 2px;
   }
 
   .seg input {
@@ -622,13 +708,43 @@
     border-radius: 8px;
     background: var(--canvas);
     text-align: center;
+    transition:
+      border-color var(--t-0) var(--ease-out),
+      background-color var(--t-0) var(--ease-out);
   }
 
-  /* A file dragged over the empty image field: the box takes it (media library L6). */
+  /* A file dragged over the empty image field: the box takes it (media library L6). A border and
+     a background, in --t-0. */
   .drop[data-over] {
     border-style: solid;
     border-color: var(--ink);
     background: var(--muted);
+  }
+
+  /* Images added in this visit settle where they land (ImageField, ListField): from 98 % and
+     transparent, on the snap spring, 30 ms apart. The class comes after mount, so a page load, and
+     whatever was there already, stays still. */
+  .imgf.settle > :first-child,
+  .settle > li {
+    transition:
+      opacity var(--dur-snap) var(--spring-snap),
+      transform var(--dur-snap) var(--spring-snap);
+    transition-delay: calc(var(--settle, 0) * 30ms);
+  }
+
+  @starting-style {
+    .imgf.settle > :first-child,
+    .settle > li {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .imgf.settle > :first-child,
+    .settle > li {
+      transition-delay: 0s;
+    }
   }
 
   .imgf {
@@ -721,6 +837,9 @@
     box-shadow: none;
   }
 
+  /* The publish panel's state. A new state's colours settle in --t-1; its width follows the label
+     (PublishPanel) where interpolate-size lets a length run to auto, at once elsewhere. The label
+     itself changes at once. */
   .state {
     display: flex;
     align-items: center;
@@ -732,6 +851,23 @@
     background: var(--muted);
     color: var(--ink);
     font: 600 14.5px/20px var(--body);
+    interpolate-size: allow-keywords;
+    transition:
+      background-color var(--t-1) var(--ease-out),
+      border-color var(--t-1) var(--ease-out),
+      color var(--t-1) var(--ease-out),
+      box-shadow var(--t-1) var(--ease-out),
+      width var(--dur-snap) var(--spring-snap);
+  }
+
+  .state .dot {
+    transition: background-color var(--t-1) var(--ease-out);
+  }
+
+  /* While its width follows a new label, the label keeps to one line. */
+  .state[data-morph] {
+    overflow: hidden;
+    white-space: nowrap;
   }
 
   .state-ok {
@@ -765,6 +901,30 @@
     background: var(--danger);
   }
 
+  /* "Birt á vef": a check in the dot's place, in the dot's box. It draws (250 ms) only when the
+     panel saw the entry go live (PublishPanel); on load it is simply there. */
+  .dot-check {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dot-check path {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+
+  .dot-check[data-draw] path {
+    animation: sky-draw var(--t-2) var(--ease-out) both;
+  }
+
+  /* The way to the site: each step fills from the left in --t-1, the next 60 ms after it. */
   .track {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -772,23 +932,53 @@
   }
 
   .track i {
+    position: relative;
     display: block;
     height: 4px;
+    overflow: hidden;
     border-radius: 2px;
     background: var(--border);
   }
 
-  .track i.on {
+  .track i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ink-muted);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition:
+      transform var(--t-1) var(--ease-out),
+      background-color var(--t-1) var(--ease-out);
+  }
+
+  .track i:nth-child(2)::after {
+    transition-delay: 60ms;
+  }
+
+  .track i:nth-child(3)::after {
+    transition-delay: 120ms;
+  }
+
+  .track i.on::after,
+  .track i.now::after,
+  .track i.go::after {
+    transform: none;
+  }
+
+  .track i.on::after {
     background: var(--ink);
   }
 
-  .track i.now {
-    background: var(--ink-muted);
-  }
-
-  .track i.go {
+  .track i.go::after {
     background: var(--accent);
     box-shadow: inset 0 0 0 1px rgba(23, 23, 20, 0.18);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track i::after {
+      transition-delay: 0s;
+    }
   }
 
   /* ---- notices: a tone is a fill, an icon and words, never a coloured edge ---- */
@@ -859,7 +1049,7 @@
   /* ---- surfaces ---- */
   .card {
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface);
     box-shadow: var(--sh-1);
   }
@@ -894,7 +1084,7 @@
   .wm-tag {
     padding: 2px 6px;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: 6px;
     color: var(--ink-muted);
     font: 500 11.5px/14px var(--mono);
     letter-spacing: 0;
@@ -936,11 +1126,17 @@
     margin-top: 8px;
     padding: 6px 10px 6px 8px;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface);
     box-shadow: var(--sh-1);
     font: 600 14.5px/18px var(--body);
     text-decoration: none;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .ten:active {
+    background: var(--muted);
+    transition-duration: 0s;
   }
 
   .tile {
@@ -984,11 +1180,21 @@
     text-align: left;
     text-decoration: none;
     box-shadow: none;
+    --tint: var(--t-0-out);
+    transition: background-color var(--tint) var(--ease-out);
   }
 
   .nav a:hover,
   .side-foot button:hover {
+    --tint: var(--t-0);
     background: var(--muted);
+  }
+
+  /* Pressed: a step darker at once, on pointerdown (tier 0: no travel). */
+  .nav a:active,
+  .side-foot button:active {
+    background: var(--border);
+    transition-duration: 0s;
   }
 
   .nav a[aria-current='page'] {
@@ -996,6 +1202,45 @@
     background: var(--surface);
     box-shadow: var(--sh-1);
     font-weight: 600;
+  }
+
+  /* The glider (Sidebar.tsx): once it is placed, it is the current item's surface, behind the link,
+     and travels on the glide spring when the page changes; it never moves on the first render or a
+     resize (data-glide='still'). Reduced motion makes it jump. */
+  .side nav {
+    position: relative;
+    isolation: isolate;
+  }
+
+  .glider {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 0;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    box-shadow: var(--sh-1);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .side nav[data-glide] .glider {
+    opacity: 1;
+  }
+
+  .side nav[data-glide='move'] .glider {
+    transition:
+      transform var(--dur-glide) var(--spring-glide),
+      height var(--dur-glide) var(--spring-glide);
+  }
+
+  .side nav[data-glide] .nav a[aria-current='page'] {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
   }
 
   .side-foot {
@@ -1060,7 +1305,8 @@
     text-decoration: none;
   }
 
-  .crumbs a:hover {
+  .crumbs a:hover,
+  .crumbs a:active {
     color: var(--ink);
     text-decoration: underline;
   }
@@ -1089,17 +1335,156 @@
     white-space: nowrap;
   }
 
-  .save .ic {
-    color: var(--accent-text);
-  }
-
   .save-bad {
     color: var(--danger-text);
     font-weight: 500;
   }
 
-  .save-bad .ic {
-    color: var(--danger-text);
+  /* ---- Skýið, the save status (EntryForm, docs/design/editor-craft.md section 2) ----
+     The cloud is the mark's outline, 18 px wide, its stroke the label's weight. The label sits to
+     its left, so the cloud stays where it is when the label shows (the slots are right-aligned),
+     and the line keeps its 20 px height either way: nothing moves. The outline is a dash of the
+     path's whole length (pathLength 1); its offset opens a gap at the path's end. */
+  .sky {
+    flex-direction: row-reverse;
+    min-height: 20px;
+  }
+
+  .sky-mark {
+    display: flex;
+    flex: none;
+    margin-bottom: 2px;
+  }
+
+  .sky-svg {
+    display: block;
+    width: 18px;
+    height: 11px;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sky-line,
+  .sky-run {
+    stroke-width: 96;
+  }
+
+  .sky-line {
+    stroke: var(--ink-muted);
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+
+  .sky-run,
+  .sky-check,
+  .sky-bang {
+    opacity: 0;
+  }
+
+  .sky-check,
+  .sky-bang {
+    stroke-width: 30;
+  }
+
+  .sky-check {
+    stroke: var(--accent-text);
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+
+  .sky-bang {
+    stroke: var(--danger-text);
+  }
+
+  /* The label is the status text itself, clipped when the cloud says enough; hovering shows it. */
+  .sky-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sky[data-label] .sky-label,
+  .sky:hover .sky-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    animation: hub-appear var(--t-1) var(--ease-out);
+  }
+
+  /* An edit not yet sent: a small gap at the end, drawn once, no motion while typing. */
+  .sky[data-sky='pending'] .sky-line {
+    stroke-dashoffset: 0.08;
+  }
+
+  /* A save that has lasted: a short segment travels the faint outline, a lap in 1.2 s. */
+  .sky[data-sky='saving'] .sky-line {
+    stroke: var(--border);
+    transition: stroke var(--t-1) var(--ease-out);
+  }
+
+  .sky[data-sky='saving'] .sky-run {
+    opacity: 1;
+    stroke: var(--ink-muted);
+    stroke-dasharray: 0.14 0.86;
+    animation: sky-run 1.2s linear infinite;
+  }
+
+  /* Saved: the gap closes and a check draws inside, 180 ms. */
+  .sky[data-sky='saved'] .sky-line {
+    transition:
+      stroke-dashoffset 180ms var(--ease-out),
+      stroke 180ms var(--ease-out);
+  }
+
+  .sky[data-sky='saved'] .sky-check {
+    opacity: 1;
+    stroke-dashoffset: 0;
+    animation: sky-draw 180ms var(--ease-out) both;
+  }
+
+  /* Not saved: the outline open, in the danger tone, a "!" inside; nothing moves. */
+  .sky[data-sky='problem'] .sky-line {
+    stroke: var(--danger-text);
+    stroke-dashoffset: 0.22;
+  }
+
+  .sky[data-sky='problem'] .sky-bang {
+    opacity: 1;
+  }
+
+  /* The tab's copy of unsaved changes: the outline open, in the info tone. */
+  .sky[data-sky='restored'] .sky-line {
+    stroke-dashoffset: 0.22;
+  }
+
+  @keyframes sky-run {
+    from {
+      stroke-dashoffset: 0;
+    }
+    to {
+      stroke-dashoffset: -1;
+    }
+  }
+
+  @keyframes sky-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  /* Reduced motion keeps the meaning: the segment stands still and the shapes swap at once. */
+  @media (prefers-reduced-motion: reduce) {
+    .sky[data-sky='saving'] .sky-run {
+      animation: none;
+    }
   }
 
   .back {
@@ -1112,6 +1497,22 @@
     color: var(--ink-muted);
     font-size: 14px;
     text-decoration: none;
+  }
+
+  .back:hover,
+  .back:active {
+    color: var(--ink);
+  }
+
+  /* Arriving on a page: its content comes in from 94 % opacity in 100 ms, nothing moves. */
+  .work > main {
+    animation: hub-arrive 100ms var(--ease-out);
+  }
+
+  @keyframes hub-arrive {
+    from {
+      opacity: 0.94;
+    }
   }
 
   .page {
@@ -1201,7 +1602,7 @@
     justify-content: space-between;
     gap: 24px;
     padding: 28px 32px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--muted);
   }
 
@@ -1224,7 +1625,7 @@
     align-items: center;
     min-height: 24px;
     padding: 2px 8px;
-    border-radius: 4px;
+    border-radius: 6px;
     background: var(--accent);
     color: #171714;
     font: 600 13px/18px var(--body);
@@ -1315,6 +1716,10 @@
     background: var(--canvas);
   }
 
+  .pg-row:active {
+    background: var(--muted);
+  }
+
   .tc-h .ic,
   .tr .ic {
     color: var(--ink-muted);
@@ -1395,6 +1800,7 @@
     padding: 4px 16px;
     border-bottom: 1px solid var(--border);
     vertical-align: middle;
+    transition: background-color var(--t-0-out) var(--ease-out);
   }
 
   .tbl tbody tr:last-child td {
@@ -1403,6 +1809,36 @@
 
   .tbl tbody tr:hover td {
     background: var(--canvas);
+    transition-duration: var(--t-0);
+  }
+
+  /* A row's link pressed: the row a step darker at once (tier 0). */
+  .tbl tbody tr:has(a.t:active) td {
+    background: var(--muted);
+    transition-duration: 0s;
+  }
+
+  /* An entry's row is the target of its editor's way back (#e-<id>), clear of a sticky bar. The
+     row an editor came back from is marked, and the mark fades out over 800 ms (ReturnMark). */
+  .entry-table tr[id] {
+    scroll-margin-top: 72px;
+  }
+
+  .entry-table tr[data-return] td {
+    animation: hub-return 800ms var(--ease-out);
+  }
+
+  @keyframes hub-return {
+    from {
+      background-color: var(--muted);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .entry-table tr[data-return] td {
+      animation: none;
+      background-color: var(--muted);
+    }
   }
 
   .tbl .w-status {
@@ -1503,12 +1939,6 @@
     flex-direction: column;
     gap: 12px;
     padding: 16px;
-  }
-
-  /* "Birt á vef": the check is an icon after the text, not a character screen readers read. */
-  .state > span .ic {
-    margin-left: 6px;
-    vertical-align: -3px;
   }
 
   .pub-save,
@@ -1715,7 +2145,7 @@
     justify-content: flex-end;
     margin: 16px 16px 16px 0;
     padding: 64px;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #171714;
     color: #ffffff;
   }
@@ -1809,6 +2239,7 @@
     flex-direction: column;
   }
 
+  /* An upload's row arrives in --t-1 (it exists only once a file is chosen, so a page load is still). */
   .lib-up-list li {
     display: flex;
     flex-wrap: wrap;
@@ -1817,10 +2248,30 @@
     min-height: 52px;
     padding: 6px 0;
     border-top: 1px solid var(--border);
+    transition:
+      opacity var(--t-1) var(--ease-out),
+      transform var(--t-1) var(--ease-out);
+  }
+
+  @starting-style {
+    .lib-up-list li {
+      opacity: 0;
+      transform: translateY(-3px);
+    }
   }
 
   .lib-up-list li > .ic {
     color: var(--ink-muted);
+  }
+
+  /* Arrived: the check draws in 180 ms. */
+  .lib-up-list li > .up-check {
+    color: var(--accent-text);
+  }
+
+  .up-check path {
+    stroke-dasharray: 1 1;
+    animation: sky-draw 180ms var(--ease-out) both;
   }
 
   .lib-up-name {
@@ -1830,10 +2281,22 @@
     font-weight: 500;
   }
 
-  .lib-up-list progress {
+  /* An upload's progress: the fill scales on the glide spring, never its width. */
+  .up-bar {
+    display: block;
     width: 120px;
     height: 6px;
-    accent-color: var(--ink);
+    overflow: hidden;
+    border-radius: 3px;
+    background: var(--border);
+  }
+
+  .up-bar i {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left center;
+    transition: transform var(--dur-glide) var(--spring-glide);
   }
 
   .lib-dropping {
@@ -1849,6 +2312,13 @@
     background: rgba(251, 250, 247, 0.92);
     font: 600 18px/24px var(--display);
     pointer-events: none;
+    transition: opacity var(--t-0) var(--ease-out);
+  }
+
+  @starting-style {
+    .lib-dropping {
+      opacity: 0;
+    }
   }
 
   .lib-tools {
@@ -1880,6 +2350,10 @@
 
   .chip:hover {
     border-color: var(--control);
+  }
+
+  .chip:active {
+    background: var(--muted);
   }
 
   .chip[aria-current='true'] {
@@ -1945,34 +2419,75 @@
     box-shadow: var(--sh-3);
   }
 
-  .help-dialog::backdrop {
-    background: rgba(32, 28, 20, 0.45);
+  /* The two dialogs (docs/design/editor-craft.md section 1) open on the snap spring, fading in and
+     settling from 98.5 %, and close in 120 ms back to it; the dim fades with them, without blur.
+     A browser without @starting-style opens them at once. Closing keeps them in the top layer until
+     the exit has run (display and overlay, allow-discrete; ui/dialog-exit.ts waits for it), only
+     where `overlay` can be transitioned: elsewhere a closing dialog would drop out of the top layer
+     and show in the page, so it closes at once. */
+  .help-dialog,
+  .picker {
+    opacity: 0;
+    transform: scale(0.985);
   }
 
-  /* The two dialogs open with a short fade and settle from 98 % (Einar, 2026-11-16); they close at
-     once. A browser without @starting-style opens them at once. */
   .help-dialog[open],
   .picker[open] {
+    opacity: 1;
+    transform: none;
     transition:
-      opacity 0.16s ease-out,
-      transform 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+      opacity var(--dur-snap) var(--spring-snap),
+      transform var(--dur-snap) var(--spring-snap);
+  }
+
+  .help-dialog::backdrop,
+  .picker::backdrop {
+    background-color: transparent;
   }
 
   .help-dialog[open]::backdrop,
   .picker[open]::backdrop {
-    transition: background-color 0.16s ease-out;
+    background-color: rgba(32, 28, 20, 0.45);
+    transition: background-color var(--dur-snap) var(--ease-out);
   }
 
   @starting-style {
     .help-dialog[open],
     .picker[open] {
       opacity: 0;
-      transform: scale(0.98);
+      transform: scale(0.985);
     }
 
     .help-dialog[open]::backdrop,
     .picker[open]::backdrop {
       background-color: transparent;
+    }
+  }
+
+  /* A closing dialog lets the page take clicks while its exit runs. */
+  .help-dialog:not([open]),
+  .picker:not([open]),
+  .help-dialog:not([open])::backdrop,
+  .picker:not([open])::backdrop {
+    pointer-events: none;
+  }
+
+  @supports (overlay: auto) {
+    .help-dialog,
+    .picker {
+      transition:
+        opacity 120ms var(--ease-in),
+        transform 120ms var(--ease-in),
+        overlay 120ms var(--ease-in) allow-discrete,
+        display 120ms var(--ease-in) allow-discrete;
+    }
+
+    .help-dialog::backdrop,
+    .picker::backdrop {
+      transition:
+        background-color 120ms var(--ease-in),
+        overlay 120ms var(--ease-in) allow-discrete,
+        display 120ms var(--ease-in) allow-discrete;
     }
   }
 
@@ -2034,10 +2549,6 @@
   .picker[open] {
     display: flex;
     flex-direction: column;
-  }
-
-  .picker::backdrop {
-    background: rgba(32, 28, 20, 0.45);
   }
 
   .picker-head,
@@ -2119,7 +2630,7 @@
     height: 100%;
     padding: 6px 6px 10px;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 12px;
     background: var(--surface);
     box-shadow: var(--sh-1);
     text-decoration: none;

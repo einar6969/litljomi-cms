@@ -386,3 +386,37 @@ describe('PublishPanel', () => {
     expect(button(t.publish.publish)!.disabled).toBe(true);
   });
 });
+
+// docs/design/editor-craft.md section 3: "Birt á vef" has a check in the dot's place, which draws
+// only when the panel itself saw the entry go live during this visit, never on load.
+describe('the live check', () => {
+  const check = () => container.querySelector('[data-testid="publish-state"] .dot-check');
+
+  it('stands still on a page opened on a live entry', async () => {
+    await renderPanel({ loadStatus: async () => live(), initiallyPublished: true, publishedVersion: 4, initialStatus: live() });
+    expect(stateText()).toBe(t.publish.live);
+    expect(check()).not.toBeNull();
+    expect(check()!.hasAttribute('data-draw')).toBe(false);
+    expect(container.querySelector('[data-testid="publish-state"] .dot')).toBeNull();
+  });
+
+  it('stands still when the panel\'s own first read finds the entry live', async () => {
+    await renderPanel({ loadStatus: async () => live(), initiallyPublished: true, publishedVersion: 4 });
+    expect(stateText()).toBe(t.publish.live);
+    expect(check()!.hasAttribute('data-draw')).toBe(false);
+  });
+
+  it('draws once the panel sees the entry go live, and only then', async () => {
+    const answers: (PublicationStatusRow | null)[] = [null, row({}), live()];
+    const loadStatus = vi.fn(async () => (answers.length > 0 ? answers.shift()! : live()));
+    await renderPanel({ loadStatus });
+    expect(check()).toBeNull();
+    expect(container.querySelector('[data-testid="publish-state"] .dot')).not.toBeNull();
+    await act(async () => button(t.publish.publish)!.click());
+    expect(stateText()).toBe(t.publish.inProgress);
+    expect(check()).toBeNull();
+    await advance(POLL_MS);
+    expect(stateText()).toBe(t.publish.live);
+    expect(check()!.hasAttribute('data-draw')).toBe(true);
+  });
+});

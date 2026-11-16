@@ -1,11 +1,10 @@
 'use client';
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { requestPublishAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
-import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow } from './status';
@@ -85,6 +84,52 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
   const { data, error } = await createBrowserEditorClient().from('entry_list').select('id, title').in('id', [...ids]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   return Object.fromEntries(((data ?? []) as { id: string; title: string | null }[]).map((row) => [row.id, row.title]));
+}
+
+/**
+ * The state's width follows its label (docs/design/editor-craft.md section 1): below 1024 px the
+ * state is as wide as its label, and a new label's width is reached by a transition from the width
+ * it had, where `interpolate-size: allow-keywords` lets a length run to `auto` (globals.css,
+ * `.state`). Elsewhere, on the first render and from 1024 px up (full width), it changes at once.
+ * The width it has is followed with a ResizeObserver, so a resize in between is no jump.
+ */
+function useStateWidth(head: RefObject<HTMLElement | null>, label: string) {
+  const width = useRef<number | null>(null);
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    const element = head.current?.querySelector<HTMLElement>('.state');
+    if (!element || typeof ResizeObserver === 'undefined') return;
+    width.current = element.getBoundingClientRect().width;
+    const observer = new ResizeObserver(() => {
+      width.current = element.getBoundingClientRect().width;
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [head]);
+  useLayoutEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    const element = head.current?.querySelector<HTMLElement>('.state');
+    const from = width.current;
+    if (!element || from === null || typeof CSS === 'undefined' || !CSS.supports?.('interpolate-size', 'allow-keywords')) return;
+    const to = element.getBoundingClientRect().width;
+    if (Math.abs(to - from) < 1) return;
+    // Back to the width it had without a transition of its own (globals.css's list without width,
+    // so the new state's colours still settle), then on to the new label's.
+    element.dataset.morph = '';
+    element.style.transitionProperty = 'background-color, border-color, color, box-shadow';
+    element.style.width = `${from}px`;
+    void element.offsetWidth;
+    element.style.transitionProperty = '';
+    element.style.width = '';
+    const done = window.setTimeout(() => delete element.dataset.morph, 400);
+    return () => {
+      window.clearTimeout(done);
+      delete element.dataset.morph;
+    };
+  }, [head, label]);
 }
 
 const requestNotice = (result: Exclude<PublishActionResult, { requestId: string }>['error']): string => {
@@ -258,6 +303,16 @@ export function PublishPanel({
 
   const track = state ? TRACKS[state.label] : undefined;
   const label = state?.label ?? (loaded ? t.publish.none : t.publish.loading);
+  const head = useRef<HTMLDivElement>(null);
+  useStateWidth(head, label);
+  // "Birt á vef" has a check in the dot's place. It draws only when this panel saw the state become
+  // live during this visit, never on load: the label it showed first is remembered, and each new one.
+  const shownLabel = state?.label ?? null;
+  const [seen, setSeen] = useState<{ label: string | null; draw: boolean }>({ label: shownLabel, draw: false });
+  if (shownLabel !== null && shownLabel !== seen.label) {
+    setSeen({ label: shownLabel, draw: shownLabel === t.publish.live && seen.label !== null });
+  }
+  const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
   // A question left open closes when a request starts or the entry is no longer published.
   useEffect(() => {
     if (inFlight || !published) setAsking(false);
@@ -278,11 +333,10 @@ export function PublishPanel({
     <>
       <section aria-labelledby="publish-heading" className="card pub" data-tone={state?.tone ?? 'none'}>
         <h2 id="publish-heading">{t.publish.heading}</h2>
-        <div className="pub-head">
+        <div ref={head} className="pub-head">
           {/* Not role="status": the form's save status is the page's one status region. */}
-          <StatusBadge as="p" look="state" tone={state?.tone ?? 'neutral'} data-testid="publish-state" data-tone={state?.tone ?? 'none'} aria-live="polite">
+          <StatusBadge as="p" look="state" tone={state?.tone ?? 'neutral'} check={check} data-testid="publish-state" data-tone={state?.tone ?? 'none'} aria-live="polite">
             {label}
-            {state?.label === t.publish.live ? <Icon name="check" /> : null}
           </StatusBadge>
           {/* Below 1024 px the form's save status is shown here, in the pinned bar (EntryForm). */}
           <div id={PANEL_SAVE_SLOT_ID} className="pub-save" />

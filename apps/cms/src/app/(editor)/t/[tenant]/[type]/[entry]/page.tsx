@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
+import { entryRowId } from '@/editor/entry-url';
 import { describeFields } from '@/editor/form/descriptors';
 import { EntryForm } from '@/editor/form/EntryForm';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
@@ -97,7 +98,8 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const listLabel = structureLabel(manifest.structure, type.name) ?? type.label;
   const stored = isObject(entry.data) ? entry.data : {};
   const title = previewTitle(type, stored);
-  const backTo = singleton ? tenantPath : `${tenantPath}/${encodeURIComponent(type.name)}`;
+  // Back to the list at this entry's row (#e-<id>, ReturnMark); a singleton goes home.
+  const backTo = singleton ? tenantPath : `${tenantPath}/${encodeURIComponent(type.name)}#${entryRowId(entryId)}`;
   const backName = singleton ? t.entries.backHome : t.entries.back;
   const crumbs: Crumb[] = singleton
     ? [{ label: tenant.name, href: tenantPath, name: backName }, { label: listLabel }]

@@ -4,13 +4,14 @@ import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '@/i18n/is';
 import { linkButtonClasses, Button } from './Button';
+import { useDialogExit } from './dialog-exit';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
 
 /**
  * The sidebar's "Hjálp": a button that opens a modal `<dialog>` (the library picker's pattern: native
- * modal, so Escape and the focus trap come with it; focus returns to the button once the dialog has gone). The
- * dialog offers the support address as selectable text, a mailto link and a copy action. The copy
+ * modal, so Escape and the focus trap come with it; focus returns to the button as the dialog closes,
+ * and it leaves the document once its exit has run, ui/dialog-exit.ts). The dialog offers the support address as selectable text, a mailto link and a copy action. The copy
  * is announced in a polite live region; if the clipboard is missing or refuses, the address text is
  * selected instead and nothing claims it was copied.
  */
@@ -39,17 +40,24 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
   const address = useRef<HTMLElement>(null);
   const [copied, setCopied] = useState(false);
 
+  // Focus goes back once the dialog is closed: while it is open as a modal the rest of the page is
+  // inert, and focus() on the trigger does nothing. Below the sidebar breakpoint the trigger can be
+  // hidden by then; the drawer's menu button takes it then (and the drawer's own Escape moves it
+  // there too, Shell).
+  const giveFocusBack = () => {
+    const back = trigger.current;
+    back?.focus();
+    if (document.activeElement !== back) menuButton.current?.focus();
+  };
+  const leave = useDialogExit(dialog, onClose);
+  const close = () => leave(giveFocusBack);
+
   useEffect(() => {
     const element = dialog.current;
     if (element && !element.open) element.showModal();
-    // Focus goes back after the dialog has left the document: while it is open as a modal the rest
-    // of the page is inert, and focus() on the trigger from the close handler does nothing. Below
-    // the sidebar breakpoint the trigger can be hidden again by then (Escape also closes the
-    // drawer); the drawer's menu button takes it then.
+    // Taken away without closing (the sidebar left the page): focus is given back if it was lost.
     return () => {
-      const back = trigger.current;
-      back?.focus();
-      if (document.activeElement !== back) menuButton.current?.focus();
+      if (document.activeElement === null || document.activeElement === document.body) giveFocusBack();
     };
   }, []);
 
@@ -81,20 +89,20 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
       aria-labelledby={`${uid}-title`}
       aria-describedby={`${uid}-body`}
       data-testid="help-dialog"
-      onClose={onClose}
+      onClose={close}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
-          onClose();
+          close();
         }
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) close();
       }}
     >
       <div className="help-dialog-head">
         <h2 id={`${uid}-title`}>{d.title}</h2>
-        <button type="button" className="icbtn" aria-label={d.close} onClick={onClose}>
+        <button type="button" className="icbtn" aria-label={d.close} onClick={close}>
           <Icon name="close" />
         </button>
       </div>

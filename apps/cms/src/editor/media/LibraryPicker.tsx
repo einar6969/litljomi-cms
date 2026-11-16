@@ -6,6 +6,7 @@ import { pickerFilesAction, registerAssetAction, type PickerFile } from '@/app/(
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
+import { useDialogExit } from '@/ui/dialog-exit';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
@@ -28,7 +29,7 @@ type Props = {
   fieldLabel: string;
   /** The chosen files, in the order chosen. The dialog closes after. */
   onPick: (files: PickedFile[]) => void;
-  /** Called when the dialog closes, whether or not anything was chosen. */
+  /** Called once the dialog has closed and its exit has run, whether or not anything was chosen. */
   onClose: () => void;
 };
 
@@ -42,7 +43,8 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  * 'many' in the order chosen, which is the order the form receives them in), Enter confirms; the
  * count is announced politely. The dialog can upload too, through the library's queue: files that
  * arrive come selected, in the order they were chosen, and the list shows them first. Escape and
- * the close button close it; focus goes back to the control that opened it.
+ * the close button close it; focus goes back to the control that opened it as it closes, and
+ * `onClose` is called once its exit has run (ui/dialog-exit.ts). Chosen files reach `onPick` at once.
  */
 export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   const tenant = useEditorTenant();
@@ -64,14 +66,23 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   /** Every file seen, for its default alt text once it has left the view (another search). */
   const known = useRef(new Map<string, PickedFile>());
 
-  // Opened as a modal; on close, focus goes back to the control that opened it.
+  // Opened as a modal; as it closes, focus goes back to the control that opened it (once the
+  // dialog is closed the page is no longer inert).
+  const opener = useRef<Element | null>(null);
+  const giveFocusBack = () => {
+    const back = opener.current;
+    if (back instanceof HTMLElement && back.isConnected) back.focus();
+  };
+  const leave = useDialogExit(dialog, onClose);
+  const close = () => leave(giveFocusBack);
   useEffect(() => {
-    const opener = document.activeElement;
+    opener.current = document.activeElement;
     const element = dialog.current;
     if (element && !element.open) element.showModal();
     search.current?.focus();
+    // Taken away without closing: focus is given back if it was lost.
     return () => {
-      if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
+      if (document.activeElement === null || document.activeElement === document.body) giveFocusBack();
     };
   }, []);
 
@@ -150,7 +161,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   const pick = (ids: readonly string[]) => {
     if (ids.length === 0) return;
     onPick(ids.map((id) => known.current.get(id) ?? { id, defaultAlt: null }));
-    onClose();
+    close();
   };
 
   const submit = (event: FormEvent) => {
@@ -286,7 +297,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
       className="picker"
       aria-labelledby={`${titleId} ${fieldId}`}
       data-testid="library-picker"
-      onClose={onClose}
+      onClose={close}
       onDragOver={(e) => {
         if (hasFiles(e)) e.preventDefault();
       }}
@@ -303,7 +314,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
             {fieldLabel}
           </p>
         </div>
-        <button type="button" className="icbtn" aria-label={t.library.detail.close} onClick={onClose}>
+        <button type="button" className="icbtn" aria-label={t.library.detail.close} onClick={close}>
           <Icon name="close" />
         </button>
       </div>
@@ -339,7 +350,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
       <div className="picker-body">{body}</div>
       <div className="picker-foot">
         {/* Not role="status": the form's save status is the page's one status region. */}
-        <p aria-live="polite" className="help" data-testid="picker-count">
+        <p aria-live="polite" className="help tabular-nums" data-testid="picker-count">
           {many && selected.length > 0 ? selectedLine(selected.length) : ''}
         </p>
         <Button variant="ink" data-testid="picker-confirm" disabled={selected.length === 0} onClick={() => pick(selected)}>
