@@ -68,9 +68,10 @@ describe('loadTenantOverview under RLS', () => {
     expect(labak.recent.ok && labak.recent.value.map((row) => row.id)).toContain(labakNews);
   });
 
+  // `slug` and its two dates make the entry's address (editor/entry-url.ts); `data` stays out.
   it('leaves the columns the overview does not use out of its rows', async () => {
     const own = await load('editor_labak', 'labak');
-    expect(own.recent.ok && Object.keys(own.recent.value[0]!).sort()).toEqual(['id', 'status', 'title', 'type', 'updated_at']);
+    expect(own.recent.ok && Object.keys(own.recent.value[0]!).sort()).toEqual(['archived_at', 'first_published_at', 'id', 'slug', 'status', 'title', 'type', 'updated_at']);
   });
 
   it("gives an editor of tenant B no rows and no counts of tenant A, in either direction", async () => {
