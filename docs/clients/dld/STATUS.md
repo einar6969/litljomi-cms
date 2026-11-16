@@ -90,8 +90,14 @@ Decided, being built (workflow `dld-name-help-links`):
 - **Logo.** „Keep it non-editable. Do not mention this limitation in the editor interface or handbook."
 - **Videos.** „Keep videos after page text for now and document this behavior in the handbook."
 
+Completed, 2026-11-16:
+- **Name and help dialog: merged and deployed.** PR #87 at `21aed62` (`Review: PASS` and `Security review: PASS` on that head, both posted by reviewers; CI green), merge commit `bcf5f87`. `production` fast-forwarded `1332723..bcf5f87`; no migration. The live sign-in page shows „Litljómi vefstjórn"; the demo site and `dld.litljomi.is` answer 200. Not seen in a browser by anyone: the dialog's layout at 320 px and in the mobile drawer.
+- **Handbook draft** updated for the name, images, help, logo (removed), videos and publish time. Seven questions and nine unconfirmed items remain in it.
+
+Owed by Einar (manual, hosted): paste the six email templates and their four changed subjects into the Supabase dashboard, and change the SMTP sender's display name. Until then, mails still say „Litljómi vefumsjón".
+
 Pending, not decided:
-- **Internal links.** Einar wants relative internal addresses such as `/verk/…` to work on both `dld.litljomi.is` and `dld.is`: „Before implementing anything, investigate how the editor currently validates, stores, and renders links. Assess whether relative internal URLs can be supported safely and generically across tenants, without breaking existing imported content or external links. Recommend the cleanest solution." Investigation running; nothing is built until he rules.
+- **Internal links.** Einar wants relative internal addresses such as `/verk/…` to work on both `dld.litljomi.is` and `dld.is`: „Before implementing anything, investigate how the editor currently validates, stores, and renders links. Assess whether relative internal URLs can be supported safely and generically across tenants, without breaking existing imported content or external links. Recommend the cleanest solution." Investigated; recommendation with Einar: accept a strict path that starts with one `/` in the one shared link rule (stored in canonical form, rendered as is), for text links and link fields alike; two editor strings to approve. Nothing is built until he rules.
 - **The handbook** is not approved; it is updated for the decided points and waits on the link ruling.
 - **E7:** „Do not proceed to E7 yet."
 
