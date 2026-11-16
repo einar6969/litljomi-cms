@@ -72,6 +72,21 @@ it('adds rel to every external link, whatever the scheme case or stray character
   expect(internal).not.toContain('rel=');
 });
 
+it('renders a path on the site as a plain link: no rel, no target', async () => {
+  for (const href of ['/verk/ingolfstorg', '/', '/verk?flokkur=x', '/um-okkur#ferlid', '/verk/%C3%B0']) {
+    const out = await html({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: 't', marks: [{ type: 'link', attrs: { href } }] }] }],
+    });
+    expect(out, href).toBe(`<p><a href="${href}">t</a></p>`);
+  }
+  const external = await html({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text: 't', marks: [{ type: 'link', attrs: { href: 'https://example.com/' } }] }] }],
+  });
+  expect(external).toBe('<p><a href="https://example.com/" rel="noopener noreferrer">t</a></p>');
+});
+
 it('renders an ordered list start as <ol start>', async () => {
   const out = await html({
     type: 'doc',

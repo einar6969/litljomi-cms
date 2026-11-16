@@ -96,7 +96,7 @@ function RichTextEditor({ id, label, required, initial, onChange }: EditorProps)
         {required ? <RequiredMarker /> : null}
       </span>
       <div className="rt-box">
-        {editor ? <Toolbar editor={editor} /> : null}
+        {editor ? <Toolbar editor={editor} id={id} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
       {/* Not role="status": the form's save status is the page's one status region. */}
@@ -116,7 +116,7 @@ function RichTextEditor({ id, label, required, initial, onChange }: EditorProps)
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+function Toolbar({ editor, id }: { editor: Editor; id: string }) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -180,7 +180,15 @@ function Toolbar({ editor }: { editor: Editor }) {
         <span className="rt-link">
           <label>
             {t.editor.richText.linkUrl}
-            <input type="text" inputMode="url" value={href} aria-invalid={linkInvalid} onChange={(e) => setHref(e.target.value)} />
+            <input
+              type="text"
+              inputMode="url"
+              id={`${id}-link-url`}
+              value={href}
+              aria-invalid={linkInvalid}
+              aria-describedby={linkInvalid ? `${id}-link-help ${id}-link-error` : `${id}-link-help`}
+              onChange={(e) => setHref(e.target.value)}
+            />
           </label>
           <Button size="sm" onClick={applyLink}>
             {t.editor.richText.setLink}
@@ -197,7 +205,14 @@ function Toolbar({ editor }: { editor: Editor }) {
               {t.editor.richText.removeLink}
             </Button>
           ) : null}
-          {linkInvalid ? <span role="alert" className="err w-full">{t.editor.invalidUrl}</span> : null}
+          <span id={`${id}-link-help`} className="help w-full">
+            {t.editor.linkHelp}
+          </span>
+          {linkInvalid ? (
+            <span id={`${id}-link-error`} role="alert" className="err w-full">
+              {t.editor.invalidUrl}
+            </span>
+          ) : null}
         </span>
       ) : null}
     </div>

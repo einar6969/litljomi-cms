@@ -107,6 +107,21 @@ describe('resolveData (references inside data)', () => {
     expect(r.entries.map((u) => [u.key, u.removable])).toEqual([['project/b', true]]);
   });
 
+  it('names a path on the site that is not in canonical form, in rich text and in a link field', () => {
+    const body = doc(para(txt('x', [{ type: 'link', attrs: { href: '/verk/ð' } }]), txt('y', [{ type: 'link', attrs: { href: '/verk/a/../b' } }])));
+    const r = resolveData(newsType, { body, more: { href: '/um-okkur/./ferlid' } }, lookup);
+    const text = r.problems.join('\n');
+    expect(text).toContain('href is not in canonical form; write "/verk/%C3%B0"');
+    expect(text).toContain('href is not in canonical form; write "/verk/b"');
+    expect(text).toContain('/more/href: href is not in canonical form; write "/um-okkur/ferlid"');
+  });
+
+  it('takes a canonical path on the site, and leaves a refused href to the validator', () => {
+    const body = doc(para(txt('x', [{ type: 'link', attrs: { href: '/verk/%C3%B0?a=1#b' } }]), txt('y', [{ type: 'link', attrs: { href: '//evil.example' } }])));
+    const r = resolveData(newsType, { body, more: { href: '/verk/ingolfstorg' } }, lookup);
+    expect(r.problems).toEqual([]);
+  });
+
   it('refuses ids, unknown keys and paths, and malformed references', () => {
     const r = resolveData(newsType, { image: { _ref: ID(10), _kind: 'asset', alt: '' }, project: { $entry: 'nope' }, video: { url: 'u', still: { $file: 'nope.jpg' } } }, lookup);
     const text = r.problems.join('\n');

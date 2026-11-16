@@ -108,6 +108,17 @@ describe('dry run', () => {
     expect(await problems((m) => (m.entries.news[0].data.body = doc(para(txt('x', [{ type: 'link', attrs: { href: 'https://Example.com' } }])))))).toContain(
       'href is not in canonical form; write "https://example.com/"',
     );
+    expect(await problems((m) => (m.entries.news[0].data.body = doc(para(txt('x', [{ type: 'link', attrs: { href: '/verk/ð' } }])))))).toContain(
+      'href is not in canonical form; write "/verk/%C3%B0"',
+    );
+  });
+
+  it('a canonical path on the site, in rich text and in a link field, passes', async () => {
+    const result = await check((m) => {
+      m.entries.news[0].data.body = doc(para(txt('x', [{ type: 'link', attrs: { href: '/verk/ingolfstorg' } }])));
+      m.entries.news[0].data.more = { href: '/um-okkur#ferlid' };
+    });
+    expect(result.ok ? [] : result.problems).toEqual([]);
   });
 
   it('duplicate slugs per type, and an explicit slug the title would not give (at risk, not an error)', async () => {

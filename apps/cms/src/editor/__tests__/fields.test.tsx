@@ -118,12 +118,47 @@ describe('LinkField', () => {
     expect(onChange).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.editor.invalidUrl);
     // The error describes the input without becoming part of its name (Task 31 spec-quality r1).
-    expect(input.getAttribute('aria-describedby')).toBe(container.querySelector('[role="alert"]')?.id);
+    expect(input.getAttribute('aria-describedby')).toBe(`field-x-help ${container.querySelector('[role="alert"]')?.id}`);
     expect(input.closest('label')?.textContent).not.toContain(t.editor.invalidUrl);
     await type(input, 'HTTPS://Example.com');
     expect(onChange).toHaveBeenLastCalledWith({ href: 'https://example.com/' });
     expect(container.querySelector('[role="alert"]')).toBeNull();
-    expect(input.hasAttribute('aria-describedby')).toBe(false);
+    expect(input.getAttribute('aria-describedby')).toBe('field-x-help');
+  });
+
+  // The approved strings (Einar, 2026-11-16), word for word.
+  it('says how to link to a page on the site, under the input, and names all three forms in its error', async () => {
+    expect(t.editor.invalidUrl).toBe('Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á / (t.d. /verk/…). Ekki vistað.');
+    expect(t.editor.linkHelp).toBe('Tengill á síðu á vefnum ykkar: byrjaðu á / , t.d. /verk/ingolfstorg.');
+    await render(<LinkField {...field} value={undefined} onChange={vi.fn()} />);
+    const input = $<HTMLInputElement>('#field-x')!;
+    expect($('#field-x-help')?.textContent).toBe(t.editor.linkHelp);
+    expect(input.getAttribute('aria-describedby')).toBe('field-x-help');
+    // Help sits outside the label, so it is not part of the input's name.
+    expect(input.closest('label')?.textContent).not.toContain(t.editor.linkHelp);
+    await type(input, '//evil.example');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.editor.invalidUrl);
+    expect(input.getAttribute('aria-describedby')).toBe('field-x-help field-x-error');
+  });
+
+  it('saves a path on the site in canonical form, and refuses one that is not', async () => {
+    const onChange = vi.fn();
+    await render(<LinkField {...field} value={undefined} onChange={onChange} />);
+    const input = $<HTMLInputElement>('#field-x')!;
+    await type(input, '/verk/ð');
+    expect(onChange).toHaveBeenLastCalledWith({ href: '/verk/%C3%B0' });
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    onChange.mockClear();
+    for (const bad of ['//evil.example', '/\\evil.example', 'verk/x', ' /verk']) {
+      await type(input, bad);
+      expect(container.querySelector('[role="alert"]')?.textContent, bad).toBe(t.editor.invalidUrl);
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('shows a stored path as it is', async () => {
+    await render(<LinkField {...field} value={{ href: '/um-okkur#ferlid' }} onChange={vi.fn()} />);
+    expect($<HTMLInputElement>('#field-x')!.value).toBe('/um-okkur#ferlid');
   });
 
   it('shows an entry link as a notice and leaves it alone', async () => {
@@ -459,6 +494,49 @@ describe('RichTextField', () => {
     expect(richTextDocSchema.safeParse(editor.getJSON()).success).toBe(false);
     expect(onChange).not.toHaveBeenCalled();
     expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.editor.richText.invalid);
+  });
+
+  /** Selects all text, opens the link input and applies `href`. */
+  async function linkAll(href: string) {
+    const editor = (container.querySelector('.ProseMirror') as HTMLElement & { editor: import('@tiptap/react').Editor }).editor;
+    await act(async () => editor.commands.selectAll());
+    const button = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === t.editor.richText.link)!;
+    if (button.getAttribute('aria-expanded') !== 'true') await act(async () => button.click());
+    const input = $<HTMLInputElement>('#field-x-link-url')!;
+    await type(input, href);
+    const apply = [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.richText.setLink)!;
+    await act(async () => apply.click());
+    return input;
+  }
+
+  it('links text to a path on the site, with the help line under the link input', async () => {
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Verkin' }] }] };
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} value={doc} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    const button = [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === t.editor.richText.link)!;
+    await act(async () => button.click());
+    const input = $<HTMLInputElement>('#field-x-link-url')!;
+    expect($('#field-x-link-help')?.textContent).toBe(t.editor.linkHelp);
+    expect(input.getAttribute('aria-describedby')).toBe('field-x-link-help');
+    expect(input.closest('label')?.textContent).not.toContain(t.editor.linkHelp);
+    await act(async () => button.click());
+    await linkAll('/verk/ð');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    const saved = onChange.mock.lastCall?.[0];
+    expect(richTextDocSchema.safeParse(saved).success).toBe(true);
+    expect(JSON.stringify(saved)).toContain('"href":"/verk/%C3%B0"');
+  });
+
+  it('refuses a path that is not on the site, with the error under the link input', async () => {
+    const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Verkin' }] }] };
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} value={doc} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    const input = await linkAll('//evil.example');
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.editor.invalidUrl);
+    expect(input.getAttribute('aria-describedby')).toBe('field-x-link-help field-x-link-error');
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('loads a stored document', async () => {

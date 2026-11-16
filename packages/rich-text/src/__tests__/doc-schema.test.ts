@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { RICH_TEXT_MAX_DEPTH, isSafeHref, richTextDocSchema } from '../doc-schema.ts';
+import { RICH_TEXT_MAX_DEPTH, richTextDocSchema } from '../doc-schema.ts';
+import { isSafeHref } from '../safe-url.ts';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const p = (text: string, marks?: unknown[]) => ({

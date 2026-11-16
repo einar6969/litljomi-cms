@@ -5,6 +5,7 @@
 // out) and replaces generically everywhere else, so a kind it does not know (the video kind's still
 // image) still gets its references replaced; the type's validators then judge the result.
 import type { AnyFieldKind, ContentType } from '@litljomi/cms-schema';
+import { canonicalHref } from '@litljomi/rich-text';
 
 export type Path = (string | number)[];
 
@@ -102,14 +103,11 @@ function generic(w: Walk, v: unknown, at: Path): unknown {
   return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, generic(w, x, [...at, k])]));
 }
 
+/** An href the one link rule accepts must be written in the form it is stored in (`canonicalHref`). */
 function checkHref(w: Walk, href: unknown, at: Path): void {
   if (typeof href !== 'string') return;
-  let canonical: string;
-  try {
-    canonical = new URL(href).href;
-  } catch {
-    return; // Not a URL at all: the validator names it.
-  }
+  const canonical = canonicalHref(href);
+  if (canonical === null) return; // Refused by the rule: the validator names it.
   if (canonical !== href) problem(w, at, `href is not in canonical form; write ${JSON.stringify(canonical)}`);
 }
 

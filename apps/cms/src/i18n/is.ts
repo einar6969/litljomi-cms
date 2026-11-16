@@ -197,7 +197,9 @@ export const is = {
     error: 'Ekki tókst að vista. Breytingarnar þínar eru enn á skjánum.',
     unsupportedField: 'Þennan reit er ekki hægt að breyta hér ennþá. Gildi hans helst óbreytt.',
     entryLink: 'Tengill á aðra færslu. Honum er ekki breytt hér og hann helst óbreyttur.',
-    invalidUrl: 'Ógild vefslóð (https://, http:// eða mailto:). Ekki vistað.',
+    // Approved by Einar, 2026-11-16: the link field and the rich-text link input share both.
+    invalidUrl: 'Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á / (t.d. /verk/…). Ekki vistað.',
+    linkHelp: 'Tengill á síðu á vefnum ykkar: byrjaðu á / , t.d. /verk/ingolfstorg.',
     // M2-07: a stored value of the wrong type (written outside this form) is shown, never silently replaced.
     invalidStored: 'Vistaða gildið passar ekki við þennan reit. Veldu eða sláðu inn nýtt gildi.',
     // M2-07: the scalar kinds' inputs. `{min}`, `{max}`, `{value}` and `{zone}` are filled in by the field.

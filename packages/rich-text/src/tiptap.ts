@@ -3,7 +3,7 @@ import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import { OrderedList } from '@tiptap/extension-list';
 import StarterKit from '@tiptap/starter-kit';
-import { isSafeHref } from './doc-schema.ts';
+import { isSafeHref } from './safe-url.ts';
 
 // Editor configuration for the v1 node set. Anything the schema does not allow is switched off,
 // so pasted tables, colours, strike-through and the like are dropped by the parser (§5.4).

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { canonicalHref } from './safe-url.ts';
 
 // v1 rich-text document (spec §5.4). References inside JSON are `{ _ref, _kind }` (§4.3).
 // The shapes are strict: an unknown node, mark or attribute is rejected, never stripped.
@@ -36,25 +37,17 @@ export interface RichTextDoc {
   content: RichTextBlock[];
 }
 
-// Same rule as the schema package's link field (packages/schema/src/fields/link.ts); keep the two
-// copies identical, because §3.1 forbids rich-text from depending on schema.
-// https:, http: and mailto: only, with no user name or password. Valid hrefs are stored in
-// canonical form, new URL(s).href, so consumers can classify them by prefix (upper-case schemes,
-// tabs and newlines are removed).
-const ALLOWED_PROTOCOLS = new Set(['https:', 'http:', 'mailto:']);
-
-export function isSafeHref(s: string): boolean {
-  if (s !== s.trim()) return false;
-  try {
-    const u = new URL(s);
-    // No credentials (decision 32): `https://labak.is@evil.com` goes to evil.com.
-    return ALLOWED_PROTOCOLS.has(u.protocol) && u.username === '' && u.password === '';
-  } catch {
-    return false;
-  }
-}
-
-const canonicalHref = (s: string) => new URL(s).href;
+// A link's href follows the one rule in safe-url.ts (`canonicalHref`), which the schema package's
+// link field imports too. A valid href is stored in its canonical form, so consumers can classify
+// it by prefix (upper-case schemes, tabs and newlines are removed; a path's dot segments are
+// resolved and its non-ASCII characters percent-encoded).
+const HREF_MESSAGE = 'href must be https:, http: or mailto: without credentials, or a path on the site that starts with one /';
+const hrefSchema = z.string().transform((s, ctx) => {
+  const href = canonicalHref(s);
+  if (href !== null) return href;
+  ctx.addIssue({ code: 'custom', message: HREF_MESSAGE });
+  return z.NEVER;
+});
 
 /**
  * A reference id: the canonical lowercase hyphenated UUID (8-4-4-4-12), nothing else, so every
@@ -75,7 +68,7 @@ const markSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('link'),
     attrs: z.union([
-      z.strictObject({ href: z.string().refine(isSafeHref, 'href must be https:, http: or mailto:, without credentials').transform(canonicalHref), entry: unset }),
+      z.strictObject({ href: hrefSchema, entry: unset }),
       z.strictObject({ entry: ref('entry'), href: unset }),
     ]),
   }),
