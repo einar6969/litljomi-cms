@@ -73,7 +73,7 @@ const newsType = defineType({
     title: text({ label: 'Titill', required: true, max: 200 }),
     date: date({ label: 'Dagsetning', required: true }),
     kind: select({
-      label: 'Tegund',
+      label: 'Tegund færslu',
       required: true,
       options: [
         { value: 'frett', label: 'Frétt eða verkefnapistill' },
@@ -99,13 +99,13 @@ const personType = defineType({
     jobTitle: text({ label: 'Starfsheiti', required: true, max: 120 }),
     role: text({ label: 'Hlutverk hjá DLD', max: 200 }),
     email: text({ label: 'Netfang', max: 200 }),
-    portrait: image({ label: 'Mynd', required: true }),
+    portrait: image({ label: 'Andlitsmynd', required: true }),
     bio: list(
       group({
         label: 'Hluti',
         fields: {
           heading: text({ label: 'Fyrirsögn', required: true, max: 80 }),
-          items: list(text({ label: 'Atriði', max: 300 }), { label: 'Atriði', max: 20 }),
+          items: list(text({ label: 'Atriði', max: 300 }), { label: 'Atriði undir fyrirsögn', max: 20 }),
         },
       }),
       { label: 'Menntun og ferill', max: 6 },
@@ -141,8 +141,8 @@ const contactType = defineType({
     address: group({
       label: 'Heimilisfang',
       fields: {
-        line1: text({ label: 'Lína 1', required: true, max: 120 }),
-        line2: text({ label: 'Lína 2', max: 120 }),
+        line1: text({ label: 'Gata og húsnúmer', required: true, max: 120 }),
+        line2: text({ label: 'Póstnúmer og staður', max: 120 }),
       },
     }),
     mapUrl: link({ label: 'Hlekkur á Google Maps' }),
@@ -150,13 +150,13 @@ const contactType = defineType({
       group({
         label: 'Samfélagsmiðill',
         fields: {
-          label: text({ label: 'Heiti', required: true, max: 40 }),
+          label: text({ label: 'Nafn miðils', required: true, max: 40 }),
           url: link({ label: 'Hlekkur', required: true }),
         },
       }),
       { label: 'Samfélagsmiðlar', max: 8 },
     ),
-    footerText: text({ label: 'Texti í fæti vefsins', max: 200 }),
+    footerText: text({ label: 'Texti aftan við höfundarréttarmerki í fæti', max: 200 }),
   },
   preview: { title: 'email' },
   orderBy: 'email',

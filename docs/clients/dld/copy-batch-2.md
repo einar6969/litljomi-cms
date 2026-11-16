@@ -2,7 +2,7 @@
 
 Every string below is DRAFT until Einar approves it (step E6). Strings are quoted exactly as in `modules/dld/src/index.ts` and are never corrected in the tables. Proposals are in the lists, not in the code.
 
-Source: `modules/dld/src/index.ts` on main `964037e`, compared with `content-model.md` (approved 2026-11-12). Source column: "content model" means the string is given verbatim there; "builder" means the module's builder wrote it and the content model gives none.
+Status 2026-11-16: decisions 2, 4, 5, 6, 8 and 9 are decided and built; the tables below show the strings now in the module. Source (before the change): `modules/dld/src/index.ts` on main `964037e`, compared with `content-model.md` (approved 2026-11-12). Source column: "content model" means the string is given verbatim there; "builder" means the module's builder wrote it and the content model gives none.
 
 ## Counts
 
@@ -15,14 +15,14 @@ Source: `modules/dld/src/index.ts` on main `964037e`, compared with `content-mod
 ## Needs a decision
 
 1. **No help texts or placeholders are possible.** Anything an editor needs to be told has to go in the label itself, as `Myndir (sú fyrsta er aðalmynd)` already does. Decide: accept that, or ask for a `help` option on field kinds (a platform change, not for DLD's launch).
-2. **`footerText` label.** Content model question 2 says "keep, with a label that says exactly what it controls". The code has `Texti í fæti vefsins`, which is the model's draft and does not say what part of the footer it sets (today it is the text after the copyright mark, `copyrightSuffix`). Einar to say what it controls; then the label should name it, for example `Texti aftan við höfundarréttarmerki í fæti`. Proposal only, wording to be checked against the site.
+2. **DECIDED 2026-11-16 (approved as proposed, built).** **`footerText` label.** Content model question 2 says "keep, with a label that says exactly what it controls". The code has `Texti í fæti vefsins`, which is the model's draft and does not say what part of the footer it sets (today it is the text after the copyright mark, `copyrightSuffix`). Einar to say what it controls; then the label should name it, for example `Texti aftan við höfundarréttarmerki í fæti`. Proposal only, wording to be checked against the site.
 3. **`Hlutverk DLD` (project fact) and `Hlutverk hjá DLD` (person role)** are two spellings of nearly the same words, and a person also has `Starfsheiti`. Both are the content model's, so they are not errors. Decide: leave, or make them match (`Hlutverk hjá DLD` in both).
-4. **`Lína 1` and `Lína 2` (address, builder).** Neutral but awkward to read in an editor. Proposal: `Gata og húsnúmer` and `Póstnúmer og staður`. Only if the site shows exactly that; otherwise leave.
-5. **`Heiti` (social link name, builder).** Next to `Titill` elsewhere it is unclear. Proposal: `Nafn miðils` (the editor then types Instagram, Facebook).
-6. **`Tegund` (news kind).** Says little. Proposal: `Tegund færslu`. The model gives `Tegund`, so this is a change to an approved draft.
+4. **DECIDED 2026-11-16 (approved as proposed, built).** **`Lína 1` and `Lína 2` (address, builder).** Neutral but awkward to read in an editor. Proposal: `Gata og húsnúmer` and `Póstnúmer og staður`. Only if the site shows exactly that; otherwise leave.
+5. **DECIDED 2026-11-16 (approved as proposed, built).** **`Heiti` (social link name, builder).** Next to `Titill` elsewhere it is unclear. Proposal: `Nafn miðils` (the editor then types Instagram, Facebook).
+6. **DECIDED 2026-11-16 (approved as proposed, built).** **`Tegund` (news kind).** Says little. Proposal: `Tegund færslu`. The model gives `Tegund`, so this is a change to an approved draft.
 7. **`Hluti` (a section of Menntun og ferill, builder).** Proposal: leave, or `Hluti ferilsins`. Low priority.
-8. **`Atriði` is both the list label and the item label** in the bio section. In Icelandic the form is the same in singular and plural, so it reads correctly, but the editor sees the same word twice. Proposal: list label `Atriði undir fyrirsögn`, item label `Atriði`.
-9. **`Mynd` is used for four different things** (project image, news gallery image, person portrait, home slide). The model gives it for the person portrait; the item labels are builder. Proposal: leave the item labels, and consider `Andlitsmynd` for the portrait.
+8. **DECIDED 2026-11-16 (approved as proposed, built).** **`Atriði` is both the list label and the item label** in the bio section. In Icelandic the form is the same in singular and plural, so it reads correctly, but the editor sees the same word twice. Proposal: list label `Atriði undir fyrirsögn`, item label `Atriði`.
+9. **DECIDED 2026-11-16 (approved as proposed, built).** **`Mynd` is used for four different things** (project image, news gallery image, person portrait, home slide). The model gives it for the person portrait; the item labels are builder. Proposal: leave the item labels, and consider `Andlitsmynd` for the portrait.
 10. **`Fleiri myndir` and `Aðalmynd` (news)** are the model's and fine. Only note: the project list says `Myndir (sú fyrsta er aðalmynd)` and the news type says `Aðalmynd`, so "aðalmynd" is used in both senses. No change proposed.
 11. **`Skipulag / útivist`** has spaces around the slash. It is DLD's own wording, kept verbatim by the model. No change proposed; listed so the approval is a conscious one.
 12. **Not a string, but approved with them:** `Framkvæmt (ár)` is a free text field (300 characters), so an editor can write a range. Label is the model's. No change.
@@ -100,7 +100,7 @@ The same fallback is used in the entry list page, the ordered table, the referen
 |---|---|---|
 | Field `title` | Titill | content model |
 | Field `date` | Dagsetning | content model |
-| Field `kind` | Tegund | content model |
+| Field `kind` | Tegund færslu | content model |
 | `kind` option `frett` | Frétt eða verkefnapistill | content model |
 | `kind` option `jolakvedja` | Jólakveðja | content model |
 | Field `image` | Aðalmynd | content model |
@@ -121,11 +121,11 @@ The same fallback is used in the entry list page, the ordered table, the referen
 | Field `jobTitle` | Starfsheiti | content model |
 | Field `role` | Hlutverk hjá DLD | content model |
 | Field `email` | Netfang | content model |
-| Field `portrait` | Mynd | content model |
+| Field `portrait` | Andlitsmynd | content model |
 | Field `bio`, list heading | Menntun og ferill | content model |
 | Field `bio`, each item (a group) | Hluti | builder |
 | `bio` item member `heading` | Fyrirsögn | builder |
-| `bio` item member `items`, list heading | Atriði | builder |
+| `bio` item member `items`, list heading | Atriði undir fyrirsögn | builder |
 | `bio` item member `items`, each item | Atriði | builder |
 
 10 strings (4 builder).
@@ -150,14 +150,14 @@ The same fallback is used in the entry list page, the ordered table, the referen
 | Field `email` | Netfang | content model |
 | Field `phone` | Sími | content model |
 | Field `address`, group heading | Heimilisfang | content model |
-| `address.line1` | Lína 1 | builder |
-| `address.line2` | Lína 2 | builder |
+| `address.line1` | Gata og húsnúmer | builder |
+| `address.line2` | Póstnúmer og staður | builder |
 | Field `mapUrl` | Hlekkur á Google Maps | content model |
 | Field `socials`, list heading | Samfélagsmiðlar | content model |
 | Field `socials`, each item (a group) | Samfélagsmiðill | builder |
-| `socials` item member `label` | Heiti | builder |
+| `socials` item member `label` | Nafn miðils | builder |
 | `socials` item member `url` | Hlekkur | builder |
-| Field `footerText` | Texti í fæti vefsins | content model |
+| Field `footerText` | Texti aftan við höfundarréttarmerki í fæti | content model |
 
 11 strings (5 builder).
 
