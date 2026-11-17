@@ -42,7 +42,7 @@
 
 ### Also shipped during the onboarding, not rows of this list
 
-All generic, each on Einar's ruling of 2026-11-16 (STATUS.md, the log of 2026-11-13 to 2026-11-16):
+All generic. The rulings behind them and their results are in STATUS.md, the log of 2026-11-13 to 2026-11-16:
 
 | What | PR |
 |---|---|
