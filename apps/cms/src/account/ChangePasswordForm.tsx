@@ -7,6 +7,7 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
 import { Field, describedByOf } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
+import { PasswordField } from '@/ui/PasswordField';
 import { useHydrated } from '@/ui/useHydrated';
 import { currentPasswordFailure, newPasswordFailure, type ChangePasswordFailure } from './outcome';
 
@@ -35,7 +36,8 @@ type Props = {
  *    step 1 included; this browser stays signed in.
  *
  * A refusal is said under the field it is about, anything else for the whole form (outcome.ts); the
- * field is emptied and takes the focus. Auth's minimum of 6 is the only rule and Auth enforces it.
+ * field is emptied and takes the focus. Each password field has a "Sýna lykilorð" button
+ * (ui/PasswordField.tsx). Auth's minimum of 6 is the only rule and Auth enforces it.
  * As the sign-in form: disabled until hydrated, a POST, and one attempt at a time.
  */
 export function ChangePasswordForm({ email, hasAuthenticator }: Props) {
@@ -76,28 +78,8 @@ export function ChangePasswordForm({ email, hasAuthenticator }: Props) {
   return (
     <form method="post" onSubmit={submit} className="acct-form">
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <Field label={t.account.currentPassword} htmlFor={FIELD_IDS.current} error={errorOf('current')}>
-        <input
-          id={FIELD_IDS.current}
-          name="current"
-          type="password"
-          autoComplete="current-password"
-          required
-          aria-invalid={errorOf('current') ? true : undefined}
-          aria-describedby={describedByOf(FIELD_IDS.current, { error: errorOf('current') })}
-        />
-      </Field>
-      <Field label={t.password.label} htmlFor={FIELD_IDS.new} help={help.new} error={errorOf('new')}>
-        <input
-          id={FIELD_IDS.new}
-          name="new"
-          type="password"
-          autoComplete="new-password"
-          required
-          aria-invalid={errorOf('new') ? true : undefined}
-          aria-describedby={describedByOf(FIELD_IDS.new, { help: help.new, error: errorOf('new') })}
-        />
-      </Field>
+      <PasswordField id={FIELD_IDS.current} name="current" label={t.account.currentPassword} autoComplete="current-password" error={errorOf('current')} />
+      <PasswordField id={FIELD_IDS.new} name="new" label={t.password.label} autoComplete="new-password" help={help.new} error={errorOf('new')} />
       {hasAuthenticator ? (
         <Field label={t.password.codeLabel} htmlFor={FIELD_IDS.code} help={help.code} error={errorOf('code')}>
           <input

@@ -577,6 +577,33 @@
     font: 500 14px/20px var(--body);
   }
 
+  /* A control at the end of the field's own (Field's `trailing`; the password field's eye): over the
+     control's end, which is the wrapper's bottom, with room kept for it in the control. */
+  .fld-trail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fld-trail input {
+    padding-right: 46px;
+  }
+
+  .pw-eye {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 6px;
+    color: var(--ink-muted);
+  }
+
+  .pw-eye[aria-pressed='true'] {
+    color: var(--ink);
+  }
+
   .req {
     margin-left: 3px;
     color: var(--danger);

@@ -57,6 +57,24 @@ for (const [name, viewport] of [
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
     });
 
+    await test.step('"Sýna lykilorð" shows what is typed in its own field only, and hides it again', async () => {
+      const [showCurrent, showNew] = await page.getByRole('main').getByRole('button', { name: t.password.show }).all();
+      await next(page).fill('sýnilegt');
+      await expect(next(page)).toHaveAttribute('type', 'password');
+      await showNew!.click();
+      await expect(next(page)).toHaveAttribute('type', 'text');
+      await expect(next(page)).toHaveValue('sýnilegt');
+      await expect(current(page)).toHaveAttribute('type', 'password');
+      await expect(showCurrent!).toHaveAttribute('aria-pressed', 'false');
+      // The button sits inside the field's end, and submits nothing.
+      const [field, button] = [await next(page).boundingBox(), await showNew!.boundingBox()];
+      expect(button!.x + button!.width).toBeLessThanOrEqual(field!.x + field!.width);
+      expect(button!.y).toBeGreaterThanOrEqual(field!.y);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+      await showNew!.click();
+      await expect(next(page)).toHaveAttribute('type', 'password');
+    });
+
     await test.step('a wrong current password is said under that field, which takes the focus', async () => {
       await change(page, 'ekki rétta lykilorðið', newPassword());
       await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.account.wrongCurrent);
