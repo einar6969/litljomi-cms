@@ -57,6 +57,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - It asked for five changes to the site. They are built and live on `dld.litljomi.is` (site `main` `98d28e5`), through a local metaprompt run verified from the Cowork session, not through the Hub. No editor change; the freeze stands.
 - DLD will rework the project categories themselves and proposed meeting when Elisa is back. That meeting is the walkthrough.
 - Einar does not answer it separately: its answers go at the top of the one email („Vefstjórnin er tilbúin"). The draft and its source are in the DLD workspace's `drafts/2026-11-16-e7/` (`postur-til-dld.md`, `5-svar-vid-posti-36.md`). Einar sends it himself.
+- The draft is written (2026-11-17), after Einar's six decisions („Yes, all six") and two additions (only DLD's message quoted beneath; the English answer kept to what the offer says). Every claim in it was checked against its source: the live site for the five changes and the works' titles, the offer for the English option. Its notes, facts table, decisions file and the folder's README are in line. **It waits for Einar's reading; he sends it.**
 - **Risk: the handbook is not final until the walkthrough.** Its text and screenshots name today's categories. If DLD's clean-up changes the categories before the walkthrough, those passages and screenshots need redoing and the PDF rebuilding.
 - The DLD workspace's own records were updated from the Cowork session; the coordinator leaves them alone.
 
