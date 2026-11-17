@@ -111,12 +111,15 @@ describe('supabase/config.toml security settings', () => {
   const INVITE_LINK = '{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=invite';
   const RECOVERY_LINK = '{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery';
   const EMAIL_CHANGE_LINK = '{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change';
+  // Einar, 2026-11-17: a mail with a button also writes its link out under it ("Virkar hnappurinn
+  // ekki?"), for a reader whose mail program shows no button. It is the same link a second time,
+  // as an anchor whose text is the link itself; nothing else in the mail may carry it.
   describe.each([
     ['magic_link', ['{{ .SiteURL }}'], []],
     ['confirmation', ['{{ .SiteURL }}'], []],
-    ['invite', [INVITE_LINK], [INVITE_LINK]],
-    ['recovery', [RECOVERY_LINK], [RECOVERY_LINK]],
-    ['email_change', [EMAIL_CHANGE_LINK, '{{ .Email }}', '{{ .NewEmail }}'], [EMAIL_CHANGE_LINK]],
+    ['invite', [INVITE_LINK], [INVITE_LINK, INVITE_LINK]],
+    ['recovery', [RECOVERY_LINK], [RECOVERY_LINK, RECOVERY_LINK]],
+    ['email_change', [EMAIL_CHANGE_LINK, '{{ .Email }}', '{{ .NewEmail }}'], [EMAIL_CHANGE_LINK, EMAIL_CHANGE_LINK]],
     ['reauthentication', ['{{ .Token }}'], []],
   ])('[auth.email.template.%s]', (name, variables, links) => {
     const contentPath = `./supabase/templates/${name}.html`;
@@ -228,8 +231,10 @@ describe('supabase/config.toml security settings', () => {
   ])('[auth.email.template.%s] has no template action beyond its one confirm-page link', (name, link) => {
     const html = readFileSync(join(repoRoot, `supabase/templates/${name}.html`), 'utf8');
     const parts = html.split(`href="${link}"`);
-    expect(parts, `${name}.html has the link ${link} exactly once`).toHaveLength(2);
-    expect(actionsBeyondSiteUrl(parts.join('')), `${name}.html may use only its link and ${ALLOWED_ACTION}`).toEqual([]);
+    expect(parts, `${name}.html has the link ${link} exactly twice: the button and the written-out link`).toHaveLength(3);
+    const rest = parts.join('').split(`>${link.replace('&', '&amp;')}</a>`);
+    expect(rest, `${name}.html writes the link out exactly once, as its own anchor's text`).toHaveLength(2);
+    expect(actionsBeyondSiteUrl(rest.join('')), `${name}.html may use only its link and ${ALLOWED_ACTION}`).toEqual([]);
   });
 
   it.each(['invite', 'recovery'])('[auth.email.template.%s] has no one-time code', (name) => {
