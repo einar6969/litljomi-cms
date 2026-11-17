@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **Einar's: he sends the email to DLD himself** and says when it is out and what DLD reply. Until then nothing on E7 (his word, 2026-11-17). The handbook is approved and filed. WP9 waits for his word. |
+| Next action | **Einar's: the one email to DLD**, now also answering DLD's reply of 12 November (found 2026-11-17). The coordinator finishes its draft with him; he sends it. **The walkthrough is the meeting DLD proposed, after Elisa is back** (she is away a week from 13 November). **E7 waits for DLD's answer to this email.** WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -14,7 +14,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 
 **Live**
 - The platform: `production` = `b32b1b7`, details in [docs/platform/STATUS.md](../../platform/STATUS.md). **The editor has changed since the handbook's screenshots** (PRs #95 to #104, each in that record's editor changelog). Einar's three last editor changes are live since 2026-11-17: the account page (the sidebar's „Skrá út" is now on it; the handbook's §1 and its sidebar screenshots are wrong), the share image, and the new emails (the hosted templates applied the same day; no real mail seen yet).
-- Site `dld-is` `main` = `4b99e13` (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
+- Site `dld-is` `main` = `98d28e5` since 2026-11-17 (five site changes DLD asked for, a local run; `4b99e13` before) (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
 - Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 33** is current (31 until Einar's two publishes of Forsíða on 2026-11-17); 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), none with changes waiting; 227 listed library files (not re-counted). `dld.litljomi.is` and `vefstjorn.is/login` answer 200; the sitemap lists 64 URLs.
 - **Live confirmation, checked 2026-11-17:** releases 24 to 31 were each delivered and confirmed by the site, and **all 62 entries are confirmed live** for their current version (Einar, 2026-11-17: accepted). Most carry a row in `cms.site_entry_checks`, which holds only entries whose release was delivered before the site was connected (release 22 was the first the site received); `home` (release 22), `ingolfstorg` (24) and `contact` (25) were published after that and are proved by their own release's delivery. Seen in the editor, signed in, on 2026-11-17: each of the three reads „Birt á vef".
 - **Releases 26 to 31 were all Einar's**, on his test draft „test 1234567" (a project), times UTC on 16 November: published 18:07 (26), unpublished 18:09 (27), published 20:56 (29), unpublished 20:58 (30). Releases 28 (18:11) and 31 (21:00) have no publish request: they are the housekeeping releases of `docs/architecture.md` §7.2, built after each unpublish, the same size as the one before (31 and 30: 267,097 bytes each). At 18:06 Einar also moved „Fang bekkir við Goðafoss" in the Verk order, down one place and back to the top; its place is unchanged (first).
@@ -51,6 +51,14 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - The draft was then archived through the editor (04:47 UTC). Checked after: no publish request and no revision for the entry, 62 published entries, the overview reads „Vefurinn þinn er uppfærður.", the latest release unchanged by the test.
 - **The still image is archived** (2026-11-17, on Einar's word, „Yes, archive it"). The editor has no way to archive a library file, so it was one statement on one row, guarded by id, tenant, file name and `archived_at is null`: `update cms.assets set archived_at = now()` for `89d4abda-8d80-462f-8af8-8e7dde77535e`. It returned exactly that row and wrote one audit event, `system.asset.archived`. Checked first: the file was used only by the archived draft and by no revision. Checked after: 229 assets, 2 archived (this one and `profun-thungamidja.jpg`); an md5 over every other asset row is identical to before (`95ec7906…`); release 33 still current; 62 published entries; the draft still archived with no publish request; `dld.litljomi.is` answers 200 and the draft's address answers 404.
 - **Release 33 is current**, not 31: Einar published Forsíða twice on 2026-11-17 (release 32 at 03:32 UTC, 33 at 03:34 UTC), both delivered and confirmed live. Seen while checking the test.
+
+**DLD had already replied (found 2026-11-17)**
+- DLD answered Einar's last email on 12 November; he found it on 17 November. It is in the DLD workspace's email history (the newest message of the site thread). Its contents stay in that workspace, not here.
+- It asked for five changes to the site. They are built and live on `dld.litljomi.is` (site `main` `98d28e5`), through a local metaprompt run verified from the Cowork session, not through the Hub. No editor change; the freeze stands.
+- DLD will rework the project categories themselves and proposed meeting when Elisa is back. That meeting is the walkthrough.
+- Einar does not answer it separately: its answers go at the top of the one email („Vefstjórnin er tilbúin"). The draft and its source are in the DLD workspace's `drafts/2026-11-16-e7/` (`postur-til-dld.md`, `5-svar-vid-posti-36.md`). Einar sends it himself.
+- **Risk: the handbook is not final until the walkthrough.** Its text and screenshots name today's categories. If DLD's clean-up changes the categories before the walkthrough, those passages and screenshots need redoing and the PDF rebuilding.
+- The DLD workspace's own records were updated from the Cowork session; the coordinator leaves them alone.
 
 **Open for after the walkthrough (Einar, 2026-11-17; do not build now)**
 - A guard that refuses to publish an archived entry, in the database and in the editor. Today „Birta" can be pressed on an entry opened from the „Í skjalasafni" list; the release leaves it out, so nothing shows on the site.
@@ -632,6 +640,8 @@ Einar, asking for the handoff: "**You did not start any of the defined tasks. Th
 - The handbook: "**No warning about the archive. Add one line to the walkthrough checklist instead: I say it out loud.**" And: "**Change „Þjónustan“ to „Þjónusta“ in both places (§4.9 and §14), since the site says „Þjónusta“. Rebuild the PDF from the same source, change nothing else, and file it over the current one. Tell me if any page break moved.**"
 - The video test: "**yes. On production, make one throwaway project draft, add one video with a title and a still, and look at it with „Forskoða“. Do not publish it. Then archive the draft and the still image, and record it. If anything gets published by mistake, withdraw it at once and tell me.**"
 - The DLD workspace's own records (ED-24 and LB-3 closed in `docs/open-items.md`, the project-log entry, `drafts/README.md`, the stale notes in the two e7 files) were updated from his Cowork session: "**Leave those alone.**"
+
+- 2026-11-17, on DLD's reply: "**I am not answering #36 separately. Its answers go at the top of „Vefstjórnin er tilbúin“, before the vefstjórn news.**" The coordinator finishes the draft: "**Start by asking me those six decisions, in one round. Then write. Then show me the whole email as it would be sent, and wait for my reading. I send it myself; you never send anything.**" And: "**Keep the email's contents, addresses and prices out of the Hub repository.**"
 
 ### Gates still ahead, each needing Einar
 
