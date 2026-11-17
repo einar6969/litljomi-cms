@@ -20,6 +20,13 @@
 
 **Who runs what.** Einar runs every HOSTED step that needs a key, in his own terminal, from `~/litljomi-cms`. He does every login and enters every key. A session writes out the exact command and reads back the output, which holds no secrets. A session never receives a secret.
 
+**Commands a session hands to Einar** (learned on the first client's onboarding, 2026-11-13 to 2026-11-16):
+
+- Each starts in the repository: `cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli …`. A Run button in the desktop app starts in the folder of the session that wrote the command, where pnpm finds no packages. The filter is the package's path because `--filter @litljomi/cli` arrived in his shell with a full-width `＠` and matched nothing.
+- A Run button's shell keeps no variables from one command to the next. A command that generates a secret and uses it is one line. A block that keeps a secret in a variable across commands (step 11c, step 11d, section 3) runs in his own terminal tab.
+- A command that asks for a password (`import`) needs his own terminal tab. A tab left at a prompt is a second process waiting to run: he ends it with Ctrl+C.
+- A session fills in every value that is not a secret, and checks an email address character by character before the command goes to him.
+
 **Secrets.**
 
 - A secret reaches a tool only through a pipe, from a variable generated or read in the same terminal. It is never an argument, never in a file, the clipboard, shell history or chat, and never printed.
@@ -49,11 +56,15 @@
 | `<site>` | The absolute path of the checkout of a site that lives in its own repository | Einar's Mac |
 | `<deployment-url>` | A deployment's URL | The `vercel ls` line just before it |
 
-**The check after a publish.** Sections 2 to 5 use this one check. It needs a platform admin at `aal2` (section 6). In the console, open `/console/t/<tenant>`. In **Deliveries**, the new release's row for the site shows Notified `ok` and Live `ok`, with `1 attempt` and `–` under Last error. Pointer lag makes this take about a minute (decision 49.1). The editor shows "Birt á vef ✓".
+**The check after a publish.** Sections 2 to 5 use this one check. It needs a platform admin at `aal2` (section 6). In the console, open `/console/t/<tenant>`. In **Deliveries**, the new release's row for the site shows Notified `ok` and Live `ok`, with `1 attempt` and `–` under Last error. On production a publish reaches the site and this state in about half a minute to a minute (37 s and 61 s, measured on 2026-11-16; decision 49.1's pointer lag). Seconds are a local stack's figure. The editor shows "Birt á vef" with a check icon.
 
 ## 2. New tenant in under an hour
 
 **Order (§9.2, decision 45.1):** module PR merged, advance `production` (migrations first, branch straight after), provision the tenant and invite the editor, publish once, then the optional site. The CMS has the module before anyone can sign in to the tenant. A site's build fails while its tenant has no release, on purpose.
+
+**Content first, then the site.** A tenant that brings existing content is imported in place of step 9's one publish (step 9b), with no site connected, and the site is connected after the import's report is clean. That is the order the first client was onboarded in, rehearsed locally first (section 9). Entries published before the site exists are confirmed on it afterwards without anyone publishing again (step 11, the end).
+
+**For a real client this section is the mechanics, not the plan.** The work around it (the content model, the site's integration, the rehearsal, copy, the handbook, inviting the client's editors) is in `docs/clients/ONBOARDING.md`, which points back here step by step.
 
 **In the M4 acceptance run, the module PR had to reach `staging` (now `production`) before provisioning; the same holds for every new tenant.** Don't run step 7 until step 6 has a Ready CMS deployment of the merged commit.
 
@@ -72,6 +83,7 @@
 | 7 | Provision the tenant | HOSTED | 1 min |
 | 8 | Invite the editor | HOSTED | 1 min |
 | 9 | Publish once | HOSTED (the editor, in the CMS) | 5 min |
+| 9b | Or: import existing content | HOSTED | About a minute per three entries, plus the files |
 | 10 | Check the release | HOSTED (read only) | 2 min |
 | | **Without a site** | | **38 min** |
 | 11 | The site | HOSTED | 12 min, mostly waiting for the deploy |
@@ -199,7 +211,7 @@ pnpm install
 **HOSTED.** Owner: Einar.
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision tenant '<tenant>' --name '<Tenant name>' --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision tenant '<tenant>' --name '<Tenant name>' --expect-ref '<project-ref>'
 ```
 
 **Verify:** it prints `tenant <tenant>: <tenant-id>`. Keep the id. A rerun with the same name prints the same line. Another name fails with `slug_taken` and changes nothing.
@@ -208,8 +220,14 @@ pnpm --silent --filter @litljomi/cli cli provision tenant '<tenant>' --name '<Te
 
 **HOSTED.** Owner: Einar. For a test tenant, the editor is an address Einar controls.
 
+Before the command runs, check the address character by character. The first client's first invitation went to a mistyped domain.
+
+**The import's editor (step 9b)** is a second address Einar controls, with no authenticator set up. The import signs in with a password only and refuses an account with a verified second factor, having written nothing. A platform admin's own account has one, so it won't do.
+
+The invitation is the hosted project's `invite` template. If `supabase/templates/` changed since the hosted templates were last pasted, paste them first (production runbook G3.7).
+
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
 ```
 
 **Verify:** it prints `invited <address>: user <user-id>` and `membership <tenant-id>: ok`. Keep the user id: section 5 needs it to revoke. A rerun prints `existing user <address>: user <user-id>` and finishes the memberships, whether or not the first run did. If a membership fails, the tool prints the exact command that finishes the job.
@@ -223,6 +241,32 @@ pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --
 Sign in through the invitation mail and open `/t/<tenant>`. For a copy of `demo`: open "Events", create an entry with "Ný færsla", fill Title and Start date, wait for "Vistað", and press "Birta". Nobody sets a slug: it follows the title each time the draft is saved, until the first publish locks it. If the type has site pages, a publish that finds no slug is rejected with `slug_required`; that happens when the title holds nothing a slug can be made of. For a real tenant, fill whatever its type requires.
 
 With no site, the editor ends at "Enginn vefur tengdur". That's the right result, and not an error.
+
+### Step 9b. Import existing content
+
+**HOSTED.** Owner: Einar, signed in as the import's editor (step 8), who has chosen a password through the invitation mail. Only for a tenant that brings content; it takes step 9's place. The command and its manifest are described in `docs/plans/import.md`. Rehearse it on a local stack first, with the same manifest (section 9, L5b), and run it on production only after a rehearsal that ended with `differences: 0`.
+
+The dry run is offline and needs no password:
+
+```sh
+pnpm --silent --filter ./tools/cli cli import --tenant '<tenant>' --manifest '<manifest>' --media '<media-folder>' --dry-run
+```
+
+Then the first batch only, in Einar's own terminal tab. The password is typed at the prompt; it is never an argument:
+
+```sh
+pnpm --silent --filter ./tools/cli cli import --tenant '<tenant>' --manifest '<manifest>' --media '<media-folder>' --email '<address>' --expect-ref '<project-ref>' --first-batch-only
+```
+
+Read the result before going on: the batch's requests are committed and delivered, and the times it prints are production's first measurement of this tenant's files. Then the rest, the same command without `--first-batch-only`. A second run is the resume: it asks the server what exists and writes nothing twice.
+
+**Verify:** the run ends with `differences: 0` and nothing unchecked, exit code 0. Each type ordered by hand printed its `order <type>: …` line, and `thumbnails: <n> made` counts the files. The public pointer (step 10) names the import's last release. With no site, every entry ends at "Enginn vefur tengdur", which is right at this point.
+
+**What it took the first client** (2026-11-16): 62 entries and 227 files (107 MB) in about 25 minutes over the two commands; hosted storage took about 3 minutes for the files; the first batch's three releases went out at +63 s, +114 s and +185 s. The sweep takes three publish requests a minute, so the entries set the time.
+
+The ledger and the report are written beside the manifest. Keep them with the client's own records, outside this repository.
+
+**Afterwards** the import's editor can be taken off the tenant with `remove-editor` (section 5). The account and what it wrote stay; a later import needs the membership again.
 
 ### Step 10. Check the release
 
@@ -304,7 +348,7 @@ The SDK's files import each other by their `.ts` names, and the site's build typ
 **Site 4. Types (Hub).**
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli gen-types --module <tenant> --out <site>/src/types/cms.ts
+pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/src/types/cms.ts
 ```
 
 **`--out` is resolved from `tools/cli`,** not from where the command was typed, so give an absolute path. A relative one lands inside this repository. The file's place in the site is the site's choice. The site commits it and never edits it. Run the command again when the module's types change.
@@ -381,6 +425,8 @@ mkdir -p ~/vercel-link/<site-project>
 vercel link --cwd ~/vercel-link/<site-project> --project <site-project> --scope <team>
 ```
 
+`vercel link` writes a `.env.local` with a token into that folder. Never read it. `vercel curl` against a protected deployment silently creates a "Protection Bypass for Automation" secret on the project: avoid it, and if a protected preview had to be read, revoke the secret afterwards (it happened three times on the first client's onboarding; all three were revoked).
+
 **11b. Set the plain variables.**
 
 ```sh
@@ -389,13 +435,15 @@ printf '%s' 'https://<project-ref>.supabase.co/storage/v1/object/public/delivery
 printf '%s' '<project-ref>.supabase.co' | vercel env add CMS_MEDIA_HOST production --cwd ~/vercel-link/<site-project>
 ```
 
-A site in its own repository that also builds Preview deployments needs the same three in the Preview environment, or those builds fail on the missing variable. That hasn't been run: confirm the command's form at execution time.
+A site in its own repository that also builds Preview deployments needs the same three in the Preview environment, or those builds fail on the missing variable. The first client's site has them for Production and Preview (2026-11-16). The command's form for Preview was not recorded: confirm it at execution time. With them set, the site branch's preview deployment can be built against the production tenant as a trial before anything merges.
+
+`vercel env add` stores a value as Secret by default. That is fine for these three too.
 
 **11c. Create the site and its webhook secret.** One terminal, from the repository root.
 
 ```sh
 WEBHOOK_SECRET="$(openssl rand -base64 32)"
-printf '%s' "$WEBHOOK_SECRET" | pnpm --silent --filter @litljomi/cli cli provision site --tenant-id '<tenant-id>' --base-url 'https://<site-host>' --revalidate-path '/api/cms/revalidate' --expect-ref '<project-ref>'
+printf '%s' "$WEBHOOK_SECRET" | pnpm --silent --filter ./tools/cli cli provision site --tenant-id '<tenant-id>' --base-url 'https://<site-host>' --revalidate-path '/api/cms/revalidate' --expect-ref '<project-ref>'
 ```
 
 Read the output before doing anything else. **Never chain this command to `vercel env add`:** a rerun exits 0 too, and it keeps the stored secret, so a chained command would put a value on the site that the worker doesn't sign with.
@@ -428,22 +476,23 @@ If it printed anything else, run `unset WEBHOOK_SECRET` and start 11c again.
 **11d. Set up preview.** Set the URL, then one secret in both places. The deployment in 11e picks up the variables.
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision preview-url --site-id '<site-id>' --preview-url 'https://<site-host>/api/cms/preview' --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision preview-url --site-id '<site-id>' --preview-url 'https://<site-host>/api/cms/preview' --expect-ref '<project-ref>'
 printf '%s' 'https://vefstjorn.is' | vercel env add CMS_PREVIEW_BASE_URL production --cwd ~/vercel-link/<site-project>
 PREVIEW_SECRET="$(openssl rand -base64 32)"
-printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter @litljomi/cli cli provision preview-secret --site-id '<site-id>' --expect-ref '<project-ref>'
+printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter ./tools/cli cli provision preview-secret --site-id '<site-id>' --expect-ref '<project-ref>'
 printf '%s' "$PREVIEW_SECRET" | vercel env add CMS_PREVIEW_SECRETS production --sensitive --cwd ~/vercel-link/<site-project>
 unset PREVIEW_SECRET
 ```
 
 **11e. Deploy,** after the first publish of step 9. The build reads the tenant's release.
 
-**Verify:** `vercel env ls production --cwd ~/vercel-link/<site-project>` lists `CMS_TENANT`, `CMS_DELIVERY_BASE_URL`, `CMS_MEDIA_HOST`, `CMS_WEBHOOK_SECRETS`, `CMS_PREVIEW_BASE_URL` and `CMS_PREVIEW_SECRETS`. The deployment is Ready. `curl -s -o /dev/null -w '%{http_code}\n' 'https://<site-host>/'` prints `200`. Then run the smoke test of §9.2, step 5: publish and reach "Birt á vef ✓" (section 1, "The check after a publish"), edit and reach it again, preview a draft, and unpublish to "Tekið af vef".
+**Verify:** `vercel env ls production --cwd ~/vercel-link/<site-project>` lists `CMS_TENANT`, `CMS_DELIVERY_BASE_URL`, `CMS_MEDIA_HOST`, `CMS_WEBHOOK_SECRETS`, `CMS_PREVIEW_BASE_URL` and `CMS_PREVIEW_SECRETS`. The deployment is Ready. `curl -s -o /dev/null -w '%{http_code}\n' 'https://<site-host>/'` prints `200`. Then run the smoke test of §9.2, step 5: publish and reach "Birt á vef" (section 1, "The check after a publish"), edit and reach it again, preview a draft, and unpublish to "Tekið af vef".
 
 **Entries published before the site existed are checked automatically.** Nothing to do, and nothing to publish again. Once the site has accepted a release (the smoke test's publish, or the sweep's delivery of the latest release to a new site within about 5 minutes), each entry published before the site was connected is checked there by the sweep, against the release the site serves, with the same proof as a publish: its own marker and content hash on its pages, and its media. The same happens when a second site is added to a live tenant. No request, revision or release is written, and no publication date changes.
 
-- **What the editor sees:** "Bíður athugunar á vefnum" (pending, not counted in "n breytingar bíða birtingar") until the entry's check passes, then "Birt á vef ✓" ("Birt, ekki staðfest á vef" for a type no page is checked for). If ten checks over about 8.5 hours, or 24 hours, never confirm it: "Birt, ekki athugað á vef", a final warning, also not counted as waiting.
-- **Pace:** at most 10 entries a sweep, one sweep a minute, so 60 entries take about 6 minutes when the site answers. A miss is checked again 1, 2, 4 … minutes later.
+- **What the editor sees:** "Bíður athugunar á vefnum" (pending, not counted in "n breytingar bíða birtingar") until the entry's check passes, then "Birt á vef" ("Birt, ekki staðfest á vef" for a type no page is checked for). If ten checks over about 8.5 hours, or 24 hours, never confirm it: "Birt, ekki athugað á vef", a final warning, also not counted as waiting.
+- **Pace:** at most 10 entries a sweep, one sweep a minute, so 60 entries take about 6 minutes when the site answers. A miss is checked again 1, 2, 4 … minutes later. On the first client's tenant 60 entries were confirmed in about five minutes, each on its first attempt, and nothing was republished (2026-11-16).
+- **Counting what is confirmed:** `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected. An entry published since is confirmed by its own release's row in `cms.site_deliveries`. Count both before calling an entry unconfirmed.
 - **What the operator sees:** one alert per site, `delivery.entry_checks_unconfirmed` (tenant, site, the first entry), when the first entry's checks run out. Then check the site's pages for the entry's marker, as for "Ekki staðfest á vef". Read-only, per tenant: `select status, count(*), max(attempts), max(updated_at) from cms.site_entry_checks where tenant_id = '<tenant-id>' group by 1;` (`pending`, `confirmed`, `nothing_checked`, `unconfirmed`).
 - **What it does not cover:** an entry whose own delivery to a site that already had deliveries went missing keeps "Ekki staðfest á vef", as before (publishing it again settles it). So does a withdrawal: an entry unpublished before the site was connected shows "Ekki staðfest á vef" for its unpublish, since only published entries are checked.
 
@@ -560,7 +609,7 @@ vercel redeploy '<deployment-url>' --cwd ~/vercel-link/"$SITE_PROJECT"
 **Step 3. Rotate Vault.**
 
 ```sh
-printf '%s' "$NEW_SECRET" | pnpm --silent --filter @litljomi/cli cli provision webhook-secret --site-id "$SITE_ID" --expect-ref "$REF"
+printf '%s' "$NEW_SECRET" | pnpm --silent --filter ./tools/cli cli provision webhook-secret --site-id "$SITE_ID" --expect-ref "$REF"
 ```
 
 **Verify:** it prints `site <site-id>: webhook secret set`. Publish and run the check. This proves the site accepts the new secret.
@@ -599,7 +648,7 @@ First strike out `<start-time>` where you wrote it, and write "rolled back" besi
 Then run step 3 again with the old value:
 
 ```sh
-printf '%s' "$OLD_SECRET" | pnpm --silent --filter @litljomi/cli cli provision webhook-secret --site-id "$SITE_ID" --expect-ref "$REF"
+printf '%s' "$OLD_SECRET" | pnpm --silent --filter ./tools/cli cli provision webhook-secret --site-id "$SITE_ID" --expect-ref "$REF"
 ```
 
 It prints `site <site-id>: webhook secret set`. Publish and run the check. Then take the new secret off the site, with step 2's redeploy lines:
@@ -641,7 +690,7 @@ vercel redeploy '<deployment-url>' --cwd ~/vercel-link/<site-project>
 When that deployment is Ready, in the same terminal:
 
 ```sh
-printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter @litljomi/cli cli provision preview-secret --site-id '<site-id>' --expect-ref '<project-ref>'
+printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter ./tools/cli cli provision preview-secret --site-id '<site-id>' --expect-ref '<project-ref>'
 unset PREVIEW_SECRET
 ```
 
@@ -694,7 +743,7 @@ Suspending stops publishing, and nothing else (§8.4). A pending request is reje
 **Who presses "Taka af vef".** It needs a membership of the tenant, and a platform admin has no content access (§4.5). If Einar has no membership there, add one for this job, using `provision editor`. It's audited as `system.membership.added`. Step 5 takes it off.
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
 ```
 
 1. In the CMS, press "Taka af vef" on each entry. Each one reaches "Tekið af vef".
@@ -710,7 +759,7 @@ pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --
 6. Suspend:
 
    ```sh
-   pnpm --silent --filter @litljomi/cli cli provision tenant-status --tenant-id '<tenant-id>' --status suspended --expect-ref '<project-ref>'
+   pnpm --silent --filter ./tools/cli cli provision tenant-status --tenant-id '<tenant-id>' --status suspended --expect-ref '<project-ref>'
    ```
 
 **Verify:** it prints `tenant <tenant-id>: status suspended`. In the console the tenant shows as suspended, and **Audit events** has `system.tenant.status_changed`. Setting the status it already has changes nothing and adds no audit row.
@@ -720,7 +769,7 @@ pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --
 **HOSTED.** Owner: Einar.
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision tenant-status --tenant-id '<tenant-id>' --status active --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision tenant-status --tenant-id '<tenant-id>' --status active --expect-ref '<project-ref>'
 ```
 
 **Verify:** it prints `tenant <tenant-id>: status active`. Publishing resumes with the next request, and the sweep picks up any housekeeping that was waiting. A request rejected during the suspension stays rejected, so the editor presses "Birta" again. Publish and run the check.
@@ -738,7 +787,7 @@ select id from auth.users where email = '<address>';
 Don't use a rerun of `provision editor` to find the id: it adds the membership back.
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision remove-editor --user-id '<user-id>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision remove-editor --user-id '<user-id>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
 ```
 
 It prints `membership <tenant-id>: removed or already absent`, and that line doesn't tell you which. **A mistyped user id exits 0 and removes nothing.**
@@ -902,7 +951,7 @@ supabase migration list
 git push origin origin/main:refs/heads/production
 ```
 
-`supabase db push` lists what it will apply and asks to confirm. `supabase migration list` must show no local version with an empty remote column. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` (production runbook G3.2b).
+`supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. `supabase migration list` must show no local version with an empty remote column. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` (production runbook G3.2b).
 
 Never force the push to `production`. It must be a fast-forward.
 
@@ -970,8 +1019,8 @@ The file holds the local stack's URL, its publishable key and its local secret k
 **L3. Provision the tenant and invite the editor.**
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli provision tenant '<tenant>' --name '<Tenant name>' --local --env-file="$LOCAL_ENV"
-pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --local --env-file="$LOCAL_ENV"
+pnpm --silent --filter ./tools/cli cli provision tenant '<tenant>' --name '<Tenant name>' --local --env-file="$LOCAL_ENV"
+pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --local --env-file="$LOCAL_ENV"
 ```
 
 **Verify:** the first prints `target: 127.0.0.1:<port> (local stack)`, then `tenant <tenant>: <tenant-id>`. The second prints `invited <address>: user <user-id>` and `membership <tenant-id>: ok`. The invitation is in Mailpit, at `<mailpit-url>`.
@@ -1003,8 +1052,8 @@ curl -s '<api-url>/storage/v1/object/public/delivery/<tenant>/releases/1.json' |
 **L5b. Import (optional).** In the first terminal, the tenant's content from a manifest (`docs/plans/import.md`), as the editor invited in L3, once that editor has chosen a password. It needs the sweep loop from L4. The dry run is offline; the real run reads the password from standard input and never the secret key. The editor must be an account with no authenticator: the import signs in with a password only and stops, having written nothing, on an account that has a verified second factor. A platform admin's own address won't do; invite a second address for the import.
 
 ```sh
-pnpm --silent --filter @litljomi/cli cli import --tenant '<tenant>' --manifest '<manifest>' --media '<media-folder>' --dry-run
-pnpm --silent --filter @litljomi/cli cli import --tenant '<tenant>' --manifest '<manifest>' --media '<media-folder>' --email '<address>' --local --env-file="$LOCAL_ENV"
+pnpm --silent --filter ./tools/cli cli import --tenant '<tenant>' --manifest '<manifest>' --media '<media-folder>' --dry-run
+pnpm --silent --filter ./tools/cli cli import --tenant '<tenant>' --manifest '<manifest>' --media '<media-folder>' --email '<address>' --local --env-file="$LOCAL_ENV"
 ```
 
 Both paths are absolute. **Verify:** the run ends with `differences: 0`, exit code 0. Each type the module orders by hand prints `order <type>: … move(s), before anything of this run is published` on the first run, and `already in the manifest's order; nothing moved` on a second one. `thumbnails: <n> made` counts the files given a thumbnail. Requests go through the sweep at most three a minute, so expect about one minute per three entries.
@@ -1013,9 +1062,9 @@ Both paths are absolute. **Verify:** the run ends with `differences: 0`, exit co
 
 ```sh
 WEBHOOK_SECRET="$(openssl rand -base64 32)"
-printf '%s' "$WEBHOOK_SECRET" | pnpm --silent --filter @litljomi/cli cli provision site --tenant-id '<tenant-id>' --base-url 'http://localhost:<site-port>' --revalidate-path '/api/cms/revalidate' --preview-url 'http://localhost:<site-port>/api/cms/preview' --local --env-file="$LOCAL_ENV"
+printf '%s' "$WEBHOOK_SECRET" | pnpm --silent --filter ./tools/cli cli provision site --tenant-id '<tenant-id>' --base-url 'http://localhost:<site-port>' --revalidate-path '/api/cms/revalidate' --preview-url 'http://localhost:<site-port>/api/cms/preview' --local --env-file="$LOCAL_ENV"
 PREVIEW_SECRET="$(openssl rand -base64 32)"
-printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter @litljomi/cli cli provision preview-secret --site-id '<site-id>' --local --env-file="$LOCAL_ENV"
+printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter ./tools/cli cli provision preview-secret --site-id '<site-id>' --local --env-file="$LOCAL_ENV"
 ```
 
 Then build and start the site against the local bundle: `apps/demo-site` from `apps/demo-site`, or a site in its own repository from its folder, with `npm run build` and `npm start -- -p '<site-port>'` in place of the two `next` commands.
@@ -1028,6 +1077,6 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 
 `rm -rf .next` drops a pointer an earlier build cached. Images inside rich text are plain `<img>` tags and load from the stack as they are. A site that shows images through `next/image` needs, for the rehearsal only, a remote pattern for `protocol: 'http'`, `hostname: '127.0.0.1'` and the stack's port, and either `images.unoptimized: true` or `images.dangerouslyAllowLocalIP: true`: Next.js 16 refuses to optimise an image from a local address. Neither belongs in the configuration that goes to production.
 
-**Verify:** a page that renders an entry holds `data-cms-entry` and its images load. Edit the entry and publish again: the editor reaches "Birt á vef ✓". Preview a draft from the editor. Unpublish, and it reaches "Tekið af vef".
+**Verify:** a page that renders an entry holds `data-cms-entry` and its images load. Edit the entry and publish again: the editor reaches "Birt á vef", within seconds on a local stack. Preview a draft from the editor. Unpublish, and it reaches "Tekið af vef".
 
 **Clean up.** `unset WEBHOOK_SECRET PREVIEW_SECRET`, `rm -r "$(dirname "$LOCAL_ENV")"`, stop the CMS and the site, and delete the `.next` folders the builds wrote. The tenant stays on the slot until its next `pnpm db:reset`.
