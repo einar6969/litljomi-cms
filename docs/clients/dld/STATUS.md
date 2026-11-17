@@ -61,6 +61,10 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - **Risk: the handbook is not final until the walkthrough.** Its text and screenshots name today's categories. If DLD's clean-up changes the categories before the walkthrough, those passages and screenshots need redoing and the PDF rebuilding.
 - The DLD workspace's own records were updated from the Cowork session; the coordinator leaves them alone.
 
+**Changes of plan on the email, later on 2026-11-17 (Einar)**
+- One of DLD's two editors is to be invited before the email goes, not at the meeting; the other when she is back. The email no longer asks who gets access, and the handbook goes with it as an attachment. This reverses his earlier „access stays with the meeting" and „nothing on E7 until DLD reply" for that one invitation. Not done yet: the invitation is his command to run; the email is his to send.
+- He raised the hosted link lifetime to 24 hours so an invitation survives until it is read (platform record, „Open"). The handbook's two sentences that said one hour are being changed and the PDF rebuilt before he attaches it.
+
 **Open for after the walkthrough (Einar, 2026-11-17; do not build now)**
 - A guard that refuses to publish an archived entry, in the database and in the editor. Today „Birta" can be pressed on an entry opened from the „Í skjalasafni" list; the release leaves it out, so nothing shows on the site.
 
