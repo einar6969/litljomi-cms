@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **Waiting for DLD's reply.** Einar sent the one email on 2026-11-17, with the handbook attached; DLD's first editor was invited the same day (link valid 24 hours, not yet accepted at 06:20 UTC). The walkthrough is the meeting DLD proposed, after Elisa is back; the second editor is invited then. WP9 waits for his word. |
+| Next action | **Waiting for DLD's reply.** Einar sent the one email on 2026-11-17, with the handbook attached; DLD's first editor was invited the same day (link valid 24 hours, not yet accepted at 06:20 UTC). The walkthrough is the meeting DLD proposed, after Elisa is back; the second editor is invited then. **WP9 is running** (Einar, 2026-11-17: „start WP9 now, leave the walkthrough part open"), in a side session on branch `docs/wp9-leave-behind`; the coordinator checks it before it reaches `main`. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -651,6 +651,8 @@ Einar, asking for the handoff: "**You did not start any of the defined tasks. Th
 - The DLD workspace's own records (ED-24 and LB-3 closed in `docs/open-items.md`, the project-log entry, `drafts/README.md`, the stale notes in the two e7 files) were updated from his Cowork session: "**Leave those alone.**"
 
 - 2026-11-17, on DLD's reply: "**I am not answering #36 separately. Its answers go at the top of „Vefstjórnin er tilbúin“, before the vefstjórn news.**" The coordinator finishes the draft: "**Start by asking me those six decisions, in one round. Then write. Then show me the whole email as it would be sent, and wait for my reading. I send it myself; you never send anything.**" And: "**Keep the email's contents, addresses and prices out of the Hub repository.**"
+
+- WP9: "**start WP9 now, leave the walkthrough part open**" (2026-11-17). And on his second account in `dld`: "**my second account in tenant dld is deliberate.**"
 
 ### Gates still ahead, each needing Einar
 

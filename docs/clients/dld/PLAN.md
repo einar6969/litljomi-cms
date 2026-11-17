@@ -73,7 +73,7 @@ The line, in the words of session #3's answer that he asked to be written here:
 | ☑ | **The editor track** Einar's own editor changes | Now, change by change | A local build to show | names each change, looks before the PR |
 | ☑ | **WP7** Copy and handbook | Copy done; the handbook is reworked when Einar calls the freeze | A local copy of the CMS from the export | **F** calls the freeze, **E6** approves |
 | ☐ | **WP8** Editors | After WP7 | none | **E7**: email, invitations, walkthrough |
-| ☐ | **WP9** Leave-behind | Waits for Einar's word („dont start WP9 yet", 2026-11-16) | none | none |
+| ◐ | **WP9** Leave-behind | Started 2026-11-17 on Einar's word („start WP9 now, leave the walkthrough part open") | none | none |
 | ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
 **Running now:** nothing. WP7 is done: Einar approved the handbook on 2026-11-17 and it is filed. WP8 is next, at his word, starting with his email to DLD; WP9 waits for his word. WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
@@ -277,7 +277,7 @@ Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; reco
 
 ### WP9. Leave-behind
 
-So the next client takes days, not weeks. **Waits for Einar's word** („no, dont start WP9 yet", 2026-11-16). Docs only, straight to `main`.
+So the next client takes days, not weeks. **Started 2026-11-17** on Einar's word („start WP9 now, leave the walkthrough part open"; he had held it on 2026-11-16). Docs only. It runs in a side session on branch `docs/wp9-leave-behind`; the coordinator checks it against the records and merges it. The invitation and walkthrough parts stay marked open until E7 is done.
 
 **Steps.**
 1. `docs/runbooks/operations.md` §2: fold in what DLD taught (the order: content first, then the site; the import editor without an authenticator; one-line secret commands; the `--filter ./tools/cli` form; Preview variables; reconciliation is automatic; a publish takes about a minute).
