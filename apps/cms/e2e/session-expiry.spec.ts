@@ -51,6 +51,8 @@ test('an expired session loses no work: the save lands after signing in again in
 // "Skrá út" is on the account page, which needs the session: here the save fails for another reason
 // (the network), so the copy is in the tab while the editor is still signed in.
 test('signing out removes the tab\'s copy of unsaved changes', async ({ page }) => {
+  // A session of its own, which the sign-out ends: the stored one must last for the other specs.
+  await signIn(page, PERSONA_EMAILS.editor_labak);
   await createNews(page);
   await page.route(page.url(), (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
   await page.getByLabel(TITLE).fill('Óvistað');

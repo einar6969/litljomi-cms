@@ -50,6 +50,25 @@ test.describe('without a session', () => {
     expect((await page.goto('/t/labak'))?.status()).toBe(200);
   });
 
+  test('"Sýna lykilorð" on the sign-in page shows and hides the password, inside the field, and signs nobody in', async ({ page, context }) => {
+    await page.goto('/login');
+    const field = page.getByLabel(t.login.passwordLabel, { exact: true });
+    const eye = page.getByRole('button', { name: t.password.show });
+    await field.fill('sýnilegt');
+    await expect(field).toHaveAttribute('type', 'password');
+    await eye.click();
+    await expect(field).toHaveAttribute('type', 'text');
+    await expect(field).toHaveValue('sýnilegt');
+    const [box, button] = [await field.boundingBox(), await eye.boundingBox()];
+    expect(button!.x + button!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    expect(button!.y).toBeGreaterThanOrEqual(box!.y);
+    await eye.click();
+    await expect(field).toHaveAttribute('type', 'password');
+    await expect(page).toHaveURL(`${CMS_URL}/login`);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+    expect((await context.cookies()).filter(({ name }) => name.startsWith('sb-'))).toEqual([]);
+  });
+
   test('a wrong password and an unknown address get the same neutral message, and sign nobody in', async ({ page, context }) => {
     const known = PERSONA_EMAILS.editor_demo;
     const unknown = `nobody-${randomBytes(6).toString('hex')}@test.local`;
@@ -67,7 +86,7 @@ test.describe('without a session', () => {
 
     expect(new URL(wrongUrl).pathname).toBe('/login');
     expect(wrongText).not.toContain(known);
-    await expect(page.getByLabel(t.login.passwordLabel)).toHaveValue('');
+    await expect(page.getByLabel(t.login.passwordLabel, { exact: true })).toHaveValue('');
     expect((await context.cookies()).filter(({ name }) => name.startsWith('sb-'))).toEqual([]);
     await page.goto('/t/demo');
     await expect(page).toHaveURL(`${CMS_URL}/login`);

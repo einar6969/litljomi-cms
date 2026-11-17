@@ -6,8 +6,8 @@ import { t } from '@/i18n/is';
 import { safeRedirectPath } from '@/lib/auth/routing';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
-import { Field, describedByOf } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
+import { PasswordField } from '@/ui/PasswordField';
 import { useHydrated } from '@/ui/useHydrated';
 import { finishPasswordStep } from './actions';
 import { setPasswordFailureMessage } from './outcome';
@@ -85,17 +85,7 @@ function PasswordForm({ email, focus }: { email: string; focus: boolean }) {
   return (
     <form method="post" onSubmit={submit} className="flex flex-col gap-3.5">
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <Field label={t.password.label} htmlFor="password" help={help}>
-        <input
-          ref={field}
-          id="password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          aria-describedby={describedByOf('password', { help })}
-        />
-      </Field>
+      <PasswordField id="password" name="password" label={t.password.label} autoComplete="new-password" help={help} inputRef={field} />
       <Button type="submit" variant="primary" className="btn-wide" disabled={!hydrated || pending}>
         {t.password.submit}
       </Button>

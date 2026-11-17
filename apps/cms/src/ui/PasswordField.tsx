@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { Field, describedByOf } from './Field';
 import { Icon } from './Icon';
@@ -12,6 +12,8 @@ type Props = {
   autoComplete: 'current-password' | 'new-password';
   help?: ReactNode;
   error?: ReactNode;
+  /** The field itself, for a form that moves the focus to it. */
+  inputRef?: RefObject<HTMLInputElement | null>;
 };
 
 /**
@@ -21,16 +23,17 @@ type Props = {
  * field's name. It is a plain button: it never submits the form, and the value stays the browser's
  * (the field is not controlled), so nothing of it is kept in React state.
  */
-export function PasswordField({ id, name, label, autoComplete, help, error }: Props) {
+export function PasswordField({ id, name, label, autoComplete, help, error, inputRef }: Props) {
   const [shown, setShown] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
+  const own = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? own;
   useEffect(() => {
     const form = input.current?.form;
     if (!form) return;
     const hide = () => setShown(false);
     form.addEventListener('reset', hide);
     return () => form.removeEventListener('reset', hide);
-  }, []);
+  }, [input]);
   const toggle = (
     <button type="button" className="icbtn pw-eye" aria-label={t.password.show} title={t.password.show} aria-pressed={shown} aria-controls={id} onClick={() => setShown((was) => !was)}>
       <Icon name={shown ? 'eyeOff' : 'eye'} />

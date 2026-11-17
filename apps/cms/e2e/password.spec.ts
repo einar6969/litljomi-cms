@@ -84,6 +84,12 @@ test('an invitation leads to setting a password first; after signing out, the pa
     });
 
     await test.step('a refused password says so and stays', async () => {
+      // "Sýna lykilorð" shows what is typed and hides it again.
+      await page.getByLabel(t.password.label).fill('sýnilegt');
+      await page.getByRole('button', { name: t.password.show }).click();
+      await expect(page.getByLabel(t.password.label)).toHaveAttribute('type', 'text');
+      await page.getByRole('button', { name: t.password.show }).click();
+      await expect(page.getByLabel(t.password.label)).toHaveAttribute('type', 'password');
       await page.getByLabel(t.password.label).fill('12345');
       await page.getByRole('button', { name: t.password.submit }).click();
       await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.tooShort);

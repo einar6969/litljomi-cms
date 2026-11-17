@@ -11,7 +11,8 @@ import { PERSONA_PASSWORD, type E2ePersona } from './personas';
 export async function submitSignIn(page: Page, email: string, password: string, query = ''): Promise<void> {
   await page.goto(`/login${query}`);
   await page.getByLabel(t.login.emailLabel).fill(email);
-  await page.getByLabel(t.login.passwordLabel).fill(password);
+  // Exact: the field's "Sýna lykilorð" button has the label's word in its name.
+  await page.getByLabel(t.login.passwordLabel, { exact: true }).fill(password);
   await page.getByRole('button', { name: t.login.submit }).click();
 }
 
