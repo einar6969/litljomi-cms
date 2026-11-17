@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => ({})) }));
-const session = vi.hoisted(() => ({ requireUserId: vi.fn(async () => 'user-id') }));
+const session = vi.hoisted(() => ({ requireUser: vi.fn(async () => ({ id: 'user-id', email: 'ritstjori@example.is' })) }));
 vi.mock('@/lib/auth/session', () => session);
 const tenants = vi.hoisted(() => ({ currentTenant: vi.fn() }));
 // Only the tenant lookup is replaced; the `isActive` rule is the real one.
@@ -29,7 +29,7 @@ describe('the tenant layout', () => {
   it('checks the session, then shows an active tenant\'s pages', async () => {
     tenants.currentTenant.mockResolvedValue(TENANT);
     expect(await render()).toContain('<p>content</p>');
-    expect(session.requireUserId).toHaveBeenCalledOnce();
+    expect(session.requireUser).toHaveBeenCalledOnce();
     expect(tenants.currentTenant).toHaveBeenCalledExactlyOnceWith('acme');
   });
 
@@ -46,8 +46,24 @@ describe('the tenant layout', () => {
     expect(html).not.toContain('content');
   });
 
+  // The account entry says who is signed in and leads to the tenant's account page; "Skrá út" is there.
+  it('shows the account entry with the signed-in address, leading to the tenant\'s account page', async () => {
+    tenants.currentTenant.mockResolvedValue(TENANT);
+    const html = await render();
+    expect(html).toMatch(/<a [^>]*href="\/t\/acme\/account"[^>]*>.*ritstjori@example\.is/);
+    expect(html).not.toContain(t.app.signOut);
+  });
+
+  // A suspended tenant's pages are not shown, so its editor reaches the account page outside it.
+  it('leads a suspended tenant\'s editor to the account page outside the tenant', async () => {
+    tenants.currentTenant.mockResolvedValue({ ...TENANT, status: 'suspended' });
+    const html = await render();
+    expect(html).toContain('href="/account"');
+    expect(html).not.toContain('/t/acme/account');
+  });
+
   it('never resolves the tenant without a session', async () => {
-    session.requireUserId.mockRejectedValueOnce(new Error('REDIRECT /login'));
+    session.requireUser.mockRejectedValueOnce(new Error('REDIRECT /login'));
     await expect(render()).rejects.toThrow('REDIRECT /login');
     expect(tenants.currentTenant).not.toHaveBeenCalled();
   });

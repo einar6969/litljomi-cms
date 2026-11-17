@@ -69,6 +69,19 @@ export const is = {
     codeSubmit: 'Staðfesta',
     codeRefused: 'Kóðinn virkaði ekki. Reyndu aftur.',
   },
+  // The account page (Einar, 2026-11-17): who is signed in, changing the password, and "Skrá út".
+  // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
+  // `codeLabel` and `codeRefused`. Every string here is a DRAFT until Einar has approved it.
+  account: {
+    title: 'Aðgangur', // DRAFT: the sidebar entry, the page's heading, crumb and browser title
+    site: 'Vefur', // DRAFT: the label of the tenant's name
+    sites: 'Vefir', // DRAFT: the same for someone with several
+    changePassword: 'Breyta lykilorði', // DRAFT: the form's heading
+    currentPassword: 'Núverandi lykilorð', // DRAFT: the first field's label
+    wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // DRAFT: under the first field
+    codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // DRAFT: under the code field, accounts with an authenticator only
+    changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // DRAFT: after a change
+  },
   // The landing page of the invitation, reset and email-change links (decision 41.1): only its
   // button uses the link.
   confirm: {

@@ -1,9 +1,8 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
-import { signOut } from '@/app/login/actions';
 import { navSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
-import { requireUserId } from '@/lib/auth/session';
+import { requireUser } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule } from '@/modules/registry';
@@ -20,12 +19,14 @@ type Props = { children: ReactNode; params: Promise<{ tenant: string }> };
 // so each resolves the tenant itself (currentTenant) and renders nothing for an inactive one.
 export default async function TenantLayout({ children, params }: Props) {
   const { tenant: slug } = await params;
-  await requireUserId(await createEditorClient());
+  const { email } = await requireUser(await createEditorClient());
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   const active = isActive(tenant);
   const sections = active ? navSections(getModule(tenant.slug)?.structure ?? []) : [];
-  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name }} sections={sections} signOut={signOut} />;
+  // A suspended tenant's pages are not shown, its account page included: the entry leads outside it.
+  const account = { email, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
+  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name }} sections={sections} account={account} />;
   return (
     <Shell sidebar={sidebar}>
       {active ? (
