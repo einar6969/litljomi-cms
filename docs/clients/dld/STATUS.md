@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **Einar's: read and approve the reworked handbook (E6).** WP7 steps 1 to 3 are done (2026-11-17): the text reworked, all 14 screenshots re-shot from a local copy, the walkthrough checklist and invitation steps fixed. After his approval: step 5 (file it, the format to send), then the email to DLD and E7. WP9 waits for his word. |
+| Next action | **Einar's: the email to DLD** (`drafts/2026-11-16-e7/postur-til-dld.md`; two decisions left: captions included or extra, mention the Icelandic-only interface), then E7 when DLD has named its editors and a time. **The handbook is approved and filed (E6, 2026-11-17).** WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -25,14 +25,16 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 
 **On hold at Einar's word (do not start)**
 - **The freeze: called on 2026-11-17** ("I call the freeze. Start WP7 by PLAN.md's steps."), so the handbook rework below is no longer on hold. His earlier words, 2026-11-17: „It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7." The line itself: PLAN.md, „The freeze".
-- **The handbook:** DLD workspace `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` with `drafts/handbok-myndir/` (14 screenshots, taken 16 Nov 10:16–10:50, before PRs #95 to #101). Unchanged since then. Known wrong now: PLAN.md WP7.
+- **The handbook:** no longer on hold: approved and filed on 2026-11-17 (below).
 - **The email to DLD:** `drafts/2026-11-16-e7/postur-til-dld.md`; decisions in `akvardanir-fyrir-einar.md` (three left: captions included or extra; mention Icelandic-only interface; when to send). Still true to today's editor (checked 2026-11-17). The 13 November meeting did not take place.
 - **E7:** inviting DLD's editors and the walkthrough (`bodsferli-e7.md`, `kynning-gatlisti.md`). Both carry stale labels: PLAN.md WP8.
 - **WP9**, the leave-behind docs. Einar, 2026-11-16: „no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk."
 
 **Open, on the path:** Einar's closed list of three editor changes is complete and his real-mail check passed ("both links go straight to vefstjorn.is and the design reads fine"). The freeze is called; WP7 is running. After it, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
 
-**WP7, steps 1 to 3 done (side session, 2026-11-17; not approved)**
+**WP7 is done: the handbook is approved and filed (2026-11-17).** Einar, in the side session: „Approved, file it". It is in the DLD workspace's `drafts/2026-11-17-handbok-vefstjorn/`: `Handbok-vefstjorn-dld.pdf` (A4, 37 pages, the version to send), `handbok-vefstjorn.md` (the source) and `handbok-myndir/` (15 screenshots). The old paths `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` and `drafts/handbok-myndir/` no longer exist. Not sent to DLD. Two points the side session left open: an archived entry can be published from the „Í skjalasafni" list and the handbook does not warn of it; „Þjónustan" in the handbook where the site says „Þjónusta".
+
+**How steps 1 to 3 went (side session, 2026-11-17)**
 - Handbook (`drafts/2026-11-13-handbok-vefstjorn-DRAFT.md`): 21 changes, each tied to a changelog row (#96, #97, #100, #103, #104). New passages for Einar to read closely: the subsection „Aðgangur: skipta um lykilorð og skrá út" in §1, the cloud's description in §3, the phone's bar, the list's filter and row shortcuts, the written-out link in the emails, „Skrá út" in the lapsed-session notice, and two optional lines (browser tab titles; the slug in an entry's address).
 - Screenshots: all 14 replaced in `drafts/handbok-myndir/`, from local stack slot 1 loaded with DLD's export (62 entries, 227 files, no differences) and a local copy of the site; the editor's address in them is the placeholder `nafn@dld.is`. Five are taller than before because the top bar with Skýið is now in frame; 09 was taken at 1440 px.
 - `kynning-gatlisti.md` and `bodsferli-e7.md` fixed (the clean overview, „Birt á vef", the unpublish question, „Aðgangur", the invitation mail as it is now; every `provision` command matches the code).
@@ -609,6 +611,8 @@ Einar, asking for the handoff: "**You did not start any of the defined tasks. Th
 - The three entries: "**accepted. All 62 are confirmed live; correct the "59 of 62" wherever the records still say it.**"
 
 - The freeze: "**The mail check is done: both links go straight to vefstjorn.is and the design reads fine. I call the freeze. Start WP7 by PLAN.md's steps.**" With: "**Run the handbook rework and the 14 screenshots in a side session or agents, not in your own thread.**" and "**Clear the four worktrees; I have what I want from them.**"
+
+- The handbook (E6), in the WP7 side session: "**Approved, file it**". Before that, there: the account page's screenshot added and the images renumbered 01 to 15.
 
 ### Gates still ahead, each needing Einar
 

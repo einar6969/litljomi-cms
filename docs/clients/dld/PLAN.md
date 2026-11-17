@@ -71,12 +71,12 @@ The line, in the words of session #3's answer that he asked to be written here:
 | ☑ | **WP5** Rehearse the import locally | WP1's branch builds, WP3 has a head | Slot 2 | none |
 | ☑ | **WP6** Production: tenant, import, connect the site | WP2, WP3 deployed, WP4 and WP5 passed | none | **E3, E4, E5** |
 | ☑ | **The editor track** Einar's own editor changes | Now, change by change | A local build to show | names each change, looks before the PR |
-| ◐ | **WP7** Copy and handbook | Copy done; the handbook is reworked when Einar calls the freeze | A local copy of the CMS from the export | **F** calls the freeze, **E6** approves |
+| ☑ | **WP7** Copy and handbook | Copy done; the handbook is reworked when Einar calls the freeze | A local copy of the CMS from the export | **F** calls the freeze, **E6** approves |
 | ☐ | **WP8** Editors | After WP7 | none | **E7**: email, invitations, walkthrough |
 | ☐ | **WP9** Leave-behind | Waits for Einar's word („dont start WP9 yet", 2026-11-16) | none | none |
 | ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
-**Running now:** nothing; WP7 waits for Einar's reading of the handbook (E6), since 2026-11-17. WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
+**Running now:** nothing. WP7 is done: Einar approved the handbook on 2026-11-17 and it is filed. WP8 is next, at his word, starting with his email to DLD; WP9 waits for his word. WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
 
 ## 4. Einar's steps, in order
 
@@ -88,7 +88,7 @@ The line, in the words of session #3's answer that he asked to be written here:
 | E4 ☑ | Runs the production import, signed in as that editor: the first batch, a look, then the rest | After E3 and a clean rehearsal | Measured in WP5 |
 | E5 ☑ | Sets the site's variables on Vercel project `dld`, provisions the site at `https://dld.litljomi.is` and its preview (runbook §2, 11b–11d), and says yes to merging the site branch into `dld-is` `main` | After E4 | 15 min |
 | F ☑ | Calls the freeze (called 2026-11-17) | When his own editor changes are done | one word |
-| E6 | Approves the handbook (copy batch 2, DLD's labels, is approved and live) | After the freeze and WP7's rework | 20 min |
+| E6 ☑ | Approves the handbook (copy batch 2, DLD's labels, is approved and live) | After the freeze and WP7's rework | 20 min |
 | E7 | Sends the one email to DLD, runs the `provision editor` commands once DLD has named its editors, holds the walkthrough (WP8) | After E6 | his call |
 
 The coordinator prepares every command for these with its values filled in, and never reads or prints a secret.
@@ -256,7 +256,9 @@ Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; reco
 4. Einar reads the handbook and approves it or sends changes (E6). On changes: edit the one file, re-check the quoted strings.
 5. On approval: remove the English preamble, move the file and `handbok-myndir/` into one dated folder under the DLD workspace's `drafts/`, and produce the format Einar wants to send (ask him: PDF or the Markdown).
 
-**Done when** the handbook, its 14 screenshots, the walkthrough checklist and the invitation steps all match the editor as frozen, and Einar has approved the handbook in writing and it is filed. **Einar's steps:** F (the freeze), E6 (the approval).
+**Done 2026-11-17:** Einar approved it („Approved, file it"); it is filed as `drafts/2026-11-17-handbok-vefstjorn/` in the DLD workspace (the PDF to send, the Markdown source, 15 screenshots).
+
+**Done when** the handbook, its screenshots (15 since 2026-11-17), the walkthrough checklist and the invitation steps all match the editor as frozen, and Einar has approved the handbook in writing and it is filed. **Einar's steps:** F (the freeze), E6 (the approval).
 
 ### WP8. Editors
 
