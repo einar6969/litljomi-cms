@@ -8,6 +8,28 @@ Nothing here is an approval. What needs Einar's word is in `CLAUDE.md`, "Autonom
 
 **Steps 13 and 14 are to be completed after the first client's walkthrough.** They hold what is known so far.
 
+## Before anything: the records
+
+Set these up on the first day. A session that takes over later reads them and nothing else.
+
+| Record | Where | Holds |
+|---|---|---|
+| The client's status | `docs/clients/<client>/STATUS.md` | What is true, checked at the source and dated. Einar's rulings in his own words. Open questions |
+| The client's plan | `docs/clients/<client>/PLAN.md` | What to do: work packages, Einar's steps in order, traps. Tick a package when it is done and write the result in STATUS.md |
+| The content model | `docs/clients/<client>/content-model.md` | Step 2's result |
+| Context for agents | `docs/clients/<client>/AGENT-CONTEXT.md` | Only what is this client's; everything shared is in `docs/agents/CONTEXT.md` |
+| The hand-over | `docs/clients/<client>/START.md` | A prompt for the next coordinator session, and the traps this one hit |
+| The platform's record | `docs/platform/STATUS.md` | Production's state, the deploy log, and the **editor changelog**: one line for every change an editor can see |
+| The client's own workspace | Outside this repository | Prices, payment terms, emails, addresses, client-facing drafts, the handbook, the import's export and reports. This repository is public |
+
+Three rules tie them together:
+
+- **Two tracks, kept apart.** Work on the editor and the platform is recorded in the platform's record; the client's onboarding in the client's STATUS.md, which links there. One coordinator can run both. At the start of each working day the coordinator gives Einar both tracks in two lines each.
+- **Every change an editor can see gets a line in the editor changelog**, in the same change (`CLAUDE.md`, "How work runs").
+- **Once a client has a handbook, an editor-visible change is not done until that handbook is updated.** Check the changelog before trusting any handbook, checklist or email written earlier.
+
+Update STATUS.md and PLAN.md at every merge and every ruling. Check a state at the source (git, GitHub, the database read-only, the live site) before writing it down: a report is not proof.
+
 ## The steps
 
 | | Step | Einar |
