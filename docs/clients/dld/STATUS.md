@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **Einar's: send the one email to DLD.** He read the finished draft on 2026-11-17 („Reads right"); it also answers DLD's reply of 12 November. He says when it is out and what DLD reply. **The walkthrough is the meeting DLD proposed, after Elisa is back; E7 waits for DLD's answer.** WP9 waits for his word. |
+| Next action | **Waiting for DLD's reply.** Einar sent the one email on 2026-11-17, with the handbook attached; DLD's first editor was invited the same day (link valid 24 hours, not yet accepted at 06:20 UTC). The walkthrough is the meeting DLD proposed, after Elisa is back; the second editor is invited then. WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -64,6 +64,10 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 **Changes of plan on the email, later on 2026-11-17 (Einar)**
 - One of DLD's two editors is to be invited before the email goes, not at the meeting; the other when she is back. The email no longer asks who gets access, and the handbook goes with it as an attachment. This reverses his earlier „access stays with the meeting" and „nothing on E7 until DLD reply" for that one invitation. Not done yet: the invitation is his command to run; the email is his to send.
 - He raised the hosted link lifetime to 24 hours so an invitation survives until it is read (platform record, „Open"). The handbook's two sentences that said one hour are being changed and the PDF rebuilt before he attaches it.
+
+**The email is sent (Einar, 2026-11-17: „email is sent")**
+- Sent by Einar himself, as a reply to DLD's message of 12 November, with the handbook PDF attached and the vefstjórn section shortened because of it. Its text is in the DLD workspace's draft; filing it in that workspace's email history is the Cowork session's.
+- Asked of DLD in it: which works to show under two service sections, the category clean-up to go over together, whether captions and credits should show, and a day to meet.
 
 **Open for after the walkthrough (Einar, 2026-11-17; do not build now)**
 - A guard that refuses to publish an archived entry, in the database and in the editor. Today „Birta" can be pressed on an entry opened from the „Í skjalasafni" list; the release leaves it out, so nothing shows on the site.

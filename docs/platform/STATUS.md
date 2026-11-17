@@ -5,7 +5,7 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 | | |
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
-| Production | `production` = `b32b1b7` (PR #104); `main` is the same code plus docs; it carries #102, #103 and #104. No open PR. The hosted email templates are the new ones since 2026-11-17 (each body's SHA-256 equals its file) |
+| Production | `production` = `2c45651` (PR #105); `main` is the same code plus docs. No open PR. The hosted link lifetime is 24 hours (Einar, 2026-11-17). **The hosted new-password template still carries the one-hour sentence** until it is pasted again |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
 | The freeze | **Called by Einar on 2026-11-17**, after PR #104 and the hosted email templates. Frozen until the walkthrough is done and the handbook re-shot: anything an editor sees or reads that the handbook or walkthrough describes. Allowed: fixes that change nothing on screen, security and dependency updates, backend work, other tenants' modules, each checked against the handbook before it merges ([PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
@@ -54,6 +54,7 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 | Date | `production` | Carries | Migrations | Checked |
 |---|---|---|---|---|
+| 2026-11-17 | `b32b1b7..2c45651` | #105 | none (dry run: up to date) | `vefstjorn` and `vefstjorn-demo` report success on `2c45651`; vefstjorn.is/login, demo.vefstjorn.is/events, dld.litljomi.is and labak-hub.litljomi.is answer 200. No app code changed (a config value, one email sentence, a guard test, docs). Owed: the hosted new-password template pasted again; the runbook's section 7.2 run |
 | 2026-11-17 | `70e7349..b32b1b7` | #102, #103, #104 | none (dry run: up to date; 51 of 51 match) | vefstjorn.is served the new build about 45 s after the push; signed out, `/login` carries an absolute `og:image` on `https://vefstjorn.is` and the image answers 200 `image/png`; signed in, `/t/dld/account` shows Aðgangur with the password form, the eye buttons and "Skrá út", the sidebar has the account entry and no "Skrá út", no console error; vefstjorn.is/login, demo.vefstjorn.is/events, dld.litljomi.is and labak-hub.litljomi.is answer 200. No publish test: nothing on the publishing path changed. The hosted email templates were not touched |
 | 2026-11-17 | `0512b54..70e7349` | #101 | none (dry run: up to date) | Vercel green; three sites 200; signed in, a Chromium without Icelandic `Intl` data shows `16. nóv. 2026, 04:30` and no React #418 |
 | 2026-11-16 | `eead4af..0512b54` | #100 | none | Vercel green; three sites 200; vefstjorn.is serves the new stylesheet |
@@ -132,4 +133,5 @@ After PR #98 shipped too subtle to see: "**The key lesson is that passing tests 
 - The Open Graph image (in the mockups side session, per its hand-over note): OG-B.
 - The emails (same session, per its note): Email-4B; "**Approve all**" for the labels "Boð í vefstjórn", "Nýtt lykilorð", "Breyting á netfangi", "Staðfesting", "Innskráning" and the line "Virkar hnappurinn ekki? Afritaðu þennan hlekk í vafrann þinn:"; and "**lets drop the hosted logo for now**".
 - The coordinator's call: an editor whose session has lapsed keeps a way to sign out from the page they are on, as before the account page.
+- The link lifetime: "**lets extend the 1 hour limit to 24 hours**"; he saved the hosted setting himself ("**Saved**"). The new-password email's sentence: "**„í sólarhring“ approved, open the PR**". PR #105 merged on "**Yes, merge #105**" after `Review: PASS 7ea6dcc` (the security review failed two earlier heads on stale claims that a code can't be guessed across many addresses; fixed in the spec, the runbooks and a config comment).
 - The hosted templates: "**Yes, apply them**". Then, on the real mail and the freeze: "**The mail check is done: both links go straight to vefstjorn.is and the design reads fine. I call the freeze. Start WP7 by PLAN.md's steps.**"
