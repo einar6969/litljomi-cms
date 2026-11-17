@@ -7,6 +7,7 @@
 | State of things | [STATUS.md](STATUS.md). This file says what to do; that one says what is true |
 | Approval | Einar chose the fast lane and restated the destination on 2026-11-13 (his words are in STATUS.md). This file is the coordinator's write-up of both |
 | Rule for this file | When a work package finishes, tick it in the map and write the result in STATUS.md. Change a step here only with a line saying why |
+| Updated | 2026-11-17 by session #3 for session #4, on Einar's rulings of that day: one coordinator for two tracks, the freeze, WP7 and WP8 rebuilt around it, the editor track added. The platform's own record is [docs/platform/STATUS.md](../../platform/STATUS.md) |
 
 ## 1. Destination
 
@@ -15,7 +16,7 @@ Einar, 2026-11-13: "i do not want to have any target date for the dld.is prod de
 **Done means all four:**
 
 1. Tenant `dld` exists on production and holds DLD's content, published: 40 projects, 18 news posts, 2 people, the home and contact singletons, 227 library files (235 image uses; identical photographs are stored once).
-2. `https://dld.litljomi.is` renders from the CMS. A change published at `https://vefstjorn.is/t/dld` shows there and reaches "Birt á vef ✓".
+2. `https://dld.litljomi.is` renders from the CMS. A change published at `https://vefstjorn.is/t/dld` shows there and reaches "Birt á vef" (written "Birt á vef ✓" until PR #97 made the check an icon).
 3. DLD's editors can sign in at vefstjorn.is and have a handbook. Inviting them is Einar's step.
 4. The next client can be onboarded from the docs and code left behind.
 
@@ -36,6 +37,27 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 - **Disk:** the coordinator may run `npm cache clean --force` and `docker image prune -a -f` without asking when less than 5 GB is free.
 - **Models:** the large model for boundary building and for the spec and security reviews of boundary code; the middle one for app logic, quality reviews and compiling; the small one for watching CI and mechanical checks.
 
+Added 2026-11-17, Einar's rulings for session #4 (verbatim in STATUS.md, "Rulings, 2026-11-17"):
+
+- **One coordinator, two tracks, kept apart:** the editor and platform work, recorded in [docs/platform/STATUS.md](../../platform/STATUS.md); DLD's onboarding, recorded in STATUS.md here.
+- **Visual work is seen running before the PR opens:** a local build and short recordings at normal speed, shown to Einar. His look is the acceptance; the spec and the tests are not.
+- **Visual and design iteration runs in a side session or an agent that reports back.** The coordinator keeps its own thread for decisions, merges and deploys.
+- **Every editor-visible change gets its line** in the platform record's editor changelog.
+- **At the start of each working day:** both tracks to Einar in two lines each.
+- **Effort:** medium by default; high for the handbook rework and for anything touching invitations, auth or production data.
+
+## The freeze
+
+Einar, 2026-11-17: "[It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7.]"
+
+The line, in the words of session #3's answer that he asked to be written here:
+
+- **Freeze:** yes, until the walkthrough is done and the handbook re-shot.
+- **Frozen:** anything an editor sees or reads that the handbook or walkthrough describes. That's strings, the entry page, the publish panel, lists, the sidebar, dialogs and the save status.
+- **Allowed:** fixes that change nothing on screen, or bring it back in line with the docs (#101 is the model); security and dependency updates; backend work; other tenants' modules.
+- **Each allowed change:** checked against the handbook before it merges.
+- **After the walkthrough:** "handbook updated" becomes part of done for any change an editor can see.
+
 ## 3. Map
 
 | | Work package | Starts | Needs | Einar |
@@ -46,12 +68,13 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 | ☑ | **WP4** The site reads from the CMS | Now, from WP1's branch | A stack, once WP5 has data | none |
 | ☑ | **WP5** Rehearse the import locally | WP1's branch builds, WP3 has a head | Slot 2 | none |
 | ☑ | **WP6** Production: tenant, import, connect the site | WP2, WP3 deployed, WP4 and WP5 passed | none | **E3, E4, E5** |
-| ◐ | **WP7** Copy and handbook | Copy done; the handbook's approval is on hold | none | **E6** approves |
-| ☐ | **WP8** Editors | On hold at Einar's word | none | **E7**: email, invitations, walkthrough |
+| ◐ | **The editor track** Einar's own editor changes | Now, change by change | A local build to show | names each change, looks before the PR |
+| ◐ | **WP7** Copy and handbook | Copy done; the handbook is reworked when Einar calls the freeze | A local copy of the CMS from the export | **F** calls the freeze, **E6** approves |
+| ☐ | **WP8** Editors | After WP7 | none | **E7**: email, invitations, walkthrough |
 | ☐ | **WP9** Leave-behind | Waits for Einar's word („dont start WP9 yet", 2026-11-16) | none | none |
 | ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
-**Running now:** nothing. WP1 to WP6 and the clean-up are done; WP7's last step, WP8 and WP9 wait for Einar's word (2026-11-16).
+**Running now:** nothing (2026-11-17). WP1 to WP6 and the clean-up are done. The editor track runs at Einar's pace until he calls the freeze; WP7, WP8 and WP9 wait for him.
 
 ## 4. Einar's steps, in order
 
@@ -62,6 +85,7 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 | E3 | Provisions tenant `dld`, and an editor address he controls for the import, one with no authenticator set up (runbook §2, steps 7 and 8) | After the deploy that carries the module | 5 min |
 | E4 | Runs the production import, signed in as that editor: the first batch, a look, then the rest | After E3 and a clean rehearsal | Measured in WP5 |
 | E5 | Sets the site's variables on Vercel project `dld`, provisions the site at `https://dld.litljomi.is` and its preview (runbook §2, 11b–11d), and says yes to merging the site branch into `dld-is` `main` | After E4 | 15 min |
+| F | Calls the freeze (2026-11-17: "It starts when I say") | When his own editor changes are done | one word |
 | E6 | Approves copy batch 2 (DLD's labels) and the handbook | After WP3 and WP7 | 20 min |
 | E7 | Invites DLD's editors, sends the four messages to DLD, holds the walkthrough | After WP6 and E6 | his call |
 
@@ -198,24 +222,45 @@ The eight PRs' own content is already passed. Reviewers read the integration-onl
 
 **Done when** step 6 holds. Destination points 1 and 2 are then met.
 
+### The editor track: Einar's own changes, until the freeze
+
+Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; recorded in [docs/platform/STATUS.md](../../platform/STATUS.md), not here.
+
+**Steps, for each change Einar names.**
+1. Iterate the look in a side session or an agent that reports back, from [docs/design/editor-craft.md](../../design/editor-craft.md) and the Motion Lab (`docs/design/motion-lab/`) as the reference. The coordinator's thread holds only decisions, merges and deploys.
+2. Before the PR opens: a local build of the branch on the stack and short recordings at normal speed of each interaction (the Playwright MCP records video), with a few lines on what to try. Einar looks and says it looks right.
+3. PR, a reviewer's `Review: PASS <sha>` on the head, CI green, merge on Einar's word; deploy by WP2's steps.
+4. Its line in the platform record's editor changelog and deploy log; any new or changed string approved by Einar in words.
+
+**Done when** Einar calls the freeze. **Einar's step:** names each change and looks at it before the PR.
+
 ### WP7. Copy and handbook
 
-**Done:** copy batch 1 (E1) and copy batch 2 (E6's first half) are approved, built and on production. The handbook is revised to Einar's notes, with 14 screenshots, in the DLD workspace's `drafts/`.
+**Done:** copy batch 1 (E1) and copy batch 2 (E6's first half) are approved, built and on production. The handbook draft, with 14 screenshots, is in the DLD workspace's `drafts/` as Einar revised it on 16 November (screenshots taken 10:16–10:50, before PRs #95 to #101).
 
-**Remaining steps.**
-1. Einar reads the handbook draft and approves it or sends changes. **On hold at his word; do not prompt for it.**
-2. On changes: edit the one file, re-check quoted interface strings against `apps/cms/src/i18n/is.ts` and `modules/dld/src/index.ts`, retake a screenshot only if its screen changed (from a local copy of the CMS, never production).
-3. On approval: remove the English preamble, move the file and `handbok-myndir/` into one dated folder under the DLD workspace's `drafts/`, and produce the format Einar wants to send (ask him: PDF or the Markdown).
+**Waits for the freeze.** Until Einar calls it, the handbook is not reworked (his ruling).
 
-**Done when** Einar has approved the handbook in writing and it is filed. **Einar's step:** E6, the approval.
+**Steps, when Einar calls the freeze.** Effort: high.
+1. **Rework the text** against `apps/cms/src/i18n/is.ts`, `modules/dld/src/index.ts` and every line of the platform record's editor changelog from PR #95 on. Known wrong on 2026-11-17:
+   - „Birt á vef ✓", six times (§0 line 67; §3 lines 166, 205, 207, 209, and the table at 234): now „Birt á vef", with a check icon.
+   - „Breytt eftir birtingu" in §3's status table (line 222): now „Óbirtar breytingar".
+   - §3 line 171, „Efst sjáið þið fyrst „Vistar…" og svo „Vistað"": the save status is now the cloud (Skýið): „Vistað" with a check at rest and after a save, „Vistar…" only when a save lasts past 0.3 s, the cloud open while typing.
+   - §12 line 756, „Ekki er spurt aftur": unpublishing now asks „Viltu taka færsluna af vef? Hún hverfur af vefnum en er áfram hér og þú getur birt hana aftur." with „Já, taka af vef" and „Hætta við".
+   - Not described, worth a line each: the list's one-click status filter, a row's „Forskoða" and „Afrita slóð", the phone's pinned bar.
+2. **Re-shoot all 14 screenshots** (Einar: "don't triage them") from a local copy of the CMS loaded from the export, never production, at the same crops; replace them in `drafts/handbok-myndir/`. They are: 01 sign-in, 02 overview, 03 phone menu, 04 preview refused, 05 publish done, 06 new project, 07 picker, 08 one image, 09 the Verk list, 10 new news post, 11 a person, 12 Forsíða, 13 the library with a file open, 14 a link in text.
+3. **Fix the walkthrough checklist and the invitation steps** (DLD workspace `drafts/2026-11-16-e7/`): `kynning-gatlisti.md` line 16 (the contact entry's „Breytt eftir birtingu", done on 16 November; the dashboard's draft is now „test 1234567"), item 10's „Birt á vef ✓", item 18's warning („án þess að spyrja aftur" is no longer true: it asks); `bodsferli-e7.md` line 14 (the same contact item). The email (`postur-til-dld.md`) was checked true on 2026-11-17; check it again against the changelog.
+4. Einar reads the handbook and approves it or sends changes (E6). On changes: edit the one file, re-check the quoted strings.
+5. On approval: remove the English preamble, move the file and `handbok-myndir/` into one dated folder under the DLD workspace's `drafts/`, and produce the format Einar wants to send (ask him: PDF or the Markdown).
+
+**Done when** the handbook, its 14 screenshots, the walkthrough checklist and the invitation steps all match the editor as frozen, and Einar has approved the handbook in writing and it is filed. **Einar's steps:** F (the freeze), E6 (the approval).
 
 ### WP8. Editors
 
-**Prepared, in the DLD workspace's `drafts/2026-11-16-e7/`:** one email to DLD (`postur-til-dld.md`), the invitation steps (`bodsferli-e7.md`), the walkthrough checklist (`kynning-gatlisti.md`).
+**Prepared, in the DLD workspace's `drafts/2026-11-16-e7/`:** one email to DLD (`postur-til-dld.md`), the invitation steps (`bodsferli-e7.md`), the walkthrough checklist (`kynning-gatlisti.md`). WP7 step 3 brings the last two up to date.
 
-**Steps, all on hold at Einar's word.**
+**Steps, after WP7, each at Einar's word.** Effort: high for anything touching invitations, auth or production data.
 1. Einar settles the email's three open decisions (`akvardanir-fyrir-einar.md`) and sends it himself. It asks DLD who gets access and when to meet.
-2. Before the walkthrough: add one video through the live editor on a throwaway draft and archive it. Nobody has yet.
+2. Before the walkthrough: add one video through the live editor on a throwaway draft and archive it (nobody has yet), and take Einar's draft „test 1234567" off the dashboard (his ruling: „it is mine; it may be deleted"; the editor can only archive it, „Setja í skjalasafn"; a real delete needs the database).
 3. When DLD has named the editors in writing: hand Einar one `provision editor` command per address (tenant `a98c9da1-8c8e-45cc-ac96-03c016af94ef`), each address checked character by character. He runs them just before the meeting; the link lasts one hour.
 4. Check, read-only, that each editor has a membership and has signed in.
 5. Einar holds the walkthrough.
@@ -224,7 +269,7 @@ The eight PRs' own content is already passed. Reviewers read the integration-onl
 
 ### WP9. Leave-behind
 
-So the next client takes days, not weeks. Session #3 may start this without Einar. Docs only, straight to `main`.
+So the next client takes days, not weeks. **Waits for Einar's word** („no, dont start WP9 yet", 2026-11-16). Docs only, straight to `main`.
 
 **Steps.**
 1. `docs/runbooks/operations.md` §2: fold in what DLD taught (the order: content first, then the site; the import editor without an authenticator; one-line secret commands; the `--filter ./tools/cli` form; Preview variables; reconciliation is automatic; a publish takes about a minute).
@@ -232,6 +277,7 @@ So the next client takes days, not weeks. Session #3 may start this without Eina
 3. `docs/agents/CONTEXT.md` and `docs/clients/dld/AGENT-CONTEXT.md`: bring up to date; move what is generic into the first.
 4. `docs/clients/dld/ENHANCEMENTS.md`: mark what shipped (A2 to A4, A7, A8's result, A11, A12, L1 to L6), leave Track B as it is.
 5. Fix the spec where practice moved: check `docs/architecture.md` against the list in STATUS.md's "Today".
+6. Carry the two-track records into the generic checklist: a client's STATUS.md, the platform record with its editor changelog, and the rule that an editor-visible change updates the client's handbook.
 
 **Done when** a fresh session could onboard a second client from the runbook and the checklist alone; say so to Einar in one line. **Einar's step:** none.
 
@@ -253,3 +299,5 @@ Session #3 may do this without Einar. The list is in [START.md](START.md), "Left
 - **Slot 2** runs from its own worktree with `CMS_STACK_SLOT=2` on every command. Restart a stack after a branch switch that changes `supabase/templates/` or `config.toml`.
 - **Disk:** about 6.5 GB free on 2026-11-13. Remove finished worktrees and `.next` folders as you go.
 - **A report is not proof.** Check each PR's head, pass and CI on GitHub before merging.
+- **Node 22.** The shell defaults to Node 20; pnpm 11 and `tools/stack/supabase.ts` need 22: prefix `PATH="$HOME/.nvm/versions/node/v22.23.1/bin:$PATH"`.
+- **An editor change can make a client document wrong.** Check the platform record's editor changelog before trusting a handbook, checklist or email.

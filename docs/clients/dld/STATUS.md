@@ -1,6 +1,58 @@
 # DLD onto the Hub: status
 
-The living record. Rulings are Einar's words. Checked means checked at the source on the date given.
+The living record of DLD's onboarding. Rulings are Einar's words. Checked means checked at the source on the date given. **The platform** (production, the deploy log, the editor changelog) has its own record: [docs/platform/STATUS.md](../../platform/STATUS.md).
+
+| | |
+|---|---|
+| Last updated | 2026-11-17, coordinator session #3, handing off to session #4 |
+| Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
+| Next action | Einar's: **call the freeze** when his own editor changes are done. Then, in order: the handbook reworked (text and all 14 screenshots), the walkthrough checklist and invitation steps fixed, his approval, the email to DLD, E7. WP9 waits for his word. PLAN.md, "The freeze" and WP7 to WP9. |
+| Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
+| Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
+
+## Today (2026-11-17, checked at the source)
+
+**Live**
+- The platform: `production` = `70e7349`, details in [docs/platform/STATUS.md](../../platform/STATUS.md). **The editor has changed since the handbook's screenshots** (PRs #95 to #101, each in that record's editor changelog).
+- Site `dld-is` `main` = `4b99e13` (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
+- Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 31** is current; 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), none with changes waiting; 227 listed library files (not re-counted). `dld.litljomi.is` and `vefstjorn.is/login` answer 200; the sitemap lists 64 URLs.
+- **Live confirmation, checked 2026-11-17:** releases 24 to 31 were each delivered and confirmed by the site. Per entry, 59 of the 62 have a confirmed live check for their current version; `ingolfstorg` and `home` have none, and `contact`'s is for its version before release 25. Cause unchecked; a platform question (its record, "Open"), not on the path.
+- **Releases 26 to 31 were all Einar's**, on his test draft „test 1234567" (a project), times UTC on 16 November: published 18:07 (26), unpublished 18:09 (27), published 20:56 (29), unpublished 20:58 (30). Releases 28 (18:11) and 31 (21:00) have no publish request: the worker built them about a minute after each unpublish, the same size as the one before (31 and 30: 267,097 bytes each). At 18:06 Einar also moved „Fang bekkir við Goðafoss" in the Verk order, down one place and back to the top; its place is unchanged (first).
+- **One never-published draft:** „test 1234567" (project). Einar, 2026-11-17: „[it is mine; it may be deleted]".
+- Members of `dld`: Einar's account only. The import-only account exists with no membership.
+- Packages: SDK 0.2.3, rich-text 0.2.2 (vendored in the site from Hub `67acb88`).
+- Shipped on the platform since 2026-11-13, all generic: A7, A11, A12, L1 to L6, the import command with order and thumbnails, „Litljómi vefstjórn" (interface and the six hosted email templates), the help dialog, root-relative links, preview in a new tab, the preview-refused message, the live reconciliation (`cms.site_entry_checks`), the SDK read timeout. On the site: CMS source only, link hardening, tolerant drafts, focal point.
+
+**On hold at Einar's word (do not start)**
+- **The freeze**, not called. Einar, 2026-11-17: „[It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7.]" The line itself: PLAN.md, „The freeze".
+- **The handbook:** DLD workspace `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` with `drafts/handbok-myndir/` (14 screenshots, taken 16 Nov 10:16–10:50, before PRs #95 to #101). Unchanged since then. Known wrong now: PLAN.md WP7.
+- **The email to DLD:** `drafts/2026-11-16-e7/postur-til-dld.md`; decisions in `akvardanir-fyrir-einar.md` (three left: captions included or extra; mention Icelandic-only interface; when to send). Still true to today's editor (checked 2026-11-17). The 13 November meeting did not take place.
+- **E7:** inviting DLD's editors and the walkthrough (`bodsferli-e7.md`, `kynning-gatlisti.md`). Both carry stale labels: PLAN.md WP8.
+- **WP9**, the leave-behind docs. Einar, 2026-11-16: „no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk."
+
+**Open, on the path:** the freeze, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and take „test 1234567" off the dashboard.
+
+**Parked (one line each; not to be raised unless Einar does)**
+- Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.
+- B1, removing media files: proposal in `docs/plans/2026-11-16-proposal-media-removal.md`; the test image `profun-thungamidja.jpg` (asset `8a0defb0…`) stays archived (hidden) in `dld`'s library until then.
+- Content-aware „Breytt eftir birtingu" (the label is „Óbirtar breytingar" since PR #97): proposal in `docs/plans/2026-11-16-proposal-content-aware-status.md`.
+- Firefox and Safari: preview in a new tab untested there.
+- Two rare preview cases still reach the site's error page (a draft linking to an unpublished entry; a draft missing only its address).
+- A path or `https://dld.is/…` link inside a formatted paragraph is a plain link, not rewritten (Hub renderer).
+- The contact form on the site still sends nothing: a gate for the `dld.is` launch, not for this.
+- The switch to `dld.is`: no date; redirect map from `src/content/data/legacy-paths.ts`, the two noindex switches, `siteConfig.url`, the CMS site's base URL.
+- Captions and photographer credits: stored, not shown; DLD to say where.
+- The nine conflicts between the two operating modes listed in the DLD workspace `CLAUDE.md`: Einar's to settle.
+- Root `tsconfig.json` brace globs make `pnpm typecheck` skip `apps/demo-site` (found by the timeout's builder).
+- Three archived test drafts and Einar's archived empty draft sit in `dld`'s archive; harmless.
+
+---
+
+## Log, 2026-11-16 to 2026-11-17 (coordinator session #3)
+
+Session #3 handled only Einar's own requests: the clean-up, then the editor work (PRs #94 to #101). It started none of the onboarding's defined tasks. Its per-PR write-ups moved to [docs/platform/STATUS.md](../../platform/STATUS.md) on 2026-11-17; what follows is the rest of this file's top as session #3 left it, verbatim.
+
+*(was the top table)*
 
 | | |
 |---|---|
@@ -9,33 +61,13 @@ The living record. Rulings are Einar's words. Checked means checked at the sourc
 | Next action | Einar's, all three on hold at his word: approve the handbook, send the email to DLD, E7 (invite editors, walkthrough). WP9 waits for his word too (2026-11-16). Einar has edits of his own to discuss. |
 | Rule for session #3 | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
-## Today (2026-11-16, checked at the source at handoff unless marked)
+*(was "Today")*
+
+**Today, as it stood on 2026-11-16 (checked at the source at handoff unless marked)**
 
 **Live**
 - Hub `main` = `70e7349` (PR #101) or a docs-only descendant; `production` = `70e7349`; no open PR. 51 migrations applied (matched after `20261116120000`; not re-listed at handoff).
-- **PR #101 merged and deployed (2026-11-17): Icelandic dates without the browser's locale data.** A shared formatter (`apps/cms/src/lib/icelandic-date.ts`: a fixed Icelandic month table, the Reykjavik calendar and clock read through `en-US`) replaces `is-IS` `Intl` in `RevisionHistory`, the media library (`library-format.ts`) and `overview.ts`, with the same output as Node's ICU (`16. nóv. 2026, 04:30`), so Chrome no longer throws React #418 on a full load or shows English dates. Built in its own session on Einar's word; a new browser spec (`date-hydration.spec.ts`) fails on the old code in Chromium and passes with the fix (the author's run). `Review: PASS 417aff4` (Minors: non-null assertions in `reykjavikParts`; the spec's hydration regex is broad; the Chrome-like stub covers `Intl.DateTimeFormat` only); CI green; unit suites 4328. Deployed by WP2's steps: no migration, `production` fast-forwarded `0512b54..70e7349`, both Vercel projects green, the three sites answer 200. Seen live (2026-11-17, signed in, in a Chromium without Icelandic `Intl` data): an entry's revision date reads `16. nóv. 2026, 04:30` and no React #418 or other console error on the entry page or the media library.
-- **PR #100 merged and deployed (2026-11-16): the editor's motion made perceptible, rebuilt from the Motion Lab.** Einar did not see PR #98 on vefstjorn.is. Diagnosed live: deployed and working, but tuned below notice (an 18 px Skýið whose label hid after 2.5 s, a 6 % page fade, a 1 px press, a 1.14:1 return mark, the glider moving only once the page had loaded). On his word ("rebuild from the lab", "Yes, all three", "open pr and merge"):
-  - Skýið as the lab drew it (30 px, "Vistað" at rest and until the next edit, the outline drawing round while a save lasts); the lab's press; dialogs that grow from the control that opened them; the sidebar glider on the click; the return mark held, then faded; the page fade removed.
-  - The lab's one-click status filter (no counts, search unchanged), quiet row actions ("Forskoða", "Afrita slóð"; the new strings "Afrita slóð" and "Slóð afrituð" approved with them), the picker's stagger and badges.
-  - Checked: `Review: PASS 5b21a21` (Minors, none blocking: no unit tests for the filter's pointer-only apply, `RowActions` or the glider's target; a possible double announcement after copying; the `tenant_sites` read's error dropped silently; Skýið's lap ref not reset on a strict-mode remount; `#e1ded4` not a token; the filter's focus ring clipped at its scroll edges); CI green; CMS unit suite 2195; 57 browser specs; looked at on a local build. Spec: `docs/design/editor-craft.md` (its acceptance is now "Judged at normal speed").
-  - Found on the way: React #418 on entry pages in Google Chrome. Chrome has no Icelandic `Intl` data, and client components format dates with `is-IS` (`RevisionHistory`, since M2-16), so Chrome users get English dates and a client re-render. Not from #98. **Fixed by PR #101** (below).
-  - Deployed on Einar's word ("Yes, deploy") by WP2's steps: no migration (dry run: up to date), `production` fast-forwarded `eead4af..0512b54`, both Vercel projects green, the three sites answer 200, and vefstjorn.is serves the new stylesheet (the new rules present, the page fade gone).
-- **PR #98 merged and deployed (2026-11-16): editor craft.** After the Motion Lab (local exploration in `docs/design/motion-lab/`, untracked), Einar recalibrated: "expensive, not animated"; no gradients, tints, glows or light effects; "I absolutely love Skýið". Approved: "Go ahead and implement the refined visual and motion direction in the real CMS". Spec: `docs/design/editor-craft.md`.
-  - Shipped: spring tokens as `linear()` easings and a three-tier motion hierarchy; press on touch, focus rings, dialogs that open on a short spring and close in 120 ms with focus returned; the publish state's colours and width ease; **Skýið**, the save status drawn as the brand's cloud (open gap while unsaved, saving only after 300 ms and for at least 500 ms, the check on save, the label hidden after 2.5 s, a persistent problem state; screen-reader text unchanged); the line-based publish confirmation (the dot draws into a check only on an in-session change to live); a neutral sidebar glider; a 100 ms arrival and the return mark on lists (`#e-<id>`, no storage); thumbnails that settle, upload progress by transform.
-  - Checked: `Review: PASS ca6ce96` by the reviewer (Minors left: reopening a dialog during its exit does nothing; unused keys in `ListField`); CI green; unit suite 2192; 56 browser specs; the coordinator's live check on a local build (Skýið's sequence recorded, the return mark, the glider, the dialog). Deployed by WP2's steps: no migration, `production` fast-forwarded `1544d07..19ed134`.
-  - **Next.js notice, investigated (2026-11-16):** the "SecurityFatalError" is Next.js 16's upgrade nudge (`next/dist/lib/upgrade/nudge.js`): under an AI agent it fails `next build` on purpose when the installed version has an npm advisory, so that a person decides; a retry is allowed for 5 minutes. CI and Vercel are not gated. The advisory behind it for **16.4.3** (CMS, demo site, LABAK site) is one **moderate** one, GHSA-mfr8-8qww-v76h (information across root params when a `'use cache'` function is called through `unstable_cache()`; fixed after 16.4.4). Our code uses neither `'use cache'`, `unstable_cache` nor root params, so it is not reachable. DLD's site (remote `main`, 16.4.6) and litljomi.is (15.5.28) have no advisory. The DLD workspace's local `dld-is` checkout is stale at 16.2.4 (33 advisories, 5 critical); it is not what Vercel builds. **Resolved (PR #99, 2026-11-16)** on Einar's approval ("I approve your recommendation to upgrade the affected Hub applications to 16.4.6"): `apps/cms` and `apps/demo-site` on Next.js 16.4.6, the SDK's `next16` test alias too; the lockfile changed only `next` and `@next/*`, and no 16.4.3 remains. `Review: PASS 8b003be`, CI green; unit suites (CMS 2192, SDK 419, demo site 10) and browser specs `auth`, `editing`, `publish`, `titles-and-urls` (27 passed, both apps on 16.4.6, the upgrade gate gone). Deployed: no migration, `production` fast-forwarded `19ed134..eead4af`. The LABAK site's `hub-integration` branch stays on 16.4.3 until LABAK work resumes (its own repository; the advisory's code path is unused). The DLD workspace's stale local checkout is not part of this (its remote `main` and live site are on 16.4.6).
-- **PR #97 merged and deployed (2026-11-16): the editor UX plan.** Einar approved the audit's direction, then the plan: "Approved. Proceed with the implementation." Copy approved: the "Taka af vef" question ("Viltu taka færsluna af vef? Hún hverfur af vefnum en er áfram hér og þú getur birt hana aftur.", "Já, taka af vef", "Hætta við"), "Óbirtar breytingar" for "Breytt eftir birtingu", "Birt á vef" with the check as an icon, "Tekið af vef, ekki staðfest á vef". Dark mode out of scope (Einar).
-  - Package 1: "Taka af vef" asks first; lists show the start page's proof-aware status (`entryPill` over `api.publication_status`) and its times; one name per state; the publish panel opens with the status the page read on the server (same read, still nothing claimed before a read); below 1024 px a compact pinned bar (state and save status, Birta and Forskoða; 117 px, was 217), "Taka af vef" after the form, so the save status no longer scrolls away on a phone.
-  - Package 2: navigation feedback as a spinner beside the clicked link after 150 ms (`ui/LinkPending.tsx`, `useLinkStatus`); an entry's heading is its title as typed, the type's name above.
-  - Package 3: pressed state on buttons, the phone menu slides shut (only on a real close), the help dialog and the media picker fade in (`@starting-style`). No library; under the reduced-motion rule.
-  - Deviation from the plan: `loading.tsx` was built and then replaced by `LinkPending`, because a route-level loading boundary streams the page and `notFound()` then answers 200, not 404 (caught by `titles-and-urls.spec`, Next.js docs "Status codes").
-  - Checked: `Review: PASS bb9f1a3` by the reviewer (Minors only: the spec's remaining "Tekið úr birtingu" fixed on `main`; two dead "✓" assertions, a doubled `entryPill` call, no unit test of the list's status column, left); CI green; CMS unit suite 127 files; browser specs `publish`, `editor-probe-fixes`, `shared-page`, `restore`, `design`, `titles-and-urls` (31/34 first run, the three fixed and re-run green); visual on a local build at 1280, 375 and 320 px. Deployed by WP2's steps: no migration (dry run: up to date), `production` fast-forwarded `7adf6a8..1544d07`.
-- **PR #96 merged and deployed (2026-11-16), Einar's rulings of that day**, one commit each, no migration:
-  - **Browser titles:** every page under `/t/<tenant>` is `{page} | {short name} Vefstjórn` (capital V, Einar). Page names are existing labels (an entry's title, a list's navigation label, Myndasafn, a file's name) plus the one new string `Yfirlit`; pages outside a tenant keep `Litljómi vefstjórn`. Short names come from a new optional module field, `branding.shortName` (`DLD`, `LABAK`), else the tenant's name; no tenant or displayed name changed. A title is the saved one at page load, like the breadcrumbs.
-  - **Slug URLs:** an entry published at least once and not archived opens at `/t/<tenant>/<type>/<slug>` (the database locks the slug at first publish); drafts, archived entries and entries without a slug keep their id; every id URL still works, nothing redirects. `editor/entry-url.ts` builds every entry link, `editor/server/entry-ref.ts` reads a key back under the editor's session; past the URL only the id is used. Links from a file's uses stay id links (that data has no slug).
-  - Checked: `Review: PASS 33aaaef` by the reviewer (PASS on `11a098f`, then on the CI fix: one integration test still pinned the old overview columns); CI green; local browser runs of the new `titles-and-urls.spec.ts` with `editing.spec.ts` and `restore.spec.ts`, 14 passed. Deployed by WP2's steps: no migration (dry run: up to date), `production` fast-forwarded `355455b..7adf6a8`; Vercel reports `vefstjorn` and `vefstjorn-demo` deployed; `/login` keeps `Litljómi vefstjórn`; demo, LABAK and `dld.litljomi.is` answer 200. Einar: "its live". Tenant pages not checked by the coordinator (the browser pane is not signed in).
-- **PR #95 merged and deployed (2026-11-16), Einar's design:** the CMS favicon (`apps/cms/src/app/icon.svg`) is Litljómi's brand cloud (the master `litljomi-icon-currentcolor.svg`) in white on the accent `#8ed462`, matching the image Einar gave. `Review: PASS 63d5bba` posted by the reviewer after one FAIL (the test now pins the icon's structure), CI green, merge commit `355455b`. Deployed by WP2's steps: no migration (dry run: up to date), `production` fast-forwarded `67acb88..355455b` (it also carries #94). Checked: vefstjorn.is serves the new `icon.svg` byte for byte about 50 s after the push; `/login` 200 with the icon link; `demo.vefstjorn.is/events`, `labak-hub.litljomi.is` and `dld.litljomi.is` 200. No publish test: nothing on the publishing path changed.
-- **PR #94 merged (2026-11-16), on Einar's word („id like to remove it for housekeeping purposes"):** `apps/demo-site-next15`, the Next.js 15 copy of the demo site, is removed. No Hub site runs Next.js 15 (`demo`, `dld` and `labak` are on 16). The demo site's browser tests and the local end to end run on Next.js 16 only; Next.js 15 support stays in the SDK, checked by its `sdk-next15` unit suite in CI; spec A12 says so. `Review: PASS de9c214` posted by the reviewer, CI green, merge commit `b127950`. Einar deleted the remote branch (the permission check refuses the coordinator's `git push --delete`); the Hub has only `main` and `production`.
+- *(the per-PR write-ups for #94 to #101: moved to the platform record)*
 - Site `dld-is` `main` = `4b99e13` (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
 - Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 25** is current; 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), 227 listed library files, all confirmed live. `dld.litljomi.is` and `vefstjorn.is/login` answer 200.
 - Packages: SDK 0.2.3, rich-text 0.2.2 (vendored in the site from Hub `67acb88`).
@@ -57,20 +89,6 @@ The living record. Rulings are Einar's words. Checked means checked at the sourc
   - Remote branches: the permission check refused the coordinator's `git push origin --delete`, so Einar ran the two commands himself (25 Hub branches, 27 site branches, all merged into `main`). Checked: the Hub has only `main` and `production`; the site only `main` and `cms/converter`.
   - Disk: 6.8 GB free at the start, **13 GB free** after. Freed by clearing the npm cache, pruning the pnpm store (1.5 GB), removing two Supabase images the CLI no longer pins (`postgres:17.11.0.004`, `storage-api:v1.82.1`; the pinned ones stay, so no re-pull) and clearing session #1's and #2's scratchpads. The import export is kept in the DLD workspace's `reports/2026-11-13-dld-import/export/`, with the same manifest and media as the scratchpad copies. Kept in session #2's scratchpad (27 MB): `scripts/` (the bypass scripts) and the A8 logs.
   - OrbStack is running (Einar started it); no stack is up. The stack volumes of both slots are kept.
-
-**Parked (one line each; not to be raised unless Einar does)**
-- Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.
-- B1, removing media files: proposal in `docs/plans/2026-11-16-proposal-media-removal.md`; the test image `profun-thungamidja.jpg` (asset `8a0defb0…`) stays archived (hidden) in `dld`'s library until then.
-- Content-aware „Breytt eftir birtingu": proposal in `docs/plans/2026-11-16-proposal-content-aware-status.md`.
-- Firefox and Safari: preview in a new tab untested there.
-- Two rare preview cases still reach the site's error page (a draft linking to an unpublished entry; a draft missing only its address).
-- A path or `https://dld.is/…` link inside a formatted paragraph is a plain link, not rewritten (Hub renderer).
-- The contact form on the site still sends nothing: a gate for the `dld.is` launch, not for this.
-- The switch to `dld.is`: no date; redirect map from `src/content/data/legacy-paths.ts`, the two noindex switches, `siteConfig.url`, the CMS site's base URL.
-- Captions and photographer credits: stored, not shown; DLD to say where.
-- The nine conflicts between the two operating modes listed in the DLD workspace `CLAUDE.md`: Einar's to settle.
-- Root `tsconfig.json` brace globs make `pnpm typecheck` skip `apps/demo-site` (found by the timeout's builder).
-- Three archived test drafts and Einar's archived empty draft sit in `dld`'s archive; harmless.
 
 ---
 
@@ -546,6 +564,26 @@ Asked "Do you approve copy batch 1, with your corrections?", Einar: "**Approve a
 
 - Every string in [copy-batch-1.md](copy-batch-1.md) is approved as it stands in `is.ts` on `integration/track-a` (`dc6d338`), "Hlaða upp mynd" included. No corrections PR.
 - The coordinator's reading: the three strings listed under "need a decision" (`picker.confirmMany`, `upload.progress`, `editor.list.noRoom`) are approved as written too; the suggested forms are not applied. They stay recorded there should he want them later.
+
+### 2026-11-16: session #3
+
+- Opening rule: "**its important to not get lost in small edge cases.**"
+- "**no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk.**"
+- The rest of session #3 was Einar's own editor requests (PRs #94 to #101); their rulings are in the platform record, [docs/platform/STATUS.md](../../platform/STATUS.md).
+
+### 2026-11-17: the handoff to session #4
+
+Einar, asking for the handoff: "**You did not start any of the defined tasks. Those should be exactly where Session #2 left them: the handbook approval, the email to DLD, E7 (inviting editors, the walkthrough), and the leave-behind docs (WP9). Session #4's job is those tasks.**" Then, on the analysis:
+
+- "**Session #4 is one coordinator for both tracks, not DLD only: the editor and platform work, and DLD's onboarding. Build the handoff so the tracks stay apart inside it**"
+- Records: "**Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there. DLD's STATUS.md stays about DLD and links to it.**" (It is [docs/platform/STATUS.md](../../platform/STATUS.md).)
+- "**In START.md, tell Session #4 to run visual and design iteration in a side session or an agent that reports back, and to keep its own thread for decisions, merges and deploys. Default effort medium; high for the handbook rework and for anything touching invitations, auth or production data.**"
+- "**Visual work: I see it running before the PR opens (a local build and short recordings at normal speed).**"
+- "**At the start of each working day Session #4 gives me both tracks in two lines each, so neither disappears behind the other.**"
+- The freeze: "**[It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7.]**" And: "**Write the freeze line into PLAN.md in the words of your answer to question 2.**"
+- The draft „test 1234567": "**[it is mine; it may be deleted].**"
+- The two leftovers in the DLD workspace (`.playwright-mcp/` and the `motion-lab` entry in `.claude/launch.json`): "**[remove both].**" Done the same day.
+- **"Afrita slóð" and "Slóð afrituð": [approved].**
 
 ### Gates still ahead, each needing Einar
 
