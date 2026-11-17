@@ -237,6 +237,13 @@ describe('supabase/config.toml security settings', () => {
     expect(html).not.toMatch(/kóð/i);
   });
 
+  // The Auth integration tests read the mails as sent and refuse any run of six digits in them
+  // (a one-time code). A colour written as six digits (the editor's ink is one) would fail them, so
+  // the templates' colours are checked here as well, where no stack is needed.
+  it.each([...SIGNS_NO_ONE_IN, 'invite', 'recovery'])('[auth.email.template.%s] has no run of six digits, a colour included', (name) => {
+    expect(readFileSync(join(repoRoot, `supabase/templates/${name}.html`), 'utf8')).not.toMatch(/\d{6,}/);
+  });
+
   it('[auth.email.template.invite] says the editor chooses a password (PW-03)', () => {
     const html = readFileSync(join(repoRoot, 'supabase/templates/invite.html'), 'utf8');
     expect(html).toContain('lykilorð');
