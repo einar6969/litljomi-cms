@@ -34,12 +34,16 @@ export async function waitForNewMessage(email: string, seen: Set<string>, timeou
 /**
  * The emailed link: the CMS's own `/auth/confirm` page with the token hash (the invite and
  * email-change templates, decision 41.1; the sign-in email has none, decision 72.1), which must be
- * on the local CMS. It relies on the mail template keeping exactly one `href` to `/auth/confirm`; a
- * template change that adds or renames links must update this.
+ * on the local CMS. A mail with a button carries that link twice, on the button and written out
+ * under it (Einar, 2026-11-17), and both must be the same link. It relies on the mail template
+ * keeping exactly those two `href`s to `/auth/confirm`; a template change that adds or renames links
+ * must update this.
  */
 export function confirmLinkOf(message: Message): URL {
   const hrefs = [...message.HTML.matchAll(/href="([^"]+)"/g)].map((m) => m[1]!.replaceAll('&amp;', '&'));
   const links = hrefs.filter((href) => URL.canParse(href) && new URL(href).pathname === '/auth/confirm');
-  if (links.length !== 1) throw new Error(`expected one /auth/confirm link in the mail "${message.Subject}", found ${links.length}`);
+  if (links.length !== 2 || links[0] !== links[1]) {
+    throw new Error(`expected the same /auth/confirm link twice in the mail "${message.Subject}", found ${links.length}${links.length === 2 ? ' that differ' : ''}`);
+  }
   return requireLoopback(links[0]!);
 }
