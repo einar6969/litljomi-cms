@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | Einar's: **call the freeze** when his own editor changes are done. Then, in order: the handbook reworked (text and all 14 screenshots), the walkthrough checklist and invitation steps fixed, his approval, the email to DLD, E7. WP9 waits for his word. PLAN.md, "The freeze" and WP7 to WP9. |
+| Next action | **The freeze is called (Einar, 2026-11-17). WP7 is running** in a side session: the handbook's text reworked, all 14 screenshots re-shot, the walkthrough checklist and the invitation steps fixed. Then Einar's: his approval of the handbook (E6), the email to DLD, E7. WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -24,13 +24,13 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - Shipped on the platform since 2026-11-13, all generic: A7, A11, A12, L1 to L6, the import command with order and thumbnails, „Litljómi vefstjórn" (interface and the six hosted email templates), the help dialog, root-relative links, preview in a new tab, the preview-refused message, the live reconciliation (`cms.site_entry_checks`), the SDK read timeout. On the site: CMS source only, link hardening, tolerant drafts, focal point.
 
 **On hold at Einar's word (do not start)**
-- **The freeze**, not called. Einar, 2026-11-17: „It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7." The line itself: PLAN.md, „The freeze".
+- **The freeze: called on 2026-11-17** ("I call the freeze. Start WP7 by PLAN.md's steps."), so the handbook rework below is no longer on hold. His earlier words, 2026-11-17: „It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7." The line itself: PLAN.md, „The freeze".
 - **The handbook:** DLD workspace `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` with `drafts/handbok-myndir/` (14 screenshots, taken 16 Nov 10:16–10:50, before PRs #95 to #101). Unchanged since then. Known wrong now: PLAN.md WP7.
 - **The email to DLD:** `drafts/2026-11-16-e7/postur-til-dld.md`; decisions in `akvardanir-fyrir-einar.md` (three left: captions included or extra; mention Icelandic-only interface; when to send). Still true to today's editor (checked 2026-11-17). The 13 November meeting did not take place.
 - **E7:** inviting DLD's editors and the walkthrough (`bodsferli-e7.md`, `kynning-gatlisti.md`). Both carry stale labels: PLAN.md WP8.
 - **WP9**, the leave-behind docs. Einar, 2026-11-16: „no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk."
 
-**Open, on the path:** Einar's closed list of three editor changes is merged, deployed and complete (2026-11-17); one real-mail check of the new emails is his. Then the freeze, when he calls it, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
+**Open, on the path:** Einar's closed list of three editor changes is complete and his real-mail check passed ("both links go straight to vefstjorn.is and the design reads fine"). The freeze is called; WP7 is running. After it, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
 
 **Parked (one line each; not to be raised unless Einar does)**
 - Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.
@@ -596,6 +596,8 @@ Einar, asking for the handoff: "**You did not start any of the defined tasks. Th
 - „test 1234567": "**archive it through the editor, the supported way, not with SQL.**" Done 2026-11-17.
 - The archive: "**the untitled empty one is mine. The five titled "Prófun … (má eyða)" are test entries left by the earlier sessions' checks; record them as that. Leave the archive as it is for now, and add one step to WP8, before the walkthrough: my decision on whether to clear the test entries out of it.**"
 - The three entries: "**accepted. All 62 are confirmed live; correct the "59 of 62" wherever the records still say it.**"
+
+- The freeze: "**The mail check is done: both links go straight to vefstjorn.is and the design reads fine. I call the freeze. Start WP7 by PLAN.md's steps.**" With: "**Run the handbook rework and the 14 screenshots in a side session or agents, not in your own thread.**" and "**Clear the four worktrees; I have what I want from them.**"
 
 ### Gates still ahead, each needing Einar
 

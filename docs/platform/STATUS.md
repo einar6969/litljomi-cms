@@ -7,7 +7,7 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 | Last updated | 2026-11-17, coordinator session #4 |
 | Production | `production` = `b32b1b7` (PR #104); `main` is the same code plus docs; it carries #102, #103 and #104. No open PR. The hosted email templates are the new ones since 2026-11-17 (each body's SHA-256 equals its file) |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
-| The freeze | Not called yet. Einar's closed list of three editor changes is merged and deployed (2026-11-17); the hosted email templates are applied too; a real-mail check remains. Until he calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
+| The freeze | **Called by Einar on 2026-11-17**, after PR #104 and the hosted email templates. Frozen until the walkthrough is done and the handbook re-shot: anything an editor sees or reads that the handbook or walkthrough describes. Allowed: fixes that change nothing on screen, security and dependency updates, backend work, other tenants' modules, each checked against the handbook before it merges ([PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
 ## Production today (checked 2026-11-17)
@@ -66,7 +66,7 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
-- **Einar's closed list of editor changes (2026-11-17) is merged, deployed and complete:** the share image (#102), the email templates (#103, hosted templates applied), the account page (#104). Left, Einar's: one real mail (a new-password email to himself from vefstjorn.is) to see that both links go straight to `https://vefstjorn.is/auth/confirm…` with no tracking redirect, and how the design reads in his mail client; the sign-in mails must still carry no link.
+- Einar's closed list of editor changes (2026-11-17) is merged, deployed and complete: the share image (#102), the email templates (#103, hosted templates applied), the account page (#104). His real-mail check passed. **The editor is frozen** (the table above); nothing on this track is in progress.
 - Reviewer Minors left: #104 (the code field chosen by comparing display text, and the six-digit check run twice, in `ChangePasswordForm.tsx`; focus not moved after a successful change; a hard-coded `2` in `account.spec.ts` wants a comment; one overlong comment line in `PasswordField.tsx`; the earlier session can stay live in Auth, held by nobody, if its sign-out fails); #103 (an unused `.line` rule in two templates; the templates' head comment still says "no … links"; the `rejects` cases assert inequality only; `linkUse` needs the attribute order `clicktracking` then `href`); #102 (`publicOrigin()` read once per process; the matcher test uses a made-up file name).
 - Guard-test gaps that were on `main` before #103, not started (hardening on neither track; told to Einar 2026-11-17): `email_change` is in neither the template-action allowlist nor the six-digits test; the external-resource pattern does not block `<object data=`.
 
@@ -129,3 +129,4 @@ After PR #98 shipped too subtle to see: "**The key lesson is that passing tests 
 - The Open Graph image (in the mockups side session, per its hand-over note): OG-B.
 - The emails (same session, per its note): Email-4B; "**Approve all**" for the labels "Boð í vefstjórn", "Nýtt lykilorð", "Breyting á netfangi", "Staðfesting", "Innskráning" and the line "Virkar hnappurinn ekki? Afritaðu þennan hlekk í vafrann þinn:"; and "**lets drop the hosted logo for now**".
 - The coordinator's call: an editor whose session has lapsed keeps a way to sign out from the page they are on, as before the account page.
+- The hosted templates: "**Yes, apply them**". Then, on the real mail and the freeze: "**The mail check is done: both links go straight to vefstjorn.is and the design reads fine. I call the freeze. Start WP7 by PLAN.md's steps.**"

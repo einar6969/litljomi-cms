@@ -48,6 +48,8 @@ Added 2026-11-17, Einar's rulings for session #4 (verbatim in STATUS.md, "Ruling
 
 ## The freeze
 
+**Called by Einar on 2026-11-17**, with production at `b32b1b7` and the hosted email templates applied: "I call the freeze. Start WP7 by PLAN.md's steps."
+
 Einar, 2026-11-17: "It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7."
 
 The line, in the words of session #3's answer that he asked to be written here:
@@ -68,13 +70,13 @@ The line, in the words of session #3's answer that he asked to be written here:
 | ☑ | **WP4** The site reads from the CMS | Now, from WP1's branch | A stack, once WP5 has data | none |
 | ☑ | **WP5** Rehearse the import locally | WP1's branch builds, WP3 has a head | Slot 2 | none |
 | ☑ | **WP6** Production: tenant, import, connect the site | WP2, WP3 deployed, WP4 and WP5 passed | none | **E3, E4, E5** |
-| ◐ | **The editor track** Einar's own editor changes | Now, change by change | A local build to show | names each change, looks before the PR |
+| ☑ | **The editor track** Einar's own editor changes | Now, change by change | A local build to show | names each change, looks before the PR |
 | ◐ | **WP7** Copy and handbook | Copy done; the handbook is reworked when Einar calls the freeze | A local copy of the CMS from the export | **F** calls the freeze, **E6** approves |
 | ☐ | **WP8** Editors | After WP7 | none | **E7**: email, invitations, walkthrough |
 | ☐ | **WP9** Leave-behind | Waits for Einar's word („dont start WP9 yet", 2026-11-16) | none | none |
 | ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
-**Running now:** nothing (2026-11-17). WP1 to WP6 and the clean-up are done. The editor track runs at Einar's pace until he calls the freeze; WP7, WP8 and WP9 wait for him.
+**Running now:** WP7, in a side session (2026-11-17). WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
 
 ## 4. Einar's steps, in order
 
@@ -85,7 +87,7 @@ The line, in the words of session #3's answer that he asked to be written here:
 | E3 ☑ | Provisions tenant `dld`, and an editor address he controls for the import, one with no authenticator set up (runbook §2, steps 7 and 8) | After the deploy that carries the module | 5 min |
 | E4 ☑ | Runs the production import, signed in as that editor: the first batch, a look, then the rest | After E3 and a clean rehearsal | Measured in WP5 |
 | E5 ☑ | Sets the site's variables on Vercel project `dld`, provisions the site at `https://dld.litljomi.is` and its preview (runbook §2, 11b–11d), and says yes to merging the site branch into `dld-is` `main` | After E4 | 15 min |
-| F | Calls the freeze (2026-11-17: "It starts when I say") | When his own editor changes are done | one word |
+| F ☑ | Calls the freeze (called 2026-11-17) | When his own editor changes are done | one word |
 | E6 | Approves the handbook (copy batch 2, DLD's labels, is approved and live) | After the freeze and WP7's rework | 20 min |
 | E7 | Sends the one email to DLD, runs the `provision editor` commands once DLD has named its editors, holds the walkthrough (WP8) | After E6 | his call |
 
