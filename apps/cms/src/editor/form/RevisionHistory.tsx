@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { restoreRevisionAction, type RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
 import { t } from '@/i18n/is';
+import { formatDateTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
@@ -35,8 +36,6 @@ function reopenRestored() {
   url.searchParams.set(RESTORED_PARAM, '1');
   window.location.assign(url.toString());
 }
-
-const when = (iso: string) => new Date(iso).toLocaleString('is-IS', { timeZone: 'Atlantic/Reykjavik', dateStyle: 'medium', timeStyle: 'short' });
 
 /**
  * The entry's revision history (spec §5.5; plan M2-16): its published revisions, newest first,
@@ -91,7 +90,7 @@ export function RevisionHistory({ entryId, revisions, version, disabled = false,
               <p className="text-sm">
                 {h.publishedAt}{' '}
                 <time className="mono" dateTime={r.committedAt}>
-                  {when(r.committedAt)}
+                  {formatDateTime(r.committedAt)}
                 </time>{' '}
                 {r.mine ? h.byMe : h.byOther}
               </p>
