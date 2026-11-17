@@ -10,11 +10,11 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 | The freeze | **Called by Einar on 2026-11-17**, after PR #104 and the hosted email templates. Frozen until the walkthrough is done and the handbook re-shot: anything an editor sees or reads that the handbook or walkthrough describes. Allowed: fixes that change nothing on screen, security and dependency updates, backend work, other tenants' modules, each checked against the handbook before it merges ([PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
-## Production today (checked 2026-11-17)
+## Production today (checked 2026-11-17, after PR #105)
 
-- Hub `production` = `b32b1b7` (merge of PR #104); `main` = the same code plus docs commits. No open PR.
+- Hub `production` = `2c45651` (merge of PR #105); `main` = the same code plus docs commits. No open PR.
 - Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
-- Vercel: `vefstjorn` (vefstjorn.is) serves `b32b1b7` (the share image and the account page seen live); `vefstjorn-demo` (demo.vefstjorn.is) answers; `dld` serves dld.litljomi.is from the site repository's `main` (`4b99e13`). vefstjorn.is/login, demo.vefstjorn.is/events and dld.litljomi.is answer 200.
+- Vercel: `vefstjorn` (vefstjorn.is) serves `2c45651` (the share image and the account page seen live at `b32b1b7`; #105 changed no app code); `vefstjorn-demo` (demo.vefstjorn.is) answers; `dld` serves dld.litljomi.is from the site repository's `main` (`98d28e5`). vefstjorn.is/login, demo.vefstjorn.is/events and dld.litljomi.is answer 200.
 - Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages: SDK 0.2.3, rich-text 0.2.2.
 - Tenants: `demo`, `labak`, `dld` (DLD's state: its own STATUS.md).
 - Nothing running locally: no containers, no servers, no agent, no session.
@@ -31,7 +31,7 @@ Einar's rulings (verbatim under "Rulings" below), on top of the Hub `CLAUDE.md`:
 
 ## Editor changelog
 
-One line per change an editor can see, newest first. The DLD handbook's screenshots and text show the editor as it was on production `67acb88` (16 Nov, before PR #94).
+One line per change an editor can see, newest first. The DLD handbook's first screenshots and text showed the editor as it was on production `67acb88` (16 Nov, before PR #94); it was reworked and re-shot against the frozen editor on 2026-11-17 (DLD's STATUS.md).
 
 | Date | PR | What an editor sees |
 |---|---|---|

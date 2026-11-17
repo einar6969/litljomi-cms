@@ -73,10 +73,10 @@ The line, in the words of session #3's answer that he asked to be written here:
 | ☑ | **The editor track** Einar's own editor changes | Now, change by change | A local build to show | names each change, looks before the PR |
 | ☑ | **WP7** Copy and handbook | Copy done; the handbook is reworked when Einar calls the freeze | A local copy of the CMS from the export | **F** calls the freeze, **E6** approves |
 | ☐ | **WP8** Editors | After WP7 | none | **E7**: email, invitations, walkthrough |
-| ◐ | **WP9** Leave-behind | Started 2026-11-17 on Einar's word („start WP9 now, leave the walkthrough part open") | none | none |
+| ◐ | **WP9** Leave-behind | Done 2026-11-17 except the invitation and walkthrough parts, which wait for E7 (merged `555bd23`) | none | none |
 | ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
-**Running now:** nothing. WP7 is done: Einar approved the handbook on 2026-11-17 and it is filed. WP8 is next, at his word, starting with his email to DLD; WP9 waits for his word. WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
+**Running now:** nothing. WP7 is done and the email is sent (2026-11-17). WP8 waits for DLD's reply and Elisa's return. WP9 is merged except its walkthrough parts. WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
 
 ## 4. Einar's steps, in order
 
@@ -267,7 +267,7 @@ Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; reco
 **Steps, after WP7, each at Einar's word.** Effort: high for anything touching invitations, auth or production data.
 1. **Sent 2026-11-17**, with the handbook attached; one editor invited the same day, the other when she is back. Now waiting for DLD's reply. Before: Einar sends the email himself and says when it is out and what DLD reply; nothing on E7 until then (2026-11-17). Since 2026-11-17 the email also answers DLD's reply of 12 November (found that day); the coordinator finishes the draft with him. **The walkthrough is the meeting DLD proposed, after Elisa is back** (away a week from 13 November), and **E7 waits for DLD's answer to this email.** Its open decisions are settled: captions and credits are included if DLD want them shown; the Icelandic-only interface is not raised in the email. It asks DLD who gets access and when to meet.
 2. Before the walkthrough: add one video through the live editor on a throwaway draft, look at it with „Forskoða", do not publish, then archive the draft and its still image (Einar, 2026-11-17: yes). **The archive is not cleared before the walkthrough** (Einar, 2026-11-17): an archived entry never reaches the site (`api.worker_release_snapshot` takes only `archived_at is null`), and `profun-tengla-ma-eyda` has a publish request row, so it cannot be deleted without removing one. At the walkthrough Einar says out loud that nothing is published from the „Í skjalasafni" list (a line in `kynning-gatlisti.md`). Done 2026-11-17: the video test (a draft with one video and an uploaded still, seen with „Forskoða", never published, archived; its still image archived by one guarded statement on his word, since the editor cannot archive a file); „test 1234567" archived through the editor; `home`, `contact` and `ingolfstorg` seen reading „Birt á vef" (all 62 entries confirmed live).
-3. When DLD has named the editors in writing: hand Einar one `provision editor` command per address (tenant `a98c9da1-8c8e-45cc-ac96-03c016af94ef`), each address checked character by character. He runs them just before the meeting; the link lasts one hour.
+3. One `provision editor` command per address (tenant `a98c9da1-8c8e-45cc-ac96-03c016af94ef`), each address checked character by character; Einar runs them. The link lasts 24 hours since 2026-11-17 (one hour before), so an invitation can go ahead of the meeting. Done 2026-11-17 for DLD's first editor (not yet accepted that morning); the second is invited when she is back.
 4. Check, read-only, that each editor has a membership and has signed in.
 5. Einar holds the walkthrough.
 
