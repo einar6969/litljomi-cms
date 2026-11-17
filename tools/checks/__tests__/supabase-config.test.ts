@@ -113,7 +113,8 @@ describe('supabase/config.toml security settings', () => {
   const EMAIL_CHANGE_LINK = '{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email_change';
   // Einar, 2026-11-17: a mail with a button also writes its link out under it ("Virkar hnappurinn
   // ekki?"), for a reader whose mail program shows no button. It is the same link a second time,
-  // as an anchor whose text is the link itself; nothing else in the mail may carry it.
+  // as an anchor whose text is the link itself. For the invitation and the reset, `linkUse` below
+  // holds the mail to exactly those two uses: the button's `href`, and that one whole anchor.
   describe.each([
     ['magic_link', ['{{ .SiteURL }}'], []],
     ['confirmation', ['{{ .SiteURL }}'], []],
@@ -225,16 +226,59 @@ describe('supabase/config.toml security settings', () => {
   // PW-03: the invitation and reset mails sign in only through their one confirm-page link, which
   // the confirm page verifies by POST. Besides that link's own `{{ .SiteURL }}` and `{{ .TokenHash }}`,
   // they may use only `{{ .SiteURL }}`: no code (`{{ .Token }}`), no Auth link, nothing else.
+  const escapeRegExp = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+  /**
+   * How a mail uses its confirm-page link. `writtenOut` counts the whole written-out anchors: the
+   * link as `href`, no template action in any other attribute, and the `&amp;`-escaped link as the
+   * anchor's entire text. With those anchors removed, `buttons` counts the `href`s to the link that
+   * are left, and `beyond` lists every template action left once those `href`s are removed too. So
+   * a copy of the link anywhere else (a `title`, a comment, a hidden preheader, a third anchor, or
+   * an anchor with other words as its text) is counted or listed, never passed over.
+   */
+  function linkUse(html: string, link: string): { writtenOut: number; buttons: number; beyond: string[] } {
+    const shown = link.replace('&', '&amp;');
+    const anchor = new RegExp(`<a clicktracking="off" href="${escapeRegExp(link)}"(?:(?!\\{\\{)[^>])*>${escapeRegExp(shown)}</a>`, 'g');
+    const writtenOut = html.match(anchor)?.length ?? 0;
+    const parts = html.replace(anchor, '').split(`href="${link}"`);
+    return { writtenOut, buttons: parts.length - 1, beyond: actionsBeyondSiteUrl(parts.join('')) };
+  }
+  const ONE_BUTTON_ONE_WRITTEN_OUT = { writtenOut: 1, buttons: 1, beyond: [] };
+
   it.each([
     ['invite', INVITE_LINK],
     ['recovery', RECOVERY_LINK],
-  ])('[auth.email.template.%s] has no template action beyond its one confirm-page link', (name, link) => {
+  ])('[auth.email.template.%s] has no template action beyond its confirm-page link, on the button and written out once', (name, link) => {
     const html = readFileSync(join(repoRoot, `supabase/templates/${name}.html`), 'utf8');
-    const parts = html.split(`href="${link}"`);
-    expect(parts, `${name}.html has the link ${link} exactly twice: the button and the written-out link`).toHaveLength(3);
-    const rest = parts.join('').split(`>${link.replace('&', '&amp;')}</a>`);
-    expect(rest, `${name}.html writes the link out exactly once, as its own anchor's text`).toHaveLength(2);
-    expect(actionsBeyondSiteUrl(rest.join('')), `${name}.html may use only its link and ${ALLOWED_ACTION}`).toEqual([]);
+    expect(linkUse(html, link), `${name}.html may use only its link (the button and one written-out anchor) and ${ALLOWED_ACTION}`).toEqual(ONE_BUTTON_ONE_WRITTEN_OUT);
+  });
+
+  // The check itself: a mail shaped like the templates passes, and a further copy of the link is caught
+  // wherever it hides.
+  describe('the link check', () => {
+    const shown = INVITE_LINK.replace('&', '&amp;');
+    const button = `<a clicktracking="off" href="${INVITE_LINK}" style="display:inline-block;">Samþykkja boð</a>`;
+    const written = `<a clicktracking="off" href="${INVITE_LINK}" class="ink" style="color:#1a1916;">${shown}</a>`;
+    const mail = (...parts: string[]) => `<p>Open {{ .SiteURL }}.</p>${parts.join('<br>')}`;
+
+    it('accepts the button and one written-out anchor', () => {
+      expect(linkUse(mail(button, written), INVITE_LINK)).toEqual(ONE_BUTTON_ONE_WRITTEN_OUT);
+    });
+
+    it.each([
+      ['a hidden preheader holding the link', mail(`<div style="display:none">${shown}</div>`, button, written)],
+      ['the link in an HTML comment', mail(`<!-- ${INVITE_LINK} -->`, button, written)],
+      ['a second anchor with other words as its text and the link in its title', mail(button, `<a clicktracking="off" href="${INVITE_LINK}" title="${shown}">Opna</a>`)],
+      ['a written-out anchor that also carries the link in a title', mail(button, written.replace(' class="ink"', ` title="${shown}"`))],
+      ['a third anchor', mail(button, written, button)],
+      ['the link written out twice', mail(button, written, written)],
+      ['a written-out anchor with words beside the link', mail(button, written.replace(`>${shown}<`, `>Hlekkur: ${shown}<`))],
+      ['no written-out anchor', mail(button)],
+      ['no button', mail(written)],
+      ['a one-time code beside the two links', mail(button, written, '{{ .Token }}')],
+    ])('rejects %s', (_what, html) => {
+      expect(linkUse(html, INVITE_LINK)).not.toEqual(ONE_BUTTON_ONE_WRITTEN_OUT);
+    });
   });
 
   it.each(['invite', 'recovery'])('[auth.email.template.%s] has no one-time code', (name) => {
