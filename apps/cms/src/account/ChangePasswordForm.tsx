@@ -29,11 +29,11 @@ type Props = {
  * 1. A sign-in with the account's address and the current password. This is what proves the
  *    current password: GoTrue (v2.197.0) ignores a `current_password` sent with the update. It is
  *    also the recent sign-in `secure_password_change` asks for; an editor's session is usually
- *    older than its 24 hours. The browser now holds this new session.
+ *    older than its 24 hours. The browser now holds this new session, and the one it held before
+ *    is ended in Auth at once (`endSession`), so a refusal in step 2 or 3 leaves no session behind.
  * 2. With an authenticator: the code, verified with the account's own factor, which raises the new
  *    session to `aal2` (app/auth/password/TotpCodeForm.tsx).
- * 3. The update. Auth then ends every other session of the account, the one this tab held before
- *    step 1 included; this browser stays signed in.
+ * 3. The update. Auth then ends every other session of the account; this browser stays signed in.
  *
  * A refusal is said under the field it is about, anything else for the whole form (outcome.ts); the
  * field is emptied and takes the focus. Each password field has a "Sýna lykilorð" button
@@ -118,12 +118,14 @@ async function change(email: string, current: string, next: string, code: string
   // A code that cannot be right is refused before the sign-in, which would make a session for nothing.
   if (code !== null && !CODE.test(code)) return { field: 'code', message: t.password.codeRefused };
   const { auth } = createBrowserEditorClient();
+  const previous = await previousAccessToken(auth);
   try {
     const { error } = await auth.signInWithPassword({ email, password: current });
     if (error) return currentPasswordFailure(error);
   } catch (error) {
     return currentPasswordFailure(error);
   }
+  await endSession(auth, previous);
   if (code !== null) {
     const message = await verifyTotpCode(code);
     if (message !== null) return { field: message === t.password.codeRefused ? 'code' : null, message };
@@ -133,5 +135,32 @@ async function change(email: string, current: string, next: string, code: string
     return error ? newPasswordFailure(error) : null;
   } catch (error) {
     return newPasswordFailure(error);
+  }
+}
+
+type BrowserAuth = ReturnType<typeof createBrowserEditorClient>['auth'];
+
+/** The access token of the session the browser holds before the form signs in, or null. */
+async function previousAccessToken(auth: BrowserAuth): Promise<string | null> {
+  try {
+    return (await auth.getSession()).data.session?.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Ends the session the browser held before the sign-in, in Auth, by that session's own token
+ * (`/logout`, this session only), so the sign-in never leaves a second session behind, whether the
+ * code or the new password is then accepted or refused. The browser already holds the new session;
+ * this does not touch it or the cookies. A failure is left alone: that session then ends with the
+ * password change, or by itself.
+ */
+async function endSession(auth: BrowserAuth, accessToken: string | null): Promise<void> {
+  if (accessToken === null) return;
+  try {
+    await auth.admin.signOut(accessToken, 'local');
+  } catch {
+    // Left to the password change or the session's own end.
   }
 }

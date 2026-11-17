@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const auth = vi.hoisted(() => ({
+  getSession: vi.fn(),
   signInWithPassword: vi.fn(),
   updateUser: vi.fn(),
+  admin: { signOut: vi.fn() },
   mfa: { listFactors: vi.fn(), challengeAndVerify: vi.fn() },
 }));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: vi.fn(() => ({ auth })) }));
@@ -33,6 +35,8 @@ let warns: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   vi.clearAllMocks();
   ran.length = 0;
+  auth.getSession.mockResolvedValue({ data: { session: { access_token: 'previous-token' } }, error: null });
+  auth.admin.signOut.mockImplementation(async () => (ran.push('end previous'), { data: null, error: null }));
   auth.signInWithPassword.mockImplementation(async () => (ran.push('sign in'), { data: { session: {} }, error: null }));
   auth.mfa.listFactors.mockImplementation(async () => (ran.push('factors'), { data: { all: [FACTOR], totp: [FACTOR], phone: [] }, error: null }));
   auth.mfa.challengeAndVerify.mockImplementation(async () => (ran.push('code'), { data: {}, error: null }));
@@ -97,9 +101,30 @@ describe('<ChangePasswordForm />', () => {
   it('signs in with the current password, then sets the new one, both from the browser', async () => {
     await render();
     await submit();
-    expect(ran).toEqual(['sign in', 'update']);
+    expect(ran).toEqual(['sign in', 'end previous', 'update']);
     expect(auth.signInWithPassword).toHaveBeenCalledExactlyOnceWith({ email: EMAIL, password: CURRENT });
     expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: NEXT });
+  });
+
+  // The sign-in makes a new session, which the browser then holds: the one it held before is ended
+  // by its own token, so a refused code or new password leaves no session behind.
+  it('ends the session the browser held before the sign-in, for that session only, also when the new password is then refused', async () => {
+    auth.updateUser.mockResolvedValue(refusal(422, 'weak_password'));
+    await render();
+    await submit({ next: 'abc' });
+    expect(ran).toEqual(['sign in', 'end previous']);
+    expect(auth.admin.signOut).toHaveBeenCalledExactlyOnceWith('previous-token', 'local');
+  });
+
+  it('ends no session when the current password is refused, and goes on when ending the previous one fails', async () => {
+    auth.signInWithPassword.mockResolvedValueOnce(refusal(400, 'invalid_credentials'));
+    await render();
+    await submit();
+    expect(auth.admin.signOut).not.toHaveBeenCalled();
+
+    auth.admin.signOut.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await submit();
+    expect(status()).toBe(t.account.changed);
   });
 
   it('says the password was changed and empties the fields', async () => {
@@ -214,7 +239,7 @@ describe('<ChangePasswordForm />', () => {
     it('signs in, verifies the code with the account\'s own factor, then sets the password', async () => {
       await render(true);
       await submit();
-      expect(ran).toEqual(['sign in', 'factors', 'code', 'update']);
+      expect(ran).toEqual(['sign in', 'end previous', 'factors', 'code', 'update']);
       expect(auth.mfa.challengeAndVerify).toHaveBeenCalledExactlyOnceWith({ factorId: FACTOR.id, code: CODE });
       expect(status()).toBe(t.account.changed);
       expect(code().value).toBe('');

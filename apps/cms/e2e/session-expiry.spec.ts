@@ -6,7 +6,7 @@ import { UNSAVED_KEY_PREFIX } from '../src/editor/unsaved';
 import { createNews } from './support/editor';
 import { PERSONA_EMAILS } from './support/personas';
 import { sessionState } from './support/session';
-import { openAccount, signIn, signOutFromEditor } from './support/sign-in';
+import { signIn } from './support/sign-in';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_labak') });
@@ -48,18 +48,16 @@ test('an expired session loses no work: the save lands after signing in again in
   await expect(page.getByLabel(TITLE)).toHaveValue('Skrifað eftir að innskráningin rann út');
 });
 
-// "Skrá út" is on the account page, which needs the session: here the save fails for another reason
-// (the network), so the copy is in the tab while the editor is still signed in.
-test('signing out removes the tab\'s copy of unsaved changes', async ({ page }) => {
-  // A session of its own, which the sign-out ends: the stored one must last for the other specs.
-  await signIn(page, PERSONA_EMAILS.editor_labak);
+// "Skrá út" is on the account page, which needs a session; the notice about a lapsed one offers it
+// too, so the editor can still sign out from the entry.
+test('signing out removes the tab\'s copy of unsaved changes', async ({ page, context }) => {
   await createNews(page);
-  await page.route(page.url(), (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+  await context.clearCookies();
   await page.getByLabel(TITLE).fill('Óvistað');
-  await expect.poll(() => page.evaluate(unsavedKeys, UNSAVED_KEY_PREFIX), SAVED).toHaveLength(1);
-
-  await openAccount(page);
+  await expect(page.getByRole('alert').filter({ hasText: t.editor.signedOut })).toBeVisible(SAVED);
   expect(await page.evaluate(unsavedKeys, UNSAVED_KEY_PREFIX)).toHaveLength(1);
-  await signOutFromEditor(page);
+
+  await page.getByRole('button', { name: t.app.signOut }).click();
+  await page.waitForURL(/\/login$/);
   expect(await page.evaluate(unsavedKeys, UNSAVED_KEY_PREFIX)).toHaveLength(0);
 });
