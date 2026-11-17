@@ -18,7 +18,8 @@ type Props = {
 
 /**
  * A required password field with a "Sýna lykilorð" button at its end: pressed, the field shows what
- * is typed; pressed again, or when the form is emptied (a reset), it hides it. The button is a
+ * is typed; pressed again, or when the form is submitted or emptied (a reset), it hides it, so a
+ * password is not left readable on the screen while the form is sent or after it has failed. The button is a
  * toggle (`aria-pressed`) with one name, beside the label, never inside it, so it is no part of the
  * field's name. It is a plain button: it never submits the form, and the value stays the browser's
  * (the field is not controlled), so nothing of it is kept in React state.
@@ -32,7 +33,11 @@ export function PasswordField({ id, name, label, autoComplete, help, error, inpu
     if (!form) return;
     const hide = () => setShown(false);
     form.addEventListener('reset', hide);
-    return () => form.removeEventListener('reset', hide);
+    form.addEventListener('submit', hide);
+    return () => {
+      form.removeEventListener('reset', hide);
+      form.removeEventListener('submit', hide);
+    };
   }, [input]);
   const toggle = (
     <button type="button" className="icbtn pw-eye" aria-label={t.password.show} title={t.password.show} aria-pressed={shown} aria-controls={id} onClick={() => setShown((was) => !was)}>

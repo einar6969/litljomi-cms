@@ -59,6 +59,9 @@ export const arrangeEmailChange = () => run<{ id: string; oldAddress: string; ne
 /** The address Auth holds for an account. */
 export const addressOf = (id: string) => run<{ email: string }>('address-of', id);
 
+/** How many sessions Auth holds for the account (auth.sessions). */
+export const sessionCount = async (id: string) => (await run<{ sessions: number }>('session-count', id)).sessions;
+
 /** Removes a throwaway account, and its platform admin row if it has one. */
 export const removeUser = (id: string) => run<{ removed: true }>('remove-user', id);
 

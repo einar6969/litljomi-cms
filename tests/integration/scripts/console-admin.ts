@@ -213,6 +213,12 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     return { email: user.json.email as string };
   },
 
+  // account.spec.ts: how many sessions Auth holds for an account, read from auth.sessions.
+  async 'session-count'(userId) {
+    const [row] = await ownerQuery<{ sessions: number }>('select count(*)::int as sessions from auth.sessions where user_id = $1', [userId]);
+    return { sessions: row!.sessions };
+  },
+
   // A platform admin's row would keep its account from being deleted (tenancy migration); none
   // but arrange-totp-admin's has one.
   async 'remove-user'(userId) {

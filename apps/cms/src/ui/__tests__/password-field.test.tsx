@@ -65,6 +65,19 @@ describe('<PasswordField />', () => {
     expect(input().type).toBe('password');
   });
 
+  it('hides the field again when the form is submitted, and keeps what was typed', async () => {
+    await render();
+    input().value = 'leyndarmál';
+    await press();
+    expect(input().type).toBe('text');
+    await act(async () => {
+      input().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(input().type).toBe('password');
+    expect(eye().getAttribute('aria-pressed')).toBe('false');
+    expect(input().value).toBe('leyndarmál');
+  });
+
   it('keeps a shown password out of spelling and capitalisation help', async () => {
     await render();
     expect(input().getAttribute('spellcheck')).toBe('false');

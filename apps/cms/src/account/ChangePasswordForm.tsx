@@ -27,7 +27,9 @@ type Props = {
  * publishable key, so neither password reaches the CMS server (spec §4.4), in three steps:
  *
  * 1. A sign-in with the account's address and the current password. This is what proves the
- *    current password: GoTrue (v2.197.0) ignores a `current_password` sent with the update. It is
+ *    current password: Auth's `update_password_require_current_password` stays off (spec §4.4), so
+ *    it ignores a `current_password` sent with the update. It is the form's check, not a server
+ *    guarantee: Auth accepts a change from any session under 24 hours old. It is
  *    also the recent sign-in `secure_password_change` asks for; an editor's session is usually
  *    older than its 24 hours. The browser now holds this new session, and the one it held before
  *    is ended in Auth at once (`endSession`), so a refusal in step 2 or 3 leaves no session behind.

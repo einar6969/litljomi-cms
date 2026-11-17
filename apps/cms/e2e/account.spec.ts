@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
-import { arrangeAccount, arrangeTotpAdmin, removeUser } from './support/console-admin';
+import { arrangeAccount, arrangeTotpAdmin, removeUser, sessionCount } from './support/console-admin';
 import { CMS_URL } from './support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from './support/personas';
 import { openAccount, signIn, signOutFromEditor, submitSignIn } from './support/sign-in';
@@ -115,6 +115,16 @@ test('a password change: this browser stays signed in, another device is signed 
     // A second tab of this browser, open before the change.
     const tab = await page.context().newPage();
     await tab.goto('/account');
+
+    // The form signs in with the current password, which makes a session, and ends the one the
+    // browser held before: a refused new password leaves Auth with as many sessions as before.
+    await test.step('a refused new password after a right current one leaves no extra session in Auth', async () => {
+      const before = await sessionCount(id);
+      expect(before).toBe(2);
+      await change(page, PERSONA_PASSWORD, 'abc');
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.tooShort);
+      expect(await sessionCount(id)).toBe(before);
+    });
 
     await change(page, PERSONA_PASSWORD, password);
     await expect(page.getByRole('main').getByRole('status')).toHaveText(t.account.changed);
