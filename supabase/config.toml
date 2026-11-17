@@ -240,11 +240,14 @@ max_frequency = "1s"
 # Number of characters used in the email OTP.
 # Litljómi: 10, the longest Auth allows (spec §4.4; decision 72.3). Auth makes a code for every
 # magic-link, code, sign-up confirmation, recovery and invite request, POST /verify accepts it
-# though no mail carries it, and every token-hash link is the hash of such a code; at 10 digits
-# none can be guessed within its hour. Hosted projects take the same length.
+# though no mail carries it, and every token-hash link is the hash of such a code;
+# at 10 digits none can practically be guessed within its 24 hours: Auth allows about 8,700
+# verification attempts a day per IP address (token_verifications, 30 per 5 minutes), about 1 in
+# 1.15 million of the codes. Guesses spread over many addresses scale with their number, an
+# accepted risk (decisions 72.3, 72.4). Hosted projects take the same length.
 otp_length = 10
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 86400
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]

@@ -214,6 +214,8 @@ pnpm --silent --filter @litljomi/cli cli provision editor --email '<address>' --
 
 **Verify:** it prints `invited <address>: user <user-id>` and `membership <tenant-id>: ok`. Keep the user id: section 5 needs it to revoke. A rerun prints `existing user <address>: user <user-id>` and finishes the memberships, whether or not the first run did. If a membership fails, the tool prints the exact command that finishes the job.
 
+**If the address was wrong:** run `remove-editor` at once and check the audit event. The link still works for 24 hours, giving a session and a password on an account with no tenant. Deleting the Auth user (dashboard, Einar) voids it at once.
+
 ### Step 9. Publish once
 
 **HOSTED.** Owner: the editor, signed in to the CMS. A publish changes content on the production project, so the approval must cover it.
@@ -743,7 +745,7 @@ It prints `membership <tenant-id>: removed or already absent`, and that line doe
 
 **Verify in the console, every time.** `/console/t/<tenant>`, **Audit events**, shows a new `system.membership.removed` with target `membership <user-id>`. No row means nothing was removed: check the id and run it again.
 
-Revoking holds from the editor's next request, because RLS reads memberships each time (§8.4). An open tab's next save is refused, and the editor's unsaved text stays in the tab. The Auth account stays. For a person in several tenants, repeat `--tenant-id` once per tenant, and check each tenant's audit events.
+Revoking holds from the editor's next request, because RLS reads memberships each time (§8.4). An open tab's next save is refused, and the editor's unsaved text stays in the tab. The Auth account stays, and so does the invitation link if it is unread (see the note under Step 8). For a person in several tenants, repeat `--tenant-id` once per tenant, and check each tenant's audit events.
 
 ## 6. Platform admin
 
