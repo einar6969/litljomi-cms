@@ -88,7 +88,7 @@ After my reply, come to me only with my steps, each with its commands filled in,
 - Screenshot coordinates are in an 800-wide frame while the viewport is 1302. Click by `ref`, never by a coordinate read from a screenshot: one such click hit „Birta" instead of „Forskoða" (the CMS refused it).
 - „Setja í skjalasafn" asks for a second click („Já, setja í skjalasafn").
 - To put a file into an upload field, build it in the page and set `input.files` through a `DataTransfer`.
-- The Supabase dashboard's email templates use a Monaco editor: read and set the model, and compare a SHA-256 with the file, as STATUS.md describes.
+- The Supabase dashboard's email templates use a Monaco editor: read and set the model, and compare a SHA-256 with the file, as STATUS.md describes. A scripted `click()` on "Save changes" does not save; click it by `ref`, then reload and compare again. The page can fetch the file from `raw.githubusercontent.com` at a pinned commit (the repository is public).
 
 #### Agents and workflows
 - A builder's own comparison can hide its defect. The focal point builder compared pages with script tags removed and missed `$undefined` props in the page data; a separate reviewer found it. Always have a second agent check, and compare the whole output.

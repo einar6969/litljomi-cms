@@ -5,9 +5,9 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 | | |
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
-| Production | `production` = `b32b1b7` (PR #104); `main` is the same code plus docs; it carries #102, #103 and #104. No open PR. **The hosted email templates are still the old ones:** applying the six new templates to the hosted Supabase project waits for Einar's word |
+| Production | `production` = `b32b1b7` (PR #104); `main` is the same code plus docs; it carries #102, #103 and #104. No open PR. The hosted email templates are the new ones since 2026-11-17 (each body's SHA-256 equals its file) |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
-| The freeze | Not called yet. Einar's closed list of three editor changes is merged and deployed (2026-11-17); the hosted email templates remain. Until he calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
+| The freeze | Not called yet. Einar's closed list of three editor changes is merged and deployed (2026-11-17); the hosted email templates are applied too; a real-mail check remains. Until he calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
 ## Production today (checked 2026-11-17)
@@ -62,9 +62,11 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 | 2026-11-16 | `355455b..7adf6a8` | #96 | none | Vercel deployed; `/login` keeps `Litljómi vefstjórn`; sites 200; Einar: "its live" |
 | 2026-11-16 | `67acb88..355455b` | #94, #95 | none | `icon.svg` served byte for byte; sites 200 |
 
+- **2026-11-17, hosted email templates** (on Einar's word, "Yes, apply them"; he signed in to the Supabase dashboard in the browser pane): the six templates of `supabase/templates/` at `b32b1b7` pasted into the hosted project's Auth email templates. Before each change the hosted body's SHA-256 equalled the previous file (`70e7349`); after saving and reloading, each of the six equals the current file (`invite`, `recovery`, `email_change`, `magic_link`, `confirmation`, `reauthentication`). Subjects unchanged. A scripted click on "Save changes" does not save (the first pass saved only `invite`; the reload check caught it); a real click does. No real mail has been sent with them yet.
+
 ## Open on this track (one line each)
 
-- **Einar's closed list of editor changes (2026-11-17) is merged and deployed:** the share image (#102), the email templates (#103), the account page (#104). Left: the six new templates go into the hosted Supabase project at his word (until then production sends the old emails), followed by a real-mail check that both links in a mail go straight to `https://vefstjorn.is/auth/confirm…` with no tracking redirect, and that the sign-in mails still carry no link.
+- **Einar's closed list of editor changes (2026-11-17) is merged, deployed and complete:** the share image (#102), the email templates (#103, hosted templates applied), the account page (#104). Left, Einar's: one real mail (a new-password email to himself from vefstjorn.is) to see that both links go straight to `https://vefstjorn.is/auth/confirm…` with no tracking redirect, and how the design reads in his mail client; the sign-in mails must still carry no link.
 - Reviewer Minors left: #104 (the code field chosen by comparing display text, and the six-digit check run twice, in `ChangePasswordForm.tsx`; focus not moved after a successful change; a hard-coded `2` in `account.spec.ts` wants a comment; one overlong comment line in `PasswordField.tsx`; the earlier session can stay live in Auth, held by nobody, if its sign-out fails); #103 (an unused `.line` rule in two templates; the templates' head comment still says "no … links"; the `rejects` cases assert inequality only; `linkUse` needs the attribute order `clicktracking` then `href`); #102 (`publicOrigin()` read once per process; the matcher test uses a made-up file name).
 - Guard-test gaps that were on `main` before #103, not started (hardening on neither track; told to Einar 2026-11-17): `email_change` is in neither the template-action allowlist nor the six-digits test; the external-resource pattern does not block `<object data=`.
 
