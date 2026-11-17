@@ -13,7 +13,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 ## Today (2026-11-17, checked at the source)
 
 **Live**
-- The platform: `production` = `70e7349`, details in [docs/platform/STATUS.md](../../platform/STATUS.md). **The editor has changed since the handbook's screenshots** (PRs #95 to #101, each in that record's editor changelog).
+- The platform: `production` = `b32b1b7`, details in [docs/platform/STATUS.md](../../platform/STATUS.md). **The editor has changed since the handbook's screenshots** (PRs #95 to #104, each in that record's editor changelog). Einar's three last editor changes are live since 2026-11-17: the account page (the sidebar's „Skrá út" is now on it; the handbook's §1 and its sidebar screenshots are wrong), the share image, and the new emails in code (the hosted templates still wait for his word).
 - Site `dld-is` `main` = `4b99e13` (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
 - Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 31** is current; 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), none with changes waiting; 227 listed library files (not re-counted). `dld.litljomi.is` and `vefstjorn.is/login` answer 200; the sitemap lists 64 URLs.
 - **Live confirmation, checked 2026-11-17:** releases 24 to 31 were each delivered and confirmed by the site, and **all 62 entries are confirmed live** for their current version (Einar, 2026-11-17: accepted). Most carry a row in `cms.site_entry_checks`, which holds only entries whose release was delivered before the site was connected (release 22 was the first the site received); `home` (release 22), `ingolfstorg` (24) and `contact` (25) were published after that and are proved by their own release's delivery. Seen in the editor, signed in, on 2026-11-17: each of the three reads „Birt á vef".
@@ -30,7 +30,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - **E7:** inviting DLD's editors and the walkthrough (`bodsferli-e7.md`, `kynning-gatlisti.md`). Both carry stale labels: PLAN.md WP8.
 - **WP9**, the leave-behind docs. Einar, 2026-11-16: „no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk."
 
-**Open, on the path:** Einar's three editor changes (closed list, 2026-11-17: an account page with a password change, an Open Graph image for the CMS, redesigned email templates; the platform record), then the freeze, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
+**Open, on the path:** the hosted email templates (at Einar's word; the last piece of his closed list of three editor changes, which is otherwise merged and deployed), then the freeze, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
 
 **Parked (one line each; not to be raised unless Einar does)**
 - Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.

@@ -5,16 +5,16 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 | | |
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
-| Production | `production` = `70e7349` (PR #101); `main` = the same code plus docs. No open PR |
-| The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 |
-| The freeze | Not called yet. Until Einar calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
+| Production | `production` = `main` = `b32b1b7` (PR #104); it carries #102, #103 and #104. No open PR. **The hosted email templates are still the old ones:** applying the six new templates to the hosted Supabase project waits for Einar's word |
+| The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
+| The freeze | Not called yet. Einar's closed list of three editor changes is merged and deployed (2026-11-17); the hosted email templates remain. Until he calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
 ## Production today (checked 2026-11-17)
 
-- Hub `production` = `70e7349` (merge of PR #101); `main` = `70e7349` plus docs commits. No open PR.
+- Hub `production` = `main` = `b32b1b7` (merge of PR #104). No open PR.
 - Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
-- Vercel: `vefstjorn` (vefstjorn.is) and `vefstjorn-demo` (demo.vefstjorn.is) built `70e7349` green; `dld` serves dld.litljomi.is from the site repository's `main` (`4b99e13`). vefstjorn.is/login, demo.vefstjorn.is/events and dld.litljomi.is answer 200.
+- Vercel: `vefstjorn` (vefstjorn.is) serves `b32b1b7` (the share image and the account page seen live); `vefstjorn-demo` (demo.vefstjorn.is) answers; `dld` serves dld.litljomi.is from the site repository's `main` (`4b99e13`). vefstjorn.is/login, demo.vefstjorn.is/events and dld.litljomi.is answer 200.
 - Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages: SDK 0.2.3, rich-text 0.2.2.
 - Tenants: `demo`, `labak`, `dld` (DLD's state: its own STATUS.md).
 - Nothing running locally: no containers, no servers, no agent, no session.
@@ -53,6 +53,7 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 | Date | `production` | Carries | Migrations | Checked |
 |---|---|---|---|---|
+| 2026-11-17 | `70e7349..b32b1b7` | #102, #103, #104 | none (dry run: up to date; 51 of 51 match) | vefstjorn.is served the new build about 45 s after the push; signed out, `/login` carries an absolute `og:image` on `https://vefstjorn.is` and the image answers 200 `image/png`; signed in, `/t/dld/account` shows Aðgangur with the password form, the eye buttons and "Skrá út", the sidebar has the account entry and no "Skrá út", no console error; vefstjorn.is/login, demo.vefstjorn.is/events, dld.litljomi.is and labak-hub.litljomi.is answer 200. No publish test: nothing on the publishing path changed. The hosted email templates were not touched |
 | 2026-11-17 | `0512b54..70e7349` | #101 | none (dry run: up to date) | Vercel green; three sites 200; signed in, a Chromium without Icelandic `Intl` data shows `16. nóv. 2026, 04:30` and no React #418 |
 | 2026-11-16 | `eead4af..0512b54` | #100 | none | Vercel green; three sites 200; vefstjorn.is serves the new stylesheet |
 | 2026-11-16 | `19ed134..eead4af` | #99 | none | Vercel green; sites 200 |
@@ -63,7 +64,9 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
-- **Einar's editor changes, a closed list (2026-11-17), none started:** (1) an account page reached from the sidebar, showing the account's details and letting the editor change the password; (2) an Open Graph image for the CMS, chosen from mockups; (3) redesigned email templates (`supabase/templates/`), chosen from mockups. "This list is closed: when these are done I call the freeze, and anything I think of later waits until after the walkthrough unless I say otherwise." Each is shown to him running before its PR opens.
+- **Einar's closed list of editor changes (2026-11-17) is merged and deployed:** the share image (#102), the email templates (#103), the account page (#104). Left: the six new templates go into the hosted Supabase project at his word (until then production sends the old emails), followed by a real-mail check that both links in a mail go straight to `https://vefstjorn.is/auth/confirm…` with no tracking redirect, and that the sign-in mails still carry no link.
+- Reviewer Minors left: #104 (the code field chosen by comparing display text, and the six-digit check run twice, in `ChangePasswordForm.tsx`; focus not moved after a successful change; a hard-coded `2` in `account.spec.ts` wants a comment; one overlong comment line in `PasswordField.tsx`; the earlier session can stay live in Auth, held by nobody, if its sign-out fails); #103 (an unused `.line` rule in two templates; the templates' head comment still says "no … links"; the `rejects` cases assert inequality only; `linkUse` needs the attribute order `clicktracking` then `href`); #102 (`publicOrigin()` read once per process; the matcher test uses a made-up file name).
+- Guard-test gaps that were on `main` before #103, not started (hardening on neither track; told to Einar 2026-11-17): `email_change` is in neither the template-action allowlist nor the six-digits test; the external-resource pattern does not block `<object data=`.
 
 - Reviewer Minors left: #100 (no unit tests for the filter's pointer-only apply, `RowActions` or the glider's target; a possible double announcement after copying; the `tenant_sites` error dropped silently; Skýið's lap ref on a strict-mode remount; `#e1ded4` not a token; the filter's focus ring clipped at its scroll edges); #101 (non-null assertions in `reykjavikParts`; a broad hydration regex in its spec; the Chrome-like stub covers `Intl.DateTimeFormat` only); #98 (reopening a dialog during its exit does nothing; unused keys in `ListField`); #97 (two dead "✓" assertions, a doubled `entryPill` call, no unit test of the list's status column).
 - The motion work is untested by hand in Safari and Firefox.
