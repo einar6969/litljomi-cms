@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **Einar's: the email to DLD** (`drafts/2026-11-16-e7/postur-til-dld.md`; two decisions left: captions included or extra, mention the Icelandic-only interface), then E7 when DLD has named its editors and a time. **The handbook is approved and filed (E6, 2026-11-17).** WP9 waits for his word. |
+| Next action | **Einar's: he sends the email to DLD himself** and says when it is out and what DLD reply. Until then nothing on E7 (his word, 2026-11-17). The handbook is approved and filed. WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -32,7 +32,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 
 **Open, on the path:** Einar's closed list of three editor changes is complete and his real-mail check passed ("both links go straight to vefstjorn.is and the design reads fine"). The freeze is called; WP7 is running. After it, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
 
-**WP7 is done: the handbook is approved and filed (2026-11-17).** Einar, in the side session: „Approved, file it". It is in the DLD workspace's `drafts/2026-11-17-handbok-vefstjorn/`: `Handbok-vefstjorn-dld.pdf` (A4, 37 pages, the version to send), `handbok-vefstjorn.md` (the source) and `handbok-myndir/` (15 screenshots). The old paths `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` and `drafts/handbok-myndir/` no longer exist. Not sent to DLD. Two points the side session left open: an archived entry can be published from the „Í skjalasafni" list and the handbook does not warn of it; „Þjónustan" in the handbook where the site says „Þjónusta".
+**WP7 is done: the handbook is approved and filed (2026-11-17).** Einar, in the side session: „Approved, file it". It is in the DLD workspace's `drafts/2026-11-17-handbok-vefstjorn/`: `Handbok-vefstjorn-dld.pdf` (A4, 37 pages, the version to send), `handbok-vefstjorn.md` (the source) and `handbok-myndir/` (15 screenshots). The old paths `drafts/2026-11-13-handbok-vefstjorn-DRAFT.md` and `drafts/handbok-myndir/` no longer exist. Not sent to DLD. Einar ruled on the two points the side session left open (Rulings, 2026-11-17): no warning about the archive in the handbook, one line in the walkthrough checklist instead; „Þjónustan" becomes „Þjónusta" in §4.9 and §14 and the PDF is rebuilt.
 
 **How steps 1 to 3 went (side session, 2026-11-17)**
 - Handbook (`drafts/2026-11-13-handbok-vefstjorn-DRAFT.md`): 21 changes, each tied to a changelog row (#96, #97, #100, #103, #104). New passages for Einar to read closely: the subsection „Aðgangur: skipta um lykilorð og skrá út" in §1, the cloud's description in §3, the phone's bar, the list's filter and row shortcuts, the written-out link in the emails, „Skrá út" in the lapsed-session notice, and two optional lines (browser tab titles; the slug in an entry's address).
@@ -44,6 +44,9 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - For Einar to decide: „Þjónustan" in §4.9 and §14, where the site says „Þjónusta" (older than this rework).
 - Seen in the editor on the way, nothing changed (frozen): „Á vefnum núna" stays under „Fyrri birtingar" after an unpublish until a reload; some list rows are a line taller than their text; under about 1400 px the status buttons push „Sía" to its own line; „Slóð afrituð" is read to a screen reader only (the button shows a check).
 - The full report and the backup of the old files are in the side session's notes and scratchpad (the scratchpad does not survive a reboot).
+
+**Open for after the walkthrough (Einar, 2026-11-17; do not build now)**
+- A guard that refuses to publish an archived entry, in the database and in the editor. Today „Birta" can be pressed on an entry opened from the „Í skjalasafni" list; the release leaves it out, so nothing shows on the site.
 
 **Parked (one line each; not to be raised unless Einar does)**
 - Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.
@@ -57,7 +60,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - Captions and photographer credits: stored, not shown; DLD to say where.
 - The nine conflicts between the two operating modes listed in the DLD workspace `CLAUDE.md`: Einar's to settle.
 - Root `tsconfig.json` brace globs make `pnpm typecheck` skip `apps/demo-site` (found by the timeout's builder).
-- `dld`'s archive holds seven entries: five test entries left by the earlier sessions' checks, all titled „Prófun … (má eyða)" (three projects, a person, a news post; never published), Einar's untitled empty draft, and his „test 1234567". Einar, 2026-11-17: „Leave the archive as it is for now"; whether to clear the test entries out is his decision before the walkthrough (PLAN.md WP8).
+- `dld`'s archive holds seven entries: five test entries left by the earlier sessions' checks, all titled „Prófun … (má eyða)" (three projects, a person, a news post; never published), Einar's untitled empty draft, and his „test 1234567". **It is not cleared before the walkthrough** (Einar, 2026-11-17). An archived entry never reaches the site, published or not: `api.worker_release_snapshot` takes only entries with `archived_at is null`. `profun-tengla-ma-eyda` has one publish request row (a refused publish, `failed_validation`), so it could not be deleted under his condition that no publish request is removed; the other four test entries and the empty draft have no revision or request (checked 2026-11-17).
 
 ---
 
@@ -613,6 +616,15 @@ Einar, asking for the handoff: "**You did not start any of the defined tasks. Th
 - The freeze: "**The mail check is done: both links go straight to vefstjorn.is and the design reads fine. I call the freeze. Start WP7 by PLAN.md's steps.**" With: "**Run the handbook rework and the 14 screenshots in a side session or agents, not in your own thread.**" and "**Clear the four worktrees; I have what I want from them.**"
 
 - The handbook (E6), in the WP7 side session: "**Approved, file it**". Before that, there: the account page's screenshot added and the images renumbered 01 to 15.
+
+### 2026-11-17: after the handbook's approval
+
+- The email: "**I send it myself. I will tell you when it is out and what DLD reply. Until then nothing on E7.**"
+- "**Captions and credits: included, if DLD want them shown. Icelandic only: not in the email; I will be ready for it at the walkthrough.**"
+- The archive, correcting the coordinator: "**By the code, a published archived entry never reaches the site: api.worker_release_snapshot includes only entries with archived_at null. So the test entries are not "one click from DLD's live site". And profun-tengla-ma-eyda has one publish request row, so it cannot be deleted under my earlier condition. I am not clearing the archive before the walkthrough.**" And: "**Record one open item for after the walkthrough: a guard that refuses to publish an archived entry, in the database and in the editor. Do not build it now.**"
+- The handbook: "**No warning about the archive. Add one line to the walkthrough checklist instead: I say it out loud.**" And: "**Change „Þjónustan“ to „Þjónusta“ in both places (§4.9 and §14), since the site says „Þjónusta“. Rebuild the PDF from the same source, change nothing else, and file it over the current one. Tell me if any page break moved.**"
+- The video test: "**yes. On production, make one throwaway project draft, add one video with a title and a still, and look at it with „Forskoða“. Do not publish it. Then archive the draft and the still image, and record it. If anything gets published by mistake, withdraw it at once and tell me.**"
+- The DLD workspace's own records (ED-24 and LB-3 closed in `docs/open-items.md`, the project-log entry, `drafts/README.md`, the stale notes in the two e7 files) were updated from his Cowork session: "**Leave those alone.**"
 
 ### Gates still ahead, each needing Einar
 

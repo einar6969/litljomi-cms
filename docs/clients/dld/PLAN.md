@@ -265,8 +265,8 @@ Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; reco
 **Prepared, in the DLD workspace's `drafts/2026-11-16-e7/`:** one email to DLD (`postur-til-dld.md`), the invitation steps (`bodsferli-e7.md`), the walkthrough checklist (`kynning-gatlisti.md`). WP7 step 3 brings the last two up to date.
 
 **Steps, after WP7, each at Einar's word.** Effort: high for anything touching invitations, auth or production data.
-1. Einar settles the email's three open decisions (`akvardanir-fyrir-einar.md`) and sends it himself. It asks DLD who gets access and when to meet.
-2. Before the walkthrough: add one video through the live editor on a throwaway draft and archive it (nobody has yet). Einar decides whether the five test entries („Prófun … (má eyða)") are cleared out of `dld`'s archive or left; an entry never published can be deleted in the database, at his word only. Done 2026-11-17: „test 1234567" archived through the editor; `home`, `contact` and `ingolfstorg` seen reading „Birt á vef" (all 62 entries confirmed live).
+1. Einar sends the email himself and says when it is out and what DLD reply; nothing on E7 until then (2026-11-17). Its open decisions are settled: captions and credits are included if DLD want them shown; the Icelandic-only interface is not raised in the email. It asks DLD who gets access and when to meet.
+2. Before the walkthrough: add one video through the live editor on a throwaway draft, look at it with „Forskoða", do not publish, then archive the draft and its still image (Einar, 2026-11-17: yes). **The archive is not cleared before the walkthrough** (Einar, 2026-11-17): an archived entry never reaches the site (`api.worker_release_snapshot` takes only `archived_at is null`), and `profun-tengla-ma-eyda` has a publish request row, so it cannot be deleted without removing one. At the walkthrough Einar says out loud that nothing is published from the „Í skjalasafni" list (a line in `kynning-gatlisti.md`). Done 2026-11-17: „test 1234567" archived through the editor; `home`, `contact` and `ingolfstorg` seen reading „Birt á vef" (all 62 entries confirmed live).
 3. When DLD has named the editors in writing: hand Einar one `provision editor` command per address (tenant `a98c9da1-8c8e-45cc-ac96-03c016af94ef`), each address checked character by character. He runs them just before the meeting; the link lasts one hour.
 4. Check, read-only, that each editor has a membership and has signed in.
 5. Einar holds the walkthrough.
@@ -293,6 +293,7 @@ Session #3 may do this without Einar. The list is in [START.md](START.md), "Left
 
 ## 6. Later, outside this plan
 
+- After the walkthrough (Einar, 2026-11-17, "Do not build it now"): a guard that refuses to publish an archived entry, in the database and in the editor.
 - The switch to `dld.is`: A5, the site's own go-live checklist in the DLD workspace, DNS at Sýn.
 - A9, a second admin language, if DLD asks.
 - Track B, the library's later slices (L7–L12), and browser tests in CI.
