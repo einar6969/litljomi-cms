@@ -4,7 +4,7 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 
 | | |
 |---|---|
-| Last updated | 2026-11-17, coordinator session #3 (handoff to session #4) |
+| Last updated | 2026-11-17, coordinator session #4 |
 | Production | `production` = `70e7349` (PR #101); `main` = the same code plus docs. No open PR |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 |
 | The freeze | Not called yet. Until Einar calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
@@ -61,8 +61,6 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 ## Open on this track (one line each)
 
 - Reviewer Minors left: #100 (no unit tests for the filter's pointer-only apply, `RowActions` or the glider's target; a possible double announcement after copying; the `tenant_sites` error dropped silently; Skýið's lap ref on a strict-mode remount; `#e1ded4` not a token; the filter's focus ring clipped at its scroll edges); #101 (non-null assertions in `reykjavikParts`; a broad hydration regex in its spec; the Chrome-like stub covers `Intl.DateTimeFormat` only); #98 (reopening a dialog during its exit does nothing; unused keys in `ListField`); #97 (two dead "✓" assertions, a doubled `entryPill` call, no unit test of the list's status column).
-- An unpublish is followed about a minute later by a release with no publish request (DLD's releases 28 and 31). Cause unchecked.
-- Three DLD entries have no confirmed live check for their current version (`ingolfstorg`, `home`, `contact`; DLD's STATUS.md). Cause unchecked.
 - The motion work is untested by hand in Safari and Firefox.
 
 ## Log, 2026-11-16 to 2026-11-17 (coordinator session #3)
@@ -109,4 +107,6 @@ After PR #98 shipped too subtle to see: "**The key lesson is that passing tests 
 - "**Visual work: I see it running before the PR opens (a local build and short recordings at normal speed).**"
 - "**At the start of each working day Session #4 gives me both tracks in two lines each, so neither disappears behind the other.**"
 - The freeze: in DLD's STATUS.md, "Rulings, 2026-11-17", and PLAN.md.
-- **"Afrita slóð" and "Slóð afrituð": [approved].**
+- To session #4, on the release that follows an unpublish (DLD's 28 and 31): "**is not an open question. It is the housekeeping release in docs/architecture.md §7.2.**" Confirmed against §7.2 and taken off the open list.
+- To session #4: "**Every change an editor can see gets a line in the editor changelog in docs/platform/STATUS.md. Visual work is seen running by me before its PR opens.**" Now in the Hub `CLAUDE.md`, "How work runs", for every Hub session.
+- **"Afrita slóð" and "Slóð afrituð": approved.**

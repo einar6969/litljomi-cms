@@ -7,7 +7,7 @@
 | State of things | [STATUS.md](STATUS.md). This file says what to do; that one says what is true |
 | Approval | Einar chose the fast lane and restated the destination on 2026-11-13 (his words are in STATUS.md). This file is the coordinator's write-up of both |
 | Rule for this file | When a work package finishes, tick it in the map and write the result in STATUS.md. Change a step here only with a line saying why |
-| Updated | 2026-11-17 by session #3 for session #4, on Einar's rulings of that day: one coordinator for two tracks, the freeze, WP7 and WP8 rebuilt around it, the editor track added. The platform's own record is [docs/platform/STATUS.md](../../platform/STATUS.md) |
+| Updated | 2026-11-17 by session #4 on Einar's adjustments (copy rule, his steps table, WP8 step 2). Before that, 2026-11-17 by session #3 for session #4, on Einar's rulings of that day: one coordinator for two tracks, the freeze, WP7 and WP8 rebuilt around it, the editor track added. The platform's own record is [docs/platform/STATUS.md](../../platform/STATUS.md) |
 
 ## 1. Destination
 
@@ -33,7 +33,7 @@ Einar approved the fast lane on 2026-11-13 ("your recommendation of '2. Fast lan
 - **Builders push and return.** A cheap agent watches CI; builders don't sit in `gh pr checks --watch`.
 - **The coordinator settles technical choices** agents leave open, at once, and records them. Only product, copy and the ask-first list go to Einar.
 - **The coordinator deploys to production** (Einar, 2026-11-13: "Coordinator deploys"), by WP2's steps and no others. `supabase db push` works from this checkout without a typed password (dry-run checked on 2026-11-13). The three destructive Supabase commands still need Einar.
-- **Copy in two batches:** the platform's strings first, DLD's labels and the handbook second.
+- **Copy:** both batches (the platform's strings, DLD's labels) are approved and on production. Any new or changed string an editor sees is approved by Einar in his own words, string by string, before it merges.
 - **Disk:** the coordinator may run `npm cache clean --force` and `docker image prune -a -f` without asking when less than 5 GB is free.
 - **Models:** the large model for boundary building and for the spec and security reviews of boundary code; the middle one for app logic, quality reviews and compiling; the small one for watching CI and mechanical checks.
 
@@ -48,7 +48,7 @@ Added 2026-11-17, Einar's rulings for session #4 (verbatim in STATUS.md, "Ruling
 
 ## The freeze
 
-Einar, 2026-11-17: "[It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7.]"
+Einar, 2026-11-17: "It starts when I say, not now: I still have editor changes to make. Until then every editor-visible change gets its changelog line and the handbook is not reworked. When I call the freeze: rework the handbook's text, re-shoot all 14 screenshots (don't triage them), fix the walkthrough checklist and invitation steps, then my approval, the email, E7."
 
 The line, in the words of session #3's answer that he asked to be written here:
 
@@ -80,14 +80,14 @@ The line, in the words of session #3's answer that he asked to be written here:
 
 | | What he does | When | About |
 |---|---|---|---|
-| E1 | Reads and approves copy batch 1 (the platform's new strings) | Any time after WP7 hands it over | 20 min |
+| E1 ☑ | Reads and approves copy batch 1 (the platform's new strings) | Any time after WP7 hands it over | 20 min |
 | E2 | Nothing: the coordinator deploys ("Coordinator deploys", 2026-11-13). The number is kept so the others don't move | | |
-| E3 | Provisions tenant `dld`, and an editor address he controls for the import, one with no authenticator set up (runbook §2, steps 7 and 8) | After the deploy that carries the module | 5 min |
-| E4 | Runs the production import, signed in as that editor: the first batch, a look, then the rest | After E3 and a clean rehearsal | Measured in WP5 |
-| E5 | Sets the site's variables on Vercel project `dld`, provisions the site at `https://dld.litljomi.is` and its preview (runbook §2, 11b–11d), and says yes to merging the site branch into `dld-is` `main` | After E4 | 15 min |
+| E3 ☑ | Provisions tenant `dld`, and an editor address he controls for the import, one with no authenticator set up (runbook §2, steps 7 and 8) | After the deploy that carries the module | 5 min |
+| E4 ☑ | Runs the production import, signed in as that editor: the first batch, a look, then the rest | After E3 and a clean rehearsal | Measured in WP5 |
+| E5 ☑ | Sets the site's variables on Vercel project `dld`, provisions the site at `https://dld.litljomi.is` and its preview (runbook §2, 11b–11d), and says yes to merging the site branch into `dld-is` `main` | After E4 | 15 min |
 | F | Calls the freeze (2026-11-17: "It starts when I say") | When his own editor changes are done | one word |
-| E6 | Approves copy batch 2 (DLD's labels) and the handbook | After WP3 and WP7 | 20 min |
-| E7 | Invites DLD's editors, sends the four messages to DLD, holds the walkthrough | After WP6 and E6 | his call |
+| E6 | Approves the handbook (copy batch 2, DLD's labels, is approved and live) | After the freeze and WP7's rework | 20 min |
+| E7 | Sends the one email to DLD, runs the `provision editor` commands once DLD has named its editors, holds the walkthrough (WP8) | After E6 | his call |
 
 The coordinator prepares every command for these with its values filled in, and never reads or prints a secret.
 
@@ -260,7 +260,7 @@ Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; reco
 
 **Steps, after WP7, each at Einar's word.** Effort: high for anything touching invitations, auth or production data.
 1. Einar settles the email's three open decisions (`akvardanir-fyrir-einar.md`) and sends it himself. It asks DLD who gets access and when to meet.
-2. Before the walkthrough: add one video through the live editor on a throwaway draft and archive it (nobody has yet), and take Einar's draft „test 1234567" off the dashboard (his ruling: „it is mine; it may be deleted"; the editor can only archive it, „Setja í skjalasafn"; a real delete needs the database).
+2. Before the walkthrough: add one video through the live editor on a throwaway draft and archive it (nobody has yet), and take Einar's draft „test 1234567" off the dashboard (his ruling: „it is mine; it may be deleted"). It was published twice, so its revisions and publish requests keep the database from deleting it (checked 2026-11-17, nothing written); archiving it („Setja í skjalasafn") is what remains, at his word. Also look, signed in, at `home` (Forsíða), `contact` and the project `ingolfstorg`: each should read „Birt á vef". They have no row in `cms.site_entry_checks` because they were published after the site was connected; their own releases (22, 25, 24) were delivered and confirmed live (STATUS.md, „Today"). Nothing to fix unless one reads otherwise; then tell Einar.
 3. When DLD has named the editors in writing: hand Einar one `provision editor` command per address (tenant `a98c9da1-8c8e-45cc-ac96-03c016af94ef`), each address checked character by character. He runs them just before the meeting; the link lasts one hour.
 4. Check, read-only, that each editor has a membership and has signed in.
 5. Einar holds the walkthrough.

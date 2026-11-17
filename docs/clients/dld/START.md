@@ -131,8 +131,9 @@ After my reply, come to me only with my steps, each with its commands filled in,
 - The Supabase connector's `execute_sql` reads production as owner. It is right for read-only accounting (`cms.releases`, `cms.publish_requests`, `cms.audit_log`, `cms.site_entry_checks`); never write with it.
 
 #### Production facts found on 2026-11-17
-- An unpublish is followed about a minute later by a release with no publish request (DLD's 28 and 31). Cause unchecked; harmless so far.
-- "Confirmed live" per entry lives in `cms.site_entry_checks`: 59 of DLD's 62 have a confirmed check for their current version (`ingolfstorg` and `home` have none; `contact`'s is for its version before release 25).
+- An unpublish is followed about a minute later by a release with no publish request (DLD's 28 and 31). That is the housekeeping release, `docs/architecture.md` §7.2.
+- `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected (59 of DLD's 62). An entry published since is confirmed by its own release's row in `cms.site_deliveries` (`home`, `ingolfstorg`, `contact`). Count both before calling an entry unconfirmed.
+- An entry that was ever published cannot be deleted without deleting its revisions and publish requests (foreign keys). Archive it instead.
 
 ## Left to clean up
 
