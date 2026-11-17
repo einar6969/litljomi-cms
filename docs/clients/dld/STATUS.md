@@ -38,7 +38,8 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - `kynning-gatlisti.md` and `bodsferli-e7.md` fixed (the clean overview, „Birt á vef", the unpublish question, „Aðgangur", the invitation mail as it is now; every `provision` command matches the code).
 - The string check: 321 quoted strings, 285 exact, the rest explained; nothing newly quoted is missing from the sources.
 - `postur-til-dld.md`: its body is still true; one stale line in its notes for Einar (the handbook no longer says „nokkrar sekúndur").
-- For Einar to decide: a screenshot of the account page (proposed, not added); „Þjónustan" in §4.9 and §14, where the site says „Þjónusta" (older than this rework).
+- The account page's screenshot was added in the side session at Einar's word: 15 images now, renumbered in order (the account page is `skjamynd-02.png`, the former 02 to 14 are 03 to 15; the handbook's 15 references match, checked 2026-11-17). The side session's report keeps the old numbers, with a mapping at its end.
+- For Einar to decide: „Þjónustan" in §4.9 and §14, where the site says „Þjónusta" (older than this rework).
 - Seen in the editor on the way, nothing changed (frozen): „Á vefnum núna" stays under „Fyrri birtingar" after an unpublish until a reload; some list rows are a line taller than their text; under about 1400 px the status buttons push „Sía" to its own line; „Slóð afrituð" is read to a screen reader only (the button shows a check).
 - The full report and the backup of the old files are in the side session's notes and scratchpad (the scratchpad does not survive a reboot).
 
