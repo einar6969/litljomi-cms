@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **Einar's: the one email to DLD**, now also answering DLD's reply of 12 November (found 2026-11-17). The coordinator finishes its draft with him; he sends it. **The walkthrough is the meeting DLD proposed, after Elisa is back** (she is away a week from 13 November). **E7 waits for DLD's answer to this email.** WP9 waits for his word. |
+| Next action | **Einar's: send the one email to DLD.** He read the finished draft on 2026-11-17 („Reads right"); it also answers DLD's reply of 12 November. He says when it is out and what DLD reply. **The walkthrough is the meeting DLD proposed, after Elisa is back; E7 waits for DLD's answer.** WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -57,7 +57,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - It asked for five changes to the site. They are built and live on `dld.litljomi.is` (site `main` `98d28e5`), through a local metaprompt run verified from the Cowork session, not through the Hub. No editor change; the freeze stands.
 - DLD will rework the project categories themselves and proposed meeting when Elisa is back. That meeting is the walkthrough.
 - Einar does not answer it separately: its answers go at the top of the one email („Vefstjórnin er tilbúin"). The draft and its source are in the DLD workspace's `drafts/2026-11-16-e7/` (`postur-til-dld.md`, `5-svar-vid-posti-36.md`). Einar sends it himself.
-- The draft is written (2026-11-17), after Einar's six decisions („Yes, all six") and two additions (only DLD's message quoted beneath; the English answer kept to what the offer says). Every claim in it was checked against its source: the live site for the five changes and the works' titles, the offer for the English option. Its notes, facts table, decisions file and the folder's README are in line. **It waits for Einar's reading; he sends it.**
+- The draft is written (2026-11-17), after Einar's six decisions („Yes, all six") and two additions (only DLD's message quoted beneath; the English answer kept to what the offer says). Every claim in it was checked against its source: the live site for the five changes and the works' titles, the offer for the English option. Its notes, facts table, decisions file and the folder's README are in line. Einar read it on 2026-11-17: „Reads right". **He sends it himself; not sent yet.**
 - **Risk: the handbook is not final until the walkthrough.** Its text and screenshots name today's categories. If DLD's clean-up changes the categories before the walkthrough, those passages and screenshots need redoing and the PDF rebuilding.
 - The DLD workspace's own records were updated from the Cowork session; the coordinator leaves them alone.
 
