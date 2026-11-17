@@ -33,7 +33,7 @@ describe('supabase/config.toml security settings', () => {
     ['auth.email.secure_password_change', true, 'a password change needs a recent sign-in (decision 21, spec §4.4)'],
     ['auth.minimum_password_length', 6, "no password rules beyond Auth's minimum (spec §4.4, decision 72)"],
     ['auth.password_requirements', '', 'no character requirements (spec §4.4, decision 72)'],
-    ['auth.email.otp_expiry', 3600, 'an emailed link is valid one hour (hosted: Email OTP Expiration, decision 43)'],
+    ['auth.email.otp_expiry', 86400, 'an emailed link is valid 24 hours, so an invitation survives until it is read (Einar, 2026-11-17; hosted: Email OTP Expiration)'],
     [
       'auth.email.otp_length',
       10,

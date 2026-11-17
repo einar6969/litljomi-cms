@@ -244,7 +244,7 @@ max_frequency = "1s"
 # none can be guessed within its hour. Hosted projects take the same length.
 otp_length = 10
 # Number of seconds before the email OTP expires (defaults to 1 hour).
-otp_expiry = 3600
+otp_expiry = 86400
 
 # Use a production-ready SMTP server
 # [auth.email.smtp]
