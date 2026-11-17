@@ -112,3 +112,12 @@ After PR #98 shipped too subtle to see: "**The key lesson is that passing tests 
 - To session #4, on the release that follows an unpublish (DLD's 28 and 31): "**is not an open question. It is the housekeeping release in docs/architecture.md §7.2.**" Confirmed against §7.2 and taken off the open list.
 - To session #4: "**Every change an editor can see gets a line in the editor changelog in docs/platform/STATUS.md. Visual work is seen running by me before its PR opens.**" Now in the Hub `CLAUDE.md`, "How work runs", for every Hub session.
 - **"Afrita slóð" and "Slóð afrituð": approved.**
+
+### 2026-11-17: session #4, the three editor changes
+
+- The list: "**This list is closed: when these are done I call the freeze, and anything I think of later waits until after the walkthrough unless I say otherwise.**" And: "**Go**" on the plan (three PRs: the Open Graph image, the email templates, the account page; one deploy at the end).
+- The account page, after looking at the local build (in its side session): "**everything looks good. except for one thing: could you add a show password button (eye icon etc.)?**", then "**add the eye button to the sign-in and set-password pages too**".
+- The account page's nine strings: "**Approve all nine**". They are "Aðgangur", "Vefur", "Vefir", "Breyta lykilorði", "Núverandi lykilorð", "Núverandi lykilorð er ekki rétt.", "Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.", "Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum." and "Sýna lykilorð".
+- The Open Graph image (in the mockups side session, per its hand-over note): OG-B.
+- The emails (same session, per its note): Email-4B; "**Approve all**" for the labels "Boð í vefstjórn", "Nýtt lykilorð", "Breyting á netfangi", "Staðfesting", "Innskráning" and the line "Virkar hnappurinn ekki? Afritaðu þennan hlekk í vafrann þinn:"; and "**lets drop the hosted logo for now**".
+- The coordinator's call: an editor whose session has lapsed keeps a way to sign out from the page they are on, as before the account page.
