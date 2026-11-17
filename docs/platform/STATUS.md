@@ -5,14 +5,14 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 | | |
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
-| Production | `production` = `main` = `b32b1b7` (PR #104); it carries #102, #103 and #104. No open PR. **The hosted email templates are still the old ones:** applying the six new templates to the hosted Supabase project waits for Einar's word |
+| Production | `production` = `b32b1b7` (PR #104); `main` is the same code plus docs; it carries #102, #103 and #104. No open PR. **The hosted email templates are still the old ones:** applying the six new templates to the hosted Supabase project waits for Einar's word |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
 | The freeze | Not called yet. Einar's closed list of three editor changes is merged and deployed (2026-11-17); the hosted email templates remain. Until he calls it, every editor-visible change gets its changelog line here (rule in [PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
 ## Production today (checked 2026-11-17)
 
-- Hub `production` = `main` = `b32b1b7` (merge of PR #104). No open PR.
+- Hub `production` = `b32b1b7` (merge of PR #104); `main` = the same code plus docs commits. No open PR.
 - Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
 - Vercel: `vefstjorn` (vefstjorn.is) serves `b32b1b7` (the share image and the account page seen live); `vefstjorn-demo` (demo.vefstjorn.is) answers; `dld` serves dld.litljomi.is from the site repository's `main` (`4b99e13`). vefstjorn.is/login, demo.vefstjorn.is/events and dld.litljomi.is answer 200.
 - Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages: SDK 0.2.3, rich-text 0.2.2.
