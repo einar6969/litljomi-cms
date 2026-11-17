@@ -19,7 +19,7 @@ import { CMS_URL } from './support/local';
 import { confirmLinkOf, messageIds, waitForNewMessage } from './support/mailpit';
 import { PERSONA_PASSWORD } from './support/personas';
 import { expectRefreshRefused, expireSession, sessionCookies } from './support/session-cookies';
-import { openLink, signIn, submitSignIn } from './support/sign-in';
+import { openLink, signIn, signOutFromEditor, submitSignIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
 import { totp, wrongCode } from './support/totp';
 
@@ -61,7 +61,9 @@ async function scan(browser: Browser, link: URL): Promise<void> {
   }
 }
 
+/** "Skrá út": the set-password page has the button itself; in the editor it is on the account page. */
 async function signOut(page: Page): Promise<void> {
+  if (new URL(page.url()).pathname !== '/auth/password') return signOutFromEditor(page);
   await page.getByRole('button', { name: t.app.signOut }).click();
   await page.waitForURL(`${CMS_URL}/login`);
 }

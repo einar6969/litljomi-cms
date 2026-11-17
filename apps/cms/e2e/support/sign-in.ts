@@ -78,3 +78,24 @@ export async function signIn(page: Page, email: string, password = PERSONA_PASSW
   await submitSignIn(page, email, password, query);
   return settledLanding(page, '/login');
 }
+
+/**
+ * Opens the account page from the sidebar's account entry (through the menu where the sidebar is a
+ * drawer) and waits for it.
+ */
+export async function openAccount(page: Page): Promise<void> {
+  const entry = page.getByTestId('account-entry');
+  if (!(await entry.isVisible())) await page.getByRole('button', { name: t.app.menu, exact: true }).first().click();
+  await entry.click();
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(t.account.title);
+}
+
+/**
+ * "Skrá út" from an editor page: it lives on the account page, reached through the sidebar's account
+ * entry. Waits for the sign-in page.
+ */
+export async function signOutFromEditor(page: Page): Promise<void> {
+  if (!/\/account$/.test(new URL(page.url()).pathname)) await openAccount(page);
+  await page.getByRole('button', { name: t.app.signOut }).click();
+  await page.waitForURL(`${CMS_URL}/login`);
+}
