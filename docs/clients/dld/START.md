@@ -101,7 +101,7 @@ After my reply, come to me only with my steps, each with its commands filled in,
 - Both stack slots are free. One agent per slot; slot 2 runs from its own worktree.
 
 #### Records
-- Two archived test drafts and Einar's archived empty draft are in `dld`'s archive, plus the archived test image. All deliberate.
+- `dld`'s archive holds five test entries from the earlier sessions' checks („Prófun … (má eyða)"), Einar's untitled empty draft and his „test 1234567", plus the archived test image. All deliberate; clearing the test entries is Einar's decision (PLAN.md WP8).
 - The DLD workspace is not a git repository. Its `CLAUDE.md` says nothing there is moved, renamed or deleted without Einar's word.
 - The import export and reports are in the DLD workspace, `reports/2026-11-13-dld-import/`; the visual review in `reports/2026-11-16-visual-review/`.
 
@@ -132,7 +132,7 @@ After my reply, come to me only with my steps, each with its commands filled in,
 
 #### Production facts found on 2026-11-17
 - An unpublish is followed about a minute later by a release with no publish request (DLD's 28 and 31). That is the housekeeping release, `docs/architecture.md` §7.2.
-- `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected (59 of DLD's 62). An entry published since is confirmed by its own release's row in `cms.site_deliveries` (`home`, `ingolfstorg`, `contact`). Count both before calling an entry unconfirmed.
+- `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected (most of DLD's). An entry published since is confirmed by its own release's row in `cms.site_deliveries` (`home`, `ingolfstorg`, `contact`). All 62 of DLD's are confirmed live. Count both before calling an entry unconfirmed.
 - An entry that was ever published cannot be deleted without deleting its revisions and publish requests (foreign keys). Archive it instead.
 
 ## Left to clean up

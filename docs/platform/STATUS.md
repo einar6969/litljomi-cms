@@ -60,6 +60,8 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
+- **Einar's editor changes, a closed list (2026-11-17), none started:** (1) an account page reached from the sidebar, showing the account's details and letting the editor change the password; (2) an Open Graph image for the CMS, chosen from mockups; (3) redesigned email templates (`supabase/templates/`), chosen from mockups. "This list is closed: when these are done I call the freeze, and anything I think of later waits until after the walkthrough unless I say otherwise." Each is shown to him running before its PR opens.
+
 - Reviewer Minors left: #100 (no unit tests for the filter's pointer-only apply, `RowActions` or the glider's target; a possible double announcement after copying; the `tenant_sites` error dropped silently; Skýið's lap ref on a strict-mode remount; `#e1ded4` not a token; the filter's focus ring clipped at its scroll edges); #101 (non-null assertions in `reykjavikParts`; a broad hydration regex in its spec; the Chrome-like stub covers `Intl.DateTimeFormat` only); #98 (reopening a dialog during its exit does nothing; unused keys in `ListField`); #97 (two dead "✓" assertions, a doubled `entryPill` call, no unit test of the list's status column).
 - The motion work is untested by hand in Safari and Firefox.
 
