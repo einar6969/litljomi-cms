@@ -7,6 +7,7 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
+import { PasswordField } from '@/ui/PasswordField';
 import { useHydrated } from '@/ui/useHydrated';
 import { discardPendingSession } from './actions';
 import { goTo } from './navigate';
@@ -66,9 +67,7 @@ export function SignInForm({ next }: Props) {
       <Field label={t.login.emailLabel} htmlFor="email">
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
       </Field>
-      <Field label={t.login.passwordLabel} htmlFor="password">
-        <input id="password" name="password" type="password" autoComplete="current-password" required />
-      </Field>
+      <PasswordField id="password" name="password" label={t.login.passwordLabel} autoComplete="current-password" />
       <Button type="submit" variant="primary" className="btn-wide" disabled={!hydrated || pending}>
         {t.login.submit}
       </Button>

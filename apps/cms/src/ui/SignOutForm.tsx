@@ -10,7 +10,7 @@ import { Icon } from './Icon';
 export const BROWSER_SIGN_OUT_TIMEOUT_MS = 5_000;
 
 /**
- * "Skrá út". Before the server action ends the session, the tab's copies of unsaved changes are
+ * "Skrá út", on the account page and the set-password page. Before the server action ends the session, the tab's copies of unsaved changes are
  * removed and every form in it drops its unsaved changes (M2-17), and the browser's other tabs are
  * told to do the same, so nothing of the editor's work stays behind after they sign out.
  *
@@ -21,9 +21,10 @@ export const BROWSER_SIGN_OUT_TIMEOUT_MS = 5_000;
  * not answer within BROWSER_SIGN_OUT_TIMEOUT_MS. Before the page has hydrated, the form posts to
  * the server action alone.
  */
-export function SignOutForm({ signOut, label = t.app.signOut }: { signOut: () => Promise<void>; label?: string }) {
-  // While an editor page is open the tab listens for a sign-out in another tab; the tab's copies are
-  // removed then (unsaved.ts), whether or not a form is open.
+export function SignOutForm({ signOut, label = t.app.signOut, className }: { signOut: () => Promise<void>; label?: string; className?: string }) {
+  // While the page is open the tab listens for a sign-out in another tab; the tab's copies are
+  // removed then (unsaved.ts), whether or not a form is open. Every editor page listens through
+  // its sidebar (Sidebar.tsx); this covers the pages without one.
   useEffect(() => onSignOut(() => undefined), []);
   // 'browser' while the browser signs out; 'server' while the form's own submission, made after it,
   // goes on to the server action (React runs a form's action unless the submit event is prevented).
@@ -52,7 +53,7 @@ export function SignOutForm({ signOut, label = t.app.signOut }: { signOut: () =>
 
   return (
     <form action={signOut} onSubmit={onSubmit}>
-      <button type="submit">
+      <button type="submit" className={className}>
         <Icon name="signOut" />
         {label}
       </button>

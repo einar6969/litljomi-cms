@@ -43,6 +43,7 @@ describe('defineModule', () => {
   // own pages there (/t/<tenant>/assets/…) could never be reached (A10).
   it('refuses a type named after one of the editor\'s own pages', () => {
     expect(RESERVED_TYPE_NAMES).toContain('assets');
+    expect(RESERVED_TYPE_NAMES).toContain('account');
     for (const name of RESERVED_TYPE_NAMES) {
       const type = defineType({ name, version: 1, label: name, fields: { title: text({ label: 'Title' }) }, preview: { title: 'title' }, orderBy: 'title' });
       const m: ModuleManifest = { tenant: 't', locale: 'is', branding: { name: 'T' }, types: [type], structure: [{ type: name, label: name }], site: {} };

@@ -62,12 +62,27 @@ export const is = {
     // Auth's reauthentication refusal: the link's session is more than a day old.
     stale: 'Of langt er liðið frá því að hlekkurinn var opnaður. Biddu um nýjan með „Gleymt lykilorð?“.',
     failed: 'Ekki tókst að vista lykilorðið. Reyndu aftur.',
+    // The eye button at the end of a password field (ui/PasswordField.tsx): its name and tooltip.
+    show: 'Sýna lykilorð', // Einar, 2026-11-17
     // An account with a verified TOTP factor (a platform admin, §4.4) gives its code first: Auth
     // sets such an account's password only from an aal2 session. The console's code step in Icelandic.
     codeIntro: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn sex stafa kóðann sem appið sýnir áður en þú velur lykilorð.',
     codeLabel: 'Sex stafa kóði',
     codeSubmit: 'Staðfesta',
     codeRefused: 'Kóðinn virkaði ekki. Reyndu aftur.',
+  },
+  // The account page (Einar, 2026-11-17): who is signed in, changing the password, and "Skrá út".
+  // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
+  // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17.
+  account: {
+    title: 'Aðgangur', // the sidebar entry, the page's heading, crumb and browser title
+    site: 'Vefur', // the label of the tenant's name
+    sites: 'Vefir', // the same for someone with several
+    changePassword: 'Breyta lykilorði', // the form's heading
+    currentPassword: 'Núverandi lykilorð', // the first field's label
+    wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
+    codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
+    changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // after a change
   },
   // The landing page of the invitation, reset and email-change links (decision 41.1): only its
   // button uses the link.

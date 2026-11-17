@@ -41,7 +41,7 @@ export function TotpCodeForm({ onVerified }: Props) {
     setPending(true);
     setFailure(null);
 
-    const message = await verify(code);
+    const message = await verifyTotpCode(code);
     if (message === null) {
       // The password form takes this one's place.
       onVerified();
@@ -82,8 +82,11 @@ export function TotpCodeForm({ onVerified }: Props) {
   );
 }
 
-/** Null once Auth has verified `code` with the account's TOTP factor, else the message to show. */
-async function verify(code: string): Promise<string | null> {
+/**
+ * Null once Auth has verified `code` with the account's TOTP factor, else the message to show. The
+ * account page's password form uses it too (account/ChangePasswordForm.tsx).
+ */
+export async function verifyTotpCode(code: string): Promise<string | null> {
   if (!CODE.test(code)) return t.password.codeRefused;
   try {
     const { mfa } = createBrowserEditorClient().auth;

@@ -108,7 +108,7 @@ function checkStructure(m: ModuleManifest): void {
  * a type named after one of them could never be opened. The CMS app's tests hold this list to the
  * folders there.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account']);
 
 function checkTypeNames(m: ModuleManifest): void {
   for (const type of m.types) {

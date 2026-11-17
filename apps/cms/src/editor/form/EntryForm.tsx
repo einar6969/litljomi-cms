@@ -3,11 +3,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
+// A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
+// (app/login/page.tsx registers it).
+import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
-import { Button, linkButtonClasses } from '@/ui/Button';
+import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { SignOutForm } from '@/ui/SignOutForm';
 import { SAVE_SLOT_ID } from '@/ui/TopBar';
 import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
@@ -411,6 +415,9 @@ function SaveProblem({ state, retry }: { state: ReturnType<typeof useAutosave>['
             <Button size="sm" onClick={retry}>
               {t.editor.retry}
             </Button>
+            {/* "Skrá út" is on the account page, which needs the session that has just lapsed: here
+                the editor can still sign out, which removes the tab's copy of the changes (M2-17). */}
+            <SignOutForm signOut={signOut} className={buttonClasses('secondary', 'sm')} />
           </div>
         </Notice>
       );

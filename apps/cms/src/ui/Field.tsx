@@ -14,6 +14,12 @@ type Props = {
    * control's own `required` attribute is what assistive technology announces.
    */
   required?: boolean;
+  /**
+   * A control at the end of the field's own control, such as a password field's "Sýna lykilorð"
+   * (ui/PasswordField.tsx). It is drawn over the control's end but sits outside the label, so its
+   * name is no part of the field's.
+   */
+  trailing?: ReactNode;
 };
 
 /** The id of a field's help text, for the control's `aria-describedby`. */
@@ -27,13 +33,23 @@ export const fieldErrorId = (htmlFor: string) => `${htmlFor}-error`;
  * they never become part of that name (Task 31 spec-quality r1); a control that has them refers to
  * them with `aria-describedby`.
  */
-export function Field({ label, htmlFor, children, help, error, required = false }: Props) {
+export function Field({ label, htmlFor, children, help, error, required = false, trailing }: Props) {
+  const labelled = (
+    <label htmlFor={htmlFor} className="fld">
+      <LabelText label={label} required={required} />
+      {children}
+    </label>
+  );
   return (
     <div className="fld">
-      <label htmlFor={htmlFor} className="fld">
-        <LabelText label={label} required={required} />
-        {children}
-      </label>
+      {trailing ? (
+        <div className="fld-trail">
+          {labelled}
+          {trailing}
+        </div>
+      ) : (
+        labelled
+      )}
       <HelpAndError id={htmlFor} help={help} error={error} />
     </div>
   );

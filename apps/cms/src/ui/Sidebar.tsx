@@ -4,18 +4,19 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { NavSection } from '@/editor/structure';
+import { onSignOut } from '@/editor/unsaved';
 import { t } from '@/i18n/is';
 import { HelpDialog } from './HelpDialog';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
-import { SignOutForm } from './SignOutForm';
 import { Wordmark } from './Wordmark';
 import { LinkPending } from './LinkPending';
 
 type Props = {
   tenant?: { slug: string; name: string };
   sections?: NavSection[];
-  signOut: () => Promise<void>;
+  /** The signed-in account: its address, shown in the account entry, and where that entry leads. */
+  account: { email: string; href: string };
 };
 
 /**
@@ -96,9 +97,15 @@ function NavLink({ href, here, go, children }: { href: string; here: boolean; go
   );
 }
 
-/** The sidebar: the wordmark, the tenant, its content types and media library, help and "Skrá út". */
-export function Sidebar({ tenant, sections = [], signOut }: Props) {
+/**
+ * The sidebar: the wordmark, the tenant, its content types and media library, help, and the account
+ * entry, which says who is signed in and opens the account page ("Skrá út" is there).
+ */
+export function Sidebar({ tenant, sections = [], account }: Props) {
   const pathname = usePathname();
+  // While an editor page is open the tab listens for a sign-out in another tab; the tab's copies of
+  // unsaved changes are removed then (unsaved.ts), whether or not a form is open.
+  useEffect(() => onSignOut(() => undefined), []);
   const { close } = useShell();
   const navRef = useRef<HTMLElement>(null);
   const gliderRef = useRef<HTMLSpanElement>(null);
@@ -158,7 +165,14 @@ export function Sidebar({ tenant, sections = [], signOut }: Props) {
             <HelpDialog />
           </li>
           <li>
-            <SignOutForm signOut={signOut} />
+            <Link href={account.href} className="acct" aria-current={pathname === account.href ? 'page' : undefined} data-testid="account-entry">
+              <Icon name="user" />
+              <span className="acct-t">
+                {t.account.title}
+                <span className="acct-mail">{account.email}</span>
+              </span>
+              <LinkPending />
+            </Link>
           </li>
         </ul>
       </div>

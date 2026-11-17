@@ -48,6 +48,8 @@ test('an expired session loses no work: the save lands after signing in again in
   await expect(page.getByLabel(TITLE)).toHaveValue('Skrifað eftir að innskráningin rann út');
 });
 
+// "Skrá út" is on the account page, which needs a session; the notice about a lapsed one offers it
+// too, so the editor can still sign out from the entry.
 test('signing out removes the tab\'s copy of unsaved changes', async ({ page, context }) => {
   await createNews(page);
   await context.clearCookies();

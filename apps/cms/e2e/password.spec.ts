@@ -19,7 +19,7 @@ import { CMS_URL } from './support/local';
 import { confirmLinkOf, messageIds, waitForNewMessage } from './support/mailpit';
 import { PERSONA_PASSWORD } from './support/personas';
 import { expectRefreshRefused, expireSession, sessionCookies } from './support/session-cookies';
-import { openLink, signIn, submitSignIn } from './support/sign-in';
+import { openLink, signIn, signOutFromEditor, submitSignIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
 import { totp, wrongCode } from './support/totp';
 
@@ -61,7 +61,9 @@ async function scan(browser: Browser, link: URL): Promise<void> {
   }
 }
 
+/** "Skrá út": the set-password page has the button itself; in the editor it is on the account page. */
 async function signOut(page: Page): Promise<void> {
+  if (new URL(page.url()).pathname !== '/auth/password') return signOutFromEditor(page);
   await page.getByRole('button', { name: t.app.signOut }).click();
   await page.waitForURL(`${CMS_URL}/login`);
 }
@@ -82,6 +84,12 @@ test('an invitation leads to setting a password first; after signing out, the pa
     });
 
     await test.step('a refused password says so and stays', async () => {
+      // "Sýna lykilorð" shows what is typed and hides it again.
+      await page.getByLabel(t.password.label).fill('sýnilegt');
+      await page.getByRole('button', { name: t.password.show }).click();
+      await expect(page.getByLabel(t.password.label)).toHaveAttribute('type', 'text');
+      await page.getByRole('button', { name: t.password.show }).click();
+      await expect(page.getByLabel(t.password.label)).toHaveAttribute('type', 'password');
       await page.getByLabel(t.password.label).fill('12345');
       await page.getByRole('button', { name: t.password.submit }).click();
       await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.tooShort);

@@ -72,6 +72,19 @@ async function submit(email = EMAIL, password = PASSWORD): Promise<void> {
 }
 
 describe('<SignInForm />', () => {
+  it('has a "Sýna lykilorð" button that shows and hides the password, and submits nothing', async () => {
+    await render();
+    const field = document.getElementById('password') as HTMLInputElement;
+    const eye = document.querySelector('button[aria-controls="password"]') as HTMLButtonElement;
+    expect(eye.type).toBe('button');
+    expect(eye.getAttribute('aria-label')).toBe(t.password.show);
+    expect(field.type).toBe('password');
+    await act(async () => eye.click());
+    expect(field.type).toBe('text');
+    await act(async () => eye.click());
+    expect(field.type).toBe('password');
+  });
+
   it('asks for an email address and a password, as a password manager expects', async () => {
     await render();
     expect(input('email').type).toBe('email');

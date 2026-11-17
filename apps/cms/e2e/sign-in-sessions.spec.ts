@@ -88,7 +88,7 @@ test.describe('session cookies', () => {
 
     await page.goto('/t/demo/event?q=a');
     await expect(page).toHaveURL(`${CMS_URL}/t/demo/event?q=a`);
-    await expect(page.getByRole('button', { name: t.app.signOut })).toBeVisible();
+    await expect(page.getByTestId('account-entry')).toContainText(PERSONA_EMAILS.editor_demo);
     expect(loads).toEqual(['/t/demo/event', '/auth/refresh', '/t/demo/event']);
     // One refresh, from the browser: none from the CMS server (its client refuses them).
     expect(refreshes).toEqual([`${SUPABASE_URL}/auth/v1/token?grant_type=refresh_token`]);
@@ -102,7 +102,8 @@ test.describe('session cookies', () => {
   test('signing out once the access token has expired ends the session in Auth: its refresh token refreshes no more', async ({ page, context }) => {
     // A session of its own, which the sign-out ends.
     await signIn(page, PERSONA_EMAILS.editor_demo);
-    await page.goto('/t/demo');
+    // "Skrá út" is on the account page.
+    await page.goto('/t/demo/account');
     // The page's browser client has started (KeepSessionFresh) with the session still good, so it
     // refreshes the expired one only at its next check, up to 30 s later: "Skrá út" comes first.
     await page.waitForLoadState('networkidle');

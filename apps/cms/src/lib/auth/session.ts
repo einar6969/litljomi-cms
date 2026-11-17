@@ -12,3 +12,16 @@ export async function requireUserId(client: SupabaseClient): Promise<string> {
   if (error || !data.user) redirect('/login');
   return data.user.id;
 }
+
+/** The signed-in editor as Supabase Auth verifies them: the user ID and the account's address. */
+export type SignedInUser = { id: string; email: string };
+
+/**
+ * As `requireUserId`, with the account's address, for the pages that show who is signed in (the
+ * sidebar's account entry and the account page).
+ */
+export async function requireUser(client: SupabaseClient): Promise<SignedInUser> {
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) redirect('/login');
+  return { id: data.user.id, email: data.user.email ?? '' };
+}

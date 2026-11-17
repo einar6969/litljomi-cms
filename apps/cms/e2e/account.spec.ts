@@ -1,0 +1,188 @@
+// The account page (Einar, 2026-11-17): the sidebar's account entry says who is signed in and opens
+// it; it shows the account's address and tenant, changes the password and holds "Skrá út".
+//
+// The password form signs in with the current password from the browser, then sets the new one
+// (src/account/ChangePasswordForm.tsx). A change ends the account's other sessions, which the fixed
+// personas' stored sessions must keep, so every change here is made by a throwaway account
+// (support/console-admin.ts); the personas only meet refusals, which change nothing.
+import { randomBytes } from 'node:crypto';
+import type { Page } from '@playwright/test';
+import { t } from '../src/i18n/is';
+import { arrangeAccount, arrangeTotpAdmin, removeUser, sessionCount } from './support/console-admin';
+import { CMS_URL } from './support/local';
+import { PERSONA_EMAILS, PERSONA_PASSWORD } from './support/personas';
+import { openAccount, signIn, signOutFromEditor, submitSignIn } from './support/sign-in';
+import { expect, newLoopbackContext, test } from './support/test';
+import { totp, wrongCode } from './support/totp';
+
+const newPassword = () => `nýtt ${randomBytes(6).toString('hex')}`;
+const current = (page: Page) => page.getByLabel(t.account.currentPassword);
+const next = (page: Page) => page.getByLabel(t.password.label);
+const save = (page: Page) => page.getByRole('button', { name: t.password.submit });
+
+async function change(page: Page, from: string, to: string, code?: string): Promise<void> {
+  await current(page).fill(from);
+  await next(page).fill(to);
+  if (code !== undefined) await page.getByLabel(t.password.codeLabel).fill(code);
+  await save(page).click();
+}
+
+for (const [name, viewport] of [
+  ['beside the work', { width: 1280, height: 800 }],
+  ['in the phone menu', { width: 375, height: 760 }],
+] as const) {
+  test(`the sidebar's account entry, ${name}: who is signed in, the account page, refusals said under their fields, "Skrá út"`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    const email = PERSONA_EMAILS.editor_demo;
+    await signIn(page, email);
+    await page.goto('/t/demo/event');
+
+    await test.step('the entry names the account and replaces the sidebar\'s "Skrá út"', async () => {
+      await expect(page.getByRole('button', { name: t.app.signOut })).toHaveCount(0);
+      await openAccount(page);
+      await expect(page).toHaveURL(`${CMS_URL}/t/demo/account`);
+      await expect(page).toHaveTitle(new RegExp(`^${t.account.title} \\| `));
+      await expect(page.getByTestId('account-entry')).toContainText(email);
+      await expect(page.getByTestId('account-entry')).toHaveAttribute('aria-current', 'page');
+      // The drawer closed with the navigation.
+      if (viewport.width < 1024) await expect(page.getByTestId('account-entry')).toBeHidden();
+    });
+
+    await test.step('the details are shown, not edited', async () => {
+      await expect(page.getByTestId('account-email')).toHaveText(email);
+      // The only fields are the two passwords: the address is text.
+      await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(2);
+      await expect(page.getByRole('main').locator('input:not([type="password"]):not([hidden])')).toHaveCount(0);
+      // Nothing is wider than a phone's screen.
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+    });
+
+    await test.step('"Sýna lykilorð" shows what is typed in its own field only, and hides it again', async () => {
+      const [showCurrent, showNew] = await page.getByRole('main').getByRole('button', { name: t.password.show }).all();
+      await next(page).fill('sýnilegt');
+      await expect(next(page)).toHaveAttribute('type', 'password');
+      await showNew!.click();
+      await expect(next(page)).toHaveAttribute('type', 'text');
+      await expect(next(page)).toHaveValue('sýnilegt');
+      await expect(current(page)).toHaveAttribute('type', 'password');
+      await expect(showCurrent!).toHaveAttribute('aria-pressed', 'false');
+      // The button sits inside the field's end, and submits nothing.
+      const [field, button] = [await next(page).boundingBox(), await showNew!.boundingBox()];
+      expect(button!.x + button!.width).toBeLessThanOrEqual(field!.x + field!.width);
+      expect(button!.y).toBeGreaterThanOrEqual(field!.y);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+      await showNew!.click();
+      await expect(next(page)).toHaveAttribute('type', 'password');
+    });
+
+    await test.step('a wrong current password is said under that field, which takes the focus', async () => {
+      await change(page, 'ekki rétta lykilorðið', newPassword());
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.account.wrongCurrent);
+      await expect(current(page)).toBeFocused();
+      await expect(current(page)).toHaveValue('');
+      await expect(current(page)).toHaveAttribute('aria-invalid', 'true');
+    });
+
+    await test.step('a too-short new password is said under that field', async () => {
+      await change(page, PERSONA_PASSWORD, 'abc');
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.tooShort);
+      await expect(next(page)).toBeFocused();
+      await expect(current(page)).toHaveValue(PERSONA_PASSWORD);
+      await expect(page.getByRole('main').getByRole('status')).toBeHidden();
+    });
+
+    await test.step('nothing was changed: the editor is still signed in, and signs out from here', async () => {
+      await page.reload();
+      await expect(page).toHaveURL(`${CMS_URL}/t/demo/account`);
+      await signOutFromEditor(page);
+      expect((await signIn(page, email)).pathname).toBe('/t/demo');
+    });
+  });
+}
+
+test('a password change: this browser stays signed in, another device is signed out, and only the new password signs in', async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const { id, email } = await arrangeAccount();
+  const password = newPassword();
+  const otherDevice = await newLoopbackContext(browser);
+  try {
+    const other = await otherDevice.newPage();
+    expect((await signIn(other, email)).pathname).toBe('/');
+    // No tenant: the account page outside one, from the tenant picker's sidebar.
+    expect((await signIn(page, email)).pathname).toBe('/');
+    await openAccount(page);
+    await expect(page).toHaveURL(`${CMS_URL}/account`);
+    // A second tab of this browser, open before the change.
+    const tab = await page.context().newPage();
+    await tab.goto('/account');
+
+    // The form signs in with the current password, which makes a session, and ends the one the
+    // browser held before: a refused new password leaves Auth with as many sessions as before.
+    await test.step('a refused new password after a right current one leaves no extra session in Auth', async () => {
+      const before = await sessionCount(id);
+      expect(before).toBe(2);
+      await change(page, PERSONA_PASSWORD, 'abc');
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.tooShort);
+      expect(await sessionCount(id)).toBe(before);
+    });
+
+    await change(page, PERSONA_PASSWORD, password);
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(t.account.changed);
+    await expect(current(page)).toHaveValue('');
+    await expect(next(page)).toHaveValue('');
+
+    await test.step('this browser stays signed in, in both tabs', async () => {
+      await page.reload();
+      await expect(page.getByTestId('account-email')).toHaveText(email);
+      await tab.reload();
+      await expect(tab.getByTestId('account-email')).toHaveText(email);
+      await tab.close();
+    });
+
+    await test.step('the other device is signed out', async () => {
+      await other.goto('/account');
+      await expect(other).toHaveURL(new RegExp(`^${CMS_URL}/login`));
+    });
+
+    await test.step('the same password again is refused', async () => {
+      await change(page, password, password);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.same);
+    });
+
+    await test.step('after signing out, the new password signs in and the old one no longer', async () => {
+      await signOutFromEditor(page);
+      await submitSignIn(page, email, PERSONA_PASSWORD);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.login.failed);
+      expect((await signIn(page, email, password)).pathname).toBe('/');
+    });
+  } finally {
+    await otherDevice.close();
+    await removeUser(id);
+  }
+});
+
+// Auth sets the password of an account with a verified factor only from an aal2 session (§4.4).
+test('an account with an authenticator gives its code with the passwords', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { id, email, secret } = await arrangeTotpAdmin();
+  const password = newPassword();
+  try {
+    await signIn(page, email);
+    await page.goto('/account');
+    await expect(page.getByLabel(t.password.codeLabel)).toBeVisible();
+
+    await change(page, PERSONA_PASSWORD, password, wrongCode(secret));
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.codeRefused);
+    await expect(page.getByLabel(t.password.codeLabel)).toBeFocused();
+
+    await page.getByLabel(t.password.codeLabel).fill(totp(secret));
+    await save(page).click();
+    await expect(page.getByRole('main').getByRole('status')).toHaveText(t.account.changed);
+
+    await signOutFromEditor(page);
+    await submitSignIn(page, email, PERSONA_PASSWORD);
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.login.failed);
+  } finally {
+    await removeUser(id);
+  }
+});

@@ -577,6 +577,33 @@
     font: 500 14px/20px var(--body);
   }
 
+  /* A control at the end of the field's own (Field's `trailing`; the password field's eye): over the
+     control's end, which is the wrapper's bottom, with room kept for it in the control. */
+  .fld-trail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fld-trail input {
+    padding-right: 46px;
+  }
+
+  .pw-eye {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 6px;
+    color: var(--ink-muted);
+  }
+
+  .pw-eye[aria-pressed='true'] {
+    color: var(--ink);
+  }
+
   .req {
     margin-left: 3px;
     color: var(--danger);
@@ -1335,6 +1362,28 @@
 
   .side-foot .ic {
     color: var(--ink-muted);
+  }
+
+  /* The account entry (Sidebar.tsx): the word over the signed-in address, which is cut with an
+     ellipsis when it is longer than the sidebar. On its own page it has the current item's surface. */
+  .side-foot .acct {
+    min-height: 52px;
+    padding-block: 7px;
+  }
+
+  .acct-t {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .acct-mail {
+    overflow: hidden;
+    color: var(--ink-muted);
+    font: 400 12.5px/16px var(--body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .scrim {
@@ -2323,6 +2372,49 @@
     max-width: 480px;
     margin: auto;
     padding-bottom: 80px;
+  }
+
+  /* ---- account page (account/AccountView.tsx) ---- */
+  .page-acct {
+    max-width: 624px;
+  }
+
+  .page-acct .sub {
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .acct-meta {
+    gap: 8px 24px;
+    font-size: 14.5px;
+    line-height: 22px;
+  }
+
+  .acct-meta dd {
+    overflow-wrap: anywhere;
+  }
+
+  .acct-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .acct-form .code {
+    max-width: 220px;
+  }
+
+  .acct-act,
+  .acct-out {
+    display: flex;
+  }
+
+  .acct-form [role='status']:empty {
+    display: none;
+  }
+
+  .acct-out .ic {
+    color: var(--ink-muted);
   }
 
   /* ---- image detail ---- */
