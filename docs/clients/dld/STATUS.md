@@ -6,7 +6,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 |---|---|
 | Last updated | 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
-| Next action | **The freeze is called (Einar, 2026-11-17). WP7 is running** in a side session: the handbook's text reworked, all 14 screenshots re-shot, the walkthrough checklist and the invitation steps fixed. Then Einar's: his approval of the handbook (E6), the email to DLD, E7. WP9 waits for his word. |
+| Next action | **Einar's: read and approve the reworked handbook (E6).** WP7 steps 1 to 3 are done (2026-11-17): the text reworked, all 14 screenshots re-shot from a local copy, the walkthrough checklist and invitation steps fixed. After his approval: step 5 (file it, the format to send), then the email to DLD and E7. WP9 waits for his word. |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
@@ -31,6 +31,16 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - **WP9**, the leave-behind docs. Einar, 2026-11-16: „no, dont start WP9 yet, but you may start The clean-up: the finished Hub and site worktrees, merged branches (keeping cms/converter), and disk."
 
 **Open, on the path:** Einar's closed list of three editor changes is complete and his real-mail check passed ("both links go straight to vefstjorn.is and the design reads fine"). The freeze is called; WP7 is running. After it, then WP7 (the handbook) and WP8 (E7) in PLAN.md's order. Before the walkthrough: add one video through the live editor on a throwaway draft (nobody has yet), and Einar's decision on the test entries in the archive.
+
+**WP7, steps 1 to 3 done (side session, 2026-11-17; not approved)**
+- Handbook (`drafts/2026-11-13-handbok-vefstjorn-DRAFT.md`): 21 changes, each tied to a changelog row (#96, #97, #100, #103, #104). New passages for Einar to read closely: the subsection „Aðgangur: skipta um lykilorð og skrá út" in §1, the cloud's description in §3, the phone's bar, the list's filter and row shortcuts, the written-out link in the emails, „Skrá út" in the lapsed-session notice, and two optional lines (browser tab titles; the slug in an entry's address).
+- Screenshots: all 14 replaced in `drafts/handbok-myndir/`, from local stack slot 1 loaded with DLD's export (62 entries, 227 files, no differences) and a local copy of the site; the editor's address in them is the placeholder `nafn@dld.is`. Five are taller than before because the top bar with Skýið is now in frame; 09 was taken at 1440 px.
+- `kynning-gatlisti.md` and `bodsferli-e7.md` fixed (the clean overview, „Birt á vef", the unpublish question, „Aðgangur", the invitation mail as it is now; every `provision` command matches the code).
+- The string check: 321 quoted strings, 285 exact, the rest explained; nothing newly quoted is missing from the sources.
+- `postur-til-dld.md`: its body is still true; one stale line in its notes for Einar (the handbook no longer says „nokkrar sekúndur").
+- For Einar to decide: a screenshot of the account page (proposed, not added); „Þjónustan" in §4.9 and §14, where the site says „Þjónusta" (older than this rework).
+- Seen in the editor on the way, nothing changed (frozen): „Á vefnum núna" stays under „Fyrri birtingar" after an unpublish until a reload; some list rows are a line taller than their text; under about 1400 px the status buttons push „Sía" to its own line; „Slóð afrituð" is read to a screen reader only (the button shows a check).
+- The full report and the backup of the old files are in the side session's notes and scratchpad (the scratchpad does not survive a reboot).
 
 **Parked (one line each; not to be raised unless Einar does)**
 - Outage case 2: a never-rendered page answers 500 if storage is unavailable right after a publish; a site error page is the likely fix; no proposal written.

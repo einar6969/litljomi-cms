@@ -76,7 +76,7 @@ The line, in the words of session #3's answer that he asked to be written here:
 | ☐ | **WP9** Leave-behind | Waits for Einar's word („dont start WP9 yet", 2026-11-16) | none | none |
 | ☑ | **Clean-up** disk, worktrees, branches | Done 2026-11-16 | none | ran the remote branch deletion |
 
-**Running now:** WP7, in a side session (2026-11-17). WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
+**Running now:** nothing; WP7 waits for Einar's reading of the handbook (E6), since 2026-11-17. WP1 to WP6, the clean-up and the editor track are done; the freeze is called. WP8 follows WP7 and Einar's approval; WP9 waits for his word.
 
 ## 4. Einar's steps, in order
 
@@ -242,7 +242,7 @@ Einar, 2026-11-17: "I still have editor changes to make." Generic Hub work; reco
 
 **Waits for the freeze.** Until Einar calls it, the handbook is not reworked (his ruling).
 
-**Steps, when Einar calls the freeze.** Effort: high.
+**Steps, when Einar calls the freeze.** Effort: high. **Steps 1 to 3 were done on 2026-11-17** (STATUS.md, „WP7, steps 1 to 3 done"); step 4, Einar's reading, is next.
 1. **Rework the text** against `apps/cms/src/i18n/is.ts`, `modules/dld/src/index.ts` and every line of the platform record's editor changelog from PR #95 on. Known wrong on 2026-11-17:
    - „Birt á vef ✓", six times (§0 line 67; §3 lines 166, 205, 207, 209, and the table at 234): now „Birt á vef", with a check icon.
    - „Breytt eftir birtingu" in §3's status table (line 222): now „Óbirtar breytingar".
