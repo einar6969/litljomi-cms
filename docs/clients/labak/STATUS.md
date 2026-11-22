@@ -5,9 +5,9 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-22 |
-| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 belong to the dedicated CMS session (Einar, 2026-11-22). Nothing on production changed |
-| Next action | The CMS session starts from [START.md](START.md): stages 3 and 4. The LABAK session's next stage (6) waits for the module |
-| Sessions | CMS work in its own session; the LABAK session keeps coordination, the site repository and the dataset ([START.md](START.md), section 2) |
+| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 started 2026-11-22 in the CMS session, which now owns the whole remaining onboarding (Einar, 2026-11-22). Nothing on production changed |
+| Next action | Stages 3 and 4 in parallel (two PRs: stage 4 merges first, then stage 3 merges `main` in and opts `news.body` in); then stages 6 and 7 |
+| Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md, section 2's split is superseded |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
 ## Today (2026-11-22, checked at the source)
@@ -49,6 +49,12 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 
 - "**I approve all seven E2 recommendations**", with: "**Keep the Joomla originals, including spelling mistakes and punctuation. LABAK can correct these through the CMS later.**" "**Keep the existing 21 main-image alts, use the article-title fallback for the 40 older images, and draft the 14 missing in-body alts for my review.**" "**Use the larger existing images for items 57 and 68, and the Joomla originals for the other 19.**" "**Keep the newspaper image in the body without duplicating it as a secondary image. drop the image-rights concern in the post-handover review.**" "**Captions and technical choices: Approved as proposed, including the `joomlaId` field, image path convention, line-break handling and PDF links.**"
 
+### 2026-11-22: one session from here to completion
+
+To the CMS session, after its first report: "**Approved — start stages 3 and 4 in parallel, using the two-PR approach and merge order you've proposed.**" And: "**I want this CMS session to take responsibility for the entire remaining LABAK onboarding, not just stages 3 and 4.**" "**The previous LABAK session has completed the article dataset and prepared the handoff. I don't intend to return to it for implementation.**" "**Once stages 3 and 4 are complete, continue with stages 6 and 7 and the remaining onboarding work, following the approved roadmap and established approval gates.**" "**You can work across both the Hub and LABAK website repositories as needed. Preserve the existing `cms/dataset` work and integrate it through the normal review process.**" "**For stage 3, I still want to review the running functionality, recordings and Icelandic strings before the PR opens. Production deployments and destructive operations still require my explicit approval.**" "**The goal is one continuous implementation session from here through completion, without unnecessary handoffs between Claude sessions.**"
+
+Found by the CMS session's inspection the same day: `main` was already pushed (`origin/main` = `38cb00b`), not five commits ahead as START.md said; the merged remote branch `docs/wp9-leave-behind` still exists (harmless, left for Einar).
+
 ## Stage 5 result (2026-11-22)
 
 - **Branch** `cms/dataset` in the site repository, `d6c345b` (four commits on `aec9f95`: `527a87e`, `d710b0c`, `40029cd`, `d6c345b`), in the worktree `LABAK/worktrees/dataset`. Not pushed; no upstream.
@@ -75,4 +81,4 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 
 ## Open
 
-- Nothing from stage 5. Next decisions: E3 and E4 at stage 9; the CMS session's own (START.md, section 5).
+- Nothing from stage 5. Next decisions: stage 3's strings and Einar's look before its PR; the deploys of stages 3 and 4; E3 and E4 at stage 9.

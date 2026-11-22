@@ -1,5 +1,7 @@
 # Starting a session: the Hub side of LABAK's onboarding
 
+> **Superseded in part (Einar, 2026-11-22).** The session started from this file owns the whole remaining onboarding, the Hub and the site repository both; section 2's split between two sessions no longer applies, and nothing is handed between sessions. Sections 3, 4 (as of that morning), 6 and 7 still hold. The ruling is in [STATUS.md](STATUS.md), "Rulings".
+
 The handoff to the dedicated CMS session, written 2026-11-22 by the LABAK coordination session. Paste the block below into a new Claude Code session opened in `/Users/einarzoega/litljomi-cms`, with the LABAK workspace (`/Users/einarzoega/Documents/Litljómi ehf/Projects/2026/LAW Takeover/LABAK`) added as a working directory. The sections under the block are the handoff itself.
 
 ```
