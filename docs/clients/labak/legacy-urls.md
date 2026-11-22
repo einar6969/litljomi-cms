@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Written | 2026-11-22, first draft |
-| State | **For Einar's approval (E1)**, with [content-model.md](content-model.md) |
+| State | **Approved by Einar on 2026-11-22** (E1), with [content-model.md](content-model.md) |
 | Source | `old-urls.csv` in the Joomla extract (LABAK workspace): 117 URLs built from the old site's database, covering everything the April 2026 crawl saw |
 | Implemented in | The site's `next.config.ts` (redirects) at stage 6; verified there and again on the deployment at stage 9.4 |
 

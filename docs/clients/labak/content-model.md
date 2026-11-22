@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | Written | 2026-11-22, first draft |
-| State | **For Einar's approval (E1)**, with [legacy-urls.md](legacy-urls.md) |
+| State | **Approved by Einar on 2026-11-22** (E1, with E5 option a), with two clarifications folded in (STATUS.md, "Rulings") |
 | Lives in | `modules/labak` in this repository, once approved. Nothing here goes into core |
-| Needs from the platform | Nothing new for the types: every kind and pattern below is on `main`. **Images inserted into an article's body are the exception** (section 6, E5) |
+| Needs from the platform | Nothing new for the types. One editor enhancement: inserting images into rich text, opted into per field (section 6, E5 option a) |
 
 **What is hard to change afterwards:** the tenant's slug, the names of types and fields, each field's kind, and any limit that is later tightened. Loosening a limit, adding a field, adding a select option and changing a label are free. So limits are set on the tight side. Labels are DRAFT until the copy batch (plan, stage 10).
 
@@ -35,14 +35,14 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 | `date` | date | yes | — | „Dagsetning" | Joomla `publish_up` (date part) |
 | `excerpt` | text, several lines | no | 400 | „Inngangur" | Joomla `introtext` for the 22 items with a `fulltext`; empty for the other 42 (A7) |
 | `image` | image | yes | — | „Mynd" | Joomla item image (`news-images/`) |
-| `body` | rich text | no | — | „Meginmál" | Joomla `fulltext`, or `introtext` where `fulltext` is empty, through the site's article files (stage 5) |
+| `body` | rich text, images allowed (E5) | no | — | „Meginmál" | The whole Joomla article, through the site's article files (stage 5): for the 22 items with both parts, the `introtext` followed by the `fulltext`, so the article page shows both; for the other 42, the `introtext` |
 | `source` | link | no | — | „Heimild" | Today's site's `source.href`, where it has one |
 | `sourceLabel` | text | no | 80 | „Texti á heimildahnappi" | Today's site's `source.label` |
 | `secondaryImage` | image | no | — | „Aukamynd" | Today's site (one article) |
 | **`gallery`** (added) | list of image | no | at most 20 | „Fleiri myndir" | Empty at import: no Joomla item has a gallery |
 
 - **Shown in lists by** `title`. **Order:** by `date` (the site, newest first). The editor's list shows last edited first, for every tenant.
-- **Address:** `/frettir/{slug}`. The slug follows the title until first publish and never changes after. Today's 21 slugs stay; the 43 older ones are in [legacy-urls.md](legacy-urls.md).
+- **Address:** `/frettir/{slug}`. The slug follows the title until first publish and never changes after. **The import sets every slug explicitly:** today's 21 stay exactly as they are, even where the restored Joomla title would suggest another; the 43 older ones are in [legacy-urls.md](legacy-urls.md).
 - **Images:** the main image, images in the body (rich text's image node), and the gallery. Captions (4) and credits (9) from Joomla go to the library's per-file caption and credit.
 - **Live check:** `/frettir/{slug}`, `/frettir`, and `/` for the 6 newest (as today's module).
 
@@ -123,7 +123,7 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 - `order` lists: cakes 2023 → 2003, members in today's order.
 - The import runs signed in as a separate import account with no authenticator.
 
-## 6. Decision for Einar: images in an article's body (E5)
+## 6. Images in an article's body (E5, decided: option a)
 
 **The gap.** The Hub's rich-text format has an image node, and the import can write it, so the 10 articles with images in their text arrive intact and the site renders them. But **the editor has no button to insert an image into rich text** (`RichTextField.tsx`: "Inserting an image inside rich text is M2 (decision 37.7)"; DLD's enhancement list, B9: "the editor has no buttons"; never built). In the editor an imported body image is kept; it can't be inserted or replaced, and whether it can be removed cleanly with the keyboard isn't verified. Einar's acceptance check (plan, stage 8) needs all three.
 

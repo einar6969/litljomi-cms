@@ -5,8 +5,8 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-22 |
-| Where things stand | **Stage 2: the content model, the 43 slugs and the legacy-URL map wait for Einar's approval (E1), with E5 (images in an article's body).** Stages 0 and 1 done. Nothing built, nothing on production changed |
-| Next action | E1 and E5. Then stages 4, 5 and 6 start together (and stage 3, if E5 is a) |
+| Where things stand | **Stages 0–2 done** (E1 and E5 option a approved 2026-11-22). Stages 3 (the rich-text image control), 4 (the module) and 5 (the dataset) under way. Nothing on production changed |
+| Next action | Stage 3 shown to Einar running, before its PR; stage 6 once the module has a head |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
 ## Today (2026-11-22, checked at the source)
@@ -36,6 +36,14 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 - On the freeze: "**I don't want the freeze interpreted as a blanket prohibition on improving the Hub, but neither should it be ignored.**"
 - **The approval:** "**Looks good. I approve the revised roadmap. Let's proceed with stage 0 and follow `ONBOARDING.md` from there.**" With three clarifications: "**Not every old URL needs a redirect. For obsolete pages without a sensible destination, an intentional 404 or 410 is fine.**" "**Technical onboarding should proceed independently of LABAK. The invitation and walkthrough can be arranged afterward and shouldn't block technical completion.**" "**Include an explicit acceptance check confirming that the main image, images embedded in the article body, and optional gallery images can all be inserted, replaced and removed through the CMS without editing code.**" And: "**No need to stop for approval at every routine step—follow the established autonomy rules and bring me decisions that genuinely require my input, particularly production deletion, deployment and other consequential changes.**"
 
+### 2026-11-22: E1 and E5
+
+- "**I approve E1 and E5 option A.**"
+- "**Ensure the 22 articles with separate Joomla `introtext` and `fulltext` display both parts on the published article page. No original content should be lost.**" Applied: their body is the `introtext` followed by the `fulltext` (the leads carry no formatting); the excerpt repeats the `introtext` for cards.
+- "**Explicitly preserve the 21 existing article slugs during import, even when restoring their original Joomla titles. Keep the existing imperfect slugs unchanged.**"
+- "**For E5, proceed with the opt-in rich-text image functionality using the existing media picker. DLD's editor experience must remain unchanged, and I want to see the functionality working before the PR opens, as proposed.**"
+- "**Please continue with the approved onboarding process under the established autonomy rules. No further architectural reassessment is needed unless you encounter a genuine blocker.**"
+
 ## Found on the way (2026-11-22)
 
 - **The editor's entry list** shows a type not ordered by hand by last edit, newest first (`[type]/page.tsx`), not by its date field. The bundle carries `sortAt`, and a hand-ordered type is delivered in the editors' order. Hence A10.
@@ -48,5 +56,4 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 
 ## Open
 
-- E1: the content model, the 43 slugs and the legacy-URL map.
-- E5: the editor can't insert or replace an image in rich text (`RichTextField.tsx`; DLD's B9, never built). Options in content-model.md, section 6.
+- None waiting on Einar. Next decisions: E2 at stage 5, E3 and E4 at stage 9.

@@ -58,7 +58,7 @@ The work runs under the Hub `CLAUDE.md`: autonomy, the merge rule, review scaled
 
 Approved by Einar (above).
 
-### Stage 2. Content model, slugs and redirect map (step 2)
+### Stage 2. Content model, slugs and redirect map (step 2) — approved 2026-11-22
 
 - [content-model.md](content-model.md): types, fields, kinds, limits, orders, live checks; what stays in code.
 - [legacy-urls.md](legacy-urls.md): the 43 new slugs and the fate of all 117 old URLs (redirect, or an intentional 404 or 410).
@@ -66,7 +66,7 @@ Approved by Einar (above).
 
 ### Stage 3. Platform work (step 3)
 
-**Pending E5:** inserting images into rich text (content-model.md, section 6). Every other kind and pattern exists on `main`. Not built, and why: a site-record command (the old record is deleted once, at stage 9); sorting the editor's list by date (changes DLD's editor, so it waits for the freeze to end, and LABAK doesn't need it).
+**E5 option a (approved):** inserting, replacing and removing images in rich text through the library's existing picker, opted into per rich-text field; LABAK's `news.body` opts in, DLD's fields don't, so DLD's editor is unchanged. App logic, one combined review; Einar sees it running before its PR opens; its new strings go to him for approval. Every other kind and pattern exists on `main`. Not built, and why: a site-record command (the old record is deleted once, at stage 9); sorting the editor's list by date (changes DLD's editor, so it waits for the freeze to end, and LABAK doesn't need it).
 
 ### Stage 4. The module (step 4)
 
