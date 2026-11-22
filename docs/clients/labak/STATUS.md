@@ -5,8 +5,8 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-22 |
-| Where things stand | **Stages 0–2 and 5 done.** The article dataset is on the site branch `cms/dataset` (`40029cd`), reviewed, with 14 alt texts drafted for Einar. Stages 3 and 4 move to a dedicated CMS session (Einar, 2026-11-22). Nothing on production changed |
-| Next action | The CMS session starts from [START.md](START.md): stages 3 and 4. In the LABAK session: the 14 alt texts and item 68's source button (Einar) |
+| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 belong to the dedicated CMS session (Einar, 2026-11-22). Nothing on production changed |
+| Next action | The CMS session starts from [START.md](START.md): stages 3 and 4. The LABAK session's next stage (6) waits for the module |
 | Sessions | CMS work in its own session; the LABAK session keeps coordination, the site repository and the dataset ([START.md](START.md), section 2) |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
@@ -51,11 +51,16 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 
 ## Stage 5 result (2026-11-22)
 
-- **Branch** `cms/dataset` in the site repository, `40029cd` (three commits on `aec9f95`: `527a87e`, `d710b0c`, `40029cd`), in the worktree `LABAK/worktrees/dataset`. Not pushed; no upstream.
+- **Branch** `cms/dataset` in the site repository, `d6c345b` (four commits on `aec9f95`: `527a87e`, `d710b0c`, `40029cd`, `d6c345b`), in the worktree `LABAK/worktrees/dataset`. Not pushed; no upstream.
 - **64 article files** (21 restored, 43 new), the index newest first, `types.ts` with `image.caption`/`credit`, `joomlaId` and `LEGACY_EXTRACT_PREFIX` (`/legacy-extract/`, resolved to the Joomla extract by the export); two PDFs in `public/skjol/`, byte-identical to the extract; `scripts/verify-news.mjs`.
-- **The mechanical check** (`node scripts/verify-news.mjs`): 64 items, no unexplained difference; 8 explained differences in 7 entries (item 1's h4, item 25's PDF icons and duplicate links, items 57 and 68's larger images).
+- **The mechanical check** (`node scripts/verify-news.mjs`): 64 items, no unexplained difference; 21 explained differences in 20 entries (item 1's h4, item 25's PDF icons and duplicate links, items 57 and 68's larger images, the 13 approved alt texts).
 - **Independent review** (a fresh reader, all 64 against Joomla's HTML, parsed as react-markdown parses them): FAIL on two Minors, both fixed in `40029cd` (item 16's caption a paragraph away from its image; item 32's agenda indentation, restored with Joomla's 14 and 29 non-breaking spaces). No Major finding. Not re-reviewed (Minors don't trigger another round).
 - **Main images:** Joomla's originals, except 57 and 68 (today's larger copies). The 21 keep today's alts; 40 older ones have none, and the site falls back to the title (stage 6). Items 30, 31 and 34 use their Joomla caption as alt.
+- **Close-out (`d6c345b`, Einar's three points of 2026-11-22):**
+  - **Alt texts: 13, not 14.** The check, the files and Joomla's own `<img>` tags all count 13 images without alt; "14" was a miscount carried from the dataset report. Nothing was missing. The 13 approved texts are in the files and recorded in the check.
+  - **Item 68's source button: unchanged.** The course URL Joomla linked returns 404 (checked 2026-11-22), so Einar's condition ("provided the destination is still valid") isn't met; Joomla's other link redirects to the page the button already uses. Listed for LABAK's review (the label promises a course).
+  - **Item 32's agenda:** the restored non-breaking spaces held on desktop but broke on a phone (375 px: two lines wrapped back to the margin). Now the seven points under „16:00 Aðalfundarstörf" are a bulleted list and the note under 15:10 sits on that line's paragraph after a line break; wording unchanged. Seen on a local build at 1440 and 375 px; no horizontal scroll.
+  - Final checks: `verify-news.mjs` no unexplained difference; `tsc --noEmit` clean; lint 0 errors (2 old warnings).
 - **For stage 6:** body links open in the same tab, where Joomla opened some in a new one (items 8, 10, 21, 25, 44, 57); the title fallback for empty main-image alts; the 22 excerpts and empty excerpts for the other 42.
 
 ## Found on the way (2026-11-22)
@@ -70,6 +75,4 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 
 ## Open
 
-- **The 14 in-body alt texts** drafted for Einar (LABAK session).
-- **Item 68's source button** ("Skoða námskeiðið á idan.is") links to idan.is's category page, not the course Joomla links; it came from today's site. Items 49 and 60's buttons drop the `fbclid` the body link keeps. Einar decides.
-- Next decisions: E3 and E4 at stage 9.
+- Nothing from stage 5. Next decisions: E3 and E4 at stage 9; the CMS session's own (START.md, section 5).
