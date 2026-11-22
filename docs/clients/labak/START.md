@@ -24,7 +24,7 @@ Read, in this order, and nothing else first:
 7. docs/platform/STATUS.md: the top, "How work runs on this track", "The freeze", the editor changelog.
 8. The LABAK workspace's CLAUDE.md, for the client side's rules only.
 
-Then inspect the repository's state yourself before you trust these files (read-only): git status, worktrees and branches; main against origin/main; production; open PRs; the labak tenant on production. The previous session's stage 3 and 4 attempts were stopped before they wrote anything. Decide for yourself whether to reuse their empty branches and worktrees or remove them; removing them needs my OK.
+Then inspect the repository's state yourself before you trust these files (read-only): git status, worktrees and branches; main against origin/main; production; open PRs; the labak tenant on production. The previous session's stage 3 and 4 attempts were stopped before they wrote anything, and their worktrees and branches are removed: you start both stages fresh from main. main holds four docs commits not yet pushed (section 4).
 
 Your first response, short:
 1. Where LABAK's Hub side stands, in two lines.
@@ -34,12 +34,13 @@ Your first response, short:
 Then wait for my answer.
 ```
 
-## 1. Where things stand (2026-11-22)
+## 1. Where things stand (2026-11-22, end of the LABAK session's day)
 
 - **Stages 0–2 are done.** The roadmap was approved ("Looks good. I approve the revised roadmap."). So were the content model and the old-URL map ("I approve E1 and E5 option A."). The rulings are in [STATUS.md](STATUS.md) word for word.
-- **Stages 3 and 4 haven't started.** Two agents were launched and stopped on Einar's instruction before they changed anything (section 4).
-- **Stage 5 (the article dataset) runs in the LABAK session**, in a worktree of the site repository. It doesn't touch this repository.
+- **Stage 5 is done** in the LABAK session: the 64-article dataset on the site branch `cms/dataset` (`40029cd`). It is mechanically verified and independently reviewed; two Minor findings were fixed (STATUS.md, "Stage 5 result").
+- **Stages 3 and 4 haven't started.** Two agents were launched and stopped before they changed anything. Their worktrees and branches were removed on Einar's word.
 - **Nothing on production has changed.** Nothing has been pushed or deployed.
+
 
 ## 2. The split between the two sessions
 
@@ -49,7 +50,7 @@ Einar's line: this session (the CMS one) does all implementation in `litljomi-cm
 |---|---|---|
 | 3. Rich-text images (E5) | **CMS** | Merged and on production; the LABAK session learns the option's name |
 | 4. `modules/labak` | **CMS** | Merged and on production. The delivery types for LABAK (runbook §2, "Site 4. Types") and the vendored SDK and renderer (`pnpm pack:sdk`, "Site 1"), written to a folder the LABAK session names, not into the site repository |
-| 5. The article dataset | LABAK | — |
+| 5. The article dataset | LABAK — **done** (`cms/dataset`, `40029cd`) | Its format to the export (stage 7, LABAK) |
 | 6. The site's integration | LABAK | — |
 | 7. The export script and manifest | LABAK | The manifest and media folder's location (outside this repository) |
 | 8. The local rehearsal | **CMS**, on its local stack, with the LABAK session's manifest and a local build of the site branch | The report and times, into STATUS.md |
@@ -99,27 +100,42 @@ Sessions don't message each other. Einar carries what one hands the other. Anoth
 - **Process:** runbook `operations.md` §2, steps 1–6. `pnpm check:schema` must show no breaking change for `news`. One combined review, then the merge, then the deploy by runbook §8 on Einar's word.
 - **Hand over** the delivery types and the vendored packages (section 2).
 
-## 4. Git and working state, checked 2026-11-22 after the agents stopped
+## 4. Git and working state, checked 2026-11-22
 
 **This repository** (`/Users/einarzoega/litljomi-cms`):
 
 | What | State |
 |---|---|
-| `main` | `bfaa301` plus this file's commit, **ahead of `origin/main` (`df5ff50`), not pushed**. The commits are docs only: `9aec3bf` (stage 0 records, stage 2 drafts), `bfaa301` (E1 and E5 approvals), and this handoff. The previous session's `git push` was refused by its permission check |
-| Worktree `.claude/worktrees/agent-a34744a52a09f6ed1` | Branch `cms/rich-text-images` at `bfaa301`. **No commits, no uncommitted files.** The stopped stage 3 attempt |
-| Worktree `.claude/worktrees/agent-a572193aa1672bc85` | Branch `cms/labak-module` at `bfaa301`. **No commits, no uncommitted files.** The stopped stage 4 attempt |
-| Branches `worktree-agent-a34744a52a09f6ed1`, `worktree-agent-a572193aa1672bc85` | At `df5ff50`, made by the agent tool, unused |
+| `main` | Four docs-only commits on `df5ff50`, **not pushed**: `9aec3bf` (stage 0 records, stage 2 drafts), `bfaa301` (E1 and E5 approvals), `3ce99e6` (this handoff, first version), and the commit carrying this version (stage 5 recorded). The LABAK session's `git push` was refused by its permission check. Push them first, or let Einar do it (docs-only commits may go straight to `main`, CLAUDE.md) |
+| `origin/main` | `df5ff50`. `origin/production` `2c45651`. No open PR |
+| Worktrees | Only the main checkout. The two stopped agents' worktrees and the branches `cms/rich-text-images`, `cms/labak-module`, `worktree-agent-a34744a52a09f6ed1` and `worktree-agent-a572193aa1672bc85` were removed on Einar's word, after checking they held nothing |
 | Other local branches | `acceptance/m2-m3`, `chore/acceptance-breaking-schema`, `probe/dld-shape`: older, unrelated, left alone |
 | Local stack, servers | None running |
 | Production | Unchanged. Tenant `labak`: 8 test `news` entries (1 published), 9 files, 12 releases, the `labak-hub` site record (STATUS.md, "Today") |
 
-Nothing from the stopped attempts is worth keeping, because they wrote nothing. The empty worktrees and branches can be removed once Einar agrees.
+**The site repository** (`einar6969/landssamband-bakarameistara`; the LABAK session's, not yours to change):
 
-**The site repository** (`einar6969/landssamband-bakarameistara`; not yours to change):
-- Remote `main` is `aec9f95`, and `hub-integration` is `376402b`, which is history.
-- The LABAK session's checkout is on `hub-integration`. Its dataset worktree is `LABAK/worktrees/dataset` (branch `cms/dataset`, from `aec9f95`, in progress).
+| What | State |
+|---|---|
+| Remote | `main` `aec9f95`, `hub-integration` `376402b` (history). Nothing pushed since 2026-11-01 |
+| The workspace checkout | On `hub-integration`; leave it |
+| `cms/dataset` | `40029cd`, three commits on `aec9f95`, in the worktree `LABAK/worktrees/dataset`; not pushed, no upstream. 64 article files, `scripts/verify-news.mjs`, two PDFs in `public/skjol/` |
 
-## 5. Facts found on the way that matter here
+**What the dataset means for you:** nothing to do now. Stage 7's export (LABAK) turns it into the manifest; image paths starting `/legacy-extract/` resolve to the Joomla extract in the LABAK workspace, and the manifest's `$file` references come from them. Your rehearsal (stage 8) runs that manifest.
+
+
+## 5. Outstanding decisions
+
+| | Decision | Who, when |
+|---|---|---|
+| E2, rest | The 14 in-body alt texts; item 68's source button | Einar, in the LABAK session |
+| Stage 3 | The new Icelandic strings of the image control; seeing it running before its PR | Einar, in your session |
+| Deploys | Stage 3 and stage 4 to production (runbook §8) | Einar's word |
+| E3 | Deleting the test data: the exact statement and counts | Einar, stage 9.1 (your session prepares it) |
+| E4 | Merging the site branch | Einar, stage 9.4 (LABAK session) |
+| The split | Section 2 is a proposal | Einar, in your first exchange |
+
+## 6. Facts found on the way that matter here
 
 - **The editor's entry list sorts by last edit** for any type not ordered by hand (`apps/cms/src/app/(editor)/t/[tenant]/[type]/page.tsx`). That's why cakes and members are ordered by hand.
 - **Deleting the test data (stage 9.1)** has to follow the foreign keys:
@@ -131,9 +147,9 @@ Nothing from the stopped attempts is worth keeping, because they wrote nothing. 
 - **The import refuses an account with an authenticator**, so it needs a separate import account.
 - **The site has no static export.** It runs Next.js 16.4.3 and moves to 16.4.6 at stage 6.
 
-## 6. Easy to miss
+## 7. Easy to miss
 
 - **This repository is public.** Nothing about LABAK's domain, mail or old host goes here, and no member contact details beyond what the site already shows. That's the LABAK workspace's.
 - **The rulings are Einar's words.** Record them the same day in STATUS.md.
 - **The freeze is on.** LABAK's module is allowed. Anything that changes what DLD's editors see waits until DLD's walkthrough.
-- **This file's older version** (in `9aec3bf`) described a single coordinator. The split in section 2 replaces it.
+- **This file's oldest version** (in `9aec3bf`) described a single coordinator. The split in section 2 replaces it.

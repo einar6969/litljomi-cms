@@ -5,8 +5,8 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-22 |
-| Where things stand | **Stages 0–2 done** (E1 and E5 option a approved 2026-11-22). Stages 3 and 4 move to a dedicated CMS session (Einar, 2026-11-22); the first attempts were stopped before they wrote anything. Stage 5 (the dataset) runs in the LABAK session. Nothing on production changed |
-| Next action | The CMS session starts from [START.md](START.md): stages 3 and 4 |
+| Where things stand | **Stages 0–2 and 5 done.** The article dataset is on the site branch `cms/dataset` (`40029cd`), reviewed, with 14 alt texts drafted for Einar. Stages 3 and 4 move to a dedicated CMS session (Einar, 2026-11-22). Nothing on production changed |
+| Next action | The CMS session starts from [START.md](START.md): stages 3 and 4. In the LABAK session: the 14 alt texts and item 68's source button (Einar) |
 | Sessions | CMS work in its own session; the LABAK session keeps coordination, the site repository and the dataset ([START.md](START.md), section 2) |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
@@ -45,6 +45,19 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 - "**For E5, proceed with the opt-in rich-text image functionality using the existing media picker. DLD's editor experience must remain unchanged, and I want to see the functionality working before the PR opens, as proposed.**"
 - "**Please continue with the approved onboarding process under the established autonomy rules. No further architectural reassessment is needed unless you encounter a genuine blocker.**"
 
+### 2026-11-22: E2 (the dataset)
+
+- "**I approve all seven E2 recommendations**", with: "**Keep the Joomla originals, including spelling mistakes and punctuation. LABAK can correct these through the CMS later.**" "**Keep the existing 21 main-image alts, use the article-title fallback for the 40 older images, and draft the 14 missing in-body alts for my review.**" "**Use the larger existing images for items 57 and 68, and the Joomla originals for the other 19.**" "**Keep the newspaper image in the body without duplicating it as a secondary image. drop the image-rights concern in the post-handover review.**" "**Captions and technical choices: Approved as proposed, including the `joomlaId` field, image path convention, line-break handling and PDF links.**"
+
+## Stage 5 result (2026-11-22)
+
+- **Branch** `cms/dataset` in the site repository, `40029cd` (three commits on `aec9f95`: `527a87e`, `d710b0c`, `40029cd`), in the worktree `LABAK/worktrees/dataset`. Not pushed; no upstream.
+- **64 article files** (21 restored, 43 new), the index newest first, `types.ts` with `image.caption`/`credit`, `joomlaId` and `LEGACY_EXTRACT_PREFIX` (`/legacy-extract/`, resolved to the Joomla extract by the export); two PDFs in `public/skjol/`, byte-identical to the extract; `scripts/verify-news.mjs`.
+- **The mechanical check** (`node scripts/verify-news.mjs`): 64 items, no unexplained difference; 8 explained differences in 7 entries (item 1's h4, item 25's PDF icons and duplicate links, items 57 and 68's larger images).
+- **Independent review** (a fresh reader, all 64 against Joomla's HTML, parsed as react-markdown parses them): FAIL on two Minors, both fixed in `40029cd` (item 16's caption a paragraph away from its image; item 32's agenda indentation, restored with Joomla's 14 and 29 non-breaking spaces). No Major finding. Not re-reviewed (Minors don't trigger another round).
+- **Main images:** Joomla's originals, except 57 and 68 (today's larger copies). The 21 keep today's alts; 40 older ones have none, and the site falls back to the title (stage 6). Items 30, 31 and 34 use their Joomla caption as alt.
+- **For stage 6:** body links open in the same tab, where Joomla opened some in a new one (items 8, 10, 21, 25, 44, 57); the title fallback for empty main-image alts; the 22 excerpts and empty excerpts for the other 42.
+
 ## Found on the way (2026-11-22)
 
 - **The editor's entry list** shows a type not ordered by hand by last edit, newest first (`[type]/page.tsx`), not by its date field. The bundle carries `sortAt`, and a hand-ordered type is delivered in the editors' order. Hence A10.
@@ -57,4 +70,6 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 
 ## Open
 
-- None waiting on Einar. Next decisions: E2 at stage 5, E3 and E4 at stage 9.
+- **The 14 in-body alt texts** drafted for Einar (LABAK session).
+- **Item 68's source button** ("Skoða námskeiðið á idan.is") links to idan.is's category page, not the course Joomla links; it came from today's site. Items 49 and 60's buttons drop the `fbclid` the body link keeps. Einar decides.
+- Next decisions: E3 and E4 at stage 9.

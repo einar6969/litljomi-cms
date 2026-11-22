@@ -73,7 +73,7 @@ Approved by Einar (above).
 - `modules/labak` to the approved model (runbook §2, steps 1–6). `news` changes only by adding `gallery`; four types are added; site checks name the paths in the content model; `pnpm check:schema` shows no breaking change.
 - One combined review; merge; deploy by runbook §8 (Einar's word for the deploy). Nothing is published; `labak-hub` renders as before.
 
-### Stage 5. The dataset (step 6, first half: legacy content into the site's files)
+### Stage 5. The dataset (step 6, first half: legacy content into the site's files) — done 2026-11-22 (STATUS.md, "Stage 5 result"); the 14 alt texts wait for Einar
 
 In the site repository, on a branch from `main`:
 
