@@ -11,6 +11,7 @@ import {
   select,
   text,
   type LiveCheck,
+  type ReleaseView,
   type SiteEntry,
 } from '@litljomi/cms-schema';
 
@@ -133,6 +134,22 @@ const has = (entries: SiteEntry[], e: SiteEntry): boolean => entries.some((x) =>
 
 const positionIn = (entries: SiteEntry[], e: SiteEntry): number => entries.findIndex((x) => x.id === e.id);
 
+/**
+ * Checks for a type listed on one page and on the home page's first `homeCount` places, in the
+ * release's own order (never re-sorted by date). While the entry is published the release decides;
+ * once it is gone, the previous release says whether it was among those places.
+ */
+const listedChecks =
+  (type: string, page: string, homeCount: number): ((e: SiteEntry, release: ReleaseView, previous: ReleaseView | null) => LiveCheck[]) =>
+  (e, release, previous) => {
+    const current = release.entries(type);
+    const present = has(current, e);
+    const expect: LiveCheck['expect'] = present ? 'present' : 'absent';
+    const position = positionIn(present ? current : (previous?.entries(type) ?? []), e);
+    const onHome = position !== -1 && position < homeCount;
+    return [{ path: page, expect }, ...(onHome ? [{ path: '/', expect }] : [])];
+  };
+
 export default defineModule({
   tenant: 'labak',
   locale: 'is',
@@ -173,7 +190,7 @@ export default defineModule({
       path: newsPath,
       checks(e, release, previous) {
         const current = release.entries('news');
-        const present = positionIn(current, e) !== -1;
+        const present = has(current, e);
         const expect: LiveCheck['expect'] = present ? 'present' : 'absent';
         // The home page lists the latest HOME_LATEST_COUNT entries. The release decides while the
         // entry is published; once it is gone, the previous release says whether it was listed.
@@ -187,28 +204,8 @@ export default defineModule({
       },
     },
     // No `path` on the rest: they have no page of their own and are checked where they show.
-    member: {
-      checks(e, release, previous) {
-        const current = release.entries('member');
-        const present = has(current, e);
-        const expect: LiveCheck['expect'] = present ? 'present' : 'absent';
-        // The home page lists the first HOME_MEMBER_COUNT in the release's manual order; once the
-        // entry is gone, the previous release says whether it was among them.
-        const position = positionIn(present ? current : (previous?.entries('member') ?? []), e);
-        const onHome = position !== -1 && position < HOME_MEMBER_COUNT;
-        return [{ path: '/um-felagid', expect }, ...(onHome ? [{ path: '/', expect }] : [])];
-      },
-    },
-    cake: {
-      checks(e, release, previous) {
-        const current = release.entries('cake');
-        const present = has(current, e);
-        const expect: LiveCheck['expect'] = present ? 'present' : 'absent';
-        const position = positionIn(present ? current : (previous?.entries('cake') ?? []), e);
-        const onHome = position !== -1 && position < HOME_CAKE_COUNT;
-        return [{ path: '/kaka-arsins', expect }, ...(onHome ? [{ path: '/', expect }] : [])];
-      },
-    },
+    member: { checks: listedChecks('member', '/um-felagid', HOME_MEMBER_COUNT) },
+    cake: { checks: listedChecks('cake', '/kaka-arsins', HOME_CAKE_COUNT) },
     board: {
       checks(e, release) {
         const expect: LiveCheck['expect'] = has(release.entries('board'), e) ? 'present' : 'absent';

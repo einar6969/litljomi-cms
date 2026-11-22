@@ -149,24 +149,31 @@ describe('labak menu and types', () => {
     expect([f('member', 'name').max, f('member', 'address').max, f('member', 'location').max, f('member', 'manager').max]).toEqual([120, 120, 200, 120]);
     expect([f('member', 'phone').max, f('member', 'fax').max, f('member', 'email').max]).toEqual([40, 40, 200]);
     expect(f('member', 'managerTitle').options!.map((o) => o.value)).toEqual(['Framkvæmdarstjóri', 'Meistari', 'Framleiðslustjóri']);
-    expect(f('member', 'website').kind).toBe('link');
+    for (const k of ['website', 'facebook', 'instagram']) expect(f('member', k).kind).toBe('link');
+    expect(f('member', 'logo').kind).toBe('image');
+    expect(f('member', 'managerTitle').kind).toBe('select');
   });
   it('board: singleton fields with their limits', () => {
     const ok = (x: object) => typeOf('board').publishValidator().safeParse({ chairman: 'A', ...x }).success;
     expect(ok({ members: items(10, 'B'), deputies: items(10, 'C') })).toBe(true);
+    expect(ok({ members: items(11, 'B') })).toBe(false);
     expect(ok({ deputies: items(11, 'C') })).toBe(false);
     expect(ok({ formerChairmen: items(60, { name: 'B', years: '1990' }) })).toBe(true);
     expect(ok({ formerChairmen: items(61, { name: 'B', years: '1990' }) })).toBe(false);
     const b = typeOf('board');
     expect(b.preview.title).toBe('chairman');
     expect(f('board', 'chairman')).toMatchObject({ kind: 'text', required: true, max: 120 });
-    expect(f('board', 'members')).toMatchObject({ kind: 'list', required: false, max: 10 });
-    expect(f('board', 'deputies')).toMatchObject({ kind: 'list', required: false, max: 10 });
+    const inner = (key: string) => (f('board', key) as unknown as { of: F }).of;
+    for (const k of ['members', 'deputies']) {
+      expect(f('board', k)).toMatchObject({ kind: 'list', required: false, max: 10 });
+      expect(inner(k)).toMatchObject({ kind: 'text', max: 120 });
+    }
+    const former = (inner('formerChairmen') as unknown as { fields: Record<string, F> }).fields;
+    expect(former.years).toMatchObject({ kind: 'text', required: true, max: 40 });
     expect(f('board', 'formerChairmen')).toMatchObject({ kind: 'list', required: false, max: 60, label: 'Formenn frá upphafi' });
     const v = b.publishValidator();
     expect(v.safeParse({ chairman: 'Test Person' }).success).toBe(true);
     expect(v.safeParse({}).success).toBe(false);
-    expect(v.safeParse({ chairman: 'A', members: items(11, 'B') }).success).toBe(false);
     expect(v.safeParse({ chairman: 'A', formerChairmen: items(1, { name: 'B' }) }).success).toBe(false);
     expect(v.safeParse({ chairman: 'A', formerChairmen: items(1, { name: 'B', years: '1990-1995' }) }).success).toBe(true);
   });
@@ -212,8 +219,21 @@ describe('labak site checks for content with no page of its own', () => {
     expect(s.checks(ent('member', 7), r, null)).toEqual([{ path: '/um-felagid', expect: 'present' }]);
   });
   it('member: uses the order of the release, not the date', () => {
-    // Entry 9 is last by date but first in the release's order.
-    expect(labak.site.member!.checks(ent('member', 9), relOf('member', [9, 1, 2]), null).map((c) => c.path)).toEqual(['/um-felagid', '/']);
+    // Entry 9 is the oldest by date but first in the release's order; entry 6 is the 6th by date
+    // but 7th in the release.
+    const s = labak.site.member!;
+    const r = relOf('member', [9, 1, 2, 3, 4, 5, 6]);
+    expect(s.checks(ent('member', 9), r, null).map((c) => c.path)).toEqual(['/um-felagid', '/']);
+    expect(s.checks(ent('member', 6), r, null).map((c) => c.path)).toEqual(['/um-felagid']);
+  });
+  it('member: a withdrawn entry is placed by the previous release order, not the date', () => {
+    const s = labak.site.member!;
+    const previous = relOf('member', [9, 1, 2, 3, 4, 5, 6]);
+    expect(s.checks(ent('member', 9), relOf('member', [1, 2, 3, 4, 5, 6]), previous)).toEqual([
+      { path: '/um-felagid', expect: 'absent' },
+      { path: '/', expect: 'absent' },
+    ]);
+    expect(s.checks(ent('member', 6), relOf('member', [9, 1, 2, 3, 4, 5]), previous)).toEqual([{ path: '/um-felagid', expect: 'absent' }]);
   });
   it('member: absent checks come from the previous release', () => {
     const s = labak.site.member!;
@@ -234,6 +254,21 @@ describe('labak site checks for content with no page of its own', () => {
       { path: '/', expect: 'present' },
     ]);
     expect(s.checks(ent('cake', 2), r, null)).toEqual([{ path: '/kaka-arsins', expect: 'present' }]);
+  });
+  it('cake: uses the order of the release, not the date', () => {
+    const s = labak.site.cake!;
+    const r = relOf('cake', [3, 1, 2]);
+    expect(s.checks(ent('cake', 3), r, null).map((c) => c.path)).toEqual(['/kaka-arsins', '/']);
+    expect(s.checks(ent('cake', 1), r, null).map((c) => c.path)).toEqual(['/kaka-arsins']);
+  });
+  it('cake: a withdrawn entry is placed by the previous release order, not the date', () => {
+    const s = labak.site.cake!;
+    const previous = relOf('cake', [3, 1, 2]);
+    expect(s.checks(ent('cake', 3), relOf('cake', [1, 2]), previous)).toEqual([
+      { path: '/kaka-arsins', expect: 'absent' },
+      { path: '/', expect: 'absent' },
+    ]);
+    expect(s.checks(ent('cake', 1), relOf('cake', [3, 2]), previous)).toEqual([{ path: '/kaka-arsins', expect: 'absent' }]);
   });
   it('cake: absent checks come from the previous release', () => {
     const s = labak.site.cake!;
