@@ -1,7 +1,7 @@
 import { newsType, type ProjectionContext, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/news.json';
-import labak, { HOME_LATEST_COUNT } from '../index.ts';
+import labak, { HOME_CAKE_COUNT, HOME_MEMBER_COUNT, HOME_LATEST_COUNT } from '../index.ts';
 
 const news = labak.types.find((t) => t.name === 'news')!;
 const site = labak.site.news!;
@@ -17,10 +17,10 @@ const release = (ids: number[]): ReleaseView => ({ entries: (type) => (type === 
 const range = (n: number) => Array.from({ length: n }, (_, i) => i + 1);
 
 describe('labak module', () => {
-  it('declares the tenant, locale and one news type', () => {
+  it('declares the tenant, locale and the five types', () => {
     expect(labak.tenant).toBe('labak');
     expect(labak.locale).toBe('is');
-    expect(labak.types.map((t) => t.name)).toEqual(['news']);
+    expect(labak.types.map((t) => t.name)).toEqual(['news', 'member', 'cake', 'board', 'contact']);
   });
   it('validates its fixture with the publish validator', () => {
     expect(news.publishValidator().safeParse(fixture).success).toBe(true);
@@ -40,7 +40,7 @@ describe('labak module', () => {
   // Decision 42.2 (Q2): the label of the site's source button, an optional single-line text after
   // the library fields (additive; the library type is untouched).
   it('adds an optional, single-line sourceLabel of at most 80 characters', () => {
-    expect(Object.keys(news.fields)).toEqual(['title', 'date', 'excerpt', 'image', 'body', 'source', 'secondaryImage', 'sourceLabel']);
+    expect(Object.keys(news.fields)).toEqual(['title', 'date', 'excerpt', 'image', 'body', 'source', 'secondaryImage', 'sourceLabel', 'gallery']);
     expect(Object.keys(newsType.fields)).not.toContain('sourceLabel');
     const field = news.fields.sourceLabel as { kind: string; label: string; required: boolean; max?: number; multiline?: boolean };
     expect(field).toMatchObject({ kind: 'text', label: 'Texti á heimildahnappi', required: false, max: 80, multiline: false });
@@ -97,5 +97,168 @@ describe('labak module', () => {
   });
   it('has no home check for an absent entry when there is no previous release', () => {
     expect(site.checks(entry(1), release([]), null).map((c) => c.path)).toEqual(['/frettir/frett-1', '/frettir']);
+  });
+});
+
+type F = { kind: string; label: string; required: boolean; max?: number; multiline?: boolean; options?: { value: string }[]; item?: unknown };
+const typeOf = (name: string) => labak.types.find((t) => t.name === name)!;
+const f = (type: string, key: string) => typeOf(type).fields[key] as unknown as F;
+
+/** A release holding entries of one type, with ids 1..n, in the given order. */
+const relOf = (type: string, ids: number[]): ReleaseView => ({
+  entries: (t) => (t === type ? ids.map((n) => ({ ...entry(n), type, slug: null })) : []),
+});
+/** Stored list items: a unique `_key` and the value. */
+const items = (n: number, value: unknown) => Array.from({ length: n }, (_, i) => ({ _key: `k${i}`, value }));
+const ent = (type: string, n: number): SiteEntry => ({ ...entry(n), type, slug: null });
+
+describe('labak menu and types', () => {
+  it('lists the menu in the approved order, singletons marked', () => {
+    expect(labak.structure).toEqual([
+      { type: 'news', label: 'Fréttir' },
+      { type: 'member', label: 'Félagsmenn' },
+      { type: 'cake', label: 'Kaka ársins' },
+      { type: 'board', label: 'Stjórn', singleton: true },
+      { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+    ]);
+  });
+  it('labels the types and keeps every version at 1', () => {
+    expect(labak.types.map((t) => [t.name, t.label, t.version])).toEqual([
+      ['news', 'Frétt', 1],
+      ['member', 'Félagsmaður', 1],
+      ['cake', 'Kaka ársins', 1],
+      ['board', 'Stjórn', 1],
+      ['contact', 'Tengiliðaupplýsingar', 1],
+    ]);
+  });
+  it('adds news.gallery: an optional list of images, at most 20, without touching body', () => {
+    expect(f('news', 'gallery')).toMatchObject({ kind: 'list', label: 'Fleiri myndir', required: false, max: 20 });
+    expect(news.publishValidator().safeParse({ ...fixture, gallery: [] }).success).toBe(true);
+    const img = fixture.image;
+    expect(news.publishValidator().safeParse({ ...fixture, gallery: items(20, img) }).success).toBe(true);
+    expect(news.publishValidator().safeParse({ ...fixture, gallery: items(21, img) }).success).toBe(false);
+    expect(Object.keys(newsType.fields)).not.toContain('gallery');
+  });
+  it('member: manual order, required name, location and logo, three manager titles', () => {
+    const m = typeOf('member');
+    expect(m.orderBy).toBe('manual');
+    expect(m.preview.title).toBe('name');
+    expect(Object.keys(m.fields)).toEqual(['name', 'address', 'location', 'manager', 'managerTitle', 'phone', 'fax', 'email', 'website', 'facebook', 'instagram', 'logo']);
+    for (const k of ['name', 'location', 'logo']) expect(f('member', k).required).toBe(true);
+    for (const k of ['address', 'manager', 'managerTitle', 'phone', 'fax', 'email', 'website', 'facebook', 'instagram']) expect(f('member', k).required).toBe(false);
+    expect([f('member', 'name').max, f('member', 'address').max, f('member', 'location').max, f('member', 'manager').max]).toEqual([120, 120, 200, 120]);
+    expect([f('member', 'phone').max, f('member', 'fax').max, f('member', 'email').max]).toEqual([40, 40, 200]);
+    expect(f('member', 'managerTitle').options!.map((o) => o.value)).toEqual(['Framkvæmdarstjóri', 'Meistari', 'Framleiðslustjóri']);
+    expect(f('member', 'website').kind).toBe('link');
+  });
+  it('board: singleton fields with their limits', () => {
+    const ok = (x: object) => typeOf('board').publishValidator().safeParse({ chairman: 'A', ...x }).success;
+    expect(ok({ members: items(10, 'B'), deputies: items(10, 'C') })).toBe(true);
+    expect(ok({ deputies: items(11, 'C') })).toBe(false);
+    expect(ok({ formerChairmen: items(60, { name: 'B', years: '1990' }) })).toBe(true);
+    expect(ok({ formerChairmen: items(61, { name: 'B', years: '1990' }) })).toBe(false);
+    const b = typeOf('board');
+    expect(b.preview.title).toBe('chairman');
+    expect(f('board', 'chairman')).toMatchObject({ kind: 'text', required: true, max: 120 });
+    expect(f('board', 'members')).toMatchObject({ kind: 'list', required: false, max: 10 });
+    expect(f('board', 'deputies')).toMatchObject({ kind: 'list', required: false, max: 10 });
+    expect(f('board', 'formerChairmen')).toMatchObject({ kind: 'list', required: false, max: 60, label: 'Formenn frá upphafi' });
+    const v = b.publishValidator();
+    expect(v.safeParse({ chairman: 'Test Person' }).success).toBe(true);
+    expect(v.safeParse({}).success).toBe(false);
+    expect(v.safeParse({ chairman: 'A', members: items(11, 'B') }).success).toBe(false);
+    expect(v.safeParse({ chairman: 'A', formerChairmen: items(1, { name: 'B' }) }).success).toBe(false);
+    expect(v.safeParse({ chairman: 'A', formerChairmen: items(1, { name: 'B', years: '1990-1995' }) }).success).toBe(true);
+  });
+  it('cake: manual order titled by year, year limited to 4, reference to news', () => {
+    const c = typeOf('cake');
+    expect(c.orderBy).toBe('manual');
+    expect(c.preview.title).toBe('year');
+    expect(f('cake', 'year')).toMatchObject({ kind: 'text', required: true, max: 4 });
+    expect(f('cake', 'name')).toMatchObject({ required: true, max: 120 });
+    expect(f('cake', 'image').required).toBe(true);
+    expect(f('cake', 'description')).toMatchObject({ kind: 'text', required: false, max: 1000, multiline: true });
+    expect(f('cake', 'news')).toMatchObject({ kind: 'reference', required: false, label: 'Tengd frétt' });
+    expect((f('cake', 'news') as unknown as { to: string[] }).to).toEqual(['news']);
+  });
+  it('contact: DLD shape, email required, address group, at most 8 socials', () => {
+    const v = typeOf('contact').publishValidator();
+    expect(f('contact', 'email')).toMatchObject({ kind: 'text', required: true, max: 200 });
+    expect(f('contact', 'phone')).toMatchObject({ required: false, max: 40 });
+    expect(f('contact', 'socials')).toMatchObject({ kind: 'list', max: 8 });
+    expect(v.safeParse({ email: 'test@example.is' }).success).toBe(true);
+    expect(v.safeParse({}).success).toBe(false);
+    expect(v.safeParse({ email: 'a@example.is', address: { line2: 'x' } }).success).toBe(false);
+    expect(v.safeParse({ email: 'a@example.is', address: { line1: 'Gata 1' } }).success).toBe(true);
+    const soc = (n: number) => items(n, { label: 'Facebook', url: { href: 'https://example.is' } });
+    expect(v.safeParse({ email: 'a@example.is', socials: soc(8) }).success).toBe(true);
+    expect(v.safeParse({ email: 'a@example.is', socials: soc(9) }).success).toBe(false);
+  });
+});
+
+describe('labak site checks for content with no page of its own', () => {
+  it('only news has a path', () => {
+    expect(Object.keys(labak.site).sort()).toEqual(['board', 'cake', 'contact', 'member', 'news']);
+    for (const t of ['member', 'cake', 'board', 'contact']) expect(labak.site[t]!.path).toBeUndefined();
+  });
+  it('member: /um-felagid, and / for the first six', () => {
+    const s = labak.site.member!;
+    expect(HOME_MEMBER_COUNT).toBe(6);
+    const r = relOf('member', range(7));
+    expect(s.checks(ent('member', 6), r, null)).toEqual([
+      { path: '/um-felagid', expect: 'present' },
+      { path: '/', expect: 'present' },
+    ]);
+    expect(s.checks(ent('member', 7), r, null)).toEqual([{ path: '/um-felagid', expect: 'present' }]);
+  });
+  it('member: uses the order of the release, not the date', () => {
+    // Entry 9 is last by date but first in the release's order.
+    expect(labak.site.member!.checks(ent('member', 9), relOf('member', [9, 1, 2]), null).map((c) => c.path)).toEqual(['/um-felagid', '/']);
+  });
+  it('member: absent checks come from the previous release', () => {
+    const s = labak.site.member!;
+    const previous = relOf('member', range(8));
+    expect(s.checks(ent('member', 2), relOf('member', [1, 3, 4, 5, 6, 7, 8]), previous)).toEqual([
+      { path: '/um-felagid', expect: 'absent' },
+      { path: '/', expect: 'absent' },
+    ]);
+    expect(s.checks(ent('member', 8), relOf('member', range(7)), previous)).toEqual([{ path: '/um-felagid', expect: 'absent' }]);
+    expect(s.checks(ent('member', 1), relOf('member', []), null)).toEqual([{ path: '/um-felagid', expect: 'absent' }]);
+  });
+  it('cake: /kaka-arsins, and / for the first only', () => {
+    const s = labak.site.cake!;
+    expect(HOME_CAKE_COUNT).toBe(1);
+    const r = relOf('cake', range(3));
+    expect(s.checks(ent('cake', 1), r, null)).toEqual([
+      { path: '/kaka-arsins', expect: 'present' },
+      { path: '/', expect: 'present' },
+    ]);
+    expect(s.checks(ent('cake', 2), r, null)).toEqual([{ path: '/kaka-arsins', expect: 'present' }]);
+  });
+  it('cake: absent checks come from the previous release', () => {
+    const s = labak.site.cake!;
+    const previous = relOf('cake', range(3));
+    expect(s.checks(ent('cake', 1), relOf('cake', [2, 3]), previous)).toEqual([
+      { path: '/kaka-arsins', expect: 'absent' },
+      { path: '/', expect: 'absent' },
+    ]);
+    expect(s.checks(ent('cake', 3), relOf('cake', [1, 2]), previous)).toEqual([{ path: '/kaka-arsins', expect: 'absent' }]);
+    expect(s.checks(ent('cake', 1), relOf('cake', []), null)).toEqual([{ path: '/kaka-arsins', expect: 'absent' }]);
+  });
+  it('board: /um-felagid, present or absent', () => {
+    const s = labak.site.board!;
+    expect(s.checks(ent('board', 1), relOf('board', [1]), null)).toEqual([{ path: '/um-felagid', expect: 'present' }]);
+    expect(s.checks(ent('board', 1), relOf('board', []), null)).toEqual([{ path: '/um-felagid', expect: 'absent' }]);
+  });
+  it('contact: / and /hafa-samband, present or absent', () => {
+    const s = labak.site.contact!;
+    expect(s.checks(ent('contact', 1), relOf('contact', [1]), null)).toEqual([
+      { path: '/', expect: 'present' },
+      { path: '/hafa-samband', expect: 'present' },
+    ]);
+    expect(s.checks(ent('contact', 1), relOf('contact', []), null)).toEqual([
+      { path: '/', expect: 'absent' },
+      { path: '/hafa-samband', expect: 'absent' },
+    ]);
   });
 });
