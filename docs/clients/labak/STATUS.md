@@ -5,8 +5,9 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-22 |
-| Where things stand | **Stages 0–2 done** (E1 and E5 option a approved 2026-11-22). Stages 3 (the rich-text image control), 4 (the module) and 5 (the dataset) under way. Nothing on production changed |
-| Next action | Stage 3 shown to Einar running, before its PR; stage 6 once the module has a head |
+| Where things stand | **Stages 0–2 done** (E1 and E5 option a approved 2026-11-22). Stages 3 and 4 move to a dedicated CMS session (Einar, 2026-11-22); the first attempts were stopped before they wrote anything. Stage 5 (the dataset) runs in the LABAK session. Nothing on production changed |
+| Next action | The CMS session starts from [START.md](START.md): stages 3 and 4 |
+| Sessions | CMS work in its own session; the LABAK session keeps coordination, the site repository and the dataset ([START.md](START.md), section 2) |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
 ## Today (2026-11-22, checked at the source)
