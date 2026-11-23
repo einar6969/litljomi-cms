@@ -7,7 +7,7 @@
 | Lives in | `modules/labak` in this repository, once approved. Nothing here goes into core |
 | Needs from the platform | Nothing new for the types. One editor enhancement: inserting images into rich text, opted into per field (section 6, E5 option a) |
 
-**What is hard to change afterwards:** the tenant's slug, the names of types and fields, each field's kind, and any limit that is later tightened. Loosening a limit, adding a field, adding a select option and changing a label are free. So limits are set on the tight side. Labels are DRAFT until the copy batch (plan, stage 10).
+**What is hard to change afterwards:** the tenant's slug, the names of types and fields, each field's kind, and any limit that is later tightened. Loosening a limit, adding a field, adding a select option and changing a label are free. So limits are set on the tight side. Labels were approved in the copy batch of 2026-11-23 (copy-batch.md); `member` is at schema version 2 since then (PR #109).
 
 ## 1. Tenant
 
@@ -29,12 +29,12 @@ Keys are English, as in the Hub's other modules. "From" is where the value lives
 
 The library's `newsType`, as today, with one added field. Schema version stays 1 (A9).
 
-| Field | Kind | Required | Limits | Label (DRAFT) | From |
+| Field | Kind | Required | Limits | Label (approved 2026-11-23) | From |
 |---|---|---|---|---|---|
 | `title` | text | yes | 200 | „Titill" | Joomla `title` |
 | `date` | date | yes | — | „Dagsetning" | Joomla `publish_up` (date part) |
 | `excerpt` | text, several lines | no | 400 | „Inngangur" | Joomla `introtext` for the 22 items with a `fulltext`; empty for the other 42 (A7) |
-| `image` | image | yes | — | „Mynd" | Joomla item image (`news-images/`) |
+| `image` | image | yes | — | „Aðalmynd" | Joomla item image (`news-images/`) |
 | `body` | rich text, images allowed (E5) | no | — | „Meginmál" | The whole Joomla article, through the site's article files (stage 5): for the 22 items with both parts, the `introtext` followed by the `fulltext`, so the article page shows both; for the other 42, the `introtext` |
 | `source` | link | no | — | „Heimild" | Today's site's `source.href`, where it has one |
 | `sourceLabel` | text | no | 80 | „Texti á heimildahnappi" | Today's site's `source.label` |
@@ -48,13 +48,13 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 
 ### 3.2 `member`, „Félagsmaður" (12 at import)
 
-| Field | Kind | Required | Limits | Label (DRAFT) | From |
+| Field | Kind | Required | Limits | Label (approved 2026-11-23) | From |
 |---|---|---|---|---|---|
 | `name` | text | yes | 120 | „Nafn" | `name` |
 | `address` | text | no | 120 | „Heimilisfang" | `address` |
 | `location` | text | yes | 200 | „Staður" | `location` |
 | `manager` | text | no | 120 | „Stjórnandi" | `manager` |
-| `managerTitle` | select | no | Framkvæmdarstjóri, Meistari, Framleiðslustjóri | „Starfsheiti stjórnanda" | `managerTitle` |
+| `managerTitle` | select | no | Framkvæmdastjóri, Meistari, Framleiðslustjóri | „Starfsheiti stjórnanda" | `managerTitle` (the site's „Framkvæmdarstjóri" corrected on Einar's word, 2026-11-23: `member` schema version 2) |
 | `phone` | text | no | 40 | „Sími" | `contact` |
 | `fax` | text | no | 40 | „Fax" | `fax` |
 | `email` | text | no | 200 | „Netfang" | `email` |
@@ -69,9 +69,9 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 
 ### 3.3 `board`, „Stjórn" (a singleton)
 
-| Field | Kind | Required | Limits | Label (DRAFT) | From |
+| Field | Kind | Required | Limits | Label (approved 2026-11-23) | From |
 |---|---|---|---|---|---|
-| `chairman` | text | yes | 120 | „Formaður" | `board.current.chairman` |
+| `chairman` | text | yes | 120 | „Núverandi formaður" | `board.current.chairman` |
 | `members` | list of text (120) | no | at most 10 | „Aðrir í stjórn" | `board.current.members` |
 | `deputies` | list of text (120) | no | at most 10 | „Varamenn" | `board.current.deputies` |
 | `formerChairmen` | list of group: `name` (text, required, 120), `years` (text, required, 40) | no | at most 60 | „Formenn frá upphafi" (items: „Nafn", „Tímabil") | `board.formerChairmen` |
@@ -81,7 +81,7 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 
 ### 3.4 `cake`, „Kaka ársins" (19 at import)
 
-| Field | Kind | Required | Limits | Label (DRAFT) | From |
+| Field | Kind | Required | Limits | Label (approved 2026-11-23) | From |
 |---|---|---|---|---|---|
 | `year` | text | yes | 4 | „Ár" | `year` |
 | `name` | text | yes | 120 | „Heiti" | `name` (the archive's names are generic, kept as they are: „Kaka ársins 2019") |
@@ -95,7 +95,7 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 
 ### 3.5 `contact`, „Tengiliðaupplýsingar" (a singleton, DLD's shape)
 
-| Field | Kind | Required | Limits | Label (DRAFT) | From |
+| Field | Kind | Required | Limits | Label (approved 2026-11-23) | From |
 |---|---|---|---|---|---|
 | `email` | text | yes | 200 | „Netfang" | `organization.email` |
 | `phone` | text | no | 40 | „Sími" | Empty at import |
