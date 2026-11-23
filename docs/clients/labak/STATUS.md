@@ -5,7 +5,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-23, after a read-only audit of every completed stage (below, "Today") |
-| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `c29c5b8` since the copy batch, release 56); the Hub side (#106, #107) is on `production` (`9d3d3ce`). Stage 10 done. Not done: stages 11–15 ("Open") |
+| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `79dcdda` since the focal point, release 56); the Hub side (#106, #107) is on `production` (`9d3d3ce`). Stage 10 done. Not done: stages 11–15 ("Open") |
 | Next action | The handbook (stage 11), on Einar's word. Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md is historical |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
@@ -78,6 +78,8 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 - **For stage 9.3:** the site needs, in Vercel's Production environment, `CMS_DELIVERY_BASE_URL`, `CMS_TENANT` (`labak`), `CMS_MEDIA_HOST`, `CMS_PREVIEW_BASE_URL` (`https://vefstjorn.is`), and the two secrets (11c, 11d); Preview needs the first three. A production build needs the tenant's release (after 9.2). For the copy batch: „Sími" and „Heimilisfang" on the site (shown only when filled in).
 
 ## Stage 11 in progress (2026-11-23): the handbook draft
+
+- **Deployed 2026-11-23 on Einar's word ("Yes, both"):** Hub #110 (the empty-line fix; `production` `cf08ed4..76f1ad4`) and the site's focal point (`cms/focal-point`, independently reviewed: PASS, one Minor, no test of the home-page cake's position; site `main` `c29c5b8..79dcdda`). All three Vercel projects Ready; the sites answer 200. Today's content has no focal points, so the site renders as before until one is set.
 
 ### 2026-11-23: the handbook's open points
 
