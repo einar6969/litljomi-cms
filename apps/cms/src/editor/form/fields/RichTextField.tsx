@@ -96,7 +96,9 @@ function RichTextEditor({ id, label, required, initial, onChange, images }: Edit
       // go there. It does so on the first transaction after the document loads, which is often only
       // a focus or a click: then the editor's own transaction left the document as it was, and only
       // the plugin's appended one changed it. That is not an edit, and is not saved; the paragraph
-      // is saved with the document's next real change, as before.
+      // is saved with the document's next real change, as before. The guard skips any change a
+      // plugin appends to a transaction that changed nothing; today only the trailing node does that,
+      // so check any new extension that answers a selection-only transaction against it.
       if (!transaction.docChanged) return;
       if (current.isEmpty) {
         setInvalid(false);

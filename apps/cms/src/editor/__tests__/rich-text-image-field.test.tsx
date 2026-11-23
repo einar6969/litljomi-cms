@@ -235,7 +235,9 @@ describe('RichTextField: a document that does not end with a paragraph', () => {
   const clickInto = async (pos: 'start' | 'end') =>
     act(async () => {
       editorOf().view.dom.focus();
-      editorOf().commands.focus(pos);
+      // No scroll: jsdom has no Range.getClientRects, and ProseMirror's scroll-into-view would throw
+      // after the test (an unhandled error that fails the run in CI).
+      editorOf().commands.focus(pos, { scrollIntoView: false });
     });
   const mount = async (images: boolean, content: unknown[], onChange: ReturnType<typeof vi.fn>) => {
     await render(<RichTextField {...field} images={images} value={{ type: 'doc', content }} onChange={onChange} />);
