@@ -16,7 +16,8 @@ import {
 } from '@litljomi/cms-schema';
 
 // The LABAK tenant module, as approved in docs/clients/labak/content-model.md (sections 2 and 3).
-// Type names, field keys, kinds, limits and required flags are final; labels are DRAFT.
+// Type names, field keys, kinds, limits and required flags are final; labels were approved by Einar
+// in the copy batch of 2026-11-23 (docs/clients/labak/copy-batch.md).
 
 /** How many news entries the home page lists (the site's `allArticles.slice(0, 6)`). */
 export const HOME_LATEST_COUNT = 6;
