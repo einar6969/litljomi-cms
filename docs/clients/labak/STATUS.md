@@ -6,7 +6,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 |---|---|
 | Last updated | 2026-11-23, stage 11 done (the handbook filed as a PDF); the read-only audit of every earlier stage is below, "Today" |
 | Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `79dcdda` since the focal point, release 56); the Hub side (#106–#110) is on `production` (`76f1ad4`). Stages 10 and 11 done. Not done: stages 12–15 ("Open") |
-| Next action | Stages 12–14 (the email, the invitation, the walkthrough), on Einar's word; first, whether staging should be `noindex` while it holds the real content. Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
+| Next action | Stages 12–14 (the email, the invitation, the walkthrough), on Einar's word. Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md is historical |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
@@ -85,6 +85,10 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 - **Einar's live check (2026-11-23):** a focal point set on a news image and an article ending with an image clicked into: "**Done, it works**".
 
 - **Einar approved the handbook (2026-11-23):** "**Approved, make PDF**".
+
+### 2026-11-23: no `noindex` on staging
+
+Asked whether labak.litljomi.is should be `noindex` until the invitation: "**lets not waste time on indexing rules. skip it.**" The site stays as it is; nothing to do.
 
 ### 2026-11-23: the handbook's open points
 
@@ -190,6 +194,6 @@ Asked whether images from the CMS on LABAK's site should go through Vercel's ima
 
 In order; each waits for Einar's word unless marked otherwise. Details in PLAN.md.
 
-1. **Stages 12–14** (Einar): the email, the invitation, the walkthrough. Before the invitation: whether staging (labak.litljomi.is) should be `noindex` while it holds the real content.
+1. **Stages 12–14** (Einar): the email, the invitation, the walkthrough.
 2. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below), and clean-up: the site's local branches and worktrees (`cms/dataset`, `cms/export`, `cms/integration`, the stale local `main`), the slot 1 rehearsal tenant, the Preview variables for `cms/integration`, the two `labak-hub` comment lines in the Hub's `.env.example`, the `~/vercel-link/landssamband-bakarameistara` link folder (its `.env.local` holds a Vercel token; never read).
 3. **Findings for the Hub, not blocking LABAK** (platform STATUS.md, "Open"): the import CLI's report-folder error; a superseded entry-check row stays "pending"; „Endurheimta" on the live version leaves "Óbirtar breytingar"; replacing a main image keeps the old alt; the site's functions in `iad1`, not `fra1` (runbook §2, 11a; a project setting, Einar's).
