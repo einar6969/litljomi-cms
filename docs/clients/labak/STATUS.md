@@ -59,6 +59,10 @@ Found by the CMS session's inspection the same day: `main` was already pushed (`
 
 After three recordings at normal speed of a local build of `cms/rich-text-images` at `5652d8f` (a LABAK news body: insert, alt text, replace, remove by button and Backspace; the same at 375 px; a publish reaching the demo site; kept in the LABAK workspace, `project/recordings/2026-11-23-stage3/`), asked to approve the look and the one new string „Mynd" (the toolbar button): "**Approve both**".
 
+### 2026-11-23: images on the site
+
+Asked whether images from the CMS on LABAK's site should go through Vercel's image optimisation, as the site's own images do today (DLD's site has it off): "**Yes, optimise them**".
+
 ## Stage 3 result (2026-11-23)
 
 - **PR #107 merged** (`4b30115`, head `1928bb7`): `richText` gains an `images` option, off by default and editor-only (the format already allows image nodes everywhere; stored data, validation, projection and the snapshot unchanged). With it the toolbar ends with „Mynd": the library's existing picker, the image at the cursor, alt text per use from the file's alt, „Skipta um mynd", „Fjarlægja mynd", Backspace or Delete. Opted in: LABAK's `news.body` and the demo event's description. DLD and every other field unchanged, pinned by tests.
