@@ -4,6 +4,8 @@ import type { ProjectionContext } from './projection.ts';
 export interface FieldOptionOverrides {
   label?: string;
   required?: boolean;
+  /** Rich text only: the editor can insert images from the library (`richText`'s `images`). */
+  images?: boolean;
 }
 
 export interface FieldKind<TStored, TProjected> {
