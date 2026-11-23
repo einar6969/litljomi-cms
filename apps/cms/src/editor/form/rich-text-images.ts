@@ -2,6 +2,7 @@
 // document changes the toolbar's image control makes, with no I/O. An image node is the v1 format's
 // (§5.4, `packages/rich-text`): `asset` (a `{ _ref, _kind: 'asset' }` reference), `alt` (this use's
 // alt text) and an optional `caption`, which these changes keep as stored and never set.
+import { NodeSelection, type Selection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import type { PickedFile } from '@/editor/media/picker-selection';
 
@@ -11,8 +12,6 @@ export type SelectedImage = { pos: number; ref: string; alt: string };
 type AssetRef = { _ref: string; _kind: 'asset' };
 
 const assetOf = (file: PickedFile): AssetRef => ({ _ref: file.id, _kind: 'asset' });
-
-type Selection = Editor['state']['selection'];
 
 /** The image the selection is on (a node selection of an image node), or null. */
 export function selectedImage(editor: Editor): SelectedImage | null {
@@ -29,7 +28,7 @@ const imageOf = (node: NodeLike | null | undefined, pos: number): SelectedImage 
 };
 
 function imageOfSelection(selection: Selection): SelectedImage | null {
-  return imageOf((selection as Selection & { node?: NodeLike }).node, selection.from);
+  return selection instanceof NodeSelection ? imageOf(selection.node, selection.from) : null;
 }
 
 /** The image node at `pos`, or null. */

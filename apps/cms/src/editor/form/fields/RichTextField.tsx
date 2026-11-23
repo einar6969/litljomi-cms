@@ -172,6 +172,10 @@ function Toolbar({ editor, id, label, previews }: ToolbarProps) {
     }
     // The alt text is kept only if the editor changed it from the previous file's default.
     void previews?.get(target.ref).then((previous) => {
+      // The position was read when the picker opened. If the text changed while the previous file's
+      // preview was still loading (usually it is cached, and this runs at once) and that position no
+      // longer holds the image the editor chose to replace, the replace is dropped: guessing which
+      // image it became could change another use of the same file, and the image stays as it was.
       const now = editor.isDestroyed ? null : imageAt(editor, target.pos);
       if (now?.ref !== target.ref) return;
       replaceImage(editor, target.pos, file, altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
