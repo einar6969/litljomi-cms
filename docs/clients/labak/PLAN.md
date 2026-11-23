@@ -6,7 +6,8 @@ The approved roadmap of LABAK's onboarding (step 1 of [ONBOARDING.md](../ONBOARD
 |---|---|
 | Approved | **2026-11-22 by Einar**: "Looks good. I approve the revised roadmap. Let's proceed with stage 0 and follow `ONBOARDING.md` from there." With three clarifications, folded in below (STATUS.md, "Rulings") |
 | Status file | [STATUS.md](STATUS.md) |
-| Evidence | Hub `main` at `df5ff50`; site `main` at `aec9f95`; production read-only on 2026-11-22 (tenant `labak`: 8 news entries, 1 published, 9 files, 12 releases, 1 site record); the Joomla extract in the LABAK workspace (`legacy-site/2026-11-09-filmis-backup-extract/`) |
+| State | **Technical completion reached 2026-11-23** (stages 0–9.4); 9.5 and stages 10–15 open. Verified by a read-only audit the same day (STATUS.md, "Today") |
+| Evidence (at approval) | Hub `main` at `df5ff50`; site `main` at `aec9f95`; production read-only on 2026-11-22 (tenant `labak`: 8 news entries, 1 published, 9 files, 12 releases, 1 site record); the Joomla extract in the LABAK workspace (`legacy-site/2026-11-09-filmis-backup-extract/`) |
 | Roadmap and plan | One file. DLD had both, and its plan replaced the roadmap's later stages a day after approval |
 
 **Labels:** **Agreed**: settled on 2026-11-22. **Einar**: needs his approval. **External**: launch work outside the Hub, tracked in the LABAK workspace. **No step waits on LABAK.**
@@ -86,11 +87,11 @@ In the site repository, on a branch from `main`:
 7. **Review:** a separate reviewer reads the content against the extract, sampled across the years, plus every item with images, links or formatting in its text.
 8. Members, board, Kaka ársins and contact from the site's existing data files, word for word, images unchanged; checked against the old site's capture only for errors the new site's copy introduced. The content-review list is written in the LABAK workspace.
 
-### Stage 6. The site's integration (step 5) — done 2026-11-23 (`cms/integration` `9df959c`, not pushed)
+### Stage 6. The site's integration (step 5) — done 2026-11-23 (`cms/integration` `9df959c`, merged into the site's `main` at 9.4)
 
 On the same branch, runbook §2 "The site's code", Site 1 to Site 9:
 
-- Vendor SDK 0.2.3 and rich-text 0.2.2 from the Hub's `main`, with the manifest; Next.js 16.4.3 to 16.4.6.
+- Vendor SDK 0.2.3 (as done: 0.2.4, after Hub #108) and rich-text 0.2.2 from the Hub's `main`, with the manifest; Next.js 16.4.3 to 16.4.6.
 - The client, the revalidate and preview routes, markers, `notFound()` for a removed article; the CMS as a second source beside the site's files, chosen by the environment (part one).
 - LABAK's own: the article gallery with the site's existing lightbox; a preview from the body's opening when an article has no excerpt; cakes in the CMS's order, the first four featured and the first on the home page; the contact details in the footer and on Hafa samband; the redirects and intentional 404/410s of legacy-urls.md in `next.config.ts`.
 - Empty states: every section built from a type renders correctly with no entries.
@@ -115,25 +116,25 @@ On a local stack with the real manifest and files, in production's order: the te
 
 ### Stage 9. Production (step 8). Einar runs each command; each result is checked at the source before the next
 
-1. **Delete the test data (E3).** — done 2026-11-23 (STATUS.md, "Stage 9.1"). Inventory first, read-only: every `labak` row in every table with a `tenant_id`, its references, and the storage objects under `labak`. Then a statement with counts for Einar's word, guarded by the tenant id. The database in one owner transaction, in dependency order: site entry checks, site deliveries, publish requests, reference rows, each entry's published revision link, revisions, drafts, entries, assets; then the `labak-hub` site record and its Vault secrets, as the two demo site records were deleted on 2026-11-12. Kept: the tenant, Einar's membership, the release rows (trap 1), the audit log. Storage can't be deleted by SQL (Supabase's `protect_objects_delete` trigger): the test files' originals, copies and thumbnails go through the Storage API (Einar); old bundles are left to retention. Verify: DLD's and demo's counts and `current.json` unchanged; `dld.litljomi.is` and `demo.vefstjorn.is` answer 200.
-2. **The import:** — done 2026-11-23, `differences: 0` (STATUS.md, "Stage 9.2"). an import account without an authenticator; the dry run, the first batch, a look, then the rest. The report clean; entries read "Enginn vefur tengdur".
-3. **The site record** — done 2026-11-23. for `landssamband-bakarameistara`, its secrets and Vercel variables (runbook §2, 11a–11d); a trial build of the branch's preview deployment against the production tenant.
-4. **The site's merge (E4)** — done 2026-11-23 (`46df5b5`); technical completion., a rollback tag first. After: every page checked, the imported entries "Birt á vef", one small publish to "Birt á vef", preview tested, the old URLs checked on the deployment. **Technical completion.**
-5. **Retire the `labak-hub` Vercel project** (Einar).
+1. **Delete the test data (E3)** — *done 2026-11-23 (STATUS.md, "Stage 9.1").* Inventory first, read-only: every `labak` row in every table with a `tenant_id`, its references, and the storage objects under `labak`. Then a statement with counts for Einar's word, guarded by the tenant id. The database in one owner transaction, in dependency order: site entry checks, site deliveries, publish requests, reference rows, each entry's published revision link, revisions, drafts, entries, assets; then the `labak-hub` site record and its Vault secrets, as the two demo site records were deleted on 2026-11-12. Kept: the tenant, Einar's membership, the release rows (trap 1), the audit log. Storage can't be deleted by SQL (Supabase's `protect_objects_delete` trigger): the test files' originals, copies and thumbnails go through the Storage API (Einar); old bundles are left to retention. Verify: DLD's and demo's counts and `current.json` unchanged; `dld.litljomi.is` and `demo.vefstjorn.is` answer 200.
+2. **The import** — *done 2026-11-23, `differences: 0` (STATUS.md, "Stage 9.2").* An import account without an authenticator; the dry run, the first batch, a look, then the rest. The report clean; entries read "Enginn vefur tengdur".
+3. **The site record** — *done 2026-11-23.* For `landssamband-bakarameistara`, its secrets and Vercel variables (runbook §2, 11a–11d); a trial build of the branch's preview deployment against the production tenant.
+4. **The site's merge (E4)** — *done 2026-11-23 (`46df5b5`); technical completion.* A rollback tag first. After: every page checked, the imported entries "Birt á vef", one small publish to "Birt á vef", preview tested, the old URLs checked on the deployment. **Technical completion.**
+5. **Retire the `labak-hub` Vercel project** (Einar) — *open.* It still serves an out-of-date copy of LABAK's content from its old branch.
 
-### Stage 10. Copy (step 9)
+### Stage 10. Copy (step 9) — open
 
 LABAK's labels from the module, one batch, for Einar's approval string by string. No new platform strings expected; one that appears is frozen editor work and waits.
 
-### Stage 11. The handbook (step 11)
+### Stage 11. The handbook (step 11) — open
 
 A short Icelandic guide for LABAK's editor, built from DLD's approved handbook, for Einar's approval. If DLD's walkthrough changes the editor after the freeze, both handbooks are updated.
 
-### Stages 12–14. Email, invitation, walkthrough (steps 12–14), arranged by Einar after technical completion
+### Stages 12–14. Email, invitation, walkthrough (steps 12–14), arranged by Einar after technical completion — open
 
 One email, drafted in the LABAK workspace, sent by Einar; the invitation (Einar runs it, the address checked character by character); a walkthrough, perhaps by phone. The content-review list is handed over with them, not as a condition.
 
-### Stage 15. Leave-behind and clean-up (steps 15–16)
+### Stage 15. Leave-behind and clean-up (steps 15–16) — open
 
 What LABAK taught into `ONBOARDING.md` and the runbooks (section 5); worktrees and branches cleaned up; `hub-integration` stays.
 
@@ -158,13 +159,13 @@ Tracked in the LABAK workspace: the domain, DNS and mail moves, the old host, la
 
 ## 8. Decisions for Einar and traps
 
-| # | Decision | When |
-|---|---|---|
-| E1 | The content model, the 43 slugs and the legacy-URL map | Stage 2, one approval |
-| E2 | Corrections found in the 21 articles; any alt text that must be written | Stage 5, as listed |
-| E3 | Deleting the test data: the exact statement and counts | Stage 9.1 |
-| E4 | Merging the site branch | Stage 9.4, after the trial build |
-| E5 | Images inserted into an article's body: build B9's image half, opted into per field, or leave it | With E1 (content-model.md, section 6) |
+| # | Decision | When | Status |
+|---|---|---|---|
+| E1 | The content model, the 43 slugs and the legacy-URL map | Stage 2, one approval | Approved 2026-11-22 |
+| E2 | Corrections found in the 21 articles; any alt text that must be written | Stage 5, as listed | Approved 2026-11-22 |
+| E3 | Deleting the test data: the exact statement and counts | Stage 9.1 | Approved and run 2026-11-23 |
+| E4 | Merging the site branch | Stage 9.4, after the trial build | Approved and done 2026-11-23 |
+| E5 | Images inserted into an article's body: build B9's image half, opted into per field, or leave it | With E1 (content-model.md, section 6) | Option a approved 2026-11-22; built (#107) |
 
 Deploys of the Hub follow runbook §8 under Einar's word.
 

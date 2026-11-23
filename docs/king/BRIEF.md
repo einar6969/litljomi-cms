@@ -23,13 +23,13 @@ A milestone being accepted does not make every line of it hosted.
 
 As of 2026-11-12 (evening, after the production move).
 
-- **Accepted milestones:** M0, M1 (C4), M2 and M3 (C5), M4 (C6), M5 (C7). M6 (LABAK) was parked (decision 74) and is **replaced by LABAK's onboarding as the Hub's second client**, restarted from step 1 on 2026-11-22: `docs/clients/labak/` (PLAN.md approved, STATUS.md).
+- **Accepted milestones:** M0, M1 (C4), M2 and M3 (C5), M4 (C6), M5 (C7). M6 (LABAK) was parked (decision 74) and is **replaced by LABAK's onboarding as the Hub's second client**, restarted from step 1 on 2026-11-22: `docs/clients/labak/` (PLAN.md approved, STATUS.md). **Technical completion on 2026-11-23**: labak.litljomi.is reads the CMS on production; the copy, handbook, invitation and walkthrough remain.
 - **Done on 2026-11-12:** the UI level-up (#61) and tenant overview (#62); password sign-in (decision 72, #63–#65), rolled out and verified on the Supabase project (`docs/verification/pw-production.md`); S29 and R7 (#66): sign-out on the set-password page, and the CMS server never refreshes a session.
 - **Production is live at `https://vefstjorn.is`** (decisions 74 and 76; `docs/verification/production.md`, 2026-11-12). The Supabase project `rwpgpfsmhhtimauvpoyt` is production, on the Free plan, with no backups and no separate staging (both accepted, R2). The Supabase project is named "vefstjorn"; the Vercel projects are `vefstjorn` (the CMS) and `vefstjorn-demo` (the demo site). It runs `production` = `a772423` (the `production` branch, formerly `staging`, is the Vercel production switch). `vefumsjon-staging.litljomi.is` redirects to `vefstjorn.is`. The secret key is fresh (`cms_prod_2026_11`, S17 closed), the legacy JWT keys are disabled, and the only account is `einsi@litljomi.is`.
 - **Follow-ups to the production run (Einar, 2026-11-12):** S32 closed (PR #67: Auth links skip SendGrid's click tracking, verified on real mail); S33 closed (old HS256 signing key revoked); the `m4-probe` tenant deleted (the module stays as a local test fixture). Staging-era names renamed: the Supabase project "vefstjorn", the Vercel projects `vefstjorn` and `vefstjorn-demo`, the branch `production`, the env file `.env.production.local` (Einar renamed his on 2026-11-12), the demo site moved to `demo.vefstjorn.is`, and `demo-next15-staging` deleted with its two inactive `cms.sites` records.
 - **Next:** onboard a **new client**. Ask Einar for the client's name and site, where the site's code lives and how it's hosted, what content they edit, and who their editors are.
 - **How agents work:** decision 75. No sandbox, full git and CLI autonomy; `CLAUDE.md` "Autonomy" lists the few things that need Einar's word. The G0–G7 gates and `gates.json` are history.
-- **Nothing real is live yet:** no real editor and no real content. labak.is is still the old Joomla site.
+- **Real content is live (corrected 2026-11-23):** two client sites read the CMS on production, DLD (dld.litljomi.is) and LABAK (labak.litljomi.is); each client's `STATUS.md` says who edits and what remains before launch. labak.is itself is still the old Joomla site.
 
 ## 2. What the Hub is and why it exists
 
@@ -249,12 +249,12 @@ No secrets here. Secrets live in Vercel, Vault and Einar's `.env.production.loca
 | Vercel team | `team_QumUyzagQwAqXmpItxceUQ5C` |
 | CMS | `vefstjorn`, https://vefstjorn.is (`www.vefstjorn.is` and `vefumsjon-staging.litljomi.is` redirect to it) |
 | Demo site | `vefstjorn-demo`, https://demo.vefstjorn.is (moved from `demo-staging.litljomi.is` on 2026-11-12; the old host redirects, 308), site `8cead364…`, the only active `demo` site |
-| LABAK slice | `labak-hub`, https://labak-hub.litljomi.is, site `e5b6dbba…`, branch `hub-integration` at `376402b` |
+| LABAK slice (history) | `labak-hub`, https://labak-hub.litljomi.is, branch `hub-integration` at `376402b`; its site record deleted on 2026-11-23 (LABAK E3); the Vercel project still answers until LABAK's stage 9.5 retires it |
 | Next.js 15 fixture | Deleted on 2026-11-12: the Vercel project `demo-next15-staging` and its two inactive `cms.sites` records |
-| LABAK staging (not the Hub) | labak.litljomi.is, `landssamband-bakarameistara` at `aec9f95` |
+| LABAK's site | labak.litljomi.is, `landssamband-bakarameistara` at `46df5b5` (reads the CMS since 2026-11-23; rollback tag `pre-cms-2026-11-23`), the only active `labak` site |
 | Alerts | SendGrid, set on `vefstjorn` |
 
-Test content stays on the production project, because entries can't be deleted through `api`. On `labak`, only `30-sudbak-kaupstefnan-haldin-i-stuttgart` is published.
+Test content stays on the production project, because entries can't be deleted through `api`. `labak`'s test content was deleted with owner SQL on 2026-11-23 (E3, `docs/clients/labak/STATUS.md`); it now holds LABAK's real content.
 
 ## 9. Working with Einar
 

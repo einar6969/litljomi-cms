@@ -5,7 +5,7 @@
 | Written | 2026-11-22, first draft |
 | State | **Approved by Einar on 2026-11-22** (E1), with [content-model.md](content-model.md) |
 | Source | `old-urls.csv` in the Joomla extract (LABAK workspace): 117 URLs built from the old site's database, covering everything the April 2026 crawl saw |
-| Implemented in | The site's `next.config.ts` (redirects) at stage 6; verified there and again on the deployment at stage 9.4 |
+| Implemented in | The site's redirects (`src/core/config/legacy-redirects.ts`, applied by `next.config.ts`) at stage 6. **Verified on labak.litljomi.is on 2026-11-23**: 117 of 117 old addresses as below (10 pages, 41 month archives and 64 articles 308 to a page answering 200; the 2 intentional 404s), at 9.4 and again in the audit |
 
 **Rules (A11):** today's 21 article slugs stay. The 43 older articles get new slugs in the site's convention: short, ASCII, keywords from the title, the year where it tells similar items apart. Letters are transliterated as the Hub's own slug suggestion does (þ → th, ð → d, æ → ae, ö → o, accents dropped). Old URLs redirect permanently (308) to the new page; an obsolete page with no sensible destination answers an intentional 404. Nothing is guessed: what was unclear is under "Checked".
 

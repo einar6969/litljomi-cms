@@ -4,20 +4,19 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 
 | | |
 |---|---|
-| Last updated | 2026-11-23, LABAK's CMS session |
-| Production | `production` = `9d3d3ce` (PRs #106, #107, deployed 2026-11-23); `main` is the same code plus docs. No open PR. The hosted link lifetime is 24 hours (Einar, 2026-11-17) and all six hosted email templates equal their files |
+| Last updated | 2026-11-23, LABAK's CMS session, after a read-only audit |
+| Production | `production` = `9d3d3ce` (PRs #106, #107, deployed 2026-11-23); `main` adds #108 (the SDK's version number, 0.2.3 → 0.2.4; nothing the apps read) and docs. No open PR. The hosted link lifetime is 24 hours (Einar, 2026-11-17) and all six hosted email templates equal their files |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
 | The freeze | **Called by Einar on 2026-11-17**, after PR #104 and the hosted email templates. Frozen until the walkthrough is done and the handbook re-shot: anything an editor sees or reads that the handbook or walkthrough describes. Allowed: fixes that change nothing on screen, security and dependency updates, backend work, other tenants' modules, each checked against the handbook before it merges ([PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
-## Production today (checked 2026-11-17, after PR #105)
+## Production today (checked 2026-11-23, read-only audit after LABAK's technical completion)
 
-- Hub `production` = `2c45651` (merge of PR #105); `main` = the same code plus docs commits. No open PR.
+- Hub `production` = `9d3d3ce` (#106, #107); Vercel `vefstjorn` (vefstjorn.is) and `vefstjorn-demo` (demo.vefstjorn.is) Ready on it. `main` = that code plus #108 (SDK version only) and docs. No open PR.
 - Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
-- Vercel: `vefstjorn` (vefstjorn.is) serves `2c45651` (the share image and the account page seen live at `b32b1b7`; #105 changed no app code); `vefstjorn-demo` (demo.vefstjorn.is) answers; `dld` serves dld.litljomi.is from the site repository's `main` (`98d28e5`). vefstjorn.is/login, demo.vefstjorn.is/events and dld.litljomi.is answer 200.
-- Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages: SDK 0.2.3, rich-text 0.2.2.
-- Tenants: `demo`, `labak`, `dld` (DLD's state: its own STATUS.md).
-- Nothing running locally: no containers, no servers, no agent, no session.
+- Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages on `main`: SDK 0.2.4, rich-text 0.2.2 (DLD's site vendors SDK 0.2.3, LABAK's 0.2.4).
+- Tenants: `demo`; `dld` (live at dld.litljomi.is, release 33; its own STATUS.md); `labak` (live at labak.litljomi.is from the CMS since 2026-11-23, release 47; `docs/clients/labak/STATUS.md`). `labak-hub.litljomi.is` still answers from an old branch until LABAK's stage 9.5.
+- Local: the slot 1 stack is running with LABAK's rehearsal tenant; no CMS or site server.
 
 ## How work runs on this track
 
@@ -36,7 +35,7 @@ One line per change an editor can see, newest first. The DLD handbook's first sc
 | Date | PR | What an editor sees |
 |---|---|---|
 | 2026-11-23 | #107 | **Images in rich text, opt-in per field; for LABAK's news body („Meginmál“) and the demo event's description only.** Such a field's toolbar ends with „Mynd“, which opens the library and puts the chosen image at the cursor; clicking an image in the text shows its alt text for this use (from the file's own alt text), „Skipta um mynd“ and „Fjarlægja mynd“, and Backspace or Delete removes it. Every other rich-text field, DLD's included, is unchanged. |
-| 2026-11-22 | #106 | **LABAK only:** the left menu reads Fréttir, Félagsmenn, Kaka ársins, Stjórn, Tengiliðaupplýsingar (Stjórn and Tengiliðaupplýsingar open as single pages; Félagsmenn and Kaka ársins are ordered by hand), and a news item has „Fleiri myndir“, a gallery of up to 20 images. Labels DRAFT until LABAK's copy batch. Nothing changes for DLD or demo. |
+| 2026-11-23 | #106 | **LABAK only:** the left menu reads Fréttir, Félagsmenn, Kaka ársins, Stjórn, Tengiliðaupplýsingar (Stjórn and Tengiliðaupplýsingar open as single pages; Félagsmenn and Kaka ársins are ordered by hand), and a news item has „Fleiri myndir“, a gallery of up to 20 images. Labels DRAFT until LABAK's copy batch. Nothing changes for DLD or demo. |
 | 2026-11-17 | #105 | The new-password email says its link works once and for a day („í sólarhring“), was one hour; invitation, new-password and email-change links and the confirmation code now last 24 hours. |
 | 2026-11-17 | #104 | **The sidebar's "Skrá út" is gone; an account entry takes its place**: "Aðgangur" over the signed-in address, on desktop and in the phone menu. It opens **the account page** (`/t/<tenant>/account`): the address and the site, view only; **"Breyta lykilorði"** (current password, new password, and the six-digit code for an account with an authenticator), with a refusal said under its field and "Lykilorðinu hefur verið breytt…" after a change, which signs the account out on every other device; and **"Skrá út"**, which is now there; the entry form's "Innskráningin er útrunnin" notice has a "Skrá út" button too, for an editor whose session lapsed mid-edit. **Password fields have an eye button** ("Sýna lykilorð") that shows and hides what is typed: on the account page, the sign-in page and the set-password page. |
 | 2026-11-17 | #103 | The emails the CMS sends (invitation, new password, email change, confirmation code, the sign-in notices) have a new look in the editor's colours: a small label over the heading, a green button, and under it the link written out („Virkar hnappurinn ekki? Afritaðu þennan hlekk í vafrann þinn:“). Other wording is unchanged. Seen only once the hosted templates are applied, at Einar's word. |

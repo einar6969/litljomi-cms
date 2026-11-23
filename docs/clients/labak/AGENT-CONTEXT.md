@@ -24,7 +24,8 @@ The local site checkout may sit on `hub-integration`. Read the site's state from
 ## Where LABAK stands
 
 - **State and rulings:** `docs/clients/labak/STATUS.md`. **The plan:** `docs/clients/labak/PLAN.md`.
-- Tenant `labak` exists on production with test content only, to be deleted at stage 9.1.
+- **Technical completion reached 2026-11-23.** Tenant `labak` on production holds LABAK's real content (97 entries, 124 files), and the site's `main` (`46df5b5`) reads it: labak.litljomi.is is live from the CMS. The test data was deleted at 9.1. Remaining: STATUS.md, "Open".
+- **The site's `main` now deploys from the CMS.** A push there redeploys labak.litljomi.is, which LABAK can see; it still needs Einar's word. The rollback point is the tag `pre-cms-2026-11-23`.
 
 ## What is decided (don't reopen)
 

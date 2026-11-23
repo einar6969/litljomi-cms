@@ -63,9 +63,9 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 | `instagram` | link | no | — | „Instagram" | `instagram` |
 | `logo` | image | yes | — | „Merki" | `logo` (all 12 have one) |
 
-- **Shown in lists by** `name`. **Order:** by hand (A12), today's order at import. A new member lands first.
+- **Shown in lists by** `name`. **Order:** by hand, today's order at import. A new member lands first.
 - **No page of its own.** The site shows all members on `/um-felagid` (with the member dialog) and the first 6 on `/`.
-- **Live check:** `/um-felagid`; `/` for the first 6 (A7).
+- **Live check:** `/um-felagid`; `/` for the first 6.
 
 ### 3.3 `board`, „Stjórn" (a singleton)
 
