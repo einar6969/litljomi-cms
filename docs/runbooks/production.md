@@ -32,8 +32,8 @@ This runbook set up the M1 staging environment (now production, see below): the 
 | Supabase project `rwpgpfsmhhtimauvpoyt` | "vefstjorn" (production) | "staging" |
 | Vercel project of the CMS (`apps/cms`) | `vefstjorn`, linked at `~/vercel-link/vefstjorn` | `vefumsjon-staging` |
 | Vercel project of the demo site (`apps/demo-site`) | `vefstjorn-demo`, linked at `~/vercel-link/vefstjorn-demo` | `demo-staging` |
-| CMS host | `https://vefstjorn.is` (`www.vefstjorn.is` and `vefumsjon-staging.litljomi.is` redirect to it) | `vefumsjon-staging.litljomi.is` |
-| Demo site host | `https://demo.vefstjorn.is` (moved on 2026-11-12; the old host redirects to it, 308) | `demo-staging.litljomi.is` |
+| CMS host | `https://vefstjorn.is` (`www.vefstjorn.is` redirects to it; `vefumsjon-staging.litljomi.is` redirected until it was removed from Vercel on 2026-11-23) | `vefumsjon-staging.litljomi.is` |
+| Demo site host | `https://demo.vefstjorn.is` (moved on 2026-11-12; the old host redirected to it, 308, until it was removed from Vercel on 2026-11-23) | `demo-staging.litljomi.is` |
 | Deploy branch (Vercel's Production Branch for both projects, G6.6) | `production` | `staging` |
 | Einar's env file for `tools/cli` | `/Users/einarzoega/litljomi-cms/.env.production.local` | `.env.staging.local` |
 | Next.js 15 fixture | deleted, with its two inactive `cms.sites` records | `demo-next15-staging` |

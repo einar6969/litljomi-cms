@@ -16,6 +16,7 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 - Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
 - Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages on `main`: SDK 0.2.4, rich-text 0.2.2 (DLD's site vendors SDK 0.2.3, LABAK's 0.2.4).
 - Tenants: `demo`; `dld` (live at dld.litljomi.is, release 33; its own STATUS.md); `labak` (live at labak.litljomi.is from the CMS since 2026-11-23, release 56; `docs/clients/labak/STATUS.md`). `labak-hub` (Vercel project and DNS record) retired on 2026-11-23 (LABAK's stage 9.5).
+- Old M1 hosts retired, 2026-11-23, on Einar's word ("remove both domains from vercel, then i'll delete the records"): Einar removed `vefumsjon-staging.litljomi.is` from `vefstjorn` and `demo-staging.litljomi.is` from `vefstjorn-demo`. Checked: neither project lists it, both answer 404, vefstjorn.is/login and demo.vefstjorn.is/events answer 200; no `cms.sites` row, code or CI used them. Left: Einar deletes their two CNAMEs at ISNIC. The `vefumsjon-staging.vercel.app` and `demo-staging-delta.vercel.app` hosts stay.
 - Local: no stack, CMS or site server running. Slot 1's data (LABAK's rehearsal tenant) was deleted at LABAK's clean-up; slot 2's volumes are untouched.
 
 ## How work runs on this track
