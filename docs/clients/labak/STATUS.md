@@ -82,6 +82,8 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 - **Deployed 2026-11-23 on Einar's word ("Yes, both"):** Hub #110 (the empty-line fix; `production` `cf08ed4..76f1ad4`) and the site's focal point (`cms/focal-point`, independently reviewed: PASS, one Minor, no test of the home-page cake's position; site `main` `c29c5b8..79dcdda`). All three Vercel projects Ready; the sites answer 200. Today's content has no focal points, so the site renders as before until one is set.
 - **Einar's live check (2026-11-23):** a focal point set on a news image and an article ending with an image clicked into: "**Done, it works**".
 
+- **Einar approved the handbook (2026-11-23):** "**Approved, make PDF**".
+
 ### 2026-11-23: the handbook's open points
 
 Asked four questions on the draft, Einar answered:
