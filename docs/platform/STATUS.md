@@ -73,6 +73,8 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
+- **Entry checks (found 2026-11-23, LABAK):** when an entry imported before its site existed is published again before the sweep checks it, its `cms.site_entry_checks` row stays `pending` for good (never claimed: the entry is no longer a candidate). Harmless (the editor's status reads the newer release), but runbook §2 step 11's count query then shows one pending forever. Small fix for later: mark such rows superseded, or count only candidates in the runbook's query.
+
 - **Import CLI (found 2026-11-23, LABAK's import):** a `--report` path in a missing folder fails the run at its very end with only `FAILED: unexpected error (Error)` (the CLI prints unexpected errors by kind, never text); everything before it had completed, and the resume wrote the report. Small fix for later: create the report's folder, or check it before the run starts.
 
 - **Found in LABAK's rehearsal (2026-11-23), pre-existing, editor frozen:** „Endurheimta" on the version that is live leaves "Óbirtar breytingar" though the draft equals what is live, until another publish; replacing a main image (image field) keeps the previous file's alt on the new picture. Neither is fixed; both are editor changes that wait for the freeze to end.
