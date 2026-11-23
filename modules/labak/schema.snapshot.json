@@ -1,6 +1,236 @@
 {
   "tenant": "labak",
   "types": {
+    "board": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "chairman": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "members": {
+          "kind": "list",
+          "required": false,
+          "max": 10,
+          "of": {
+            "kind": "text",
+            "required": false,
+            "max": 120,
+            "multiline": false
+          }
+        },
+        "deputies": {
+          "kind": "list",
+          "required": false,
+          "max": 10,
+          "of": {
+            "kind": "text",
+            "required": false,
+            "max": 120,
+            "multiline": false
+          }
+        },
+        "formerChairmen": {
+          "kind": "list",
+          "required": false,
+          "max": 60,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "name": {
+                "kind": "text",
+                "required": true,
+                "max": 120,
+                "multiline": false
+              },
+              "years": {
+                "kind": "text",
+                "required": true,
+                "max": 40,
+                "multiline": false
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "cake": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "year": {
+          "kind": "text",
+          "required": true,
+          "max": 4,
+          "multiline": false
+        },
+        "name": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "image": {
+          "kind": "image",
+          "required": true
+        },
+        "description": {
+          "kind": "text",
+          "required": false,
+          "max": 1000,
+          "multiline": true
+        },
+        "news": {
+          "kind": "reference",
+          "required": false,
+          "to": [
+            "news"
+          ]
+        }
+      },
+      "retired": {}
+    },
+    "contact": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "email": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": false
+        },
+        "phone": {
+          "kind": "text",
+          "required": false,
+          "max": 40,
+          "multiline": false
+        },
+        "address": {
+          "kind": "group",
+          "required": false,
+          "fields": {
+            "line1": {
+              "kind": "text",
+              "required": true,
+              "max": 120,
+              "multiline": false
+            },
+            "line2": {
+              "kind": "text",
+              "required": false,
+              "max": 120,
+              "multiline": false
+            }
+          }
+        },
+        "socials": {
+          "kind": "list",
+          "required": false,
+          "max": 8,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "label": {
+                "kind": "text",
+                "required": true,
+                "max": 40,
+                "multiline": false
+              },
+              "url": {
+                "kind": "link",
+                "required": true,
+                "entryTypes": null
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "member": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "name": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "address": {
+          "kind": "text",
+          "required": false,
+          "max": 120,
+          "multiline": false
+        },
+        "location": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": false
+        },
+        "manager": {
+          "kind": "text",
+          "required": false,
+          "max": 120,
+          "multiline": false
+        },
+        "managerTitle": {
+          "kind": "select",
+          "required": false,
+          "values": [
+            "Framkvæmdarstjóri",
+            "Meistari",
+            "Framleiðslustjóri"
+          ]
+        },
+        "phone": {
+          "kind": "text",
+          "required": false,
+          "max": 40,
+          "multiline": false
+        },
+        "fax": {
+          "kind": "text",
+          "required": false,
+          "max": 40,
+          "multiline": false
+        },
+        "email": {
+          "kind": "text",
+          "required": false,
+          "max": 200,
+          "multiline": false
+        },
+        "website": {
+          "kind": "link",
+          "required": false,
+          "entryTypes": null
+        },
+        "facebook": {
+          "kind": "link",
+          "required": false,
+          "entryTypes": null
+        },
+        "instagram": {
+          "kind": "link",
+          "required": false,
+          "entryTypes": null
+        },
+        "logo": {
+          "kind": "image",
+          "required": true
+        }
+      },
+      "retired": {}
+    },
     "news": {
       "version": 1,
       "transforms": [],
@@ -43,6 +273,15 @@
           "required": false,
           "max": 80,
           "multiline": false
+        },
+        "gallery": {
+          "kind": "list",
+          "required": false,
+          "max": 20,
+          "of": {
+            "kind": "image",
+            "required": false
+          }
         }
       },
       "retired": {}
