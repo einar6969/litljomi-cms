@@ -64,11 +64,11 @@ Approved by Einar (above).
 - [legacy-urls.md](legacy-urls.md): the 43 new slugs and the fate of all 117 old URLs (redirect, or an intentional 404 or 410).
 - **Gate: Einar (E1)**, one approval for all three, before anything with a locked slug is published.
 
-### Stage 3. Platform work (step 3)
+### Stage 3. Platform work (step 3) — done 2026-11-23 (PR #107, deployed)
 
 **E5 option a (approved):** inserting, replacing and removing images in rich text through the library's existing picker, opted into per rich-text field; LABAK's `news.body` opts in, DLD's fields don't, so DLD's editor is unchanged. App logic, one combined review; Einar sees it running before its PR opens; its new strings go to him for approval. Every other kind and pattern exists on `main`. Not built, and why: a site-record command (the old record is deleted once, at stage 9); sorting the editor's list by date (changes DLD's editor, so it waits for the freeze to end, and LABAK doesn't need it).
 
-### Stage 4. The module (step 4)
+### Stage 4. The module (step 4) — done 2026-11-23 (PR #106, deployed)
 
 - `modules/labak` to the approved model (runbook §2, steps 1–6). `news` changes only by adding `gallery`; four types are added; site checks name the paths in the content model; `pnpm check:schema` shows no breaking change.
 - One combined review; merge; deploy by runbook §8 (Einar's word for the deploy). Nothing is published; `labak-hub` renders as before.
@@ -86,7 +86,7 @@ In the site repository, on a branch from `main`:
 7. **Review:** a separate reviewer reads the content against the extract, sampled across the years, plus every item with images, links or formatting in its text.
 8. Members, board, Kaka ársins and contact from the site's existing data files, word for word, images unchanged; checked against the old site's capture only for errors the new site's copy introduced. The content-review list is written in the LABAK workspace.
 
-### Stage 6. The site's integration (step 5)
+### Stage 6. The site's integration (step 5) — done 2026-11-23 (`cms/integration` `9df959c`, not pushed)
 
 On the same branch, runbook §2 "The site's code", Site 1 to Site 9:
 
@@ -97,11 +97,11 @@ On the same branch, runbook §2 "The site's code", Site 1 to Site 9:
 - **Verify:** every page and the 404 built from the local tenant match today's pages apart from a written list of expected differences; a separate reviewer compares the whole output (the base built twice first); **every old URL answers its mapped outcome**: a redirect to a page that answers 200, or the intentional 404 or 410 named in legacy-urls.md.
 - Then part two: the site's own content files removed. **Never push the site's `main`** before Einar's word at stage 9: it deploys labak.litljomi.is.
 
-### Stage 7. The export (step 6, second half)
+### Stage 7. The export (step 6, second half) — done 2026-11-23
 
 A LABAK-only script in the site repository writes one manifest and media folder: Markdown to the Hub's rich text, in-site article links as entry links, members, board, cakes and contact, and the `order` lists for cakes and members. Done: the import's dry run reports no problem.
 
-### Stage 8. Local rehearsal (step 7; runbook §9, L1–L6)
+### Stage 8. Local rehearsal (step 7; runbook §9, L1–L6) — done 2026-11-23 (STATUS.md)
 
 On a local stack with the real manifest and files, in production's order: the tenant, the import of all five areas with no site, then the site, then one publish that must reach "Birt á vef"; then the page comparison against this tenant.
 
