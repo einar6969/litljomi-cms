@@ -44,6 +44,10 @@ describe('module registry', () => {
     expect(getModule('constructor')).toBeUndefined();
     expect(getType('labak', 'constructor')).toBeUndefined();
   });
+  it("gives LABAK's news body the images option, and no other LABAK field", () => {
+    expect(describeFields(getType('labak', 'news')!).find((f) => f.key === 'body')).toEqual({ key: 'body', kind: 'richText', label: 'Meginmál', required: false, images: true });
+    expect(richTextFields('labak').map((f) => [f.key, f.images])).toEqual([['body', true]]);
+  });
   // LABAK stage 3: images in rich text are opted into per field. DLD's editor is frozen, so its
   // rich-text fields are described exactly as before the option existed, and so is the demo
   // tenant's outside the browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES, unset here).
@@ -90,13 +94,16 @@ describe("the browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES)", () => {
     vi.resetModules();
   });
 
-  it("turns images on in the demo event's description only, and leaves the type otherwise as it is", async () => {
+  it("turns images on in the demo event's description, adds a rich-text field without it, and leaves the rest as it is", async () => {
     vi.stubEnv('CMS_E2E_RICH_TEXT_IMAGES', '1');
     vi.resetModules();
     const wired = await import('../registry');
     const before = describeFields(getType('demo', 'event')!);
     const after = describeFields(wired.getType('demo', 'event')!);
-    expect(after).toEqual(before.map((f) => (f.key === 'description' ? { ...f, images: true } : f)));
+    expect(after).toEqual([
+      ...before.map((f) => (f.key === 'description' ? { ...f, images: true } : f)),
+      { key: 'notes', kind: 'richText', label: 'Notes', required: false },
+    ]);
     const type = wired.getType('demo', 'event')!;
     const original = getType('demo', 'event')!;
     expect([type.name, type.version, type.label, type.preview, type.orderBy]).toEqual([original.name, original.version, original.label, original.preview, original.orderBy]);

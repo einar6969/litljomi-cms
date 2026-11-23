@@ -1,7 +1,8 @@
 // Images in rich text (LABAK stage 3, E5 option a), as editor_demo against the local CMS, the local
 // stack and the real demo site. The browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES, set in
 // playwright.config.ts; src/modules/registry.ts) gives the demo event's description the `images`
-// option; LABAK's news body, without it, shows today's toolbar.
+// option, and the event a rich-text field without it (`notes`), which shows today's toolbar. LABAK's
+// news body has the option in its own module.
 //
 // The whole path of a body image: inserted through the library's picker, its alt text, replaced,
 // removed (the button and Backspace), saved as a draft (the draft's references, read through
@@ -197,14 +198,17 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
   });
 
   await test.step("a rich-text field without the option shows today's toolbar", async () => {
-    // LABAK's news body has no images option on this branch (stage 4 turns it on; this check then
-    // moves to a field that stays without it).
+    await expect(toolbarOf(page, 'field-notes')).toBeVisible();
+    expect(await toolbarLabels(page, 'field-notes')).toEqual(TODAY);
+    await expect(toolbarOf(page, 'field-notes').getByRole('button', { name: r.image, exact: true })).toHaveCount(0);
+  });
+
+  await test.step("LABAK's news body has the image control", async () => {
     const context = await newLoopbackContext(browser, { storageState: sessionState('editor_labak') });
     const other = await context.newPage();
     await createNews(other);
     await expect(toolbarOf(other, 'field-body')).toBeVisible();
-    expect(await toolbarLabels(other, 'field-body')).toEqual(TODAY);
-    await expect(toolbarOf(other, 'field-body').getByRole('button', { name: r.image, exact: true })).toHaveCount(0);
+    expect(await toolbarLabels(other, 'field-body')).toEqual([...TODAY, r.image]);
     await context.close();
   });
 });
