@@ -14,7 +14,7 @@
 | | |
 |---|---|
 | Slug | `labak`, permanent, already on production |
-| Name shown in the editor | „LABAK" (`branding.shortName` `LABAK`; browser tabs read `{page} \| LABAK Vefstjórn`) |
+| Name shown in the editor | The tenant's name, „Landssamband bakarameistara", in the sidebar and breadcrumbs; browser tabs read `{page} \| LABAK Vefstjórn` (`branding.shortName` `LABAK`). Corrected 2026-11-23 (copy-batch.md) |
 | Locale | Icelandic |
 
 ## 2. What the editor sees
