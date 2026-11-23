@@ -5,8 +5,8 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-23, after a read-only audit of every completed stage (below, "Today") |
-| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `46df5b5`, release 47); the Hub side (#106, #107) is on `production` (`9d3d3ce`). Not done: stages 10–15 ("Open") |
-| Next action | Einar's call: the copy batch (stage 10). Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
+| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `46df5b5`, release 47); the Hub side (#106, #107) is on `production` (`9d3d3ce`). Stage 10 done except the site's type update. Not done: stages 11–15 ("Open") |
+| Next action | Einar's word on pushing the site's type update (`cms/copy-batch`) to the site's `main`; then the handbook (stage 11). Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md is historical |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
@@ -76,6 +76,11 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 
 - **Stage 6 done (2026-11-23):** site branch `cms/integration` at `9df959c` (not pushed; local only until stage 9.3). After the rehearsal: the five same-date groups in today's order, the list spacing, preview images shown unoptimised (signed draft media never reach the optimiser), related cards given only what they show, then **part two** (the site reads the five areas only from the CMS; its content files, the Markdown path and 49 images now in the CMS removed; identity, page texts, redirects and the two PDFs kept). Independent review of the whole page comparison: PASS. Stack run of the finished branch on the local tenant: the comparison as expected, real preview images shown, the PDFs, a publish. Independent code review: FAIL on two Majors (a build without `CMS_MEDIA_HOST` passed with broken images; same-day ties could disagree with the module's home-page check), fixed (the variable required; ties now keep the release's order except the five imported groups, all far below the home page's six) with four Minors (https-only optimisation, the card text as meta description for the 42 articles without an excerpt, a secondary-image alt fallback, a comment); re-review **PASS `9df959c`**. 37 site tests.
 - **For stage 9.3:** the site needs, in Vercel's Production environment, `CMS_DELIVERY_BASE_URL`, `CMS_TENANT` (`labak`), `CMS_MEDIA_HOST`, `CMS_PREVIEW_BASE_URL` (`https://vefstjorn.is`), and the two secrets (11c, 11d); Preview needs the first three. A production build needs the tenant's release (after 9.2). For the copy batch: „Sími" and „Heimilisfang" on the site (shown only when filled in).
+
+## Stage 10 done (2026-11-23): the copy batch
+
+- **PR #109** (`fce5eb3`, head `949d23d`, `Review: PASS 949d23d`, CI 7/7): „Aðalmynd", „Núverandi formaður", and `member` at schema version 2 with a transform `1 → 2` mapping „Framkvæmdarstjóri" to „Framkvæmdastjóri". Rehearsed first on local slot 1 (import with the old module, the new build, `migrate-drafts`, publish). Deployed on Einar's word (`production` `9d3d3ce..cf08ed4`); Einar ran `migrate-drafts`: 12 migrated, 0 reported; checked: all 12 drafts at version 2, the five corrected, nothing else changed. Einar published the 12 members (12 requests committed, releases 48–56; release 52 failed at its snapshot on the worker's statement timeout during the busiest minute and its requests went out in 53, nothing reached the site wrong; platform STATUS.md, "Open"). **Checked live:** release 56 holds the five as „Framkvæmdastjóri", the other seven „Meistari"; labak.litljomi.is `/um-felagid` and `/` show the new spelling and none of the old; every new delivery notify and live ok.
+- **The site's types** for the new value: branch `cms/copy-batch` (`c29c5b8`, on `46df5b5`), local; needs Einar's word to reach the site's `main`.
 
 ### 2026-11-23: the copy batch (stage 10)
 
@@ -163,7 +168,7 @@ Asked whether images from the CMS on LABAK's site should go through Vercel's ima
 
 In order; each waits for Einar's word unless marked otherwise. Details in PLAN.md.
 
-1. **Stage 10, copy:** LABAK's labels (all DRAFT, `modules/labak`), the site's „Sími" and „Heimilisfang", and the notes for the batch: „Formaður" twice on the board; „Mynd" as both a field and the toolbar button in news; `managerTitle` values stored as their Icelandic text (permanent).
+1. **Stage 10's last step:** the site's types for the new `managerTitle` value (`cms/copy-batch` `c29c5b8`, local) to the site's `main`, on Einar's word. Correctness doesn't depend on it: the site shows the delivered value.
 2. **Stage 11, the handbook**, from DLD's approved one.
 3. **Stages 12–14** (Einar): the email, the invitation, the walkthrough. Before the invitation: whether staging (labak.litljomi.is) should be `noindex` while it holds the real content.
 4. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below), and clean-up: the site's local branches and worktrees (`cms/dataset`, `cms/export`, `cms/integration`, the stale local `main`), the slot 1 rehearsal tenant, the Preview variables for `cms/integration`, the two `labak-hub` comment lines in the Hub's `.env.example`, the `~/vercel-link/landssamband-bakarameistara` link folder (its `.env.local` holds a Vercel token; never read).

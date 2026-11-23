@@ -74,6 +74,8 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
+- **The first failed release on production (2026-11-23 07:24, LABAK release 52):** `worker_release_snapshot` hit `service_role`'s 10 s statement timeout (57014) at the snapshot step, while Einar published 12 members within a few minutes; releases 50 and 51 took 9 s and 41 s against a usual 1.5–4.5 s. The worker retried; the requests went out in release 53; no pointer was written for 52. Worth a look before LABAK's editor works in earnest: what made the snapshot slow (lock waits between concurrent worker runs, or the snapshot's own cost on the Free plan), and whether a retry is always safe.
+
 - **`migrate-drafts` has no `--local` mode** (found 2026-11-23, LABAK's copy batch): a local rehearsal has to drive it through a test harness, as `tests/integration/src/migrate-drafts.test.ts` does. Small CLI addition for later.
 
 - **Entry checks (found 2026-11-23, LABAK):** when an entry imported before its site existed is published again before the sweep checks it, its `cms.site_entry_checks` row stays `pending` for good (never claimed: the entry is no longer a candidate). Harmless (the editor's status reads the newer release), but runbook §2 step 11's count query then shows one pending forever. Small fix for later: mark such rows superseded, or count only candidates in the runbook's query.
