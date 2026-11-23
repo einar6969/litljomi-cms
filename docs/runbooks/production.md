@@ -945,12 +945,12 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `CMS_ALERT_SMTP_PASSWORD` | CMS app (alert emails) | **Yes** | A SendGrid API key with Mail Send only; entered by Einar (section 12) | `vefstjorn` |
 | `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails) | No | A sender verified in SendGrid for litljomi.is (confirm at execution time) | `vefstjorn` |
 | `CMS_ALERT_EMAIL_TO` | CMS app (alert emails) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
-| `CMS_DELIVERY_BASE_URL` | Sites (SDK release reading) | No | Public URL of the `delivery` bucket, as Storage shows it (expected `https://<project-ref>.supabase.co/storage/v1/object/public/delivery`; confirm at execution time) | `vefstjorn-demo`, `labak-hub` |
-| `CMS_TENANT` | Sites | No | The site's tenant slug: `demo` or `labak` | `vefstjorn-demo` (`demo`), `labak-hub` (`labak`) |
+| `CMS_DELIVERY_BASE_URL` | Sites (SDK release reading) | No | Public URL of the `delivery` bucket, as Storage shows it (expected `https://<project-ref>.supabase.co/storage/v1/object/public/delivery`; confirm at execution time) | `vefstjorn-demo`, `landssamband-bakarameistara` |
+| `CMS_TENANT` | Sites | No | The site's tenant slug: `demo` or `labak` | `vefstjorn-demo` (`demo`), `landssamband-bakarameistara` (`labak`) |
 | `CMS_WEBHOOK_SECRETS` | Sites (revalidation route) | **Yes** | The site's webhook secret from P-2; two, comma-separated, during rotation; entered by Einar | Each site project, its own secret only |
-| `CMS_PREVIEW_SECRETS` | Demo site (preview route) | **Yes** | The site's preview secrets, comma-separated; the same value is stored in Vault with `provision preview-secret` (section 12); entered by Einar | `vefstjorn-demo`, its own secret only |
-| `CMS_PREVIEW_BASE_URL` | Demo site (preview endpoint; read only in draft mode) | No | The CMS origin: `https://vefstjorn.is` | `vefstjorn-demo` |
-| `CMS_MEDIA_HOST` | Sites (`next/image` `remotePatterns`) | No | The host of `media-public` public URLs (expected `<project-ref>.supabase.co`; confirm at execution time) | `vefstjorn-demo`, `labak-hub` |
+| `CMS_PREVIEW_SECRETS` | Sites (preview route) | **Yes** | The site's preview secrets, comma-separated; the same value is stored in Vault with `provision preview-secret` (section 12); entered by Einar | `vefstjorn-demo`, `landssamband-bakarameistara`, each its own secret only |
+| `CMS_PREVIEW_BASE_URL` | Sites (preview endpoint; read only in draft mode) | No | The CMS origin: `https://vefstjorn.is` | `vefstjorn-demo`, `landssamband-bakarameistara` |
+| `CMS_MEDIA_HOST` | Sites (`next/image` `remotePatterns`) | No | The host of `media-public` public URLs (expected `<project-ref>.supabase.co`; confirm at execution time) | `vefstjorn-demo`, `landssamband-bakarameistara` |
 
 Sites hold no Supabase credentials and no API URL (§8.1): they read only public Storage files (`delivery`, `media-public`) and receive signed webhooks.
 
