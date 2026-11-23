@@ -73,6 +73,8 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
+- **Import CLI (found 2026-11-23, LABAK's import):** a `--report` path in a missing folder fails the run at its very end with only `FAILED: unexpected error (Error)` (the CLI prints unexpected errors by kind, never text); everything before it had completed, and the resume wrote the report. Small fix for later: create the report's folder, or check it before the run starts.
+
 - **Found in LABAK's rehearsal (2026-11-23), pre-existing, editor frozen:** „Endurheimta" on the version that is live leaves "Óbirtar breytingar" though the draft equals what is live, until another publish; replacing a main image (image field) keeps the previous file's alt on the new picture. Neither is fixed; both are editor changes that wait for the freeze to end.
 
 - **SDK version rule missed, fixed 2026-11-23 (PR #108, `0e74e02`):** PR #99 had changed `packages/sdk/package.json` without raising the version, so 0.2.3 packed to another SHA-256 than DLD's vendored copy. The SDK is now 0.2.4 (no shipped `src/` change). DLD keeps 0.2.3 until it next needs an SDK change; LABAK's site vendors 0.2.4 (`4c2f470f…`). No deploy needed: no app code changed.
