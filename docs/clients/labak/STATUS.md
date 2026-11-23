@@ -192,8 +192,10 @@ Asked whether images from the CMS on LABAK's site should go through Vercel's ima
 
 ## Open
 
+**Cleared on Einar's word (2026-11-23, "clear the worktrees and rehearsal builds, and stop the local slot 1 stack"):** the site's four worktrees in `LABAK/worktrees/` (each clean, its branch kept and already on the site's `main`); the rehearsal's builds in `reports/2026-11-23-labak-rehearsal/` (the review's copy of the site with its `node_modules` and `.next`, and three build outputs; the videos, comparisons and logs kept); the slot 1 stack stopped with `pnpm db:stop` (data kept) and OrbStack left off, as it was. Free disk 4.0 → 7.2 GB.
+
 In order; each waits for Einar's word unless marked otherwise. Details in PLAN.md.
 
 1. **Stages 12–14** (Einar): the email, the invitation, the walkthrough.
-2. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below), and clean-up: the site's local branches and worktrees (`cms/dataset`, `cms/export`, `cms/integration`, the stale local `main`), the slot 1 rehearsal tenant, the Preview variables for `cms/integration`, the two `labak-hub` comment lines in the Hub's `.env.example`, the `~/vercel-link/landssamband-bakarameistara` link folder (its `.env.local` holds a Vercel token; never read).
+2. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below), and clean-up: the site's local branches (`cms/dataset`, `cms/export`, `cms/integration`, `cms/focal-point`, `cms/copy-batch`, all on the site's `main`; the stale local `main`), the slot 1 rehearsal tenant (the stack is stopped, its data kept), the Preview variables for `cms/integration`, the two `labak-hub` comment lines in the Hub's `.env.example`, the `~/vercel-link/landssamband-bakarameistara` link folder (its `.env.local` holds a Vercel token; never read).
 3. **Findings for the Hub, not blocking LABAK** (platform STATUS.md, "Open"): the import CLI's report-folder error; a superseded entry-check row stays "pending"; „Endurheimta" on the live version leaves "Óbirtar breytingar"; replacing a main image keeps the old alt; the site's functions in `iad1`, not `fra1` (runbook §2, 11a; a project setting, Einar's).
