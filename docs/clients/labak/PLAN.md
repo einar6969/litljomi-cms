@@ -122,7 +122,7 @@ On a local stack with the real manifest and files, in production's order: the te
 4. **The site's merge (E4)** — *done 2026-11-23 (`46df5b5`); technical completion.* A rollback tag first. After: every page checked, the imported entries "Birt á vef", one small publish to "Birt á vef", preview tested, the old URLs checked on the deployment. **Technical completion.**
 5. **Retire the `labak-hub` Vercel project** (Einar) — *done 2026-11-23: the DNS record and the Vercel project deleted (STATUS.md, "Stage 9.5").*
 
-### Stage 10. Copy (step 9) — done 2026-11-23 (PR #109; the site's type update awaiting Einar's word)
+### Stage 10. Copy (step 9) — done 2026-11-23 (PR #109; the site's types at `c29c5b8`)
 
 LABAK's labels from the module, one batch, for Einar's approval string by string. No new platform strings expected; one that appears is frozen editor work and waits.
 

@@ -5,8 +5,8 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-23, after a read-only audit of every completed stage (below, "Today") |
-| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `46df5b5`, release 47); the Hub side (#106, #107) is on `production` (`9d3d3ce`). Stage 10 done except the site's type update. Not done: stages 11–15 ("Open") |
-| Next action | Einar's word on pushing the site's type update (`cms/copy-batch`) to the site's `main`; then the handbook (stage 11). Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
+| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `c29c5b8` since the copy batch, release 56); the Hub side (#106, #107) is on `production` (`9d3d3ce`). Stage 10 done. Not done: stages 11–15 ("Open") |
+| Next action | The handbook (stage 11), on Einar's word. Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md is historical |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
@@ -80,7 +80,8 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 ## Stage 10 done (2026-11-23): the copy batch
 
 - **PR #109** (`fce5eb3`, head `949d23d`, `Review: PASS 949d23d`, CI 7/7): „Aðalmynd", „Núverandi formaður", and `member` at schema version 2 with a transform `1 → 2` mapping „Framkvæmdarstjóri" to „Framkvæmdastjóri". Rehearsed first on local slot 1 (import with the old module, the new build, `migrate-drafts`, publish). Deployed on Einar's word (`production` `9d3d3ce..cf08ed4`); Einar ran `migrate-drafts`: 12 migrated, 0 reported; checked: all 12 drafts at version 2, the five corrected, nothing else changed. Einar published the 12 members (12 requests committed, releases 48–56; release 52 failed at its snapshot on the worker's statement timeout during the busiest minute and its requests went out in 53, nothing reached the site wrong; platform STATUS.md, "Open"). **Checked live:** release 56 holds the five as „Framkvæmdastjóri", the other seven „Meistari"; labak.litljomi.is `/um-felagid` and `/` show the new spelling and none of the old; every new delivery notify and live ok.
-- **The site's types** for the new value: branch `cms/copy-batch` (`c29c5b8`, on `46df5b5`), local; needs Einar's word to reach the site's `main`.
+- **The site's types** for the new value: `cms/copy-batch` (`c29c5b8`, one commit on `46df5b5`) pushed to the site's `main` on Einar's word ("please push it"), 07:39 UTC; Vercel Ready on `c29c5b8`; every page 200 on release 56, the new spelling on `/um-felagid` and `/`, the old one nowhere.
+- **Einar on release 52:** "**the reason behind the failures is because i published all 12 members at the same-ish time...**"
 
 ### 2026-11-23: the copy batch (stage 10)
 
@@ -168,8 +169,7 @@ Asked whether images from the CMS on LABAK's site should go through Vercel's ima
 
 In order; each waits for Einar's word unless marked otherwise. Details in PLAN.md.
 
-1. **Stage 10's last step:** the site's types for the new `managerTitle` value (`cms/copy-batch` `c29c5b8`, local) to the site's `main`, on Einar's word. Correctness doesn't depend on it: the site shows the delivered value.
-2. **Stage 11, the handbook**, from DLD's approved one.
-3. **Stages 12–14** (Einar): the email, the invitation, the walkthrough. Before the invitation: whether staging (labak.litljomi.is) should be `noindex` while it holds the real content.
-4. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below), and clean-up: the site's local branches and worktrees (`cms/dataset`, `cms/export`, `cms/integration`, the stale local `main`), the slot 1 rehearsal tenant, the Preview variables for `cms/integration`, the two `labak-hub` comment lines in the Hub's `.env.example`, the `~/vercel-link/landssamband-bakarameistara` link folder (its `.env.local` holds a Vercel token; never read).
-5. **Findings for the Hub, not blocking LABAK** (platform STATUS.md, "Open"): the import CLI's report-folder error; a superseded entry-check row stays "pending"; „Endurheimta" on the live version leaves "Óbirtar breytingar"; replacing a main image keeps the old alt; the site's functions in `iad1`, not `fra1` (runbook §2, 11a; a project setting, Einar's).
+1. **Stage 11, the handbook**, from DLD's approved one.
+2. **Stages 12–14** (Einar): the email, the invitation, the walkthrough. Before the invitation: whether staging (labak.litljomi.is) should be `noindex` while it holds the real content.
+3. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below), and clean-up: the site's local branches and worktrees (`cms/dataset`, `cms/export`, `cms/integration`, the stale local `main`), the slot 1 rehearsal tenant, the Preview variables for `cms/integration`, the two `labak-hub` comment lines in the Hub's `.env.example`, the `~/vercel-link/landssamband-bakarameistara` link folder (its `.env.local` holds a Vercel token; never read).
+4. **Findings for the Hub, not blocking LABAK** (platform STATUS.md, "Open"): the import CLI's report-folder error; a superseded entry-check row stays "pending"; „Endurheimta" on the live version leaves "Óbirtar breytingar"; replacing a main image keeps the old alt; the site's functions in `iad1`, not `fra1` (runbook §2, 11a; a project setting, Einar's).
