@@ -55,6 +55,10 @@ To the CMS session, after its first report: "**Approved — start stages 3 and 4
 
 Found by the CMS session's inspection the same day: `main` was already pushed (`origin/main` = `38cb00b`), not five commits ahead as START.md said; the merged remote branch `docs/wp9-leave-behind` still exists (harmless, left for Einar).
 
+### 2026-11-23: stage 3 seen running
+
+After three recordings at normal speed of a local build of `cms/rich-text-images` at `5652d8f` (a LABAK news body: insert, alt text, replace, remove by button and Backspace; the same at 375 px; a publish reaching the demo site; kept in the LABAK workspace, `project/recordings/2026-11-23-stage3/`), asked to approve the look and the one new string „Mynd" (the toolbar button): "**Approve both**".
+
 ## Stage 4 result (2026-11-23)
 
 - **PR #106 merged** (`8ca74f3`, head `47a101c`): `modules/labak` to content-model.md. `news` stays at version 1 with `gallery` (at most 20) added; `member` and `cake` ordered by hand; `board` and `contact` singletons; menu Fréttir, Félagsmenn, Kaka ársins, Stjórn, Tengiliðaupplýsingar; site checks per section 3. `pnpm check:schema`: additive only, nothing for `dld` or `demo`.
