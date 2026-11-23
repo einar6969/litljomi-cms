@@ -429,7 +429,7 @@ describe('RichTextField', () => {
     target.dispatchEvent(event);
   }
 
-  it('has a toolbar for the v1 marks and nodes and no image button (M2)', async () => {
+  it('has a toolbar for the v1 marks and nodes and, without the images option, no image button', async () => {
     await render(<RichTextField {...field} value={undefined} onChange={vi.fn()} />);
     await until(() => expect(container.querySelector('[role="toolbar"]')).not.toBeNull());
     const toolbar = container.querySelector('[role="toolbar"]')!;

@@ -351,6 +351,9 @@ export const is = {
       linkUrl: 'Vefslóð',
       setLink: 'Setja tengil',
       removeLink: 'Fjarlægja tengil',
+      // LABAK stage 3 (DRAFT): the toolbar's button that inserts an image from the library, in a
+      // field that allows images.
+      image: 'Mynd',
       invalid: 'Textinn inniheldur eitthvað sem ekki er hægt að vista. Síðasta gilda útgáfan er vistuð.',
       unreadable: 'Ekki er hægt að opna þennan texta hér. Gildi hans helst óbreytt.',
       // A10 (draft): one line after a paste that left something out.

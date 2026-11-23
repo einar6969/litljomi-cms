@@ -1,0 +1,218 @@
+// @vitest-environment jsdom
+import { act, type ReactElement } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@/i18n/is';
+
+// The rich-text field's image control (LABAK stage 3, E5 option a): a field with the `images` option
+// inserts, replaces and removes images through the library's picker, and edits this use's alt text;
+// a field without it is exactly the field it was before.
+
+const actions = vi.hoisted(() => ({
+  registerAssetAction: vi.fn(),
+  assetPreviewAction: vi.fn(),
+  updateAssetAction: vi.fn(),
+  pickerFilesAction: vi.fn(),
+  ensureThumbnailAction: vi.fn(),
+}));
+vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
+vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
+
+const { RichTextField } = await import('../form/fields/RichTextField');
+const { EditorTenantProvider } = await import('../form/tenant-context');
+const { richTextDocSchema } = await import('@litljomi/rich-text');
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+  this.setAttribute('open', '');
+};
+
+const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme' };
+const A = '00000000-0000-4000-8000-0000000000a1';
+const B = '00000000-0000-4000-8000-0000000000a2';
+const r = t.editor.richText;
+/** Today's toolbar, before the images option existed. */
+const TODAY = [r.bold, r.italic, r.heading2, r.heading3, r.bulletList, r.orderedList, r.blockquote, r.hardBreak, r.link];
+
+const para = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+const img = (ref: string, alt: string, caption?: string) => ({
+  type: 'image',
+  attrs: { asset: { _ref: ref, _kind: 'asset' }, alt, ...(caption === undefined ? {} : { caption }) },
+});
+const pickerFile = (id: string, defaultAlt: string | null) => ({ id, filename: `${id.slice(-2)}.jpg`, defaultAlt, width: 10, height: 10, bytes: 10, thumbUrl: null });
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(() => {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  vi.clearAllMocks();
+  actions.assetPreviewAction.mockImplementation(async (id: string) => ({
+    ok: true,
+    url: `http://127.0.0.1:54321/storage/v1/object/sign/media-private/${id}`,
+    thumbnail: true,
+    defaultAlt: id === A ? 'Sjálfgefinn A' : 'Sjálfgefinn B',
+    focalX: null,
+    focalY: null,
+  }));
+  actions.ensureThumbnailAction.mockResolvedValue({ ok: false, code: 'error' });
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+});
+
+const render = async (element: ReactElement) => act(async () => root.render(<EditorTenantProvider value={TENANT}>{element}</EditorTenantProvider>));
+const until = (assertion: () => void) => act(async () => vi.waitFor(assertion));
+const field = { id: 'field-x', label: 'Reitur', required: false };
+type TiptapElement = HTMLElement & { editor: import('@tiptap/react').Editor };
+const editorOf = () => (container.querySelector('.ProseMirror') as TiptapElement).editor;
+const toolbarLabels = () => [...container.querySelector('[role="toolbar"]')!.querySelectorAll('.rt-group button')].map((b) => b.getAttribute('aria-label'));
+const button = (text: string) => [...container.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === text || b.textContent === text);
+const saved = (onChange: ReturnType<typeof vi.fn>) => {
+  const doc = onChange.mock.lastCall?.[0];
+  const parsed = richTextDocSchema.safeParse(doc);
+  expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+  return parsed.data!.content;
+};
+
+async function type(input: HTMLInputElement, text: string) {
+  const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => {
+    setter.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+/** Opens the picker with `opener`, chooses its first file and confirms. */
+async function choose(opener: HTMLElement) {
+  await act(async () => opener.click());
+  const dialog = document.querySelector('dialog')!;
+  expect(document.getElementById(dialog.getAttribute('aria-labelledby')!.split(' ')[1]!)!.textContent).toBe('Reitur');
+  await until(() => expect(dialog.querySelector('[role="option"]')).not.toBeNull());
+  await act(async () => dialog.querySelector<HTMLElement>('[role="option"]')!.click());
+  await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+  await until(() => expect(document.querySelector('dialog')).toBeNull());
+}
+
+describe('RichTextField without the images option', () => {
+  it("shows today's toolbar, with no image button, and an imported image as before, with no controls", async () => {
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} value={{ type: 'doc', content: [para('a'), img(A, 'Brauð'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('[role="toolbar"]')).not.toBeNull());
+    expect(toolbarLabels()).toEqual(TODAY);
+    expect(button(r.image)).toBeUndefined();
+    // The image is the v1 node's own rendering: no thumbnail is asked for.
+    const shown = container.querySelector('.ProseMirror img')!;
+    expect(shown.getAttribute('data-asset')).toBe(A);
+    expect(shown.hasAttribute('src')).toBe(false);
+    expect(container.querySelector('.rt-img')).toBeNull();
+    expect(actions.assetPreviewAction).not.toHaveBeenCalled();
+    // Selected, it has no alt text, replace or remove.
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    expect(container.querySelector('[data-testid="field-x-image"]')).toBeNull();
+  });
+
+  it('is the same with images={false}', async () => {
+    await render(<RichTextField {...field} images={false} value={undefined} onChange={vi.fn()} />);
+    await until(() => expect(container.querySelector('[role="toolbar"]')).not.toBeNull());
+    expect(toolbarLabels()).toEqual(TODAY);
+  });
+});
+
+describe('RichTextField with the images option', () => {
+  it("adds the image button after today's toolbar", async () => {
+    await render(<RichTextField {...field} images value={undefined} onChange={vi.fn()} />);
+    await until(() => expect(container.querySelector('[role="toolbar"]')).not.toBeNull());
+    expect(toolbarLabels()).toEqual([...TODAY, r.image]);
+    expect(button(r.image)?.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+
+  it('shows an image in the text by its thumbnail, with its alt text', async () => {
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Brauð'), para('b')] }} onChange={vi.fn()} />);
+    await until(() => expect(container.querySelector('.rt-img img')).not.toBeNull());
+    const shown = container.querySelector('.rt-img img')!;
+    expect(shown.getAttribute('src')).toBe(`http://127.0.0.1:54321/storage/v1/object/sign/media-private/${A}`);
+    expect(shown.getAttribute('alt')).toBe('Brauð');
+    expect(actions.assetPreviewAction).toHaveBeenCalledWith(A);
+  });
+
+  it("inserts the chosen file at the cursor with its default alt text, and shows that alt text, replace and remove", async () => {
+    actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(A, 'Rúgbrauð')] });
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('Fyrir eftir')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setTextSelection(7));
+    await choose(button(r.image)!);
+    expect(actions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1);
+    expect(saved(onChange)).toEqual([para('Fyrir '), img(A, 'Rúgbrauð'), para('eftir')]);
+    const panel = container.querySelector('[data-testid="field-x-image"]')!;
+    expect(panel.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Rúgbrauð');
+    expect(panel.querySelector('label')!.textContent).toContain(t.editor.image.alt);
+    expect([...panel.querySelectorAll('button')].map((b) => b.textContent)).toEqual([t.editor.image.replace, t.editor.image.remove]);
+  });
+
+  it("edits this use's alt text, and keeps the caption as stored", async () => {
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Brauð', 'Myndatexti'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await type(container.querySelector<HTMLInputElement>('#field-x-image-alt')!, 'Brauð á borði');
+    expect(saved(onChange)[1]).toEqual(img(A, 'Brauð á borði', 'Myndatexti'));
+    expect(container.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Brauð á borði');
+    expect(container.querySelector<HTMLInputElement>('#field-x-image-alt')!.maxLength).toBe(1000);
+  });
+
+  it("replaces the image: an alt text left as the file's default becomes the new file's", async () => {
+    actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Sjálfgefinn A', 'C'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await choose(button(t.editor.image.replace)!);
+    await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Kaka á diski', 'C')));
+    expect(container.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Kaka á diski');
+  });
+
+  it('replaces the image: an alt text the editor wrote is kept', async () => {
+    actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Minn texti'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await choose(button(t.editor.image.replace)!);
+    await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Minn texti')));
+  });
+
+  it('removes the selected image with the remove button', async () => {
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'x'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await act(async () => button(t.editor.image.remove)!.click());
+    expect(saved(onChange)).toEqual([para('a'), para('b')]);
+    expect(container.querySelector('[data-testid="field-x-image"]')).toBeNull();
+  });
+
+  it.each(['Backspace', 'Delete'])('removes the selected image with %s', async (key) => {
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'x'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await act(async () => void container.querySelector('.ProseMirror')!.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })));
+    expect(saved(onChange)).toEqual([para('a'), para('b')]);
+  });
+
+  it('still leaves a pasted image out, with the note', async () => {
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={undefined} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    const event = new Event('paste', { bubbles: true, cancelable: true });
+    const data: Record<string, string> = { 'text/html': '<p>x</p><img src="https://example.com/a.jpg">', 'text/plain': 'x' };
+    Object.defineProperty(event, 'clipboardData', { value: { types: Object.keys(data), getData: (k: string) => data[k] ?? '' } });
+    await act(async () => void container.querySelector('.ProseMirror')!.dispatchEvent(event));
+    expect(container.querySelector('[data-testid="field-x-paste-note"]')?.textContent).toBe(r.droppedImages);
+    expect(JSON.stringify(onChange.mock.lastCall?.[0])).not.toContain('image');
+  });
+});
