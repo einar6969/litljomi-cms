@@ -5,7 +5,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-23 |
-| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 started 2026-11-22 in the CMS session, which now owns the whole remaining onboarding (Einar, 2026-11-22). Nothing on production changed |
+| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 merged 2026-11-23 (#107, #106), not yet deployed; the CMS session, which now owns the whole remaining onboarding (Einar, 2026-11-22). Nothing on production changed |
 | Next action | Stages 3 and 4 in parallel (two PRs: stage 4 merges first, then stage 3 merges `main` in and opts `news.body` in); then stages 6 and 7 |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md, section 2's split is superseded |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
@@ -58,6 +58,14 @@ Found by the CMS session's inspection the same day: `main` was already pushed (`
 ### 2026-11-23: stage 3 seen running
 
 After three recordings at normal speed of a local build of `cms/rich-text-images` at `5652d8f` (a LABAK news body: insert, alt text, replace, remove by button and Backspace; the same at 375 px; a publish reaching the demo site; kept in the LABAK workspace, `project/recordings/2026-11-23-stage3/`), asked to approve the look and the one new string „Mynd" (the toolbar button): "**Approve both**".
+
+## Stage 3 result (2026-11-23)
+
+- **PR #107 merged** (`4b30115`, head `1928bb7`): `richText` gains an `images` option, off by default and editor-only (the format already allows image nodes everywhere; stored data, validation, projection and the snapshot unchanged). With it the toolbar ends with „Mynd": the library's existing picker, the image at the cursor, alt text per use from the file's alt, „Skipta um mynd", „Fjarlægja mynd", Backspace or Delete. Opted in: LABAK's `news.body` and the demo event's description. DLD and every other field unchanged, pinned by tests.
+- **Review:** one combined review, PASS on `5652d8f` with Minors. Its recommendation was taken: the demo tenant opts in for real instead of an environment-gated test switch in the registry, which the worker and preview also read. Re-review `Review: PASS 1928bb7`. Seen and approved by Einar before the PR (above).
+- **Checked:** full browser suite 121 passed and `pnpm test` 4449 passed on slot 1 before the PR; CI 7 of 7 green. Nothing under `privileged/`, migrations, grants or RLS; no package version bump.
+- **For the copy batch (stage 10):** the main-image field and the toolbar button are both „Mynd" in a news item, so a screen reader hears it twice; the reviewer suggests „Setja inn mynd" (like „Setja tengil"). „Mynd" is what Einar approved.
+- **Not deployed.**
 
 ## Stage 4 result (2026-11-23)
 
