@@ -1,5 +1,5 @@
 import { defineType, list, richText, text } from '@litljomi/cms-schema';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { describeFields, type FieldDescriptor } from '@/editor/form/descriptors';
 import { getModule, getType, modules } from '../registry';
 
@@ -81,5 +81,30 @@ describe('rich-text descriptors', () => {
   it('carries images: true when it is on, in a list item too', () => {
     expect(body).toEqual({ key: 'body', kind: 'richText', label: 'Body', required: true, images: true });
     expect(answers?.of).toEqual({ key: 'answers', kind: 'richText', label: 'Answer', required: true, images: true });
+  });
+});
+
+describe("the browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("turns images on in the demo event's description only, and leaves the type otherwise as it is", async () => {
+    vi.stubEnv('CMS_E2E_RICH_TEXT_IMAGES', '1');
+    vi.resetModules();
+    const wired = await import('../registry');
+    const before = describeFields(getType('demo', 'event')!);
+    const after = describeFields(wired.getType('demo', 'event')!);
+    expect(after).toEqual(before.map((f) => (f.key === 'description' ? { ...f, images: true } : f)));
+    const type = wired.getType('demo', 'event')!;
+    const original = getType('demo', 'event')!;
+    expect([type.name, type.version, type.label, type.preview, type.orderBy]).toEqual([original.name, original.version, original.label, original.preview, original.orderBy]);
+    // A fresh import gives fresh module objects, so the others are compared by their forms.
+    const forms = (m: { types: Parameters<typeof describeFields>[0][] }) => m.types.map((t) => [t.name, describeFields(t)]);
+    for (const tenant of ['dld', 'labak', 'm4-probe']) expect(forms(wired.getModule(tenant)!), tenant).toEqual(forms(getModule(tenant)!));
+    for (const t of getModule('demo')!.types.filter((x) => x.name !== 'event')) expect(describeFields(wired.getType('demo', t.name)!)).toEqual(describeFields(t));
+    const demo = wired.getModule('demo')!;
+    expect([demo.structure, Object.keys(demo.site), demo.branding]).toEqual([getModule('demo')!.structure, Object.keys(getModule('demo')!.site), getModule('demo')!.branding]);
   });
 });

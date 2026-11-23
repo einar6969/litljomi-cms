@@ -48,6 +48,8 @@ export default defineConfig({
         CMS_PUBLIC_URL: CMS_URL,
         CMS_INTERNAL_SECRET: randomBytes(24).toString('hex'),
         CRON_SECRET: randomBytes(24).toString('hex'),
+        // The demo event's description allows images in rich text (src/modules/registry.ts).
+        CMS_E2E_RICH_TEXT_IMAGES: '1',
         ...STACK_SLOT_ENV,
         ...NO_CLI_NETWORK_ENV,
       },
