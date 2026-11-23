@@ -6,7 +6,7 @@ The approved roadmap of LABAK's onboarding (step 1 of [ONBOARDING.md](../ONBOARD
 |---|---|
 | Approved | **2026-11-22 by Einar**: "Looks good. I approve the revised roadmap. Let's proceed with stage 0 and follow `ONBOARDING.md` from there." With three clarifications, folded in below (STATUS.md, "Rulings") |
 | Status file | [STATUS.md](STATUS.md) |
-| State | **Technical completion reached 2026-11-23** (stages 0–9.4); 9.5 and stages 10–15 open. Verified by a read-only audit the same day (STATUS.md, "Today") |
+| State | **Technical completion reached 2026-11-23** (stages 0–9.4), 9.5 done the same day; stages 10–15 open. Verified by a read-only audit the same day (STATUS.md, "Today") |
 | Evidence (at approval) | Hub `main` at `df5ff50`; site `main` at `aec9f95`; production read-only on 2026-11-22 (tenant `labak`: 8 news entries, 1 published, 9 files, 12 releases, 1 site record); the Joomla extract in the LABAK workspace (`legacy-site/2026-11-09-filmis-backup-extract/`) |
 | Roadmap and plan | One file. DLD had both, and its plan replaced the roadmap's later stages a day after approval |
 
@@ -120,7 +120,7 @@ On a local stack with the real manifest and files, in production's order: the te
 2. **The import** — *done 2026-11-23, `differences: 0` (STATUS.md, "Stage 9.2").* An import account without an authenticator; the dry run, the first batch, a look, then the rest. The report clean; entries read "Enginn vefur tengdur".
 3. **The site record** — *done 2026-11-23.* For `landssamband-bakarameistara`, its secrets and Vercel variables (runbook §2, 11a–11d); a trial build of the branch's preview deployment against the production tenant.
 4. **The site's merge (E4)** — *done 2026-11-23 (`46df5b5`); technical completion.* A rollback tag first. After: every page checked, the imported entries "Birt á vef", one small publish to "Birt á vef", preview tested, the old URLs checked on the deployment. **Technical completion.**
-5. **Retire the `labak-hub` Vercel project** (Einar) — *open.* It still serves an out-of-date copy of LABAK's content from its old branch.
+5. **Retire the `labak-hub` Vercel project** (Einar) — *done 2026-11-23: the DNS record and the Vercel project deleted (STATUS.md, "Stage 9.5").*
 
 ### Stage 10. Copy (step 9) — open
 

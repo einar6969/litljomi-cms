@@ -981,7 +981,7 @@ The CMS project's logs show `/api/cron/sweep` answering `200` each minute. A fai
 
 Then publish on `demo` and run the check in section 1.
 
-A client site in its own repository (DLD's, LABAK's) isn't affected: it deploys from its own repository's main branch. `labak-hub` still builds `hub-integration` until LABAK's stage 9.5 retires it.
+A client site in its own repository (DLD's, LABAK's) isn't affected: it deploys from its own repository's main branch. `labak-hub`, which built `hub-integration`, was retired on 2026-11-23.
 
 ## 9. Rehearsing a tenant locally
 

@@ -249,7 +249,7 @@ No secrets here. Secrets live in Vercel, Vault and Einar's `.env.production.loca
 | Vercel team | `team_QumUyzagQwAqXmpItxceUQ5C` |
 | CMS | `vefstjorn`, https://vefstjorn.is (`www.vefstjorn.is` and `vefumsjon-staging.litljomi.is` redirect to it) |
 | Demo site | `vefstjorn-demo`, https://demo.vefstjorn.is (moved from `demo-staging.litljomi.is` on 2026-11-12; the old host redirects, 308), site `8cead364…`, the only active `demo` site |
-| LABAK slice (history) | `labak-hub`, https://labak-hub.litljomi.is, branch `hub-integration` at `376402b`; its site record deleted on 2026-11-23 (LABAK E3); the Vercel project still answers until LABAK's stage 9.5 retires it |
+| LABAK slice (history) | `labak-hub`, https://labak-hub.litljomi.is, branch `hub-integration` at `376402b`; its site record deleted on 2026-11-23 (LABAK E3), the Vercel project and DNS record retired the same day (stage 9.5) |
 | Next.js 15 fixture | Deleted on 2026-11-12: the Vercel project `demo-next15-staging` and its two inactive `cms.sites` records |
 | LABAK's site | labak.litljomi.is, `landssamband-bakarameistara` at `46df5b5` (reads the CMS since 2026-11-23; rollback tag `pre-cms-2026-11-23`), the only active `labak` site |
 | Alerts | SendGrid, set on `vefstjorn` |

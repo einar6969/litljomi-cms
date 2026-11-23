@@ -15,7 +15,7 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 - Hub `production` = `9d3d3ce` (#106, #107); Vercel `vefstjorn` (vefstjorn.is) and `vefstjorn-demo` (demo.vefstjorn.is) Ready on it. `main` = that code plus #108 (SDK version only) and docs. No open PR.
 - Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
 - Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages on `main`: SDK 0.2.4, rich-text 0.2.2 (DLD's site vendors SDK 0.2.3, LABAK's 0.2.4).
-- Tenants: `demo`; `dld` (live at dld.litljomi.is, release 33; its own STATUS.md); `labak` (live at labak.litljomi.is from the CMS since 2026-11-23, release 47; `docs/clients/labak/STATUS.md`). `labak-hub.litljomi.is` still answers from an old branch until LABAK's stage 9.5.
+- Tenants: `demo`; `dld` (live at dld.litljomi.is, release 33; its own STATUS.md); `labak` (live at labak.litljomi.is from the CMS since 2026-11-23, release 47; `docs/clients/labak/STATUS.md`). `labak-hub` (Vercel project and DNS record) retired on 2026-11-23 (LABAK's stage 9.5).
 - Local: the slot 1 stack is running with LABAK's rehearsal tenant; no CMS or site server.
 
 ## How work runs on this track
