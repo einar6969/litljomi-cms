@@ -951,7 +951,6 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `CMS_PREVIEW_SECRETS` | Demo site (preview route) | **Yes** | The site's preview secrets, comma-separated; the same value is stored in Vault with `provision preview-secret` (section 12); entered by Einar | `vefstjorn-demo`, its own secret only |
 | `CMS_PREVIEW_BASE_URL` | Demo site (preview endpoint; read only in draft mode) | No | The CMS origin: `https://vefstjorn.is` | `vefstjorn-demo` |
 | `CMS_MEDIA_HOST` | Sites (`next/image` `remotePatterns`) | No | The host of `media-public` public URLs (expected `<project-ref>.supabase.co`; confirm at execution time) | `vefstjorn-demo`, `labak-hub` |
-| `SITE_NOINDEX` | The LABAK branch (`hub-integration`): sends `X-Robots-Tag: noindex` when `1` | No | `1` | `labak-hub` only (the CMS and the demo site send the header from their `vercel.json`; LABAK's `main` and `landssamband-bakarameistara` never get it) |
 
 Sites hold no Supabase credentials and no API URL (§8.1): they read only public Storage files (`delivery`, `media-public`) and receive signed webhooks.
 
