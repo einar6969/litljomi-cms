@@ -1,8 +1,7 @@
 // Images in rich text (LABAK stage 3, E5 option a), as editor_demo against the local CMS, the local
-// stack and the real demo site. The browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES, set in
-// playwright.config.ts; src/modules/registry.ts) gives the demo event's description the `images`
-// option, and the event a rich-text field without it (`notes`), which shows today's toolbar. LABAK's
-// news body has the option in its own module.
+// stack and the real demo site. The demo event's description and LABAK's news body have the
+// `images` option in their modules; that a field without it is unchanged is proved by the unit tests
+// (rich-text-image-field.test.tsx, and registry.test.ts pinning DLD's descriptors).
 //
 // The whole path of a body image: inserted through the library's picker, its alt text, replaced,
 // removed (the button and Backspace), saved as a draft (the draft's references, read through
@@ -114,6 +113,8 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
     await expect(picker(page)).toBeVisible();
     second = await uploadInPicker(page, `Annar ${token}.jpg`);
     await expect(alt).toHaveValue(ALT);
+    // Focus is back on the control that opened the picker.
+    await expect(panel.getByRole('button', { name: t.editor.image.replace })).toBeFocused();
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     await expect.poll(async () => images(await draft(first.editor)).map((i) => i.attrs.asset._ref), SAVED).toEqual([second.assetId]);
     expect(images(await draft(first.editor))[0]!.attrs.alt).toBe(ALT);
@@ -195,12 +196,6 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
     const gone = await fetch(requireLoopback(`${DEMO_SITE_URL}/events/${slug}`), { redirect: 'manual', cache: 'no-store' });
     expect(gone.status).toBe(404);
     expect(await usage(first.editor, second.assetId)).toEqual([{ in_draft: true, in_published: false }]);
-  });
-
-  await test.step("a rich-text field without the option shows today's toolbar", async () => {
-    await expect(toolbarOf(page, 'field-notes')).toBeVisible();
-    expect(await toolbarLabels(page, 'field-notes')).toEqual(TODAY);
-    await expect(toolbarOf(page, 'field-notes').getByRole('button', { name: r.image, exact: true })).toHaveCount(0);
   });
 
   await test.step("LABAK's news body has the image control", async () => {

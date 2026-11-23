@@ -1,5 +1,5 @@
 import { defineType, list, richText, text } from '@litljomi/cms-schema';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { describeFields, type FieldDescriptor } from '@/editor/form/descriptors';
 import { getModule, getType, modules } from '../registry';
 
@@ -49,14 +49,14 @@ describe('module registry', () => {
     expect(richTextFields('labak').map((f) => [f.key, f.images])).toEqual([['body', true]]);
   });
   // LABAK stage 3: images in rich text are opted into per field. DLD's editor is frozen, so its
-  // rich-text fields are described exactly as before the option existed, and so is the demo
-  // tenant's outside the browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES, unset here).
-  it("describes DLD's and the demo tenant's rich-text fields without the images option", () => {
-    for (const tenant of ['dld', 'demo']) {
-      const fields = richTextFields(tenant);
-      expect(fields.length, tenant).toBeGreaterThan(0);
-      for (const f of fields) expect(f, `${tenant}/${f.key}`).toEqual({ key: f.key, kind: 'richText', label: f.label, required: f.required });
-    }
+  // rich-text fields are described exactly as before the option existed.
+  it("describes DLD's rich-text fields without the images option", () => {
+    const fields = richTextFields('dld');
+    expect(fields.length).toBeGreaterThan(0);
+    for (const f of fields) expect(f, f.key).toEqual({ key: f.key, kind: 'richText', label: f.label, required: f.required });
+  });
+  it("gives the demo event's description the images option", () => {
+    expect(richTextFields('demo').map((f) => [f.key, f.images])).toEqual([['description', true]]);
   });
 });
 
@@ -85,33 +85,5 @@ describe('rich-text descriptors', () => {
   it('carries images: true when it is on, in a list item too', () => {
     expect(body).toEqual({ key: 'body', kind: 'richText', label: 'Body', required: true, images: true });
     expect(answers?.of).toEqual({ key: 'answers', kind: 'richText', label: 'Answer', required: true, images: true });
-  });
-});
-
-describe("the browser suite's wiring (CMS_E2E_RICH_TEXT_IMAGES)", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.resetModules();
-  });
-
-  it("turns images on in the demo event's description, adds a rich-text field without it, and leaves the rest as it is", async () => {
-    vi.stubEnv('CMS_E2E_RICH_TEXT_IMAGES', '1');
-    vi.resetModules();
-    const wired = await import('../registry');
-    const before = describeFields(getType('demo', 'event')!);
-    const after = describeFields(wired.getType('demo', 'event')!);
-    expect(after).toEqual([
-      ...before.map((f) => (f.key === 'description' ? { ...f, images: true } : f)),
-      { key: 'notes', kind: 'richText', label: 'Notes', required: false },
-    ]);
-    const type = wired.getType('demo', 'event')!;
-    const original = getType('demo', 'event')!;
-    expect([type.name, type.version, type.label, type.preview, type.orderBy]).toEqual([original.name, original.version, original.label, original.preview, original.orderBy]);
-    // A fresh import gives fresh module objects, so the others are compared by their forms.
-    const forms = (m: { types: Parameters<typeof describeFields>[0][] }) => m.types.map((t) => [t.name, describeFields(t)]);
-    for (const tenant of ['dld', 'labak', 'm4-probe']) expect(forms(wired.getModule(tenant)!), tenant).toEqual(forms(getModule(tenant)!));
-    for (const t of getModule('demo')!.types.filter((x) => x.name !== 'event')) expect(describeFields(wired.getType('demo', t.name)!)).toEqual(describeFields(t));
-    const demo = wired.getModule('demo')!;
-    expect([demo.structure, Object.keys(demo.site), demo.branding]).toEqual([getModule('demo')!.structure, Object.keys(getModule('demo')!.site), getModule('demo')!.branding]);
   });
 });

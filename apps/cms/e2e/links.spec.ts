@@ -31,17 +31,14 @@ test('a path on the site is taken by the link field and the rich-text link input
     await description.click();
     await page.keyboard.type('Sjá verkin');
     await page.keyboard.press('ControlOrMeta+A');
-    // The description's own toolbar: the browser suite's demo event has a second rich-text field
-    // (src/modules/registry.ts).
-    const toolbar = page.locator('.rt-box', { has: description }).getByRole('toolbar');
-    await toolbar.getByRole('button', { name: t.editor.richText.link }).click();
-    const url = toolbar.getByLabel(t.editor.richText.linkUrl);
+    await page.getByRole('button', { name: t.editor.richText.link }).click();
+    const url = page.getByLabel(t.editor.richText.linkUrl);
     await expect(page.locator('#field-description-link-help')).toHaveText(t.editor.linkHelp);
     await url.fill('//evil.example');
-    await toolbar.getByRole('button', { name: t.editor.richText.setLink }).click();
+    await page.getByRole('button', { name: t.editor.richText.setLink }).click();
     await expect(page.getByRole('alert').filter({ hasText: t.editor.invalidUrl })).toBeVisible();
     await url.fill('/verk/x');
-    await toolbar.getByRole('button', { name: t.editor.richText.setLink }).click();
+    await page.getByRole('button', { name: t.editor.richText.setLink }).click();
     await expect(description.locator('a[href="/verk/x"]')).toHaveText('Sjá verkin');
   });
 
