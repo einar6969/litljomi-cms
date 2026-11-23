@@ -6,7 +6,7 @@ The approved roadmap of LABAK's onboarding (step 1 of [ONBOARDING.md](../ONBOARD
 |---|---|
 | Approved | **2026-11-22 by Einar**: "Looks good. I approve the revised roadmap. Let's proceed with stage 0 and follow `ONBOARDING.md` from there." With three clarifications, folded in below (STATUS.md, "Rulings") |
 | Status file | [STATUS.md](STATUS.md) |
-| State | **Technical completion reached 2026-11-23** (stages 0–9.4), 9.5 done the same day; stages 10–15 open. Verified by a read-only audit the same day (STATUS.md, "Today") |
+| State | **Technical completion reached 2026-11-23** (stages 0–9.4), 9.5, 10 and 11 done the same day; stages 12–15 open. Verified by a read-only audit the same day (STATUS.md, "Today") |
 | Evidence (at approval) | Hub `main` at `df5ff50`; site `main` at `aec9f95`; production read-only on 2026-11-22 (tenant `labak`: 8 news entries, 1 published, 9 files, 12 releases, 1 site record); the Joomla extract in the LABAK workspace (`legacy-site/2026-11-09-filmis-backup-extract/`) |
 | Roadmap and plan | One file. DLD had both, and its plan replaced the roadmap's later stages a day after approval |
 
@@ -126,7 +126,7 @@ On a local stack with the real manifest and files, in production's order: the te
 
 LABAK's labels from the module, one batch, for Einar's approval string by string. No new platform strings expected; one that appears is frozen editor work and waits.
 
-### Stage 11. The handbook (step 11) — open
+### Stage 11. The handbook (step 11) — done 2026-11-23 (approved by Einar; filed as a PDF in the LABAK workspace, `drafts/2026-11-23-handbok-vefstjorn/`)
 
 A short Icelandic guide for LABAK's editor, built from DLD's approved handbook, for Einar's approval. If DLD's walkthrough changes the editor after the freeze, both handbooks are updated.
 
