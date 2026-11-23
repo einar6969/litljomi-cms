@@ -1,5 +1,7 @@
 # Copy batch: LABAK's strings (stage 10)
 
+> **Decided by Einar on 2026-11-23** (STATUS.md, "Rulings"): decision 1 „Aðalmynd", decision 2 „Núverandi formaður", decision 3 **change** the value to „Framkvæmdastjóri" (member schema version 2), and every other string approved as listed. The tables below still show the strings as they were before the change.
+
 Every string below is DRAFT until Einar approves it (PLAN.md, stage 10). Strings are quoted exactly as they are in the code and are not corrected in the tables; proposals are in "Needs a decision". Sources: `modules/labak/src/index.ts` on Hub `main` (`cc2c3e1`; deployed as `9d3d3ce`), and the site's `main` (`46df5b5`) for the two site strings.
 
 ## Counts
