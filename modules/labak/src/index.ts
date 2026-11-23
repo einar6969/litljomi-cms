@@ -16,7 +16,8 @@ import {
 } from '@litljomi/cms-schema';
 
 // The LABAK tenant module, as approved in docs/clients/labak/content-model.md (sections 2 and 3).
-// Type names, field keys, kinds, limits and required flags are final; labels are DRAFT.
+// Type names, field keys, kinds, limits and required flags are final; labels were approved by Einar
+// in the copy batch of 2026-11-23 (docs/clients/labak/copy-batch.md).
 
 /** How many news entries the home page lists (the site's `allArticles.slice(0, 6)`). */
 export const HOME_LATEST_COUNT = 6;
@@ -25,16 +26,22 @@ export const HOME_MEMBER_COUNT = 6;
 /** How many cakes the home page shows (the first). */
 export const HOME_CAKE_COUNT = 1;
 
-/** The three titles a member's manager can hold. Never rename a value. */
+/**
+ * The three titles a member's manager can hold. A value is stored data: renaming one is a breaking
+ * change, with a version bump and a transform (as `member` version 2 did for „Framkvæmdastjóri").
+ */
 export const MANAGER_TITLES = [
-  { value: 'Framkvæmdarstjóri', label: 'Framkvæmdarstjóri' },
+  { value: 'Framkvæmdastjóri', label: 'Framkvæmdastjóri' },
   { value: 'Meistari', label: 'Meistari' },
   { value: 'Framleiðslustjóri', label: 'Framleiðslustjóri' },
 ] as const;
 
+/** The title as version 1 stored it, before the copy batch (stage 10, Einar 2026-11-23). */
+const OLD_MANAGER_TITLE = 'Framkvæmdarstjóri';
+
 const memberType = defineType({
   name: 'member',
-  version: 1,
+  version: 2,
   label: 'Félagsmaður',
   fields: {
     name: text({ label: 'Nafn', required: true, max: 120 }),
@@ -51,8 +58,16 @@ const memberType = defineType({
     logo: image({ label: 'Merki', required: true }),
   },
   preview: { title: 'name' },
-  // Editors set the order by dragging in the list; a new member lands first (A12).
+  // Editors set the order by dragging in the list; a new member lands first.
   orderBy: 'manual',
+  transforms: {
+    // 1 -> 2, the copy batch: the title „Framkvæmdarstjóri" became „Framkvæmdastjóri". Every other
+    // value, an absent or null title, and every other field are left as they are.
+    1: (data) => {
+      const d = data as Record<string, unknown>;
+      return d.managerTitle === OLD_MANAGER_TITLE ? { ...d, managerTitle: 'Framkvæmdastjóri' } : d;
+    },
+  },
 });
 
 /** A singleton. `preview` and `orderBy` name `chairman` only because a type needs them. */
@@ -61,7 +76,7 @@ const boardType = defineType({
   version: 1,
   label: 'Stjórn',
   fields: {
-    chairman: text({ label: 'Formaður', required: true, max: 120 }),
+    chairman: text({ label: 'Núverandi formaður', required: true, max: 120 }),
     members: list(text({ label: 'Nafn', max: 120 }), { label: 'Aðrir í stjórn', max: 10 }),
     deputies: list(text({ label: 'Nafn', max: 120 }), { label: 'Varamenn', max: 10 }),
     formerChairmen: list(
@@ -161,7 +176,7 @@ export default defineModule({
         title: { label: 'Titill' },
         date: { label: 'Dagsetning' },
         excerpt: { label: 'Inngangur' },
-        image: { label: 'Mynd' },
+        image: { label: 'Aðalmynd' },
         body: { label: 'Meginmál', images: true },
         source: { label: 'Heimild' },
       },

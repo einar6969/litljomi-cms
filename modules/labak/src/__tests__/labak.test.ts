@@ -1,7 +1,7 @@
 import { newsType, type ProjectionContext, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/news.json';
-import labak, { HOME_CAKE_COUNT, HOME_MEMBER_COUNT, HOME_LATEST_COUNT } from '../index.ts';
+import labak, { HOME_CAKE_COUNT, HOME_MEMBER_COUNT, HOME_LATEST_COUNT, MANAGER_TITLES } from '../index.ts';
 
 const news = labak.types.find((t) => t.name === 'news')!;
 const site = labak.site.news!;
@@ -122,10 +122,10 @@ describe('labak menu and types', () => {
       { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
     ]);
   });
-  it('labels the types and keeps every version at 1', () => {
+  it('labels the types; member is at version 2 (the copy batch), the rest at 1', () => {
     expect(labak.types.map((t) => [t.name, t.label, t.version])).toEqual([
       ['news', 'Frétt', 1],
-      ['member', 'Félagsmaður', 1],
+      ['member', 'Félagsmaður', 2],
       ['cake', 'Kaka ársins', 1],
       ['board', 'Stjórn', 1],
       ['contact', 'Tengiliðaupplýsingar', 1],
@@ -148,7 +148,12 @@ describe('labak menu and types', () => {
     for (const k of ['address', 'manager', 'managerTitle', 'phone', 'fax', 'email', 'website', 'facebook', 'instagram']) expect(f('member', k).required).toBe(false);
     expect([f('member', 'name').max, f('member', 'address').max, f('member', 'location').max, f('member', 'manager').max]).toEqual([120, 120, 200, 120]);
     expect([f('member', 'phone').max, f('member', 'fax').max, f('member', 'email').max]).toEqual([40, 40, 200]);
-    expect(f('member', 'managerTitle').options!.map((o) => o.value)).toEqual(['Framkvæmdarstjóri', 'Meistari', 'Framleiðslustjóri']);
+    expect(f('member', 'managerTitle').options).toEqual([
+      { value: 'Framkvæmdastjóri', label: 'Framkvæmdastjóri' },
+      { value: 'Meistari', label: 'Meistari' },
+      { value: 'Framleiðslustjóri', label: 'Framleiðslustjóri' },
+    ]);
+    expect(MANAGER_TITLES).toEqual(f('member', 'managerTitle').options);
     for (const k of ['website', 'facebook', 'instagram']) expect(f('member', k).kind).toBe('link');
     expect(f('member', 'logo').kind).toBe('image');
     expect(f('member', 'managerTitle').kind).toBe('select');
@@ -295,5 +300,70 @@ describe('labak site checks for content with no page of its own', () => {
       { path: '/', expect: 'absent' },
       { path: '/hafa-samband', expect: 'absent' },
     ]);
+  });
+});
+
+// The copy batch (stage 10, Einar 2026-11-23): two labels, and one stored value corrected, which
+// takes member to version 2 with the transform 1 -> 2 (spec §5.3).
+describe('labak copy batch', () => {
+  it('labels news.image „Aðalmynd"; the gallery item and the cake image stay „Mynd"', () => {
+    expect(f('news', 'image').label).toBe('Aðalmynd');
+    expect((f('news', 'gallery') as unknown as { of: F }).of.label).toBe('Mynd');
+    expect(f('cake', 'image').label).toBe('Mynd');
+  });
+  it('labels board.chairman „Núverandi formaður"; the formerChairmen items stay „Formaður"', () => {
+    expect(f('board', 'chairman').label).toBe('Núverandi formaður');
+    expect((f('board', 'formerChairmen') as unknown as { of: F }).of.label).toBe('Formaður');
+  });
+
+  const member = typeOf('member');
+  const v1 = {
+    name: 'Bakarí',
+    location: 'Reykjavík',
+    manager: 'Nafn Nafnsson',
+    managerTitle: 'Framkvæmdarstjóri',
+    phone: '555 0000',
+    website: { href: 'https://example.is/' },
+    logo: { _ref: '11111111-1111-4111-8111-111111111111', _kind: 'asset', alt: '' },
+    unknownKey: 'kept on read',
+  };
+
+  it('ships exactly the transform 1 -> 2', () => {
+    expect(member.version).toBe(2);
+    expect(Object.keys(member.transforms ?? {})).toEqual(['1']);
+  });
+  it('maps „Framkvæmdarstjóri" to „Framkvæmdastjóri" and leaves every other field as it was', () => {
+    expect(member.upcast(v1, 1)).toEqual({ ...v1, managerTitle: 'Framkvæmdastjóri' });
+  });
+  it('leaves the other two titles unchanged', () => {
+    for (const title of ['Meistari', 'Framleiðslustjóri']) expect(member.upcast({ ...v1, managerTitle: title }, 1)).toEqual({ ...v1, managerTitle: title });
+  });
+  it('leaves an absent or null title as it is', () => {
+    const { managerTitle: _omit, ...absent } = v1;
+    const out = member.upcast(absent, 1) as Record<string, unknown>;
+    expect(out).toEqual(absent);
+    expect('managerTitle' in out).toBe(false);
+    expect(member.upcast({ ...v1, managerTitle: null }, 1)).toEqual({ ...v1, managerTitle: null });
+  });
+  it('does not change the data it is given (a revision is never rewritten)', () => {
+    const stored = structuredClone(v1);
+    member.upcast(stored, 1);
+    expect(stored).toEqual(v1);
+  });
+  it('returns version-2 data as it is', () => {
+    const v2 = { ...v1, managerTitle: 'Framkvæmdastjóri' };
+    expect(member.upcast(v2, 2)).toBe(v2);
+  });
+  it('turns every valid version-1 title into valid version-2 data', () => {
+    const publish = member.publishValidator();
+    const draft = member.draftValidator();
+    for (const title of ['Framkvæmdarstjóri', 'Meistari', 'Framleiðslustjóri', undefined, null]) {
+      const data = { ...v1, managerTitle: title };
+      const up = member.upcast(data, 1);
+      expect(draft.safeParse(up).success).toBe(true);
+      expect(publish.safeParse(up).success).toBe(true);
+    }
+    // The old spelling is no longer a valid value at version 2: only the transform carries it over.
+    expect(draft.safeParse({ ...v1, managerTitle: 'Framkvæmdarstjóri' }).success).toBe(false);
   });
 });
