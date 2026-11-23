@@ -155,8 +155,10 @@
       "retired": {}
     },
     "member": {
-      "version": 1,
-      "transforms": [],
+      "version": 2,
+      "transforms": [
+        1
+      ],
       "fields": {
         "name": {
           "kind": "text",
@@ -186,7 +188,7 @@
           "kind": "select",
           "required": false,
           "values": [
-            "Framkvæmdarstjóri",
+            "Framkvæmdastjóri",
             "Meistari",
             "Framleiðslustjóri"
           ]
