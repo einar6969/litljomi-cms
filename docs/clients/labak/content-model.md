@@ -125,7 +125,7 @@ The library's `newsType`, as today, with one added field. Schema version stays 1
 
 ## 6. Images in an article's body (E5, decided: option a)
 
-**The gap.** The Hub's rich-text format has an image node, and the import can write it, so the 10 articles with images in their text arrive intact and the site renders them. But **the editor has no button to insert an image into rich text** (`RichTextField.tsx`: "Inserting an image inside rich text is M2 (decision 37.7)"; DLD's enhancement list, B9: "the editor has no buttons"; never built). In the editor an imported body image is kept; it can't be inserted or replaced, and whether it can be removed cleanly with the keyboard isn't verified. Einar's acceptance check (plan, stage 8) needs all three.
+**The gap.** The Hub's rich-text format has an image node, and the import can write it, so the 9 articles with images in their text (33 images; Joomla's tenth, item 25, holds only two PDF icons, dropped at stage 5) arrive intact and the site renders them. But **the editor has no button to insert an image into rich text** (`RichTextField.tsx`: "Inserting an image inside rich text is M2 (decision 37.7)"; DLD's enhancement list, B9: "the editor has no buttons"; never built). In the editor an imported body image is kept; it can't be inserted or replaced, and whether it can be removed cleanly with the keyboard isn't verified. Einar's acceptance check (plan, stage 8) needs all three.
 
 **Options:**
 
