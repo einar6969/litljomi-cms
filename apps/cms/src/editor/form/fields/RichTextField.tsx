@@ -90,7 +90,14 @@ function RichTextEditor({ id, label, required, initial, onChange, images }: Edit
         return false;
       },
     },
-    onUpdate: ({ editor: current }) => {
+    onUpdate: ({ editor: current, transaction }) => {
+      // StarterKit's trailing-node plugin puts an empty paragraph after a document's last block
+      // when that block is not a paragraph (an image, a heading, a list, a quote), so the cursor can
+      // go there. It does so on the first transaction after the document loads, which is often only
+      // a focus or a click: then the editor's own transaction left the document as it was, and only
+      // the plugin's appended one changed it. That is not an edit, and is not saved; the paragraph
+      // is saved with the document's next real change, as before.
+      if (!transaction.docChanged) return;
       if (current.isEmpty) {
         setInvalid(false);
         latest.current(undefined);

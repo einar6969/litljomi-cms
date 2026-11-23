@@ -207,3 +207,90 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
     await context.close();
   });
 });
+
+// Found 2026-11-23 on LABAK's imported articles: clicking into a body whose document ends with an
+// image, without typing, saved a draft with an empty paragraph after the image, so a published
+// entry read „Óbirtar breytingar". The editor still shows that paragraph, so the cursor can go
+// after the image; it is saved only with a real change.
+test('clicking into a published body that ends with an image, without typing, saves nothing', async ({ page }) => {
+  test.setTimeout(10 * 60_000);
+  const token = randomBytes(3).toString('hex');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await ensureDemoSite(page);
+  const { entryId } = await newDemoEvent(page, `Mynd í lokin ${token}`);
+  const body = page.getByRole('textbox', { name: 'Description' });
+
+  // A file from the library, then a draft whose description ends with it, written with the
+  // editor's own session as an import writes it (the editor itself always leaves a paragraph after
+  // a last image).
+  await body.click();
+  await toolbarOf(page, 'field-description').getByRole('button', { name: r.image, exact: true }).click();
+  const { assetId, editor } = await uploadInPicker(page, `Lokamynd ${token}.jpg`);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  type Detail = { data: Record<string, unknown> & { title: string; startDate: string }; draft_version: number; status: string };
+  const detail = () => entryDetail<Detail>(editor, entryId);
+  const before = await detail();
+  const description = {
+    type: 'doc',
+    content: [
+      { type: 'paragraph', content: [{ type: 'text', text: `Texti á undan ${token}.` }] },
+      { type: 'image', attrs: { asset: { _ref: assetId, _kind: 'asset' }, alt: 'Rúgbrauð' } },
+    ],
+  };
+  const rpc = await fetch(requireLoopback(`${SUPABASE_URL}/rest/v1/rpc/save_draft`), {
+    method: 'POST',
+    headers: { ...editor, 'content-type': 'application/json', 'content-profile': 'api' },
+    body: JSON.stringify({
+      p_entry_id: entryId,
+      p_expected_version: before.draft_version,
+      p_data: { ...before.data, description },
+      p_schema_version: 1,
+      p_title: before.data.title,
+      p_sort_at: before.data.startDate,
+    }),
+    redirect: 'error',
+  });
+  expect(rpc.status).toBe(200);
+
+  await page.reload();
+  await expect(body.locator('.rt-img img')).toBeVisible(SAVED);
+  await page.getByRole('button', { name: t.publish.publish }).click();
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
+  const published = await detail();
+  expect(published.status).toBe('published');
+  expect(published.data['description']).toEqual(description);
+
+  await test.step('opened again and clicked into, before and after the image: nothing is saved', async () => {
+    await page.reload();
+    await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, SAVED);
+    await expect(body.locator('.rt-img img')).toBeVisible(SAVED);
+    // Draft saves are server-action POSTs to this page.
+    const saves: string[] = [];
+    page.on('request', (req) => {
+      if (req.method() === 'POST' && req.headers()['next-action']) saves.push(req.url());
+    });
+    await body.getByText(`Texti á undan ${token}.`).click();
+    await body.locator('.rt-img img').click();
+    // The editor shows the empty paragraph after the image, as before the fix, and the cursor goes there.
+    await expect(body.locator(':scope > p').last()).toHaveText('');
+    await expect(body.locator(':scope > *').last()).toHaveJSProperty('tagName', 'P');
+    await body.locator(':scope > p').last().click();
+    // Past the autosave's debounce (1.5 s) and a save's round trip.
+    await page.waitForTimeout(4_000);
+    expect(saves).toEqual([]);
+    await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live);
+    expect(await detail()).toEqual(published);
+  });
+
+  await test.step('typing after the image saves, and the entry has unpublished changes', async () => {
+    await page.keyboard.type('Meira.');
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    await expect(page.getByTestId('publish-state')).toHaveText(t.publish.changed, SAVED);
+    const changed = await detail();
+    expect(changed.draft_version).toBe(published.draft_version + 1);
+    expect((changed.data['description'] as { content: unknown[] }).content).toEqual([
+      ...description.content,
+      { type: 'paragraph', content: [{ type: 'text', text: 'Meira.' }] },
+    ]);
+  });
+});

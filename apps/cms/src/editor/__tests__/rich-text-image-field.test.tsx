@@ -216,3 +216,90 @@ describe('RichTextField with the images option', () => {
     expect(JSON.stringify(onChange.mock.lastCall?.[0])).not.toContain('image');
   });
 });
+
+// Clicking into a stored document that ends with an image (or any block but a paragraph) made the
+// editor save a draft with an empty paragraph after it, so the entry read „Óbirtar breytingar"
+// though nothing had changed (found 2026-11-23). StarterKit's trailing-node plugin adds that
+// paragraph on the first transaction after the document loads, a focus or a click included.
+describe('RichTextField: a document that does not end with a paragraph', () => {
+  const heading = (text: string) => ({ type: 'heading', attrs: { level: 2 }, content: [{ type: 'text', text }] });
+  const list = (text: string) => ({ type: 'bulletList', content: [{ type: 'listItem', content: [para(text)] }] });
+  const quote = (text: string) => ({ type: 'blockquote', content: [para(text)] });
+  const endings = [
+    ['an image', img(A, 'Brauð')],
+    ['a heading', heading('Fyrirsögn')],
+    ['a list', list('Liður')],
+    ['a quote', quote('Tilvitnun')],
+  ] as const;
+  /** Focuses the text and puts the cursor in it, as a click does, without typing. */
+  const clickInto = async (pos: 'start' | 'end') =>
+    act(async () => {
+      editorOf().view.dom.focus();
+      editorOf().commands.focus(pos);
+    });
+  const mount = async (images: boolean, content: unknown[], onChange: ReturnType<typeof vi.fn>) => {
+    await render(<RichTextField {...field} images={images} value={{ type: 'doc', content }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+  };
+
+  for (const images of [false, true]) {
+    for (const [name, last] of endings) {
+      it(`saves nothing when a document that ends with ${name} is clicked into without typing (images ${images ? 'on' : 'off'})`, async () => {
+        const onChange = vi.fn();
+        await mount(images, [para('Texti'), last], onChange);
+        await clickInto('start');
+        await clickInto('end');
+        // The editor shows the paragraph after the block as before, so the cursor can go there…
+        expect(editorOf().state.doc.lastChild?.type.name).toBe('paragraph');
+        expect(editorOf().state.doc.lastChild?.content.size).toBe(0);
+        // …but it is not a change of the stored document.
+        expect(onChange).not.toHaveBeenCalled();
+      });
+    }
+
+    it(`saves text typed after an image at the end (images ${images ? 'on' : 'off'})`, async () => {
+      const onChange = vi.fn();
+      await mount(images, [para('Texti'), img(A, 'Brauð')], onChange);
+      await clickInto('end');
+      await act(async () => void editorOf().commands.insertContent('Meira'));
+      expect(saved(onChange)).toEqual([para('Texti'), img(A, 'Brauð'), para('Meira')]);
+    });
+
+    it(`saves text typed before an image at the end, with the paragraph after it (images ${images ? 'on' : 'off'})`, async () => {
+      const onChange = vi.fn();
+      await mount(images, [para('Texti'), img(A, 'Brauð')], onChange);
+      await clickInto('start');
+      await act(async () => void editorOf().commands.insertContent('Nýr '));
+      expect(saved(onChange)).toEqual([para('Nýr Texti'), img(A, 'Brauð'), { type: 'paragraph' }]);
+    });
+
+    it(`saves an empty paragraph added after an image with Enter, and the text typed in it (images ${images ? 'on' : 'off'})`, async () => {
+      const onChange = vi.fn();
+      await mount(images, [para('Texti'), img(A, 'Brauð')], onChange);
+      await clickInto('end');
+      await act(async () => void editorOf().commands.enter());
+      expect(saved(onChange)).toEqual([para('Texti'), img(A, 'Brauð'), { type: 'paragraph' }, { type: 'paragraph' }]);
+      await act(async () => void editorOf().commands.insertContent('Ný'));
+      expect(saved(onChange)).toEqual([para('Texti'), img(A, 'Brauð'), { type: 'paragraph' }, para('Ný')]);
+    });
+  }
+
+  it('saves nothing when a document that ends with text is clicked into, and saves what is typed', async () => {
+    const onChange = vi.fn();
+    await mount(false, [img(A, 'Brauð'), para('Texti')], onChange);
+    await clickInto('end');
+    expect(onChange).not.toHaveBeenCalled();
+    await act(async () => void editorOf().commands.insertContent(' meira'));
+    expect(saved(onChange)).toEqual([img(A, 'Brauð'), para('Texti meira')]);
+  });
+
+  it('saves an empty paragraph added at the end of text with Enter, and the text typed in it', async () => {
+    const onChange = vi.fn();
+    await mount(false, [para('Texti')], onChange);
+    await clickInto('end');
+    await act(async () => void editorOf().commands.enter());
+    expect(saved(onChange)).toEqual([para('Texti'), { type: 'paragraph' }]);
+    await act(async () => void editorOf().commands.insertContent('Ný'));
+    expect(saved(onChange)).toEqual([para('Texti'), para('Ný')]);
+  });
+});
