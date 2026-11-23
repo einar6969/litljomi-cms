@@ -79,6 +79,15 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 
 ## Stage 11 in progress (2026-11-23): the handbook draft
 
+### 2026-11-23: the handbook's open points
+
+Asked four questions on the draft, Einar answered:
+- The focal point: "**Site uses it (Recommended)**" — LABAK's site is changed so its images respect the focal point; the handbook then describes it as working.
+- A cake's „Lýsing" and „Tengd frétt" (not shown on the site): "**dont mention it in the handbook**".
+- Rich text ending with an image gaining an empty paragraph: "**Fix it now (Recommended)**" — a Hub editor fix before the invitation; the handbook's passage about it is then removed.
+- The form: "**PDF, singular (Recommended)**" — an A4 PDF addressed to „þú".
+
+
 - **Draft** in the LABAK workspace, `drafts/2026-11-23-handbok-vefstjorn/` (Icelandic, about 7,000 words, 15 sections, 16 screenshots from local slot 1 loaded with the real export and a local copy of the site at `c29c5b8`; placeholder editor address). Built from DLD's approved handbook, checked against `is.ts`, the module's labels and the changelog: 382 quoted strings, 160 distinct exact, 17 explained, none unmatched. Waiting for Einar's reading.
 - **Found while writing it:** LABAK's site crops every image at its centre (the focal point the editor offers isn't used); the site doesn't show a cake's „Lýsing" or „Tengd frétt"; rich text ending with an image gains an empty paragraph when clicked into (platform STATUS.md, "Open"); the link field's help names DLD's path (platform, frozen). **The export's manifest predates `member` version 2:** its five old manager titles must go through the module's transform before any re-import (the handbook's local run did that on a temporary copy).
 
