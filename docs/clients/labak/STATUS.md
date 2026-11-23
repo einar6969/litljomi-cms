@@ -4,7 +4,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 
 | | |
 |---|---|
-| Last updated | 2026-11-22 |
+| Last updated | 2026-11-23 |
 | Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 started 2026-11-22 in the CMS session, which now owns the whole remaining onboarding (Einar, 2026-11-22). Nothing on production changed |
 | Next action | Stages 3 and 4 in parallel (two PRs: stage 4 merges first, then stage 3 merges `main` in and opts `news.body` in); then stages 6 and 7 |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md, section 2's split is superseded |
@@ -54,6 +54,13 @@ From one conversation, in the order given. The full exchange is in the LABAK wor
 To the CMS session, after its first report: "**Approved — start stages 3 and 4 in parallel, using the two-PR approach and merge order you've proposed.**" And: "**I want this CMS session to take responsibility for the entire remaining LABAK onboarding, not just stages 3 and 4.**" "**The previous LABAK session has completed the article dataset and prepared the handoff. I don't intend to return to it for implementation.**" "**Once stages 3 and 4 are complete, continue with stages 6 and 7 and the remaining onboarding work, following the approved roadmap and established approval gates.**" "**You can work across both the Hub and LABAK website repositories as needed. Preserve the existing `cms/dataset` work and integrate it through the normal review process.**" "**For stage 3, I still want to review the running functionality, recordings and Icelandic strings before the PR opens. Production deployments and destructive operations still require my explicit approval.**" "**The goal is one continuous implementation session from here through completion, without unnecessary handoffs between Claude sessions.**"
 
 Found by the CMS session's inspection the same day: `main` was already pushed (`origin/main` = `38cb00b`), not five commits ahead as START.md said; the merged remote branch `docs/wp9-leave-behind` still exists (harmless, left for Einar).
+
+## Stage 4 result (2026-11-23)
+
+- **PR #106 merged** (`8ca74f3`, head `47a101c`): `modules/labak` to content-model.md. `news` stays at version 1 with `gallery` (at most 20) added; `member` and `cake` ordered by hand; `board` and `contact` singletons; menu Fréttir, Félagsmenn, Kaka ársins, Stjórn, Tengiliðaupplýsingar; site checks per section 3. `pnpm check:schema`: additive only, nothing for `dld` or `demo`.
+- **Review:** one combined review. FAIL on one Major (the member-order test couldn't fail: three entries under a threshold of six), fixed; re-review `Review: PASS 47a101c`, after the reviewer checked that the four new order tests fail when the checks sort by date. CI green (7 of 7).
+- **For the copy batch (stage 10):** a „Formenn frá upphafi" item is labelled „Formaður", like the current chairman; the reviewer suggests „Fyrrverandi formaður". `managerTitle` stores the title's own text as its value (it equals the site's own type); the spelling „Framkvæmdarstjóri" is then permanent, and the site shows the value, not the label.
+- **Not deployed.** One deploy for stages 3 and 4 together, on Einar's word. `news.body` opts into images in stage 3's PR.
 
 ## Stage 5 result (2026-11-22)
 
