@@ -5,7 +5,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | | |
 |---|---|
 | Last updated | 2026-11-23 |
-| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 merged 2026-11-23 (#107, #106), not yet deployed; the CMS session, which now owns the whole remaining onboarding (Einar, 2026-11-22). Nothing on production changed |
+| Where things stand | **Stages 0–2 and 5 done** (stage 5 closed 2026-11-22: the dataset on the site branch `cms/dataset`, `d6c345b`). Stages 3 and 4 merged and deployed 2026-11-23 (#107, #106; `production` = `9d3d3ce`); the CMS session, which now owns the whole remaining onboarding (Einar, 2026-11-22). Nothing on production changed |
 | Next action | Stages 3 and 4 in parallel (two PRs: stage 4 merges first, then stage 3 merges `main` in and opts `news.body` in); then stages 6 and 7 |
 | Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md, section 2's split is superseded |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
@@ -65,14 +65,14 @@ After three recordings at normal speed of a local build of `cms/rich-text-images
 - **Review:** one combined review, PASS on `5652d8f` with Minors. Its recommendation was taken: the demo tenant opts in for real instead of an environment-gated test switch in the registry, which the worker and preview also read. Re-review `Review: PASS 1928bb7`. Seen and approved by Einar before the PR (above).
 - **Checked:** full browser suite 121 passed and `pnpm test` 4449 passed on slot 1 before the PR; CI 7 of 7 green. Nothing under `privileged/`, migrations, grants or RLS; no package version bump.
 - **For the copy batch (stage 10):** the main-image field and the toolbar button are both „Mynd" in a news item, so a screen reader hears it twice; the reviewer suggests „Setja inn mynd" (like „Setja tengil"). „Mynd" is what Einar approved.
-- **Not deployed.**
+- **Deployed 2026-11-23** with stage 4 (`production` `2c45651..9d3d3ce`; platform STATUS.md, deploy log).
 
 ## Stage 4 result (2026-11-23)
 
 - **PR #106 merged** (`8ca74f3`, head `47a101c`): `modules/labak` to content-model.md. `news` stays at version 1 with `gallery` (at most 20) added; `member` and `cake` ordered by hand; `board` and `contact` singletons; menu Fréttir, Félagsmenn, Kaka ársins, Stjórn, Tengiliðaupplýsingar; site checks per section 3. `pnpm check:schema`: additive only, nothing for `dld` or `demo`.
 - **Review:** one combined review. FAIL on one Major (the member-order test couldn't fail: three entries under a threshold of six), fixed; re-review `Review: PASS 47a101c`, after the reviewer checked that the four new order tests fail when the checks sort by date. CI green (7 of 7).
 - **For the copy batch (stage 10):** a „Formenn frá upphafi" item is labelled „Formaður", like the current chairman; the reviewer suggests „Fyrrverandi formaður". `managerTitle` stores the title's own text as its value (it equals the site's own type); the spelling „Framkvæmdarstjóri" is then permanent, and the site shows the value, not the label.
-- **Not deployed.** One deploy for stages 3 and 4 together, on Einar's word. `news.body` opts into images in stage 3's PR.
+- **Deployed 2026-11-23** with stage 3, on Einar's word ("Yes, deploy"). Nothing published for LABAK; `labak-hub` renders as before.
 
 ## Stage 5 result (2026-11-22)
 

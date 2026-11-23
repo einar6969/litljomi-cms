@@ -4,8 +4,8 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 
 | | |
 |---|---|
-| Last updated | 2026-11-17, coordinator session #4 |
-| Production | `production` = `2c45651` (PR #105); `main` is the same code plus docs. No open PR. The hosted link lifetime is 24 hours (Einar, 2026-11-17) and all six hosted email templates equal their files |
+| Last updated | 2026-11-23, LABAK's CMS session |
+| Production | `production` = `9d3d3ce` (PRs #106, #107, deployed 2026-11-23); `main` is the same code plus docs. No open PR. The hosted link lifetime is 24 hours (Einar, 2026-11-17) and all six hosted email templates equal their files |
 | The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
 | The freeze | **Called by Einar on 2026-11-17**, after PR #104 and the hosted email templates. Frozen until the walkthrough is done and the handbook re-shot: anything an editor sees or reads that the handbook or walkthrough describes. Allowed: fixes that change nothing on screen, security and dependency updates, backend work, other tenants' modules, each checked against the handbook before it merges ([PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
@@ -56,6 +56,7 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 | Date | `production` | Carries | Migrations | Checked |
 |---|---|---|---|---|
+| 2026-11-23 | `2c45651..9d3d3ce` | #106, #107 | none (`git diff` of `supabase/migrations`: empty) | On Einar's word ("Yes, deploy"), the coordinator ran the push. `vefstjorn` and `vefstjorn-demo` Ready on `9d3d3ce`; `/api/cron/sweep` answers 200 each minute on the new deployment; vefstjorn.is/login, demo.vefstjorn.is/events, dld.litljomi.is and labak-hub.litljomi.is answer 200. Signed in (Einar, in the browser pane): the demo event's description shows „Mynd“ on production; the unchanged demo event `test` published and reached „Birt á vef“ in about a minute. No image was inserted on production (demo's library is empty, and nothing was uploaded for the check) |
 | 2026-11-17 | `b32b1b7..2c45651` | #105 | none (dry run: up to date) | `vefstjorn` and `vefstjorn-demo` report success on `2c45651`; vefstjorn.is/login, demo.vefstjorn.is/events, dld.litljomi.is and labak-hub.litljomi.is answer 200. No app code changed (a config value, one email sentence, a guard test, docs). Owed: the hosted new-password template pasted again; the runbook's section 7.2 run |
 | 2026-11-17 | `70e7349..b32b1b7` | #102, #103, #104 | none (dry run: up to date; 51 of 51 match) | vefstjorn.is served the new build about 45 s after the push; signed out, `/login` carries an absolute `og:image` on `https://vefstjorn.is` and the image answers 200 `image/png`; signed in, `/t/dld/account` shows Aðgangur with the password form, the eye buttons and "Skrá út", the sidebar has the account entry and no "Skrá út", no console error; vefstjorn.is/login, demo.vefstjorn.is/events, dld.litljomi.is and labak-hub.litljomi.is answer 200. No publish test: nothing on the publishing path changed. The hosted email templates were not touched |
 | 2026-11-17 | `0512b54..70e7349` | #101 | none (dry run: up to date) | Vercel green; three sites 200; signed in, a Chromium without Icelandic `Intl` data shows `16. nóv. 2026, 04:30` and no React #418 |
