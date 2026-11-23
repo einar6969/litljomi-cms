@@ -9,7 +9,7 @@ const eventType = defineType({
     startDate: date({ label: 'Start date', required: true }),
     endDate: date({ label: 'End date' }),
     location: text({ label: 'Location' }),
-    description: richText({ label: 'Description' }),
+    description: richText({ label: 'Description', images: true }),
     registration: link({ label: 'Registration' }),
     // One optional field of each scalar kind (M2-03); optional, so existing events stay valid.
     capacity: number({ label: 'Capacity', min: 0, integer: true }),

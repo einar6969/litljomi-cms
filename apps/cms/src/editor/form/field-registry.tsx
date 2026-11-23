@@ -36,6 +36,8 @@ export type FieldProps = {
   fields?: readonly FieldDescriptor[];
   /** A video field's still image: required on publish, or optional (A11). */
   still?: 'required' | 'optional';
+  /** A rich-text field's editor can insert images from the library. */
+  images?: boolean;
 };
 
 /**

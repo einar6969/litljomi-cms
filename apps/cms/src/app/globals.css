@@ -3220,7 +3220,9 @@
     gap: 2px;
   }
 
-  .rt-box [role='toolbar'] .rt-link {
+  /* The link's input, and a selected image's alt text, replace and remove (a field with images). */
+  .rt-box [role='toolbar'] .rt-link,
+  .rt-box [role='toolbar'] .rt-image {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-end;
@@ -3229,7 +3231,8 @@
     padding: 6px;
   }
 
-  .rt-box [role='toolbar'] .rt-link label {
+  .rt-box [role='toolbar'] .rt-link label,
+  .rt-box [role='toolbar'] .rt-image label {
     display: flex;
     flex: 1 1 200px;
     flex-direction: column;
@@ -3268,6 +3271,31 @@
   .rt-content .tiptap ol {
     list-style: decimal;
     padding-left: 24px;
+  }
+
+  /* An image in the text of a field with images: its thumbnail, at most the text's width. Selected
+     (clicked, or reached with the arrow keys), it takes the focus ring's outline. */
+  .rt-content .tiptap .rt-img img,
+  .rt-content .tiptap .rt-img .thumb {
+    display: block;
+    max-width: min(100%, 480px);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    cursor: default;
+  }
+
+  .rt-content .tiptap .rt-img .thumb {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(100%, 320px);
+    padding: 8px;
+  }
+
+  .rt-content .tiptap .rt-img[data-selected] img,
+  .rt-content .tiptap .rt-img[data-selected] .thumb {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
   }
 
   .rt-content .tiptap blockquote {

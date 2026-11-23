@@ -4,6 +4,9 @@ import { richTextDocSchema } from '@litljomi/rich-text';
 import { richTextExtensions } from '@litljomi/rich-text/editor';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { MAX_ALT_LENGTH } from '@/editor/media/asset-metadata';
+import { LibraryPicker } from '@/editor/media/LibraryPicker';
+import type { PickedFile } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -11,6 +14,8 @@ import { RequiredMarker } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
+import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, type SelectedImage } from '../rich-text-images';
+import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 
 /**
  * A rich-text field (§5.4): Tiptap with the v1 configuration from `@litljomi/rich-text/editor`,
@@ -18,10 +23,16 @@ import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
  * so pasted Word or web content is cleaned on the way in (review focus 2); before that, pasted HTML
  * is tidied (`normalizePastedHtml`: Word lists become lists, a level-1 heading level 2, table cells
  * paragraphs) and a paste that left images or tables out says so in one line (A10). The value is saved only
- * while it validates against `richTextDocSchema`; an empty editor clears the field. Inserting an
- * image inside rich text is M2 (decision 37.7); images already in the document are kept.
+ * while it validates against `richTextDocSchema`; an empty editor clears the field. Images already
+ * in the document are kept.
+ *
+ * A field whose `images` option is on (LABAK stage 3) also inserts images from the library: the
+ * toolbar's image button opens the library's picker and puts the chosen file at the cursor with its
+ * default alt text. The text shows each image's thumbnail; a selected image's alt text for this use,
+ * replace (the same picker) and remove are in the toolbar, and Backspace or Delete removes it too.
+ * Without the option the field is exactly what it was before the option existed.
  */
-export function RichTextField({ id, label, required, value, onChange }: FieldProps) {
+export function RichTextField({ id, label, required, value, onChange, images = false }: FieldProps) {
   const initial = value == null ? { success: true as const, data: undefined } : richTextDocSchema.safeParse(value);
   if (!initial.success) {
     // A stored document this editor cannot load is shown as a notice and saved back unchanged.
@@ -35,12 +46,12 @@ export function RichTextField({ id, label, required, value, onChange }: FieldPro
       </div>
     );
   }
-  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} />;
+  return <RichTextEditor id={id} label={label} required={required} initial={initial.data} onChange={onChange} images={images} />;
 }
 
-type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void };
+type EditorProps = { id: string; label: string; required: boolean; initial: unknown; onChange: (value: unknown) => void; images: boolean };
 
-function RichTextEditor({ id, label, required, initial, onChange }: EditorProps) {
+function RichTextEditor({ id, label, required, initial, onChange, images }: EditorProps) {
   const [invalid, setInvalid] = useState(false);
   // What the last paste left out, said in one line until the next paste (A10).
   const [pasteNote, setPasteNote] = useState<string | null>(null);
@@ -50,8 +61,10 @@ function RichTextEditor({ id, label, required, initial, onChange }: EditorProps)
     latest.current = onChange;
   }, [onChange]);
   const labelId = `${id}-label`;
+  // One field's image previews, shared by its text and its toolbar (only with the images option).
+  const [previews] = useState<ImagePreviews | null>(() => (images ? imagePreviews() : null));
   const editor = useEditor({
-    extensions: richTextExtensions(),
+    extensions: previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,
     // Rendered on the server too; the editor mounts in the browser.
     immediatelyRender: false,
@@ -96,7 +109,7 @@ function RichTextEditor({ id, label, required, initial, onChange }: EditorProps)
         {required ? <RequiredMarker /> : null}
       </span>
       <div className="rt-box">
-        {editor ? <Toolbar editor={editor} id={id} /> : null}
+        {editor ? <Toolbar editor={editor} id={id} label={label} previews={previews} /> : null}
         <EditorContent editor={editor} className="rt-content" />
       </div>
       {/* Not role="status": the form's save status is the page's one status region. */}
@@ -116,7 +129,9 @@ function RichTextEditor({ id, label, required, initial, onChange }: EditorProps)
   );
 }
 
-function Toolbar({ editor, id }: { editor: Editor; id: string }) {
+type ToolbarProps = { editor: Editor; id: string; label: string; previews: ImagePreviews | null };
+
+function Toolbar({ editor, id, label, previews }: ToolbarProps) {
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
@@ -131,9 +146,13 @@ function Toolbar({ editor, id }: { editor: Editor; id: string }) {
       href: (e.getAttributes('link').href as unknown) ?? '',
     }),
   });
+  // The selected image, for a field with the images option.
+  const image = useEditorState({ editor, selector: ({ editor: e }) => (previews ? selectedImage(e) : null), equalityFn: sameImage });
   const [linkOpen, setLinkOpen] = useState(false);
   const [href, setHref] = useState('');
   const [linkInvalid, setLinkInvalid] = useState(false);
+  // The library's picker, open to insert an image at the cursor or to replace the selected one.
+  const [picking, setPicking] = useState<'insert' | SelectedImage | null>(null);
 
   const chain = () => editor.chain().focus();
   const toggle = (name: keyof typeof active, text: string, run: () => boolean, glyph: ReactNode) => (
@@ -145,6 +164,22 @@ function Toolbar({ editor, id }: { editor: Editor; id: string }) {
     setHref(typeof active.href === 'string' ? active.href : '');
     setLinkInvalid(false);
     setLinkOpen((open) => !open);
+  };
+  const pick = (file: PickedFile, target: 'insert' | SelectedImage) => {
+    if (target === 'insert') {
+      insertImage(editor, file);
+      return;
+    }
+    // The alt text is kept only if the editor changed it from the previous file's default.
+    void previews?.get(target.ref).then((previous) => {
+      // The position was read when the picker opened. If the text changed while the previous file's
+      // preview was still loading (usually it is cached, and this runs at once) and that position no
+      // longer holds the image the editor chose to replace, the replace is dropped: guessing which
+      // image it became could change another use of the same file, and the image stays as it was.
+      const now = editor.isDestroyed ? null : imageAt(editor, target.pos);
+      if (now?.ref !== target.ref) return;
+      replaceImage(editor, target.pos, file, altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
+    });
   };
   const applyLink = () => {
     // setLink refuses an unsafe or empty href (the same rule as the schema).
@@ -176,6 +211,19 @@ function Toolbar({ editor, id }: { editor: Editor; id: string }) {
           <Icon name="link" />
         </Button>
       </div>
+      {previews ? (
+        <div className="rt-group">
+          <Button
+            aria-label={t.editor.richText.image}
+            title={t.editor.richText.image}
+            aria-haspopup="dialog"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => setPicking('insert')}
+          >
+            <Icon name="image" />
+          </Button>
+        </div>
+      ) : null}
       {linkOpen ? (
         <span className="rt-link">
           <label>
@@ -215,6 +263,37 @@ function Toolbar({ editor, id }: { editor: Editor; id: string }) {
           ) : null}
         </span>
       ) : null}
+      {previews && image ? (
+        <span className="rt-image" data-testid={`${id}-image`}>
+          <label>
+            {t.editor.image.alt}
+            <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
+          </label>
+          <Button size="sm" aria-haspopup="dialog" onClick={() => setPicking(image)}>
+            {t.editor.image.replace}
+          </Button>
+          <Button variant="danger" size="sm" onClick={() => removeImage(editor, image.pos)}>
+            {t.editor.image.remove}
+          </Button>
+        </span>
+      ) : null}
+      {previews && picking ? (
+        <LibraryPicker
+          mode="one"
+          fieldLabel={label}
+          onPick={([file]) => {
+            if (file) pick(file, picking);
+          }}
+          onClose={() => {
+            setPicking(null);
+            // Focus goes back to the control that opened the picker; when that was nowhere, to the text.
+            if (!editor.isDestroyed && (document.activeElement === null || document.activeElement === document.body)) editor.commands.focus();
+          }}
+        />
+      ) : null}
     </div>
   );
 }
+
+const sameImage = (a: SelectedImage | null, b: SelectedImage | null): boolean =>
+  a === b || (a !== null && b !== null && a.pos === b.pos && a.ref === b.ref && a.alt === b.alt);

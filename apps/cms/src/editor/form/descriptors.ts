@@ -29,6 +29,8 @@ export type FieldDescriptor = {
   fields?: FieldDescriptor[];
   /** A video field's still image: required on publish, or optional (A11). */
   still?: 'required' | 'optional';
+  /** A rich-text field whose editor can insert images from the library; present only when on. */
+  images?: true;
 };
 
 const isChoice = (x: unknown): x is SelectChoice =>
@@ -41,8 +43,8 @@ const isKind = (x: unknown): x is AnyFieldKind =>
 function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
   // Kind-specific options: `max` on text, number and list fields, `multiline` on text, `min` on
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
-  // `fields` on group, `still` on video. Each is passed only when the field has it.
-  const { max, multiline, min, integer, options, to, of, fields, still } = field as {
+  // `fields` on group, `still` on video, `images` on rich text. Each is passed only when the field has it.
+  const { max, multiline, min, integer, options, to, of, fields, still, images } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -52,6 +54,7 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     of?: unknown;
     fields?: unknown;
     still?: unknown;
+    images?: unknown;
   };
   return {
     key,
@@ -70,6 +73,8 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     ...(field.kind === 'list' && isKind(of) ? { of: { ...describeField(key, of), required: true } } : {}),
     ...(field.kind === 'group' && typeof fields === 'object' && fields !== null ? { fields: describeFieldSet(fields as Record<string, AnyFieldKind>) } : {}),
     ...(field.kind === 'video' ? { still: still === 'required' ? ('required' as const) : ('optional' as const) } : {}),
+    // Only when on: a rich-text field without the option is described exactly as before it existed.
+    ...(field.kind === 'richText' && images === true ? { images: true as const } : {}),
   };
 }
 

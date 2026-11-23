@@ -1,8 +1,10 @@
 import { defineType, type AnyFieldKind, type ContentType } from './define-type.ts';
+import type { FieldOptionOverrides } from './field-kind.ts';
 
 export interface ExtendOptions {
   label?: string;
-  fieldOverrides?: Partial<Record<string, { label?: string; required?: boolean }>>;
+  /** A field's label and required flag; a rich-text field's `images` too. */
+  fieldOverrides?: Partial<Record<string, FieldOptionOverrides>>;
   extraFields?: Record<string, AnyFieldKind>;
 }
 
@@ -11,6 +13,10 @@ export function extendType<F extends Record<string, AnyFieldKind>>(base: Content
   const overrides = o.fieldOverrides ?? {};
   for (const key of Object.keys(overrides)) {
     if (!(key in base.fields)) throw new Error(`extendType: unknown field "${key}"`);
+    // Another kind's withOptions would ignore it; refused, so a module never believes it is on.
+    if (overrides[key]?.images !== undefined && base.fields[key]?.kind !== 'richText') {
+      throw new Error(`extendType: field "${key}" is not rich text, so it has no images option`);
+    }
   }
   const extra = o.extraFields ?? {};
   for (const key of Object.keys(extra)) {

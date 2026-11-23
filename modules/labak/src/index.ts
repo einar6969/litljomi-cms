@@ -162,7 +162,7 @@ export default defineModule({
         date: { label: 'Dagsetning' },
         excerpt: { label: 'Inngangur' },
         image: { label: 'Mynd' },
-        body: { label: 'Meginmál' },
+        body: { label: 'Meginmál', images: true },
         source: { label: 'Heimild' },
       },
       extraFields: {

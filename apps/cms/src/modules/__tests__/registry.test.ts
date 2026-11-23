@@ -1,6 +1,13 @@
+import { defineType, list, richText, text } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
-import { describeFields } from '@/editor/form/descriptors';
+import { describeFields, type FieldDescriptor } from '@/editor/form/descriptors';
 import { getModule, getType, modules } from '../registry';
+
+/** Every rich-text field of a module's forms, nested fields included. */
+const richTextFields = (tenant: string): FieldDescriptor[] => {
+  const all = (fs: FieldDescriptor[]): FieldDescriptor[] => fs.flatMap((f) => [f, ...(f.of ? all([f.of]) : []), ...(f.fields ? all(f.fields) : [])]);
+  return getModule(tenant)!.types.flatMap((t) => all(describeFields(t))).filter((f) => f.kind === 'richText');
+};
 
 describe('module registry', () => {
   it('registers labak, demo and dld, once each', () => {
@@ -36,5 +43,47 @@ describe('module registry', () => {
   it('does not resolve inherited object properties as tenants or types', () => {
     expect(getModule('constructor')).toBeUndefined();
     expect(getType('labak', 'constructor')).toBeUndefined();
+  });
+  it("gives LABAK's news body the images option, and no other LABAK field", () => {
+    expect(describeFields(getType('labak', 'news')!).find((f) => f.key === 'body')).toEqual({ key: 'body', kind: 'richText', label: 'Meginmál', required: false, images: true });
+    expect(richTextFields('labak').map((f) => [f.key, f.images])).toEqual([['body', true]]);
+  });
+  // LABAK stage 3: images in rich text are opted into per field. DLD's editor is frozen, so its
+  // rich-text fields are described exactly as before the option existed.
+  it("describes DLD's rich-text fields without the images option", () => {
+    const fields = richTextFields('dld');
+    expect(fields.length).toBeGreaterThan(0);
+    for (const f of fields) expect(f, f.key).toEqual({ key: f.key, kind: 'richText', label: f.label, required: f.required });
+  });
+  it("gives the demo event's description the images option", () => {
+    expect(richTextFields('demo').map((f) => [f.key, f.images])).toEqual([['description', true]]);
+  });
+});
+
+describe('rich-text descriptors', () => {
+  const type = defineType({
+    name: 'article',
+    version: 1,
+    label: 'Article',
+    fields: {
+      title: text({ label: 'Title' }),
+      plain: richText({ label: 'Plain' }),
+      off: richText({ label: 'Off', images: false }),
+      body: richText({ label: 'Body', images: true, required: true }),
+      answers: list(richText({ label: 'Answer', images: true }), { label: 'Answers' }),
+    },
+    preview: { title: 'title' },
+    orderBy: 'title',
+  });
+  const [, plain, off, body, answers] = describeFields(type);
+
+  it('has no images key when the option is off', () => {
+    expect(plain).toEqual({ key: 'plain', kind: 'richText', label: 'Plain', required: false });
+    expect(off).toEqual({ key: 'off', kind: 'richText', label: 'Off', required: false });
+  });
+
+  it('carries images: true when it is on, in a list item too', () => {
+    expect(body).toEqual({ key: 'body', kind: 'richText', label: 'Body', required: true, images: true });
+    expect(answers?.of).toEqual({ key: 'answers', kind: 'richText', label: 'Answer', required: true, images: true });
   });
 });
