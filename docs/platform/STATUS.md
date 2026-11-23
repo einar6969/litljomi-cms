@@ -74,6 +74,9 @@ By PLAN.md WP2's steps each time. Earlier deploys (2026-11-13 to 2026-11-16) are
 
 ## Open on this track (one line each)
 
+- **Rich text ending with an image (found 2026-11-23, LABAK's handbook):** in an entry whose rich text ends with an image node, clicking into the text without typing saves a draft with an empty trailing paragraph, so the entry reads „Óbirtar breytingar" though nothing changed. Six of LABAK's imported articles end with an image. Reproduced twice on the local stack. An editor fix (the save should not count an editor-added trailing paragraph); not built.
+- **A core string names DLD (found 2026-11-23):** the link field's help in `apps/cms/src/i18n/is.ts` gives DLD's path (`/verk/ingolfstorg`) as its example and says „ykkar", so every tenant's editor shows it. Frozen (DLD's handbook quotes it); a generic wording waits for the freeze to end. `check:slugs` doesn't catch a path.
+
 - **The first failed release on production (2026-11-23 07:24, LABAK release 52):** `worker_release_snapshot` hit `service_role`'s 10 s statement timeout (57014) at the snapshot step, while Einar published 12 members within a few minutes; releases 50 and 51 took 9 s and 41 s against a usual 1.5–4.5 s. The worker retried; the requests went out in release 53; no pointer was written for 52. Einar: "the reason behind the failures is because i published all 12 members at the same-ish time...". Worth a look before LABAK's editor works in earnest (a proposed separate session): what made the snapshot slow (lock waits between concurrent worker runs, or the snapshot's own cost on the Free plan), and whether a retry is always safe.
 
 - **`migrate-drafts` has no `--local` mode** (found 2026-11-23, LABAK's copy batch): a local rehearsal has to drive it through a test harness, as `tests/integration/src/migrate-drafts.test.ts` does. Small CLI addition for later.
