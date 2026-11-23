@@ -6,7 +6,7 @@ The approved roadmap of LABAK's onboarding (step 1 of [ONBOARDING.md](../ONBOARD
 |---|---|
 | Approved | **2026-11-22 by Einar**: "Looks good. I approve the revised roadmap. Let's proceed with stage 0 and follow `ONBOARDING.md` from there." With three clarifications, folded in below (STATUS.md, "Rulings") |
 | Status file | [STATUS.md](STATUS.md) |
-| State | **Technical completion reached 2026-11-23** (stages 0–9.4), 9.5, 10 and 11 done the same day; stages 12–15 open. Verified by a read-only audit the same day (STATUS.md, "Today") |
+| State | **Technical completion reached 2026-11-23** (stages 0–9.4); 9.5, 10, 11 and 15 done the same day; **stages 12–14 on hold by Einar's word** (STATUS.md, "Rulings"), to be resumed by a new session from START.md. Verified at the handoff (STATUS.md, "State at handoff") |
 | Evidence (at approval) | Hub `main` at `df5ff50`; site `main` at `aec9f95`; production read-only on 2026-11-22 (tenant `labak`: 8 news entries, 1 published, 9 files, 12 releases, 1 site record); the Joomla extract in the LABAK workspace (`legacy-site/2026-11-09-filmis-backup-extract/`) |
 | Roadmap and plan | One file. DLD had both, and its plan replaced the roadmap's later stages a day after approval |
 
@@ -130,17 +130,17 @@ LABAK's labels from the module, one batch, for Einar's approval string by string
 
 A short Icelandic guide for LABAK's editor, built from DLD's approved handbook, for Einar's approval. If DLD's walkthrough changes the editor after the freeze, both handbooks are updated.
 
-### Stages 12–14. Email, invitation, walkthrough (steps 12–14), arranged by Einar after technical completion — open
+### Stages 12–14. Email, invitation, walkthrough (steps 12–14), arranged by Einar after technical completion — on hold (Einar, 2026-11-23; START.md has what is prepared and what remains)
 
 One email, drafted in the LABAK workspace, sent by Einar; the invitation (Einar runs it, the address checked character by character); a walkthrough, perhaps by phone. The content-review list is handed over with them, not as a condition.
 
-### Stage 15. Leave-behind and clean-up (steps 15–16) — open
+### Stage 15. Leave-behind and clean-up (steps 15–16) — done 2026-11-23 (STATUS.md, "Stage 15 done")
 
 What LABAK taught into `ONBOARDING.md` and the runbooks (section 5); worktrees and branches cleaned up; `hub-integration` stays.
 
 ## 5. What LABAK should improve in the shared process
 
-Documentation, written at stage 15.
+Written at stage 15 (2026-11-23): 1 and 2 in ONBOARDING.md, step 6; 3 in step 1 and step 8; 4 and 5 in step 2 and step 1; 6 in the records table and step 2. The rest of what LABAK taught is listed in STATUS.md, "Stage 15 done".
 
 1. Legacy CMS content goes into the site's files first, then the standard export runs. No converter in core.
 2. Mechanical source verification as part of step 6's definition of done, alongside a human review.
@@ -155,7 +155,7 @@ LABAK's content review, through the CMS. The list is in the LABAK workspace, not
 
 ## 7. External launch work (not in this plan)
 
-Tracked in the LABAK workspace: the domain, DNS and mail moves, the old host, labak.is on `landssamband-bakarameistara`, the contact form (it sends nothing today), noindex on staging until launch. The CMS integration completes on labak.litljomi.is without them.
+Tracked in the LABAK workspace: the domain, DNS and mail moves, the old host, labak.is on `landssamband-bakarameistara`, the contact form (it sends nothing today). No `noindex` on staging (Einar, 2026-11-23: "skip it"). The CMS integration completes on labak.litljomi.is without them.
 
 ## 8. Decisions for Einar and traps
 

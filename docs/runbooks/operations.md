@@ -11,6 +11,7 @@
 7. Whole-project restore
 8. Advance `production`
 9. Rehearsing a tenant locally
+10. Changing stored values: a new schema version
 
 ## 1. Rules and limits
 
@@ -262,7 +263,11 @@ Read the result before going on: the batch's requests are committed and delivere
 
 **Verify:** the run ends with `differences: 0` and nothing unchecked, exit code 0. Each type ordered by hand printed its `order <type>: …` line, and `thumbnails: <n> made` counts the files. The public pointer (step 10) names the import's last release. With no site, every entry ends at "Enginn vefur tengdur", which is right at this point.
 
-**What it took the first client** (2026-11-16): 62 entries and 227 files (107 MB) in about 25 minutes over the two commands; hosted storage took about 3 minutes for the files; the first batch's three releases went out at +63 s, +114 s and +185 s. The sweep takes three publish requests a minute, so the entries set the time.
+**What it took the first client** (2026-11-16): 62 entries and 227 files (107 MB) in about 25 minutes over the two commands; hosted storage took about 3 minutes for the files; the first batch's three releases went out at +63 s, +114 s and +185 s. **The second** (2026-11-23): 97 entries and 124 files; the first batch's releases at +23 s, +85 s and +136 s, the other 88 entries in about 30 minutes. The sweep takes three publish requests a minute, so the entries set the time.
+
+**`--report`** must name a file in a folder that exists. A missing folder fails the run at its very end with only `FAILED: unexpected error (Error)`, after everything else has completed (platform STATUS.md, "Open"). Create the folder and run the same command again: that is the resume, it writes nothing twice, and it writes the report.
+
+**The manifest is read at the module's current schema versions.** The import runs no transform. After a type's version changes (section 10), an export written before the change is carried through the transform, or written again, before it is imported anywhere, a local rehearsal included.
 
 The ledger and the report are written beside the manifest. Keep them with the client's own records, outside this repository.
 
@@ -337,6 +342,11 @@ images: {
 
 With `images.unoptimized: true` nothing enforces the pattern. Images inside rich text are plain `<img>` tags and never go through the optimiser.
 
+With optimisation on, two more things (the second client's review, 2026-11-23):
+
+- **Fail the build without `CMS_MEDIA_HOST`.** A `next.config` that falls back to no pattern builds and then serves every CMS image broken. Throw when the variable is missing while the CMS variables are set.
+- **Preview images are not public.** In draft mode a draft's media are signed private URLs, which the pattern rightly refuses, so the editor's preview shows broken images. Render `next/image` unoptimised in draft mode.
+
 **Site 3. `tsconfig.json`.** In `compilerOptions`:
 
 ```json
@@ -360,6 +370,8 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 **Site 7. Markers.** `CmsEntryMarker` goes inside every component that renders an entry, given the same entry object, as in `apps/demo-site/src/app/events/event.tsx`. Never in a layout, and with no raw author-written markup around it (§7.3). `CmsReleaseMarker` goes in the root layout, as in `apps/demo-site/src/app/layout.tsx`.
 
 **Site 8. A removed entry answers 404.** An entry's own route calls `notFound()` when the release doesn't hold the entry, as in `apps/demo-site/src/app/events/[slug]/page.tsx`. No redirect, and no page that says "not found" with status 200: an unpublish is confirmed only when the entry's own address answers 404 with no marker for it (§7.4). The reference route leaves `dynamicParams` at its default. What that costs, and what the other setting costs, is the first open question below.
+
+**Site 8b. Cropped images keep the focal point.** An editor can set a focal point on any image. Wherever the site crops one (`object-fit: cover`, a fixed aspect ratio, a background), position it with the SDK's `focalPosition(asset)` as the `object-position`; it returns the centre for an image without one. A site that ignores it offers editors a control that does nothing, and the handbook can't describe it (the second client's site added it before its handbook, 2026-11-23).
 
 **Site 9. Environment.**
 
@@ -408,7 +420,7 @@ Nothing checks this rule. The reviewer of such a PR does.
 **11a. Create the project.** A new Vercel project is a G6 action, and its CNAME a G5 action. In Vercel:
 
 - Root directory: the site's folder. Node.js 22.
-- Functions in `fra1`, and `X-Robots-Tag: noindex`, as in `apps/demo-site/vercel.json`.
+- Functions in `fra1`, and `X-Robots-Tag: noindex`, as in `apps/demo-site/vercel.json`. A site in its own repository has no such file and gets the project's setting: on 2026-11-23 both client site projects (`dld`, `landssamband-bakarameistara`) run functions in `iad1`, while `vefstjorn` and `vefstjorn-demo` run in `fra1` and the database is in `eu-west-1`. Which region a client site should use is Einar's open decision (platform STATUS.md, "Open"). Read the setting back after creating a project: `vercel api /v9/projects/<site-project>`, field `serverlessFunctionRegion`.
 - Deployment Protection: Vercel Authentication, Standard Protection, so the custom domain stays public and every `*.vercel.app` URL doesn't.
 - For a site in this repository: Production Branch `production`, and this Ignored Build Step. A site in its own repository uses that repository's production branch, and builds previews or not as it chooses (production runbook G6.1 records one such setup).
 
@@ -435,7 +447,9 @@ printf '%s' 'https://<project-ref>.supabase.co/storage/v1/object/public/delivery
 printf '%s' '<project-ref>.supabase.co' | vercel env add CMS_MEDIA_HOST production --cwd ~/vercel-link/<site-project>
 ```
 
-A site in its own repository that also builds Preview deployments needs the same three in the Preview environment, or those builds fail on the missing variable. The first client's site has them for Production and Preview (2026-11-16). The command's form for Preview was not recorded: confirm it at execution time. With them set, the site branch's preview deployment can be built against the production tenant as a trial before anything merges.
+A site in its own repository that also builds Preview deployments needs the same three in the Preview environment, or those builds fail on the missing variable. The first client's site has them for Production and Preview (2026-11-16). `vercel env add <NAME> preview <git-branch>` scopes one to a branch; `vercel env rm <NAME> preview <git-branch> --yes` removes it (the second client's, 2026-11-23). With them set, the site branch's preview deployment can be built against the production tenant as a trial before anything merges.
+
+**When the project builds only its production branch from Git** (the second client's Ignored Build Step), Preview variables are never used. The trial is then a CLI deployment from a checkout of the site branch linked to the project, giving it the three public values directly: `vercel deploy --yes --build-env <NAME>=<value> --env <NAME>=<value>` for each. It makes a preview deployment, never a production one. Remove any branch-scoped Preview variables once the branch has merged (ONBOARDING.md, step 16).
 
 `vercel env add` stores a value as Secret by default. That is fine for these three too.
 
@@ -492,7 +506,7 @@ unset PREVIEW_SECRET
 
 - **What the editor sees:** "Bíður athugunar á vefnum" (pending, not counted in "n breytingar bíða birtingar") until the entry's check passes, then "Birt á vef" ("Birt, ekki staðfest á vef" for a type no page is checked for). If ten checks over about 8.5 hours, or 24 hours, never confirm it: "Birt, ekki athugað á vef", a final warning, also not counted as waiting.
 - **Pace:** at most 10 entries a sweep, one sweep a minute, so 60 entries take about 6 minutes when the site answers. A miss is checked again 1, 2, 4 … minutes later. On the first client's tenant 60 entries were confirmed in about five minutes, each on its first attempt, and nothing was republished (2026-11-16).
-- **Counting what is confirmed:** `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected. An entry published since is confirmed by its own release's row in `cms.site_deliveries`. Count both before calling an entry unconfirmed.
+- **Counting what is confirmed:** `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected. An entry published since is confirmed by its own release's row in `cms.site_deliveries`. Count both before calling an entry unconfirmed. An entry published again before the sweep reached its row keeps that row `pending` for good, since it is no longer a candidate; its own release confirms it (the second client had one, platform STATUS.md, "Open").
 - **What the operator sees:** one alert per site, `delivery.entry_checks_unconfirmed` (tenant, site, the first entry), when the first entry's checks run out. Then check the site's pages for the entry's marker, as for "Ekki staðfest á vef". Read-only, per tenant: `select status, count(*), max(attempts), max(updated_at) from cms.site_entry_checks where tenant_id = '<tenant-id>' group by 1;` (`pending`, `confirmed`, `nothing_checked`, `unconfirmed`).
 - **What it does not cover:** an entry whose own delivery to a site that already had deliveries went missing keeps "Ekki staðfest á vef", as before (publishing it again settles it). So does a withdrawal: an entry unpublished before the site was connected shows "Ekki staðfest á vef" for its unpublish, since only published entries are checked.
 
@@ -1079,4 +1093,24 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 
 **Verify:** a page that renders an entry holds `data-cms-entry` and its images load. Edit the entry and publish again: the editor reaches "Birt á vef", within seconds on a local stack. Preview a draft from the editor. Unpublish, and it reaches "Tekið af vef".
 
-**Clean up.** `unset WEBHOOK_SECRET PREVIEW_SECRET`, `rm -r "$(dirname "$LOCAL_ENV")"`, stop the CMS and the site, and delete the `.next` folders the builds wrote. The tenant stays on the slot until its next `pnpm db:reset`.
+**Clean up.** `unset WEBHOOK_SECRET PREVIEW_SECRET`, `rm -r "$(dirname "$LOCAL_ENV")"`, stop the CMS and the site, and delete the `.next` folders the builds wrote. The tenant stays on the slot until its next `pnpm db:reset`. A rehearsal with a client's real export leaves the client's content and files in the slot: when the onboarding no longer needs it, delete the slot's data (`pnpm db:stop`, then remove that slot's `supabase_*_<project-id>` Docker volumes, or `pnpm db:reset`) as part of ONBOARDING.md, step 16.
+
+**Rehearsing a schema version change.** Import with the module as it was, build and start the CMS from the changed module, run the drafts' migration, publish, and check the site. `migrate-drafts` has no `--local` mode (platform STATUS.md, "Open"): drive it as `tests/integration/src/migrate-drafts.test.ts` does.
+
+## 10. Changing stored values: a new schema version
+
+**Purpose.** A change to what an entry stores, as opposed to a label: a select's option renamed, a field's meaning changed. Labels, a new optional field and a loosened limit need none of this (`pnpm check:schema` says which is which). The second client's manager title, „Framkvæmdarstjóri" corrected to „Framkvæmdastjóri" (2026-11-23), went this way. Owner: a session for the code; Einar for the deploy and the hosted command.
+
+1. **The module.** Raise the type's `version` and add a transform from the old version, as `modules/labak/src/index.ts` does for `member`: a pure function over one entry's data that changes only what must change. The stored revisions are never rewritten. Run `pnpm check:schema --update` and the checks of section 2, step 4. A code PR under the merge rule.
+2. **Rehearse it** on a local stack (section 9, "Rehearsing a schema version change").
+3. **Deploy** by section 8. From then on every release projects each published revision at the current version, through the transform in memory (`build-release.ts`), so the site gets the new values at the tenant's next release whoever publishes it.
+4. **The drafts** (HOSTED, Einar):
+
+   ```sh
+   pnpm --silent --filter ./tools/cli cli migrate-drafts --tenant '<tenant>' --type '<type>' --expect-ref '<project-ref>'
+   ```
+
+   **Verify:** it prints `target: <project-ref>.supabase.co` and ends with a line counting `migrated`, `already current` and `reported`; nothing reported. A rerun migrates nothing. Read-only, every draft of the type is now at the new version.
+5. **Publish the migrated entries,** so their published revisions are stored at the new version and the editor's status settles. A few at a time: twelve within a few minutes failed one release on the snapshot's statement timeout (platform STATUS.md, "Open", release 52). The failed release's requests went out in the next one by themselves.
+6. **Check the site** shows the new values and none of the old. A site whose own types name the old value (generated types, Site 4) needs them regenerated and deployed too.
+7. **An export written before the change** can no longer be imported as it is (section 2, step 9b).

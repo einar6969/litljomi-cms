@@ -1,12 +1,12 @@
 # Onboarding a client: the checklist
 
-For the coordinator of a new client's onboarding. It is the first client's plan (`docs/clients/dld/PLAN.md`, 2026-11-12 to 2026-11-17) as an ordered, generic list: what to decide, who does each step, what must be true before it starts, what done means, and the trap the first client hit there.
+For the coordinator of a new client's onboarding. It is the first client's plan (`docs/clients/dld/PLAN.md`, 2026-11-12 to 2026-11-17) as an ordered, generic list: what to decide, who does each step, what must be true before it starts, what done means, and the trap the first client hit there. The second client (`docs/clients/labak/`, 2026-11-22 to 2026-11-23: a tenant that already existed, a legacy CMS, a schema change at the copy step) added what it taught.
 
 It holds no commands. The commands are in the runbooks, and each step names the section: "runbook" is `docs/runbooks/operations.md`, "production runbook" is `docs/runbooks/production.md`, "§" is the spec, `docs/architecture.md`. If this file and a runbook disagree, the runbook is right; if a runbook and the spec disagree, the spec is.
 
 Nothing here is an approval. What needs Einar's word is in `CLAUDE.md`, "Autonomy". Rulings are his words and are recorded as he said them.
 
-**Steps 13 and 14 are to be completed after the first client's walkthrough.** They hold what is known so far.
+**Steps 13 and 14 are to be completed after a client's walkthrough.** Neither client had held one on 2026-11-23 (the second's are on hold by Einar's word). They hold what is known so far.
 
 ## Before anything: the records
 
@@ -15,7 +15,7 @@ Set these up on the first day. A session that takes over later reads them and no
 | Record | Where | Holds |
 |---|---|---|
 | The client's status | `docs/clients/<client>/STATUS.md` | What is true, checked at the source and dated. Einar's rulings in his own words. Open questions |
-| The client's plan | `docs/clients/<client>/PLAN.md` | What to do: work packages, Einar's steps in order, traps. Tick a package when it is done and write the result in STATUS.md |
+| The client's plan | `docs/clients/<client>/PLAN.md` | What to do: work packages, Einar's steps in order, traps. Tick a package when it is done and write the result in STATUS.md. The roadmap Einar approves at step 1 can be this file; the second client's was, and one file was enough |
 | The content model | `docs/clients/<client>/content-model.md` | Step 2's result |
 | Context for agents | `docs/clients/<client>/AGENT-CONTEXT.md` | Only what is this client's; everything shared is in `docs/agents/CONTEXT.md` |
 | The hand-over | `docs/clients/<client>/START.md` | A prompt for the next coordinator session, and the traps this one hit |
@@ -41,7 +41,7 @@ Update STATUS.md and PLAN.md at every merge and every ruling. Check a state at t
 | 5 | The site's integration | none |
 | 6 | The content export | none |
 | 7 | The local rehearsal | none |
-| 8 | Production: tenant, import, connect the site | runs each command, says yes to the site's merge |
+| 8 | Production: tenant, import, connect the site | approves any deletion of the tenant's old data, runs each command, says yes to the site's merge |
 | 9 | Copy | approves every string |
 | 10 | The editor's own changes, and the freeze | names each change, looks at it, calls the freeze |
 | 11 | The handbook | approves it |
@@ -49,7 +49,7 @@ Update STATUS.md and PLAN.md at every merge and every ruling. Check a state at t
 | 13 | Inviting the client's editors | runs the invitations |
 | 14 | The walkthrough | holds it |
 | 15 | The leave-behind | none |
-| 16 | Clean-up | runs remote branch deletions |
+| 16 | Clean-up | none (a session deletes merged remote branches since decision 75) |
 
 Steps 4, 5 and 6 don't wait for each other and start together once step 2 is approved. Step 10 runs beside everything until the freeze.
 
@@ -59,7 +59,9 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Before:** the client's workspace exists, with its agreement, correspondence and the current site's content.
 - **Do:** read what the client needs and what the Hub offers as two separate passes, one arguing for the client only and one for the platform only, then reconcile them. Probe what is uncertain on a local stack before it goes into a plan (`CLAUDE.md`, "Probe before planning"): the site without a static export, the editor with content of the client's shape, a release of the client's size.
 - **Done:** a roadmap Einar has approved, and the open questions for the client listed for him to ask.
-- **Trap:** production has no backups. Raise that with Einar before real client content enters production; on the first client he ruled "backups: no".
+- **Also decide here:** whether anything waits on the client. For the second client Einar ruled that technical onboarding proceeds independently of them, with no content confirmations: content is kept as the sources have it, and what looks out of date is imported as it stands and listed for the client's review after handover, never a condition. Ask him for this client's rule.
+- **A tenant that already exists** (test content, an old site record, a staging project): inventory it here, read-only, and plan its removal for step 8 (below).
+- **Trap:** production has no backups. Raise that with Einar before real client content enters production; on the first client he ruled "backups: no", and on the second he accepted it again.
 
 ### 2. The content model, and what stays fixed in the site
 
@@ -67,6 +69,10 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Before:** step 1's recon of the site's content: every type, field, relation, ordering and image.
 - **Do:** decide, type by type, what the client edits in the CMS and what stays as code in the site (fixed page texts, navigation, the logo, anything the editor cannot hold). Name the types and fields; choose the tenant slug (runbook §2, step 1, has its rules). List what the client must be told about what they cannot change themselves; telling them is Einar's.
 - **Done:** `content-model.md` approved. Names are final from here.
+- **Old addresses:** list every address of the current site and decide each here, before any slug locks: a redirect in the site's code to its new page, or an intentional 404 or 410 for an obsolete page with no sensible destination. Conflicts are flagged for Einar, never invented. Keep the map in the client's records (the second client's `legacy-urls.md`).
+- **A select stores its option's text.** That text is what the site shows, and changing it later is a schema version (runbook §10), not a label change. Settle the spelling here.
+- **The editor's list order:** a type ordered by hand is listed in that order; every other type by last edit, newest first, not by its date field. If the client expects another order in the editor, order the type by hand.
+- **Images inside rich text** are offered in the editor only on a field that opts in (`richText({ images: true })`); without it an imported image is kept but can't be inserted or replaced.
 - **Trap:** three things cannot change later: the tenant slug, a field's kind, and an entry's address once published. A kind the model needs and the Hub lacks is built before the module (the first client's video field and manual ordering were).
 
 ### 3. Platform work the client needs
@@ -75,6 +81,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Before:** a list of enhancements with a rough size each, in two tracks: what this client needs before its editors start, and what only makes the platform better. Einar approves which go in. The second never delays the first.
 - **Do:** every enhancement is generic, for all tenants; nothing shaped for one client in core ("improve the platform, don't work around it"). Parallel PRs land as one integration PR. A migration is additive and rehearsed as an upgrade on a local database that holds rows.
 - **Done:** merged under the merge rule and on production.
+- **Under another client's freeze** (step 10): a feature this client needs can still land if it is opt-in and changes nothing for the frozen tenant's editor (the second client's rich-text images, built while the first's editor was frozen). Einar: the freeze is not "a blanket prohibition on improving the Hub, but neither should it be ignored."
 - **Trap:** PRs built side by side passed review one by one and still collided: two migrations with one number, and one database function replaced twice, the second from the old body. Only the integration branch showed it.
 
 ### 4. The module
@@ -91,6 +98,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Before:** the module has a head to generate types from. For the comparison: step 7's local tenant.
 - **Do:** runbook §2, "The site's code" (Site 1 to Site 9). The site leaves a static export. Do it in two parts: first the CMS as a second source beside the site's own content, chosen by the environment variables, so the default build is unchanged; then, once every page built from the local tenant matches today's pages apart from a written list of expected differences, remove the site's own content files.
 - **Done:** every page and the 404 match; a publish on the local stack shows on the local site and is confirmed live; an unpublished entry's address answers the site's real 404.
+- **Also:** the site's own `next/image` setup, preview images and the focal point (runbook §2, Site 2 and Site 8b). The second client's review failed a build that passed without `CMS_MEDIA_HOST` and served broken images.
 - **Trap:** a builder's own comparison can hide its defect. One compared pages with script tags removed and missed a difference in the page data; a separate reviewer comparing the whole output found it. Site builds also vary run to run in small orderings: build the base twice before calling a difference real.
 
 If the site's main branch deploys to a host the client can see, never push it during this work: branch, review, and merge on Einar's word.
@@ -99,8 +107,8 @@ If the site's main branch deploys to a host the client can see, never push it du
 
 - **Who:** an agent in the site's repository.
 - **Before:** the content model approved.
-- **Do:** a converter that writes the site's content as the import's manifest and a media folder (`docs/plans/import.md`). The client's text is reproduced word for word.
-- **Done:** the import's dry run (runbook §2, step 9b) reports no problem on it.
+- **Do:** a converter that writes the site's content as the import's manifest and a media folder (`docs/plans/import.md`). The client's text is reproduced word for word. Content that lives in a legacy CMS (the second client's Joomla) is first written into the site's own content files, in the site's repository and reviewed there, and the export then runs from those files like any other site's. No converter for a legacy CMS goes into the Hub.
+- **Done:** a script compares the site's files with the source, item by item, and reports no unexplained difference (the second client's `verify-news.mjs`); a separate reviewer reads them against the source too; and the import's dry run (runbook §2, step 9b) reports no problem on the manifest.
 - **Trap:** the library stores identical files once. Count files, not uses, or the totals in the plan will be wrong by the duplicates.
 
 ### 7. The local rehearsal
@@ -108,7 +116,7 @@ If the site's main branch deploys to a host the client can see, never push it du
 - **Who:** an agent that holds a stack slot; the coordinator reads the result.
 - **Before:** the module on the branch being rehearsed; the export from step 6.
 - **Do:** runbook §9, L1 to L6, with the client's real manifest and files, in production's order exactly: the tenant, the import and its publishes with no site connected, then the site, then one publish that must reach "Birt á vef". Then step 5's page comparison against this tenant. Then, with the client's real images in the library, any trial still owed (the largest files, many files in one upload on a slow connection, the picker at phone width).
-- **Done:** the import's report shows `differences: 0` and nothing unchecked; a second run writes nothing; the page comparison passes; the time per batch and in all is written in STATUS.md.
+- **Done:** the import's report shows `differences: 0` and nothing unchecked; a second run writes nothing; the page comparison passes; every type is also tried empty (each section left out or shown empty, nothing broken); the time per batch and in all is written in STATUS.md. The second client's: 97 entries in 33 minutes, then 97 confirmed on the local site 9 minutes after it was connected.
 - **Trap:** the first rehearsal is where the import's own gaps show (the first client's applied no manual order and made no thumbnails). Fix them in the import command, generically, and rehearse again before production.
 
 ### 8. Production: tenant, import, connect the site
@@ -116,14 +124,16 @@ If the site's main branch deploys to a host the client can see, never push it du
 - **Who:** Einar runs every command; the coordinator prepares each with its values filled in (runbook §1, "Commands a session hands to Einar") and checks each result at the source before the next.
 - **Before:** the module deployed; a clean rehearsal; the backups risk raised (step 1).
 - **Do:** content first, then the site, as rehearsed:
+  0. **If the tenant already exists:** remove what step 1's inventory found, on Einar's word, after showing him the exact statement and its counts, rehearsed on a local stack first. Delete in dependency order inside one transaction; keep the tenant, its memberships and its `releases` rows (numbering then continues; whether deleting them would restart it was not checked, and a restarted number could be served from the CDN's cached copy of the old release); remove storage files through the Storage API or the dashboard, since SQL can't delete storage objects. The old site record goes before the import publishes: every active site is live-checked, and one that can't show the new types turns every entry "Ekki staðfest á vef". An old staging project and its DNS record are retired by Einar.
   1. The tenant, and an editor for the import with no authenticator (runbook §2, steps 7 and 8).
   2. The import: the dry run, the first batch, a look, then the rest (step 9b). The report is clean; entries end at "Enginn vefur tengdur".
-  3. The site's variables, the site record and its webhook secret, preview (steps 11a to 11d). A trial build of the site branch's preview deployment against the production tenant.
+  3. The site's variables, the site record and its webhook secret, preview (steps 11a to 11d). A trial build of the site branch's preview deployment against the production tenant (11b says how when the project builds only its production branch).
   4. On Einar's yes, the site branch merges. Tag the site's rollback point first.
   5. Check every page of the site. Einar publishes one small change: it shows on the site and reaches "Birt á vef". Preview works.
 - **Done:** step 5 holds, and the entries imported before the site was connected read "Birt á vef" without anyone publishing again (runbook step 11, the end).
 - **If it fails:** the site's previous deployment is one click away in Vercel (Einar), and the site's main branch can be reverted with a new commit. Nothing in the CMS needs undoing.
-- **Trap:** the import refuses an account with an authenticator, and Einar's own has one. And the first invitation went to a mistyped address: check every address character by character.
+- **Afterwards:** the import's editor comes off the tenant (runbook §5, "Revoke an editor").
+- **Trap:** the import refuses an account with an authenticator, and Einar's own has one. And the first invitation went to a mistyped address: check every address character by character. Give `--report` a folder that exists (runbook §2, step 9b).
 
 A publish reaches the site in about half a minute to a minute on production. Don't promise the client seconds.
 
@@ -133,6 +143,7 @@ A publish reaches the site in about half a minute to a minute on production. Don
 - **Before:** the strings exist in code.
 - **Do:** two batches: the platform's new strings (from the diff of `apps/cms/src/i18n/is.ts` against `production`), and the client's labels (from the module). After the batches, any new or changed string an editor sees is approved by Einar in his own words, string by string, before it merges.
 - **Done:** every string is approved in writing and the ruling is recorded with the string in it.
+- **A correction to stored text** (a select's option, a value the site shows) is a schema version, not a label: runbook §10, with a deploy and Einar's `migrate-drafts`. The second client's took one small PR and twelve republished entries.
 - **Trap:** don't collect strings from agent reports, and don't take a general yes for a string. Two strings went live on a "Yes, all three" and were confirmed only later.
 
 ### 10. The editor's own changes, and the freeze
@@ -151,6 +162,8 @@ A publish reaches the site in about half a minute to a minute on production. Don
 - **Before:** the freeze is called. Before it, the handbook is not reworked.
 - **Do:** write it against `apps/cms/src/i18n/is.ts`, the module's labels and every line of the editor changelog. Check every quoted string against those sources. Take every screenshot from a local copy of the CMS loaded from the export, never from production. The handbook explains how things work; commercial terms stay out of it, and it is not the first place the client learns of an arrangement (Einar tells them by email).
 - **Done:** Einar has approved it in writing and it is filed, with its screenshots and source, in the client's workspace, in the format he wants to send.
+- **Form:** Einar chooses it; the second client's is an A4 PDF addressed to „þú", made from the Markdown source with pandoc and Chromium. Check every page of the PDF: keep a table with its label and a screenshot on one page.
+- **What writing it finds:** whatever can't be described simply is often a defect. Bring each to Einar as a choice; for the second client he had two fixed before the handbook (the site's focal point, an editor bug) rather than written around.
 - **Trap:** every editor change after the screenshots makes it wrong. After a run of changes, re-shoot all of them; don't triage. And it names the client's content as it is that day: if the client restructures before the walkthrough, those passages and screenshots are redone.
 
 ### 12. The email to the client
@@ -191,8 +204,9 @@ A publish reaches the site in about half a minute to a minute on production. Don
 ### 16. Clean-up
 
 - **Who:** the coordinator.
-- **Do:** remove finished worktrees and merged branches in both repositories, after confirming each is merged; free disk. `git push origin --delete` is refused to a session: give Einar the one-line command, then check with `git ls-remote`.
+- **Do:** remove finished worktrees and merged branches in both repositories, after confirming each is an ancestor of the remote's main branch; delete merged remote branches (a session may since decision 75; check with `git ls-remote`); remove branch-scoped Preview variables and the site's `~/vercel-link/<project>` folder if nothing else needs it (unread: its `.env.local` holds a token); delete the rehearsal's copy of the client's content from the stack slot (runbook §9, "Clean up"); free disk. Keep the site's rollback tag.
 - **Done:** `git worktree list` shows only the main checkouts, and no local stack or server is left running.
+- **Trap:** `git worktree remove` can fail on a path with an accented letter (Git may store it in another Unicode form than the shell types). Confirm the worktree is clean, delete the folder, then `git worktree prune`.
 
 ## Not part of an onboarding
 

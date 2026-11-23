@@ -102,6 +102,7 @@ These aren't in `deferred-minors.md`. "Open" was checked in code on 2026-11-05. 
 | R9 | P3 | Test isolation: `console-views.test.ts` (audit window) and `storage-boundary.test.ts` (`delivery/labak/current.json`) fail after the browser suite has run on the same local database; both pass after `pnpm db:reset` (PW-03). `design.spec.ts` "publishing for real" is flaky (failed twice, passed on rerun) | Make the two tests independent of leftover data; find the flake |
 | R10 | P2 | No hosted browser suite exists any more (`apps/cms/e2e-staging` is gone), so runbook 7.3 step 10 and future hosted acceptance have no browser coverage. The hosted project's Auth audit log returned no rows during the rollout | Decide whether to restore a hosted browser suite; check the hosted Auth audit-log setting |
 | R6 | P3 | The `deliver.test.ts` flake (`BRIEF.md`, Traps). The `ci` failures with no logs on first runs of `938128a` were GitHub refusing the jobs | Fix the flake |
+| R11 | P2 | A burst of publishes saturated production's database for about three minutes (2026-11-23): LABAK's release 52 failed at its snapshot on the 10 s timeout, and the editor's status reads timed out. It recovered by itself and nothing wrong reached a site. Cause, impact, recovery and what to try: `docs/platform/STATUS.md`, "Open", "Follow-up: release 52's snapshot timeout" | A session of its own, on Einar's word |
 
 ## D. Record discrepancies
 

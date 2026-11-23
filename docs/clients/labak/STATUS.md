@@ -4,13 +4,23 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 
 | | |
 |---|---|
-| Last updated | 2026-11-23, stage 11 done (the handbook filed as a PDF); the read-only audit of every earlier stage is below, "Today" |
-| Where things stand | **Technical completion reached 2026-11-23** (PLAN §1): stages 0–9.4 done and verified at the source; 9.5 done the same day. labak.litljomi.is reads the CMS on production (site `main` `79dcdda` since the focal point, release 56); the Hub side (#106–#110) is on `production` (`76f1ad4`). Stages 10 and 11 done. Not done: stages 12–15 ("Open") |
-| Next action | Stages 12–14 (the email, the invitation, the walkthrough), on Einar's word. Nothing advances without his word (2026-11-23: "a verification and documentation pass, not permission to advance the onboarding") |
-| Sessions | **One session, the CMS session in `litljomi-cms`, owns the whole remaining onboarding**, the Hub and the site repository both (Einar, 2026-11-22, "Rulings"). The LABAK workspace session is not returned to for implementation. START.md is historical |
+| Last updated | 2026-11-23, at the handoff: stage 15 done, stages 12–14 on hold by Einar's word |
+| Where things stand | **LABAK's technical onboarding is complete and verified (2026-11-23).** labak.litljomi.is reads the CMS on production (site `main` `79dcdda`, release 56); Hub `production` `76f1ad4` (#106–#110). Stages 0–11 and 15 done. **Stages 12–14 (the email, the invitation, the walkthrough) are on hold by Einar's word** ("Rulings"). Nothing else is open for LABAK |
+| Next action | None. When Einar resumes the client-facing stages, he starts a new session, which begins at [START.md](START.md) |
+| Sessions | The CMS session in `litljomi-cms` owned the onboarding, the Hub and the site repository both, from 2026-11-22 (Einar, "Rulings") to the handoff on 2026-11-23, where it ends. Stages 12–14 go to a new session Einar starts |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
-## Today (2026-11-23, verified at the source by a read-only audit)
+## State at handoff (2026-11-23, verified at the source)
+
+Read-only: production's database, the public pointer, Vercel's deployments by project id, the live pages.
+
+- **Tenant `labak`** (id `e9e5badd-375f-485a-a249-c47469d49e15`): active; 97 entries (news 64, cake 19, member 12, board, contact), all published, none archived; 124 files; release 56 delivered and named by the public pointer; one membership (Einar's); one site record (`https://labak.litljomi.is`); no member draft below schema version 2. Its only failed release is 52 (platform STATUS.md, "Open").
+- **The site:** `main` `79dcdda`, Vercel production Ready on it; labak.litljomi.is, `/frettir` and `/um-felagid` answer 200 and carry `cms-release` 56. Indexable by Einar's choice ("Rulings", "no `noindex`"). Functions in `iad1` (an open platform decision). The repository holds `main`, `hub-integration` (history) and the tag `pre-cms-2026-11-23`.
+- **The Hub:** `production` `76f1ad4`, `vefstjorn` Ready on it; `main` adds #111 and docs. vefstjorn.is, dld.litljomi.is and demo.vefstjorn.is answer 200.
+- **Locally:** no stack or server running; slot 1's copy of LABAK's content deleted; no worktree left.
+- **In the LABAK workspace for stages 12–14:** the approved handbook (`drafts/2026-11-23-handbok-vefstjorn/Handbok-vefstjorn-labak.pdf`, with its source and screenshots) and the content-review list (`project/2026-11-22-labak-content-review.md`). No email drafted, nobody invited.
+
+## The audit of 2026-11-23 (morning, read-only; a snapshot, superseded by the section above)
 
 Evidence, strongest first: live state (production database read with SELECT only, the public bundle, the live site, Vercel's deployment records, GitHub refs); code at a named commit, run; saved reports; these records; earlier claims. The audit's working files are in the LABAK workspace and the session's scratch folders; nothing was changed by it.
 
@@ -63,6 +73,29 @@ Found by the CMS session's inspection the same day: `main` was already pushed (`
 ### 2026-11-23: stage 3 seen running
 
 After three recordings at normal speed of a local build of `cms/rich-text-images` at `5652d8f` (a LABAK news body: insert, alt text, replace, remove by button and Backspace; the same at 375 px; a publish reaching the demo site; kept in the LABAK workspace, `project/recordings/2026-11-23-stage3/`), asked to approve the look and the one new string „Mynd" (the toolbar button): "**Approve both**".
+
+### 2026-11-23: stages 12–14 on hold
+
+"**Stages 12–14 are on hold until further notice. They are intentionally deferred, not tasks for you to pick up later in this session.**" "**When I'm ready to resume the client-facing onboarding, I'll start a new Claude session for that work.**" With the leave-behind: "**You may make and commit documentation-only changes, but don't modify application code, infrastructure, or production without my approval.**"
+
+## Stage 15 done (2026-11-23): the leave-behind
+
+On Einar's word ("Let's finish the remaining Stage 15 leave-behind before closing out this session"), docs only. What LABAK taught, written where each belongs and checked against the code and the services:
+- **`docs/clients/ONBOARDING.md`:** a tenant that already exists (inventory at step 1; removal at step 8, in dependency order, release rows kept, storage through its API, the old site record before the import publishes); whether anything waits on the client; old addresses decided at step 2; a select stores its text; the editor's list order; rich-text images opt in; features under another client's freeze; legacy CMS content into the site's files first, with a mechanical source check in step 6's done; empty states in the rehearsal; corrections to stored text as a schema version; the handbook's form and what writing it finds; the clean-up (remote branches, Preview variables, link folder, the slot's copy of the content, the worktree Unicode trap).
+- **`docs/runbooks/operations.md`:** §2 step 9b (`--report`'s folder; the manifest at current schema versions; the second client's times), step 11 (a `pending` row that stays), 11a (the region, read back), 11b (branch-scoped Preview variables; the CLI trial build), Site 2 (`CMS_MEDIA_HOST` required; preview images), Site 8b (the focal point); §9 (deleting a rehearsal's client data; rehearsing a schema change); **§10, new:** changing stored values with a schema version, `migrate-drafts` and republishing.
+- **`docs/architecture.md`:** §5.4 says inserting an image in rich text is a per-field option, with a Revisions entry.
+- **`docs/platform/STATUS.md`:** the release 52 follow-up scoped (cause, impact, recovery, what to try), the client site regions recorded as an open decision, the trailing-paragraph finding marked fixed, "Production today" brought up to date; `docs/king/OPEN-ISSUES.md` R11 points to the follow-up.
+- **PLAN §5's six points** are in the files above (PLAN.md says where).
+
+**The clean-up, on Einar's word (2026-11-23, "start stage 15 clean-up"):**
+- Vercel `landssamband-bakarameistara`: the three Preview variables for `cms/integration` removed; Preview now has none, Production keeps its six.
+- The site repository: local branches `cms/copy-batch`, `cms/dataset`, `cms/export`, `cms/focal-point`, `cms/integration` deleted (each checked an ancestor of `origin/main` first) and the remote `cms/integration` deleted; the local `main` fast-forwarded to `79dcdda`. Left: `main`, `hub-integration` (history, local and remote) and the tag `pre-cms-2026-11-23`.
+- `~/vercel-link/landssamband-bakarameistara` removed, unread.
+- The slot 1 rehearsal tenant: slot 1's Docker volumes (database, storage, edge runtime; about 680 MB, LABAK's real export among them) deleted with the stack stopped; the next `pnpm db:start` builds a fresh database from the migrations and seed. Slot 2's volumes (about 810 MB) not this session's, left alone. OrbStack left off. Free disk 7.6 GB.
+- The Hub: `labak-hub` and `SITE_NOINDEX` out of `.env.example` and the runbook's §13 table (PR #111, `Review: PASS 179157a`, CI green, merged `fe16108`; no deploy needed); §13's "Set on" column then names `landssamband-bakarameistara` for the site variables, the preview pair included (docs, on `main`).
+
+**Before it, on Einar's word (2026-11-23, "clear the worktrees and rehearsal builds, and stop the local slot 1 stack"):** the site's four worktrees in `LABAK/worktrees/` (each clean, its branch kept and already on the site's `main`); the rehearsal's builds in `reports/2026-11-23-labak-rehearsal/` (the review's copy of the site with its `node_modules` and `.next`, and three build outputs; the videos, comparisons and logs kept); the slot 1 stack stopped with `pnpm db:stop` (data kept) and OrbStack left off, as it was. Free disk 4.0 → 7.2 GB.
+
 
 ## Stages 6 (part one), 7 and 8 (first half), 2026-11-23
 
@@ -192,17 +225,7 @@ Asked whether images from the CMS on LABAK's site should go through Vercel's ima
 
 ## Open
 
-**Stage 15's clean-up, done on Einar's word (2026-11-23, "start stage 15 clean-up"):**
-- Vercel `landssamband-bakarameistara`: the three Preview variables for `cms/integration` removed; Preview now has none, Production keeps its six.
-- The site repository: local branches `cms/copy-batch`, `cms/dataset`, `cms/export`, `cms/focal-point`, `cms/integration` deleted (each checked an ancestor of `origin/main` first) and the remote `cms/integration` deleted; the local `main` fast-forwarded to `79dcdda`. Left: `main`, `hub-integration` (history, local and remote) and the tag `pre-cms-2026-11-23`.
-- `~/vercel-link/landssamband-bakarameistara` removed, unread.
-- The slot 1 rehearsal tenant: slot 1's Docker volumes (database, storage, edge runtime; about 680 MB, LABAK's real export among them) deleted with the stack stopped; the next `pnpm db:start` builds a fresh database from the migrations and seed. Slot 2's volumes (about 810 MB) not this session's, left alone. OrbStack left off. Free disk 7.6 GB.
-- The Hub: `labak-hub` and `SITE_NOINDEX` out of `.env.example` and the runbook's §13 table (PR #111, `Review: PASS 179157a`, CI green, merged `fe16108`; no deploy needed); §13's "Set on" column then names `landssamband-bakarameistara` for the site variables, the preview pair included (docs, on `main`).
+Nothing is open for LABAK in this session.
 
-**Cleared on Einar's word (2026-11-23, "clear the worktrees and rehearsal builds, and stop the local slot 1 stack"):** the site's four worktrees in `LABAK/worktrees/` (each clean, its branch kept and already on the site's `main`); the rehearsal's builds in `reports/2026-11-23-labak-rehearsal/` (the review's copy of the site with its `node_modules` and `.next`, and three build outputs; the videos, comparisons and logs kept); the slot 1 stack stopped with `pnpm db:stop` (data kept) and OrbStack left off, as it was. Free disk 4.0 → 7.2 GB.
-
-In order; each waits for Einar's word unless marked otherwise. Details in PLAN.md.
-
-1. **Stages 12–14** (Einar): the email, the invitation, the walkthrough.
-2. **Stage 15, the leave-behind:** what LABAK taught into ONBOARDING.md and the runbooks (PLAN §5, plus this onboarding's findings below). Its clean-up is done (below).
-3. **Findings for the Hub, not blocking LABAK** (platform STATUS.md, "Open"): the import CLI's report-folder error; a superseded entry-check row stays "pending"; „Endurheimta" on the live version leaves "Óbirtar breytingar"; replacing a main image keeps the old alt; the site's functions in `iad1`, not `fra1` (runbook §2, 11a; a project setting, Einar's).
+1. **Stages 12–14, on hold** by Einar's word ("Rulings"): the email, the invitation, the walkthrough. A new session resumes them from [START.md](START.md), which lists what is prepared, what remains and what each step depends on.
+2. **Findings for the Hub, not blocking LABAK** (platform STATUS.md, "Open"): the release 52 follow-up (a burst of publishes saturated the database); the client site regions (`iad1`, Einar's decision); the import CLI's report-folder error; `migrate-drafts` has no `--local`; a superseded entry-check row stays "pending"; „Endurheimta" on the live version leaves "Óbirtar breytingar"; replacing a main image keeps the old alt; the link field's help names DLD's path.
