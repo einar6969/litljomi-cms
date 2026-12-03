@@ -4,6 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FINISH_MARGIN_MS,
   MAX_POINTER_BYTES,
+  ORIGIN_PROBE_MAX_MS,
+  originPointerInfoUrl,
+  probeOriginPointer,
   POINTER_FRESH_MAX_MS,
   POINTER_POLL_MS,
   pointerWaitEnd,
@@ -216,5 +219,50 @@ describe('waitForPublicPointer', () => {
       timeout.mockRestore();
     }
     expect(signals).toHaveLength(1);
+  });
+});
+
+// Phase 0 instrumentation (docs/plans/2026-12-03-publish-latency.md): the origin route, measured
+// beside the CDN poll. It gates nothing; these tests pin its URL, its answer and its bounds.
+describe('probeOriginPointer', () => {
+  const ORIGIN_URL = `${SUPABASE}/storage/v1/object/info/public/delivery/prufa/current.json`;
+  const ETAG = '53f19dfad229748cf0132ea958d2628e';
+  const row = (etag: string, headers: Record<string, string> = { 'cf-cache-status': 'DYNAMIC' }) => ({
+    body: JSON.stringify({ name: 'prufa/current.json', etag: `"${etag}"`, metadata: {} }),
+    headers,
+  });
+  const probe = (c: ReturnType<typeof clock>, f: ReturnType<typeof fakeFetch>, maxMs?: number) =>
+    probeOriginPointer({ supabaseUrl: SUPABASE, tenantSlug: 'prufa', etag: ETAG, pointerWrittenAt: WRITTEN, fetch: f.fn, now: c.now, sleep: c.sleep, ...(maxMs ? { maxMs } : {}) });
+
+  it('reads the info/public route of the pointer, uncached and without redirects', async () => {
+    expect(originPointerInfoUrl(SUPABASE, 'prufa')).toBe(ORIGIN_URL);
+    expect(() => originPointerInfoUrl(SUPABASE, '../x')).toThrow(/invalid tenant slug/);
+    const c = clock(WRITTEN);
+    const f = fakeFetch(c, [row(ETAG)]);
+    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 50, polls: 1, cache: 'DYNAMIC' });
+    expect(f.calls[0]!.url).toBe(ORIGIN_URL);
+    expect(f.calls[0]!.init).toMatchObject({ cache: 'no-store', redirect: 'manual' });
+  });
+
+  it('polls until the row carries the written etag', async () => {
+    const c = clock(WRITTEN);
+    const f = fakeFetch(c, [row('0'.repeat(32)), 'throw', { status: 400, body: '{}' }, row(ETAG)]);
+    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 3 * (50 + 250) + 50, polls: 4, cache: 'DYNAMIC' });
+  });
+
+  it('gives up at its bound, never throwing, and keeps the last cache status seen', async () => {
+    expect(ORIGIN_PROBE_MAX_MS).toBe(5_000);
+    const c = clock(WRITTEN);
+    const f = fakeFetch(c, [row('0'.repeat(32), { 'cf-cache-status': 'HIT' }), 'throw']);
+    const result = await probe(c, f, 1_000);
+    expect(result).toMatchObject({ fresh: false, cache: 'HIT' });
+    expect(result.lagMs).toBeGreaterThanOrEqual(1_000);
+    expect(result.lagMs).toBeLessThan(1_000 + 300);
+  });
+
+  it('treats an oversized or malformed body as not yet', async () => {
+    const c = clock(WRITTEN);
+    const f = fakeFetch(c, [{ body: 'x'.repeat(MAX_POINTER_BYTES + 1) }, { body: 'not json' }, { body: 'null' }, row(ETAG)]);
+    expect(await probe(c, f)).toMatchObject({ fresh: true, polls: 4 });
   });
 });

@@ -32,11 +32,14 @@ import { buildRelease, type BuildOptions, type BuildResult, type LinkedRequest }
 import { DEFAULT_TIMEOUT_MS, createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
 import { liveTargets, type LiveTarget } from './live-targets';
 import { notifySite } from './notify';
-import { waitForPublicPointer, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
+import { probeOriginPointer, waitForPublicPointer, type OriginProbeResult, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
 import { publicMediaUrl } from './projection-context';
 import { callRpc } from './rpc';
 
 export { liveTargets, manualTypes, releaseView, type LiveTarget } from './live-targets';
+
+/** How long the origin probe's log line waits for it once every site has settled (Phase 0). */
+export const ORIGIN_LOG_WAIT_MS = 1_000;
 
 /** At most this many live-check failures are stored in last_error. */
 const MAX_STORED_FAILURES = 50;
@@ -49,7 +52,15 @@ const MAX_STORED_FAILURES = 50;
  * schedule is kept and read by (M3-02): passed to the database as `p_now`, so tests simulate the
  * 24 hours instead of waiting; `Date.now` when absent.
  */
-export type DeliveryOptions = { pollMs?: number; timeoutMs?: number; runDeadline?: number; pointer?: PointerSeams; now?: () => number };
+export type DeliveryOptions = {
+  pollMs?: number;
+  timeoutMs?: number;
+  runDeadline?: number;
+  pointer?: PointerSeams;
+  /** Replaces the origin probe's fetch, clock and pause in tests (Phase 0 measurement). */
+  origin?: PointerSeams;
+  now?: () => number;
+};
 
 /** The clock of `options` as the database's `p_now` (an ISO timestamp). */
 export const clockOf = (options: Pick<DeliveryOptions, 'now'>): string => new Date((options.now ?? Date.now)()).toISOString();
@@ -68,6 +79,8 @@ export type DeliveredRelease = {
   requests: LinkedRequest[];
   /** When the pointer was written (epoch ms), for the live check's resend; absent on a retry (decision 48). */
   pointerWrittenAt?: number;
+  /** The MD5 of the pointer bytes written, for the origin probe (Phase 0); absent on a retry. */
+  pointerEtag?: string;
 };
 
 /**
@@ -169,7 +182,9 @@ export async function confirmSite(
   const payload = { tenant: release.tenantSlug, release: release.number };
   // W1: the withdrawals this release can check, stored on a delivery that does not confirm them.
   const withdrawals = targets.filter((t) => t.withdrawal);
+  const notifyStarted = Date.now();
   const notified = await notifySite(site, payload);
+  const notifyMs = Date.now() - notifyStarted;
   if (!notified.ok) {
     const error = notifyError(site, notified.status);
     const state = unconfirmedState(targets);
@@ -189,6 +204,14 @@ export async function confirmSite(
   await record(db, release.releaseId, site.id, 'ok', null, null, options);
 
   const log = { tenant: release.tenantSlug, release: release.number, siteId: site.id };
+  // Phase 0: the notification's and the live check's durations, and the time since the pointer
+  // write when the check settled, on the live check's line.
+  const checkStarted = Date.now();
+  const durations = () => ({
+    notifyMs,
+    checkMs: Date.now() - checkStarted,
+    ...(release.pointerWrittenAt !== undefined ? { msSincePointerWrite: Date.now() - release.pointerWrittenAt } : {}),
+  });
   // One resend per site and delivery, whichever entry's page missed first (§7.4, decision 48.1),
   // logged with the time since the pointer was written (decision 49.1).
   // The line is written in a finally, so that a resend that throws is logged too.
@@ -234,7 +257,7 @@ export async function confirmSite(
   failures.sort(byEntry);
   if (failures.length === 0) {
     await record(db, release.releaseId, site.id, null, 'ok', null, options);
-    console.info('[cms-worker] live check', { ...log, status: 'ok', failures: 0 });
+    console.info('[cms-worker] live check', { ...log, status: 'ok', failures: 0, ...durations() });
     return 'ok';
   }
   const missed = new Set(failures.map((f) => f.entryId));
@@ -247,7 +270,7 @@ export async function confirmSite(
         }
       : {};
   const recorded = await record(db, release.releaseId, site.id, null, 'not_confirmed', { ...missError(failures), ...state }, options);
-  console.info('[cms-worker] live check', { ...log, status: 'not_confirmed', failures: failures.length });
+  console.info('[cms-worker] live check', { ...log, status: 'not_confirmed', failures: failures.length, ...durations() });
   // M3-03: the miss is retried on the delivery's schedule; when the 24 hours have run out, the
   // platform admin is alerted, once (an exhausted delivery is never selected again).
   if (recorded?.retries_exhausted) {
@@ -439,10 +462,34 @@ export async function confirmRelease(
   // and leaves a delivery with a record of its own as it is (a retry comes here too).
   const state = unconfirmedState(targets);
   if (state) await Promise.all(sites.map((site) => record(db, release.releaseId, site.id, 'pending', null, state, options)));
+  // Phase 0 (docs/plans/2026-12-03-publish-latency.md): the origin route is timed beside the CDN
+  // poll and logged once every site has settled, so it never delays a notification. Measurement only.
+  const origin = release.pointerWrittenAt !== undefined && sites.length > 0 ? startOriginProbe(release, release.pointerWrittenAt, options) : null;
   if (release.pointerWrittenAt !== undefined && sites.length > 0) await awaitPublicPointer(db, release, release.pointerWrittenAt, options);
   const results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
+  if (origin) {
+    // Settled long before here in practice; the race only keeps a fetch that ignores its abort from
+    // holding the run.
+    const late = new Promise<{ unfinished: true }>((resolve) => setTimeout(() => resolve({ unfinished: true }), ORIGIN_LOG_WAIT_MS).unref?.());
+    console.info('[cms-worker] origin pointer', { tenant: release.tenantSlug, release: release.number, ...(await Promise.race([origin, late])) });
+  }
   const errors = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
   if (errors.length > 0) throw new AggregateError(errors, `release ${release.number}: ${errors.length} site confirmation(s) failed`);
+}
+
+/**
+ * Starts the origin probe (pointer-fresh.ts) when the build gave the pointer's etag; null without
+ * it or without a project URL. The probe never throws and is bounded (ORIGIN_PROBE_MAX_MS).
+ */
+function startOriginProbe(release: DeliveredRelease, pointerWrittenAt: number, options: DeliveryOptions): Promise<OriginProbeResult> | null {
+  if (release.pointerEtag === undefined) return null;
+  let projectUrl: string;
+  try {
+    projectUrl = supabaseUrl();
+  } catch {
+    return null;
+  }
+  return probeOriginPointer({ supabaseUrl: projectUrl, tenantSlug: release.tenantSlug, etag: release.pointerEtag, pointerWrittenAt, ...options.origin });
 }
 
 /**
@@ -514,6 +561,7 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
       previousBundle: result.previousBundle ?? null,
       requests: result.requests ?? [],
       pointerWrittenAt: result.pointerWrittenAt,
+      pointerEtag: result.pointerEtag,
     },
     options,
   );

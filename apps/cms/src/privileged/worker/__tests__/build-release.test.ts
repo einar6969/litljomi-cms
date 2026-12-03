@@ -3,6 +3,7 @@
 // step, the storage calls' exact options, and https media URLs (decision 34.3: real URLs are
 // https; the local stack's are http, so the integration tests prove media at the storage level).
 // The database's side runs against the local stack in build-release.integration.test.ts.
+import { createHash } from 'node:crypto';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { z } from 'zod';
 import {
@@ -290,6 +291,37 @@ const withPreviousRelease = () => {
 };
 
 describe('buildRelease: delivery', () => {
+  // Phase 0 instrumentation (docs/plans/2026-12-03-publish-latency.md): measurement only.
+  it('returns the MD5 of the pointer bytes it wrote (the etag Storage reports) and logs each step’s duration', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    onTestFinished(() => info.mockRestore());
+    let t = 0;
+    const result = await buildRelease(TENANT, { storage: mem.storage, mediaUrl, now, clock: () => (t += 7) });
+
+    const written = mem.objects.get('delivery/prufa/current.json')!.body;
+    expect(result.pointerEtag).toBe(createHash('md5').update(written).digest('hex'));
+    const lines = info.mock.calls.filter(([m]) => m === '[cms-worker] build').map(([, d]) => d as { steps: Record<string, number> });
+    expect(lines).toEqual([{ tenant: 'prufa', release: 3, status: 'delivered', totalMs: expect.any(Number), steps: expect.any(Object) }]);
+    // Each step is timed by its own two clock reads (7 ms apart here).
+    expect(Object.keys(lines[0]!.steps)).toEqual(
+      expect.arrayContaining(['previous_release', 'snapshot', 'project', 'copy_media', 'bundle_upload', 'bundle_verify', 'pointer_upload', 'pointer_verify', 'finish']),
+    );
+    for (const ms of Object.values(lines[0]!.steps)) expect(ms).toBeGreaterThanOrEqual(7);
+  });
+
+  it('logs the failed step and the time spent when a build fails, with no etag returned', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    onTestFinished(() => info.mockRestore());
+    mem.tamper.download = (p, body) => (p.endsWith('3.json') ? new Uint8Array([...body, 32]) : body);
+
+    const result = await build();
+
+    expect(result.status).toBe('failed');
+    expect(result.pointerEtag).toBeUndefined();
+    const lines = info.mock.calls.filter(([m]) => m === '[cms-worker] build').map(([, d]) => d);
+    expect(lines).toEqual([{ tenantId: TENANT, release: 3, status: 'failed', step: 'bundle_verify', totalMs: expect.any(Number), steps: expect.objectContaining({ bundle_verify: expect.any(Number) }) }]);
+  });
+
   it('writes the bundle, reads it back, writes the pointer, reads it back, then finishes delivered', async () => {
     const result = await build();
 
