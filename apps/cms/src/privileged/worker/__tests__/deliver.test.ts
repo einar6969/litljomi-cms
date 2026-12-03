@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../alerts', () => ({ alert: (event: string, details: Record<string, unknown>) => mocks.alert(event, details) }));
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 
-const { ORIGIN_LOG_WAIT_MS, clockOf, confirmRelease, confirmSite, confirmWithdrawals, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
+const { FRESH_MAX_RESENDS, bounded, once, clockOf, confirmRelease, confirmSite, confirmWithdrawals, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type StoredWithdrawal = import('../deliver').StoredWithdrawal;
 type WithdrawalState = import('../deliver').WithdrawalState;
@@ -783,52 +783,237 @@ describe('confirmRelease: the public pointer', () => {
     expect(infoLines('live check')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', status: 'not_confirmed', failures: 1, notifyMs: expect.any(Number), checkMs: expect.any(Number), msSincePointerWrite: expect.any(Number) }]);
   });
 
-  // Phase 0 instrumentation (docs/plans/2026-12-03-publish-latency.md): measurement only.
-  describe('the origin pointer, timed beside the CDN poll', () => {
+  // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the origin pointer first.
+  describe('the origin pointer first (Phase 1b)', () => {
     const ORIGIN_URL = 'https://example.supabase.co/storage/v1/object/info/public/delivery/prufa/current.json';
-    function originSeams(answer: () => Promise<Response>) {
+    /** An origin seam whose row carries `metadata`, recording each read. */
+    function originSeams(metadata: unknown) {
       const urls: string[] = [];
       const c = { t: Date.now() };
       const fetch = (async (url: string) => {
         urls.push(String(url));
         events.push('origin');
-        return answer();
+        c.t += 20;
+        return new Response(JSON.stringify({ etag: '"x"', metadata }), { headers: { 'cf-cache-status': 'DYNAMIC' } });
       }) as unknown as typeof globalThis.fetch;
       return { urls, seams: { fetch, now: () => c.t, sleep: async (ms: number) => void (c.t += ms) } };
     }
-    const row = (etag: string) => new Response(JSON.stringify({ etag: `"${etag}"`, metadata: {} }), { headers: { 'cf-cache-status': 'DYNAMIC' } });
+    /** A CDN seam that serves release 1 until `open()`, then release 2: its poll waits on the gate. */
+    function gatedCdn() {
+      let isOpen = false;
+      let release!: () => void;
+      const opened = new Promise<void>((resolve) => (release = resolve));
+      const c = { t: Date.now() };
+      const fetch = (async () => {
+        const n = isOpen ? 2 : 1;
+        events.push(`poll ${n}`);
+        c.t += 20;
+        return new Response(JSON.stringify({ format: 1, tenant: 'prufa', release: n, bundle: `releases/${n}.json`, generatedAt: 'x' }));
+      }) as unknown as typeof globalThis.fetch;
+      const sleep = async (ms: number) => {
+        c.t += ms;
+        if (!isOpen) await opened;
+      };
+      const open = () => {
+        isOpen = true;
+        release();
+      };
+      return { c, open, seams: { fetch, now: () => c.t, sleep } };
+    }
+    const answer = (pointer: 'origin' | null, onNotify?: (n: number) => void) => {
+      let n = 0;
+      site.handler = (req) => {
+        if (req.method !== 'POST') return undefined;
+        events.push(`notify ${req.path}`);
+        onNotify?.(++n);
+        return { status: 200, html: JSON.stringify({ revalidated: true, ...(pointer ? { pointer } : {}) }) };
+      };
+    };
+    const window = { pollMs: 20, timeoutMs: 1_000 };
 
-    it('logs one line per delivery once the sites have settled, the CDN poll and the record unchanged', async () => {
-      const p = pointerSeams([2]);
-      const o = originSeams(async () => row('e1'));
-      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t, pointerEtag: 'e1' }, { pollMs: 20, timeoutMs: 1_000, pointer: p.seams, origin: o.seams });
+    it('a site answering pointer "origin" is notified and confirmed before the CDN serves the release; the CDN lag is still recorded', async () => {
+      answer('origin');
+      const cdn = gatedCdn();
+      const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+      const done = confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
+      await vi.waitFor(() => expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' }));
+      expect(events).toEqual(['poll 1', 'origin', 'notify /api/revalidate/s1']);
+      expect(lags).toHaveLength(0);
+      cdn.open();
+      await done;
 
       expect(o.urls).toEqual([ORIGIN_URL]);
-      expect(p.urls).toEqual([POINTER_URL]);
-      expect(infoLines('pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: 20, polls: 1 }]);
       expect(lags).toHaveLength(1);
-      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: expect.any(Number), polls: 1, cache: 'DYNAMIC', metadataRelease: null }]);
+      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: expect.any(Number), polls: 1, cache: 'DYNAMIC', metadataRelease: 2 }]);
+      expect(infoLines('live check')).toEqual([expect.objectContaining({ status: 'ok', pointer: 'origin' })]);
+      expect(infoLines('renotify')).toEqual([]);
+    });
+
+    it('a site that does not answer "origin" is notified at once, waits for the CDN, is notified again, then confirmed', async () => {
+      const cdn = gatedCdn();
+      answer(null, (n) => {
+        if (n === 1) setTimeout(cdn.open, 30);
+      });
+      const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+      await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
+
+      expect(events).toEqual(['poll 1', 'origin', 'notify /api/revalidate/s1', 'poll 2', 'notify /api/revalidate/s1']);
+      expect(infoLines('renotify')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', msSincePointerWrite: expect.any(Number), ok: true }]);
+      expect(infoLines('live check')).toEqual([expect.objectContaining({ status: 'ok', pointer: 'legacy' })]);
       expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
     });
 
-    it('never holds the notification or the run: a probe that hangs is logged unfinished', async () => {
-      const p = pointerSeams([2]);
-      const o = originSeams(() => new Promise<Response>(() => {}));
-      const started = Date.now();
-      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t, pointerEtag: 'e1' }, { pollMs: 20, timeoutMs: 1_000, pointer: p.seams, origin: o.seams });
+    it.each([
+      ['names no release ({}: a worker without Phase 1a)', {}],
+      ['names an older release', { release: 1 }],
+    ])('when the origin %s within the bound, every site waits for the CDN first, as before', async (_name, metadata) => {
+      answer('origin');
+      const cdn = gatedCdn();
+      setTimeout(cdn.open, 30);
+      const o = originSeams(metadata);
+      await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
 
-      expect(events.indexOf('notify /api/revalidate/s1')).toBeGreaterThan(-1);
-      expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
-      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, unfinished: true }]);
-      expect(Date.now() - started).toBeLessThan(ORIGIN_LOG_WAIT_MS + 1_000);
+      const notifyAt = events.indexOf('notify /api/revalidate/s1');
+      expect(notifyAt).toBeGreaterThan(events.indexOf('poll 2'));
+      expect(events.filter((e) => e.startsWith('notify'))).toHaveLength(1);
+      expect(infoLines('origin pointer')).toEqual([expect.objectContaining({ fresh: false })]);
+      expect(infoLines('live check')).toEqual([expect.not.objectContaining({ pointer: expect.anything() })]);
     });
 
-    it('does not probe without the pointer’s etag (a retry, or a build from before Phase 0)', async () => {
+    // §4.6: two overlapping deliveries to one site each keep their own bound (at most 1 + FRESH_MAX_RESENDS
+    // webhooks), and neither blocks the other's. With a 1 s window and RESEND_INTERVAL_MS of 10 s,
+    // each makes its notification and one resend.
+    it('two concurrent deliveries to one site: each bounded on its own, the site always stale', async () => {
+      const posts: number[] = [];
+      site.handler = (req) => {
+        if (req.method === 'POST') {
+          posts.push((JSON.parse(req.body.toString('utf8')) as { release: number }).release);
+          return { status: 200, html: '{"revalidated":true,"pointer":"origin"}' };
+        }
+        return req.path === '/n/a' ? { status: 200, html: entryMarker(E1, 'old') } : undefined;
+      };
+      const second: DeliveredRelease = { ...published, releaseId: 'rel3', number: 3, bundle: bundle(3, [entry(E1, 'a', null)]) };
+      const p = pointerSeams([3]);
+      const o = originSeams({ release: 3 });
+      await Promise.all([
+        confirmRelease(db, { ...published, pointerWrittenAt: p.c.t, pointerMetadata: true }, { ...window, pointer: p.seams, origin: o.seams }),
+        confirmRelease(db, { ...second, pointerWrittenAt: p.c.t, pointerMetadata: true }, { ...window, pointer: p.seams, origin: o.seams }),
+      ]);
+      expect(posts.filter((n) => n === 2)).toHaveLength(2);
+      expect(posts.filter((n) => n === 3)).toHaveLength(2);
+      expect(posts.length).toBeLessThanOrEqual(2 * (1 + FRESH_MAX_RESENDS));
+      expect(recorded.filter((r) => r.p_live_status === 'not_confirmed').map((r) => r.p_release_id).sort()).toEqual(['rel', 'rel3']);
+    });
+
+    // §4.6 (security review r1): the renotify of a CDN-reading site is the first of its FRESH_MAX_RESENDS
+    // sends, and the next waits RESEND_INTERVAL_MS after it. With a 1 s window the site always stale:
+    // notify and renotify only, per delivery, and two overlapping deliveries stay inside 2 × (1 + 3).
+    it('a CDN-reading site, always stale: notify and renotify, no resend within the interval; two deliveries stay bounded', async () => {
+      const posts: number[] = [];
+      site.handler = (req) => {
+        if (req.method === 'POST') {
+          posts.push((JSON.parse(req.body.toString('utf8')) as { release: number }).release);
+          return { status: 200, html: '{"revalidated":true}' };
+        }
+        return req.path === '/n/a' ? { status: 200, html: entryMarker(E1, 'old') } : undefined;
+      };
+      const second: DeliveredRelease = { ...published, releaseId: 'rel3', number: 3, bundle: bundle(3, [entry(E1, 'a', null)]) };
+      const p = pointerSeams([3]);
+      const o = originSeams({ release: 3 });
+      // Written a minute ago, so decision 48's moment has passed and only the bound holds a resend back.
+      const written = Date.now() - 60_000;
+      await Promise.all([
+        confirmRelease(db, { ...published, pointerWrittenAt: written, pointerMetadata: true }, { ...window, pointer: p.seams, origin: o.seams }),
+        confirmRelease(db, { ...second, pointerWrittenAt: written, pointerMetadata: true }, { ...window, pointer: p.seams, origin: o.seams }),
+      ]);
+      expect(posts.filter((n) => n === 2)).toHaveLength(2);
+      expect(posts.filter((n) => n === 3)).toHaveLength(2);
+      expect(posts.length).toBeLessThanOrEqual(2 * (1 + FRESH_MAX_RESENDS));
+      expect(infoLines('renotify')).toHaveLength(2);
+      expect(infoLines('resend')).toEqual([]);
+      expect(recorded.filter((r) => r.p_live_status === 'not_confirmed').map((r) => r.p_release_id).sort()).toEqual(['rel', 'rel3']);
+    });
+
+    // §4.6 over a window long enough for every resend (the interval scaled down through the test seam):
+    // at most 1 + FRESH_MAX_RESENDS webhooks per delivery, each send after the first at least one
+    // interval after the previous, for a site reading the origin and one reading the CDN.
+    it.each([
+      ['a site answering "origin"', '{"revalidated":true,"pointer":"origin"}', 'notify,resend,resend,resend'],
+      ['a CDN-reading site', '{"revalidated":true}', 'notify,renotify,resend,resend'],
+    ])('the bound over a long window: %s, always stale', async (_name, reply, kinds) => {
+      const INTERVAL = 150;
+      const at: number[] = [];
+      site.handler = (req) => {
+        if (req.method === 'POST') {
+          at.push(Date.now());
+          return { status: 200, html: reply };
+        }
+        return req.path === '/n/a' ? { status: 200, html: entryMarker(E1, 'old') } : undefined;
+      };
       const p = pointerSeams([2]);
-      const o = originSeams(async () => row('e1'));
-      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t }, { pollMs: 20, timeoutMs: 1_000, pointer: p.seams, origin: o.seams });
+      const o = originSeams({ release: 2 });
+      await confirmRelease(
+        db,
+        { ...published, pointerWrittenAt: Date.now() - 60_000, pointerMetadata: true },
+        { pollMs: 20, timeoutMs: 1_500, resendIntervalMs: INTERVAL, pointer: p.seams, origin: o.seams },
+      );
+      expect(at).toHaveLength(1 + FRESH_MAX_RESENDS);
+      for (let i = 2; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(INTERVAL - 5);
+      const sent = ['notify', ...infoLines('renotify').map(() => 'renotify'), ...infoLines('resend').map(() => 'resend')];
+      expect(sent.join(',')).toBe(kinds);
+      expect(recorded.at(-1)).toMatchObject({ p_live_status: 'not_confirmed' });
+    });
+
+    it('the origin wait ends where the live check and the finish margin must still fit before the run deadline', async () => {
+      answer('origin');
+      const p = pointerSeams([2]);
+      const o = originSeams({});
+      const written = p.c.t;
+      // runDeadline - timeout (1 s) - FINISH_MARGIN_MS (10 s) = written + 500 ms: no time for 10 s of polling.
+      await confirmRelease(db, { ...published, pointerWrittenAt: written, pointerMetadata: true }, { ...window, runDeadline: Date.now() + 11_500, pointer: p.seams, origin: o.seams });
+      const [line] = infoLines('origin pointer');
+      expect(line).toMatchObject({ fresh: false });
+      expect(line!.polls as number).toBeLessThanOrEqual(3);
+    });
+
+    it('does not read the origin without the build’s pointer metadata (a build from before Phase 1a, or a retry)', async () => {
+      const p = pointerSeams([2]);
+      const o = originSeams({ release: 2 });
+      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t }, { ...window, pointer: p.seams, origin: o.seams });
+      await confirmRelease(db, { ...published, pointerMetadata: true }, { ...window, pointer: p.seams, origin: o.seams });
       expect(o.urls).toEqual([]);
       expect(infoLines('origin pointer')).toEqual([]);
+    });
+  });
+
+  describe('bounded (Phase 1b resends)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+    it('runs at most `max` times, a call within `intervalMs` of the last doing nothing', async () => {
+      vi.useFakeTimers({ now: 1_000_000 });
+      const fn = vi.fn(async () => {});
+      const limited = bounded(fn, 3, 10_000);
+      await limited();
+      await limited();
+      expect(fn).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(9_999);
+      await limited();
+      expect(fn).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
+      await limited();
+      vi.advanceTimersByTime(10_000);
+      await limited();
+      vi.advanceTimersByTime(60_000);
+      await limited();
+      expect(fn).toHaveBeenCalledTimes(3);
+    });
+    it('once is bounded at one call', async () => {
+      const fn = vi.fn(async () => {});
+      const one = once(fn);
+      await one();
+      await one();
+      expect(fn).toHaveBeenCalledTimes(1);
     });
   });
 

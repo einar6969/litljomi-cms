@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   FINISH_MARGIN_MS,
   MAX_POINTER_BYTES,
-  ORIGIN_PROBE_MAX_MS,
+  ORIGIN_WAIT_MAX_MS,
   originPointerInfoUrl,
-  probeOriginPointer,
+  waitForOriginPointer,
   POINTER_FRESH_MAX_MS,
   POINTER_POLL_MS,
   pointerWaitEnd,
@@ -222,58 +222,53 @@ describe('waitForPublicPointer', () => {
   });
 });
 
-// Phase 0 instrumentation (docs/plans/2026-12-03-publish-latency.md): the origin route, measured
-// beside the CDN poll. It gates nothing; these tests pin its URL, its answer and its bounds.
-describe('probeOriginPointer', () => {
+// Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the origin route names the release in
+// the pointer's user metadata (Phase 1a); the delivery waits for it before notifying.
+describe('waitForOriginPointer', () => {
   const ORIGIN_URL = `${SUPABASE}/storage/v1/object/info/public/delivery/prufa/current.json`;
-  const ETAG = '53f19dfad229748cf0132ea958d2628e';
-  const row = (etag: string, headers: Record<string, string> = { 'cf-cache-status': 'DYNAMIC' }) => ({
-    body: JSON.stringify({ name: 'prufa/current.json', etag: `"${etag}"`, metadata: {} }),
+  const row = (metadata: unknown, headers: Record<string, string> = { 'cf-cache-status': 'DYNAMIC' }) => ({
+    body: JSON.stringify({ name: 'prufa/current.json', etag: '"x"', metadata }),
     headers,
   });
-  const probe = (c: ReturnType<typeof clock>, f: ReturnType<typeof fakeFetch>, maxMs?: number) =>
-    probeOriginPointer({ supabaseUrl: SUPABASE, tenantSlug: 'prufa', etag: ETAG, pointerWrittenAt: WRITTEN, fetch: f.fn, now: c.now, sleep: c.sleep, ...(maxMs ? { maxMs } : {}) });
+  const wait = (c: ReturnType<typeof clock>, f: ReturnType<typeof fakeFetch>, maxMs?: number) =>
+    waitForOriginPointer({ supabaseUrl: SUPABASE, tenantSlug: 'prufa', release: 5, pointerWrittenAt: WRITTEN, fetch: f.fn, now: c.now, sleep: c.sleep, ...(maxMs ? { maxMs } : {}) });
 
   it('reads the info/public route of the pointer, uncached and without redirects', async () => {
     expect(originPointerInfoUrl(SUPABASE, 'prufa')).toBe(ORIGIN_URL);
     expect(() => originPointerInfoUrl(SUPABASE, '../x')).toThrow(/invalid tenant slug/);
     const c = clock(WRITTEN);
-    const f = fakeFetch(c, [row(ETAG)]);
-    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 50, polls: 1, cache: 'DYNAMIC', metadataRelease: null });
+    const f = fakeFetch(c, [row({ release: 5 })]);
+    expect(await wait(c, f)).toEqual({ fresh: true, lagMs: 50, polls: 1, cache: 'DYNAMIC', metadataRelease: 5 });
     expect(f.calls[0]!.url).toBe(ORIGIN_URL);
     expect(f.calls[0]!.init).toMatchObject({ cache: 'no-store', redirect: 'manual' });
   });
 
-  it('polls until the row carries the written etag', async () => {
+  it('is fresh at the release or a newer one, polling until then', async () => {
     const c = clock(WRITTEN);
-    const f = fakeFetch(c, [row('0'.repeat(32)), 'throw', { status: 400, body: '{}' }, row(ETAG)]);
-    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 3 * (50 + 250) + 50, polls: 4, cache: 'DYNAMIC', metadataRelease: null });
+    const f = fakeFetch(c, [row({ release: 4 }), 'throw', { status: 400, body: '{}' }, row({ release: 6 })]);
+    expect(await wait(c, f)).toEqual({ fresh: true, lagMs: 3 * (50 + 250) + 50, polls: 4, cache: 'DYNAMIC', metadataRelease: 6 });
   });
 
-  it('gives up at its bound, never throwing, and keeps the last cache status seen', async () => {
-    expect(ORIGIN_PROBE_MAX_MS).toBe(5_000);
+  it('metadata that names no release is not fresh: {} (a writer without metadata), a string, a fraction', async () => {
+    expect(ORIGIN_WAIT_MAX_MS).toBe(10_000);
+    for (const metadata of [{}, null, { release: '5' }, { release: 5.5 }]) {
+      const c = clock(WRITTEN);
+      const result = await wait(c, fakeFetch(c, [row(metadata)]), 1_000);
+      expect(result).toMatchObject({ fresh: false, metadataRelease: null });
+      expect(result.lagMs).toBeGreaterThanOrEqual(1_000);
+    }
+  });
+
+  it('gives up at its bound, never throwing; an unreadable answer keeps the last readable value and cache status', async () => {
     const c = clock(WRITTEN);
-    const f = fakeFetch(c, [row('0'.repeat(32), { 'cf-cache-status': 'HIT' }), 'throw']);
-    const result = await probe(c, f, 1_000);
-    expect(result).toMatchObject({ fresh: false, cache: 'HIT' });
-    expect(result.lagMs).toBeGreaterThanOrEqual(1_000);
+    const result = await wait(c, fakeFetch(c, [row({ release: 4 }, { 'cf-cache-status': 'HIT' }), 'throw']), 1_000);
+    expect(result).toMatchObject({ fresh: false, cache: 'HIT', metadataRelease: 4 });
     expect(result.lagMs).toBeLessThan(1_000 + 300);
-  });
-
-  it('reports the release the row’s user metadata names (Phase 1a), or null when it names none', async () => {
-    const withMetadata = (etag: string, metadata: unknown) => ({ body: JSON.stringify({ etag: `"${etag}"`, metadata }), headers: { 'cf-cache-status': 'DYNAMIC' } });
-    const c = clock(WRITTEN);
-    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, { format: 1, release: 7 })]))).toMatchObject({ fresh: true, metadataRelease: 7 });
-    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, {})]))).toMatchObject({ fresh: true, metadataRelease: null });
-    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, { release: '7' })]))).toMatchObject({ fresh: true, metadataRelease: null });
-    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, { release: 1.5 })]))).toMatchObject({ fresh: true, metadataRelease: null });
-    // An unreadable answer keeps the last readable one's value.
-    expect(await probe(c, fakeFetch(c, [withMetadata('0'.repeat(32), { release: 6 }), 'throw', withMetadata(ETAG, { release: 7 })]))).toMatchObject({ fresh: true, polls: 3, metadataRelease: 7 });
   });
 
   it('treats an oversized or malformed body as not yet', async () => {
     const c = clock(WRITTEN);
-    const f = fakeFetch(c, [{ body: 'x'.repeat(MAX_POINTER_BYTES + 1) }, { body: 'not json' }, { body: 'null' }, row(ETAG)]);
-    expect(await probe(c, f)).toMatchObject({ fresh: true, polls: 4 });
+    const f = fakeFetch(c, [{ body: 'x'.repeat(MAX_POINTER_BYTES + 1) }, { body: 'not json' }, { body: 'null' }, row({ release: 5 })]);
+    expect(await wait(c, f)).toMatchObject({ fresh: true, polls: 4 });
   });
 });

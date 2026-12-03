@@ -1,7 +1,7 @@
 // runLiveChecks (spec §7.3, §7.4; plan Task 21, decisions 7 and 35) against a local fake site.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCheck } from '@litljomi/cms-schema';
-import { createPageFetcher, DEFAULT_TIMEOUT_MS, MAX_CONCURRENT_FETCHES, runLiveChecks, type PageFetcher } from '../live-check';
+import { createPageFetcher, DEFAULT_TIMEOUT_MS, MAX_CONCURRENT_FETCHES, RESEND_INTERVAL_MS, RESEND_SETTLE_MS, runLiveChecks, type PageFetcher } from '../live-check';
 import { POINTER_MAX_AGE_S } from '../storage-paths';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite } from './fake-site';
 
@@ -320,6 +320,68 @@ describe('resend', () => {
       expect((await done).live).toBe(false);
       expect(resend).not.toHaveBeenCalled();
     });
+    // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.6): bounded repeated resends.
+    it('with maxResends 3: resends at the second poll, then 10 s after each, three in all, within the window', async () => {
+      const at: number[] = [];
+      const start = Date.now();
+      const resend = vi.fn(async () => void at.push(Date.now() - start));
+      const done = runLiveChecks({ baseUrl: 'https://site.test', checks: [present()], ownPath: OWN, entry: { id: ID, contentHash: NEW }, mediaUrls: [], resend, fetchPage: stalePage, maxResends: 3 });
+      await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
+      expect((await done).live).toBe(false);
+      expect(at).toEqual([3_000, 3_000 + RESEND_INTERVAL_MS, 3_000 + 2 * RESEND_INTERVAL_MS]);
+    });
+
+    it('with maxResends 3: stops resending once the page shows the new hash', async () => {
+      const resend = vi.fn(async () => {});
+      let fresh = false;
+      const fetchPage: PageFetcher = async () => ({ status: 200, body: html(releaseMeta(5), entryMarker(ID, fresh ? NEW : OLD)) });
+      const done = runLiveChecks({ baseUrl: 'https://site.test', checks: [present()], ownPath: OWN, entry: { id: ID, contentHash: NEW }, mediaUrls: [], resend, fetchPage, maxResends: 3 });
+      await vi.advanceTimersByTimeAsync(3_000 + RESEND_INTERVAL_MS); // the second resend goes out
+      expect(resend).toHaveBeenCalledTimes(2);
+      fresh = true;
+      await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
+      expect((await done).live).toBe(true);
+      expect(resend).toHaveBeenCalledTimes(2);
+    });
+
+    it('with maxResends 3: a miss on a poll begun within RESEND_SETTLE_MS of a resend does not arm another', async () => {
+      expect(RESEND_SETTLE_MS).toBe(2_000);
+      const resend = vi.fn(async () => {});
+      let polls = 0;
+      // 1 s polls. The page is stale on the polls at 0, 1 and 2 s and fresh from 3 s; a media URL
+      // that never answers keeps the run going to the end. The resend goes out at 1 s; the 2 s poll
+      // began 1 s after it (inside the settle), so its miss must not arm a second resend at 11 s.
+      const fetchPage: PageFetcher = async (url) => {
+        if (!url.endsWith(OWN)) return { status: 404, body: null };
+        polls++;
+        return { status: 200, body: html(releaseMeta(5), entryMarker(ID, polls <= 3 ? OLD : NEW)) };
+      };
+      const done = runLiveChecks({
+        baseUrl: 'https://site.test',
+        checks: [present()],
+        ownPath: OWN,
+        entry: { id: ID, contentHash: NEW },
+        mediaUrls: ['https://media.test/a.jpg'],
+        resend,
+        fetchPage,
+        maxResends: 3,
+        pollMs: 1_000,
+      });
+      await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
+      expect((await done).failures).toEqual([{ path: 'https://media.test/a.jpg', reason: 'status 404' }]);
+      expect(resend).toHaveBeenCalledTimes(1);
+    });
+
+    it('with lastSentAt (a renotify just before the run): the first resend waits RESEND_INTERVAL_MS after it, then the next', async () => {
+      const at: number[] = [];
+      const start = Date.now();
+      const resend = vi.fn(async () => void at.push(Date.now() - start));
+      const done = runLiveChecks({ baseUrl: 'https://site.test', checks: [present()], ownPath: OWN, entry: { id: ID, contentHash: NEW }, mediaUrls: [], resend, fetchPage: stalePage, maxResends: 2, lastSentAt: start });
+      await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS);
+      expect((await done).live).toBe(false);
+      expect(at).toEqual([RESEND_INTERVAL_MS, 2 * RESEND_INTERVAL_MS]);
+    });
+
     it('never resends after the window closes when the moment falls past it', async () => {
       const resend = vi.fn(async () => {});
       let settled = false;

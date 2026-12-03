@@ -14,6 +14,13 @@ const FETCH_TIMEOUT_MS = 10_000;
 export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 /** The resend waits this long past the pointer's max-age after it was written (§7.4, decision 48). */
 export const RESEND_MARGIN_MS = 1_000;
+/**
+ * Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.6): with `maxResends` above 1, a further
+ * resend waits this long after the previous one, and counts only misses seen on a poll that began at
+ * least RESEND_SETTLE_MS after it (a regeneration in flight is not a miss).
+ */
+export const RESEND_INTERVAL_MS = 10_000;
+export const RESEND_SETTLE_MS = 2_000;
 /** At most this many fetches run at a time through one page fetcher (one site, one delivery). */
 export const MAX_CONCURRENT_FETCHES = 6;
 
@@ -29,8 +36,18 @@ export type LiveCheckInput = {
   ownPath: string | null;
   entry: { id: string; contentHash: string | null };
   mediaUrls: string[];
-  /** Sends the webhook again; called at most once per run. */
+  /** Sends the webhook again; called at most `maxResends` times per run. */
   resend: () => Promise<void>;
+  /** How many resends one run may make (default 1, decision 48.1); see RESEND_INTERVAL_MS. */
+  maxResends?: number;
+  /**
+   * When the webhook was last sent before this run (epoch ms; Phase 1b's renotify of a site that reads
+   * the CDN pointer). The first resend then waits RESEND_INTERVAL_MS after it, and only misses on polls
+   * begun RESEND_SETTLE_MS after it count. Absent: decision 48's rule alone.
+   */
+  lastSentAt?: number;
+  /** The interval between resends (default RESEND_INTERVAL_MS); injectable for tests. */
+  resendIntervalMs?: number;
   /**
    * When the pointer was written (epoch ms, wall time as `Date.now()`): the resend waits until a
    * CDN can no longer serve the pointer from before it (decision 48). Absent: that moment counts as
@@ -97,10 +114,12 @@ export function createPageFetcher(maxConcurrent = MAX_CONCURRENT_FETCHES): PageF
  *
  * When a page check fails on any poll after the first (the first request triggers regeneration), for
  * whatever reason (decision 48.1: a page built from an old pointer shows the old hash, no marker,
- * a 404 or a marker it should not), `resend()` is called, once per run, but no earlier than the
+ * a 404 or a marker it should not), `resend()` is called, once by default, but no earlier than the
  * pointer's max-age plus RESEND_MARGIN_MS after `pointerWrittenAt` (a site regenerating sooner may
  * read the old pointer from the CDN again, decision 48), within the window; at once when that
- * moment has passed. Each check is fetched through `fetchPage` without following redirects, with
+ * moment has passed. With `maxResends` above 1 (Phase 1b), a page that misses again on a poll begun
+ * at least RESEND_SETTLE_MS after a resend is resent again, no sooner than RESEND_INTERVAL_MS after
+ * it, up to `maxResends` in all, within the window. Each check is fetched through `fetchPage` without following redirects, with
  * no cache, and read up to MAX_PAGE_BYTES.
  * A check path must be root-relative (`/…`, not `//…`). The failures are the checks still failing
  * at the end, each with its last reason. Never throws.
@@ -156,11 +175,22 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
   // Never past the window: the loop ends at the deadline (with the default window, write + 31 s is
   // always inside it, since the pointer is written before the window opens).
   const resendAt = (o.pointerWrittenAt ?? -Infinity) + POINTER_MAX_AGE_S * 1_000 + RESEND_MARGIN_MS;
+  const maxResends = o.maxResends ?? 1;
   let missSeen = false;
-  let resent = false;
+  let resends = 0;
+  let lastResendAt = o.lastSentAt ?? -Infinity;
+  // The first resend keeps decision 48's moment (and waits RESEND_INTERVAL_MS after a send made just
+  // before the run); a further one waits RESEND_INTERVAL_MS after the last.
+  const interval = o.resendIntervalMs ?? RESEND_INTERVAL_MS;
+  // Never longer than the interval (2 s of the default 10 s; scaled down with a test's interval).
+  const settle = Math.min(RESEND_SETTLE_MS, interval);
+  const firstDue = Math.max(resendAt, o.lastSentAt === undefined ? -Infinity : o.lastSentAt + interval);
+  const dueAt = () => (resends === 0 ? firstDue : lastResendAt + interval);
   const resendWhenDue = async () => {
-    if (!missSeen || resent || Date.now() < resendAt) return;
-    resent = true;
+    if (!missSeen || resends >= maxResends || Date.now() < dueAt()) return;
+    resends++;
+    lastResendAt = Date.now();
+    missSeen = false;
     try {
       await o.resend();
     } catch (error) {
@@ -169,6 +199,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
   };
   for (let round = 1; ; round++) {
     let missed = false;
+    const roundStartedAt = Date.now();
     await Promise.all(
       [...pending.values()].map(async (item) => {
         const result = await item.evaluate();
@@ -182,15 +213,15 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
     if (pending.size === 0) break;
     // Deliberately sticky: once a page missed, the resend goes out when due while any check is still
     // pending, even if that page has passed or failed differently since.
-    if (missed && round > 1) missSeen = true;
+    if (missed && round > 1 && roundStartedAt >= lastResendAt + settle) missSeen = true;
     await resendWhenDue();
     const left = deadline - Date.now();
     if (left <= 0) break;
     const nextPoll = Date.now() + Math.min(pollMs, left);
     // A resend due before the next poll is sent at its moment; the poll keeps its time. Since
-    // resendAt < nextPoll <= deadline here, the resend never falls outside the window.
-    if (missSeen && !resent && resendAt < nextPoll) {
-      await sleep(resendAt - Date.now());
+    // dueAt() < nextPoll <= deadline here, the resend never falls outside the window.
+    if (missSeen && resends < maxResends && dueAt() < nextPoll) {
+      await sleep(dueAt() - Date.now());
       await resendWhenDue();
     }
     await sleep(nextPoll - Date.now());

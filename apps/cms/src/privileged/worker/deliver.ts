@@ -29,17 +29,21 @@ import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import { buildRelease, type BuildOptions, type BuildResult, type LinkedRequest } from './build-release';
-import { DEFAULT_TIMEOUT_MS, createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
+import { DEFAULT_TIMEOUT_MS, RESEND_INTERVAL_MS, createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
 import { liveTargets, type LiveTarget } from './live-targets';
 import { notifySite } from './notify';
-import { probeOriginPointer, waitForPublicPointer, type OriginProbeResult, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
+import { ORIGIN_WAIT_MAX_MS, pointerWaitEnd, waitForOriginPointer, waitForPublicPointer, type OriginWaitResult, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
 import { publicMediaUrl } from './projection-context';
 import { callRpc } from './rpc';
 
 export { liveTargets, manualTypes, releaseView, type LiveTarget } from './live-targets';
 
-/** How long the origin probe's log line waits for it once every site has settled (Phase 0). */
-export const ORIGIN_LOG_WAIT_MS = 1_000;
+/**
+ * Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.6): on a fresh delivery whose origin pointer
+ * named the release, each site gets up to this many resends, RESEND_INTERVAL_MS apart, while a page
+ * still misses (a retry keeps decision 48.1's single resend).
+ */
+export const FRESH_MAX_RESENDS = 3;
 
 /** At most this many live-check failures are stored in last_error. */
 const MAX_STORED_FAILURES = 50;
@@ -57,8 +61,10 @@ export type DeliveryOptions = {
   timeoutMs?: number;
   runDeadline?: number;
   pointer?: PointerSeams;
-  /** Replaces the origin probe's fetch, clock and pause in tests (Phase 0 measurement). */
+  /** Replaces the origin wait's fetch, clock and pause in tests (Phase 1b). */
   origin?: PointerSeams;
+  /** The interval between resends on an origin-first delivery (default RESEND_INTERVAL_MS); for tests. */
+  resendIntervalMs?: number;
   now?: () => number;
 };
 
@@ -79,8 +85,8 @@ export type DeliveredRelease = {
   requests: LinkedRequest[];
   /** When the pointer was written (epoch ms), for the live check's resend; absent on a retry (decision 48). */
   pointerWrittenAt?: number;
-  /** The MD5 of the pointer bytes written, for the origin probe (Phase 0); absent on a retry. */
-  pointerEtag?: string;
+  /** The build wrote the pointer's user metadata (Phase 1a), so the origin route can be waited for; absent on a retry. */
+  pointerMetadata?: true;
 };
 
 /**
@@ -122,12 +128,21 @@ function unconfirmedState(targets: LiveTarget[]): { withdrawals: StoredWithdrawa
 
 // Runs `fn` at most once per run: `done` is set before the call, so a resend that throws is not
 // repeated (theoretical here, since `notifySite` never throws). Shared with entry-checks.ts.
-export const once = (fn: () => Promise<unknown>) => {
-  let done = false;
-  return async () => {
-    if (done) return;
-    done = true;
-    await fn();
+export const once = (fn: () => Promise<unknown>) => bounded(fn, 1);
+
+/**
+ * Runs `fn` at most `max` times, a call within `intervalMs` of the previous one doing nothing (Phase
+ * 1b: the resends of one site and delivery, shared by its targets' live checks). The count is taken
+ * before the call, so a call that throws is not repeated at once.
+ */
+export const bounded = <A extends unknown[]>(fn: (...args: A) => Promise<unknown>, max: number, intervalMs = 0) => {
+  let calls = 0;
+  let last = -Infinity;
+  return async (...args: A): Promise<void> => {
+    if (calls >= max || Date.now() - last < intervalMs) return;
+    calls++;
+    last = Date.now();
+    await fn(...args);
   };
 };
 
@@ -178,6 +193,13 @@ export async function confirmSite(
   site: WorkerSite,
   targets: LiveTarget[],
   options: DeliveryOptions,
+  /**
+   * Phase 1b: set on a fresh delivery whose origin pointer already named the release. The site is
+   * notified at once; one that does not answer `pointer: "origin"` (it reads the CDN pointer) then
+   * waits for `cdn` (the public pointer poll, decision 49.1) and is notified again before its live
+   * check. Up to FRESH_MAX_RESENDS resends either way. Absent: today's single path.
+   */
+  originFirst?: { cdn: Promise<void> },
 ): Promise<SiteOutcome> {
   const payload = { tenant: release.tenantSlug, release: release.number };
   // W1: the withdrawals this release can check, stored on a delivery that does not confirm them.
@@ -204,28 +226,46 @@ export async function confirmSite(
   await record(db, release.releaseId, site.id, 'ok', null, null, options);
 
   const log = { tenant: release.tenantSlug, release: release.number, siteId: site.id };
+  // Every webhook after the first goes through one bound per site and delivery (§4.6): at most
+  // FRESH_MAX_RESENDS on an origin-first delivery, RESEND_INTERVAL_MS apart (one otherwise, decision
+  // 48.1), whichever entry's page missed first, logged with the time since the pointer was written
+  // (decision 49.1). The line is written in a finally, so that a send that throws is logged too.
+  const maxSends = originFirst ? FRESH_MAX_RESENDS : 1;
+  let lastSentAt: number | undefined;
+  const send = bounded(
+    async (label: 'resend' | 'renotify') => {
+      let ok = false;
+      try {
+        ok = (await notifySite(site, payload)).ok;
+      } finally {
+        lastSentAt = Date.now();
+        console.info(`[cms-worker] ${label}`, {
+          ...log,
+          ...(release.pointerWrittenAt !== undefined ? { msSincePointerWrite: Date.now() - release.pointerWrittenAt } : {}),
+          ok,
+        });
+      }
+    },
+    maxSends,
+    maxSends > 1 ? (options.resendIntervalMs ?? RESEND_INTERVAL_MS) : 0,
+  );
+  const resend = () => send('resend');
+  // Phase 1b: a site reading the CDN pointer, notified before the CDN served the release, waits for
+  // it and is notified again (its first regeneration may have read the old pointer). That send is
+  // the first of its FRESH_MAX_RESENDS, and the live check's interval and settle run from it.
+  const legacyAfterOrigin = originFirst !== undefined && notified.pointer !== 'origin';
+  if (legacyAfterOrigin) {
+    await originFirst.cdn;
+    await send('renotify');
+  }
   // Phase 0: the notification's and the live check's durations, and the time since the pointer
   // write when the check settled, on the live check's line.
   const checkStarted = Date.now();
   const durations = () => ({
+    ...(originFirst ? { pointer: notified.pointer } : {}),
     notifyMs,
     checkMs: Date.now() - checkStarted,
     ...(release.pointerWrittenAt !== undefined ? { msSincePointerWrite: Date.now() - release.pointerWrittenAt } : {}),
-  });
-  // One resend per site and delivery, whichever entry's page missed first (§7.4, decision 48.1),
-  // logged with the time since the pointer was written (decision 49.1).
-  // The line is written in a finally, so that a resend that throws is logged too.
-  const resend = once(async () => {
-    let ok = false;
-    try {
-      ok = (await notifySite(site, payload)).ok;
-    } finally {
-      console.info('[cms-worker] resend', {
-        ...log,
-        ...(release.pointerWrittenAt !== undefined ? { msSincePointerWrite: Date.now() - release.pointerWrittenAt } : {}),
-        ok,
-      });
-    }
   });
   // One fetcher per site and delivery, created after the notification: the targets share identical
   // page fetches and at most MAX_CONCURRENT_FETCHES run at a time against the site.
@@ -244,7 +284,13 @@ export async function confirmSite(
         entry: { id: t.entryId, contentHash: t.contentHash },
         mediaUrls: t.mediaUrls,
         resend,
-        pointerWrittenAt: release.pointerWrittenAt,
+        // The renotify used one of the site's sends; the bound above holds across its targets.
+        maxResends: legacyAfterOrigin ? maxSends - 1 : maxSends,
+        ...(legacyAfterOrigin && lastSentAt !== undefined ? { lastSentAt } : {}),
+        ...(options.resendIntervalMs !== undefined ? { resendIntervalMs: options.resendIntervalMs } : {}),
+        // A site reading the origin pointer never regenerates from an old CDN pointer: no waiting
+        // past the pointer's max-age before its first resend (decision 48 applies to the CDN only).
+        pointerWrittenAt: originFirst && !legacyAfterOrigin ? undefined : release.pointerWrittenAt,
         fetchPage,
         pollMs: options.pollMs,
         timeoutMs: options.timeoutMs,
@@ -462,34 +508,51 @@ export async function confirmRelease(
   // and leaves a delivery with a record of its own as it is (a retry comes here too).
   const state = unconfirmedState(targets);
   if (state) await Promise.all(sites.map((site) => record(db, release.releaseId, site.id, 'pending', null, state, options)));
-  // Phase 0 (docs/plans/2026-12-03-publish-latency.md): the origin route is timed beside the CDN
-  // poll and logged once every site has settled, so it never delays a notification. Measurement only.
-  const origin = release.pointerWrittenAt !== undefined && sites.length > 0 ? startOriginProbe(release, release.pointerWrittenAt, options) : null;
-  if (release.pointerWrittenAt !== undefined && sites.length > 0) await awaitPublicPointer(db, release, release.pointerWrittenAt, options);
-  const results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
-  if (origin) {
-    // Settled long before here in practice; the race only keeps a fetch that ignores its abort from
-    // holding the run.
-    const late = new Promise<{ unfinished: true }>((resolve) => setTimeout(() => resolve({ unfinished: true }), ORIGIN_LOG_WAIT_MS).unref?.());
-    console.info('[cms-worker] origin pointer', { tenant: release.tenantSlug, release: release.number, ...(await Promise.race([origin, late])) });
+  let results: PromiseSettledResult<SiteOutcome>[];
+  if (release.pointerWrittenAt === undefined || sites.length === 0) {
+    // A retry (decision 48): no pointer wait, as before.
+    results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
+  } else {
+    // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the public (CDN) pointer poll starts
+    // at once, for the sites that read it and for its lag (M3-08). When the origin route names the
+    // release, every site is notified now and branches on its answer; otherwise every site waits for
+    // the CDN first, as before.
+    const cdn = awaitPublicPointer(db, release, release.pointerWrittenAt, options);
+    // Awaited below on every path; this only keeps a rejection during the origin wait (a killed run)
+    // from counting as unhandled before then.
+    cdn.catch(() => {});
+    const origin = release.pointerMetadata ? await awaitOriginPointer(release, release.pointerWrittenAt, options) : null;
+    if (origin?.fresh) {
+      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options, { cdn })));
+      await cdn;
+    } else {
+      await cdn;
+      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
+    }
   }
   const errors = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
   if (errors.length > 0) throw new AggregateError(errors, `release ${release.number}: ${errors.length} site confirmation(s) failed`);
 }
 
 /**
- * Starts the origin probe (pointer-fresh.ts) when the build gave the pointer's etag; null without
- * it or without a project URL. The probe never throws and is bounded (ORIGIN_PROBE_MAX_MS).
+ * Waits for the origin route to name the release (pointer-fresh.ts, Phase 1b) and logs the outcome,
+ * one line per delivered release. Null (and no line) without a project URL. Never throws; bounded by
+ * ORIGIN_WAIT_MAX_MS and by the run deadline as the CDN poll is (pointerWaitEnd).
  */
-function startOriginProbe(release: DeliveredRelease, pointerWrittenAt: number, options: DeliveryOptions): Promise<OriginProbeResult> | null {
-  if (release.pointerEtag === undefined) return null;
+async function awaitOriginPointer(release: DeliveredRelease, pointerWrittenAt: number, options: DeliveryOptions): Promise<OriginWaitResult | null> {
   let projectUrl: string;
   try {
     projectUrl = supabaseUrl();
   } catch {
     return null;
   }
-  return probeOriginPointer({ supabaseUrl: projectUrl, tenantSlug: release.tenantSlug, etag: release.pointerEtag, pointerWrittenAt, ...options.origin });
+  // Like the CDN poll, never past the point where the live check's window and the finish margin
+  // must still fit before the run's deadline (pointerWaitEnd).
+  const now = (options.origin?.now ?? Date.now)();
+  const maxMs = Math.max(0, Math.min(ORIGIN_WAIT_MAX_MS, pointerWaitEnd(pointerWrittenAt, options.runDeadline, options.timeoutMs ?? DEFAULT_TIMEOUT_MS) - now));
+  const result = await waitForOriginPointer({ supabaseUrl: projectUrl, tenantSlug: release.tenantSlug, release: release.number, pointerWrittenAt, maxMs, ...options.origin });
+  console.info('[cms-worker] origin pointer', { tenant: release.tenantSlug, release: release.number, ...result });
+  return result;
 }
 
 /**
@@ -561,7 +624,7 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
       previousBundle: result.previousBundle ?? null,
       requests: result.requests ?? [],
       pointerWrittenAt: result.pointerWrittenAt,
-      pointerEtag: result.pointerEtag,
+      ...(result.pointerMetadata ? { pointerMetadata: true as const } : {}),
     },
     options,
   );
