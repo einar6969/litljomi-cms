@@ -194,7 +194,7 @@ let previous: Record<string, unknown>;
 
 /** An in-memory storage stub; `fail` makes one operation throw. */
 function memoryStorage() {
-  const objects = new Map<string, { body: Uint8Array; cacheControl?: string; contentType?: string }>();
+  const objects = new Map<string, { body: Uint8Array; cacheControl?: string; contentType?: string; metadata?: Record<string, unknown> }>();
   const ops: string[] = [];
   const fail: { upload?: (path: string) => boolean; download?: (path: string) => boolean; copy?: (path: string) => boolean } = {};
   const tamper: { download?: (path: string, body: Uint8Array) => Uint8Array } = {};
@@ -204,7 +204,7 @@ function memoryStorage() {
       if (fail.upload?.(path)) throw new Error(`upload failed: ${path}`);
       const key = `${bucket}/${path}`;
       if (!o.upsert && objects.has(key)) throw new Error('exists');
-      objects.set(key, { body, cacheControl: o.cacheControl, contentType: o.contentType });
+      objects.set(key, { body, cacheControl: o.cacheControl, contentType: o.contentType, ...(o.metadata ? { metadata: o.metadata } : {}) });
     },
     async download(bucket, path) {
       ops.push(`download ${bucket}/${path}`);
@@ -307,6 +307,15 @@ describe('buildRelease: delivery', () => {
       expect.arrayContaining(['previous_release', 'snapshot', 'project', 'copy_media', 'bundle_upload', 'bundle_verify', 'pointer_upload', 'pointer_verify', 'finish']),
     );
     for (const ms of Object.values(lines[0]!.steps)) expect(ms).toBeGreaterThanOrEqual(7);
+  });
+
+  // Phase 1a: the pointer's fields are its user metadata, written in the same upload.
+  it('writes the pointer with its own fields as user metadata, and the bundle with none', async () => {
+    await build();
+    const pointerObject = mem.objects.get('delivery/prufa/current.json')!;
+    expect(pointerObject.metadata).toEqual(mem.json<Pointer>('delivery/prufa/current.json'));
+    expect(pointerObject.metadata).toEqual({ format: 1, tenant: 'prufa', release: 3, bundle: 'releases/3.json', generatedAt: STAMP });
+    expect(mem.objects.get('delivery/prufa/releases/3.json')!.metadata).toBeUndefined();
   });
 
   it('logs the failed step and the time spent when a build fails, with no etag returned', async () => {

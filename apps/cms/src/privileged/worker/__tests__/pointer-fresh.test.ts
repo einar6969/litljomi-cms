@@ -239,7 +239,7 @@ describe('probeOriginPointer', () => {
     expect(() => originPointerInfoUrl(SUPABASE, '../x')).toThrow(/invalid tenant slug/);
     const c = clock(WRITTEN);
     const f = fakeFetch(c, [row(ETAG)]);
-    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 50, polls: 1, cache: 'DYNAMIC' });
+    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 50, polls: 1, cache: 'DYNAMIC', metadataRelease: null });
     expect(f.calls[0]!.url).toBe(ORIGIN_URL);
     expect(f.calls[0]!.init).toMatchObject({ cache: 'no-store', redirect: 'manual' });
   });
@@ -247,7 +247,7 @@ describe('probeOriginPointer', () => {
   it('polls until the row carries the written etag', async () => {
     const c = clock(WRITTEN);
     const f = fakeFetch(c, [row('0'.repeat(32)), 'throw', { status: 400, body: '{}' }, row(ETAG)]);
-    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 3 * (50 + 250) + 50, polls: 4, cache: 'DYNAMIC' });
+    expect(await probe(c, f)).toEqual({ fresh: true, lagMs: 3 * (50 + 250) + 50, polls: 4, cache: 'DYNAMIC', metadataRelease: null });
   });
 
   it('gives up at its bound, never throwing, and keeps the last cache status seen', async () => {
@@ -258,6 +258,17 @@ describe('probeOriginPointer', () => {
     expect(result).toMatchObject({ fresh: false, cache: 'HIT' });
     expect(result.lagMs).toBeGreaterThanOrEqual(1_000);
     expect(result.lagMs).toBeLessThan(1_000 + 300);
+  });
+
+  it('reports the release the row’s user metadata names (Phase 1a), or null when it names none', async () => {
+    const withMetadata = (etag: string, metadata: unknown) => ({ body: JSON.stringify({ etag: `"${etag}"`, metadata }), headers: { 'cf-cache-status': 'DYNAMIC' } });
+    const c = clock(WRITTEN);
+    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, { format: 1, release: 7 })]))).toMatchObject({ fresh: true, metadataRelease: 7 });
+    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, {})]))).toMatchObject({ fresh: true, metadataRelease: null });
+    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, { release: '7' })]))).toMatchObject({ fresh: true, metadataRelease: null });
+    expect(await probe(c, fakeFetch(c, [withMetadata(ETAG, { release: 1.5 })]))).toMatchObject({ fresh: true, metadataRelease: null });
+    // An unreadable answer keeps the last readable one's value.
+    expect(await probe(c, fakeFetch(c, [withMetadata('0'.repeat(32), { release: 6 }), 'throw', withMetadata(ETAG, { release: 7 })]))).toMatchObject({ fresh: true, polls: 3, metadataRelease: 7 });
   });
 
   it('treats an oversized or malformed body as not yet', async () => {
