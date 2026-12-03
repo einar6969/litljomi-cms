@@ -33,15 +33,34 @@ export type LibraryFile = {
   usage: number | null;
 };
 
-type Props = { view: LibraryView; files: LibraryFile[]; activeId: string | null };
+/** Files picked for „Eyða" (H2, LibrarySelect): each card or row then has a checkbox. */
+export type LibrarySelection = { selected: ReadonlySet<string>; toggle: (id: string) => void };
+
+type Props = { view: LibraryView; files: LibraryFile[]; activeId: string | null; selection?: LibrarySelection };
+
+/** A file's checkbox while files are being picked, named by the file. */
+function Pick({ file, selection }: { file: LibraryFile; selection: LibrarySelection }) {
+  return (
+    <label className="lib-pick">
+      <input
+        type="checkbox"
+        checked={selection.selected.has(file.id)}
+        onChange={() => selection.toggle(file.id)}
+        aria-label={t.trash.library.pick.replace('{name}', file.filename)}
+        data-pick={file.id}
+      />
+    </label>
+  );
+}
 
 /**
  * The library's files (docs/plans/media-library.md section 6.1, 6.4): a grid of cards or a table,
  * from the same rows. The grid is one tab stop: the arrow keys, Home and End move between the
  * cards, Enter opens a file's details. Each card is a link named by the file's name and alt text,
- * its thumbnail decorative. When a file's details close, focus goes back to its card.
+ * its thumbnail decorative. When a file's details close, focus goes back to its card. While files
+ * are being picked (`selection`), each card and row has a checkbox of its own beside the link.
  */
-export function LibraryFiles({ view, files, activeId }: Props) {
+export function LibraryFiles({ view, files, activeId, selection }: Props) {
   const list = useRef<HTMLElement>(null);
   const opened = useRef(activeId);
   const activeIndex = Math.max(0, files.findIndex((f) => f.id === activeId));
@@ -90,6 +109,7 @@ export function LibraryFiles({ view, files, activeId }: Props) {
               <tr key={file.id} role="row" aria-current={file.id === activeId ? 'true' : undefined}>
                 <td role="cell">
                   <span className="lib-row">
+                    {selection ? <Pick file={file} selection={selection} /> : null}
                     <FileThumb file={file} />
                     <Link href={file.href} scroll={false} className="t" data-file-id={file.id}>
                       {file.filename}
@@ -120,7 +140,8 @@ export function LibraryFiles({ view, files, activeId }: Props) {
   return (
     <ul className="lib-grid" data-testid="library-grid" ref={(el) => void (list.current = el)} onKeyDown={move}>
       {files.map((file, i) => (
-        <li key={file.id}>
+        <li key={file.id} className={selection?.selected.has(file.id) ? 'picked' : undefined}>
+          {selection ? <Pick file={file} selection={selection} /> : null}
           <Link
             href={file.href}
             scroll={false}

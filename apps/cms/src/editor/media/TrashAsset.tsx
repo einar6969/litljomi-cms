@@ -1,0 +1,82 @@
+'use client';
+
+import { useState } from 'react';
+import { trashAssetsAction, type TrashAssetsResult, type TrashUse } from '@/app/(editor)/t/[tenant]/trash-actions';
+import { t } from '@/i18n/is';
+import { Button } from '@/ui/Button';
+import { Notice } from '@/ui/Notice';
+import { UsesList } from '../trash/UsesList';
+
+type Props = {
+  tenantSlug: string;
+  assetId: string;
+  /** Where the editor goes once the file is in the trash: the library. */
+  libraryHref: string;
+  trash?: (tenantSlug: string, ids: string[]) => Promise<TrashAssetsResult>;
+  onTrashed?: (href: string) => void;
+};
+
+type State = { step: 'idle' | 'confirm' | 'deleting' | 'done' | 'signed_out' | 'failed' } | { step: 'in_use'; uses: TrashUse[] };
+
+const goTo = (path: string) => window.location.assign(path);
+
+/**
+ * „Eyða" on a file's details (H2, docs/plans/2026-12-03-trash.md section 7; `api.trash_assets`):
+ * it asks first, then the file goes to the trash and the editor back to the library. A file in
+ * use (by an entry's draft or its published version) is refused, with each entry that uses it.
+ */
+export function TrashAsset({ tenantSlug, assetId, libraryHref, trash = trashAssetsAction, onTrashed = goTo }: Props) {
+  const d = t.trash;
+  const [state, setState] = useState<State>({ step: 'idle' });
+
+  const run = async () => {
+    setState({ step: 'deleting' });
+    let answer: TrashAssetsResult;
+    try {
+      answer = await trash(tenantSlug, [assetId]);
+    } catch {
+      answer = { ok: false, code: 'error' };
+    }
+    if (!answer.ok) return setState({ step: answer.code === 'auth' ? 'signed_out' : 'failed' });
+    const row = answer.results.find((r) => r.id === assetId);
+    if (row?.result === 'trashed' || row?.result === 'already_trashed') {
+      setState({ step: 'done' });
+      onTrashed(libraryHref);
+    } else if (row?.result === 'in_use') setState({ step: 'in_use', uses: row.uses });
+    else setState({ step: 'failed' });
+  };
+
+  const busy = state.step === 'deleting' || state.step === 'done';
+  return (
+    <section className="lib-trash" aria-labelledby="asset-trash-title" data-testid="asset-trash">
+      <h3 id="asset-trash-title">{d.file.title}</h3>
+      {state.step === 'confirm' || busy ? (
+        <>
+          <p className="text-sm">{d.file.confirm}</p>
+          <div className="acts">
+            <Button variant="danger" size="sm" disabled={busy} onClick={() => void run()}>
+              {busy ? d.deleting : d.confirmButton}
+            </Button>
+            <Button size="sm" disabled={busy} onClick={() => setState({ step: 'idle' })}>
+              {d.cancel}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <Button size="sm" className="self-start" onClick={() => setState({ step: 'confirm' })}>
+          {d.delete}
+        </Button>
+      )}
+      {state.step === 'in_use' ? (
+        <Notice as="div" tone="error" role="alert">
+          <strong>{d.file.inUse}</strong>
+          <UsesList uses={state.uses} />
+        </Notice>
+      ) : state.step === 'failed' || state.step === 'signed_out' ? (
+        <Notice tone="error" role="alert">
+          {state.step === 'signed_out' ? t.editor.signedOut : d.file.failed}
+        </Notice>
+      ) : null}
+    </section>
+  );
+}

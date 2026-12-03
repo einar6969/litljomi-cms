@@ -94,6 +94,27 @@ async function signThumbnails(client: SupabaseClient, files: readonly ListedFile
 /** The asset_usage queries name at most this many files each, so the URL stays short. */
 const USAGE_CHUNK = 60;
 
+/**
+ * Signed thumbnails of files in the trash (H2), by file id, for the trash's page: `api.asset_list`
+ * lists trashed files too, under RLS, and every query names the tenant. A file without a thumbnail,
+ * or one that cannot be signed, is absent: its row asks for it from the browser, as the library does.
+ */
+export async function loadTrashThumbnails(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Map<string, string>> {
+  const rows: ListedFile[] = [];
+  for (let i = 0; i < ids.length; i += USAGE_CHUNK) {
+    const { data, error } = await client.from('asset_list').select(LIST_COLUMNS).eq('tenant_id', tenantId).in('id', ids.slice(i, i + USAGE_CHUNK));
+    if (error) throw new Error(`asset_list: ${error.code}`);
+    rows.push(...((data ?? []) as ListedFile[]));
+  }
+  const signed = await signThumbnails(client, rows);
+  const urls = new Map<string, string>();
+  for (const row of rows) {
+    const url = row.thumb_path === null ? undefined : signed.get(row.thumb_path);
+    if (url) urls.set(row.id, url);
+  }
+  return urls;
+}
+
 /** How many entries use each of the files (`api.asset_usage`), for the list view's column. */
 export async function loadUsageCounts(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Map<string, number>> {
   const counts = new Map<string, number>(ids.map((id) => [id, 0]));

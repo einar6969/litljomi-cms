@@ -27,7 +27,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // One asset's own page (spec §5.6), linked from the image field: the library's detail panel
 // (docs/plans/media-library.md section 6.1) on a page of its own. The asset is read from
 // api.asset_list under the editor's session, filtered to the tenant of the URL: an asset of another
-// tenant, an archived one, or a malformed id is simply not found. The file is shown by its
+// tenant, one in the trash, or a malformed id is simply not found. The file is shown by its
 // thumbnail through a short-lived signed URL; for a file without one the page signs nothing and
 // the detail asks for the preview, which makes the thumbnail (asset-actions.ts). Rendering never
 // writes.
@@ -57,6 +57,7 @@ export default async function AssetPage({ params }: Props) {
           url={detail.url}
           usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof))}
           originalHref={`${libraryPath}/${detail.file.id}/original`}
+          trash={{ tenantSlug: tenant.slug, libraryHref: libraryPath }}
         />
       </main>
     </>

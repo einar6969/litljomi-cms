@@ -80,7 +80,7 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
 });
 
 describe('the entry list search and status filter (M2-10)', () => {
-  it('without search params lists the type\'s entries that are not archived', async () => {
+  it('without search params lists the type\'s entries that are not in the trash', async () => {
     await render();
     expect(rows.calls).toContainEqual(['eq', 'tenant_id', TENANT.id]);
     expect(rows.calls).toContainEqual(['eq', 'type', 'news']);
@@ -97,7 +97,7 @@ describe('the entry list search and status filter (M2-10)', () => {
   });
 
   it('is a GET search form back to the list, showing the URL\'s state', async () => {
-    const html = await render({ q: 'Brauð "ársins"', status: 'archived' });
+    const html = await render({ q: 'Brauð "ársins"', status: 'changed' });
     const form = html.match(/<form[^>]*>/)?.[0] ?? '';
     for (const attr of ['role="search"', 'aria-label="Leit og sía"', 'method="get"', 'action="/t/acme/news"']) expect(form).toContain(attr);
     expect(html).toMatch(/<label for="entry-search"[^>]*>Leita í titlum<\/label>/);
@@ -105,16 +105,16 @@ describe('the entry list search and status filter (M2-10)', () => {
     for (const attr of ['name="q"', 'type="search"', 'value="Brauð &quot;ársins&quot;"']) expect(input).toContain(attr);
     // The status is a radio group (a segmented control, StatusFilterControl), named by its legend.
     expect(html).toMatch(/<fieldset[^>]*class="seg seg-filter"[^>]*><legend class="sr-only">Staða<\/legend>/);
-    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="archived")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Í skjalasafni">Í skjalasafni<\/span><\/label>/);
+    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="changed")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Óbirtar breytingar">Óbirtar breytingar<\/span><\/label>/);
     expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="unpublished")(?![^>]*checked)[^>]*\/><span class="seg-text" data-text="Tekið af vef">Tekið af vef<\/span><\/label>/);
     expect(html).toMatch(/<button type="submit"[^>]*>Sía<\/button>/);
   });
 
-  it('offers every status in the filter, and "all but archived" first', async () => {
+  it('offers every status in the filter, and "all" first; the trash is not one of them (H2)', async () => {
     const html = await render();
     const options = [...html.matchAll(/<input(?=[^>]*type="radio")(?=[^>]*name="status")[^>]*value="([^"]*)"/g)].map((m) => m[1]);
-    expect(options).toEqual(['', 'draft', 'published', 'changed', 'unpublished', 'archived']);
-    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Allar nema í skjalasafni">Allar nema í skjalasafni<\/span><\/label>/);
+    expect(options).toEqual(['', 'draft', 'published', 'changed', 'unpublished']);
+    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Allar">Allar<\/span><\/label>/);
   });
 
   it('offers to clear the filter only while one is applied', async () => {
@@ -130,7 +130,10 @@ describe('the entry list search and status filter (M2-10)', () => {
     expect(filtered).not.toContain('Engar færslur ennþá.');
   });
 
-  it('ignores an unknown status', async () => {
+  it('ignores an unknown status, the old archived filter included (H2)', async () => {
+    await render({ status: 'archived' });
+    expect(rows.calls).toContainEqual(['is', 'archived_at', null]);
+    expect(rows.calls.some(([m, c]) => m === 'eq' && c === 'status')).toBe(false);
     await render({ status: 'deleted' });
     expect(rows.calls).toContainEqual(['is', 'archived_at', null]);
     expect(rows.calls.some(([m, c]) => m === 'eq' && c === 'status')).toBe(false);
@@ -172,13 +175,6 @@ describe('a manually ordered type (A12; spec §5.1)', () => {
     expect(rows.calls).toContainEqual(['eq', 'status', 'published']);
     expect(rows.calls.filter(([m]) => m === 'order')[0]).toEqual(['order', 'order_position', { ascending: true }]);
     expect(html).toContain('Aðeins færslur sem passa við leitina eru sýndar.');
-  });
-
-  it('lists archived entries in the same order, with nothing to move: an archived entry has no place on the site', async () => {
-    const html = await render({ status: 'archived' });
-    expect(rows.calls.filter(([m]) => m === 'order')[0]).toEqual(['order', 'order_position', { ascending: true }]);
-    expect(html).not.toContain('data-handle');
-    expect(html).not.toContain('entry-table ordered');
   });
 
   it('a type ordered by a field keeps its list by last change', async () => {

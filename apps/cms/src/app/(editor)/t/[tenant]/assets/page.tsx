@@ -3,7 +3,8 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SearchShortcut } from '@/editor/SearchShortcut';
 import { AssetDetail } from '@/editor/media/AssetDetail';
-import { LibraryFiles, type LibraryFile } from '@/editor/media/LibraryFiles';
+import type { LibraryFile } from '@/editor/media/LibraryFiles';
+import { LibrarySelect } from '@/editor/media/LibrarySelect';
 import { isLibraryFiltered, libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, MAX_LIBRARY_PAGE, parseLibraryState, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
@@ -174,7 +175,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               </div>
             ) : (
               <>
-                <LibraryFiles view={state.view} files={files} activeId={openFile} />
+                <LibrarySelect tenantSlug={tenant.slug} view={state.view} files={files} activeId={openFile} />
                 {listed.hasMore && state.page < MAX_LIBRARY_PAGE ? (
                   <Link href={href({ page: state.page + 1, file: null })} className="btn btn-line lib-more" scroll={false}>
                     {t.library.more}
@@ -193,6 +194,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof))}
               originalHref={`${base}/${detail.file.id}/original`}
               closeHref={closeHref}
+              trash={{ tenantSlug: tenant.slug, libraryHref: closeHref }}
             />
           ) : null}
         </div>

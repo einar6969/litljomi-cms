@@ -113,8 +113,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const now = new Date();
   const base = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   const filtered = isFiltered(filter);
-  // Archived entries have no place on the site, and api.move_entry refuses them: listed, not moved.
-  const movable = manual && filter.status !== 'archived';
+  // Entries in the trash are never listed here (H2), so every listed row of a manual type moves.
+  const movable = manual;
   const orderedRows: OrderedRow[] = !movable ? [] : rows.map((row) => ({
     id: row.id,
     href: entryHref(tenant.slug, type.name, row),

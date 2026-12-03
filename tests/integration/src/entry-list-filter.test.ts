@@ -106,7 +106,6 @@ describe('entry list search and status filter (M2-10)', () => {
     expect(await list('editor_labak', { q, status: 'published' })).toEqual(sorted('published'));
     expect(await list('editor_labak', { q, status: 'changed' })).toEqual(sorted('changed'));
     expect(await list('editor_labak', { q, status: 'unpublished' })).toEqual(sorted('unpublished'));
-    expect(await list('editor_labak', { q, status: 'archived' })).toEqual(sorted('archived'));
     expect(await list('editor_labak', { q, status: null })).toEqual(sorted('draft', 'published', 'changed', 'unpublished', 'other'));
   });
 
@@ -118,7 +117,7 @@ describe('entry list search and status filter (M2-10)', () => {
 
   it('gives a non-member, a revoked editor and a platform admin without membership nothing', async () => {
     for (const as of ['outsider', 'revoked', 'platform_admin'] as const) {
-      for (const status of [null, 'draft', 'published', 'unpublished', 'archived'] as const) {
+      for (const status of [null, 'draft', 'published', 'unpublished'] as const) {
         expect(await list(as, { q: token, status })).toEqual([]);
       }
     }

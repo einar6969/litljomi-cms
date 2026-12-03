@@ -156,14 +156,16 @@ export const is = {
       draft: 'Uppkast',
       published: 'Birt',
       changed: 'Óbirtar breytingar',
-      archived: 'Í skjalasafni',
+      // H2 (DRAFT): an entry in the trash. Lists leave such entries out; its own page says so.
+      archived: 'Í ruslakörfu',
     },
     // M2-10: the list's title search and status filter.
     filter: {
       label: 'Leit og sía',
       search: 'Leita í titlum',
       status: 'Staða',
-      all: 'Allar nema í skjalasafni',
+      // H2 (DRAFT): every entry; the trash keeps the deleted ones.
+      all: 'Allar',
       // Published once and then taken off the site; the same words as the publication badge.
       unpublished: 'Tekið af vef',
       submit: 'Sía',
@@ -331,7 +333,8 @@ export const is = {
     reference: {
       none: '— Engin færsla valin —',
       loading: 'Sæki færslur…',
-      missing: 'Valin færsla finnst ekki (henni hefur verið eytt eða hún sett í skjalasafn)',
+      // H2 (DRAFT): the archive is gone; a deleted entry is in the trash or deleted for good.
+      missing: 'Valin færsla finnst ekki (henni hefur verið eytt)',
       loadError: 'Ekki tókst að sækja færslurnar.',
       truncated: 'Aðeins fyrstu 200 færslurnar eru sýndar.',
       notListed: 'Valin færsla (ekki meðal þeirra sem sýndar eru)',
@@ -360,18 +363,6 @@ export const is = {
       droppedImages: 'Myndum var sleppt úr textanum sem var límdur inn.',
       droppedTables: 'Töflum var sleppt úr textanum sem var límdur inn; texti þeirra kom inn sem málsgreinar.',
       droppedBoth: 'Myndum og töflum var sleppt úr textanum sem var límdur inn; texti taflnanna kom inn sem málsgreinar.',
-    },
-    // A6 (draft): archiving an entry that is not published. Nothing in the editor brings it back.
-    archive: {
-      title: 'Skjalasafn',
-      hint: 'Færsla sem er ekki birt má setja í skjalasafn. Hún hverfur þá úr listanum.',
-      button: 'Setja í skjalasafn',
-      confirm: 'Viltu setja færsluna í skjalasafn? Hún hverfur úr listanum og ekki er hægt að sækja hana aftur hér.',
-      confirmButton: 'Já, setja í skjalasafn',
-      cancel: 'Hætta við',
-      archiving: 'Set í skjalasafn…',
-      published: 'Færslan er birt. Taktu hana af vef áður en hún er sett í skjalasafn.',
-      failed: 'Ekki tókst að setja færsluna í skjalasafn. Reyndu aftur.',
     },
     // Named when a publish finds no slug; nobody sets one by hand.
     slug: {
@@ -444,7 +435,8 @@ export const is = {
     reference: {
       line: '{field}: {target} {reason}',
       unpublished: 'er ekki birt.',
-      archived: 'er í skjalasafni.',
+      // H2 (DRAFT): the referenced entry is in the trash.
+      archived: 'er í ruslakörfunni.',
       notFound: 'finnst ekki.',
       unknownEntry: 'færslan sem vísað er í',
       image: 'myndin sem vísað er í',
@@ -533,6 +525,75 @@ export const is = {
       none: 'Þessi skrá er hvergi í notkun.',
       live: 'Á vefnum',
       draft: 'Í uppkasti',
+    },
+  },
+  // H2 (DRAFT): „Eyða" and the trash (docs/plans/2026-12-03-trash.md section 7). `{n}` and `{name}`
+  // are filled in by the code; which of a pair of words applies is decided in editor/trash/words.ts
+  // (singular when n ends in 1 but not in 11).
+  trash: {
+    title: 'Ruslakarfa',
+    delete: 'Eyða',
+    confirmButton: 'Já, eyða',
+    cancel: 'Hætta við',
+    deleting: 'Eyði…',
+    restore: 'Endurheimta',
+    restoring: 'Endurheimti…',
+    purge: 'Eyða endanlega',
+    purgeConfirm: 'Eyða endanlega? Ekki er hægt að afturkalla það.',
+    purgeConfirmButton: 'Já, eyða endanlega',
+    failed: 'Það tókst ekki. Reyndu aftur.',
+    // The entry form's section, on every entry but a singleton.
+    entry: {
+      title: 'Eyða færslu',
+      confirm: 'Viltu eyða færslunni? Hún fer í ruslakörfuna og hægt er að endurheimta hana í 30 daga.',
+      confirmPublished: 'Viltu eyða færslunni? Hún verður tekin af vef og fer í ruslakörfuna, þar sem hægt er að endurheimta hana í 30 daga.',
+      failed: 'Ekki tókst að eyða færslunni. Reyndu aftur.',
+      // The page of an entry in the trash (an old link).
+      inTrash: 'Þessi færsla er í ruslakörfunni. Endurheimtu hana til að breyta henni.',
+      slugTaken: 'Ekki er hægt að endurheimta færsluna: önnur færsla er komin með slóðina hennar.',
+      singletonTaken: 'Ekki er hægt að endurheimta færsluna: síðan er þegar til.',
+    },
+    // A file's page and the library.
+    file: {
+      title: 'Eyða skrá',
+      confirm: 'Viltu eyða skránni? Hún fer í ruslakörfuna og hægt er að endurheimta hana í 30 daga.',
+      inUse: 'Ekki er hægt að eyða skránni því hún er í notkun. Fjarlægðu hana fyrst úr þessum færslum:',
+      failed: 'Ekki tókst að eyða skránni. Reyndu aftur.',
+    },
+    library: {
+      select: 'Velja skrár',
+      pick: 'Velja {name}',
+      selectedOne: '{n} skrá valin',
+      selectedMany: '{n} skrár valdar',
+      confirmMany: 'Viltu eyða {n} skrám? Þær fara í ruslakörfuna og hægt er að endurheimta þær í 30 daga.',
+      trashedOne: '{n} skrá fór í ruslakörfuna.',
+      trashedMany: '{n} skrár fóru í ruslakörfuna.',
+      inUse: '{name} er í notkun og var ekki eytt:',
+    },
+    // The trash's own page.
+    page: {
+      empty: 'Ruslakarfan er tóm.',
+      emptyBody: 'Það sem þú eyðir er geymt hér í 30 daga.',
+      intro: 'Það sem er eytt er geymt hér í 30 daga og eyðist þá sjálfkrafa.',
+      image: 'Mynd',
+      document: 'Skjal',
+      deletedToday: 'Eytt í dag',
+      deletedYesterday: 'Eytt í gær',
+      deletedDaysOne: 'Eytt fyrir {n} degi',
+      deletedDaysMany: 'Eytt fyrir {n} dögum',
+      byYou: 'af þér',
+      purgeInOne: 'Eyðist sjálfkrafa eftir {n} dag',
+      purgeInMany: 'Eyðist sjálfkrafa eftir {n} daga',
+      purgeSoon: 'Eyðist sjálfkrafa innan skamms',
+      restored: 'Endurheimt.',
+      openEntry: 'Opna færsluna',
+      openFile: 'Opna skrána',
+      purged: 'Eytt endanlega.',
+      gone: 'Þetta er ekki lengur í ruslakörfunni.',
+      entryInUse: 'Ekki er hægt að eyða færslunni endanlega því vísað er í hana. Fjarlægðu tilvísanirnar fyrst úr þessum færslum:',
+      fileInUse: 'Ekki er hægt að eyða skránni endanlega því hún er í notkun. Fjarlægðu hana fyrst úr þessum færslum:',
+      stillPublic: 'Eldri útgáfa er enn á vefnum. Hægt verður að eyða endanlega eftir um tvær klukkustundir.',
+      inFlight: 'Verið er að taka færsluna af vef. Reyndu aftur eftir smástund.',
     },
   },
   // Media library L5: several files per upload, DRAFT. `{p}`, `{done}`, `{total}`, `{n}`, `{f}` and
