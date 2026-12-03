@@ -320,10 +320,10 @@ describe('preview endpoint: refused tokens (§7.5, §13.2)', () => {
     }
   });
 
-  it('an archived entry is not found, though its token is valid', async () => {
+  it('a trashed entry is not found, though its token is valid', async () => {
     const id = await newEntry(editor, 'labak', news(await labakAsset(), 'Í geymslu'));
     const t = await token(editor, 'labak', id);
-    await rpc(editor, 'archive_entry', { p_entry_id: id });
+    await rpc(editor, 'trash_entry', { p_entry_id: id });
     const res = await get('labak', t);
     expect([res.status, await res.json()]).toEqual([404, { error: 'not_found' }]);
   });

@@ -53,7 +53,7 @@ beforeAll(async () => {
   ids.b = await file('editor_labak', 'baka', 1000);
   ids.c = await file('editor_labak', 'ceres', 2000, { alt: 'Kleina', credit: 'Þóra Ægisdóttir' });
   ids.taken = await file('editor_labak', 'dagur', 500);
-  await rpc('editor_labak', 'archive_asset', { p_asset_id: ids.taken });
+  await rpc('editor_labak', 'trash_assets', { p_asset_ids: [ids.taken] });
   ids.demo = await file('editor_demo', 'arfur', 3000, { caption: `Nýbakað 100% ${token}` });
   // b is used by the draft of a labak news entry.
   const entry = await withTx('editor_labak', (e) => one<string>(e, `select api.create_entry($1, 'news')`, [TENANT.labak]));

@@ -43,7 +43,8 @@ grant execute on function tests.asset(text) to anon, authenticated, service_role
 select has_table('cms', 'assets', 'cms.assets exists');
 select columns_are('cms', 'assets', array['id', 'tenant_id', 'original_path', 'filename', 'mime', 'bytes',
     'width', 'height', 'sha256', 'focal_x', 'focal_y', 'default_alt', 'public_path', 'created_at', 'created_by',
-    'archived_at', 'caption', 'credit', 'thumb_path'], -- the last three: media library L1 (117_media_library)
+    'archived_at', 'caption', 'credit', 'thumb_path', -- media library L1 (117_media_library)
+    'trashed_by'], -- the trash (119_trash)
   'assets columns');
 select set_eq($$ select a.attname::text from pg_catalog.pg_attribute a
      where a.attrelid = 'cms.assets'::regclass and a.attnum > 0 and not a.attisdropped and a.attnotnull $$,
@@ -55,9 +56,9 @@ select fk_ok('cms', 'assets', array['tenant_id'], 'cms', 'tenants', array['id'],
 select col_default_is('cms', 'assets', 'created_by', 'auth.uid()', 'assets.created_by defaults to auth.uid()');
 select ok((select c.relrowsecurity from pg_catalog.pg_class c where c.oid = 'cms.assets'::regclass), 'RLS enabled on assets');
 
--- The deferred foreign keys from Task 7: composite with tenant_id (§4.1 rule 3);
--- revision_refs restricts deletion like its other keys, draft_refs keeps the
--- default (no action) like its entry target.
+-- The deferred foreign keys from Task 7: composite with tenant_id (§4.1 rule 3).
+-- Both cascade on delete since the trash (20261203100000_trash; 119_trash):
+-- only the purge deletes an asset, and it refuses while one is in use.
 select fk_ok('cms', 'draft_refs', array['tenant_id', 'target_asset_id'], 'cms', 'assets', array['tenant_id', 'id'],
   'draft_refs (tenant_id, target_asset_id) references assets (tenant_id, id)');
 select fk_ok('cms', 'revision_refs', array['tenant_id', 'target_asset_id'], 'cms', 'assets', array['tenant_id', 'id'],
@@ -67,13 +68,14 @@ select fk_ok('cms', 'revision_refs', array['tenant_id', 'target_asset_id'], 'cms
 select results_eq($$ select conname::text collate "default", confdeltype::text from pg_catalog.pg_constraint
      where confrelid = 'cms.assets'::regclass and conrelid in ('cms.draft_refs'::regclass, 'cms.revision_refs'::regclass)
      order by 1 $$,
-  $$ values ('draft_refs_tenant_id_target_asset_id_fkey', 'a'), ('revision_refs_tenant_id_target_asset_id_fkey', 'r') $$,
-  'asset foreign keys: draft_refs no action, revision_refs on delete restrict');
+  $$ values ('draft_refs_tenant_id_target_asset_id_fkey', 'c'), ('revision_refs_tenant_id_target_asset_id_fkey', 'c') $$,
+  'asset foreign keys: draft_refs and revision_refs on delete cascade');
 
 -- Grants exactly as §4.5 and the plan. Table level: SELECT only; INSERT and
 -- UPDATE are per column, so editors never set public_path (worker-owned).
 select table_privs_are('cms', 'assets', 'authenticated', array['SELECT'], 'authenticated: table-level select only on assets');
-select table_privs_are('cms', 'assets', 'service_role', array['SELECT'], 'service_role: table-level select only on assets');
+select table_privs_are('cms', 'assets', 'service_role', array['SELECT', 'DELETE'],
+  'service_role: table-level select, and delete for the purge (20261203100000_trash), on assets');
 select table_privs_are('cms', 'assets', 'anon', array[]::text[], 'anon: nothing on assets');
 select set_eq($$ select * from tests.column_privs('authenticated', 'cms.assets') $$,
   $$ values ('id', 'INSERT'), ('tenant_id', 'INSERT'), ('original_path', 'INSERT'), ('filename', 'INSERT'),
@@ -91,7 +93,7 @@ select is_empty($$ select * from tests.column_privs('anon', 'cms.assets') $$, 'a
 select policies_are('cms', 'assets', array['assets_select_member', 'assets_insert_member', 'assets_update_member'],
   'assets policies: select, insert, update for members');
 select triggers_are('cms', 'assets', array['assets_force_actor', 'assets_check_actor', 'assets_audit_insert',
-    'assets_audit_update'],
+    'assets_audit_update', 'assets_set_trashed_by'],
   'assets triggers: force_actor and check_actor on created_by (decision 11), and the audit triggers (Task 10)');
 
 -- Buckets (§5.6). media-private also carries the upload limits of §5.6 (JPEG,
@@ -256,7 +258,7 @@ select throws_ok($$ update cms.assets set original_path = 'x' where id = tests.a
 select throws_ok($$ update cms.assets set created_by = auth.uid() where id = tests.asset('f203') $$,
   '42501', null, 'editor cannot change created_by');
 select throws_ok($$ delete from cms.assets where id = tests.asset('f203') $$,
-  '42501', null, 'editor cannot delete assets (not hard-deleted in v1, §4.3)');
+  '42501', null, 'editor cannot delete assets (only the service role''s purge does, §4.3)');
 
 -- Isolation (§4.5 tenant policy).
 select results_eq($$ select id from cms.assets order by id $$,
@@ -289,7 +291,8 @@ select throws_ok($$ insert into cms.assets (id, tenant_id, original_path, filena
   values (tests.asset('f210'), tests.tenant('labak'), tests.tenant('labak') || '/' || tests.asset('f210') || '/a.jpg',
           'a.jpg', 'image/jpeg', 1000, 1, 1, repeat('a', 64)) $$,
   '42501', null, 'service_role cannot insert assets');
-select throws_ok($$ delete from cms.assets $$, '42501', null, 'service_role cannot delete assets');
+-- service_role's DELETE is the purge's (20261203100000_trash, 119_trash); not exercised here.
+select ok(has_table_privilege('service_role', 'cms.assets', 'DELETE'), 'service_role may delete assets (the purge)');
 select set_eq($$ select id from cms.assets $$,
   $$ values (tests.asset('f201')), (tests.asset('f202')), (tests.asset('f203')), (tests.asset('f204')) $$,
   'service_role reads every asset, in both tenants');
@@ -354,16 +357,18 @@ select throws_ok($$ insert into cms.revisions (tenant_id, entry_id, draft_versio
           tests.persona('editor_labak')) $$,
   '23503', null, 'a revision referencing a missing asset is refused');
 
--- Owner context: a referenced asset cannot be deleted. With the draft's
--- references gone, the revision's reference still restricts it.
+-- Owner context: deleting a referenced asset takes every reference to it along
+-- (on delete cascade, 20261203100000_trash). Only the purge deletes, and it
+-- refuses while a current draft or published revision refers to it (119_trash).
 select tests.act_as_owner();
-select throws_ok($$ delete from cms.assets where id = tests.asset('f201') $$,
-  '23503', null, 'an asset referenced by a draft and a revision cannot be deleted');
-update cms.drafts set data = '{}' where entry_id = tests.entry('c201');
-select is_empty($$ select 1 from cms.draft_refs where entry_id = tests.entry('c201') $$, 'c201''s draft_refs are cleared');
-select throws_like($$ delete from cms.assets where id = tests.asset('f201') $$,
-  '%"revision_refs_tenant_id_target_asset_id_fkey" on table "revision_refs"',
-  'an asset referenced by a revision cannot be deleted (on delete restrict)');
+-- The stray '$."x"' row above is removed first, so the path is free below.
+delete from cms.draft_refs where entry_id = tests.entry('c201') and path = '$."x"';
+select lives_ok($$ delete from cms.assets where id = tests.asset('f201') $$,
+  'an asset referenced by a draft and a revision can be deleted (cascade)');
+select is_empty($$ select 1 from cms.draft_refs where target_asset_id = tests.asset('f201') $$,
+  'its draft references went with it');
+select is_empty($$ select 1 from cms.revision_refs where target_asset_id = tests.asset('f201') $$,
+  'its revision references went with it; the revision stays');
 -- A composite key cannot pair a labak row with a demo asset, even for the owner.
 select throws_ok($$ insert into cms.draft_refs (tenant_id, entry_id, path, target_asset_id)
   values (tests.tenant('labak'), tests.entry('c201'), '$."x"', tests.asset('f202')) $$,

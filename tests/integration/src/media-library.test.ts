@@ -96,7 +96,8 @@ async function entry(title: string) {
     const request = await withTx('editor_labak', (e) => one<string>(e, 'select api.request_unpublish($1)', [id]));
     await commit(request, 'select api.worker_commit_unpublish($1)', []);
   };
-  const archive = () => withTx('editor_labak', (e) => e.query('select api.archive_entry($1)', [id]));
+  // Into the trash (20261203100000_trash), which replaced the archive.
+  const archive = () => withTx('editor_labak', (e) => e.query('select api.trash_entry($1)', [id]));
   return { id, title, save, publish, unpublish, archive };
 }
 
@@ -209,8 +210,12 @@ describe('the library views through PostgREST', () => {
       { asset_id: ids.live, entry_id: bread.id, type: 'news', title: bread.title, in_draft: false, in_published: true },
     ]);
     expect((await inUse(ids)).live).toBe(true);
-    // archive_asset refuses exactly this case, and no other here.
-    expect((await rpc('editor_labak', 'archive_asset', { p_asset_id: ids.live })).error).toEqual({ code: 'P0001', message: 'published_reference' });
+    // The trash refuses it: in use by the published revision only.
+    const trashed = await rpc('editor_labak', 'trash_assets', { p_asset_ids: [ids.live] });
+    expect(trashed.error).toBeNull();
+    expect(trashed.data).toEqual([
+      { asset_id: ids.live, result: 'in_use', uses: [{ entry_id: bread.id, type: 'news', title: bread.title, where: 'published' }] },
+    ]);
 
     // Withdrawn: nothing published names the file any more.
     await bread.unpublish();
@@ -323,7 +328,9 @@ describe('asset_summary', () => {
     await news.save(refs(withAlt));
     expect((await read()).unused).toBe(before.unused + 1);
 
-    expect((await rpc('editor_labak', 'archive_asset', { p_asset_id: noAlt })).error).toBeNull();
+    expect(await rpc('editor_labak', 'trash_assets', { p_asset_ids: [noAlt] })).toEqual({
+      data: [{ asset_id: noAlt, result: 'trashed', uses: null }], error: null,
+    });
     expect(await read()).toEqual({
       ...before, files: before.files + 1, images: before.images + 1, bytes: before.bytes + 3000, archived: before.archived + 1,
     });

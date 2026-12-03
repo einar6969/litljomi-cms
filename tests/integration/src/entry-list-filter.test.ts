@@ -59,7 +59,7 @@ beforeAll(async () => {
   await publish('editor_labak', ids.unpublished);
   await unpublish('editor_labak', ids.unpublished);
   ids.archived = await entry('editor_labak', TENANT.labak, `Þórubakarí gamalt ${token}`);
-  await withTx('editor_labak', (e) => e.query('select api.archive_entry($1)', [ids.archived]));
+  await withTx('editor_labak', (e) => e.query('select api.trash_entry($1)', [ids.archived]));
   ids.other = await entry('editor_labak', TENANT.labak, `Kleinur ${token}`);
   // demo: an entry with the same words in its title, and one published.
   ids.demo = await entry('editor_demo', TENANT.demo, `Þórubakarí uppkast ${token}`);

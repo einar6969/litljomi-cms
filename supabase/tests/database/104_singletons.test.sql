@@ -102,10 +102,12 @@ select throws_ok($$ insert into cms.entries (tenant_id, type, singleton) values 
 select lives_ok($$ select api.create_entry(tests.tenant('labak'), 'page') $$, 'ordinary types are unaffected');
 
 -- ---------------------------------------------------------------------------
--- Archiving the singleton entry frees the type.
+-- An archived (trashed) singleton entry frees the type. No editor function trashes a singleton
+-- (api.trash_entry refuses it, 119_trash); singletons archived before the trash moved into it.
 select lives_ok($$ select set_config('tests.footer', api.create_singleton_entry(tests.tenant('labak'), 'footer')::text, true) $$,
   'labak footer opened');
-select lives_ok($$ select api.archive_entry(current_setting('tests.footer')::uuid) $$, 'the footer entry is archived');
+select lives_ok($$ update cms.entries set archived_at = now() where id = current_setting('tests.footer')::uuid $$,
+  'the footer entry is archived');
 select isnt(api.create_singleton_entry(tests.tenant('labak'), 'footer'), current_setting('tests.footer')::uuid,
   'opening footer after archiving creates a new entry');
 

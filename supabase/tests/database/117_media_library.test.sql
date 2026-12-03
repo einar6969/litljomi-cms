@@ -4,7 +4,7 @@
 --   1. cms.assets gains caption, credit and thumb_path with their checks, and authenticated may
 --      update exactly those three more columns.
 --   2. api.asset_list gains its library columns; in_use has the truth table of the plan's
---      section 4.1 and agrees with api.archive_asset's refusal.
+--      section 4.1 and agrees with api.trash_assets' refusal (archive_asset's until the trash).
 --   3. api.asset_usage: one row per file and entry.
 --   4. api.asset_summary, api.update_asset_text and api.set_asset_thumbnail, with the persona matrix.
 --   5. The audit event asset.updated records caption and credit; a thumbnail is not audited.
@@ -103,19 +103,21 @@ end;
 $$;
 grant execute on function tests.text_cell(text), tests.thumb_cell(text, text), tests.summary_cell(), tests.view_cell(text)
   to anon, authenticated, service_role;
--- An archive attempt that is undone whether or not it was allowed: 'archived' or the refusal.
-create function tests.archive_cell(p_key text) returns text
+-- A trash attempt (api.trash_assets, 20261203100000_trash) that is undone whatever its result.
+create function tests.trash_cell(p_key text) returns text
 language plpgsql
 set search_path = ''
 as $$
+declare
+  v_result text;
 begin
-  perform api.archive_asset(tests.k(p_key));
-  raise exception 'archived';
+  select t.result into v_result from api.trash_assets(array[tests.k(p_key)]) as t;
+  raise exception '%', v_result;
 exception when others then
   return sqlerrm;
 end;
 $$;
-grant execute on function tests.archive_cell(text) to authenticated;
+grant execute on function tests.trash_cell(text) to authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Catalog: the columns and their checks.
@@ -229,8 +231,10 @@ select set_eq($$ select indexname::text collate "default", indexdef from pg_cata
 select set_eq($$ select tablename::text collate "default", indexname::text collate "default" from pg_catalog.pg_indexes
      where schemaname = 'cms' and tablename in ('draft_refs', 'revision_refs') $$,
   $$ values ('draft_refs', 'draft_refs_pkey'), ('draft_refs', 'draft_refs_target_asset_tenant_idx'),
-            ('revision_refs', 'revision_refs_pkey'), ('revision_refs', 'revision_refs_target_asset_tenant_idx') $$,
-  'draft_refs and revision_refs: the primary key and the index led by the file, each');
+            ('revision_refs', 'revision_refs_pkey'), ('revision_refs', 'revision_refs_target_asset_tenant_idx'),
+            -- the trash's (20261203100000_trash): the same lookup by target entry
+            ('draft_refs', 'draft_refs_target_entry_tenant_idx'), ('revision_refs', 'revision_refs_target_entry_tenant_idx') $$,
+  'draft_refs and revision_refs: the primary key, the index led by the file and the one led by the entry, each');
 -- The audit triggers are the same two (050 pins the full trigger list).
 select set_eq($$ select t.tgname::text collate "default" from pg_catalog.pg_trigger t
      where t.tgrelid = 'cms.assets'::regclass and not t.tgisinternal and t.tgname::text like '%audit%' $$,
@@ -405,12 +409,14 @@ select results_eq($$ select id, tenant_id, filename, mime, width, height, focal_
              'Brauð'::text, tests.asset_path(tests.tenant('labak'), tests.k('a002'), 'braud.jpg'), null::timestamptz) $$,
   'asset_list: the original eleven columns are unchanged');
 
--- in_use and archive_asset never disagree about a published use: the archive is refused for exactly
--- the files a currently published revision names. The attempt is undone either way.
-select results_eq($$ select k, tests.archive_cell(k) from unnest(array['a001', 'a002', 'a003', 'a004', 'a005', 'a006', 'a007', 'a009']) k order by k $$,
-  $$ values ('a001', 'archived'), ('a002', 'published_reference'), ('a003', 'archived'), ('a004', 'archived'),
-            ('a005', 'archived'), ('a006', 'published_reference'), ('a007', 'published_reference'), ('a009', 'archived') $$,
-  'archive_asset refuses exactly the files a published revision names (a001 is in a draft only: L7)');
+-- in_use and the trash never disagree: api.trash_assets refuses exactly the files in_use marks
+-- (20261203100000_trash; until then archive_asset refused the published ones only). The attempt is
+-- undone either way.
+select results_eq($$ select k, tests.trash_cell(k) from unnest(array['a001', 'a002', 'a003', 'a004', 'a005', 'a006', 'a007', 'a009']) k order by k $$,
+  $$ select right(id::text, 4), case when in_use then 'in_use' else 'trashed' end from api.asset_list
+     where id in (select tests.k(k) from unnest(array['a001', 'a002', 'a003', 'a004', 'a005', 'a006', 'a007', 'a009']) k)
+     order by 1 $$,
+  'trash_assets refuses exactly the files asset_list.in_use marks');
 select set_eq($$ select asset_id from api.asset_usage where in_published $$,
   $$ values (tests.k('a002')), (tests.k('a006')), (tests.k('a007')) $$,
   'asset_usage.in_published names the same files');
