@@ -226,10 +226,13 @@ async function publishesFirstTime(title: string, secret: string, other: string):
   const before = webhooks().length;
   await processAndDeliver(r.requestId, fast);
   expect(await deliveryOf(r.requestId)).toMatchObject(delivered);
+  // Phase 1b: notified at once, then again after the CDN poll (the site does not answer "origin").
   const sent = webhooks().slice(before);
-  expect(sent).toHaveLength(1);
-  expect(signedWith(sent[0]!, [secret])).toBe(true);
-  expect(signedWith(sent[0]!, [other])).toBe(false);
+  expect(sent).toHaveLength(2);
+  for (const hook of sent) {
+    expect(signedWith(hook, [secret])).toBe(true);
+    expect(signedWith(hook, [other])).toBe(false);
+  }
   expect(news().some((e) => e.id === r.entryId)).toBe(true);
 }
 
@@ -250,7 +253,8 @@ describe('rotating a webhook secret', () => {
     accepted = [newValue];
     await publishesFirstTime('Aðeins nýi lykillinn', newValue, oldSecret);
 
-    expect(webhooks().length - before).toBe(3);
+    // Three publishes, each notified at once and again after the CDN poll (Phase 1b), none failed.
+    expect(webhooks().length - before).toBe(3 * 2);
     // Rotated in place, so the site row needs no other change.
     expect(await secretRef()).toBe(ref);
   });

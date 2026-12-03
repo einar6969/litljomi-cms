@@ -258,10 +258,12 @@ describe('processAndDeliver', () => {
     const d = await deliveryOf(published.requestId);
     expect(d).toMatchObject({ status: 'committed', notify_status: 'ok', notify_attempts: 1, live_status: 'ok', last_error: null });
     expect(d.release_id).not.toBeNull();
-    // The site received a signed webhook for that release and now renders the entry with its hash.
+    // The site received signed webhooks for that release and now renders the entry with its hash.
+    // Phase 1b: the origin route named the release, so the site was notified at once; it does not
+    // answer "pointer": "origin", so after the CDN poll it was notified again (§4.5).
     const sent = webhooks().slice(before);
-    expect(sent).toHaveLength(1);
-    expect(JSON.parse(sent[0]!.body.toString('utf8'))).toEqual({ tenant: 'labak', release: d.number });
+    expect(sent).toHaveLength(2);
+    for (const hook of sent) expect(JSON.parse(hook.body.toString('utf8'))).toEqual({ tenant: 'labak', release: d.number });
     const entry = news().find((e) => e.id === published.entryId);
     expect(entry?.slug).toBe(published.slug);
     expect(rendered?.release).toBe(d.number);
@@ -299,9 +301,9 @@ describe('processAndDeliver', () => {
       expect(d).toMatchObject({ notify_status: 'ok', live_status: 'not_confirmed' });
       expect(d.last_error).toMatchObject({ code: 'live_not_confirmed' });
       expect(JSON.stringify(d.last_error)).toContain(r.entryId);
-      // The stale site shows no marker for the new entry at all (no stale hash), so only the
-      // notification is sent; the stale-hash resend is proven in live-check.test.ts.
-      expect(webhooks().length - before).toBe(1);
+      // The stale site shows no marker for the new entry at all. Phase 1b: notified at once, then
+      // again after the CDN poll (§4.5); the next resend is due 10 s after that, past this window.
+      expect(webhooks().length - before).toBe(2);
     } finally {
       revalidates = true;
       rendered = await loadBundle();
@@ -1238,7 +1240,14 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
     // M5-01, finding 2: the run is killed after the release was delivered. Killed in the poll: the
     // poll's pause rejects. Killed in the live window: the run's last record never reaches the database.
     describe('a run killed before it recorded the live check (M5-01)', () => {
-      type Window = 'pointer poll' | 'live window';
+      type Window = 'pointer poll' | 'CDN wait after notifying' | 'live window';
+      // Phase 1b: in the 'pointer poll' window the origin route names no release (a delivery in
+      // today's order: killed before any notification); in 'CDN wait after notifying' it names the
+      // release, so the site was notified at once and the run is killed waiting for the CDN.
+      const originNotFresh = () => {
+        let t = Date.now();
+        return { fetch: (async () => new Response('{}')) as unknown as typeof fetch, now: () => (t += 1_000), sleep: async () => {} };
+      };
 
       async function killedRun(window: Window, t0: number) {
         const r = await requested('Keyrsla stöðvuð');
@@ -1248,9 +1257,14 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
         expect((await processRequestById(requestId)).status).toBe('committed');
         keepPage(r);
         const killed = new Error('killed');
-        if (window === 'pointer poll') {
+        if (window !== 'live window') {
           const stale = async () => new Response('{}');
-          const run = deliverTenant(TENANT.labak, { ...SLOW, now: () => t0, pointer: { fetch: stale as unknown as typeof fetch, sleep: async () => Promise.reject(killed) } });
+          const run = deliverTenant(TENANT.labak, {
+            ...SLOW,
+            now: () => t0,
+            pointer: { fetch: stale as unknown as typeof fetch, sleep: async () => Promise.reject(killed) },
+            ...(window === 'pointer poll' ? { origin: originNotFresh() } : {}),
+          });
           await expect(run).rejects.toBe(killed);
         } else {
           const db = interceptRpc((fn, args, call) =>
@@ -1274,7 +1288,12 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
           const withdrawn = await rpc<string>('request_unpublish', { p_entry_id: w.entryId });
           expect((await processRequestById(withdrawn)).status).toBe('committed');
           const killed = new Error('killed');
-          const run = deliverTenant(TENANT.labak, { ...SLOW, now: () => t0, pointer: { fetch: (async () => new Response('{}')) as unknown as typeof fetch, sleep: async () => Promise.reject(killed) } });
+          const run = deliverTenant(TENANT.labak, {
+            ...SLOW,
+            now: () => t0,
+            pointer: { fetch: (async () => new Response('{}')) as unknown as typeof fetch, sleep: async () => Promise.reject(killed) },
+            origin: originNotFresh(),
+          });
           await expect(run).rejects.toBe(killed);
           const d = await deliveryOf(withdrawn);
           expect(d).toMatchObject({ notify_status: 'pending', last_error: { withdrawals: [{ entryId: w.entryId, unchecked: true }] } });
@@ -1308,7 +1327,7 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
         }
       });
 
-      for (const window of ['pointer poll', 'live window'] as const) {
+      for (const window of ['pointer poll', 'CDN wait after notifying', 'live window'] as const) {
         it(`${window}, superseded: the withdrawal is left alone while the run can be alive, then checked, alerted once, and confirmed`, { timeout: 60_000 }, async () => {
           const t0 = Date.now();
           try {
