@@ -13,7 +13,7 @@ import type { FieldProps } from '../field-registry';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { Field } from '@/ui/Field';
+import { Field, fieldHelpId } from '@/ui/Field';
 import { Notice as NoticeBox, type NoticeTone } from '@/ui/Notice';
 
 type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null };
@@ -69,7 +69,7 @@ const imageOf = (value: unknown): ImageValue | null => {
  * uploaded as a chosen one is. Replacing an image, by upload or from the library, keeps the alt
  * text this use already has.
  */
-export function ImageField({ id, label, required, value, onChange }: FieldProps) {
+export function ImageField({ id, label, required, help, value, onChange }: FieldProps) {
   const tenant = useEditorTenant();
   const image = imageOf(value);
   const ref = image?._ref ?? null;
@@ -229,8 +229,14 @@ export function ImageField({ id, label, required, value, onChange }: FieldProps)
     </label>
   );
   return (
-    <fieldset className="fld">
+    <fieldset className="fld" aria-describedby={help ? fieldHelpId(id) : undefined}>
       <legend className="lab mb-1.5">{label}</legend>
+      {/* The module's help text (FieldKind.help), in Field's help slot and style, under the label. */}
+      {help ? (
+        <span id={fieldHelpId(id)} className="help mb-1.5">
+          {help}
+        </span>
+      ) : null}
       {image ? (
         <div className={added ? 'imgf settle' : 'imgf'}>
           {preview ? (

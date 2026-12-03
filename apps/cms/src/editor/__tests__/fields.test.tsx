@@ -171,6 +171,26 @@ describe('LinkField', () => {
 describe('ImageField', () => {
   const png = () => new File([new Uint8Array(1024)], 'Brauð.png', { type: 'image/png' });
 
+  it('shows the module\'s help text under its label, described by it; none when the module gives none', async () => {
+    await render(<ImageField {...field} help="Kemur í stað myndbandsins." value={undefined} onChange={vi.fn()} />);
+    const help = $('#field-x-help');
+    expect(help?.textContent).toBe('Kemur í stað myndbandsins.');
+    expect(help?.className).toContain('help');
+    expect($('fieldset')?.getAttribute('aria-describedby')).toBe('field-x-help');
+    // Under the label, before the image box.
+    expect($('fieldset > legend')?.nextElementSibling).toBe(help);
+    await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+    expect($('#field-x-help')).toBeNull();
+    expect($('fieldset')?.hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('gets its help text from the module through the form\'s descriptors (DLD\'s aboutIntro)', () => {
+    const fields = describeFields(getType('dld', 'site-images')!);
+    expect(fields.find((f) => f.key === 'aboutIntro')).toMatchObject({ kind: 'image', label: 'Um okkur – mynd efst', help: expect.stringContaining('myndbandsins') });
+    // A field without help is described exactly as before.
+    expect(fields.find((f) => f.key === 'homeIntro')).not.toHaveProperty('help');
+  });
+
   it('rejects a HEIC or a PDF before upload, with its message', async () => {
     await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
     await chooseFile($<HTMLInputElement>('#field-x')!, new File([new Uint8Array(10)], 'a.heic', { type: 'image/heic' }));

@@ -19,6 +19,8 @@ export type FieldProps = {
   id: string;
   label: string;
   required: boolean;
+  /** Help text the module gives the field (`FieldKind.help`). Shown by the image field so far. */
+  help?: string;
   value: unknown;
   onChange: (value: unknown) => void;
   /** A text field's longest length, a number field's largest value, or a list's most items. */

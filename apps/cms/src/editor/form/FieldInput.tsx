@@ -35,6 +35,7 @@ export function FieldInput({ field, id, label = field.label, value, onChange }: 
       id={id}
       label={label}
       required={field.required}
+      help={field.help}
       max={field.max}
       multiline={field.multiline}
       min={field.min}
