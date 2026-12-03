@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../alerts', () => ({ alert: (event: string, details: Record<string, unknown>) => mocks.alert(event, details) }));
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 
-const { clockOf, confirmRelease, confirmSite, confirmWithdrawals, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
+const { ORIGIN_LOG_WAIT_MS, clockOf, confirmRelease, confirmSite, confirmWithdrawals, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type StoredWithdrawal = import('../deliver').StoredWithdrawal;
 type WithdrawalState = import('../deliver').WithdrawalState;
@@ -772,7 +772,7 @@ describe('confirmRelease: the public pointer', () => {
     expect(infoLines('resend')).toHaveLength(1);
     expect(resend).toMatchObject({ tenant: 'prufa', release: 2, siteId: 's1', ok: true });
     expect(resend!.msSincePointerWrite).toBeGreaterThanOrEqual(40_000);
-    expect(infoLines('live check')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', status: 'ok', failures: 0 }]);
+    expect(infoLines('live check')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', status: 'ok', failures: 0, notifyMs: expect.any(Number), checkMs: expect.any(Number), msSincePointerWrite: expect.any(Number) }]);
     expect(JSON.stringify(info.mock.calls)).not.toMatch(/https?:|leyndo/);
   });
 
@@ -780,7 +780,56 @@ describe('confirmRelease: the public pointer', () => {
     site.pages.set('/n', { status: 500 });
     const p = pointerSeams([2]);
     await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t }, { pollMs: 20, timeoutMs: 200, pointer: p.seams });
-    expect(infoLines('live check')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', status: 'not_confirmed', failures: 1 }]);
+    expect(infoLines('live check')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', status: 'not_confirmed', failures: 1, notifyMs: expect.any(Number), checkMs: expect.any(Number), msSincePointerWrite: expect.any(Number) }]);
+  });
+
+  // Phase 0 instrumentation (docs/plans/2026-12-03-publish-latency.md): measurement only.
+  describe('the origin pointer, timed beside the CDN poll', () => {
+    const ORIGIN_URL = 'https://example.supabase.co/storage/v1/object/info/public/delivery/prufa/current.json';
+    function originSeams(answer: () => Promise<Response>) {
+      const urls: string[] = [];
+      const c = { t: Date.now() };
+      const fetch = (async (url: string) => {
+        urls.push(String(url));
+        events.push('origin');
+        return answer();
+      }) as unknown as typeof globalThis.fetch;
+      return { urls, seams: { fetch, now: () => c.t, sleep: async (ms: number) => void (c.t += ms) } };
+    }
+    const row = (etag: string) => new Response(JSON.stringify({ etag: `"${etag}"`, metadata: {} }), { headers: { 'cf-cache-status': 'DYNAMIC' } });
+
+    it('logs one line per delivery once the sites have settled, the CDN poll and the record unchanged', async () => {
+      const p = pointerSeams([2]);
+      const o = originSeams(async () => row('e1'));
+      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t, pointerEtag: 'e1' }, { pollMs: 20, timeoutMs: 1_000, pointer: p.seams, origin: o.seams });
+
+      expect(o.urls).toEqual([ORIGIN_URL]);
+      expect(p.urls).toEqual([POINTER_URL]);
+      expect(infoLines('pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: 20, polls: 1 }]);
+      expect(lags).toHaveLength(1);
+      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: expect.any(Number), polls: 1, cache: 'DYNAMIC' }]);
+      expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
+    });
+
+    it('never holds the notification or the run: a probe that hangs is logged unfinished', async () => {
+      const p = pointerSeams([2]);
+      const o = originSeams(() => new Promise<Response>(() => {}));
+      const started = Date.now();
+      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t, pointerEtag: 'e1' }, { pollMs: 20, timeoutMs: 1_000, pointer: p.seams, origin: o.seams });
+
+      expect(events.indexOf('notify /api/revalidate/s1')).toBeGreaterThan(-1);
+      expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
+      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, unfinished: true }]);
+      expect(Date.now() - started).toBeLessThan(ORIGIN_LOG_WAIT_MS + 1_000);
+    });
+
+    it('does not probe without the pointer’s etag (a retry, or a build from before Phase 0)', async () => {
+      const p = pointerSeams([2]);
+      const o = originSeams(async () => row('e1'));
+      await confirmRelease(db, { ...published, pointerWrittenAt: p.c.t }, { pollMs: 20, timeoutMs: 1_000, pointer: p.seams, origin: o.seams });
+      expect(o.urls).toEqual([]);
+      expect(infoLines('origin pointer')).toEqual([]);
+    });
   });
 
   // M3-08: the lag is stored on the release, before any site is notified.

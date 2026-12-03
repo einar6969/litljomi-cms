@@ -108,6 +108,93 @@ export async function waitForPublicPointer(o: PointerWaitInput): Promise<Pointer
   }
 }
 
+/** Poll the origin route about every 250 ms, for at most ORIGIN_PROBE_MAX_MS. */
+export const ORIGIN_POLL_MS = 250;
+export const ORIGIN_PROBE_MAX_MS = 5_000;
+
+/**
+ * The origin route of the tenant's pointer: storage-api's anonymous `info/public` route, which
+ * answers with the object's database row (version, etag, user metadata) and `cache-control:
+ * private, no-cache`, so the Storage CDN passes it through (`cf-cache-status: DYNAMIC`, measured on
+ * production 2026-12-03). It refuses a bucket that is not public.
+ */
+export function originPointerInfoUrl(supabaseUrl: string, tenantSlug: string): string {
+  return publicPointerUrl(supabaseUrl, tenantSlug).replace('/storage/v1/object/public/', '/storage/v1/object/info/public/');
+}
+
+export type OriginProbeInput = PointerSeams & {
+  supabaseUrl: string;
+  tenantSlug: string;
+  /** The MD5 (hex) of the pointer bytes written: the etag the origin's row reports once it is current. */
+  etag: string;
+  /** When the pointer was written (epoch ms). */
+  pointerWrittenAt: number;
+  maxMs?: number;
+};
+
+export type OriginProbeResult = {
+  /** The origin's row reported the written pointer's etag. */
+  fresh: boolean;
+  /** From the write to the matching answer, or to giving up. */
+  lagMs: number;
+  polls: number;
+  /** The last answer's `cf-cache-status` header (DYNAMIC expected), or null. */
+  cache: string | null;
+};
+
+/**
+ * Phase 0 measurement (docs/plans/2026-12-03-publish-latency.md): how soon the origin route serves
+ * the pointer just written, timed like waitForPublicPointer and run beside it. It gates nothing:
+ * the delivery logs the result. Polls originPointerInfoUrl until its JSON `etag` (quotes removed)
+ * equals `etag`, or until `maxMs` after it began. A fetch error, a status other than 200, an
+ * oversized or malformed body is "not yet". Never throws.
+ */
+export async function probeOriginPointer(o: OriginProbeInput): Promise<OriginProbeResult> {
+  const now = o.now ?? Date.now;
+  const sleep = o.sleep ?? defaultSleep;
+  const fetchFn = o.fetch ?? fetch;
+  const pollMs = o.pollMs ?? ORIGIN_POLL_MS;
+  const end = now() + (o.maxMs ?? ORIGIN_PROBE_MAX_MS);
+  const lag = () => Math.max(0, now() - o.pointerWrittenAt);
+  let url: string;
+  try {
+    url = originPointerInfoUrl(o.supabaseUrl, o.tenantSlug);
+  } catch {
+    return { fresh: false, lagMs: lag(), polls: 0, cache: null };
+  }
+  let polls = 0;
+  let cache: string | null = null;
+  for (;;) {
+    const left = end - now();
+    if (left <= 0) return { fresh: false, lagMs: lag(), polls, cache };
+    polls++;
+    const answer = await originEtag(fetchFn, url, Math.min(POINTER_FETCH_TIMEOUT_MS, left));
+    cache = answer.cache ?? cache;
+    if (answer.etag === o.etag) return { fresh: true, lagMs: lag(), polls, cache };
+    const at = now();
+    if (at < end) await sleep(Math.min(pollMs, end - at));
+  }
+}
+
+/** One origin read: the row's etag without quotes (null when unreadable) and the cache status. */
+async function originEtag(fetchFn: typeof fetch, url: string, timeoutMs: number): Promise<{ etag: string | null; cache: string | null }> {
+  try {
+    const response = await fetchFn(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(Math.max(1, timeoutMs)) });
+    const cache = response.headers.get('cf-cache-status');
+    if (response.status !== 200) {
+      await response.body?.cancel().catch(() => {});
+      return { etag: null, cache };
+    }
+    const text = await readCapped(response, MAX_POINTER_BYTES);
+    if (text === null) return { etag: null, cache };
+    const body: unknown = JSON.parse(text);
+    const etag = body !== null && typeof body === 'object' ? (body as { etag?: unknown }).etag : undefined;
+    return { etag: typeof etag === 'string' ? etag.replaceAll('"', '') : null, cache };
+  } catch {
+    return { etag: null, cache: null };
+  }
+}
+
 /** One poll: true when the URL answers 200 with a JSON object whose `release` is at least `release`. */
 async function servesRelease(fetchFn: typeof fetch, url: string, release: number, timeoutMs: number): Promise<boolean> {
   try {

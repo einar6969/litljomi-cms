@@ -34,6 +34,7 @@ import {
   type ContentType,
   type ModuleManifest,
 } from '@litljomi/cms-schema';
+import { createHash } from 'node:crypto';
 import type { Bundle, BundleEntry, Pointer } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import { supabaseUrl } from '../../lib/supabase/env';
@@ -114,7 +115,16 @@ export type BuildResult = {
    * resend (decision 48), which compares it with `Date.now()`: an injected `now` must be wall time.
    */
   pointerWrittenAt?: number;
+  /**
+   * Delivered only: the MD5 (hex) of the pointer bytes written, which Storage reports as the
+   * object's etag. Measurement only (Phase 0 of docs/plans/2026-12-03-publish-latency.md): the
+   * delivery compares it with the origin's object row to time the origin pointer; it gates nothing.
+   */
+  pointerEtag?: string;
 };
+
+/** The build's per-step durations (ms, whole), logged once per release as `[cms-worker] build`. */
+export type BuildTimings = { totalMs: number; steps: Record<string, number> };
 
 /** A committed request linked to a delivered release. */
 export type LinkedRequest = {
@@ -216,12 +226,18 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
   let fallback: FallbackEntry[] = [];
   let previousBundle: Bundle | null = null;
   let step = 'previous_release';
+  // Phase 0 instrumentation: how long each named step took (a step entered twice adds up).
+  const steps: Record<string, number> = {};
+  const timings = (): BuildTimings => ({ totalMs: Math.round(clock() - begunAt), steps });
   const at = async <T>(name: string, fn: () => Promise<T>): Promise<T> => {
     step = name;
+    const started = clock();
     try {
       return await fn();
     } catch (error) {
       throw error instanceof BuildFailure ? error : new BuildFailure(name, error);
+    } finally {
+      steps[name] = (steps[name] ?? 0) + Math.round(clock() - started);
     }
   };
 
@@ -285,6 +301,8 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
     // The pointer only moves forward (decision 37.1): (c), then (b), then (a), closest to the write.
     const pointer: Pointer = { format: 1, tenant: slug, release: number, bundle: pointerBundlePath(number), generatedAt };
     const pointerPath = deliveryPointerPath(slug);
+    // The bytes writePointer uploads (JSON.stringify of the same object), for the origin probe.
+    const pointerEtag = createHash('md5').update(JSON.stringify(pointer)).digest('hex');
     const readPointer = async () => parseJson<Pointer>(await storage.download(DELIVERY, pointerPath));
     await at('pointer_current', async () => {
       // A tenant with no delivered release may have no pointer yet; otherwise it must be readable.
@@ -351,6 +369,7 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
     // Step 10. Failed entries are visible and alerted ("Withdrawal and failure visibility"; §7.1).
     if (omitted.length > 0) await alert('release.entry_omitted', { tenantId, releaseId, number, omitted: stored });
     if (fallback.length > 0) await alert('release.entry_fallback', { tenantId, releaseId, number, fallback: storedFallback });
+    console.info('[cms-worker] build', { tenant: slug, release: number, status: 'delivered', ...timings() });
     return {
       status: 'delivered',
       releaseId,
@@ -361,9 +380,11 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
       previousBundle,
       requests,
       pointerWrittenAt,
+      pointerEtag,
     };
   } catch (error) {
     const failure = error instanceof BuildFailure ? error : new BuildFailure(step, error);
+    console.info('[cms-worker] build', { tenantId, release: number, status: 'failed', step: failure.step, ...timings() });
     const stored = storedOmissions(omitted);
     const storedFallback = storedOmissions(fallback);
     const recorded = {
