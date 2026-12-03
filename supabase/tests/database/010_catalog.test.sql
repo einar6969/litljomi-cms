@@ -162,17 +162,21 @@ select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid
 -- (decision 26): executable by authenticated and service_role, never by anon;
 -- and the trash's helpers, which its api functions call as their caller
 -- (20261203100000_trash): trash_window and trash_uses for both roles,
--- purge_refusal and purge_item for service_role only (pinned in 119_trash).
+-- purge_refusal and purge_item for service_role only (pinned in 119_trash); and content_normal and
+-- same_content, which the drafts_same_as_published trigger calls as the writer
+-- (20261203120000_status_by_content, pinned in 120_status_by_content).
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private'
     and p.oid not in ('private.extract_refs(jsonb)'::regprocedure, 'private.trash_window()'::regprocedure,
                       'private.trash_uses(uuid, text, uuid)'::regprocedure,
                       'private.purge_refusal(text, uuid, uuid)'::regprocedure,
-                      'private.purge_item(text, uuid, uuid)'::regprocedure)
+                      'private.purge_item(text, uuid, uuid)'::regprocedure,
+                      'private.content_normal(jsonb)'::regprocedure,
+                      'private.same_content(int, jsonb, int, jsonb)'::regprocedure)
     and (has_function_privilege('anon', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('service_role', p.oid, 'execute')) $$,
-  'anon, authenticated and service_role execute nothing in private except extract_refs and the trash''s helpers');
+  'anon, authenticated and service_role execute nothing in private except extract_refs, the trash''s helpers and the status comparison');
 select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
      from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
      where p.oid = 'private.extract_refs(jsonb)'::regprocedure $$,

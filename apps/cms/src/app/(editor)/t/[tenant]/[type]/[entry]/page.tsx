@@ -141,6 +141,7 @@ export default async function EntryPage({ params, searchParams }: Props) {
             initialVersion={entry.draft_version}
             published={published}
             publishedVersion={entry.published_draft_version ?? null}
+            sameAsPublished={entry.status === 'published' && entry.draft_version !== entry.published_draft_version}
             trashable={!singleton}
             revisions={revisions}
             restored={restored}
