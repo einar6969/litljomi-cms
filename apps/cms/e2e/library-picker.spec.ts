@@ -23,7 +23,7 @@ const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: JPEG });
 
 const picker = (page: Page) => page.getByTestId('library-picker');
 const options = (page: Page) => picker(page).getByRole('option');
-const imageField = (page: Page) => page.getByRole('group', { name: 'Mynd', exact: true });
+const imageField = (page: Page) => page.getByRole('group', { name: 'Aðalmynd', exact: true });
 
 async function searchPicker(page: Page, q: string) {
   const search = picker(page).getByRole('searchbox', { name: t.library.search });
