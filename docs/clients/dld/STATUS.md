@@ -88,6 +88,17 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 
 ---
 
+## The handbook after H2, the trash (PR #113, not deployed; noted 2026-12-03)
+
+When H2 reaches production, the handbook filed as `drafts/2026-11-17-handbok-vefstjorn/` (DLD workspace) is wrong in these places; the strings are DRAFT until Einar approves them, so the wording follows his approval:
+
+- **Contents, item 12** („Að taka efni af vefnum, og skjalasafn“): becomes taking off the site, and deleting.
+- **§3, „Stöður í listanum“** (the „Í skjalasafni“ row) and **the filter paragraph after it**: the „Í skjalasafni“ status and filter are gone; the last button reads „Allar“ (was „Allar nema í skjalasafni“).
+- **§9, Myndasafnið**, the two lines „Ekki er hægt að eyða mynd úr safninu…“ (in the summary and under „Eyðing“): a file can now be deleted, on its own page („Eyða“) or several at once („Velja skrár“); a file in use is refused with where it is used.
+- **§12** is replaced: „Taka af vef“ stays as it is; the „Skjalasafn“ part becomes „Eyða“ (any entry except a single page, published or not; a published one is taken off the site first, automatically), „Ruslakarfa“ in the menu (30 days, „Endurheimta“ brings an entry back unpublished, „Eyða endanlega“, automatic deletion after 30 days, the refusals), and the lines that say an archived entry needs Litljómi's help to come back go.
+- **§15** (help from Litljómi): drop the archive case if it names it.
+- **Screenshots:** none shows the archive; a new one of „Ruslakarfa“ is worth adding. The walkthrough checklist's line about „Í skjalasafni“ (WP8 step 2) changes to the trash: what was in the archive is in „Ruslakarfa“ for 30 days from the deploy, then deleted.
+
 ## Log, 2026-11-16 to 2026-11-17 (coordinator session #3)
 
 Session #3 handled only Einar's own requests: the clean-up, then the editor work (PRs #94 to #101). It started none of the onboarding's defined tasks. Its per-PR write-ups moved to [docs/platform/STATUS.md](../../platform/STATUS.md) on 2026-11-17; what follows is the rest of this file's top as session #3 left it, verbatim.
