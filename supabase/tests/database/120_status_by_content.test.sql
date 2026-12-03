@@ -1,19 +1,19 @@
 -- supabase/tests/database/120_status_by_content.test.sql
 -- An entry's status by content (20261203120000_status_by_content.sql; Einar's report 2026-12-03:
 -- an alt text typed and deleted again left a published singleton at „Óbirtar breytingar"):
---   1. private.content_normal: empty object keys (null, "", [], {}) go at every depth; array
---      elements keep their places; false, 0 and " " are values.
---   2. private.same_content: schema versions must agree; null on either side is false; content too
---      deep to normalise is false, not an error.
---   3. api.entry_list and api.entry_detail, as the labak editor, for each field kind: a draft
+--   1. The rule, through the trigger: object keys holding null, "", [] or {} count as absent at
+--      every depth, and a key emptied by that too, up to 4 levels of such a chain; array elements,
+--      false, 0 and " " are values; `": ""` or `": {}` inside a string is text, not an empty value
+--      (keys are [A-Za-z0-9_-] only: extract_refs); another schema version is a change.
+--   2. api.entry_list and api.entry_detail, as the labak editor, for each field kind: a draft
 --      whose version moved past the published one is 'published' when its content is the
 --      published revision's (an edit undone, key order, an optional field cleared back to empty),
 --      and 'changed' when it differs. The two views agree on every row.
---   4. cms.drafts.same_as_published and its trigger: set on every write whatever the writer sent,
+--   3. cms.drafts.same_as_published and its trigger: set on every write whatever the writer sent,
 --      writable by no API role; an unpublished entry is 'draft' whatever it says; the trigger sorts
 --      after the other BEFORE triggers.
---   5. The grants: authenticated and service_role execute both functions; anon and PUBLIC don't;
---      the views keep theirs. That neither view reads drafts.data or revisions.data is
+--   4. Grants: nothing new in private is executable by an API role (010_catalog's check is
+--      unchanged); the views keep theirs. That neither view reads drafts.data or revisions.data is
 --      116_editor_limits' first check.
 -- The field shapes are the form's (apps/cms/src/editor/form/fields): an image is
 -- {_ref, _kind, alt}, a rich-text document is ProseMirror JSON, a list item is {_key, value}. The
@@ -25,7 +25,7 @@
 -- 1 to its version), as the editor's autosave does.
 begin;
 \ir _helpers.sql
-select plan(31);
+select plan(21);
 
 select tests.seed();
 -- The asset every image here names (references are checked against real rows).
@@ -66,26 +66,30 @@ create function tests.doc(p_text text) returns jsonb language sql as $$
     'content', jsonb_build_array(jsonb_build_object('type', 'text', 'text', p_text))))) $$;
 
 -- ---------------------------------------------------------------------------
--- 1. private.content_normal.
-select is(private.content_normal('{"a": "", "b": null, "c": [], "d": {}, "e": {"f": "", "g": {"h": null}}, "k": "x"}'),
-  '{"k": "x"}'::jsonb, 'content_normal: null, "", [] and {} keys go, at every depth, and a key left empty by that goes too');
-select is(private.content_normal('[{"x": ""}, null, "", [], 1]'), '[{}, null, "", [], 1]'::jsonb,
-  'content_normal: array elements keep their places (only their own empty keys go)');
-select is(private.content_normal('{"f": false, "z": 0, "s": " "}'), '{"f": false, "z": 0, "s": " "}'::jsonb,
-  'content_normal: false, 0 and a space are values');
-select is(private.content_normal('"x"'), '"x"'::jsonb, 'content_normal: a scalar is itself');
-select is(private.content_normal(null), null, 'content_normal: SQL null is null');
-
--- 2. private.same_content.
-select ok(private.same_content(1, '{"a": 1, "b": 2}', 1, '{"b": 2, "a": 1}'), 'same_content: key order does not matter');
-select ok(not private.same_content(1, '{"a": 1}', 2, '{"a": 1}'), 'same_content: another schema version is not the same');
-select ok(not private.same_content(1, '{}', null, null), 'same_content: no revision is not the same');
-select ok(not private.same_content(1, ('{"z": "", ' || repeat('"a": {', 600) || '"b": 1' || repeat('}', 600) || '}')::jsonb,
-                                   1, ('{' || repeat('"a": {', 600) || '"b": 1' || repeat('}', 600) || '}')::jsonb),
-  'same_content: content too deep to normalise is not the same (and no error)');
+-- 1. The rule, through the trigger (owner context; each entry published, then saved once).
+select tests.fixture('b20', '{"a": "x"}', array['{"a": "x", "b": "", "c": null, "d": {"e": "", "f": null}}'::jsonb]);
+select tests.fixture('b21', '{"a": "x"}', array['{"a": "x", "l": []}'::jsonb]);
+select tests.fixture('b22', '{"a": "x"}', array['{"a": "x", "g": {}}'::jsonb]);
+select tests.fixture('b23', '{"l": ["a", ""]}', array['{"l": ["a"]}'::jsonb]);
+select tests.fixture('b24', '{"a": "x"}', array['{"a": "x", "f": false}'::jsonb]);
+select tests.fixture('b25', '{"a": "x"}', array['{"a": "x", "s": " "}'::jsonb]);
+select tests.fixture('b26', '{"a": "x"}', array['{"a": "x", "t": "y\": \"\"", "u": "y\": {}"}'::jsonb]);
+select tests.fixture('b27', '{"a": "x"}', array['{"a": "x", "p": {"q": {"r": {"s": ""}}}}'::jsonb]);
+select tests.fixture('b28', '{"a": "x"}', array['{"a": "x", "p": {"q": {"r": {"s": {"t": ""}}}}}'::jsonb]);
+select tests.fixture('b29', '{"b": 2, "a": 1}', array['{"a": 1, "b": 2, "c": ""}'::jsonb]);
+select results_eq($$ select d.entry_id, d.same_as_published from cms.drafts d
+     where d.entry_id = any (array[tests.entry('cb20'), tests.entry('cb21'), tests.entry('cb22'), tests.entry('cb23'),
+       tests.entry('cb24'), tests.entry('cb25'), tests.entry('cb26'), tests.entry('cb27'), tests.entry('cb28'),
+       tests.entry('cb29')]) order by 1 $$,
+  $$ values (tests.entry('cb20'), true), (tests.entry('cb21'), true), (tests.entry('cb22'), true),
+            (tests.entry('cb23'), false), (tests.entry('cb24'), false), (tests.entry('cb25'), false),
+            (tests.entry('cb26'), false), (tests.entry('cb27'), true), (tests.entry('cb28'), false),
+            (tests.entry('cb29'), true) $$,
+  'the rule: null, "", [] and {} keys are absent at every depth, a chain of four that empties too, not five; '
+  'an array''s "", false and " " are values; `": ""` and `": {}` inside a string are text; key order never matters');
 
 -- ---------------------------------------------------------------------------
--- 3. The views, one entry per case.
+-- 2. The views, one entry per case.
 select tests.fixture('b01', jsonb_build_object('title', 'Myndir', 'image', tests.img('')),
   array[jsonb_build_object('title', 'Myndir', 'image', tests.img('e')), jsonb_build_object('title', 'Myndir', 'image', tests.img(''))]);
 select tests.fixture('b02', jsonb_build_object('title', 'Myndir', 'image', tests.img('Hús')),
@@ -116,7 +120,7 @@ select tests.fixture('b0e', '{"title": "A"}',
   array['{"title": "A", "related": {"_ref": "00000000-0000-4000-8000-00000000cb01", "_kind": "entry"}}'::jsonb, '{"title": "A"}'::jsonb]);
 select tests.fixture('b0f', '{"related": {"_ref": "00000000-0000-4000-8000-00000000cb01", "_kind": "entry"}}',
   array['{"related": {"_ref": "00000000-0000-4000-8000-00000000cb02", "_kind": "entry"}}'::jsonb]);
--- Lists: cleared to [] where the published one had none; an item's alt typed and deleted; reordered.
+-- Lists: an empty one where the published one had none; an item's alt typed and deleted; reordered.
 select tests.fixture('b10', '{"title": "A"}', array['{"title": "A", "program": {"gallery": []}}'::jsonb]);
 select tests.fixture('b11', jsonb_build_object('gallery', jsonb_build_array(jsonb_build_object('_key', 'k1', 'value', tests.img('')))),
   array[jsonb_build_object('gallery', jsonb_build_array(jsonb_build_object('_key', 'k1', 'value', tests.img('x')))),
@@ -159,7 +163,7 @@ select results_eq($$ select id, status from api.entry_detail where id::text like
 select is((api.entry_detail_by_id(tests.entry('cb01')))->>'status', 'published',
   'entry_detail_by_id (the entry page''s read) gives the status by content');
 select results_eq($$ select count(*)::int from api.entry_list where status = 'changed' and id::text like '00000000-0000-4000-8000-00000000cb%' $$,
-  $$ values (10) $$, 'the status filter (status = changed) counts by content');
+  $$ values (15) $$, 'the status filter (status = changed) counts by content');
 
 -- An editor save brings it back too: the draft saved with the published content through
 -- api.save_draft (the autosave's call), after a different one.
@@ -170,11 +174,11 @@ select is((select status from api.entry_list where id = tests.entry('cb08')), 'p
 -- A published entry with an unchanged version stays published; never published stays draft.
 select tests.act_as_owner();
 insert into cms.entries (id, tenant_id, type, slug, created_by)
-  values (tests.entry('cb20'), tests.tenant('labak'), 'news', 'sb20', tests.persona('editor_labak'));
+  values (tests.entry('cb30'), tests.tenant('labak'), 'news', 'sb30', tests.persona('editor_labak'));
 insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, updated_by)
-  values (tests.entry('cb20'), tests.tenant('labak'), 1, '{}', 'T', tests.persona('editor_labak'));
+  values (tests.entry('cb30'), tests.tenant('labak'), 1, '{}', 'T', tests.persona('editor_labak'));
 select tests.act_as(tests.persona('editor_labak'));
-select is((select status from api.entry_list where id = tests.entry('cb20')), 'draft', 'a draft never published is draft');
+select is((select status from api.entry_list where id = tests.entry('cb30')), 'draft', 'a draft never published is draft');
 
 -- Another tenant's editor sees none of these rows.
 select tests.act_as(tests.persona('editor_demo'));
@@ -182,7 +186,7 @@ select is_empty($$ select 1 from api.entry_list where id::text like '00000000-00
   'the demo editor sees no labak entry');
 
 -- ---------------------------------------------------------------------------
--- 4. The record and its trigger.
+-- 3. The record and its trigger.
 select tests.act_as(tests.persona('editor_labak'));
 select throws_ok($$ update cms.drafts set same_as_published = true where entry_id = tests.entry('cb03') $$, '42501', null,
   'an editor cannot write same_as_published');
@@ -210,21 +214,13 @@ select is((select array_agg(t.tgname::text order by t.tgname) from pg_trigger t
   'drafts_same_as_published is the last BEFORE trigger on cms.drafts');
 
 -- ---------------------------------------------------------------------------
--- 5. Grants.
+-- 4. Grants.
 select tests.act_as_owner();
-select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
-     from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
-     where p.oid = 'private.content_normal(jsonb)'::regprocedure $$,
-  $$ values ('postgres', 'EXECUTE'), ('authenticated', 'EXECUTE'), ('service_role', 'EXECUTE') $$,
-  'content_normal grantees are exactly postgres, authenticated and service_role (not PUBLIC, anon)');
-select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
-     from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
-     where p.oid = 'private.same_content(int, jsonb, int, jsonb)'::regprocedure $$,
-  $$ values ('postgres', 'EXECUTE'), ('authenticated', 'EXECUTE'), ('service_role', 'EXECUTE') $$,
-  'same_content grantees are exactly postgres, authenticated and service_role (not PUBLIC, anon)');
-select ok(not has_function_privilege('anon', 'private.same_content(int, jsonb, int, jsonb)', 'execute')
-          and not has_function_privilege('anon', 'private.content_normal(jsonb)', 'execute'),
-  'anon executes neither');
+select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'private' and p.proname = 'drafts_same_as_published'
+       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')
+            or has_function_privilege('service_role', p.oid, 'execute')) $$,
+  'the trigger function is executable by no API role (a trigger needs no EXECUTE grant)');
 select ok((select bool_and(c.reloptions @> array['security_invoker=true']) and count(*) = 2
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
             where n.nspname = 'api' and c.relname in ('entry_detail', 'entry_list')),
