@@ -126,16 +126,26 @@ describe('createCmsClient: the origin route (0.3.0)', () => {
 
   it('metadata that is not this tenant’s pointer throws, without reading the CDN pointer (rule 3)', async () => {
     for (const metadata of [{ release: 5 }, { ...pointer, tenant: 'other' }, { ...pointer, release: '5' }, { ...pointer, bundle: 'releases/4.json' }, [1], 'x']) {
-      const s = originSetup({ row: { metadata } });
+      const tenant = `bad${++tenantSeq}`;
+      const s = originSetup({ tenant, row: { name: `${tenant}/current.json`, metadata } });
       await expect(s.client.getBundle()).rejects.toThrow(/cms:/);
       expect(s.urls().some((u) => u.includes('/object/public/') && u.endsWith('current.json'))).toBe(false);
     }
     await expect(originSetup({ row: null }).client.getBundle()).rejects.toThrow(/origin/);
   });
 
-  it('without metadata ({} or none: a CMS that does not write it), reads the CDN pointer as before (rule 4)', async () => {
-    for (const row of [{ metadata: {} }, { metadata: null }, {}]) {
+  it('a 200 answer that is not the pointer’s own row is a failed read, never "no metadata" (security review A)', async () => {
+    for (const row of [[], {}, { error: 'x' }, { statusCode: '404', code: 'NoSuchKey' }, { name: 'other/current.json', metadata: {} }, { metadata: {} }]) {
       const s = originSetup({ row });
+      await expect(s.client.getBundle()).rejects.toThrow(/unexpected origin answer/);
+      expect(s.urls().some((u) => u.includes('/object/public/') && u.endsWith('current.json'))).toBe(false);
+    }
+  });
+
+  it('without metadata ({} or none: a CMS that does not write it), reads the CDN pointer as before (rule 4)', async () => {
+    for (const metadata of [{}, null]) {
+      const tenant = `absent${++tenantSeq}`;
+      const s = originSetup({ tenant, row: { name: `${tenant}/current.json`, metadata } });
       expect((await s.client.getBundle()).release).toBe(5);
       expect(s.urls()[1]).toBe(`${STORAGE}/${s.tenant}/current.json`);
     }
@@ -145,16 +155,23 @@ describe('createCmsClient: the origin route (0.3.0)', () => {
     const tenant = 'guarded';
     const at = (n: number) => ({ ...pointer, tenant, release: n, bundle: `releases/${n}.json` });
     // Release 6 read from the origin.
-    const first = originSetup({ tenant, row: { metadata: at(6) }, b: { ...bundle, tenant, release: 6 } });
+    const row = (metadata: unknown) => ({ name: `${tenant}/current.json`, metadata });
+    const first = originSetup({ tenant, row: row(at(6)), b: { ...bundle, tenant, release: 6 } });
     expect((await first.client.getBundle()).release).toBe(6);
     // Then the metadata is gone (a CMS rolled back) and a stale CDN edge serves release 5: refused.
-    const stale = originSetup({ tenant, row: { metadata: {} }, cdn: at(5), b: { ...bundle, tenant, release: 5 } });
-    await expect(stale.client.getBundle()).rejects.toThrow(/older than release 6/);
+    const stale = originSetup({ tenant, row: row({}), cdn: at(5), b: { ...bundle, tenant, release: 5 } });
+    await expect(stale.client.getBundle()).rejects.toThrow(/CDN pointer names release 5, older than release 6/);
     // The same or a newer CDN pointer is fine.
-    const same = originSetup({ tenant, row: { metadata: {} }, cdn: at(6), b: { ...bundle, tenant, release: 6 } });
+    const same = originSetup({ tenant, row: row({}), cdn: at(6), b: { ...bundle, tenant, release: 6 } });
     expect((await same.client.getBundle()).release).toBe(6);
-    const newer = originSetup({ tenant, row: { metadata: {} }, cdn: at(7), b: { ...bundle, tenant, release: 7 } });
+    const newer = originSetup({ tenant, row: row({}), cdn: at(7), b: { ...bundle, tenant, release: 7 } });
     expect((await newer.client.getBundle()).release).toBe(7);
+    // On the origin path too (security review B). Only origin reads raise the guard: read 7 there, then
+    // origin metadata naming 6 (a cache race) is refused.
+    const origin7 = originSetup({ tenant, row: row(at(7)), b: { ...bundle, tenant, release: 7 } });
+    expect((await origin7.client.getBundle()).release).toBe(7);
+    const olderOrigin = originSetup({ tenant, row: row(at(6)), b: { ...bundle, tenant, release: 6 } });
+    await expect(olderOrigin.client.getBundle()).rejects.toThrow(/origin names release 6, older than release 7/);
   });
 
   it('throws when the bundle’s release or tenant differs from the metadata’s', async () => {
@@ -165,7 +182,8 @@ describe('createCmsClient: the origin route (0.3.0)', () => {
   });
 
   it('never uses no-store', async () => {
-    const s = originSetup({ row: { metadata: {} } });
+    const tenant = `ns${++tenantSeq}`;
+    const s = originSetup({ tenant, row: { name: `${tenant}/current.json`, metadata: {} } });
     await s.client.getEntries('news');
     for (const [, init] of s.fetch.mock.calls as unknown as Array<[unknown, { cache?: string; next?: { revalidate?: number | false } }]>) {
       expect(init.cache).not.toBe('no-store');

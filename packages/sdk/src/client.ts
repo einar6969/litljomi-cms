@@ -70,8 +70,11 @@ export type CmsPreviewOptions = {
  * 2. Its metadata is a valid pointer of this tenant: that release is read.
  * 3. Its metadata is present but not such a pointer: the read throws.
  * 4. It has no metadata (`{}`: the pointer was written by a CMS that does not write it): the CDN
- *    pointer `current.json` is read as before 0.3.0, but refused when it names a lower release than
- *    this server instance has read from the origin.
+ *    pointer `current.json` is read as before 0.3.0.
+ *
+ * An origin answer that is not the pointer's own object row (no `metadata` field, another name) is a
+ * failed read. On either path, a release lower than one this server instance has read from the
+ * origin is refused (the render fails).
  *
  * With any other base URL the CDN pointer is read as before.
  *
@@ -188,20 +191,22 @@ export function createCmsClient(o: {
   /** The current pointer by the rules above (0.3.0). */
   async function readPointer(): Promise<Pointer> {
     if (originUrl === null) return checkedPointer(await readJson(cdnPointerUrl, pointerInit));
-    const row = (await readJson(originUrl, pointerInit)) as { metadata?: unknown } | null;
-    if (row === null || typeof row !== 'object') throw new Error('cms: unexpected origin answer');
-    const metadata = row.metadata;
-    const absent = metadata === undefined || metadata === null || (typeof metadata === 'object' && !Array.isArray(metadata) && Object.keys(metadata).length === 0);
-    if (!absent) {
-      const pointer = checkedPointer(metadata);
-      highestOriginRelease.set(guardKey, Math.max(highestOriginRelease.get(guardKey) ?? 0, pointer.release));
-      return pointer;
+    const row: unknown = await readJson(originUrl, pointerInit);
+    // Only the pointer's own object row counts; anything else is a failed read (rule 1), never "no
+    // metadata" (rule 4).
+    if (row === null || typeof row !== 'object' || Array.isArray(row) || !Object.hasOwn(row, 'metadata') || (row as { name?: unknown }).name !== `${o.tenant}/current.json`) {
+      throw new Error('cms: unexpected origin answer');
     }
-    const pointer = checkedPointer(await readJson(cdnPointerUrl, pointerInit));
+    const metadata = (row as { metadata: unknown }).metadata;
+    const absent = metadata === null || (typeof metadata === 'object' && !Array.isArray(metadata) && Object.keys(metadata).length === 0);
+    const pointer = checkedPointer(absent ? await readJson(cdnPointerUrl, pointerInit) : metadata);
+    // Never below a release this instance has read from the origin, on either path (the pointer only
+    // moves forward, so only a cache race could offer an older one): the render fails instead.
     const seen = highestOriginRelease.get(guardKey);
     if (seen !== undefined && pointer.release < seen) {
-      throw new Error(`cms: the CDN pointer names release ${pointer.release}, older than release ${seen} read from the origin`);
+      throw new Error(`cms: the ${absent ? 'CDN pointer' : 'origin'} names release ${pointer.release}, older than release ${seen} read from the origin`);
     }
+    if (!absent) highestOriginRelease.set(guardKey, Math.max(seen ?? 0, pointer.release));
     return pointer;
   }
 
