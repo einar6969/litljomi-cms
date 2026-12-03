@@ -38,6 +38,12 @@ const PREVIEW_ENDPOINT_ONLY_MESSAGE = 'The preview endpoint route may import onl
 const privilegedExceptPreviewEndpointPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/endpoint-route(\\.ts)?$))`, message: PREVIEW_ENDPOINT_ONLY_MESSAGE },
 ];
+// H2: the trash's server actions import their entry, `privileged/trash/purge-route`, under the same
+// rules (docs/plans/2026-12-03-trash.md section 3).
+const TRASH_ONLY_MESSAGE = 'The trash actions may import only privileged/trash/purge-route from privileged/.';
+const privilegedExceptTrashPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!trash/purge-route(\\.ts)?$))`, message: TRASH_ONLY_MESSAGE },
+];
 // Alias forms covered: `@/`, `~/`, `#` (subpath imports), relative and bare specifiers.
 // The registry is exempt only when `registry` (optionally with an extension) is the last segment,
 // so `registry.x/../labak`, `registry/..` or any `..` after `modules/` is still forbidden.
@@ -180,6 +186,7 @@ const privileged = boundary(privilegedPaths);
 const privilegedExceptPipeline = boundary(privilegedExceptPipelinePaths);
 const privilegedExceptPreviewToken = boundary(privilegedExceptPreviewTokenPaths);
 const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpointPaths);
+const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
 const modules = boundary(modulePaths);
 const apps = boundary(appPaths);
 const editor = boundary(editorPaths);
@@ -264,6 +271,12 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/api/preview/\\[tenant\\]/route.ts'],
     rules: rulesOf(secret, privilegedExceptPreviewEndpoint, modules, supabase, integrationTests),
+  },
+  // H2: the trash's server actions may import their entry from privileged/ (the purge, service
+  // role only). The brackets are escaped, as above.
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/trash-actions.ts'],
+    rules: rulesOf(secret, privilegedExceptTrash, modules, supabase, integrationTests),
   },
   {
     files: ['packages/**'],
