@@ -89,9 +89,9 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 
 ---
 
-## The handbook after H2, the trash (PR #113 via #114, merged `3e741c6` on 2026-12-03, not deployed yet)
+## The handbook after H2, the trash (PR #113 via #114, deployed 2026-12-03)
 
-Einar approved H2's strings, the merge and the deploy on 2026-12-03: „Approve, merge, deploy“. Einar confirmed the design's five points the same day: single pages cannot be deleted; the archive (8 test entries and 2 test images on production) moves to the trash at the deploy and is deleted 30 days later; the migration and the CMS deploy together; „Eyða endanlega“ waits about two hours after a published entry is deleted; the extra grant on deleted ids. When H2 reaches production, the handbook filed as `drafts/2026-11-17-handbok-vefstjorn/` (DLD workspace) is wrong in these places:
+Einar approved H2's strings, the merge and the deploy on 2026-12-03: „Approve, merge, deploy“. Einar confirmed the design's five points the same day: single pages cannot be deleted; the archive (8 test entries and 2 test images on production) moves to the trash at the deploy and is deleted 30 days later; the migration and the CMS deploy together; „Eyða endanlega“ waits about two hours after a published entry is deleted; the extra grant on deleted ids. Deployed 2026-12-03 07:37 UTC (platform STATUS.md, deploy log): DLD's 8 archived test entries and 2 test images are in „Ruslakarfa“ and are deleted for good after 2027-01-02 07:36 UTC unless restored. The handbook filed as `drafts/2026-11-17-handbok-vefstjorn/` (DLD workspace) is wrong in these places:
 
 - **Contents, item 12** („Að taka efni af vefnum, og skjalasafn“): becomes taking off the site, and deleting.
 - **§3, „Stöður í listanum“** (the „Í skjalasafni“ row) and **the filter paragraph after it**: the „Í skjalasafni“ status and filter are gone; the last button reads „Allar“ (was „Allar nema í skjalasafni“).
