@@ -71,3 +71,129 @@ describe('createCmsClient', () => {
     await expect(setup({ ...pointer, bundle: 'releases/4.json' }).client.getBundle()).rejects.toThrow(/bundle/);
   });
 });
+
+// 0.3.0 (docs/plans/2026-12-03-publish-latency.md §4.3): with a Supabase Storage public base URL, the
+// current release comes from the pointer's object row on the uncached origin route.
+describe('createCmsClient: the origin route (0.3.0)', () => {
+  const STORAGE = 'https://ref.supabase.co/storage/v1/object/public/delivery';
+  let tenantSeq = 0;
+  /** A fresh tenant per client, so the per-instance guard of one test never meets another's. */
+  function originSetup(o: { row?: unknown; rowStatus?: number; rowThrows?: boolean; cdn?: unknown; b?: unknown; tenant?: string } = {}) {
+    const tenant = o.tenant ?? `t${++tenantSeq}`;
+    const p = { ...pointer, tenant };
+    const fetch = vi.fn(async (url: string | URL | Request) => {
+      const u = String(url);
+      if (u.includes('/object/info/public/')) {
+        if (o.rowThrows) throw new TypeError('fetch failed');
+        return json(o.row === undefined ? { name: `${tenant}/current.json`, etag: '"x"', metadata: p } : o.row, o.rowStatus ?? 200);
+      }
+      if (u.endsWith('current.json')) return json(o.cdn ?? p);
+      return json(o.b ?? { ...bundle, tenant });
+    });
+    const client = createCmsClient({ deliveryBaseUrl: STORAGE, tenant, fetch: fetch as unknown as typeof globalThis.fetch });
+    const urls = () => fetch.mock.calls.map(([u]) => String(u));
+    return { fetch, client, tenant, p, urls };
+  }
+
+  it('reads the release from the origin route (tag cms, revalidate 3600), then the bundle; never the CDN pointer', async () => {
+    const { fetch, client, tenant } = originSetup();
+    expect((await client.getBundle()).release).toBe(5);
+    expect(fetch).toHaveBeenNthCalledWith(1, `https://ref.supabase.co/storage/v1/object/info/public/delivery/${tenant}/current.json`, {
+      next: { tags: ['cms'], revalidate: 3600 },
+      signal: expect.any(AbortSignal),
+    });
+    expect(fetch).toHaveBeenNthCalledWith(2, `${STORAGE}/${tenant}/releases/5.json`, { cache: 'force-cache', signal: expect.any(AbortSignal) });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('a failed origin read throws and never reads the CDN pointer (rule 1): network, 5xx, 400 NoSuchKey, not JSON', async () => {
+    for (const o of [
+      { rowThrows: true },
+      { rowStatus: 500, row: {} },
+      { rowStatus: 400, row: { statusCode: '404', code: 'NoSuchKey' } },
+    ]) {
+      const s = originSetup(o);
+      await expect(s.client.getBundle()).rejects.toThrow();
+      expect(s.urls().some((u) => u.includes('/object/public/') && u.endsWith('current.json'))).toBe(false);
+    }
+    const notJson = createCmsClient({
+      deliveryBaseUrl: STORAGE,
+      tenant: 'nj',
+      fetch: (async () => new Response('<html>', { status: 200 })) as unknown as typeof fetch,
+    });
+    await expect(notJson.getBundle()).rejects.toThrow();
+  });
+
+  it('metadata that is not this tenant’s pointer throws, without reading the CDN pointer (rule 3)', async () => {
+    for (const metadata of [{ release: 5 }, { ...pointer, tenant: 'other' }, { ...pointer, release: '5' }, { ...pointer, bundle: 'releases/4.json' }, [1], 'x']) {
+      const tenant = `bad${++tenantSeq}`;
+      const s = originSetup({ tenant, row: { name: `${tenant}/current.json`, metadata } });
+      await expect(s.client.getBundle()).rejects.toThrow(/cms:/);
+      expect(s.urls().some((u) => u.includes('/object/public/') && u.endsWith('current.json'))).toBe(false);
+    }
+    await expect(originSetup({ row: null }).client.getBundle()).rejects.toThrow(/origin/);
+  });
+
+  it('a 200 answer that is not the pointer’s own row is a failed read, never "no metadata" (security review A)', async () => {
+    for (const row of [[], {}, { error: 'x' }, { statusCode: '404', code: 'NoSuchKey' }, { name: 'other/current.json', metadata: {} }, { metadata: {} }]) {
+      const s = originSetup({ row });
+      await expect(s.client.getBundle()).rejects.toThrow(/unexpected origin answer/);
+      expect(s.urls().some((u) => u.includes('/object/public/') && u.endsWith('current.json'))).toBe(false);
+    }
+  });
+
+  it('without metadata ({} or none: a CMS that does not write it), reads the CDN pointer as before (rule 4)', async () => {
+    for (const metadata of [{}, null]) {
+      const tenant = `absent${++tenantSeq}`;
+      const s = originSetup({ tenant, row: { name: `${tenant}/current.json`, metadata } });
+      expect((await s.client.getBundle()).release).toBe(5);
+      expect(s.urls()[1]).toBe(`${STORAGE}/${s.tenant}/current.json`);
+    }
+  });
+
+  it('never renders an older release from the CDN pointer than this instance read from the origin (rule 4 guard)', async () => {
+    const tenant = 'guarded';
+    const at = (n: number) => ({ ...pointer, tenant, release: n, bundle: `releases/${n}.json` });
+    // Release 6 read from the origin.
+    const row = (metadata: unknown) => ({ name: `${tenant}/current.json`, metadata });
+    const first = originSetup({ tenant, row: row(at(6)), b: { ...bundle, tenant, release: 6 } });
+    expect((await first.client.getBundle()).release).toBe(6);
+    // Then the metadata is gone (a CMS rolled back) and a stale CDN edge serves release 5: refused.
+    const stale = originSetup({ tenant, row: row({}), cdn: at(5), b: { ...bundle, tenant, release: 5 } });
+    await expect(stale.client.getBundle()).rejects.toThrow(/CDN pointer names release 5, older than release 6/);
+    // The same or a newer CDN pointer is fine.
+    const same = originSetup({ tenant, row: row({}), cdn: at(6), b: { ...bundle, tenant, release: 6 } });
+    expect((await same.client.getBundle()).release).toBe(6);
+    const newer = originSetup({ tenant, row: row({}), cdn: at(7), b: { ...bundle, tenant, release: 7 } });
+    expect((await newer.client.getBundle()).release).toBe(7);
+    // On the origin path too (security review B). Only origin reads raise the guard: read 7 there, then
+    // origin metadata naming 6 (a cache race) is refused.
+    const origin7 = originSetup({ tenant, row: row(at(7)), b: { ...bundle, tenant, release: 7 } });
+    expect((await origin7.client.getBundle()).release).toBe(7);
+    const olderOrigin = originSetup({ tenant, row: row(at(6)), b: { ...bundle, tenant, release: 6 } });
+    await expect(olderOrigin.client.getBundle()).rejects.toThrow(/origin names release 6, older than release 7/);
+  });
+
+  it('throws when the bundle’s release or tenant differs from the metadata’s', async () => {
+    await expect(originSetup({ tenant: 'mismatch', b: { ...bundle, tenant: 'mismatch', release: 6 } }).client.getBundle()).rejects.toThrow(/release/);
+    const s = originSetup();
+    const other = originSetup({ tenant: s.tenant, b: { ...bundle, tenant: 'other' } });
+    await expect(other.client.getBundle()).rejects.toThrow(/tenant/);
+  });
+
+  it('never uses no-store', async () => {
+    const tenant = `ns${++tenantSeq}`;
+    const s = originSetup({ tenant, row: { name: `${tenant}/current.json`, metadata: {} } });
+    await s.client.getEntries('news');
+    for (const [, init] of s.fetch.mock.calls as unknown as Array<[unknown, { cache?: string; next?: { revalidate?: number | false } }]>) {
+      expect(init.cache).not.toBe('no-store');
+      expect(init.next?.revalidate).not.toBe(0);
+    }
+  });
+
+  it('a base URL that is not Supabase Storage’s keeps the CDN pointer read (0.2.x behaviour)', async () => {
+    const { fetch, client } = setup();
+    await client.getBundle();
+    expect(String(fetch.mock.calls[0]?.[0])).toBe('https://cdn.example/delivery/t/current.json');
+  });
+});

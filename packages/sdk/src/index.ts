@@ -4,7 +4,7 @@ export { SIGNATURE_HEADER, TIMESTAMP_HEADER, DEFAULT_TOLERANCE_SECONDS, parseWeb
 export { CmsEntryMarker, CmsReleaseMarker } from './markers.tsx';
 export { parseEntryMarkerIds, parseEntryMarkers, parseReleaseMarker, scanEntryMarkers } from './parse-markers.ts';
 export { CMS_READ_TIMEOUT_MS, CmsTimeoutError, createCmsClient, type CmsClient, type CmsPreviewOptions } from './client.ts';
-export { CMS_REVALIDATE_PROFILE, createRevalidateHandler, type NextRevalidateTag } from './revalidate-handler.ts';
+export { CMS_REVALIDATE_PROFILE, REVALIDATE_POINTER, createRevalidateHandler, type NextRevalidateTag } from './revalidate-handler.ts';
 export {
   MIN_PREVIEW_SECRET_LENGTH,
   PREVIEW_TOKEN_SKEW_SECONDS,

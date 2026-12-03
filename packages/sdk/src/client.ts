@@ -18,6 +18,18 @@ const ERROR_CODE = /^[a-z_]{1,40}$/;
  */
 export const CMS_READ_TIMEOUT_MS = 10_000;
 
+/** The public object path of Supabase Storage, and the uncached origin route beside it (§7.3, 0.3.0). */
+const PUBLIC_OBJECT_PATH = '/storage/v1/object/public/';
+const ORIGIN_INFO_PATH = '/storage/v1/object/info/public/';
+
+/**
+ * The highest release each client base and tenant has read from the origin route in this server
+ * instance: a CDN pointer read in the legacy state (no metadata) is never accepted below it
+ * (docs/plans/2026-12-03-publish-latency.md §4.3, rule 4). Per instance only; the live check is the
+ * proof across instances.
+ */
+const highestOriginRelease = new Map<string, number>();
+
 /** The longest delay a timer holds (2^31 - 1 ms); a longer one fires at once. */
 const MAX_TIMER_MS = 2_147_483_647;
 
@@ -43,9 +55,28 @@ export type CmsPreviewOptions = {
 };
 
 /**
- * Reads the pointer with the Next.js fetch cache (tag `cms`, revalidate 3600) and the immutable
- * bundle it names with `force-cache`. Never `no-store`: that would make the site's routes dynamic
- * (spec §7.3). `next` is a Next.js fetch extension; other runtimes ignore it.
+ * Reads the current release with the Next.js fetch cache (tag `cms`, revalidate 3600) and the
+ * immutable bundle it names with `force-cache`. Never `no-store`: that would make the site's routes
+ * dynamic (spec §7.3). `next` is a Next.js fetch extension; other runtimes ignore it.
+ *
+ * Since 0.3.0 (docs/plans/2026-12-03-publish-latency.md §4.3), when `deliveryBaseUrl` is a Supabase
+ * Storage public URL (`…/storage/v1/object/public/<bucket>`), the current release is read from the
+ * pointer's object row on Storage's uncached origin route (`…/storage/v1/object/info/public/…`),
+ * whose user metadata the CMS writes with the pointer, so a site regenerating right after a publish
+ * never reads an old pointer from the CDN:
+ *
+ * 1. The origin read fails (network, timeout, a status other than 200, not JSON): the read throws and
+ *    the render fails, so Next.js keeps the last good page. There is no fallback to the CDN pointer.
+ * 2. Its metadata is a valid pointer of this tenant: that release is read.
+ * 3. Its metadata is present but not such a pointer: the read throws.
+ * 4. It has no metadata (`{}`: the pointer was written by a CMS that does not write it): the CDN
+ *    pointer `current.json` is read as before 0.3.0.
+ *
+ * An origin answer that is not the pointer's own object row (no `metadata` field, another name) is a
+ * failed read. On either path, a release lower than one this server instance has read from the
+ * origin is refused (the render fails).
+ *
+ * With any other base URL the CDN pointer is read as before.
  *
  * With `preview`, a request whose `token()` gives a token (draft mode, spec §7.5) reads the CMS
  * preview endpoint instead: `GET {cmsBaseUrl}/api/preview/{tenant}` with the token as a Bearer
@@ -139,16 +170,50 @@ export function createCmsClient(o: {
     return bundle;
   }
 
-  async function getBundle(): Promise<Bundle> {
-    const token = o.preview ? await o.preview.token() : null;
-    if (o.preview && token) return getPreviewBundle(o.preview, token);
-    const pointer = (await readJson(`${base}/${o.tenant}/current.json`, { next: { tags: ['cms'], revalidate: 3600 } })) as Pointer;
+  /** The pointer, checked: this tenant's, a release number, and exactly that release's bundle. */
+  function checkedPointer(value: unknown): Pointer {
+    const pointer = value as Pointer;
     if (pointer?.format !== 1) throw new Error(`cms: unsupported pointer format ${String(pointer?.format)}`);
     if (pointer.tenant !== o.tenant) throw new Error('cms: pointer tenant does not match');
     if (!Number.isSafeInteger(pointer.release) || pointer.release < 1) throw new Error('cms: pointer release is not a release number');
     if (typeof pointer.bundle !== 'string' || !BUNDLE_PATH.test(pointer.bundle)) throw new Error('cms: unexpected bundle path in pointer');
     // The pointer names exactly its own release's bundle (Task 26 security r1, F4).
     if (pointer.bundle !== `releases/${pointer.release}.json`) throw new Error('cms: pointer bundle is not its release\'s bundle');
+    return pointer;
+  }
+
+  const pointerInit = { next: { tags: ['cms'], revalidate: 3600 } };
+  const cdnPointerUrl = `${base}/${o.tenant}/current.json`;
+  // Only the first occurrence: the bucket and tenant follow it.
+  const originUrl = base.includes(PUBLIC_OBJECT_PATH) ? `${base.replace(PUBLIC_OBJECT_PATH, ORIGIN_INFO_PATH)}/${o.tenant}/current.json` : null;
+  const guardKey = `${base} ${o.tenant}`;
+
+  /** The current pointer by the rules above (0.3.0). */
+  async function readPointer(): Promise<Pointer> {
+    if (originUrl === null) return checkedPointer(await readJson(cdnPointerUrl, pointerInit));
+    const row: unknown = await readJson(originUrl, pointerInit);
+    // Only the pointer's own object row counts; anything else is a failed read (rule 1), never "no
+    // metadata" (rule 4).
+    if (row === null || typeof row !== 'object' || Array.isArray(row) || !Object.hasOwn(row, 'metadata') || (row as { name?: unknown }).name !== `${o.tenant}/current.json`) {
+      throw new Error('cms: unexpected origin answer');
+    }
+    const metadata = (row as { metadata: unknown }).metadata;
+    const absent = metadata === null || (typeof metadata === 'object' && !Array.isArray(metadata) && Object.keys(metadata).length === 0);
+    const pointer = checkedPointer(absent ? await readJson(cdnPointerUrl, pointerInit) : metadata);
+    // Never below a release this instance has read from the origin, on either path (the pointer only
+    // moves forward, so only a cache race could offer an older one): the render fails instead.
+    const seen = highestOriginRelease.get(guardKey);
+    if (seen !== undefined && pointer.release < seen) {
+      throw new Error(`cms: the ${absent ? 'CDN pointer' : 'origin'} names release ${pointer.release}, older than release ${seen} read from the origin`);
+    }
+    if (!absent) highestOriginRelease.set(guardKey, Math.max(seen ?? 0, pointer.release));
+    return pointer;
+  }
+
+  async function getBundle(): Promise<Bundle> {
+    const token = o.preview ? await o.preview.token() : null;
+    if (o.preview && token) return getPreviewBundle(o.preview, token);
+    const pointer = await readPointer();
     const bundle = (await readJson(`${base}/${o.tenant}/${pointer.bundle}`, { cache: 'force-cache' })) as Bundle;
     if (bundle?.format !== 1) throw new Error(`cms: unsupported bundle format ${String(bundle?.format)}`);
     if (bundle.tenant !== o.tenant) throw new Error('cms: bundle tenant does not match');
