@@ -6,12 +6,19 @@ export interface FieldOptionOverrides {
   required?: boolean;
   /** Rich text only: the editor can insert images from the library (`richText`'s `images`). */
   images?: boolean;
+  /** Help text the editor shows with the field (`FieldKind.help`). */
+  help?: string;
 }
 
 export interface FieldKind<TStored, TProjected> {
   kind: string;
   label: string;
   required: boolean;
+  /**
+   * Help text the editor shows with the field, in the tenant's language: copy, like `label`, so it
+   * is neither in the schema snapshot nor in the site's types. Only the image field shows it so far.
+   */
+  help?: string;
   /** Lenient: types checked, empty allowed. */
   draftSchema(): z.ZodType<TStored | null | undefined>;
   /** Strict: required fields enforced. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { date, link, text } from '../index.ts';
+import { date, image, link, text } from '../index.ts';
 import { ACCEPTED_HREFS, REJECTED_HREFS } from '../../../rich-text/src/__tests__/href-cases.ts';
 
 const id = '6f0d3c2e-8a41-4b7e-9c55-1d2e3f4a5b6c';
@@ -90,5 +90,17 @@ describe('link', () => {
     const r = link({ label: 'L', required: true });
     expect(r.publishSchema().safeParse(null).success).toBe(false);
     expect(r.draftSchema().safeParse(null).success).toBe(true);
+  });
+});
+
+describe('image help', () => {
+  it('carries the module\'s help text, keeps it through withOptions, and leaves it out when none is given', () => {
+    const field = image({ label: 'Mynd', help: 'Kemur í stað myndbandsins.' });
+    expect(field.help).toBe('Kemur í stað myndbandsins.');
+    expect(field.withOptions({ label: 'Önnur' }).help).toBe('Kemur í stað myndbandsins.');
+    expect(field.withOptions({ help: 'Ný' }).help).toBe('Ný');
+    expect(image({ label: 'Mynd' })).not.toHaveProperty('help');
+    // Copy only: the site's type is the same with or without it.
+    expect(field.tsType()).toBe(image({ label: 'Mynd' }).tsType());
   });
 });

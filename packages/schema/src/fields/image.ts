@@ -6,6 +6,8 @@ import { resolveAsset, type PublicAsset } from '../projection.ts';
 export interface ImageOptions {
   label: string;
   required?: boolean;
+  /** Help text the editor shows under the field's label (`FieldKind.help`). */
+  help?: string;
 }
 
 /** `{ _ref, _kind: 'asset', alt }`: an asset reference with the alt text for this use (spec §4.3, §5.1). */
@@ -25,6 +27,7 @@ export function image(o: ImageOptions): FieldKind<ImageValue, PublicAsset> {
     kind: 'image',
     label: o.label,
     required,
+    ...(o.help ? { help: o.help } : {}),
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),
     // The use's own alt text replaces the asset's default alt, even when it is empty (an empty alt

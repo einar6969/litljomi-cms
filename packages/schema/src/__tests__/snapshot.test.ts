@@ -104,6 +104,12 @@ describe('compareSchema', () => {
     expect(compareSchema(previous, articleModule(fields))).toEqual({ errors: [], changes: [] });
   });
 
+  it('ignores help text: it is copy, like a label, and is not in the snapshot', () => {
+    const fields = { ...baseFields(), cover: image({ label: 'Cover', help: 'Mynd efst.' }) };
+    expect(moduleSnapshot(articleModule(fields))).toEqual(previous);
+    expect(compareSchema(previous, articleModule(fields))).toEqual({ errors: [], changes: [] });
+  });
+
   const breaking: Array<[string, Record<string, AnyFieldKind>, RegExp]> = [
     ['a removed field', without('rating'), /article\.rating: field removed/],
     ['a rename (removal plus addition)', { ...without('rating'), score: number({ label: 'Score' }) }, /article\.rating: field removed/],

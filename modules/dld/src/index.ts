@@ -169,7 +169,11 @@ const siteImagesType = defineType({
   label: 'Myndir á vefnum',
   fields: {
     homeIntro: image({ label: 'Forsíða – mynd við kynningu' }),
-    aboutIntro: image({ label: 'Um okkur – mynd efst' }),
+    // The site shows this image in place of the Um okkur video (copy approved by Einar, 2026-12-03).
+    aboutIntro: image({
+      label: 'Um okkur – mynd efst',
+      help: 'Ef mynd er valin hér kemur hún í stað myndbandsins efst á Um okkur. Annars birtist myndbandið.',
+    }),
     shareImage: image({ label: 'Deilimynd (helst 1200 × 630)' }),
   },
   preview: { title: 'homeIntro' },

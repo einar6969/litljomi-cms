@@ -12,6 +12,8 @@ export type FieldDescriptor = {
   kind: string;
   label: string;
   required: boolean;
+  /** Help text the module gives the field (`FieldKind.help`); present only when it has one. */
+  help?: string;
   /** A text field's longest length, a number field's largest value, or a list's most items. */
   max?: number;
   multiline?: boolean;
@@ -61,6 +63,8 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     kind: field.kind,
     label: field.label,
     required: field.required,
+    // Only when given: a field without help is described exactly as before it existed.
+    ...(typeof field.help === 'string' && field.help !== '' ? { help: field.help } : {}),
     ...(typeof max === 'number' ? { max } : {}),
     ...(typeof multiline === 'boolean' ? { multiline } : {}),
     ...(typeof min === 'number' ? { min } : {}),
