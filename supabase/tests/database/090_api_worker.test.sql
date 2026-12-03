@@ -151,7 +151,8 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- M4-01 (113_m4_admin).
             ('admin_set_webhook_secret', 'void'),
             ('admin_set_tenant_status', 'void'),
-            ('admin_remove_membership', 'void') $$,
+            ('admin_remove_membership', 'void'),
+            ('worker_purge_expired', 'TABLE(kind text, id uuid, tenant_id uuid, result text)') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),
   'p_limit integer DEFAULT 10', 'worker_claim_requests: p_limit defaults to 10');

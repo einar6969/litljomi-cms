@@ -1,5 +1,7 @@
 # B1: Safe, supported removal of media files
 
+**Superseded on 2026-12-03** by H2, the platform trash (`2026-12-03-trash.md`, PR #113). Einar ruled that permanent deletion is wanted, in the editor, with a 30-day trash; the refusal below („Not proposed“, stage (b) CLI-only) was a remnant of earlier decisions. Kept as history.
+
 **Proposal — not approved, not scheduled.** For every tenant; in no launch scope. Stage (a) is L7 of `docs/plans/media-library.md`; `mig/` is `supabase/migrations/`.
 
 ## What the code does today

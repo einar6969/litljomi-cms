@@ -38,7 +38,7 @@
 -- change them, in file order.
 begin;
 \ir _helpers.sql
-select plan(164);
+select plan(152);
 
 create function tests.asset(p_key text) returns uuid
 language plpgsql
@@ -71,27 +71,33 @@ grant execute on function tests.asset(text), tests.pub(text), tests.asset_path(u
   to anon, authenticated, service_role;
 
 -- ---------------------------------------------------------------------------
--- Catalog (§4.2, §4.5, §4.6): the nine editor functions.
+-- Catalog (§4.2, §4.5, §4.6): the seven editor functions of Task 10 still in use. archive_entry
+-- and archive_asset are retired (20261203100000_trash; 119_trash): they stay, executable by no
+-- API role.
 create temporary table editor_functions (sig text primary key) on commit drop;
 insert into editor_functions values
   ('api.create_entry(uuid,text,text,integer)'),
   ('api.save_draft(uuid,integer,jsonb,integer,text,timestamp with time zone)'),
   ('api.set_slug(uuid,text)'),
-  ('api.archive_entry(uuid)'),
   ('api.register_asset(uuid,uuid,text,text,text,bigint,integer,integer,text)'),
   ('api.update_asset(uuid,real,real,text)'),
-  ('api.archive_asset(uuid)'),
   ('api.request_publish(uuid,integer)'),
   ('api.request_unpublish(uuid)');
 
 select is_empty($$ select sig from editor_functions where to_regprocedure(sig) is null $$,
-  'all nine editor functions exist with the Interfaces'' signatures');
+  'all seven editor functions exist with the Interfaces'' signatures');
 select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid) from pg_catalog.pg_proc p
      where p.oid in (select to_regprocedure(sig) from editor_functions) $$,
-  $$ values ('create_entry', 'uuid'), ('save_draft', 'integer'), ('set_slug', 'void'), ('archive_entry', 'void'),
-            ('register_asset', 'uuid'), ('update_asset', 'void'), ('archive_asset', 'void'),
+  $$ values ('create_entry', 'uuid'), ('save_draft', 'integer'), ('set_slug', 'void'),
+            ('register_asset', 'uuid'), ('update_asset', 'void'),
             ('request_publish', 'uuid'), ('request_unpublish', 'uuid') $$,
   'editor functions: return types');
+select set_eq($$ select p.oid::regprocedure::text,
+            case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
+     from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
+     where p.oid in ('api.archive_entry(uuid)'::regprocedure, 'api.archive_asset(uuid)'::regprocedure) $$,
+  $$ values ('api.archive_entry(uuid)', 'postgres', 'EXECUTE'), ('api.archive_asset(uuid)', 'postgres', 'EXECUTE') $$,
+  'archive_entry and archive_asset are retired: EXECUTE for postgres (owner) only');
 select is((select pg_catalog.pg_get_function_arguments('api.create_entry(uuid,text,text,integer)'::regprocedure)),
   'p_tenant_id uuid, p_type text, p_slug text DEFAULT NULL::text, p_schema_version integer DEFAULT 1',
   'create_entry: slug defaults to null, schema version to 1');
@@ -458,29 +464,13 @@ select is((select slug from cms.entries where id = tests.entry('c801')), null::t
 select is((select slug from cms.entries where id = tests.entry('c803')), 'birt', 'the published entry''s slug is unchanged');
 
 -- ---------------------------------------------------------------------------
--- archive_entry (§4.6): only when not published.
+-- archive_entry is retired (20261203100000_trash): the trash replaces it (119_trash).
 select tests.act_as(tests.persona('editor_labak'));
-select throws_ok($$ select api.archive_entry(tests.entry('c803')) $$, 'P0001', 'forbidden',
-  'archive_entry on a published entry: forbidden');
-select throws_ok($$ select api.archive_entry(tests.entry('c804')) $$, 'P0001', 'forbidden',
-  'archive_entry on a published entry with changes: forbidden');
-select lives_ok($$ select api.archive_entry(current_setting('tests.new_entry')::uuid) $$, 'archive_entry on a draft');
-select results_eq($$ select status, archived_at from api.entry_list where id = current_setting('tests.new_entry')::uuid $$,
-  $$ values ('archived'::text, now()) $$, 'the entry is archived now');
-select lives_ok($$ select api.archive_entry(current_setting('tests.new_entry')::uuid) $$,
-  'archive_entry on an archived entry changes nothing');
-select throws_ok($$ select api.archive_entry(tests.entry('c802')) $$, 'P0001', 'not_found',
-  'archive_entry on another tenant''s entry: not_found');
-select tests.act_as(tests.persona('editor_demo'));
-select throws_ok($$ select api.archive_entry(tests.entry('c801')) $$, 'P0001', 'not_found',
-  'the demo editor''s archive_entry on a labak entry: not_found');
+select throws_ok($$ select api.archive_entry(current_setting('tests.new_entry')::uuid) $$, '42501', null,
+  'an editor can no longer call archive_entry');
 select tests.act_as_owner();
-select is((select count(*)::int from cms.audit_log where action = 'entry.archived'
-           and target_id = current_setting('tests.new_entry')::uuid), 1,
-  'archiving twice writes one entry.archived event');
 select results_eq($$ select id from cms.entries where archived_at is not null order by id $$,
-  $$ values (tests.entry('c805')), (current_setting('tests.new_entry')::uuid) $$,
-  'refused calls archived nothing');
+  $$ values (tests.entry('c805')) $$, 'the refused call archived nothing');
 
 -- ---------------------------------------------------------------------------
 -- register_asset (§4.6, §5.6): path {tenant_id}/{asset_id}/{filename}.
@@ -569,42 +559,14 @@ select results_eq($$ select focal_x, focal_y, default_alt from cms.assets where 
   $$ values (null::real, null::real, null::text) $$, 'the demo asset is unchanged');
 
 -- ---------------------------------------------------------------------------
--- archive_asset (§4.6, §5.6): refused while a currently published revision
--- references the asset.
+-- archive_asset is retired (20261203100000_trash): the trash replaces it (119_trash). The function
+-- itself is unchanged: it still selects the asset row FOR UPDATE.
 select tests.act_as(tests.persona('editor_labak'));
-select throws_ok($$ select api.archive_asset(tests.asset('f801')) $$, 'P0001', 'published_reference',
-  'archive_asset on an asset a published revision references: published_reference');
-select lives_ok($$ select api.archive_asset(tests.asset('f804')) $$,
-  'archive_asset on an asset only an unpublished revision references');
-select lives_ok($$ select api.archive_asset(tests.asset('f802')) $$,
-  'archive_asset on an asset only a draft references');
-select throws_ok($$ select api.archive_asset(tests.asset('f803')) $$, 'P0001', 'not_found',
-  'archive_asset on another tenant''s asset: not_found');
-select tests.act_as(tests.persona('editor_demo'));
-select throws_ok($$ select api.archive_asset(tests.asset('f805')) $$, 'P0001', 'not_found',
-  'the demo editor''s archive_asset on a labak asset: not_found');
+select throws_ok($$ select api.archive_asset(tests.asset('f802')) $$, '42501', null,
+  'an editor can no longer call archive_asset');
 select tests.act_as_owner();
-select results_eq($$ select id from cms.assets where archived_at = now() order by id $$,
-  $$ values (tests.asset('f802')), (tests.asset('f804')), (tests.asset('f806')) $$,
-  'f802 and f804 archived (f806 was already); f801 and the demo asset are not');
--- The asset row is locked FOR UPDATE before the check (serialising with the
--- worker's FOR SHARE locks, §6.2; the concurrent case is in Task 12). Calling
--- it on the already archived f806 takes the lock without updating: the row's
--- xmax becomes the id of this transaction or, when the test runner wraps each
--- statement in a savepoint, of one of its subtransactions, whose ids are
--- assigned after the top-level one. The comparison is modulo 2^32 (xmax is a
--- 32-bit xid, pg_current_xact_id an epoch-extended one) and assumes no xid
--- wraparound between this transaction's start and the call, which holds on the
--- short-lived local stack. The function-text regex below is only a backstop
--- for this behavioural check.
-select is((select xmax::text from cms.assets where id = tests.asset('f806')), '0',
-  'f806 is not locked before the call');
-select tests.act_as(tests.persona('editor_labak'));
-select api.archive_asset(tests.asset('f806'));
-select tests.act_as_owner();
-select ok((select xmax::text::bigint from cms.assets where id = tests.asset('f806'))
-          >= pg_catalog.pg_current_xact_id()::text::bigint % 4294967296,
-  'archive_asset locks the asset row even when it changes nothing (xmax set by this transaction)');
+select results_eq($$ select id from cms.assets where archived_at is not null order by id $$,
+  $$ values (tests.asset('f806')) $$, 'the refused call archived nothing (f806 was already)');
 select ok((select pg_catalog.pg_get_functiondef('api.archive_asset(uuid)'::regprocedure)
            ~ 'from cms\.assets a\s+where a\.id = p_asset_id\s+for update;'),
   'archive_asset selects the asset row FOR UPDATE');

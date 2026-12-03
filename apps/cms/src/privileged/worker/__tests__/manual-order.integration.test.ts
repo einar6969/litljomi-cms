@@ -141,7 +141,7 @@ describe('manual ordering of the demo partners (A12)', () => {
     expect(events).toEqual([...events].sort());
   });
 
-  it('refuses over PostgREST: anon, another tenant\'s editor, a target of another type, an archived target', async () => {
+  it('refuses over PostgREST: anon, another tenant\'s editor, a target of another type, a trashed target', async () => {
     const a = await partner('Eta');
     const b = await partner('Theta');
     const anon = await anonClient().schema('api').rpc('move_entry', { p_entry_id: a.id, p_target_id: b.id, p_place: 'before' });
@@ -149,7 +149,7 @@ describe('manual ordering of the demo partners (A12)', () => {
     await expect(move(a.id, b.id, 'before', labak)).rejects.toThrow('P0001 not_found');
     const event = await rpc<string>('create_entry', { p_tenant_id: TENANT.demo, p_type: 'event', p_slug: `a12-${randomUUID().slice(0, 8)}` });
     await expect(move(a.id, event, 'before')).rejects.toThrow('P0001 forbidden');
-    await rpc('archive_entry', { p_entry_id: b.id });
+    await rpc('trash_entry', { p_entry_id: b.id });
     await expect(move(a.id, b.id, 'after')).rejects.toThrow('P0001 forbidden');
     await expect(move(a.id, b.id, 'sideways' as 'before')).rejects.toThrow('22023');
     const keys = await ownerQuery<{ n: number }>('select count(*)::int as n from cms.entries where id = any($1::uuid[]) and order_key is not null', [[a.id, b.id]]);

@@ -12,6 +12,7 @@ import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH, MAX_CREDIT_LENGTH, type AssetChange } from './asset-metadata';
 import type { FocalPoint } from './focal-point';
 import { FocalPointPicker } from './FocalPointPicker';
+import { TrashAsset } from './TrashAsset';
 import { formatBytes, kindLabel } from './library-format';
 
 /** The file as the panel shows it, read from `api.asset_list` under the editor's session. */
@@ -49,6 +50,11 @@ type Props = {
   originalHref: string;
   /** In the library: the library's URL without this file. The panel then takes focus and can be closed. */
   closeHref?: string;
+  /**
+   * The tenant and the library's URL, for „Eyða" (H2): the file goes to the trash and the editor to
+   * the library. Without them the panel offers no „Eyða".
+   */
+  trash?: { tenantSlug: string; libraryHref: string };
 };
 
 type Notice = 'focalSaved' | 'saved' | 'updateError' | 'previewError' | 'auth';
@@ -79,15 +85,16 @@ const inTextField = (target: EventTarget | null) =>
  * One file's details (docs/plans/media-library.md section 6.1; spec §5.6): its thumbnail with the
  * focal point picker, its type, size, dimensions and upload date, a link to its original, its
  * default alt text, caption and credit saved together with one button (`updateAssetTextAction`),
- * and the entries that use it. The focal point is saved on its own (`updateAssetAction`). Alt text
- * per use is edited in each entry's image field and is what the site receives. A file the site
- * shows says that a changed caption, credit or focal point reaches the site at the next publish.
+ * and the entries that use it, and „Eyða" (H2: into the trash, refused while the file is in use).
+ * The focal point is saved on its own (`updateAssetAction`). Alt text per use is edited in each
+ * entry's image field and is what the site receives. A file the site shows says that a changed
+ * caption, credit or focal point reaches the site at the next publish.
  *
  * In the library (`closeHref`) it is the panel beside the files: it takes focus on its heading when
  * it opens, and its close link, or Escape outside a text field, goes back to the files. On the
  * file's own page it is the page's content.
  */
-export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref }: Props) {
+export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash }: Props) {
   const [url, setUrl] = useState(initialUrl);
   const [resigns, setResigns] = useState(0);
   const [focal, setFocal] = useState(file.focal);
@@ -271,6 +278,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           </ul>
         )}
       </section>
+      {trash ? <TrashAsset tenantSlug={trash.tenantSlug} assetId={file.id} libraryHref={trash.libraryHref} /> : null}
     </section>
   );
 }

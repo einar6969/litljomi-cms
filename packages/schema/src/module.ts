@@ -108,7 +108,7 @@ function checkStructure(m: ModuleManifest): void {
  * a type named after one of them could never be opened. The CMS app's tests hold this list to the
  * folders there.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash']);
 
 /**
  * The shape of a type name: lower-case kebab. Type names become delivered interface names

@@ -37,7 +37,7 @@ select hasnt_column('cms', 'entries', 'status', 'entries has no stored status co
 select table_privs_are('cms', 'entries', 'authenticated', array['SELECT'], 'authenticated: table-level select only on entries');
 select table_privs_are('cms', 'drafts', 'authenticated', array['SELECT'], 'authenticated: table-level select only on drafts');
 select table_privs_are('cms', 'revisions', 'authenticated', array['SELECT'], 'authenticated: select only on revisions');
-select table_privs_are('cms', 'entries', 'service_role', array['SELECT'], 'service_role: table-level select only on entries');
+select table_privs_are('cms', 'entries', 'service_role', array['SELECT', 'DELETE'], 'service_role: table-level select, and delete for the purge (20261203100000_trash), on entries');
 select table_privs_are('cms', 'drafts', 'service_role', array['SELECT'], 'service_role: table-level select only on drafts (no insert, delete, truncate)');
 select table_privs_are('cms', 'revisions', 'service_role', array['SELECT', 'INSERT'], 'service_role: select, insert on revisions');
 select table_privs_are('cms', 'entries', 'anon', array[]::text[], 'anon: nothing on entries');

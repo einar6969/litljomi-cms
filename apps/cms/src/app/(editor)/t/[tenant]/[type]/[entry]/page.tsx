@@ -7,6 +7,7 @@ import { entryRowId } from '@/editor/entry-url';
 import { describeFields } from '@/editor/form/descriptors';
 import { EntryForm } from '@/editor/form/EntryForm';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
+import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import { tenantMetadata } from '@/editor/page-title';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
@@ -81,10 +82,12 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const loaded = await loadEntry(tenant.id, type.name, key);
   if (!loaded) notFound();
   const { id: entryId, entry } = loaded;
+  // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
+  const trashed = entry.status === 'archived';
   // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
-  // which shows no form until it is updated.
+  // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
-  const [revisions, initialStatus] = outdated
+  const [revisions, initialStatus] = outdated || trashed
     ? [[], undefined]
     : await Promise.all([loadRevisionHistory(client, tenant.id, entryId), readPublicationStatus(client, entryId)]);
   const restored = (await searchParams)?.[RESTORED_PARAM] === '1';
@@ -113,15 +116,18 @@ export default async function EntryPage({ params, searchParams }: Props) {
   );
   return (
     <>
-      <TopBar title={tenant.name} crumbs={crumbs} saves={!outdated} />
+      <TopBar title={tenant.name} crumbs={crumbs} saves={!outdated && !trashed} />
       <main className="page">
-        {outdated ? (
+        {outdated || trashed ? (
           <div className="ed-head">
             {back}
-            <h1>{type.label}</h1>
+            {trashed ? <p className="ed-kicker">{type.label}</p> : null}
+            <h1>{trashed ? title : type.label}</h1>
           </div>
         ) : null}
-        {outdated ? (
+        {trashed ? (
+          <TrashedEntry entryId={entryId} />
+        ) : outdated ? (
           // §5.3, M2-14: a draft written at an older version is updated before it can be edited.
           <OutdatedDraft entryId={entryId} version={entry.draft_version} published={published} fieldLabels={fieldLabels} />
         ) : (
@@ -135,7 +141,7 @@ export default async function EntryPage({ params, searchParams }: Props) {
             initialVersion={entry.draft_version}
             published={published}
             publishedVersion={entry.published_draft_version ?? null}
-            archivable={!singleton}
+            trashable={!singleton}
             revisions={revisions}
             restored={restored}
             initialStatus={initialStatus}

@@ -83,6 +83,7 @@ beforeEach(() => {
     worker_private_orphans: () => ({ data: [] }),
     worker_claim_release_cleanup: () => ({ data: [] }),
     worker_claim_entry_checks: () => ({ data: [] }),
+    worker_purge_expired: () => ({ data: [] }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
   };
 });
@@ -136,6 +137,7 @@ describe('runSweep', () => {
       'worker_claim_entry_checks',
       'worker_private_orphans',
       'worker_claim_release_cleanup',
+      'worker_purge_expired',
     ]);
   });
 
@@ -169,6 +171,7 @@ describe('runSweep', () => {
       'worker_claim_entry_checks',
       'worker_private_orphans',
       'worker_claim_release_cleanup',
+      'worker_purge_expired',
     ]);
   });
 
@@ -235,6 +238,39 @@ describe('runSweep', () => {
     expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([
       ['worker.step_failed', { step: 'entry_checks', failures: 1, bucket: '2026-11-03T12' }],
     ]);
+  });
+
+  // H2 (docs/plans/2026-12-03-trash.md section 5): step 6 purges what has been in the trash past
+  // its window, at the sweep's clock; the database chooses what is due and what may go.
+  it('purges expired trash last, at its clock, 50 at most', async () => {
+    await runSweep(clock);
+
+    expect(withoutRetryReads(order).at(-1)).toBe('worker_purge_expired');
+    expect(args.find((c) => c.fn === 'worker_purge_expired')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 50 });
+  });
+
+  it('a failing purge of expired trash is reported like any other step', async () => {
+    handlers.worker_purge_expired = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+
+    const error = await runSweep(clock).then(
+      () => null,
+      (e: unknown) => e,
+    );
+
+    expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual([
+      'worker_purge_expired: 57014 canceling statement due to statement timeout',
+    ]);
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([
+      ['worker.step_failed', { step: 'trash_purge', failures: 1, bucket: '2026-11-03T12' }],
+    ]);
+  });
+
+  it('a failing step before it does not stop the purge of expired trash', async () => {
+    handlers.worker_claim_release_cleanup = () => ({ error: { code: '08006', message: 'connection failure' } });
+
+    await expect(runSweep(clock)).rejects.toThrow(AggregateError);
+
+    expect(order).toContain('worker_purge_expired');
   });
 
   it('checks entries published before a site was connected after the builds and retries, at its clock', async () => {
