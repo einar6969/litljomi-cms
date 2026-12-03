@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **§8 approved by Einar (2026-12-03). Phases 0, 1a and 1b are deployed and verified on production (§9). Phase 2 waits for Einar's word.** No client site has been touched. |
+| Status | **§8 approved by Einar (2026-12-03). Phases 0, 1a, 1b and 2 are deployed and verified on production (§9); the demo site runs SDK 0.3.0. Phase 3 (DLD, LABAK) waits for Einar's review of the results.** No client site has been touched. |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
@@ -276,6 +276,36 @@ Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which t
 | 0 | #118 | 2026-12-03 11:07 UTC | Demo release 48 (11:20). The new lines all appeared: `build` 2.1 s with per-step times, `origin pointer` fresh at 0.64 s and `DYNAMIC`, `live check` with durations. The CDN lag was 0.65 s that time, because the edge held no copy after 10 quiet days |
 | 1a | #119 | 2026-12-03 11:16 UTC | Same publish. The anonymous `info/public` route returned metadata `{format 1, tenant demo, release 48, bundle releases/48.json, generatedAt}`, and the worker logged `metadataRelease: 48` |
 | 1b | #120 | 2026-12-03 19:01 UTC | Demo release 49 (19:02:40). The origin route named 49 at 1.3 s after the write, and the site was notified at +4.3 s from the request. The site doesn't answer "origin" (old SDK), so it waited for the CDN (fresh at 53.3 s, 50 polls), was renotified at 54.4 s, then confirmed in 1.3 s with no resend. 58.0 s request → live, unchanged as expected for an old-SDK site. `pointer_lag_ms` 53 273 recorded as before |
+
+| 2 | #123 | 2026-12-03 19:28 UTC (CMS and demo site, `8ec060e`) | 11 publishes on the demo site (19:28–19:32), see below: every one confirmed live on the first notification, median 3.85 s request → live |
+
+**Phase 2 measurements** (demo, 2026-12-03, from `cms.publish_requests`, `cms.releases`, `cms.site_deliveries` and the worker's log lines):
+
+| # | Release | What | Delivered (s) | Notified (s) | Live (s) | Origin lag (ms after write) |
+|---|---|---|---|---|---|---|
+| 1 | 50 | `test` republished unchanged (first publish after the deploy) | 3.59 | 4.30 | 5.75 | 453 |
+| 2 | 51 | `test` Location edited | 2.32 | 2.91 | 3.97 | 495 |
+| 3 | 52 | `test` Location edited | 2.33 | 2.72 | 3.27 | 451 |
+| 4 | 53 | `test` Location edited | 2.06 | 2.38 | 3.12 | 506 |
+| 5 | 54 | new event `maeling-1` published | 2.90 | 3.26 | 3.92 | 515 |
+| 6 | 55 | `maeling-1` edited, republished | 2.41 | 2.86 | 3.85 | 634 |
+| 7 | 56 | `maeling-1` withdrawn | 3.28 | 3.78 | 4.37 | 774 |
+| 8 | 58 | new event `maeling-2` published | 2.08 | 3.45 | 4.37 | 1 612 |
+| 9 | 59 | `maeling-2` withdrawn | 2.99 | 3.42 | 3.81 | 614 |
+| 10 | 60 | `test` Location restored | 2.59 | 2.99 | 3.73 | 689 |
+| 11 | 61 | `test` republished unchanged | 2.35 | 2.78 | 3.78 | — |
+
+(Release 57 is the housekeeping release after the first withdrawal, §7.2, built by the sweep. It went the same way: origin lag 670 ms, confirmed 0.96 s after the write.)
+
+- **Request → live confirmed:** median **3.85 s**, p90 **4.37 s**, mean 3.99 s, max 5.75 s (the first publish after the deploy, on a cold site function).
+- **Same demo site before (baseline, §2):** median 55.9 s, p90 88.1 s. That's about 14× faster at the median and 20× at the p90.
+- **The editor sees it** at the panel's next 2 s poll, so about **4–6 s**.
+- **Origin pointer lag:** median 0.56 s, p90 0.86 s, max 1.61 s (release 58, one slow storage-api answer).
+- **The CDN lag, still measured in the background, was 1.5–52 s.** Nothing waited on it.
+- **Withdrawals** (56, 59) were confirmed by the live check's `absent` proofs in 4.37 s and 3.81 s. Checked independently afterwards: both pages answer 404 with no entry marker or content, and `/events` names neither.
+- **No resend, no retry:** `notify_attempts` 1 and `first_failed_at` null on every delivery. Every live check passed on its first poll (`checkMs` 0.4–1.4 s). The site answered `pointer: "origin"` every time.
+
+**Why faster than the 7–8 s estimate (§7).** The estimate used DLD's numbers: a 2.7 s live check, because DLD's site renders in iad1 and reads Storage in eu-west-1, and about 1 s from claim to release. The demo site renders in fra1, beside the worker and near Storage, so its regeneration and live check take 0.4–1.4 s. Expect DLD and LABAK (iad1) to land nearer **5–7 s** until their region moves (Phase 5). The remaining time is mostly the build, a median of 2.4 s from request to delivered; its step timings point at storage round trips.
 
 **Changed in review (1b):**
 - The renotify of a CDN-reading site is the first of its 3 sends, and the live check's interval and settle run from it (`lastSentAt`).
