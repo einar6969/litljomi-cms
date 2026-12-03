@@ -43,6 +43,8 @@ type Props = {
   published?: boolean;
   /** The draft version that is published now (`published_draft_version`), or null. */
   publishedVersion?: number | null;
+  /** The draft's content is the published revision's though its version is newer (PublishPanel). */
+  sameAsPublished?: boolean;
   /** The entry can be deleted (H2: „Eyða", into the trash), published or not. False for a singleton. */
   trashable?: boolean;
   /** The entry's published revisions, newest first (M2-16). */
@@ -89,6 +91,7 @@ export function EntryForm({
   initialVersion,
   published = false,
   publishedVersion = null,
+  sameAsPublished = false,
   trashable = false,
   revisions = [],
   restored = false,
@@ -188,6 +191,7 @@ export function EntryForm({
             disabled={blocked}
             initiallyPublished={published}
             publishedVersion={publishedVersion}
+            initiallySameAsPublished={sameAsPublished}
             fieldLabels={fieldLabels}
             onSiteChange={trashable ? setOnSite : undefined}
             initialStatus={initialStatus}

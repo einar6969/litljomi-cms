@@ -310,6 +310,89 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe('Birt á vef');
   });
 
+  // Einar's report (2026-12-03): an edit undone (a character typed and deleted) leaves a newer
+  // version with the published content. The database decides by content; the panel asks it after
+  // each save and goes back to "Birt á vef".
+  it('goes back to "Birt á vef" when a save leaves the published content, as the database finds', async () => {
+    const loadStatus = vi.fn(async () => live());
+    const contents: Record<number, string> = { 5: 'changed', 6: 'published' };
+    const loadDraftStatus = vi.fn(async () => {
+      const draftVersion = Math.max(...Object.keys(contents).map(Number).filter((v) => v <= current));
+      return { draftVersion, status: contents[draftVersion] ?? 'changed' };
+    });
+    let current = 4;
+    const panel = (version: number) => {
+      current = version;
+      return (
+        <PublishPanel
+          entryId={ENTRY}
+          version={version}
+          initiallyPublished
+          publishedVersion={4}
+          fieldLabels={{}}
+          loadStatus={loadStatus}
+          loadPublishedVersion={async () => 4}
+          loadDraftStatus={loadDraftStatus}
+        />
+      );
+    };
+    await act(async () => root.render(panel(4)));
+    await advance(0);
+    expect(stateText()).toBe('Birt á vef');
+    expect(loadDraftStatus).not.toHaveBeenCalled();
+    // "e" typed: version 5 differs.
+    await act(async () => root.render(panel(5)));
+    await advance(0);
+    expect(loadDraftStatus).toHaveBeenCalledTimes(1);
+    expect(stateText()).toBe(t.publish.changed);
+    // "e" deleted: version 6 holds the published content again.
+    await act(async () => root.render(panel(6)));
+    await advance(0);
+    expect(loadDraftStatus).toHaveBeenCalledTimes(2);
+    expect(stateText()).toBe('Birt á vef');
+    expect(container.querySelector('[data-testid="publish-detail"]')).toBeNull();
+    // Asked once per version: rendering version 6 again does not read again.
+    await act(async () => root.render(panel(6)));
+    await advance(0);
+    expect(loadDraftStatus).toHaveBeenCalledTimes(2);
+  });
+
+  it('opens at "Birt á vef" when the page found the newer draft to hold the published content', async () => {
+    const loadStatus = vi.fn(async () => live());
+    const loadDraftStatus = vi.fn(async () => ({ draftVersion: 6, status: 'published' }));
+    await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 4, version: 6, initiallySameAsPublished: true, loadDraftStatus });
+    expect(stateText()).toBe('Birt á vef');
+    // The page's read is fresh: the panel does not read it again.
+    expect(loadDraftStatus).not.toHaveBeenCalled();
+  });
+
+  it('claims nothing from a read of another version, or a read that fails', async () => {
+    const loadStatus = vi.fn(async () => live());
+    // Another tab has saved version 7 already: the answer is not about version 6.
+    const loadDraftStatus = vi.fn<NonNullable<PanelProps['loadDraftStatus']>>(async () => ({ draftVersion: 7, status: 'published' }));
+    await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 4, version: 6, loadDraftStatus });
+    expect(loadDraftStatus).toHaveBeenCalledTimes(1);
+    expect(stateText()).toBe(t.publish.changed);
+    // A failed read claims nothing either.
+    loadDraftStatus.mockRejectedValueOnce(new Error('network'));
+    await act(async () =>
+      root.render(
+        <PublishPanel
+          entryId={ENTRY}
+          version={8}
+          initiallyPublished
+          publishedVersion={4}
+          fieldLabels={{}}
+          loadStatus={loadStatus}
+          loadPublishedVersion={async () => 4}
+          loadDraftStatus={loadDraftStatus}
+        />,
+      ),
+    );
+    await advance(0);
+    expect(stateText()).toBe(t.publish.changed);
+  });
+
   // A publish this panel did not send (the page was opened while it was on its way) settles: the
   // published version is read again, never taken from the page as it was rendered (§7.4).
   it('a first publish that settles after the page opened mid-flight shows "Óbirtar breytingar" over later edits', async () => {

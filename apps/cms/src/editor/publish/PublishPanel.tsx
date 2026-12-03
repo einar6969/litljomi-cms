@@ -25,9 +25,15 @@ type Props = {
   initiallyPublished: boolean;
   /**
    * The draft version that is published now (`published_draft_version`), or null. When the draft's
-   * `version` has moved past it, a live entry reads "Óbirtar breytingar", not "Birt á vef ✓".
+   * `version` has moved past it and its content is not the published revision's, a live entry
+   * reads "Óbirtar breytingar", not "Birt á vef ✓".
    */
   publishedVersion?: number | null;
+  /**
+   * The page found the draft's content, at `version`, to be the published revision's although its
+   * version is newer (`api.entry_detail` says 'published'): an edit undone. False when unknown.
+   */
+  initiallySameAsPublished?: boolean;
   /** The type's field labels by key, to name the fields a validation failure is about. */
   fieldLabels: Readonly<Record<string, string>>;
   /**
@@ -44,6 +50,11 @@ type Props = {
    * (the page was opened while it was on its way): the version the page was rendered with is stale.
    */
   loadPublishedVersion?: (entryId: string) => Promise<number | null>;
+  /**
+   * The entry's draft version and status by content from `api.entry_detail`, read after each save
+   * that leaves the version past the published one: whether the content is the published one again.
+   */
+  loadDraftStatus?: (entryId: string) => Promise<DraftStatus>;
   /** Titles of entries by id, to name the references a refused publish was about. */
   loadTitles?: (ids: readonly string[]) => Promise<Record<string, string | null>>;
   /**
@@ -80,6 +91,18 @@ async function loadEntryPublishedVersion(entryId: string): Promise<number | null
   if (error) throw new Error(`entry_detail: ${error.code}`);
   if (!data) throw new Error('entry_detail: no row');
   return (data as { published_draft_version: number | null }).published_draft_version;
+}
+
+/** The draft version `api.entry_detail` read, and the entry's status by content at that version. */
+export type DraftStatus = { draftVersion: number; status: string | null };
+
+/** The entry's draft version and status from `api.entry_detail`, read with the editor's own session (RLS). */
+async function loadEntryDraftStatus(entryId: string): Promise<DraftStatus> {
+  const { data, error } = await createBrowserEditorClient().from('entry_detail').select('draft_version, status').eq('id', entryId).maybeSingle();
+  if (error) throw new Error(`entry_detail: ${error.code}`);
+  if (!data) throw new Error('entry_detail: no row');
+  const row = data as { draft_version: number; status: string | null };
+  return { draftVersion: row.draft_version, status: row.status };
 }
 
 /** The titles of the given entries from `api.entry_list`, read with the editor's own session (RLS). */
@@ -160,12 +183,14 @@ export function PublishPanel({
   disabled = false,
   initiallyPublished,
   publishedVersion: initialPublishedVersion = null,
+  initiallySameAsPublished = false,
   fieldLabels,
   publish = requestPublishAction,
   unpublish = requestUnpublishAction,
   loadStatus = loadPublicationStatus,
   loadTitles = loadEntryTitles,
   loadPublishedVersion = loadEntryPublishedVersion,
+  loadDraftStatus = loadEntryDraftStatus,
   onSiteChange,
   initialStatus,
   children,
@@ -193,6 +218,31 @@ export function PublishPanel({
   labelsRef.current = fieldLabels;
   const loadPublishedVersionRef = useRef(loadPublishedVersion);
   loadPublishedVersionRef.current = loadPublishedVersion;
+  const loadDraftStatusRef = useRef(loadDraftStatus);
+  loadDraftStatusRef.current = loadDraftStatus;
+  // The draft version the server last found to hold the published content although its version is
+  // newer (an edit undone: Einar's report of 2026-12-03), or null. The database decides by content
+  // (20261203120000_status_by_content); the panel only asks it after each save.
+  const [sameAsPublishedAt, setSameAsPublishedAt] = useState<number | null>(initiallySameAsPublished ? version : null);
+  const askedAt = useRef<number | null>(initiallySameAsPublished ? version : null);
+  useEffect(() => {
+    if (publishedVersion === null || version === publishedVersion || askedAt.current === version) return;
+    askedAt.current = version;
+    let live = true;
+    loadDraftStatusRef.current(entryId)
+      .then((read) => {
+        // A read of another version (a later save, or another tab's) says nothing about this one.
+        if (live && read.draftVersion === version && read.status === 'published') setSameAsPublishedAt(version);
+      })
+      .catch(() => {
+        // Unread, nothing is claimed: the entry reads "Óbirtar breytingar" as before, and the next
+        // save asks again.
+        if (askedAt.current === version) askedAt.current = null;
+      });
+    return () => {
+      live = false;
+    };
+  }, [entryId, version, publishedVersion]);
 
   useEffect(() => {
     let cancelled = false;
@@ -294,9 +344,10 @@ export function PublishPanel({
   // The sweep's own check of an entry published before its site was connected is no request of the
   // editor's: it keeps being polled, but holds back neither button.
   const inFlight = busy || (requestState !== null && !isFinal(requestState) && !requestState.reconciling);
-  // Live, but the draft has saved changes since the published version (probe §14, 11).
+  // Live, but the draft has saved changes since the published version (probe §14, 11), unless the
+  // database found its content to be the published content again (an edit undone).
   const state: DisplayState | null =
-    requestState?.tone === 'ok' && publishedVersion !== null && version !== publishedVersion
+    requestState?.tone === 'ok' && publishedVersion !== null && version !== publishedVersion && sameAsPublishedAt !== version
       ? { label: t.publish.changed, tone: 'warning', detail: t.publish.changedDetail }
       : requestState;
   const onSite = published || inFlight;

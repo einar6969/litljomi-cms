@@ -205,7 +205,8 @@ update cms.entries set published_rev_id = tests.revision('d803'), published_draf
   first_published_at = now(), last_published_at = now() where id = tests.entry('c803');
 update cms.entries set published_rev_id = tests.revision('d804'), published_draft_version = 1,
   first_published_at = now(), last_published_at = now() where id = tests.entry('c804');
-update cms.drafts set title = 'Breytt aftur' where entry_id = tests.entry('c804');
+-- A changed entry's draft content differs from its published revision's (20261203120000_status_by_content).
+update cms.drafts set title = 'Breytt aftur', data = '{"title": "Breytt aftur"}' where entry_id = tests.entry('c804');
 update cms.entries set archived_at = now() where id = tests.entry('c805');
 insert into cms.releases (id, tenant_id, number, status, delivered_at) values
   (tests.pub('e821'), tests.tenant('labak'), 1, 'delivered', now()),
