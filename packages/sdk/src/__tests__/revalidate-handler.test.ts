@@ -21,8 +21,10 @@ describe('createRevalidateHandler', () => {
     const { revalidate, handler } = setup();
     const res = await handler(req());
     expect(res.status).toBe(200);
-    const j = (await res.json()) as { revalidated: boolean; at: string };
+    const j = (await res.json()) as { revalidated: boolean; at: string; pointer: string };
     expect(j.revalidated).toBe(true);
+    // 0.3.0: tells the CMS this SDK reads the current release from Storage's origin route (§4.5).
+    expect(j.pointer).toBe('origin');
     expect(j.at).toBe(new Date(NOW * 1000).toISOString());
     expect(revalidate).toHaveBeenCalledTimes(1);
     expect(revalidate).toHaveBeenCalledWith('cms');

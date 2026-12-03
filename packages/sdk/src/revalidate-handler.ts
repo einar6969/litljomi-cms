@@ -33,6 +33,15 @@ async function readCapped(req: Request, max: number): Promise<Uint8Array | null>
 }
 
 /**
+ * What the handler's answer tells the CMS (0.3.0, docs/plans/2026-12-03-publish-latency.md §4.5):
+ * this SDK reads the current release from Storage's origin route, so the CMS notifies the site as
+ * soon as the release is written instead of waiting for the CDN. A site whose client cannot read the
+ * origin (a base URL that is not Supabase Storage's) is only slower: the CMS's live check by content
+ * hash is the proof either way.
+ */
+export const REVALIDATE_POINTER = 'origin';
+
+/**
  * The cache-life profile the handler passes to Next.js's `revalidateTag`: the `cms` tag expires at
  * once, so the next request regenerates from a fresh pointer (spec §7.3, decision 48.2). With
  * `'max'` (stale-while-revalidate) that regeneration would still render from the cached pointer and
@@ -97,6 +106,6 @@ export function createRevalidateHandler(
     const ok = verifyWebhook({ body, signature, timestamp: Number(stamp), secrets, nowSeconds });
     if (!ok) return unauthorized();
     await revalidate('cms');
-    return Response.json({ revalidated: true, at: new Date(now()).toISOString() });
+    return Response.json({ revalidated: true, at: new Date(now()).toISOString(), pointer: REVALIDATE_POINTER });
   };
 }
