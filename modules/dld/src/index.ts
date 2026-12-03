@@ -32,13 +32,18 @@ export const CATEGORIES = [
   { value: 'throunarverkefni', label: 'Þróunarverkefni, sýningar og innsetningar' },
 ] as const;
 
+/** One service's featured works: up to three projects, none required. */
+const serviceWorks = (label: string) => list(reference({ label: 'Verk', to: ['project'] }), { label, max: 3 });
+
 const projectType = defineType({
   name: 'project',
   version: 1,
   label: 'Verk',
   fields: {
     title: text({ label: 'Titill', required: true, max: 120 }),
+    lead: text({ label: 'Inngangur', max: 300 }),
     categories: list(select({ label: 'Flokkur', options: CATEGORIES }), { label: 'Flokkar', max: 7 }),
+    heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     images: list(image({ label: 'Mynd' }), { label: 'Myndir (sú fyrsta er aðalmynd)', required: true, min: 1, max: 40 }),
     body: richText({ label: 'Texti' }),
     facts: group({
@@ -80,7 +85,9 @@ const newsType = defineType({
         { value: 'jolakvedja', label: 'Jólakveðja' },
       ],
     }),
+    lead: text({ label: 'Inngangur', max: 300 }),
     image: image({ label: 'Aðalmynd', required: true }),
+    heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     gallery: list(image({ label: 'Mynd' }), { label: 'Fleiri myndir', max: 20 }),
     body: richText({ label: 'Texti' }),
     relatedProject: reference({ label: 'Tengt verk', to: ['project'] }),
@@ -128,6 +135,45 @@ const homeType = defineType({
   },
   preview: { title: 'slogans' },
   orderBy: 'slogans',
+});
+
+/**
+ * A singleton: what each service on `/thjonusta` features. Eight optional lists of up to three projects;
+ * a key is the service's slug on the site. `preview` and `orderBy` name a field only because a type needs them.
+ */
+const servicesType = defineType({
+  name: 'services',
+  version: 1,
+  label: 'Þjónusta – tengd verk',
+  fields: {
+    thatttokuhonnun: serviceWorks('Þátttökuhönnun'),
+    skipulag: serviceWorks('Skipulag'),
+    utivistarsvaedi: serviceWorks('Útivist og ferðaþjónusta'),
+    leiksvaedi: serviceWorks('Leiksvæði'),
+    torg: serviceWorks('Torg og bæjarrými'),
+    einkalodir: serviceWorks('Einkalóðir'),
+    throunarverkefni: serviceWorks('Þróunarverkefni, sýningar og landlist'),
+    voruhonnun: serviceWorks('Vöruhönnun'),
+  },
+  preview: { title: 'thatttokuhonnun' },
+  orderBy: 'thatttokuhonnun',
+});
+
+/**
+ * A singleton: the site's three fixed images. Each is optional; the site falls back to today's file when one is empty.
+ * `preview` and `orderBy` name a field only because a type needs them.
+ */
+const siteImagesType = defineType({
+  name: 'siteImages',
+  version: 1,
+  label: 'Myndir á vefnum',
+  fields: {
+    homeIntro: image({ label: 'Forsíða – mynd við kynningu' }),
+    aboutIntro: image({ label: 'Um okkur – mynd efst' }),
+    shareImage: image({ label: 'Deilimynd (helst 1200 × 630)' }),
+  },
+  preview: { title: 'homeIntro' },
+  orderBy: 'homeIntro',
 });
 
 /** A singleton. `preview` and `orderBy` name a field only because a type needs them. */
@@ -193,13 +239,15 @@ export default defineModule({
   tenant: 'dld',
   locale: 'is',
   branding: { name: 'Dagný Land Design', shortName: 'DLD' },
-  types: [projectType, newsType, personType, homeType, contactType],
+  types: [projectType, newsType, personType, homeType, contactType, servicesType, siteImagesType],
   structure: [
     { type: 'project', label: 'Verk' },
     { type: 'news', label: 'Fréttir' },
     { type: 'person', label: 'Starfsfólk' },
     { type: 'home', label: 'Forsíða', singleton: true },
     { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+    { type: 'services', label: 'Þjónusta – tengd verk', singleton: true },
+    { type: 'siteImages', label: 'Myndir á vefnum', singleton: true },
   ],
   site: {
     project: {
@@ -249,6 +297,18 @@ export default defineModule({
           { path: '/', expect },
           { path: '/hafdu-samband', expect },
         ];
+      },
+    },
+    services: {
+      checks(e, release) {
+        const expect: LiveCheck['expect'] = has(release.entries('services'), e) ? 'present' : 'absent';
+        return [{ path: '/thjonusta', expect }];
+      },
+    },
+    siteImages: {
+      checks(e, release) {
+        const expect: LiveCheck['expect'] = has(release.entries('siteImages'), e) ? 'present' : 'absent';
+        return [{ path: '/', expect }];
       },
     },
   },

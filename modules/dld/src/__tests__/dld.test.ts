@@ -5,6 +5,8 @@ import news from '../../fixtures/news.json';
 import person from '../../fixtures/person.json';
 import home from '../../fixtures/home.json';
 import contact from '../../fixtures/contact.json';
+import services from '../../fixtures/services.json';
+import siteImages from '../../fixtures/siteImages.json';
 import dld, { CATEGORIES, HOME_LATEST_COUNT } from '../index.ts';
 
 const type = (name: string) => dld.types.find((t) => t.name === name)!;
@@ -16,14 +18,13 @@ const post = (n: number, sortAt: string | null = `2026-01-${String(30 - n).padSt
 const releaseOf = (entries: SiteEntry[], t = 'news'): ReleaseView => ({ entries: (x) => (x === t ? entries : []) });
 
 describe('dld module', () => {
-  it('declares the tenant, locale, five types and the structure', () => {
+  it('declares the tenant, locale, seven types and the structure', () => {
     expect(dld.tenant).toBe('dld');
     expect(dld.locale).toBe('is');
     expect(dld.branding.name).toBe('Dagný Land Design');
-    expect(dld.types.map((t) => t.name)).toEqual(['project', 'news', 'person', 'home', 'contact']);
-    expect(structureItems(dld).map((s) => s.type)).toEqual(['project', 'news', 'person', 'home', 'contact']);
-    expect(isSingleton(dld, 'home')).toBe(true);
-    expect(isSingleton(dld, 'contact')).toBe(true);
+    expect(dld.types.map((t) => t.name)).toEqual(['project', 'news', 'person', 'home', 'contact', 'services', 'siteImages']);
+    expect(structureItems(dld).map((s) => s.type)).toEqual(['project', 'news', 'person', 'home', 'contact', 'services', 'siteImages']);
+    for (const t of ['home', 'contact', 'services', 'siteImages']) expect(isSingleton(dld, t)).toBe(true);
     for (const t of ['project', 'news', 'person']) expect(isSingleton(dld, t)).toBe(false);
   });
 
@@ -33,6 +34,8 @@ describe('dld module', () => {
     expect(ok('person', person)).toBe(true);
     expect(ok('home', home)).toBe(true);
     expect(ok('contact', contact)).toBe(true);
+    expect(ok('services', services)).toBe(true);
+    expect(ok('siteImages', siteImages)).toBe(true);
   });
 
   it('project: required title and images, limits, seven optional facts', () => {
@@ -100,9 +103,50 @@ describe('dld module', () => {
     expect(ok('project', { ...project, videos: seven })).toBe(false);
   });
 
+  it('project and news: an optional lead of at most 300 characters and an optional hero video with an optional still', () => {
+    for (const [t, base] of [['project', project], ['news', news]] as const) {
+      expect(field(t, 'lead')).toMatchObject({ kind: 'text', required: false, max: 300 });
+      expect(field(t, 'heroVideo')).toMatchObject({ kind: 'video', required: false, still: 'optional' });
+      const { lead: _l, heroVideo: _h, ...bare } = base;
+      expect(ok(t, bare)).toBe(true);
+      expect(ok(t, { ...base, lead: 'x'.repeat(300) })).toBe(true);
+      expect(ok(t, { ...base, lead: 'x'.repeat(301) })).toBe(false);
+      const clip = { url: 'https://vimeo.com/76979871', title: 'T' };
+      expect(ok(t, { ...base, heroVideo: { ...clip, still: null } })).toBe(true);
+      expect(ok(t, { ...base, heroVideo: { ...clip, still: { _ref: '33333333-3333-4333-8333-333333333333', _kind: 'asset', alt: '' } } })).toBe(true);
+      expect(ok(t, { ...base, heroVideo: { ...clip, url: 'https://example.com/v.mp4', still: null } })).toBe(false);
+    }
+    expect(Object.keys(type('project').fields)).toEqual(['title', 'lead', 'categories', 'heroVideo', 'images', 'body', 'facts', 'videos']);
+  });
+
+  it('services: eight optional lists of at most three project references, labelled by service', () => {
+    const keys = { thatttokuhonnun: 'Þátttökuhönnun', skipulag: 'Skipulag', utivistarsvaedi: 'Útivist og ferðaþjónusta', leiksvaedi: 'Leiksvæði', torg: 'Torg og bæjarrými', einkalodir: 'Einkalóðir', throunarverkefni: 'Þróunarverkefni, sýningar og landlist', voruhonnun: 'Vöruhönnun' };
+    expect(type('services').label).toBe('Þjónusta – tengd verk');
+    expect(Object.keys(type('services').fields)).toEqual(Object.keys(keys));
+    for (const [k, label] of Object.entries(keys)) {
+      expect(field('services', k)).toMatchObject({ kind: 'list', required: false, max: 3, label });
+      expect(field('services', k).of).toMatchObject({ kind: 'reference', to: ['project'] });
+    }
+    const refs = (n: number) => Array.from({ length: n }, (_, i) => ({ _key: `r${i}`, value: { _ref: id(i + 1), _kind: 'entry' } }));
+    expect(ok('services', {})).toBe(true);
+    expect(ok('services', { voruhonnun: refs(3) })).toBe(true);
+    expect(ok('services', { voruhonnun: refs(4) })).toBe(false);
+    expect(ok('services', { torg: [{ _key: 'r0', value: null }] })).toBe(false);
+    expect(ok('services', { torg: [{ _key: 'r0', value: { _ref: id(1), _kind: 'asset' } }] })).toBe(false);
+  });
+
+  it('siteImages: three optional images, each with its own alt text', () => {
+    expect(type('siteImages').label).toBe('Myndir á vefnum');
+    expect(Object.keys(type('siteImages').fields)).toEqual(['homeIntro', 'aboutIntro', 'shareImage']);
+    for (const k of ['homeIntro', 'aboutIntro', 'shareImage']) expect(field('siteImages', k)).toMatchObject({ kind: 'image', required: false });
+    expect(ok('siteImages', {})).toBe(true);
+    expect(ok('siteImages', { aboutIntro: siteImages.homeIntro })).toBe(true);
+    expect(ok('siteImages', { aboutIntro: { ...siteImages.homeIntro, _kind: 'entry' } })).toBe(false);
+  });
+
   it('news: a tenant type whose shared fields match the library type', () => {
     const n = type('news');
-    expect(Object.keys(n.fields)).toEqual(['title', 'date', 'kind', 'image', 'gallery', 'body', 'relatedProject', 'videos']);
+    expect(Object.keys(n.fields)).toEqual(['title', 'date', 'kind', 'lead', 'image', 'heroVideo', 'gallery', 'body', 'relatedProject', 'videos']);
     expect(Object.keys(n.fields)).not.toContain('excerpt');
     expect(Object.keys(n.fields)).not.toContain('source');
     for (const k of ['title', 'date', 'image', 'body']) {
@@ -179,8 +223,8 @@ describe('dld module', () => {
   });
 
   it('has a site entry for every type; only project and news have a path of their own', () => {
-    expect(Object.keys(dld.site).sort()).toEqual(['contact', 'home', 'news', 'person', 'project']);
-    for (const t of ['person', 'home', 'contact']) expect(dld.site[t]!.path).toBeUndefined();
+    expect(Object.keys(dld.site).sort()).toEqual(['contact', 'home', 'news', 'person', 'project', 'services', 'siteImages']);
+    for (const t of ['person', 'home', 'contact', 'services', 'siteImages']) expect(dld.site[t]!.path).toBeUndefined();
     for (const t of ['project', 'news']) expect(dld.site[t]!.path).toBeTypeOf('function');
   });
 
@@ -190,6 +234,8 @@ describe('dld module', () => {
       ['person', ['/um-okkur']],
       ['home', ['/']],
       ['contact', ['/', '/hafdu-samband']],
+      ['services', ['/thjonusta']],
+      ['siteImages', ['/']],
     ];
     for (const [t, paths] of cases) {
       it(`${t} is checked on ${paths.join(' and ')}, present or absent`, () => {
