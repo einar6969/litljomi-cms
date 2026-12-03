@@ -7,14 +7,17 @@
 //
 // This file imports nothing from the app, so the integration tests run the same query builder.
 
-/** The status filter's values, in the order the filter offers them. */
-export const STATUS_FILTERS = ['draft', 'published', 'changed', 'unpublished', 'archived'] as const;
+/**
+ * The status filter's values, in the order the filter offers them. An entry in the trash (status
+ * `archived`, H2) is listed by none of them: the trash has its own page.
+ */
+export const STATUS_FILTERS = ['draft', 'published', 'changed', 'unpublished'] as const;
 export type StatusFilter = (typeof STATUS_FILTERS)[number];
 
 export type EntryListFilter = {
   /** The title search, trimmed; '' for none. */
   q: string;
-  /** null: every entry that is not archived (the list's default). */
+  /** null: every entry that is not in the trash (the list's default). */
   status: StatusFilter | null;
 };
 

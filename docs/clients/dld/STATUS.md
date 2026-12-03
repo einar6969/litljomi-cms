@@ -13,6 +13,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 ## Today (2026-11-17, checked at the source)
 
 **Live**
+- **Wave 2 content model, built 2026-12-03, not merged or deployed** (branch `cms/dld-wave2-model`, #112): `lead` and `heroVideo` on project and news, and two singletons, `services` („Þjónusta – tengd verk“, eight lists of up to three projects) and `site-images` („Myndir á vefnum“). Additive: no migration, no version bump. Lands with `cms/trash` through an integration branch. Field keys are final and DLD's site is coded against them; labels are DRAFT. See [content-model.md](content-model.md) 3.1, 3.2, 3.6, 3.7.
 - The platform: `production` = `2c45651`, details in [docs/platform/STATUS.md](../../platform/STATUS.md). **The editor has changed since the handbook's screenshots** (PRs #95 to #104, each in that record's editor changelog). Einar's three last editor changes are live since 2026-11-17: the account page (the sidebar's „Skrá út" is now on it; the handbook's §1 and its sidebar screenshots are wrong), the share image, and the new emails (the hosted templates applied the same day; Einar's real-mail check passed). The handbook has since been reworked and re-shot against the frozen editor.
 - Site `dld-is` `main` = `98d28e5` since 2026-11-17 (five site changes DLD asked for, a local run; `4b99e13` before) (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.
 - Tenant `dld` (`a98c9da1-8c8e-45cc-ac96-03c016af94ef`), site `17a3d252-8cad-4ebf-b264-ba44c0b88f1b`: **release 33** is current (31 until Einar's two publishes of Forsíða on 2026-11-17); 62 published entries (40 projects, 18 news, 2 people, `home`, `contact`), none with changes waiting; 227 listed library files (not re-counted). `dld.litljomi.is` and `vefstjorn.is/login` answer 200; the sitemap lists 64 URLs.
@@ -87,6 +88,17 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 - `dld`'s archive holds seven entries: five test entries left by the earlier sessions' checks, all titled „Prófun … (má eyða)" (three projects, a person, a news post; never published), Einar's untitled empty draft, and his „test 1234567". **It is not cleared before the walkthrough** (Einar, 2026-11-17). An archived entry never reaches the site, published or not: `api.worker_release_snapshot` takes only entries with `archived_at is null`. `profun-tengla-ma-eyda` has one publish request row (a refused publish, `failed_validation`), so it could not be deleted under his condition that no publish request is removed; the other four test entries and the empty draft have no revision or request (checked 2026-11-17).
 
 ---
+
+## The handbook after H2, the trash (PR #113, not deployed; noted 2026-12-03)
+
+When H2 reaches production, the handbook filed as `drafts/2026-11-17-handbok-vefstjorn/` (DLD workspace) is wrong in these places; the strings are DRAFT until Einar approves them, so the wording follows his approval:
+
+- **Contents, item 12** („Að taka efni af vefnum, og skjalasafn“): becomes taking off the site, and deleting.
+- **§3, „Stöður í listanum“** (the „Í skjalasafni“ row) and **the filter paragraph after it**: the „Í skjalasafni“ status and filter are gone; the last button reads „Allar“ (was „Allar nema í skjalasafni“).
+- **§9, Myndasafnið**, the two lines „Ekki er hægt að eyða mynd úr safninu…“ (in the summary and under „Eyðing“): a file can now be deleted, on its own page („Eyða“) or several at once („Velja skrár“); a file in use is refused with where it is used.
+- **§12** is replaced: „Taka af vef“ stays as it is; the „Skjalasafn“ part becomes „Eyða“ (any entry except a single page, published or not; a published one is taken off the site first, automatically), „Ruslakarfa“ in the menu (30 days, „Endurheimta“ brings an entry back unpublished, „Eyða endanlega“, automatic deletion after 30 days, the refusals), and the lines that say an archived entry needs Litljómi's help to come back go.
+- **§15** (help from Litljómi): drop the archive case if it names it.
+- **Screenshots:** none shows the archive; a new one of „Ruslakarfa“ is worth adding. The walkthrough checklist's line about „Í skjalasafni“ (WP8 step 2) changes to the trash: what was in the archive is in „Ruslakarfa“ for 30 days from the deploy, then deleted.
 
 ## Log, 2026-11-16 to 2026-11-17 (coordinator session #3)
 

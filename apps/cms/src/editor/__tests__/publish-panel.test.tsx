@@ -367,18 +367,25 @@ describe('PublishPanel', () => {
     expect(container.querySelector('[data-testid="publish-detail"]')?.textContent).toBe(t.publish.reference.detail);
   });
 
-  // A6: the archive control is offered only for an entry that is not published, with nothing on its way.
-  it('tells the form when the entry can be archived', async () => {
-    const onArchivableChange = vi.fn();
+  // H2: „Eyða" asks whether the entry is also taken off the site: it is when it is published, or a
+  // request is on its way.
+  it('tells the form whether the entry is on the site or on its way there', async () => {
+    const onSiteChange = vi.fn();
     const answers: (PublicationStatusRow | null)[] = [null, row({}), live()];
     const loadStatus = vi.fn(async () => (answers.length > 0 ? answers.shift()! : live()));
-    await renderPanel({ loadStatus, onArchivableChange });
-    expect(onArchivableChange).toHaveBeenLastCalledWith(true);
+    await renderPanel({ loadStatus, onSiteChange });
+    expect(onSiteChange).toHaveBeenLastCalledWith(false);
     await act(async () => button(t.publish.publish)!.click());
-    expect(onArchivableChange).toHaveBeenLastCalledWith(false);
+    expect(onSiteChange).toHaveBeenLastCalledWith(true);
     await advance(POLL_MS);
     expect(stateText()).toBe('Birt á vef');
-    expect(onArchivableChange).toHaveBeenLastCalledWith(false);
+    expect(onSiteChange).toHaveBeenLastCalledWith(true);
+  });
+
+  it('an entry the page read as published is on the site before the first status read', async () => {
+    const onSiteChange = vi.fn();
+    await renderPanel({ loadStatus: () => new Promise(() => {}), initiallyPublished: true, onSiteChange });
+    expect(onSiteChange).toHaveBeenLastCalledWith(true);
   });
 
   it('cannot publish while the form is in conflict or signed out', async () => {

@@ -20,11 +20,11 @@ import { PANEL_SAVE_SLOT_ID, PublishPanel } from '../publish/PublishPanel';
 import type { PublicationStatusRow } from '../publish/status';
 import type { RevisionSummary } from '../revisions';
 import { onSignOut, unsavedStore } from '../unsaved';
-import { ArchiveEntry } from './ArchiveEntry';
 import { changedFields } from './conflict';
 import type { FieldDescriptor } from './descriptors';
 import { FieldInput } from './FieldInput';
 import { RevisionHistory } from './RevisionHistory';
+import { TrashEntry } from './TrashEntry';
 import { useSky, type SkySnapshot, type SkyState } from './sky';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 
@@ -43,8 +43,8 @@ type Props = {
   published?: boolean;
   /** The draft version that is published now (`published_draft_version`), or null. */
   publishedVersion?: number | null;
-  /** The entry may be archived while it is not published (A6). False for a singleton. */
-  archivable?: boolean;
+  /** The entry can be deleted (H2: „Eyða", into the trash), published or not. False for a singleton. */
+  trashable?: boolean;
   /** The entry's published revisions, newest first (M2-16). */
   revisions?: readonly RevisionSummary[];
   /** The page was opened right after a restore: it says so once. */
@@ -89,7 +89,7 @@ export function EntryForm({
   initialVersion,
   published = false,
   publishedVersion = null,
-  archivable = false,
+  trashable = false,
   revisions = [],
   restored = false,
   initialStatus,
@@ -137,8 +137,8 @@ export function EntryForm({
     [schedule],
   );
   const fieldLabels = useMemo(() => Object.fromEntries(fields.map((f) => [f.key, f.label])), [fields]);
-  // Whether the publish panel says the entry is not published, with nothing on its way (A6).
-  const [notPublished, setNotPublished] = useState(false);
+  // Whether the publish panel says the entry is on the site or on its way there (H2).
+  const [onSite, setOnSite] = useState(published);
 
   const typedTitle = data[titleKey];
   const title = typeof typedTitle === 'string' && typedTitle.trim() !== '' ? typedTitle : t.entries.untitled;
@@ -189,7 +189,7 @@ export function EntryForm({
             initiallyPublished={published}
             publishedVersion={publishedVersion}
             fieldLabels={fieldLabels}
-            onArchivableChange={archivable ? setNotPublished : undefined}
+            onSiteChange={trashable ? setOnSite : undefined}
             initialStatus={initialStatus}
           >
             {/* Preview shows the saved draft (spec §7.5, M3-12). */}
@@ -197,8 +197,8 @@ export function EntryForm({
           </PublishPanel>
           <div className="slot-hist">
             <RevisionHistory entryId={entryId} revisions={revisions} version={autosave.version} disabled={blocked} hasUnsaved={hasUnsaved} />
-            {/* Archived, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out"). */}
-            {archivable && notPublished ? <ArchiveEntry entryId={entryId} disabled={blocked} beforeLeave={() => store.clear(entryId)} /> : null}
+            {/* Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out"). */}
+            {trashable ? <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} beforeLeave={() => store.clear(entryId)} /> : null}
           </div>
         </div>
       </div>

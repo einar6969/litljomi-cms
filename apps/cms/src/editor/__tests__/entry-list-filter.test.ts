@@ -48,7 +48,7 @@ describe('titlePattern', () => {
 });
 
 describe('applyEntryListFilter', () => {
-  it('without a filter lists every entry that is not archived, as before M2-10', () => {
+  it('without a filter lists every entry that is not in the trash, as before M2-10', () => {
     expect(callsFor('', null)).toEqual([['is', 'archived_at', null]]);
   });
 
@@ -56,10 +56,9 @@ describe('applyEntryListFilter', () => {
     expect(callsFor('kaka', null)).toEqual([['ilike', 'title', '%kaka%'], ['is', 'archived_at', null]]);
   });
 
-  it('filters published, changed and archived by the derived status', () => {
+  it('filters published and changed by the derived status', () => {
     expect(callsFor('', 'published')).toEqual([['eq', 'status', 'published']]);
     expect(callsFor('', 'changed')).toEqual([['eq', 'status', 'changed']]);
-    expect(callsFor('', 'archived')).toEqual([['eq', 'status', 'archived']]);
   });
 
   it('tells a never-published draft from an unpublished entry by first_published_at', () => {
@@ -68,7 +67,7 @@ describe('applyEntryListFilter', () => {
   });
 
   it('combines the search and the status', () => {
-    expect(callsFor('kaka', 'archived')).toEqual([['ilike', 'title', '%kaka%'], ['eq', 'status', 'archived']]);
+    expect(callsFor('kaka', 'changed')).toEqual([['ilike', 'title', '%kaka%'], ['eq', 'status', 'changed']]);
   });
 });
 

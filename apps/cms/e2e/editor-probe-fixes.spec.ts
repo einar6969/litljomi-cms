@@ -1,6 +1,6 @@
-// Enhancements A6 and A10 (an archive control, and the fixes the first editor probe found: its
-// frictions table, §13, and its Hub bugs, §14), as editor_demo (the session saved by the
-// editor-session setup project), against the local CMS, the local stack and the demo site. The
+// Enhancement A10 (the fixes the first editor probe found: its frictions table, §13, and its Hub
+// bugs, §14; A6's archive control became H2's „Eyða", e2e/trash.spec.ts), as editor_demo (the
+// session saved by the editor-session setup project), against the local CMS, the local stack and the demo site. The
 // demo event (modules/demo) has a required `Title` and `Start date`, a rich-text `Description` and
 // an optional `Related event` reference.
 //
@@ -35,43 +35,6 @@ async function paste(page: Page, name: string, html: string) {
     element.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
   }, html);
 }
-
-test.describe('A6: archive an entry that is not published', () => {
-  test('asks first, archives, and the entry leaves the list; it is listed under the archived filter', async ({ page }) => {
-    const title = `Í skjalasafn ${run()}`;
-    const entryId = await createEvent(page);
-    await page.getByLabel(TITLE).fill(title);
-    await saved(page);
-
-    const archive = page.getByRole('region', { name: t.editor.archive.title });
-    await archive.getByRole('button', { name: t.editor.archive.button }).click();
-    await expect(archive).toContainText(t.editor.archive.confirm);
-    await archive.getByRole('button', { name: t.editor.archive.confirmButton }).click();
-
-    await expect(page).toHaveURL(/\/t\/demo\/event$/);
-    await expect(page.getByRole('link', { name: title })).toHaveCount(0);
-    await page.goto(`/t/demo/event?status=archived&q=${encodeURIComponent(title)}`);
-    const row = page.getByRole('row').filter({ has: page.getByRole('link', { name: title }) });
-    await expect(row).toContainText(t.entries.statuses.archived);
-    await expect(row.getByRole('link', { name: title })).toHaveAttribute('href', new RegExp(`${entryId}$`));
-  });
-
-  test('is not offered for a published entry', async ({ page }) => {
-    test.setTimeout(10 * 60_000);
-    await ensureDemoSite(page);
-    await newDemoEvent(page, `Birt ${run()}`);
-    await expect(page.getByRole('region', { name: t.editor.archive.title })).toBeVisible();
-    await page.getByRole('button', { name: t.publish.publish }).click();
-    await expect(page.getByRole('region', { name: t.editor.archive.title })).toHaveCount(0);
-    await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
-    await expect(page.getByRole('region', { name: t.editor.archive.title })).toHaveCount(0);
-    // Taken down again, so later specs do not see it; then it can be archived.
-    await page.getByRole('button', { name: t.publish.unpublish }).click();
-    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
-    await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
-    await expect(page.getByRole('region', { name: t.editor.archive.title })).toBeVisible();
-  });
-});
 
 test.describe('A10: editor fixes from the probe', () => {
   test('a required field is marked in the form; an optional one is not (§14, 1)', async ({ page }) => {

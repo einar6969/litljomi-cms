@@ -46,8 +46,11 @@ type Props = {
   loadPublishedVersion?: (entryId: string) => Promise<number | null>;
   /** Titles of entries by id, to name the references a refused publish was about. */
   loadTitles?: (ids: readonly string[]) => Promise<Record<string, string | null>>;
-  /** Told whether the entry can be archived now: not published, and no request on its way (A6). */
-  onArchivableChange?: (archivable: boolean) => void;
+  /**
+   * Told whether the entry is on the site now, or a request is on its way there (H2: „Eyða" then
+   * says the entry is also taken off the site). Before the first status read: as the page read it.
+   */
+  onSiteChange?: (onSite: boolean) => void;
   /** Shown at the panel's foot: the preview button. */
   children?: ReactNode;
 };
@@ -163,7 +166,7 @@ export function PublishPanel({
   loadStatus = loadPublicationStatus,
   loadTitles = loadEntryTitles,
   loadPublishedVersion = loadEntryPublishedVersion,
-  onArchivableChange,
+  onSiteChange,
   initialStatus,
   children,
 }: Props) {
@@ -171,7 +174,7 @@ export function PublishPanel({
   // False until a status read has answered, the page's or the panel's own: until then nothing is
   // claimed (probe §14, 10).
   const [loaded, setLoaded] = useState(initialStatus !== undefined);
-  // "Taka af vef" asks first (Einar, 2026-11-16), as archiving does.
+  // "Taka af vef" asks first (Einar, 2026-11-16).
   const [asking, setAsking] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const [published, setPublished] = useState(initiallyPublished);
@@ -296,10 +299,10 @@ export function PublishPanel({
     requestState?.tone === 'ok' && publishedVersion !== null && version !== publishedVersion
       ? { label: t.publish.changed, tone: 'warning', detail: t.publish.changedDetail }
       : requestState;
-  const archivable = loaded && !published && !inFlight;
+  const onSite = published || inFlight;
   useEffect(() => {
-    onArchivableChange?.(archivable);
-  }, [archivable, onArchivableChange]);
+    onSiteChange?.(onSite);
+  }, [onSite, onSiteChange]);
 
   const track = state ? TRACKS[state.label] : undefined;
   const label = state?.label ?? (loaded ? t.publish.none : t.publish.loading);

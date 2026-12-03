@@ -538,6 +538,43 @@ describe('preview endpoint route exception', () => {
   });
 });
 
+// H2 (docs/plans/2026-12-03-trash.md section 3): the trash's server actions may import their entry,
+// privileged/trash/purge-route, and nothing else from privileged/; the other rules still apply.
+describe('trash actions exception', () => {
+  const ACTIONS = 'apps/cms/src/app/(editor)/t/[tenant]/trash-actions.ts';
+  it('lets the actions import their entry', async () => {
+    const code = [
+      `import { purgeTrashedAsEditor } from '@/privileged/trash/purge-route'`,
+      `import { purgeTrashedAsEditor } from '@/privileged/trash/purge-route.ts'`,
+      `import { purgeTrashedAsEditor } from '../../../../privileged/trash/purge-route'`,
+    ].join('; ');
+    expect(await ruleIds(ACTIONS, code)).toEqual([]);
+  });
+  it.each([
+    [`import { createAdminClient } from '@/privileged/admin-client'`, IMPORT],
+    [`import { purgeTrashed } from '@/privileged/trash/purge'`, IMPORT],
+    [`import { previewTokenPost } from '@/privileged/preview/token-route'`, IMPORT],
+    [`import { x } from '@/privileged/trash/purge-route/../../admin-client'`, IMPORT],
+    [`import { x } from '@/privileged\\\\trash\\\\purge-route'`, IMPORT],
+    [`import('@/privileged/admin-client')`, RESTRICTED_SYNTAX],
+  ])('still forbids %s', async (code, ruleId) => {
+    expect(await ruleIds(ACTIONS, code)).toEqual([ruleId]);
+  });
+  it('keeps the secret-key and Supabase rules', async () => {
+    expect(await ruleIds(ACTIONS, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
+    expect(await ruleIds(ACTIONS, `import { createClient } from '@supabase/supabase-js'`)).toEqual([IMPORT]);
+  });
+  it.each([
+    'apps/cms/src/app/(editor)/t/[tenant]/actions.ts',
+    'apps/cms/src/app/(editor)/t/[tenant]/trash/page.tsx',
+    'apps/cms/src/app/(editor)/t/[tenant]/trash-actions.tsx',
+    'apps/cms/src/app/(editor)/t/x/trash-actions.ts',
+    'apps/cms/src/app/api/preview-token/route.ts',
+  ])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, `import { purgeTrashedAsEditor } from '@/privileged/trash/purge-route'`)).toEqual([IMPORT]);
+  });
+});
+
 // Decision 35 (Task 19): triggerWorker lives outside privileged/, in lib/, so the editor's publish
 // action can call it. It needs no Supabase credentials, and lib/ (outside lib/supabase) gets no
 // exception: privileged/, the secret key and Supabase libraries stay forbidden there.

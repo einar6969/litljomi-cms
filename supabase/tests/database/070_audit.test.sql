@@ -14,7 +14,7 @@
 --
 -- Later assertions depend on earlier mutations, in this order: editor_labak
 -- writes an audit event directly, creates an entry (slug audit-a, renamed
--- audit-b, then archived), registers, edits and archives asset f701, and
+-- audit-b, then trashed), registers, edits and trashes asset f701, and
 -- requests publication of c701; service_role claims and commits that request,
 -- delivers release e721, publishes c701, sets f701's public_path, and adds and
 -- removes outsider's membership in demo.
@@ -102,8 +102,9 @@ select triggers_are('cms', 'audit_log', array['audit_log_force_actor'], 'audit_l
 -- entries_lock_first_published_at is Task 11's (first_published_at is write-once);
 -- entries_check_singleton is M2-09's (one live entry per singleton type, 104).
 select triggers_are('cms', 'entries', array['entries_force_actor', 'entries_check_actor', 'entries_lock_slug',
-    'entries_audit_insert', 'entries_audit_update', 'entries_lock_first_published_at', 'entries_check_singleton'],
-  'entries triggers: actor, slug lock, first_published_at lock, audit and singleton check');
+    'entries_audit_insert', 'entries_audit_update', 'entries_lock_first_published_at', 'entries_check_singleton',
+    'entries_set_trashed_by'],
+  'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check and trashed_by (119_trash)');
 select triggers_are('cms', 'releases', array['releases_audit_update', 'releases_schedule_retry'],
   'releases triggers: audit on status change, and the retry schedule on failure (M3-02)');
 select triggers_are('cms', 'memberships', array['memberships_audit'], 'memberships triggers: audit on insert and delete');
@@ -124,7 +125,9 @@ select set_eq($$ select t.trigger_name::text, t.event_manipulation::text, t.acti
             ('releases_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_releases()'),
             ('memberships_audit', 'INSERT', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_memberships()'),
             ('memberships_audit', 'DELETE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_memberships()'),
-            ('tenants_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_tenants()') $$,
+            ('tenants_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_tenants()'),
+            ('purged_items_audit', 'INSERT', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_purged_items()'),
+            ('purged_items_audit', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_purged_items()') $$,
   'audit triggers: events, timing and functions');
 
 -- ---------------------------------------------------------------------------
@@ -198,7 +201,7 @@ select lives_ok($$ update cms.drafts set data = '{"title": "x"}' where entry_id 
 select lives_ok($$ update cms.entries set slug = 'audit-b' where id = current_setting('tests.audit_entry')::uuid $$,
   'editor changes the slug');
 select lives_ok($$ update cms.entries set archived_at = now() where id = current_setting('tests.audit_entry')::uuid $$,
-  'editor archives the entry');
+  'editor trashes the entry');
 select lives_ok($$ insert into cms.assets (id, tenant_id, original_path, filename, mime, bytes, width, height, sha256)
   values (tests.asset('f701'), tests.tenant('labak'), tests.tenant('labak') || '/' || tests.asset('f701') || '/a.jpg',
           'a.jpg', 'image/jpeg', 1000, 800, 600, repeat('a', 64)) $$,
@@ -207,7 +210,7 @@ select lives_ok($$ update cms.assets set default_alt = 'Brauð' where id = tests
   'editor changes the default alt text');
 select lives_ok($$ update cms.assets set focal_x = 0.5, focal_y = 0.25 where id = tests.asset('f701') $$,
   'editor changes the focal point');
-select lives_ok($$ update cms.assets set archived_at = now() where id = tests.asset('f701') $$, 'editor archives the asset');
+select lives_ok($$ update cms.assets set archived_at = now() where id = tests.asset('f701') $$, 'editor trashes the asset');
 select lives_ok($$ insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by)
   values (tests.tenant('labak'), tests.entry('c701'), 'publish', 1, tests.persona('outsider')) $$,
   'editor requests publication');
@@ -220,12 +223,12 @@ select results_eq($$ select action, actor_id, tenant_id, target_type, target_id,
              current_setting('tests.audit_entry')::uuid, now()),
             ('entry.slug_changed', tests.persona('editor_labak'), tests.tenant('labak'), 'entry',
              current_setting('tests.audit_entry')::uuid, now()),
-            ('entry.archived', tests.persona('editor_labak'), tests.tenant('labak'), 'entry',
+            ('entry.trashed', tests.persona('editor_labak'), tests.tenant('labak'), 'entry',
              current_setting('tests.audit_entry')::uuid, now()),
             ('asset.registered', tests.persona('editor_labak'), tests.tenant('labak'), 'asset', tests.asset('f701'), now()),
             ('asset.updated', tests.persona('editor_labak'), tests.tenant('labak'), 'asset', tests.asset('f701'), now()),
             ('asset.updated', tests.persona('editor_labak'), tests.tenant('labak'), 'asset', tests.asset('f701'), now()),
-            ('asset.archived', tests.persona('editor_labak'), tests.tenant('labak'), 'asset', tests.asset('f701'), now()),
+            ('asset.trashed', tests.persona('editor_labak'), tests.tenant('labak'), 'asset', tests.asset('f701'), now()),
             ('publish_request.created', tests.persona('editor_labak'), tests.tenant('labak'), 'publish_request',
              (select id from cms.publish_requests where entry_id = tests.entry('c701')), now()) $$,
   'every editor event, in order, with actor editor_labak (not the actor named) and the database time; no draft event');

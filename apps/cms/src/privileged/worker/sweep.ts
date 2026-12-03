@@ -39,6 +39,13 @@
 //      `delivery` with the `media-public` objects no remaining release references, failed builds'
 //      objects included (api.worker_claim_release_cleanup; M3-06, §7.2). The hour is read at the
 //      options' clock.
+//   6. Items in the trash past their window (30 days, private.trash_window) are deleted for good,
+//      at most TRASH_PURGE_PER_SWEEP per sweep, oldest first, at the options' clock
+//      (api.worker_purge_expired; H2, docs/plans/2026-12-03-trash.md section 5). The database
+//      chooses only items it would not refuse (in use, still public, a request in flight), so a
+//      blocked item never holds up the rest. A deleted file's original and thumbnail are then
+//      objects with no assets row, which step 4 removes once they are a day old (as every file 30
+//      days in the trash is; one deleted for good from the trash goes by the next sweep after that).
 //
 // Steps 2 and 3 follow M3-02's schedule, kept by the database: after the n-th failed attempt the
 // next is due 2^(n-1) minutes later (1, 2, 4 … minutes), until 24 hours after the first failure;
@@ -77,6 +84,21 @@ import { callRpc } from './rpc';
  * a 120 s margin (decision 37.1). The database function holds the same number.
  */
 export const STALE_RELEASE_SECONDS = 420;
+
+/** Trash items purged per sweep at most (step 6); the database allows 1 to 100. */
+export const TRASH_PURGE_PER_SWEEP = 50;
+
+/** A row of api.worker_purge_expired: an item the sweep tried to delete for good, and the outcome. */
+export type PurgedItem = { kind: 'entry' | 'asset'; id: string; tenant_id: string; result: string };
+
+/**
+ * Deletes for good the trash items whose window has ended at `now` (step 6), through the same
+ * purge as the editor's „Eyða endanlega" with no actor (the audit says system.entry.deleted or
+ * system.asset.deleted). Returns the database's rows; a failed call is thrown.
+ */
+export async function purgeExpiredTrash(db: SupabaseClient, now: string): Promise<PurgedItem[]> {
+  return (await callRpc<PurgedItem[] | null>(db, 'worker_purge_expired', { p_now: now, p_limit: TRASH_PURGE_PER_SWEEP })) ?? [];
+}
 
 /** A row of api.worker_fail_stale_releases: a release the sweep failed. */
 export type StaleRelease = { release_id: string; tenant_id: string; number: number; created_at: string };
@@ -169,6 +191,7 @@ const STEP_LABELS = {
   entry_checks: 'checking entries published before a site was connected',
   private_orphans: 'removing orphaned originals',
   release_cleanup: 'removing expired release files',
+  trash_purge: 'deleting expired trash',
 } as const;
 
 export type SweepStep = keyof typeof STEP_LABELS;
@@ -241,6 +264,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 5. Expired releases and the public media only they referenced.
   await removeExpiredReleaseFiles(db, { now: () => new Date(clockOf(options)) }).catch(failed('release_cleanup'));
+
+  // 6. The trash past its window.
+  await purgeExpiredTrash(db, clockOf(options)).catch(failed('trash_purge'));
 
   if (errors.length > 0) {
     // One alert per failed step; alert() never rejects. Platform alerts: no tenant.

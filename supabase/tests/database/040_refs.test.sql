@@ -23,15 +23,15 @@
 -- Later assertions depend on earlier mutations, in this order: c104's draft is
 -- saved with references (version 2), gets a stray draft_refs row, a title-only
 -- update (version 3) and a new document (version 4); the worker appends
--- revisions d101 (c104 at version 4) and d102 (referencing c107); c106 and
--- c105 are deleted; the nesting-limit section adds c108, saves its draft and
+-- revisions d101 (c104 at version 4) and d102 (referencing c107); c107, d101,
+-- c105 and c106 are deleted; the nesting-limit section adds c108, saves its draft and
 -- appends revision d103; the key- and reference-limit section adds c109 and
 -- c110, saves c109's draft and appends revisions d104 and d105; the
 -- adversarial-shapes section saves c109's draft once per shape and appends
 -- revisions d106 to d109, d10b and d10c (d10a is refused).
 begin;
 \ir _helpers.sql
-select plan(188);
+select plan(190);
 
 -- {"_ref": <id>, "_kind": <kind>}, the reference shape of §4.3.
 create function tests.ref(p_id uuid, p_kind text) returns jsonb
@@ -404,21 +404,27 @@ select throws_ok($$ insert into cms.revision_refs (tenant_id, revision_id, path)
 select throws_ok($$ insert into cms.revision_refs (tenant_id, revision_id, path, target_entry_id)
   values (tests.tenant('demo'), tests.revision('d101'), '$."x"', tests.entry('c103')) $$,
   '23503', null, 'a revision_refs row cannot belong to another tenant''s revision');
--- revision_refs: ON DELETE RESTRICT on the revision and on the target.
-select throws_like($$ delete from cms.revisions where id = tests.revision('d102') $$,
-  '%"revision_refs_tenant_id_revision_id_fkey" on table "revision_refs"', 'a revision with references cannot be deleted');
-select throws_like($$ delete from cms.entries where id = tests.entry('c107') $$,
-  '%"revision_refs_tenant_id_target_entry_id_fkey" on table "revision_refs"', 'an entry referenced by a revision cannot be deleted');
--- draft_refs: a referenced entry cannot be deleted; an entry's own draft_refs
--- go with it (ON DELETE CASCADE).
-select throws_like($$ delete from cms.entries where id = tests.entry('c105') $$,
-  '%"draft_refs_tenant_id_target_entry_id_fkey" on table "draft_refs"', 'an entry referenced by a draft cannot be deleted');
-delete from cms.drafts where entry_id = tests.entry('c106');
-select lives_ok($$ delete from cms.entries where id = tests.entry('c106') $$, 'deleting an entry (after its draft) succeeds');
+-- revision_refs and draft_refs cascade on delete (20261203100000_trash): a deleted
+-- target takes every reference to it, and a deleted revision its own. Only the
+-- purge deletes, and it refuses while a current draft or published revision
+-- refers to the target (119_trash).
+select lives_ok($$ delete from cms.entries where id = tests.entry('c107') $$,
+  'an entry an old revision references can be deleted (cascade)');
+select is_empty($$ select 1 from cms.revision_refs where revision_id = tests.revision('d102') $$,
+  'the revision''s reference to it went with it; the revision stays');
+select lives_ok($$ delete from cms.revisions where id = tests.revision('d101') $$,
+  'a revision with references can be deleted (cascade)');
+select is_empty($$ select 1 from cms.revision_refs where revision_id = tests.revision('d101') $$,
+  'the deleted revision''s references are gone');
+-- draft_refs: a referenced entry takes the reference with it; an entry's own
+-- draft_refs go with it too (ON DELETE CASCADE).
+select lives_ok($$ delete from cms.entries where id = tests.entry('c105') $$,
+  'an entry a draft references can be deleted (cascade)');
+select is_empty($$ select 1 from cms.draft_refs where target_entry_id = tests.entry('c105') $$,
+  'the draft''s reference to it is gone');
+select lives_ok($$ delete from cms.entries where id = tests.entry('c106') $$, 'deleting an entry with its draft succeeds (cascade)');
 select is_empty($$ select 1 from cms.draft_refs where entry_id = tests.entry('c106') $$,
   'the deleted entry''s draft_refs are gone (cascade)');
-select lives_ok($$ delete from cms.entries where id = tests.entry('c105') $$,
-  'an entry no longer referenced can be deleted');
 
 -- Nesting limit and lean walk (§4.3, decision 27). Levels count nested objects
 -- and arrays: the document is level 1, a container directly inside a level-n

@@ -133,9 +133,20 @@
             "jolakvedja"
           ]
         },
+        "lead": {
+          "kind": "text",
+          "required": false,
+          "max": 300,
+          "multiline": false
+        },
         "image": {
           "kind": "image",
           "required": true
+        },
+        "heroVideo": {
+          "kind": "video",
+          "required": false,
+          "still": "optional"
         },
         "gallery": {
           "kind": "list",
@@ -243,6 +254,12 @@
           "max": 120,
           "multiline": false
         },
+        "lead": {
+          "kind": "text",
+          "required": false,
+          "max": 300,
+          "multiline": false
+        },
         "categories": {
           "kind": "list",
           "required": false,
@@ -260,6 +277,11 @@
               "throunarverkefni"
             ]
           }
+        },
+        "heroVideo": {
+          "kind": "video",
+          "required": false,
+          "still": "optional"
         },
         "images": {
           "kind": "list",
@@ -332,6 +354,128 @@
             "required": false,
             "still": "required"
           }
+        }
+      },
+      "retired": {}
+    },
+    "services": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "thatttokuhonnun": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "skipulag": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "utivistarsvaedi": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "leiksvaedi": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "torg": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "einkalodir": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "throunarverkefni": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        },
+        "voruhonnun": {
+          "kind": "list",
+          "required": false,
+          "max": 3,
+          "of": {
+            "kind": "reference",
+            "required": false,
+            "to": [
+              "project"
+            ]
+          }
+        }
+      },
+      "retired": {}
+    },
+    "site-images": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "homeIntro": {
+          "kind": "image",
+          "required": false
+        },
+        "aboutIntro": {
+          "kind": "image",
+          "required": false
+        },
+        "shareImage": {
+          "kind": "image",
+          "required": false
         }
       },
       "retired": {}

@@ -51,6 +51,19 @@ describe('defineModule', () => {
     }
   });
 
+  // generateDeliveryTypes (gen-types) takes only lower-case kebab names; defineModule refuses the rest
+  // when the module is loaded, so a name such as `siteImages` fails in every test run and in check:schema.
+  it('refuses a type name that is not lower-case kebab', () => {
+    const m = (name: string): ModuleManifest => {
+      const type = defineType({ name, version: 1, label: name, fields: { title: text({ label: 'Title' }) }, preview: { title: 'title' }, orderBy: 'title' });
+      return { tenant: 't', locale: 'is', branding: { name: 'T' }, types: [type], structure: [{ type: name, label: name }], site: {} };
+    };
+    for (const bad of ['siteImages', 'Post', 'site_images', '-post', 'post-', 'a--b', '1post']) {
+      expect(() => defineModule(m(bad))).toThrow(`type name "${bad}" is not a lower-case kebab name`);
+    }
+    for (const good of ['post', 'site-images', 'news2', 'a-b-c']) expect(defineModule(m(good)).types[0]!.name).toBe(good);
+  });
+
   // A7: content with no page of its own (a staff list, a singleton's settings) declares its checks
   // on the shared pages that show it, and no path.
   it('accepts a site integration without a path of its own', () => {

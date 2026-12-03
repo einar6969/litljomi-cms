@@ -98,7 +98,7 @@ function NavLink({ href, here, go, children }: { href: string; here: boolean; go
 }
 
 /**
- * The sidebar: the wordmark, the tenant, its content types and media library, help, and the account
+ * The sidebar: the wordmark, the tenant, its content types, media library and trash, help, and the account
  * entry, which says who is signed in and opens the account page ("Skrá út" is there).
  */
 export function Sidebar({ tenant, sections = [], account }: Props) {
@@ -153,6 +153,13 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
                 <NavLink href={`${base}/assets`} here={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`)} go={glideTo}>
                   <Icon name="image" />
                   {t.library.title}
+                </NavLink>
+              </li>
+              {/* H2: the trash, beside the library (docs/plans/2026-12-03-trash.md section 7). */}
+              <li>
+                <NavLink href={`${base}/trash`} here={pathname === `${base}/trash`} go={glideTo}>
+                  <Icon name="trash" />
+                  {t.trash.title}
                 </NavLink>
               </li>
             </ul>

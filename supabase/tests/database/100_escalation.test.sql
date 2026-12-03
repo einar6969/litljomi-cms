@@ -60,11 +60,15 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- M5-01 added worker_entry_was_delivered, the before-site checks 3)
 -- and 10 admin functions (fix/preview-url added admin_set_preview_url, M4-01 added 3); 9 editor views (M3-08 added
 -- release_pointer_lag, M2-16 revision_list, media library L1 asset_usage) and the 7 console views.
--- A task that adds an api function or view updates these counts (and 010's 43).
-select is((select count(*)::int from tests.api_functions()), 59, 'api holds 59 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 43,
-  '43 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 16, 'api holds 16 views');
+-- The trash (20261203100000_trash, 119_trash) added 4 editor functions (trash_entry, restore_entry,
+-- trash_assets, restore_assets), worker_purge_expired, the two service_role purge functions
+-- (purge_entry, purge_assets: service-only like worker_* and admin_*, so the checks below treat
+-- purge_* as theirs) and the editor view trash_list.
+-- A task that adds an api function or view updates these counts (and 010's 44).
+select is((select count(*)::int from tests.api_functions()), 66, 'api holds 66 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 44,
+  '44 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 17, 'api holds 17 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values
@@ -75,11 +79,11 @@ insert into cms.drafts (entry_id, tenant_id, schema_version, updated_by) values
   (tests.entry('ca02'), tests.tenant('demo'), 1, tests.persona('editor_demo'));
 
 -- ---------------------------------------------------------------------------
--- An editor: 42501 on every worker_* and admin_* function.
+-- An editor: 42501 on every worker_*, admin_* and purge_* function.
 select tests.act_as(tests.persona('editor_labak'));
 select is_empty($$ select name, tests.sqlstate_of(call) from tests.api_functions()
-                   where name ~ '^(worker|admin)_' and tests.sqlstate_of(call) <> '42501' $$,
-  'editor_labak: every worker_* and admin_* function raises 42501');
+                   where name ~ '^(worker|admin|purge)_' and tests.sqlstate_of(call) <> '42501' $$,
+  'editor_labak: every worker_*, admin_* and purge_* function raises 42501');
 -- The same, named, for the functions that matter most.
 select throws_ok($$ select * from api.worker_claim_requests(1) $$, '42501', null,
   'editor_labak cannot claim requests');
@@ -110,8 +114,8 @@ select throws_ok($$ select api.admin_create_tenant('ny', 'Ný') $$, '42501', nul
 -- A platform admin at aal2 is an authenticated user too: no worker or admin functions.
 select tests.act_as(tests.persona('platform_admin'), 'aal2');
 select is_empty($$ select name from tests.api_functions()
-                   where name ~ '^(worker|admin)_' and tests.sqlstate_of(call) <> '42501' $$,
-  'platform_admin at aal2: every worker_* and admin_* function raises 42501');
+                   where name ~ '^(worker|admin|purge)_' and tests.sqlstate_of(call) <> '42501' $$,
+  'platform_admin at aal2: every worker_*, admin_* and purge_* function raises 42501');
 
 -- An editor cannot move a row to another tenant (§4.5 column grants).
 select tests.act_as(tests.persona('editor_labak'));
@@ -151,7 +155,7 @@ select throws_ok($$ select api.worker_preview_draft(tests.tenant('labak'), tests
 -- auth.uid() and RLS, which the secret key would bypass).
 select tests.act_as_service();
 select is_empty($$ select name from tests.api_functions()
-                   where name !~ '^(worker|admin)_' and tests.sqlstate_of(call) <> '42501' $$,
+                   where name !~ '^(worker|admin|purge)_' and tests.sqlstate_of(call) <> '42501' $$,
   'service_role: every editor function raises 42501');
 select is_empty($$ select name from tests.api_views() where tests.sqlstate_of(query) <> '42501' $$,
   'service_role: every editor view raises 42501');
