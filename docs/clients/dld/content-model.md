@@ -30,8 +30,8 @@ Keys are English, as in the Hub's other modules. "From" is where the value lives
 | Field | Kind | Required | Limits | Label (DRAFT) | From |
 |---|---|---|---|---|---|
 | `title` | text | yes | 120 characters | „Titill" | `titleShort` |
-| `lead` | text | no | 300 characters | „Inngangur" (DRAFT; shown under the heading) | — (added 2026-12-03) |
-| `heroVideo` | video, still optional | no | — | „Myndband efst" (DRAFT; replaces the main image at the top) | — (added 2026-12-03) |
+| `lead` | text | no | 300 characters | „Inngangur" (approved 2026-12-03; shown under the heading) | — (added 2026-12-03) |
+| `heroVideo` | video, still optional | no | — | „Myndband efst" (approved 2026-12-03; replaces the main image at the top) | — (added 2026-12-03) |
 | `categories` | list of select (the seven below) | no | at most 7 | „Flokkar" | `categories` |
 | `images` | list of image | yes, at least 1 | at most 40 | „Myndir (sú fyrsta er aðalmynd)" | `image`, then `images` |
 | `body` | rich text | no | — | „Texti" | `description` |
@@ -67,8 +67,8 @@ Adding a category later is a small code change. Removing or renaming a stored va
 | `title` | text | yes | 200 characters | „Titill" | `title` |
 | `date` | date | yes | — | „Dagsetning" | `date` |
 | `kind` | select: `frett` „Frétt eða verkefnapistill", `jolakvedja` „Jólakveðja" | yes | — | „Tegund" | `kind` |
-| `lead` | text | no | 300 characters | „Inngangur" (DRAFT; shown under the heading) | — (added 2026-12-03) |
-| `heroVideo` | video, still optional | no | — | „Myndband efst" (DRAFT; replaces the main image at the top) | — (added 2026-12-03) |
+| `lead` | text | no | 300 characters | „Inngangur" (approved 2026-12-03; shown under the heading) | — (added 2026-12-03) |
+| `heroVideo` | video, still optional | no | — | „Myndband efst" (approved 2026-12-03; replaces the main image at the top) | — (added 2026-12-03) |
 | `image` | image | yes | — | „Aðalmynd" | first of `images` |
 | `gallery` | list of image | no | at most 20 | „Fleiri myndir" | the rest of `images` |
 | `body` | rich text | no | — | „Texti" | `body` |
@@ -124,7 +124,7 @@ Adding a category later is a small code change. Removing or renaming a stored va
 
 On `/thjonusta`, each service's featured works. Eight optional fields, each a list of references to a project, **at most 3**. A field's key is the service's slug on the site and its label is the service's title (DRAFT; the type's own label is DRAFT too).
 
-| Field | Label (DRAFT) |
+| Field | Label (approved 2026-12-03) |
 |---|---|
 | `thatttokuhonnun` | „Þátttökuhönnun" |
 | `skipulag` | „Skipulag" |
@@ -141,7 +141,7 @@ The item label is „Verk", as in `home.featured`. An empty list item blocks pub
 
 Three optional images, each with its own alt text as the `image` kind already has. Each falls back to today's file on the site when empty.
 
-| Field | Label (DRAFT) | Where it shows |
+| Field | Label (approved 2026-12-03) | Where it shows |
 |---|---|---|
 | `homeIntro` | „Forsíða – mynd við kynningu" | the home page's introduction |
 | `aboutIntro` | „Um okkur – mynd efst" | the top of `/um-okkur` |
