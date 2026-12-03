@@ -137,7 +137,7 @@ On `/thjonusta`, each service's featured works. Eight optional fields, each a li
 
 The item label is „Verk", as in `home.featured`. An empty list item blocks publishing, as everywhere. The site skips a reference whose target is unpublished (section 5). **Live check:** `/thjonusta` (A7).
 
-### 3.7 `siteImages` — „Myndir á vefnum" (one entry, a singleton; added 2026-12-03)
+### 3.7 `site-images` — „Myndir á vefnum" (one entry, a singleton; added 2026-12-03)
 
 Three optional images, each with its own alt text as the `image` kind already has. Each falls back to today's file on the site when empty.
 

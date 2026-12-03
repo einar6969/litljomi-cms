@@ -164,7 +164,7 @@ const servicesType = defineType({
  * `preview` and `orderBy` name a field only because a type needs them.
  */
 const siteImagesType = defineType({
-  name: 'siteImages',
+  name: 'site-images',
   version: 1,
   label: 'Myndir á vefnum',
   fields: {
@@ -247,7 +247,7 @@ export default defineModule({
     { type: 'home', label: 'Forsíða', singleton: true },
     { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
     { type: 'services', label: 'Þjónusta – tengd verk', singleton: true },
-    { type: 'siteImages', label: 'Myndir á vefnum', singleton: true },
+    { type: 'site-images', label: 'Myndir á vefnum', singleton: true },
   ],
   site: {
     project: {
@@ -305,9 +305,9 @@ export default defineModule({
         return [{ path: '/thjonusta', expect }];
       },
     },
-    siteImages: {
+    'site-images': {
       checks(e, release) {
-        const expect: LiveCheck['expect'] = has(release.entries('siteImages'), e) ? 'present' : 'absent';
+        const expect: LiveCheck['expect'] = has(release.entries('site-images'), e) ? 'present' : 'absent';
         return [{ path: '/', expect }];
       },
     },

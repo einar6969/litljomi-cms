@@ -110,14 +110,22 @@ function checkStructure(m: ModuleManifest): void {
  */
 export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account']);
 
+/**
+ * The shape of a type name: lower-case kebab. Type names become delivered interface names
+ * (`generateDeliveryTypes`) and editor addresses, so `defineModule` refuses any other, early,
+ * instead of leaving `gen-types` to fail later.
+ */
+export const TYPE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
+
 function checkTypeNames(m: ModuleManifest): void {
   for (const type of m.types) {
+    if (!TYPE_NAME.test(type.name)) throw new Error(`types: type name "${type.name}" is not a lower-case kebab name`);
     if (RESERVED_TYPE_NAMES.includes(type.name)) throw new Error(`types: type "${type.name}" is the name of an editor page; choose another name`);
   }
 }
 
 /**
- * Declares a module. Throws when a type has a reserved name (`RESERVED_TYPE_NAMES`) or its
+ * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
  * structure does not fit its types (see `checkStructure`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
