@@ -53,6 +53,7 @@ export {
   defineModule,
   isSingleton,
   RESERVED_TYPE_NAMES,
+  TYPE_NAME,
   structureItems,
   type LiveCheck,
   type ModuleManifest,

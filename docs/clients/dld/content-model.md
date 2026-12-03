@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Written | 2026-11-12, second draft |
+| Written | 2026-11-12, second draft; wave 2 additions 2026-12-03 (sections 3.1, 3.2, 3.6, 3.7) |
 | State | **Approved by Einar on 2026-11-12** ("Approve as recommended"), with the five recommended answers in section 8: slogans in the CMS; the footer text field kept; DLD told about the logo; the 24 drafted alt texts imported; a new project appears first |
 | Lives in | `modules/dld` in this repository, once approved. Nothing here goes into core |
 | Needs from the platform | A1 (library: caption and credit per file), A7 (live confirmation for content with no page of its own), A11 (the `video` field kind), A12 (manual ordering). All approved |
@@ -19,7 +19,7 @@
 
 ## 2. What the editor sees
 
-Left menu: **Verk**, **Fréttir**, **Starfsfólk**, **Forsíða**, **Tengiliðaupplýsingar**, and the Hub's own **Myndasafn**.
+Left menu: **Verk**, **Fréttir**, **Starfsfólk**, **Forsíða**, **Tengiliðaupplýsingar**, **Þjónusta – tengd verk**, **Myndir á vefnum**, and the Hub's own **Myndasafn**. The last two of DLD's were added on 2026-12-03 (sections 3.6 and 3.7).
 
 ## 3. Types
 
@@ -30,6 +30,8 @@ Keys are English, as in the Hub's other modules. "From" is where the value lives
 | Field | Kind | Required | Limits | Label (DRAFT) | From |
 |---|---|---|---|---|---|
 | `title` | text | yes | 120 characters | „Titill" | `titleShort` |
+| `lead` | text | no | 300 characters | „Inngangur" (DRAFT; shown under the heading) | — (added 2026-12-03) |
+| `heroVideo` | video, still optional | no | — | „Myndband efst" (DRAFT; replaces the main image at the top) | — (added 2026-12-03) |
 | `categories` | list of select (the seven below) | no | at most 7 | „Flokkar" | `categories` |
 | `images` | list of image | yes, at least 1 | at most 40 | „Myndir (sú fyrsta er aðalmynd)" | `image`, then `images` |
 | `body` | rich text | no | — | „Texti" | `description` |
@@ -65,6 +67,8 @@ Adding a category later is a small code change. Removing or renaming a stored va
 | `title` | text | yes | 200 characters | „Titill" | `title` |
 | `date` | date | yes | — | „Dagsetning" | `date` |
 | `kind` | select: `frett` „Frétt eða verkefnapistill", `jolakvedja` „Jólakveðja" | yes | — | „Tegund" | `kind` |
+| `lead` | text | no | 300 characters | „Inngangur" (DRAFT; shown under the heading) | — (added 2026-12-03) |
+| `heroVideo` | video, still optional | no | — | „Myndband efst" (DRAFT; replaces the main image at the top) | — (added 2026-12-03) |
 | `image` | image | yes | — | „Aðalmynd" | first of `images` |
 | `gallery` | list of image | no | at most 20 | „Fleiri myndir" | the rest of `images` |
 | `body` | rich text | no | — | „Texti" | `body` |
@@ -116,11 +120,40 @@ Adding a category later is a small code change. Removing or renaming a stored va
 
 **Live check:** `/` and `/hafdu-samband` (A7). The site builds the phone link and the map embed from these values. The type is named `contact`, not `settings`: a tenant type should not take a name the editor's own pages are likely to want.
 
+### 3.6 `services` — „Þjónusta – tengd verk" (one entry, a singleton; added 2026-12-03)
+
+On `/thjonusta`, each service's featured works. Eight optional fields, each a list of references to a project, **at most 3**. A field's key is the service's slug on the site and its label is the service's title (DRAFT; the type's own label is DRAFT too).
+
+| Field | Label (DRAFT) |
+|---|---|
+| `thatttokuhonnun` | „Þátttökuhönnun" |
+| `skipulag` | „Skipulag" |
+| `utivistarsvaedi` | „Útivist og ferðaþjónusta" |
+| `leiksvaedi` | „Leiksvæði" |
+| `torg` | „Torg og bæjarrými" |
+| `einkalodir` | „Einkalóðir" |
+| `throunarverkefni` | „Þróunarverkefni, sýningar og landlist" |
+| `voruhonnun` | „Vöruhönnun" |
+
+The item label is „Verk", as in `home.featured`. An empty list item blocks publishing, as everywhere. The site skips a reference whose target is unpublished (section 5). **Live check:** `/thjonusta` (A7).
+
+### 3.7 `site-images` — „Myndir á vefnum" (one entry, a singleton; added 2026-12-03)
+
+Three optional images, each with its own alt text as the `image` kind already has. Each falls back to today's file on the site when empty.
+
+| Field | Label (DRAFT) | Where it shows |
+|---|---|---|
+| `homeIntro` | „Forsíða – mynd við kynningu" | the home page's introduction |
+| `aboutIntro` | „Um okkur – mynd efst" | the top of `/um-okkur` |
+| `shareImage` | „Deilimynd (helst 1200 × 630)" | the link preview of the site |
+
+**Live check:** `/` (A7; the home intro uses it).
+
 ## 4. What stays in the site's code
 
 | Thing | Why |
 |---|---|
-| The nine services and their „Tengd verk" | Told fixed to DLD. The site looks the projects up by slug and skips one that is gone |
+| The nine services, their texts, and their „Tengd verk" for any service not in `services` (3.6) | Told fixed to DLD. The site looks the projects up by slug and skips one that is gone. Eight services' works became editable on 2026-12-03 |
 | Page texts, the headline, section labels | Told fixed to DLD |
 | The logo | It is an SVG; the Hub takes JPEG, PNG and WebP. The offer lists it as editable: DLD must be told |
 | The category labels and their order | Mirrored from this module; a new category is a code change in both |
