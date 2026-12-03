@@ -167,6 +167,11 @@ describe('buildRelease (labak)', () => {
     expect(bundle.cacheControl).toBe('public, max-age=31536000, immutable');
     expect((await fetchPublic('delivery', 'labak/current.json')).cacheControl).toBe(POINTER_CACHE_CONTROL);
     expect(POINTER_CACHE_CONTROL).toBe('public, max-age=30');
+    // Phase 1a: the anonymous origin route (storage-api `info/public`) names the current release in
+    // the pointer's user metadata, the same fields as the pointer itself.
+    const origin = await fetch(`${publicUrl('delivery', 'labak/current.json').replace('/object/public/', '/object/info/public/')}`);
+    expect(origin.status).toBe(200);
+    expect(((await origin.json()) as { metadata: unknown }).metadata).toEqual(await currentPointer());
     // error is not asserted: tests/integration's concurrency tests commit labak entries with partial
     // data directly through worker_commit_publish, and every labak build rightly leaves those out.
     expect(await releaseRow(second.releaseId)).toMatchObject({

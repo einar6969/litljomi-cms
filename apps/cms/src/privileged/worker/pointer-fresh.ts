@@ -140,6 +140,8 @@ export type OriginProbeResult = {
   polls: number;
   /** The last answer's `cf-cache-status` header (DYNAMIC expected), or null. */
   cache: string | null;
+  /** The release the last readable answer's user metadata named (Phase 1a), or null. */
+  metadataRelease: number | null;
 };
 
 /**
@@ -160,38 +162,51 @@ export async function probeOriginPointer(o: OriginProbeInput): Promise<OriginPro
   try {
     url = originPointerInfoUrl(o.supabaseUrl, o.tenantSlug);
   } catch {
-    return { fresh: false, lagMs: lag(), polls: 0, cache: null };
+    return { fresh: false, lagMs: lag(), polls: 0, cache: null, metadataRelease: null };
   }
   let polls = 0;
   let cache: string | null = null;
+  let metadataRelease: number | null = null;
   for (;;) {
     const left = end - now();
-    if (left <= 0) return { fresh: false, lagMs: lag(), polls, cache };
+    if (left <= 0) return { fresh: false, lagMs: lag(), polls, cache, metadataRelease };
     polls++;
     const answer = await originEtag(fetchFn, url, Math.min(POINTER_FETCH_TIMEOUT_MS, left));
     cache = answer.cache ?? cache;
-    if (answer.etag === o.etag) return { fresh: true, lagMs: lag(), polls, cache };
+    if (answer.etag !== null) metadataRelease = answer.metadataRelease;
+    if (answer.etag === o.etag) return { fresh: true, lagMs: lag(), polls, cache, metadataRelease };
     const at = now();
     if (at < end) await sleep(Math.min(pollMs, end - at));
   }
 }
 
-/** One origin read: the row's etag without quotes (null when unreadable) and the cache status. */
-async function originEtag(fetchFn: typeof fetch, url: string, timeoutMs: number): Promise<{ etag: string | null; cache: string | null }> {
+type OriginAnswer = { etag: string | null; cache: string | null; metadataRelease: number | null };
+
+/**
+ * One origin read: the row's etag without quotes (null when unreadable), the cache status, and the
+ * release its user metadata names (a safe integer, else null).
+ */
+async function originEtag(fetchFn: typeof fetch, url: string, timeoutMs: number): Promise<OriginAnswer> {
   try {
     const response = await fetchFn(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(Math.max(1, timeoutMs)) });
     const cache = response.headers.get('cf-cache-status');
     if (response.status !== 200) {
       await response.body?.cancel().catch(() => {});
-      return { etag: null, cache };
+      return { etag: null, cache, metadataRelease: null };
     }
     const text = await readCapped(response, MAX_POINTER_BYTES);
-    if (text === null) return { etag: null, cache };
+    if (text === null) return { etag: null, cache, metadataRelease: null };
     const body: unknown = JSON.parse(text);
-    const etag = body !== null && typeof body === 'object' ? (body as { etag?: unknown }).etag : undefined;
-    return { etag: typeof etag === 'string' ? etag.replaceAll('"', '') : null, cache };
+    if (body === null || typeof body !== 'object') return { etag: null, cache, metadataRelease: null };
+    const { etag, metadata } = body as { etag?: unknown; metadata?: unknown };
+    const release = metadata !== null && typeof metadata === 'object' ? (metadata as { release?: unknown }).release : undefined;
+    return {
+      etag: typeof etag === 'string' ? etag.replaceAll('"', '') : null,
+      cache,
+      metadataRelease: typeof release === 'number' && Number.isSafeInteger(release) ? release : null,
+    };
   } catch {
-    return { etag: null, cache: null };
+    return { etag: null, cache: null, metadataRelease: null };
   }
 }
 

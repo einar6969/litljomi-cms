@@ -79,8 +79,17 @@ const MEDIA_PUBLIC = 'media-public';
 
 /** The storage operations of a build; the default goes through the admin client's Storage API. */
 export interface ReleaseStorage {
-  /** `cacheControl` is the complete `cache-control` header value. Throws on any error. */
-  upload(bucket: string, path: string, body: Uint8Array, o: { cacheControl: string; contentType: string; upsert: boolean }): Promise<void>;
+  /**
+   * `cacheControl` is the complete `cache-control` header value. `metadata` is the object's user
+   * metadata (Storage replaces it on every upload; an upload without it leaves `{}`). Throws on any
+   * error.
+   */
+  upload(
+    bucket: string,
+    path: string,
+    body: Uint8Array,
+    o: { cacheControl: string; contentType: string; upsert: boolean; metadata?: Record<string, unknown> },
+  ): Promise<void>;
   /** The object's bytes; throws when it cannot be read. */
   download(bucket: string, path: string): Promise<Uint8Array>;
   /** Server-side copy (no download). An existing destination is `exists`, not an error (decision 35). */
@@ -486,10 +495,14 @@ async function writePointer(
   readPointer: () => Promise<Pointer>,
 ): Promise<{ ok: true; written: true } | { ok: false; written: boolean | null; error: unknown }> {
   try {
+    // Phase 1a (docs/plans/2026-12-03-publish-latency.md): the pointer's own fields are also its
+    // user metadata, in the same upload, so Storage's uncached origin route (`info/public`) names the
+    // current release. Nothing reads it yet; the SDK will (Phase 2).
     await storage.upload(DELIVERY, path, new TextEncoder().encode(JSON.stringify(pointer)), {
       cacheControl: POINTER_CACHE_CONTROL,
       contentType: 'application/json',
       upsert: true,
+      metadata: pointerMetadata(pointer),
     });
     return { ok: true, written: true };
   } catch (error) {
@@ -499,6 +512,11 @@ async function writePointer(
     );
     return { ok: false, written, error };
   }
+}
+
+/** The pointer's user metadata: exactly its fields (format, tenant, release, bundle, generatedAt). */
+export function pointerMetadata(pointer: Pointer): Record<string, unknown> {
+  return { format: pointer.format, tenant: pointer.tenant, release: pointer.release, bundle: pointer.bundle, generatedAt: pointer.generatedAt };
 }
 
 /** Failed entries as stored and alerted: every entry, with the details of the first ones only. */
@@ -765,7 +783,12 @@ export function supabaseReleaseStorage(db: Pick<SupabaseClient, 'storage'>): Rel
       // the complete value (§7.2).
       const { error } = await db.storage
         .from(bucket)
-        .upload(path, body, { contentType: o.contentType, upsert: o.upsert, headers: { 'cache-control': o.cacheControl } });
+        .upload(path, body, {
+          contentType: o.contentType,
+          upsert: o.upsert,
+          headers: { 'cache-control': o.cacheControl },
+          ...(o.metadata ? { metadata: o.metadata } : {}),
+        });
       if (error) throw error;
     },
     async download(bucket, path) {

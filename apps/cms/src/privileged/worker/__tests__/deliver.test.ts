@@ -807,7 +807,7 @@ describe('confirmRelease: the public pointer', () => {
       expect(p.urls).toEqual([POINTER_URL]);
       expect(infoLines('pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: 20, polls: 1 }]);
       expect(lags).toHaveLength(1);
-      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: expect.any(Number), polls: 1, cache: 'DYNAMIC' }]);
+      expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: expect.any(Number), polls: 1, cache: 'DYNAMIC', metadataRelease: null }]);
       expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
     });
 
