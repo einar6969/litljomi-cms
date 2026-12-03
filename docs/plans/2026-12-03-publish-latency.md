@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **Phase 0 done: investigation, isolated tests, and instrumentation in a PR. The revised implementation plan (§8) awaits Einar's approval.** Nothing on the publishing path has changed in production, and no client site has been touched. |
+| Status | **§8 approved by Einar (2026-12-03). Phases 0, 1a and 1b are deployed and verified on production (§9). Phase 2 waits for Einar's word.** No client site has been touched. |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
@@ -253,7 +253,7 @@ group by 1;
 
 Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which the new step timings show; site regions), measured first.
 
-## 8. Implementation plan (for approval)
+## 8. Implementation plan (approved 2026-12-03)
 
 | Phase | Change | Review (CLAUDE.md) | Deploy | Acceptance | Rollback |
 |---|---|---|---|---|---|
@@ -268,6 +268,30 @@ Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which t
 **Before the integrated PR merges** (CLAUDE.md): CI, the full browser suite on one stack slot, the delivery suite, and the boundary reviewers on every file more than one phase touches.
 
 **Kept throughout:** tenant isolation (public bucket, tenant-prefixed path, tenant checked in the metadata; the private bucket is refused by the route); immutable releases; the forward-only pointer; one build per tenant; live confirmation by content hash; withdrawal checks; retries and alerts; sites depending only on public Storage; backward compatibility at every step.
+
+## 9. Progress
+
+| Phase | PR | Deployed | Verified on production |
+|---|---|---|---|
+| 0 | #118 | 2026-12-03 11:07 UTC | Demo release 48 (11:20). The new lines all appeared: `build` 2.1 s with per-step times, `origin pointer` fresh at 0.64 s and `DYNAMIC`, `live check` with durations. The CDN lag was 0.65 s that time, because the edge held no copy after 10 quiet days |
+| 1a | #119 | 2026-12-03 11:16 UTC | Same publish. The anonymous `info/public` route returned metadata `{format 1, tenant demo, release 48, bundle releases/48.json, generatedAt}`, and the worker logged `metadataRelease: 48` |
+| 1b | #120 | 2026-12-03 19:01 UTC | Demo release 49 (19:02:40). The origin route named 49 at 1.3 s after the write, and the site was notified at +4.3 s from the request. The site doesn't answer "origin" (old SDK), so it waited for the CDN (fresh at 53.3 s, 50 polls), was renotified at 54.4 s, then confirmed in 1.3 s with no resend. 58.0 s request → live, unchanged as expected for an old-SDK site. `pointer_lag_ms` 53 273 recorded as before |
+
+**Changed in review (1b):**
+- The renotify of a CDN-reading site is the first of its 3 sends, and the live check's interval and settle run from it (`lastSentAt`).
+- The origin wait is bounded by the run deadline like the CDN poll.
+- A `resendIntervalMs` test seam exists (routes never pass it), and the settle is `min(2 s, interval)`.
+- The M5-01 kill tests cover both orders, with a new "killed in the CDN wait after notifying" window.
+
+**Still to watch:**
+- Release-108-style tails (a site behind another edge missing its window): they should now be confirmed inside the window by the repeated resend. Read it off DLD's natural publishes with §4.7's query, looking for `site_deliveries.first_failed_at` being null.
+- The first measured build-step breakdowns (demo): the storage round trips (previous bundle, bundle read-back, current pointer read, pointer read-back, 0.1–0.4 s each) and `finish` (0.1–0.8 s) dominate. That is Phase 5's input.
+
+**Minors left open:**
+- For an origin site, the settle isn't measured from the first notification; pollMs is 3 s in production.
+- A target's budget can be spent on a send `bounded` swallowed.
+- A failed renotify is only logged.
+- The 'live window' kill test runs only in the origin-first order.
 
 ## Sources
 
