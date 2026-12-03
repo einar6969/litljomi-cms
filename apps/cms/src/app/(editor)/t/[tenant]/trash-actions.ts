@@ -1,6 +1,7 @@
 'use server';
 
 import { isSingleton } from '@litljomi/cms-schema';
+import { after } from 'next/server';
 import { z } from 'zod';
 import { entryHref } from '@/editor/entry-url';
 import { assetIdShape } from '@/editor/media/asset-metadata';
@@ -9,6 +10,7 @@ import { purgeTrashedAsEditor, type PurgeResult, type TrashUseRow } from '@/priv
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { isActive, resolveTenant, type MyTenant } from '@/lib/tenant';
+import { triggerWorker } from '@/lib/worker-trigger';
 import { getModule, getType } from '@/modules/registry';
 
 // The trash (H2, docs/plans/2026-12-03-trash.md sections 2, 3 and 7). Every export here is an
@@ -59,6 +61,28 @@ const usesOf = (tenant: MyTenant, rows: readonly TrashUseRow[]): TrashUse[] =>
 
 const failed = (error: ApiError, status?: number) => ({ ok: false as const, code: authOrError({ error, status }) });
 
+/**
+ * The fast path for a withdrawal the database requested on its own (trashing a published entry, or
+ * restoring one still on its way off the site): as „Taka af vef" does, the worker is triggered
+ * with the request's id after the response, when the entry's newest request is an unpublish that
+ * is still pending. A trigger that fails, or a read that fails, is logged; the per-minute sweep
+ * picks the request up (§6.1).
+ */
+async function triggerWithdrawal(client: SupabaseClient, entryId: string): Promise<void> {
+  const { data, error } = await client.from('publication_status').select('request_id, status, latest_request_id, latest_action').eq('entry_id', entryId).maybeSingle();
+  const row = data as { request_id: string; status: string; latest_request_id: string; latest_action: string } | null;
+  if (error || !row || row.latest_action !== 'unpublish') return;
+  if (row.request_id === row.latest_request_id && row.status !== 'pending') return;
+  const requestId = row.latest_request_id;
+  after(async () => {
+    try {
+      await triggerWorker(requestId);
+    } catch (e) {
+      console.error('[cms-worker] the worker trigger failed; the sweep picks the request up', { requestId }, e instanceof Error ? e.message : String(e));
+    }
+  });
+}
+
 /** The active tenant the slug names among the editor's own (`api.my_tenants`), or null. */
 async function activeTenant(client: SupabaseClient, slug: string): Promise<MyTenant | null> {
   const tenant = await resolveTenant(client, slug);
@@ -74,9 +98,9 @@ async function tenantFiles(client: SupabaseClient, tenantId: string, ids: readon
 
 /**
  * Moves an entry into the trash (`api.trash_entry`), published or not: the database requests the
- * withdrawal of a published one in the same transaction, exactly as „Taka af vef" does. A
- * singleton is never trashed: its type's page would create a new one. Answers with the entry's
- * list, where the editor goes next.
+ * withdrawal of a published one in the same transaction, exactly as „Taka af vef" does, and the
+ * worker is triggered for it (`triggerWithdrawal`). A singleton is never trashed: its type's page
+ * would create a new one. Answers with the entry's list, where the editor goes next.
  */
 export async function trashEntryAction(entryId: string): Promise<TrashEntryResult> {
   const args = id.safeParse(entryId);
@@ -88,6 +112,7 @@ export async function trashEntryAction(entryId: string): Promise<TrashEntryResul
     if (!context || isSingleton(getModule(context.tenantSlug)!, context.type.name)) return { ok: false, code: 'error' };
     const result = await client.rpc('trash_entry', { p_entry_id: context.entryId });
     if (result.error) return failed(result.error, result.status);
+    if ((result.data as { withdrawing?: unknown } | null)?.withdrawing === true) await triggerWithdrawal(client, context.entryId);
     return { ok: true, listPath: `/t/${encodeURIComponent(context.tenantSlug)}/${encodeURIComponent(context.type.name)}` };
   } catch {
     return { ok: false, code: 'error' };
@@ -97,7 +122,8 @@ export async function trashEntryAction(entryId: string): Promise<TrashEntryResul
 /**
  * Takes an entry out of the trash (`api.restore_entry`), never published by it. The database
  * refuses it when its locked slug is now another entry's (`slug_taken`) or its singleton type has
- * an entry again (`singleton_taken`). Answers with the entry's page, by its id.
+ * an entry again (`singleton_taken`). A withdrawal the restore requested is triggered as above.
+ * Answers with the entry's page, by its id.
  */
 export async function restoreEntryAction(entryId: string): Promise<RestoreEntryResult> {
   const args = id.safeParse(entryId);
@@ -113,6 +139,7 @@ export async function restoreEntryAction(entryId: string): Promise<RestoreEntryR
       if (message === 'slug_taken' || message === 'singleton_taken') return { ok: false, code: message };
       return failed(result.error, result.status);
     }
+    await triggerWithdrawal(client, context.entryId);
     return { ok: true, href: entryHref(context.tenantSlug, context.type.name, { id: context.entryId }) };
   } catch {
     return { ok: false, code: 'error' };

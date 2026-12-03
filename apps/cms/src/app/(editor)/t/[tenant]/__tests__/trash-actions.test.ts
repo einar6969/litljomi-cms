@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   calls: [] as { name: string; args: unknown }[],
   queries: [] as { table: string; filters: [string, unknown][] }[],
   purge: vi.fn(),
+  after: [] as (() => unknown)[],
+  trigger: vi.fn(async (_id: string) => {}),
 }));
 
 const fake = {
@@ -38,12 +40,15 @@ const fake = {
 };
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 vi.mock('@/privileged/trash/purge-route', () => ({ purgeTrashedAsEditor: state.purge }));
+vi.mock('next/server', () => ({ after: (fn: () => unknown) => void state.after.push(fn) }));
+vi.mock('@/lib/worker-trigger', () => ({ triggerWorker: state.trigger }));
 
 const { trashEntryAction, restoreEntryAction, purgeEntryAction, trashAssetsAction, restoreAssetsAction, purgeAssetsAction } = await import('../trash-actions');
 
 const USER = '00000000-0000-4000-8000-0000000000b1';
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const OTHER = '00000000-0000-4000-8000-0000000000e2';
+const REQUEST = '00000000-0000-4000-8000-0000000000c1';
 const FILE_A = '00000000-0000-4000-8000-0000000000a1';
 const FILE_B = '00000000-0000-4000-8000-0000000000a2';
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
@@ -72,6 +77,8 @@ beforeEach(() => {
   state.calls = [];
   state.queries = [];
   state.purge.mockReset();
+  state.after = [];
+  state.trigger.mockClear();
   state.tables = {
     my_tenants: { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'active' } },
     entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name, slug: null } },
@@ -91,9 +98,34 @@ describe('trashEntryAction', () => {
     expect(state.calls).toEqual([{ name: 'trash_entry', args: { p_entry_id: ENTRY } }]);
   });
 
-  it('a published entry too: the database requests its withdrawal', async () => {
+  it('a published entry too: the database requests its withdrawal, and the worker is triggered for it after the response', async () => {
     state.rpc.trash_entry = { data: { result: 'trashed', withdrawing: true } };
+    state.tables.publication_status = { data: { request_id: REQUEST, status: 'pending', latest_request_id: REQUEST, latest_action: 'unpublish' } };
     await expect(trashEntryAction(ENTRY)).resolves.toEqual({ ok: true, listPath: LIST });
+    expect(state.queries.find((q) => q.table === 'publication_status')?.filters).toEqual([['entry_id', ENTRY]]);
+    expect(state.trigger).not.toHaveBeenCalled();
+    for (const fn of state.after) await fn();
+    expect(state.trigger).toHaveBeenCalledExactlyOnceWith(REQUEST);
+  });
+
+  it('triggers nothing when nothing is withdrawn, or the withdrawal is already on its way', async () => {
+    await trashEntryAction(ENTRY);
+    expect(state.queries.some((q) => q.table === 'publication_status')).toBe(false);
+    state.rpc.trash_entry = { data: { result: 'trashed', withdrawing: true } };
+    state.tables.publication_status = { data: { request_id: REQUEST, status: 'validating', latest_request_id: REQUEST, latest_action: 'unpublish' } };
+    await trashEntryAction(ENTRY);
+    expect(state.after).toEqual([]);
+  });
+
+  it('a failed trigger is logged, never thrown', async () => {
+    state.rpc.trash_entry = { data: { result: 'trashed', withdrawing: true } };
+    state.tables.publication_status = { data: { request_id: REQUEST, status: 'pending', latest_request_id: REQUEST, latest_action: 'unpublish' } };
+    state.trigger.mockRejectedValueOnce(new Error('HTTP 500'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await expect(trashEntryAction(ENTRY)).resolves.toEqual({ ok: true, listPath: LIST });
+    for (const fn of state.after) await fn();
+    expect(log).toHaveBeenCalledOnce();
+    log.mockRestore();
   });
 
   it('refuses an invalid id, no session, an entry it cannot see and a singleton, without calling the database', async () => {
@@ -124,6 +156,14 @@ describe('restoreEntryAction', () => {
   it('restores through api.restore_entry and answers with the entry\'s page', async () => {
     await expect(restoreEntryAction(ENTRY)).resolves.toEqual({ ok: true, href: entryPath(ENTRY) });
     expect(state.calls).toEqual([{ name: 'restore_entry', args: { p_entry_id: ENTRY } }]);
+    expect(state.after).toEqual([]);
+  });
+
+  it('triggers the worker for a withdrawal the restore requested', async () => {
+    state.tables.publication_status = { data: { request_id: OTHER, status: 'committed', latest_request_id: REQUEST, latest_action: 'unpublish' } };
+    await expect(restoreEntryAction(ENTRY)).resolves.toEqual({ ok: true, href: entryPath(ENTRY) });
+    for (const fn of state.after) await fn();
+    expect(state.trigger).toHaveBeenCalledExactlyOnceWith(REQUEST);
   });
 
   it('says why the database refused it', async () => {

@@ -568,13 +568,13 @@ export const is = {
       confirmMany: 'Viltu eyða {n} skrám? Þær fara í ruslakörfuna og hægt er að endurheimta þær í 30 daga.',
       trashedOne: '{n} skrá fór í ruslakörfuna.',
       trashedMany: '{n} skrár fóru í ruslakörfuna.',
-      inUse: '{name} er í notkun og var ekki eytt:',
+      inUse: '{name} er í notkun og henni var ekki eytt:',
     },
     // The trash's own page.
     page: {
       empty: 'Ruslakarfan er tóm.',
-      emptyBody: 'Það sem þú eyðir er geymt hér í 30 daga.',
-      intro: 'Það sem er eytt er geymt hér í 30 daga og eyðist þá sjálfkrafa.',
+      emptyBody: 'Eyddar færslur og skrár eru geymdar hér í 30 daga.',
+      intro: 'Eyddar færslur og skrár eru geymdar hér í 30 daga og eyðast þá sjálfkrafa.',
       image: 'Mynd',
       document: 'Skjal',
       deletedToday: 'Eytt í dag',

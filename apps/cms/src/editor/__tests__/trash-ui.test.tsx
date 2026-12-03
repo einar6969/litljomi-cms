@@ -177,7 +177,7 @@ describe('LibrarySelect', () => {
     expect(trash).toHaveBeenCalledExactlyOnceWith(SLUG, [id(1), id(3)]);
     const summary = container.querySelector('[data-testid="library-trash-summary"]')!;
     expect(summary.textContent).toContain('1 skrá fór í ruslakörfuna.');
-    expect(summary.textContent).toContain('mynd-3.jpg er í notkun og var ekki eytt:');
+    expect(summary.textContent).toContain('mynd-3.jpg er í notkun og henni var ekki eytt:');
     expect(summary.querySelector('a')?.getAttribute('href')).toBe(`/t/${SLUG}/news/${OTHER}`);
     expect(container.textContent).not.toContain('mynd-1.jpg');
     expect(mocks.refresh).toHaveBeenCalledOnce();
