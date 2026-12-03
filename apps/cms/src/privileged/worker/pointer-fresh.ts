@@ -108,9 +108,9 @@ export async function waitForPublicPointer(o: PointerWaitInput): Promise<Pointer
   }
 }
 
-/** Poll the origin route about every 250 ms, for at most ORIGIN_PROBE_MAX_MS. */
+/** Poll the origin route about every 250 ms, for at most ORIGIN_WAIT_MAX_MS after the wait began. */
 export const ORIGIN_POLL_MS = 250;
-export const ORIGIN_PROBE_MAX_MS = 5_000;
+export const ORIGIN_WAIT_MAX_MS = 10_000;
 
 /**
  * The origin route of the tenant's pointer: storage-api's anonymous `info/public` route, which
@@ -122,41 +122,42 @@ export function originPointerInfoUrl(supabaseUrl: string, tenantSlug: string): s
   return publicPointerUrl(supabaseUrl, tenantSlug).replace('/storage/v1/object/public/', '/storage/v1/object/info/public/');
 }
 
-export type OriginProbeInput = PointerSeams & {
+export type OriginWaitInput = PointerSeams & {
   supabaseUrl: string;
   tenantSlug: string;
-  /** The MD5 (hex) of the pointer bytes written: the etag the origin's row reports once it is current. */
-  etag: string;
+  /** The release the pointer's user metadata must name (or a newer one). */
+  release: number;
   /** When the pointer was written (epoch ms). */
   pointerWrittenAt: number;
   maxMs?: number;
 };
 
-export type OriginProbeResult = {
-  /** The origin's row reported the written pointer's etag. */
+export type OriginWaitResult = {
+  /** The origin row's user metadata named `release` or a newer one. */
   fresh: boolean;
-  /** From the write to the matching answer, or to giving up. */
+  /** From the write to the fresh answer, or to giving up. */
   lagMs: number;
   polls: number;
   /** The last answer's `cf-cache-status` header (DYNAMIC expected), or null. */
   cache: string | null;
-  /** The release the last readable answer's user metadata named (Phase 1a), or null. */
+  /** The release the last readable answer's user metadata named, or null. */
   metadataRelease: number | null;
 };
 
 /**
- * Phase 0 measurement (docs/plans/2026-12-03-publish-latency.md): how soon the origin route serves
- * the pointer just written, timed like waitForPublicPointer and run beside it. It gates nothing:
- * the delivery logs the result. Polls originPointerInfoUrl until its JSON `etag` (quotes removed)
- * equals `etag`, or until `maxMs` after it began. A fetch error, a status other than 200, an
- * oversized or malformed body is "not yet". Never throws.
+ * Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): waits until Storage's origin route names
+ * the release in the pointer's user metadata (Phase 1a writes it), the read a site on SDK 0.3.0
+ * makes. Polls originPointerInfoUrl about every ORIGIN_POLL_MS until `metadata.release` is at least
+ * `release`, or until `maxMs` (ORIGIN_WAIT_MAX_MS) after it began. A fetch error, a status other
+ * than 200, an oversized or malformed body, or metadata that names no release is "not yet". Never
+ * throws.
  */
-export async function probeOriginPointer(o: OriginProbeInput): Promise<OriginProbeResult> {
+export async function waitForOriginPointer(o: OriginWaitInput): Promise<OriginWaitResult> {
   const now = o.now ?? Date.now;
   const sleep = o.sleep ?? defaultSleep;
   const fetchFn = o.fetch ?? fetch;
   const pollMs = o.pollMs ?? ORIGIN_POLL_MS;
-  const end = now() + (o.maxMs ?? ORIGIN_PROBE_MAX_MS);
+  const end = now() + (o.maxMs ?? ORIGIN_WAIT_MAX_MS);
   const lag = () => Math.max(0, now() - o.pointerWrittenAt);
   let url: string;
   try {
@@ -171,42 +172,38 @@ export async function probeOriginPointer(o: OriginProbeInput): Promise<OriginPro
     const left = end - now();
     if (left <= 0) return { fresh: false, lagMs: lag(), polls, cache, metadataRelease };
     polls++;
-    const answer = await originEtag(fetchFn, url, Math.min(POINTER_FETCH_TIMEOUT_MS, left));
+    const answer = await readOrigin(fetchFn, url, Math.min(POINTER_FETCH_TIMEOUT_MS, left));
     cache = answer.cache ?? cache;
-    if (answer.etag !== null) metadataRelease = answer.metadataRelease;
-    if (answer.etag === o.etag) return { fresh: true, lagMs: lag(), polls, cache, metadataRelease };
+    if (answer.readable) metadataRelease = answer.metadataRelease;
+    if (metadataRelease !== null && metadataRelease >= o.release) return { fresh: true, lagMs: lag(), polls, cache, metadataRelease };
     const at = now();
     if (at < end) await sleep(Math.min(pollMs, end - at));
   }
 }
 
-type OriginAnswer = { etag: string | null; cache: string | null; metadataRelease: number | null };
+type OriginAnswer = { readable: boolean; cache: string | null; metadataRelease: number | null };
 
 /**
- * One origin read: the row's etag without quotes (null when unreadable), the cache status, and the
- * release its user metadata names (a safe integer, else null).
+ * One origin read: whether a JSON object came back, the cache status, and the release its user
+ * metadata names (a safe integer, else null).
  */
-async function originEtag(fetchFn: typeof fetch, url: string, timeoutMs: number): Promise<OriginAnswer> {
+async function readOrigin(fetchFn: typeof fetch, url: string, timeoutMs: number): Promise<OriginAnswer> {
   try {
     const response = await fetchFn(url, { cache: 'no-store', redirect: 'manual', signal: AbortSignal.timeout(Math.max(1, timeoutMs)) });
     const cache = response.headers.get('cf-cache-status');
     if (response.status !== 200) {
       await response.body?.cancel().catch(() => {});
-      return { etag: null, cache, metadataRelease: null };
+      return { readable: false, cache, metadataRelease: null };
     }
     const text = await readCapped(response, MAX_POINTER_BYTES);
-    if (text === null) return { etag: null, cache, metadataRelease: null };
+    if (text === null) return { readable: false, cache, metadataRelease: null };
     const body: unknown = JSON.parse(text);
-    if (body === null || typeof body !== 'object') return { etag: null, cache, metadataRelease: null };
-    const { etag, metadata } = body as { etag?: unknown; metadata?: unknown };
+    if (body === null || typeof body !== 'object') return { readable: false, cache, metadataRelease: null };
+    const { metadata } = body as { metadata?: unknown };
     const release = metadata !== null && typeof metadata === 'object' ? (metadata as { release?: unknown }).release : undefined;
-    return {
-      etag: typeof etag === 'string' ? etag.replaceAll('"', '') : null,
-      cache,
-      metadataRelease: typeof release === 'number' && Number.isSafeInteger(release) ? release : null,
-    };
+    return { readable: true, cache, metadataRelease: typeof release === 'number' && Number.isSafeInteger(release) ? release : null };
   } catch {
-    return { etag: null, cache: null, metadataRelease: null };
+    return { readable: false, cache: null, metadataRelease: null };
   }
 }
 

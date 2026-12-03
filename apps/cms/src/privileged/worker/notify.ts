@@ -3,6 +3,15 @@ import { SIGNATURE_HEADER, TIMESTAMP_HEADER, signWebhook } from '@litljomi/cms-s
 
 /** How long one notification may take before it counts as failed. */
 export const NOTIFY_TIMEOUT_MS = 10_000;
+/** At most this much of the site's answer is read, for its capability (Phase 1b). */
+export const MAX_REPLY_BYTES = 1024;
+
+/**
+ * Whether the site reads the current release from Storage's origin route (SDK 0.3.0 and later
+ * answer `"pointer": "origin"`, docs/plans/2026-12-03-publish-latency.md §4.5). Anything else,
+ * including an unreadable answer, is a site that reads the CDN pointer (`legacy`).
+ */
+export type SitePointer = 'origin' | 'legacy';
 
 export type NotifyTarget = { revalidate_url: string; webhook_secrets: string[] };
 export type NotifyPayload = { tenant: string; release: number };
@@ -18,9 +27,9 @@ export async function notifySite(
   site: NotifyTarget,
   payload: NotifyPayload,
   options: { timeoutMs?: number; now?: () => number } = {},
-): Promise<{ ok: boolean; status: number }> {
+): Promise<{ ok: boolean; status: number; pointer: SitePointer }> {
   const secret = site.webhook_secrets[0];
-  if (!secret) return { ok: false, status: 0 };
+  if (!secret) return { ok: false, status: 0, pointer: 'legacy' };
   const body = JSON.stringify({ tenant: payload.tenant, release: payload.release });
   const timestamp = Math.floor((options.now ?? Date.now)() / 1000);
   try {
@@ -36,9 +45,39 @@ export async function notifySite(
       redirect: 'manual',
       signal: AbortSignal.timeout(options.timeoutMs ?? NOTIFY_TIMEOUT_MS),
     });
-    await response.body?.cancel().catch(() => {});
-    return { ok: response.status >= 200 && response.status < 300, status: response.status };
+    const ok = response.status >= 200 && response.status < 300;
+    const pointer = ok ? await replyPointer(response) : 'legacy';
+    if (!ok) await response.body?.cancel().catch(() => {});
+    return { ok, status: response.status, pointer };
   } catch {
-    return { ok: false, status: 0 };
+    return { ok: false, status: 0, pointer: 'legacy' };
+  }
+}
+
+/**
+ * The capability in a 2xx answer: `origin` only for a JSON object whose `pointer` is "origin", read
+ * up to MAX_REPLY_BYTES (the rest is cancelled). Never throws; the notification's own timeout bounds
+ * the read.
+ */
+async function replyPointer(response: Response): Promise<SitePointer> {
+  try {
+    if (response.body === null) return 'legacy';
+    const reader = response.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_REPLY_BYTES) {
+        await reader.cancel().catch(() => {});
+        return 'legacy';
+      }
+      chunks.push(value);
+    }
+    const body: unknown = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return body !== null && typeof body === 'object' && (body as { pointer?: unknown }).pointer === 'origin' ? 'origin' : 'legacy';
+  } catch {
+    return 'legacy';
   }
 }

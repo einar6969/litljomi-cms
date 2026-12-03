@@ -34,7 +34,6 @@ import {
   type ContentType,
   type ModuleManifest,
 } from '@litljomi/cms-schema';
-import { createHash } from 'node:crypto';
 import type { Bundle, BundleEntry, Pointer } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import { supabaseUrl } from '../../lib/supabase/env';
@@ -125,11 +124,11 @@ export type BuildResult = {
    */
   pointerWrittenAt?: number;
   /**
-   * Delivered only: the MD5 (hex) of the pointer bytes written, which Storage reports as the
-   * object's etag. Measurement only (Phase 0 of docs/plans/2026-12-03-publish-latency.md): the
-   * delivery compares it with the origin's object row to time the origin pointer; it gates nothing.
+   * Delivered only: the pointer was written with its fields as user metadata (Phase 1a), so the
+   * delivery may wait for Storage's origin route to name the release (Phase 1b,
+   * docs/plans/2026-12-03-publish-latency.md §4.5).
    */
-  pointerEtag?: string;
+  pointerMetadata?: true;
 };
 
 /** The build's per-step durations (ms, whole), logged once per release as `[cms-worker] build`. */
@@ -310,8 +309,6 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
     // The pointer only moves forward (decision 37.1): (c), then (b), then (a), closest to the write.
     const pointer: Pointer = { format: 1, tenant: slug, release: number, bundle: pointerBundlePath(number), generatedAt };
     const pointerPath = deliveryPointerPath(slug);
-    // The bytes writePointer uploads (JSON.stringify of the same object), for the origin probe.
-    const pointerEtag = createHash('md5').update(JSON.stringify(pointer)).digest('hex');
     const readPointer = async () => parseJson<Pointer>(await storage.download(DELIVERY, pointerPath));
     await at('pointer_current', async () => {
       // A tenant with no delivered release may have no pointer yet; otherwise it must be readable.
@@ -389,7 +386,7 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
       previousBundle,
       requests,
       pointerWrittenAt,
-      pointerEtag,
+      pointerMetadata: true,
     };
   } catch (error) {
     const failure = error instanceof BuildFailure ? error : new BuildFailure(step, error);
