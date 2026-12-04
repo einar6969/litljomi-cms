@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-04 |
-| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD done and verified (§9); LABAK waits for DLD's acceptance.** |
+| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD done and verified (§9). LABAK deployed (SDK path works); its listing check needs a module fix first (§9).** |
 | Parent | `docs/plans/2026-12-03-publish-latency.md` (§8 Phase 3, §9 Phase 2 results) |
 | Evidence | Fresh clones of `einar6969/dld` (`main` `8238bca`) and `einar6969/landssamband-bakarameistara` (`main` `f9d1fab`); Vercel project settings (API, read-only); production database (read-only); a dry-run upgrade of both sites in throwaway clones (below) |
 
@@ -139,3 +139,34 @@ Each publish must show:
 - The CDN, still measured in the background, served these releases 20–52 s after the write, with nothing waiting on it.
 - **Before:** median 59.4 s, p90 61.2 s.
 - **Acceptance** (first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s, no staleness failures) is measured on DLD's editors' own publishes from here.
+
+**LABAK, 2026-12-04:**
+- Branch `cms/sdk-0-3-0` `bfe0016` touches the same 4 paths. Checksums match the manifest, typecheck is clean, the tests pass 51, lint and the build pass, and all 13 routes keep their rendering mode.
+- No branch preview: the Vercel project's Ignored Build Step builds `main` only, by design.
+- Independent review: PASS `bfe0016`.
+- Tag `pre-sdk-0-3-0-2026-12` → `f9d1fab`; merge `996e41a` pushed at 01:54:29 UTC; production Ready at 01:55:04. `/`, `/frettir`, `/um-felagid`, `/kaka-arsins` and the articles answer 200.
+
+| Republish (unchanged) | Release | Delivered (s) | Notified (s) | Origin lag (ms) | Result |
+|---|---|---|---|---|---|
+| `nemakeppni-2017` | 57 | 6.11 | 7.09 | 868 | not confirmed: only `/frettir`, `marker_missing` |
+| `adalfundur-labak-2017` | 58 | 11.97 | 12.59 | 716 | the same |
+| `kona-i-stjorn-labak-2017` | 59 | 11.42 | 12.20 | 784 | the same |
+
+**What works:**
+- The site answered `pointer: "origin"`.
+- The origin route named each release within 0.9 s.
+- Every check but one passed, the articles' own pages included. So the SDK path works on LABAK.
+
+**What fails is older than this work: the CMS's LABAK module and the site disagree about `/frettir`.**
+- The module checks `/frettir` for every news item (`modules/labak/src/index.ts`, the news `checks`).
+- Since the site's commit `14f6cc6` (2026-11-23 12:57 UTC), `/frettir` shows only the newest twelve; the rest are on `/frettir/sida/<n>` (`src/core/data/news/pagination.ts`). `nemakeppni-2017` is on `/frettir/sida/6`.
+- LABAK's last publishes before today were at 07:32 that morning, so nothing exercised the mismatch until now.
+- Any publish of a news item older than the newest twelve misses its listing check, whichever SDK the site runs. The three deliveries retry on M3-02's schedule and alert after 24 hours.
+- The pages themselves are right.
+
+**Proposed fix, for Einar's word (Hub, app logic: implementer and one combined review):**
+- In the module, the listing check uses the page the item is on, `newsPageHref(Math.floor(position / 12) + 1)`, from the release's order. The module already uses that position for the home page. For a withdrawal, the position in the previous release is used.
+- It mirrors the site's `NEWS_PAGE_SIZE`.
+- After the CMS deploy, the sweep's retries of 57–59 recompute their checks and should confirm.
+
+**Builds were slower on LABAK** (3.7–7.8 s): the snapshot took 1.0–3.6 s and the media record 0.3–1.6 s while three deliveries overlapped. This is input for Phase 5. Functions stay in `iad1` for both sites, as asked.
