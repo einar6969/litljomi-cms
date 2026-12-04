@@ -487,9 +487,14 @@ export function mediaPrefix(): string {
  * Notifies and live-checks the tenant's active sites for a delivered release, concurrently: the
  * fast path confirms every active site; the sweep's retry passes `retry`, the ids of the sites to
  * confirm, and a site deactivated since it was listed is skipped. A fresh
- * delivery (one with `pointerWrittenAt`; the retry has none) first waits, once for all its sites,
- * until the pointer's public URL serves the release or the bound runs out (decision 49.1), then
- * notifies either way: when the CDN still serves the old pointer, the live check reports it. The
+ * delivery (one with `pointerWrittenAt`; the retry has none) first waits, within its bound, until
+ * the uncached origin route serves the pointer. When it does, every site is notified at once, and
+ * the pointer's public (CDN) URL is polled only if some site answers that it reads that URL (a
+ * legacy SDK): that poll runs once for all such sites, which are notified again once it ends. When
+ * the origin route does not serve the release in time, or the pointer has no metadata, the delivery
+ * waits for the public URL first, once for all its sites, until it serves the release or the bound
+ * runs out (decision 49.1), then notifies either way: when the CDN still serves the old pointer,
+ * the live check reports it. The pointer lag is recorded only when the public URL was polled. The
  * release's withdrawal state is stored on each site's delivery before any of that (M5-01). Every
  * site's confirmation settles before this returns; one site's error does not stop the others, and
  * the errors are thrown together as an AggregateError.
