@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **Reopened for Phase 5 on 2026-12-04 at Einar's request; its investigation and plan, awaiting approval: `docs/plans/2026-12-04-phase5-plan.md`.** Phases 0–4 closed on 2026-12-04 (decision 77). Phases 0–4 and the Frankfurt move are deployed and verified on production (§9, §10). Every site reads the origin pointer, and publishing takes 3–6 s, down from about a minute. Phase 5 and the non-blocking Minors are deferred. Still open, as operations: acceptance monitoring for DLD and LABAK (`docs/king/OPEN-ISSUES.md`, R12). |
+| Status | **Reopened for Phase 5 on 2026-12-04 at Einar's request. Phase 5's P1–P3 are deployed and measured: the editor-visible median is 4.05 s, down from 6.1 s. P4 was measured and not adopted. Awaiting Einar's acceptance: `docs/plans/2026-12-04-phase5-plan.md` §7.** Phases 0–4 closed on 2026-12-04 (decision 77). Phases 0–4 and the Frankfurt move are deployed and verified on production (§9, §10). Still open, as operations: acceptance monitoring for DLD and LABAK (`docs/king/OPEN-ISSUES.md`, R12). |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
@@ -351,7 +351,7 @@ Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which t
    - Amend spec §7.2 (pointer metadata; `max-age` is browser-only under Smart CDN), §7.3 (the origin read; a never-rendered page answers 500 during a Storage origin outage), §7.4 (bounded resends, origin-first delivery) and §11 A6 (replaced by the measured Smart CDN behaviour).
    - Note decisions 48 and 49.1 as superseded in part, and "Pointer lag stays a measured limitation" (50.5) as resolved.
    - The onboarding runbook (§2): a new site vendors SDK ≥ 0.3.0, uses the Supabase public delivery URL, and sets `"regions": ["fra1"]` in `vercel.json`.
-3. **Phase 5: optional, measure-first. Deferred by Einar (2026-12-04): "Further performance optimization is not warranted by the current results."** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
+3. **Phase 5: done the same day, at Einar's request.** P1–P3 are deployed; P4 was measured and not adopted. Results: `docs/plans/2026-12-04-phase5-plan.md` §7. Earlier, **deferred by Einar (2026-12-04): "Further performance optimization is not warranted by the current results."** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
    - The build's storage round trips: previous bundle download, bundle and pointer read-backs, 0.1–0.4 s each.
    - The snapshot when publishes overlap.
    - The R11 panel-poll backoff, which also trims what the editor waits for in background tabs.
