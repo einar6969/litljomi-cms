@@ -433,7 +433,12 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe(t.publish.loading);
     expect(container.querySelector('[role="note"]')?.textContent).toBe(t.publish.statusUnavailable);
     loadPublishedVersion.mockImplementation(async () => 4);
-    await advance(FAILURE_BACKOFF_MS[0]);
+    // A failed published-version read counts as a failed read: no read at the usual interval.
+    const before = loadStatus.mock.calls.length;
+    await advance(POLL_MS);
+    expect(loadStatus).toHaveBeenCalledTimes(before);
+    await advance(FAILURE_BACKOFF_MS[0] - POLL_MS);
+    expect(loadStatus).toHaveBeenCalledTimes(before + 1);
     expect(stateText()).toBe(t.publish.changed);
     expect(container.querySelector('[role="note"]')).toBeNull();
     const calls = loadStatus.mock.calls.length;
@@ -707,11 +712,51 @@ describe('the read schedule', () => {
     await advance(POLL_MS * 3);
     expect(forFirst()).toBe(first);
     expect(forOther()).toBeGreaterThan(1);
+    // Hidden until the run parks, then gone: showing the tab again reads nothing.
+    await setVisibility('hidden');
+    await advance(POLL_MS * 2);
     await act(async () => root.render(<></>));
     const all = loadStatus.mock.calls.length;
-    await advance(POLL_MS * 3);
-    await setVisibility('hidden');
     await setVisibility('visible');
+    await advance(POLL_MS * 3);
     expect(loadStatus).toHaveBeenCalledTimes(all);
+  });
+
+  it('a tab hidden from the start reads nothing until it is shown, then reads at once', async () => {
+    visibility = 'hidden';
+    const { loadStatus } = timedLoad(() => row({}));
+    await act(async () =>
+      root.render(<PublishPanel entryId={ENTRY} version={4} initiallyPublished={false} fieldLabels={{}} loadStatus={loadStatus} initialStatus={row({})} />),
+    );
+    await advance(POLL_MS * 10);
+    expect(loadStatus).not.toHaveBeenCalled();
+    // The page's own read is shown meanwhile, never "Sæki stöðu…".
+    expect(stateText()).toBe(t.publish.inProgress);
+    await setVisibility('visible');
+    await advance(0);
+    expect(loadStatus).toHaveBeenCalledTimes(1);
+  });
+
+  it('a request answered after the editor left the tab reads nothing until the tab is shown', async () => {
+    let first = true;
+    const { loadStatus } = timedLoad(() => {
+      if (first) {
+        first = false;
+        return null;
+      }
+      return live();
+    });
+    let answer!: (r: { requestId: string }) => void;
+    const publish = vi.fn(() => new Promise<{ requestId: string }>((resolve) => (answer = resolve)));
+    await renderPanel({ loadStatus, publish });
+    await act(async () => button(t.publish.publish)!.click());
+    await setVisibility('hidden');
+    await act(async () => answer({ requestId: REQUEST }));
+    await advance(FAST_UNTIL_MS);
+    expect(loadStatus).toHaveBeenCalledTimes(1);
+    await setVisibility('visible');
+    await advance(0);
+    expect(loadStatus).toHaveBeenCalledTimes(2);
+    expect(stateText()).toBe('Birt á vef');
   });
 });

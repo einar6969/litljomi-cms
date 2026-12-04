@@ -217,7 +217,8 @@ export function PublishPanel({
   // The request this panel just made: until the view shows it, the state is "Í birtingu…".
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [pollRun, setPollRun] = useState(0);
-  // When this panel's own last request was answered (Date.now()), for the read schedule.
+  // When this panel's own last request was answered (Date.now()), for the run `send` starts; the run
+  // takes it, so no later run reuses it.
   const requestedAtRef = useRef<number | null>(null);
   const awaitingRef = useRef(awaiting);
   awaitingRef.current = awaiting;
@@ -259,13 +260,16 @@ export function PublishPanel({
     let parked = false;
     let failures = 0;
     const startedAt = Date.now();
-    const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    // The request this run was started for (`send` sets it just before), read once: any other run
+    // (another entry, a new loader) reads on the page-load schedule.
+    const requestedAt = requestedAtRef.current;
+    requestedAtRef.current = null;
+    const hidden = () => document.visibilityState === 'hidden';
     const schedule = () => {
       if (hidden()) {
         parked = true;
         return;
       }
-      const requestedAt = awaitingRef.current !== null ? requestedAtRef.current : null;
       timer = setTimeout(() => {
         timer = undefined;
         if (hidden()) parked = true;
@@ -326,7 +330,10 @@ export function PublishPanel({
       schedule();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    void tick();
+    // A hidden tab reads nothing, its first read included (an entry opened in a background tab, a
+    // request answered after the editor left the tab): it reads once it is shown.
+    if (hidden()) parked = true;
+    else void tick();
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibility);
