@@ -551,9 +551,14 @@ describe('confirmRelease: the public pointer', () => {
   const lags: Array<{ args: Record<string, unknown>; notifiedBefore: number }> = [];
   let lagError: { code: string; message: string } | null = null;
   let sites: unknown[];
+  /** Called with each worker_record_delivery call, as it is made. */
+  let onRecord: ((args: Record<string, unknown>) => void) | null = null;
   const db = {
     rpc: async (fn: string, args: Record<string, unknown>) => {
-      if (fn === 'worker_record_delivery') recorded.push(args);
+      if (fn === 'worker_record_delivery') {
+        recorded.push(args);
+        onRecord?.(args);
+      }
       if (fn === 'worker_record_pointer_lag') {
         lags.push({ args, notifiedBefore: events.filter((e) => e.startsWith('notify')).length });
         return lagError ? { data: null, error: lagError } : { data: true, error: null };
@@ -593,6 +598,7 @@ describe('confirmRelease: the public pointer', () => {
     recorded.length = 0;
     lags.length = 0;
     lagError = null;
+    onRecord = null;
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     info = vi.spyOn(console, 'info').mockImplementation(() => {});
     site = await startFakeSite();
@@ -831,22 +837,66 @@ describe('confirmRelease: the public pointer', () => {
     };
     const window = { pollMs: 20, timeoutMs: 1_000 };
 
-    it('a site answering pointer "origin" is notified and confirmed before the CDN serves the release; the CDN lag is still recorded', async () => {
+    // Phase 4: no site reads the CDN pointer, so the public pointer poll never starts and the release
+    // keeps no pointer lag (null: not measured); the confirmation is unchanged.
+    it('a site answering pointer "origin" is notified and confirmed with no CDN poll at all, and no pointer lag recorded', async () => {
       answer('origin');
       const cdn = gatedCdn();
       const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
-      const done = confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
-      await vi.waitFor(() => expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' }));
-      expect(events).toEqual(['poll 1', 'origin', 'notify /api/revalidate/s1']);
-      expect(lags).toHaveLength(0);
-      cdn.open();
-      await done;
+      await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
 
+      expect(events).toEqual(['origin', 'notify /api/revalidate/s1']);
+      expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
       expect(o.urls).toEqual([ORIGIN_URL]);
-      expect(lags).toHaveLength(1);
+      expect(lags).toEqual([]);
+      expect(infoLines('pointer')).toEqual([]);
       expect(infoLines('origin pointer')).toEqual([{ tenant: 'prufa', release: 2, fresh: true, lagMs: expect.any(Number), polls: 1, cache: 'DYNAMIC', metadataRelease: 2 }]);
       expect(infoLines('live check')).toEqual([expect.objectContaining({ status: 'ok', pointer: 'origin' })]);
       expect(infoLines('renotify')).toEqual([]);
+    });
+
+    it('one site of each kind: the CDN poll starts once, for the site that reads it, and its lag is recorded once', async () => {
+      const cdn = gatedCdn();
+      const legacy = await startFakeSite();
+      // The CDN serves the release only once the origin site is confirmed: an origin site that waited
+      // for the CDN would wait for the fallback, and be confirmed after the poll saw the release.
+      onRecord = (args) => {
+        if (args.p_site_id === 's1' && args.p_live_status === 'ok') {
+          events.push('live s1');
+          cdn.open();
+        }
+      };
+      const fallback = setTimeout(cdn.open, 2_000);
+      try {
+        site.handler = (req) => {
+          if (req.method !== 'POST') return undefined;
+          events.push('notify origin-site');
+          return { status: 200, html: JSON.stringify({ revalidated: true, pointer: 'origin' }) };
+        };
+        legacy.handler = (req) => {
+          if (req.method !== 'POST') return undefined;
+          events.push('notify cdn-site');
+          return { status: 200, html: JSON.stringify({ revalidated: true }) };
+        };
+        for (const path of ['/n/a', '/n']) legacy.pages.set(path, { status: 200, html: entryMarker(E1, 'h-' + E1) });
+        sites = [workerSite('s1'), { id: 's2', base_url: legacy.origin, revalidate_url: `${legacy.origin}/api/revalidate/s2`, webhook_secrets: ['leyndo'] }];
+        const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+        await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
+
+        expect(events.filter((e) => e === 'poll 1')).toHaveLength(1);
+        expect(events.filter((e) => e === 'notify cdn-site')).toHaveLength(2); // notified, then again after the CDN
+        expect(events.filter((e) => e === 'notify origin-site')).toHaveLength(1);
+        expect(lags).toHaveLength(1);
+        expect(infoLines('pointer')).toHaveLength(1);
+        expect(recorded.filter((r) => r.p_live_status === 'ok').map((r) => r.p_site_id)).toEqual(['s1', 's2']);
+        // The origin site was confirmed while the CDN still served the old pointer, and the CDN site was
+        // notified again only after the poll saw the release.
+        expect(events.indexOf('live s1')).toBeLessThan(events.indexOf('poll 2'));
+        expect(events.lastIndexOf('notify cdn-site')).toBeGreaterThan(events.indexOf('poll 2'));
+      } finally {
+        clearTimeout(fallback);
+        await legacy.close();
+      }
     });
 
     it('a site that does not answer "origin" is notified at once, waits for the CDN, is notified again, then confirmed', async () => {
@@ -857,7 +907,9 @@ describe('confirmRelease: the public pointer', () => {
       const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
       await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true }, { ...window, pointer: cdn.seams, origin: o.seams });
 
-      expect(events).toEqual(['poll 1', 'origin', 'notify /api/revalidate/s1', 'poll 2', 'notify /api/revalidate/s1']);
+      // Phase 4: the CDN poll starts only once a site answers without "origin".
+      expect(events).toEqual(['origin', 'notify /api/revalidate/s1', 'poll 1', 'poll 2', 'notify /api/revalidate/s1']);
+      expect(lags).toHaveLength(1);
       expect(infoLines('renotify')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', msSincePointerWrite: expect.any(Number), ok: true }]);
       expect(infoLines('live check')).toEqual([expect.objectContaining({ status: 'ok', pointer: 'legacy' })]);
       expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
