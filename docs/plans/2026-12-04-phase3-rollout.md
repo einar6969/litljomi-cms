@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-04 |
-| Status | **For Einar's approval. Nothing has been changed in either client repository.** |
+| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD done and verified (§9); LABAK waits for DLD's acceptance.** |
 | Parent | `docs/plans/2026-12-03-publish-latency.md` (§8 Phase 3, §9 Phase 2 results) |
 | Evidence | Fresh clones of `einar6969/dld` (`main` `8238bca`) and `einar6969/landssamband-bakarameistara` (`main` `f9d1fab`); Vercel project settings (API, read-only); production database (read-only); a dry-run upgrade of both sites in throwaway clones (below) |
 
@@ -120,3 +120,22 @@ Each publish must show:
 2. Verification publishes: (a) 3 unchanged republishes per site with you signed in, or (b) natural publishes only.
 3. The region move as a separate step after Phase 3: approve fra1 via `vercel.json`, or prefer the project setting, or dub1.
 4. Whether DLD's editors are told anything (no text or control changes; publishing just gets faster). A message to the client is yours to send.
+
+## 9. Progress
+
+**DLD, 2026-12-04:**
+- Branch `cms/sdk-0-3-0` `f5419dc` touches exactly the 4 intended paths. Checksums match the manifest, typecheck is clean, `test:cms` passes 98, the build passes, and all 14 routes keep their rendering mode.
+- Independent review: PASS `f5419dc`.
+- Tag `pre-sdk-0-3-0-2026-12` → `8238bca`; merge `82094a7` pushed at 01:48:10 UTC; Vercel production Ready at 01:48:38. Pages answer 200 on the current release.
+- The Preview build was Ready but behind Vercel's deployment protection, so it wasn't fetched. That would have meant creating a share link.
+
+| Republish (unchanged) | Release | Delivered (s) | Notified (s) | Live (s) | Origin lag (ms) | Live check after notify (s) |
+|---|---|---|---|---|---|---|
+| „Landmannalaugar“ | 139 | 2.70 | 3.32 | **10.86** | 352 | 7.53 (cold function on the new deployment) |
+| „Laugavegur“ | 140 | 2.12 | 2.54 | **5.42** | 466 | 2.90 |
+| „Norrænahúsið“ | 141 | 2.84 | 3.23 | **5.19** | 432 | 1.95 |
+
+- All three answered `pointer: "origin"`, with one notification, no resend and no failure.
+- The CDN, still measured in the background, served these releases 20–52 s after the write, with nothing waiting on it.
+- **Before:** median 59.4 s, p90 61.2 s.
+- **Acceptance** (first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s, no staleness failures) is measured on DLD's editors' own publishes from here.
