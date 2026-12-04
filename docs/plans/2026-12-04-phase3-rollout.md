@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-04 |
-| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD done and verified (§9). LABAK deployed (SDK path works); its listing check needs a module fix first (§9).** |
+| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified (§9). Both sites still in `iad1`; the Frankfurt move waits for Einar's word.** |
 | Parent | `docs/plans/2026-12-03-publish-latency.md` (§8 Phase 3, §9 Phase 2 results) |
 | Evidence | Fresh clones of `einar6969/dld` (`main` `8238bca`) and `einar6969/landssamband-bakarameistara` (`main` `f9d1fab`); Vercel project settings (API, read-only); production database (read-only); a dry-run upgrade of both sites in throwaway clones (below) |
 
@@ -170,3 +170,19 @@ Each publish must show:
 - After the CMS deploy, the sweep's retries of 57–59 recompute their checks and should confirm.
 
 **Builds were slower on LABAK** (3.7–7.8 s): the snapshot took 1.0–3.6 s and the media record 0.3–1.6 s while three deliveries overlapped. This is input for Phase 5. Functions stay in `iad1` for both sites, as asked.
+
+**LABAK, the listing fix and the baseline (2026-12-04):**
+- #128 (CMS `eb36802`, deployed 02:33 UTC) makes the module check the article's page of `/frettir`, in the site's order with its imported same-day pairs. For a moved article it adds absent checks on the page it left (where that page still exists) and on `/`. For a withdrawal it checks absent on the page it was on, or the last page when that one is gone.
+  - Combined review: PASS. CI green after the integration tests' fake LABAK sites were made to paginate too.
+  - Cross-checked live: 64 of 64 articles on the computed page.
+- **Releases 57–59 stay not confirmed as records.** 57 and 58 were superseded by 59, and on Einar's word 59's 03:31 retry wasn't waited for. The republishes below superseded it, so no record was altered by hand. Their articles are confirmed through releases 60–62.
+
+| Sequential republish (unchanged, no overlap) | Release | Delivered (s) | Notified (s) | Live (s) | Origin lag (ms) | Live check after notify (s) |
+|---|---|---|---|---|---|---|
+| `nemakeppni-2017` (`/frettir/sida/6`) | 60 | 3.30 | 3.74 | **5.75** | 413 | 2.05 |
+| `adalfundur-labak-2017` | 61 | 3.60 | 4.02 | **5.96** | 401 | 1.99 |
+| `kona-i-stjorn-labak-2017` (`/frettir/sida/5`) | 62 | 2.77 | 3.21 | **5.41** | 610 | 2.16 |
+
+- Builds took 1.96–2.93 s with no overlap, against 3.7–7.8 s when three overlapped earlier.
+- **Before:** LABAK median 74.5 s.
+- **Baseline for the Frankfurt step (both sites in `iad1`):** DLD warm republishes 5.2–5.4 s, LABAK 5.4–6.0 s, with the live check after notify at 1.95–2.9 s.
