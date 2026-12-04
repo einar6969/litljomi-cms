@@ -7,10 +7,11 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
+import { nextPollDelay } from './poll-schedule';
 import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow } from './status';
 
-/** The panel polls the entry's status this often while it is not final (plan Task 25). */
-export const POLL_MS = 2000;
+/** The panel's usual interval between status reads; the schedule is `nextPollDelay` (Phase 5, P1). */
+export { POLL_MS } from './poll-schedule';
 
 /** Where the form puts its save status below 1024 px, beside the publication state in the pinned bar. */
 export const PANEL_SAVE_SLOT_ID = 'pub-save-slot';
@@ -175,7 +176,11 @@ const requestNotice = (result: Exclude<PublishActionResult, { requestId: string 
 
 /**
  * Publish and unpublish for one entry, and its publication state (spec §7.4). After a request, and
- * on load, the entry's latest request is read every POLL_MS until its state is final.
+ * on load, the entry's latest request is read until its state is final, on `nextPollDelay`'s
+ * schedule: often while a request of this panel's is due to finish, less often after, never while the
+ * tab is hidden, and backing off after failed reads (Phase 5, P1). One read at a time: the next is
+ * scheduled only once the last has answered, and a run that was replaced (a new request, another
+ * entry, the panel gone) applies nothing it reads.
  */
 export function PublishPanel({
   entryId,
@@ -212,6 +217,8 @@ export function PublishPanel({
   // The request this panel just made: until the view shows it, the state is "Í birtingu…".
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [pollRun, setPollRun] = useState(0);
+  // When this panel's own last request was answered (Date.now()), for the read schedule.
+  const requestedAtRef = useRef<number | null>(null);
   const awaitingRef = useRef(awaiting);
   awaitingRef.current = awaiting;
   const labelsRef = useRef(fieldLabels);
@@ -247,6 +254,29 @@ export function PublishPanel({
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    // True while no read is in flight or scheduled because the tab is hidden: becoming visible reads
+    // at once. Only set when nothing else is pending, so a read can never start twice.
+    let parked = false;
+    let failures = 0;
+    const startedAt = Date.now();
+    const hidden = () => typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    const schedule = () => {
+      if (hidden()) {
+        parked = true;
+        return;
+      }
+      const requestedAt = awaitingRef.current !== null ? requestedAtRef.current : null;
+      timer = setTimeout(() => {
+        timer = undefined;
+        if (hidden()) parked = true;
+        else void tick();
+      }, nextPollDelay({ now: Date.now(), requestedAt, startedAt, failures }));
+    };
+    const onVisibility = () => {
+      if (cancelled || !parked || hidden()) return;
+      parked = false;
+      void tick();
+    };
     const tick = async () => {
       let next: PublicationStatusRow | null | undefined;
       try {
@@ -292,11 +322,14 @@ export function PublishPanel({
         }
         return;
       }
-      timer = setTimeout(() => void tick(), POLL_MS);
+      failures = next === undefined ? failures + 1 : 0;
+      schedule();
     };
+    document.addEventListener('visibilitychange', onVisibility);
     void tick();
     return () => {
       cancelled = true;
+      document.removeEventListener('visibilitychange', onVisibility);
       if (timer !== undefined) clearTimeout(timer);
     };
   }, [entryId, loadStatus, pollRun]);
@@ -309,6 +342,7 @@ export function PublishPanel({
         const result = await call();
         if ('requestId' in result) {
           sentVersionRef.current = sentVersion;
+          requestedAtRef.current = Date.now();
           setAwaiting(result.requestId);
           awaitingRef.current = result.requestId;
           setPollRun((n) => n + 1);

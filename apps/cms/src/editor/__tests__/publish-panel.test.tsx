@@ -9,6 +9,7 @@ vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({})
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
 
 const { PublishPanel, POLL_MS } = await import('../publish/PublishPanel');
+const { FAILURE_BACKOFF_MS, FAST_FROM_MS, FAST_POLL_MS, FAST_UNTIL_MS, SLOW_FROM_MS, SLOW_POLL_MS } = await import('../publish/poll-schedule');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -129,7 +130,7 @@ describe('PublishPanel', () => {
     expect(loadStatus).toHaveBeenCalledTimes(1);
   });
 
-  it('publishes the version the editor last saw, polls every 2 s while not final and stops when live', async () => {
+  it('publishes the version the editor last saw, reads at once, then from 2.5 s every 500 ms, and stops when live', async () => {
     const answers = [null, row({}), row({ status: 'committed' }), live({ sites_live_ok: 0 }), live()];
     const loadStatus = vi.fn(async () => answers.shift() ?? live());
     const { publish } = await renderPanel({ loadStatus });
@@ -137,18 +138,23 @@ describe('PublishPanel', () => {
     await act(async () => button(t.publish.publish)!.click());
     await advance(0);
     expect(publish).toHaveBeenCalledWith(ENTRY, 4);
+    expect(loadStatus).toHaveBeenCalledTimes(2); // the page's first read, then one at once
     expect(stateText()).toBe(t.publish.inProgress);
     expect(button(t.publish.publish)!.disabled).toBe(true);
 
-    await advance(POLL_MS);
+    // Nothing more before FAST_FROM_MS: the server takes longer than that.
+    await advance(FAST_FROM_MS - 1);
+    expect(loadStatus).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(loadStatus).toHaveBeenCalledTimes(3);
     expect(stateText()).toBe(t.publish.inProgress);
-    await advance(POLL_MS);
+    await advance(FAST_POLL_MS);
     expect(stateText()).toBe(t.publish.revalidated);
-    await advance(POLL_MS);
+    await advance(FAST_POLL_MS);
     expect(stateText()).toBe('Birt á vef');
-    const calls = loadStatus.mock.calls.length;
+    expect(loadStatus).toHaveBeenCalledTimes(5);
     await advance(POLL_MS * 5);
-    expect(loadStatus).toHaveBeenCalledTimes(calls);
+    expect(loadStatus).toHaveBeenCalledTimes(5);
     // Published now: it can be taken down, and published again.
     expect(button(t.publish.unpublish)).toBeDefined();
     expect(button(t.publish.publish)!.disabled).toBe(false);
@@ -162,7 +168,7 @@ describe('PublishPanel', () => {
     await act(async () => button(t.publish.publish)!.click());
     await advance(0);
     expect(stateText()).toBe(t.publish.inProgress);
-    await advance(POLL_MS);
+    await advance(FAST_FROM_MS);
     expect(stateText()).toBe('Birt á vef');
     expect(loadStatus).toHaveBeenCalledTimes(3);
   });
@@ -174,7 +180,7 @@ describe('PublishPanel', () => {
     await confirmUnpublish();
     await advance(0);
     expect(unpublish).toHaveBeenCalledWith(ENTRY);
-    await advance(POLL_MS);
+    await advance(FAST_FROM_MS);
     expect(stateText()).toBe('Tekið af vef');
     expect(container.querySelector('[data-testid="publish-detail"]')?.textContent).toBe(t.publish.removedDetail);
     expect(button(t.publish.unpublish)).toBeUndefined();
@@ -188,7 +194,7 @@ describe('PublishPanel', () => {
     await act(async () => button(t.publish.publish)!.click());
     await advance(0);
     expect(stateText()).toBe(t.publish.inProgress);
-    await advance(POLL_MS);
+    await advance(FAST_FROM_MS);
     expect(stateText()).toBe('Enginn vefur tengdur');
     const calls = loadStatus.mock.calls.length;
     await advance(POLL_MS * 5);
@@ -257,11 +263,11 @@ describe('PublishPanel', () => {
     });
     const { publish } = await renderPanel({ loadStatus });
     expect(container.querySelector('[role="note"]')?.textContent).toBe(t.publish.statusUnavailable);
-    await advance(POLL_MS);
+    await advance(FAILURE_BACKOFF_MS[0]);
     expect(loadStatus).toHaveBeenCalledTimes(2);
 
     loadStatus.mockImplementation(async () => null);
-    await advance(POLL_MS);
+    await advance(FAILURE_BACKOFF_MS[1]);
     publish.mockResolvedValueOnce({ error: 'version_conflict' });
     await act(async () => button(t.publish.publish)!.click());
     await advance(0);
@@ -427,7 +433,7 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe(t.publish.loading);
     expect(container.querySelector('[role="note"]')?.textContent).toBe(t.publish.statusUnavailable);
     loadPublishedVersion.mockImplementation(async () => 4);
-    await advance(POLL_MS);
+    await advance(FAILURE_BACKOFF_MS[0]);
     expect(stateText()).toBe(t.publish.changed);
     expect(container.querySelector('[role="note"]')).toBeNull();
     const calls = loadStatus.mock.calls.length;
@@ -460,7 +466,7 @@ describe('PublishPanel', () => {
     expect(onSiteChange).toHaveBeenLastCalledWith(false);
     await act(async () => button(t.publish.publish)!.click());
     expect(onSiteChange).toHaveBeenLastCalledWith(true);
-    await advance(POLL_MS);
+    await advance(FAST_FROM_MS);
     expect(stateText()).toBe('Birt á vef');
     expect(onSiteChange).toHaveBeenLastCalledWith(true);
   });
@@ -505,8 +511,207 @@ describe('the live check', () => {
     await act(async () => button(t.publish.publish)!.click());
     expect(stateText()).toBe(t.publish.inProgress);
     expect(check()).toBeNull();
-    await advance(POLL_MS);
+    await advance(FAST_FROM_MS);
     expect(stateText()).toBe(t.publish.live);
     expect(check()!.hasAttribute('data-draw')).toBe(true);
+  });
+});
+
+// Phase 5, P1 (docs/plans/2026-12-04-phase5-plan.md §5): the read schedule.
+describe('the read schedule', () => {
+  const REQUEST_2 = '00000000-0000-4000-8000-0000000000d2';
+  let visibility: DocumentVisibilityState = 'visible';
+  beforeEach(() => {
+    visibility = 'visible';
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => visibility });
+  });
+  afterEach(() => {
+    Reflect.deleteProperty(document, 'visibilityState');
+  });
+  const setVisibility = (state: DocumentVisibilityState) =>
+    act(async () => {
+      visibility = state;
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+  /** A loadStatus that records when each read began, answering `answer()` at once. */
+  function timedLoad(answer: () => PublicationStatusRow | null) {
+    const at: number[] = [];
+    const loadStatus = vi.fn(async (_entryId: string) => {
+      at.push(Date.now());
+      return answer();
+    });
+    return { loadStatus, at };
+  }
+  const gaps = (at: number[]) => at.slice(1).map((t, i) => t - at[i]!);
+
+  it('after a request: at once, at 2.5 s, every 500 ms until 15 s, every 2 s until 60 s, then every 5 s', async () => {
+    let first = true;
+    const { loadStatus, at } = timedLoad(() => {
+      if (first) {
+        first = false;
+        return null;
+      }
+      return row({});
+    });
+    await renderPanel({ loadStatus });
+    at.length = 0;
+    const t0 = Date.now();
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(0);
+    await advance(80_000);
+    const since = at.map((t) => t - t0);
+    expect(since[0]).toBe(0);
+    expect(since[1]).toBe(FAST_FROM_MS);
+    gaps(at).forEach((gap, i) => {
+      const from = since[i]!;
+      if (from === 0) expect(gap).toBe(FAST_FROM_MS);
+      else if (from < FAST_UNTIL_MS) expect(gap).toBe(FAST_POLL_MS);
+      else if (from < SLOW_FROM_MS) expect(gap).toBe(POLL_MS);
+      else expect(gap).toBe(SLOW_POLL_MS);
+    });
+    // Each phase was reached.
+    expect(gaps(at)).toEqual(expect.arrayContaining([FAST_POLL_MS, POLL_MS, SLOW_POLL_MS]));
+  });
+
+  it('on a page opened mid-flight: every 2 s for a minute, then every 5 s', async () => {
+    const { loadStatus, at } = timedLoad(() => row({}));
+    await renderPanel({ loadStatus });
+    await advance(80_000);
+    const t0 = at[0]!;
+    gaps(at).forEach((gap, i) => expect(gap).toBe(at[i]! - t0 < SLOW_FROM_MS ? POLL_MS : SLOW_POLL_MS));
+    expect(gaps(at)).toEqual(expect.arrayContaining([POLL_MS, SLOW_POLL_MS]));
+  });
+
+  it('never has two reads in flight: the next is scheduled once the last has answered', async () => {
+    let inFlight = 0;
+    let most = 0;
+    const loadStatus = vi.fn(
+      () =>
+        new Promise<PublicationStatusRow | null>((resolve) => {
+          inFlight++;
+          most = Math.max(most, inFlight);
+          setTimeout(() => {
+            inFlight--;
+            resolve(row({}));
+          }, 1_200);
+        }),
+    );
+    await act(async () =>
+      root.render(<PublishPanel entryId={ENTRY} version={4} initiallyPublished={false} fieldLabels={{}} loadStatus={loadStatus} publish={async () => ({ requestId: REQUEST })} />),
+    );
+    await advance(1_200);
+    await act(async () => button(t.publish.publish)!.click());
+    // Hidden and shown again while a read is in flight: that adds no second read.
+    await setVisibility('hidden');
+    await setVisibility('visible');
+    await advance(20_000);
+    expect(most).toBe(1);
+    expect(loadStatus.mock.calls.length).toBeGreaterThan(5);
+  });
+
+  it('reads nothing while the tab is hidden, and reads at once when it is shown', async () => {
+    let first = true;
+    const { loadStatus, at } = timedLoad(() => {
+      if (first) {
+        first = false;
+        return null;
+      }
+      return row({});
+    });
+    await renderPanel({ loadStatus });
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(0);
+    const before = loadStatus.mock.calls.length;
+    await setVisibility('hidden');
+    await advance(60_000);
+    expect(loadStatus).toHaveBeenCalledTimes(before);
+    const shownAt = Date.now();
+    await setVisibility('visible');
+    await advance(0);
+    expect(loadStatus).toHaveBeenCalledTimes(before + 1);
+    expect(at.at(-1)).toBe(shownAt);
+    // And carries on with the schedule from there (past 60 s since the request: every 5 s).
+    await advance(SLOW_POLL_MS);
+    expect(loadStatus).toHaveBeenCalledTimes(before + 2);
+  });
+
+  it('backs off after failed reads (4, 8, 16, then 30 s) and returns to the schedule after one that answers', async () => {
+    let failing = true;
+    const { loadStatus, at } = timedLoad(() => {
+      if (failing) throw new Error('network');
+      return row({});
+    });
+    await renderPanel({ loadStatus });
+    await advance(4_000 + 8_000 + 16_000 + 30_000 + 30_000);
+    expect(gaps(at)).toEqual([...FAILURE_BACKOFF_MS, FAILURE_BACKOFF_MS.at(-1)]);
+    failing = false;
+    await advance(30_000);
+    const answeredAt = at.at(-1)!;
+    await advance(SLOW_POLL_MS);
+    // Past a minute since the run began: the regular slow interval, no longer the backoff.
+    expect(at.at(-1)! - answeredAt).toBe(SLOW_POLL_MS);
+  });
+
+  it('a run that was replaced applies nothing it reads (a request sent while another state is being read)', async () => {
+    // The sweep is checking the entry (not final, both buttons usable): the panel keeps reading it.
+    const checking = live({ request_id: OLD_REQUEST, sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 1, sites_check_pending: 1 });
+    const pending: Array<(r: PublicationStatusRow | null) => void> = [];
+    const loadStatus = vi.fn(() => new Promise<PublicationStatusRow | null>((resolve) => pending.push(resolve)));
+    await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 4, initialStatus: checking });
+    const oldRead = pending.shift()!;
+    // A publish while that read is still in flight starts a new run.
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(0);
+    const newRead = pending.shift()!;
+    // The old run's read answers late, with something that would settle the new request: not applied.
+    await act(async () => oldRead(live()));
+    expect(stateText()).toBe(t.publish.inProgress);
+    await act(async () => newRead(row({})));
+    expect(stateText()).toBe(t.publish.inProgress);
+    // Only the new run reads on, on the request schedule.
+    await advance(FAST_FROM_MS);
+    expect(pending).toHaveLength(1);
+    await act(async () => pending.shift()!(live()));
+    expect(stateText()).toBe('Birt á vef');
+    await advance(SLOW_POLL_MS * 3);
+    expect(pending).toHaveLength(0);
+  });
+
+  it('publishes again after a publish settled: a new run on the request schedule', async () => {
+    let n = 0;
+    const { loadStatus, at } = timedLoad(() => (++n <= 1 ? null : n <= 2 ? row({}) : live()));
+    await renderPanel({ loadStatus, publishedVersion: 4 });
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(FAST_FROM_MS);
+    expect(stateText()).toBe('Birt á vef');
+    n = 1;
+    at.length = 0;
+    const t1 = Date.now();
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(FAST_FROM_MS + FAST_POLL_MS * 4);
+    expect(at.map((t) => t - t1)).toEqual([0, FAST_FROM_MS]);
+    expect(stateText()).toBe('Birt á vef');
+  });
+
+  it('stops reading when the panel is gone, and when it is shown another entry', async () => {
+    const { loadStatus } = timedLoad(() => row({}));
+    await renderPanel({ loadStatus });
+    await act(async () =>
+      root.render(<PublishPanel entryId={'00000000-0000-4000-8000-0000000000e2'} version={1} initiallyPublished={false} fieldLabels={{}} loadStatus={loadStatus} />),
+    );
+    await advance(0);
+    const forOther = () => loadStatus.mock.calls.filter(([id]) => id !== ENTRY).length;
+    const forFirst = () => loadStatus.mock.calls.filter(([id]) => id === ENTRY).length;
+    const first = forFirst();
+    await advance(POLL_MS * 3);
+    expect(forFirst()).toBe(first);
+    expect(forOther()).toBeGreaterThan(1);
+    await act(async () => root.render(<></>));
+    const all = loadStatus.mock.calls.length;
+    await advance(POLL_MS * 3);
+    await setVisibility('hidden');
+    await setVisibility('visible');
+    expect(loadStatus).toHaveBeenCalledTimes(all);
   });
 });
