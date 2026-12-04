@@ -1305,3 +1305,125 @@ describe('buildRelease: manually ordered types (A12; spec §5.1, §7.2)', () => 
     expect(bundle!.entries['card']!.map((e) => e.id)).toEqual([E3, E1]);
   });
 });
+
+// Phase 5, P2 (docs/plans/2026-12-04-phase5-plan.md §2): independent steps side by side; the same
+// writes, read-backs and checks, in the same order.
+describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
+  /** Holds the previous bundle's download until `release()` is called. */
+  function gatePreviousBundle() {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const download = mem.storage.download.bind(mem.storage);
+    mem.storage.download = async (bucket, path) => {
+      if (path === 'prufa/releases/2.json') await gate;
+      return download(bucket, path);
+    };
+    return () => release();
+  }
+
+  it('asks for the snapshot while the previous bundle is still being read', async () => {
+    withPreviousRelease();
+    const release = gatePreviousBundle();
+    const running = build();
+    await vi.waitFor(() => expect(calls.map((c) => c.fn)).toContain('worker_release_snapshot'));
+    expect(calls.map((c) => c.fn)).not.toContain('worker_record_release_media');
+    release();
+    const result = await running;
+    expect(result.status).toBe('delivered');
+    expect(result.previousBundle?.release).toBe(2);
+  });
+
+  it('a failed previous bundle is the failure, reported only once the snapshot has settled', async () => {
+    withPreviousRelease();
+    mem.fail.download = (path) => path === 'prufa/releases/2.json';
+    // The snapshot answers only after the previous bundle has failed: the failure waits for it.
+    const events: string[] = [];
+    let releaseSnapshot!: () => void;
+    const snapshotGate = new Promise<void>((r) => (releaseSnapshot = r));
+    const rpc = fakeClient.rpc.getMockImplementation()!;
+    fakeClient.rpc.mockImplementation(async (fn, args) => {
+      if (fn === 'worker_release_snapshot') {
+        const reply = rpc(fn, args);
+        await snapshotGate;
+        events.push('snapshot settled');
+        return reply;
+      }
+      if (fn === 'worker_finish_release') events.push('finish');
+      return rpc(fn, args);
+    });
+    onTestFinished(() => {
+      fakeClient.rpc.mockImplementation(rpc);
+    });
+    const running = build();
+    await vi.waitFor(() => expect(mem.ops).toContain('download delivery/prufa/releases/2.json'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(events).toEqual([]);
+    releaseSnapshot();
+    const result = await running;
+    expect(result.status).toBe('failed');
+    expect(events).toEqual(['snapshot settled', 'finish']);
+    expect(finishCalls()).toEqual([expect.objectContaining({ p_status: 'failed', p_error: expect.objectContaining({ step: 'previous_bundle' }) })]);
+    expect(mem.ops.some((op) => op.startsWith('upload'))).toBe(false);
+  });
+
+  it('when both fail, the previous release is the failure reported, as when they ran in turn', async () => {
+    withPreviousRelease();
+    mem.fail.download = (path) => path === 'prufa/releases/2.json';
+    handlers.worker_release_snapshot = () => ({ error: { code: 'XX000', message: 'snapshot failed' } });
+    const result = await build();
+    expect(result.status).toBe('failed');
+    expect(finishCalls()).toEqual([expect.objectContaining({ p_error: expect.objectContaining({ step: 'previous_bundle' }) })]);
+  });
+
+  it('a failed snapshot is the failure when the previous release was read', async () => {
+    withPreviousRelease();
+    handlers.worker_release_snapshot = () => ({ error: { code: 'XX000', message: 'snapshot failed' } });
+    const result = await build();
+    expect(result.status).toBe('failed');
+    expect(finishCalls()).toEqual([expect.objectContaining({ p_error: expect.objectContaining({ step: 'snapshot' }) })]);
+  });
+
+  it('tells onPointerWritten once, after the pointer upload and before its read-back, with the time it returns', async () => {
+    withPreviousRelease();
+    const told: Array<{ tenantSlug: string; number: number; pointerWrittenAt: number; opsSoFar: string[] }> = [];
+    const result = await buildRelease(TENANT, {
+      storage: mem.storage,
+      mediaUrl,
+      now,
+      clock,
+      onPointerWritten: (w) => told.push({ ...w, opsSoFar: [...mem.ops] }),
+    });
+    expect(result.status).toBe('delivered');
+    expect(told).toHaveLength(1);
+    expect(told[0]).toMatchObject({ tenantSlug: 'prufa', number: 3, pointerWrittenAt: result.pointerWrittenAt });
+    const ops = told[0]!.opsSoFar;
+    expect(ops.at(-1)).toBe('upload delivery/prufa/current.json');
+    // The read-back and finish come after it.
+    expect(mem.ops.slice(ops.length)).toEqual(['download delivery/prufa/current.json']);
+    expect(calls.at(-1)!.fn).toBe('worker_finish_release');
+  });
+
+  it('does not tell onPointerWritten when the build fails before the pointer upload', async () => {
+    mem.tamper.download = (path, body) => (path === 'prufa/releases/3.json' ? new Uint8Array([...body, 32]) : body);
+    const onPointerWritten = vi.fn();
+    const result = await buildRelease(TENANT, { storage: mem.storage, mediaUrl, now, clock, onPointerWritten });
+    expect(result.status).toBe('failed');
+    expect(onPointerWritten).not.toHaveBeenCalled();
+  });
+
+  it('an onPointerWritten that throws is logged and changes nothing in the build', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => error.mockRestore());
+    const result = await buildRelease(TENANT, {
+      storage: mem.storage,
+      mediaUrl,
+      now,
+      clock,
+      onPointerWritten: () => {
+        throw new Error('boom');
+      },
+    });
+    expect(result.status).toBe('delivered');
+    expect(error).toHaveBeenCalledWith(expect.stringContaining('onPointerWritten failed'), expect.any(Error));
+  });
+});
