@@ -557,7 +557,7 @@ export async function confirmRelease(
 
 /**
  * Waits for the origin route to name the release (pointer-fresh.ts, Phase 1b) and logs the outcome,
- * one line per delivered release. Null (and no line) without a project URL. Never throws; bounded by
+ * one line per release whose pointer was written. Null (and no line) without a project URL. Never throws; bounded by
  * ORIGIN_WAIT_MAX_MS and by the run deadline as the CDN poll is (pointerWaitEnd).
  */
 async function awaitOriginPointer(
@@ -647,25 +647,31 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
   // BuildResult's optional fields (Task 21 quality r1, Minor 4).
   if (result.status !== 'delivered' || !result.bundle || !result.releaseId || result.number === undefined) {
     // A build that failed after its pointer upload: the started read (bounded, never throws) ends
-    // within this run, as everything it started does.
+    // within this run, as everything it started does. The upload succeeded, so the origin route
+    // normally names the release at its first read.
     if (originWait) await originWait;
     return result;
   }
-  await confirmRelease(
-    db,
-    {
-      tenantId,
-      tenantSlug: result.bundle.tenant,
-      releaseId: result.releaseId,
-      number: result.number,
-      bundle: result.bundle,
-      previousBundle: result.previousBundle ?? null,
-      requests: result.requests ?? [],
-      pointerWrittenAt: result.pointerWrittenAt,
-      ...(result.pointerMetadata ? { pointerMetadata: true as const } : {}),
-      ...(originWait ? { originWait } : {}),
-    },
-    options,
-  );
+  try {
+    await confirmRelease(
+      db,
+      {
+        tenantId,
+        tenantSlug: result.bundle.tenant,
+        releaseId: result.releaseId,
+        number: result.number,
+        bundle: result.bundle,
+        previousBundle: result.previousBundle ?? null,
+        requests: result.requests ?? [],
+        pointerWrittenAt: result.pointerWrittenAt,
+        ...(result.pointerMetadata ? { pointerMetadata: true as const } : {}),
+        ...(originWait ? { originWait } : {}),
+      },
+      options,
+    );
+  } finally {
+    // Also when confirmRelease used no origin wait (no active site) or threw before it did.
+    if (originWait) await originWait;
+  }
   return result;
 }
