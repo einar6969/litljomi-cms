@@ -196,10 +196,11 @@ export async function confirmSite(
   /**
    * Phase 1b: set on a fresh delivery whose origin pointer already named the release. The site is
    * notified at once; one that does not answer `pointer: "origin"` (it reads the CDN pointer) then
-   * waits for `cdn` (the public pointer poll, decision 49.1) and is notified again before its live
-   * check. Up to FRESH_MAX_RESENDS resends either way. Absent: today's single path.
+   * waits for `cdn()` (the public pointer poll, decision 49.1, started by the first such site:
+   * Phase 4) and is notified again before its live check. Up to FRESH_MAX_RESENDS resends either
+   * way. Absent: today's single path.
    */
-  originFirst?: { cdn: Promise<void> },
+  originFirst?: { cdn: () => Promise<void> },
 ): Promise<SiteOutcome> {
   const payload = { tenant: release.tenantSlug, release: release.number };
   // W1: the withdrawals this release can check, stored on a delivery that does not confirm them.
@@ -255,7 +256,7 @@ export async function confirmSite(
   // the first of its FRESH_MAX_RESENDS, and the live check's interval and settle run from it.
   const legacyAfterOrigin = originFirst !== undefined && notified.pointer !== 'origin';
   if (legacyAfterOrigin) {
-    await originFirst.cdn;
+    await originFirst.cdn();
     await send('renotify');
   }
   // Phase 0: the notification's and the live check's durations, and the time since the pointer
@@ -513,22 +514,32 @@ export async function confirmRelease(
     // A retry (decision 48): no pointer wait, as before.
     results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
   } else {
-    // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the public (CDN) pointer poll starts
-    // at once, for the sites that read it and for its lag (M3-08). When the origin route names the
+    // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): when the origin route names the
     // release, every site is notified now and branches on its answer; otherwise every site waits for
-    // the CDN first, as before.
-    const cdn = awaitPublicPointer(db, release, release.pointerWrittenAt, options);
-    // Awaited below on every path; this only keeps a rejection during the origin wait (a killed run)
-    // from counting as unhandled before then.
-    cdn.catch(() => {});
-    const origin = release.pointerMetadata ? await awaitOriginPointer(release, release.pointerWrittenAt, options) : null;
+    // the public (CDN) pointer first, as before. Phase 4 (§10): that CDN poll runs only when a site
+    // needs it (no origin route, or a site that reads the CDN pointer: an older SDK, a site rolled
+    // back), started once and shared, and always awaited before the run ends; its lag is then
+    // recorded (M3-08). When every site answers "origin" it never starts, and the release keeps no
+    // pointer lag (null: not measured).
+    const written = release.pointerWrittenAt;
+    const cdn: { poll: Promise<void> | null } = { poll: null };
+    const cdnPoll = (): Promise<void> => {
+      if (cdn.poll === null) {
+        cdn.poll = awaitPublicPointer(db, release, written, options);
+        // Awaited before this returns; this only keeps a rejection (a killed run) from counting as
+        // unhandled while other sites are still being confirmed.
+        cdn.poll.catch(() => {});
+      }
+      return cdn.poll;
+    };
+    const origin = release.pointerMetadata ? await awaitOriginPointer(release, written, options) : null;
     if (origin?.fresh) {
-      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options, { cdn })));
-      await cdn;
+      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options, { cdn: cdnPoll })));
     } else {
-      await cdn;
+      await cdnPoll();
       results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
     }
+    if (cdn.poll !== null) await cdn.poll;
   }
   const errors = results.flatMap((r) => (r.status === 'rejected' ? [r.reason] : []));
   if (errors.length > 0) throw new AggregateError(errors, `release ${release.number}: ${errors.length} site confirmation(s) failed`);
