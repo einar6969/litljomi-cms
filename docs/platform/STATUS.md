@@ -35,6 +35,7 @@ One line per change an editor can see, newest first. The DLD handbook's first sc
 
 | Date | PR | What an editor sees |
 |---|---|---|
+| 2026-12-04 | #134 (Phase 5, P1: adaptive panel polling) | **Every tenant:** after „Birta“ or „Taka af vef“, the panel shows „Birt á vef“ / „Tekið af vef“ about a second sooner on average, up to two. It checks every half second while the result is due, and less often after. A panel in a background tab stops checking and checks again as soon as the tab is shown. After a failed check it waits longer before the next one. No text or control changes. |
 | 2026-12-04 | DLD site `e5f0c8d`, LABAK site `e9b2ef1` (functions in Frankfurt) | **DLD and LABAK:** „Birt á vef“ / „Tekið af vef“ arrives a second or two sooner again, about 3–4 s after „Birta“. No text or control changes. |
 | 2026-12-04 | #128 (deployed 2026-12-04) | **LABAK only, a fix:** publishing or taking off a news item older than the newest twelve now reaches „Birt á vef“ / „Tekið af vef“. Before, it stayed „Ekki staðfest á vef“ since the site lists /frettir in pages (the CMS looked only at the first page). No text or control changes. |
 | 2026-12-04 | LABAK site `996e41a` (SDK 0.3.0) | **LABAK only:** after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in about 6 s instead of over a minute. No text or control changes. |
