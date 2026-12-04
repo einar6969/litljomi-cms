@@ -306,7 +306,7 @@ A site gets the SDK and the renderer as vendored `npm pack` tarballs with a real
 pnpm pack:sdk <site>/vendor
 ```
 
-It writes two tarballs and `litljomi-packages.json`, which names each package's version, tarball and SHA-256, and the commit they were packed from. It refuses if `packages/sdk` or `packages/rich-text` has uncommitted changes, or if the folder is inside this repository. It leaves nothing behind here.
+It writes two tarballs and `litljomi-packages.json`, which names each package's version, tarball and SHA-256, and the commit they were packed from. **The SDK must be 0.3.0 or later** (decision 77): earlier versions read the pointer through the CDN, and every publish to the site then waits about a minute for it (spec §7.3, §7.4). It refuses if `packages/sdk` or `packages/rich-text` has uncommitted changes, or if the folder is inside this repository. It leaves nothing behind here.
 
 In the site's `package.json`, with the file names the command printed:
 
@@ -384,7 +384,7 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 | `CMS_PREVIEW_SECRETS` | A secret | By the preview route | 11d |
 | `CMS_PREVIEW_BASE_URL` | The CMS's origin | In draft mode | 11d |
 
-The first three are public. A build without the first two fails with `CMS_DELIVERY_BASE_URL is not set`. A build also fails while the tenant has no release, on purpose.
+The first three are public. A build without the first two fails with `CMS_DELIVERY_BASE_URL is not set`. **`CMS_DELIVERY_BASE_URL` keeps exactly the Supabase form above:** the SDK derives the uncached origin route from `…/storage/v1/object/public/`, and a URL of any other form (a proxy, a custom domain) makes it read the CDN copy and wait for it, as before 0.3.0. A build also fails while the tenant has no release, on purpose.
 
 **Verify,** locally, after the first publish (step 9) and with the three public variables set:
 
@@ -420,7 +420,13 @@ Nothing checks this rule. The reviewer of such a PR does.
 **11a. Create the project.** A new Vercel project is a G6 action, and its CNAME a G5 action. In Vercel:
 
 - Root directory: the site's folder. Node.js 22.
-- Functions in `fra1`, and `X-Robots-Tag: noindex`, as in `apps/demo-site/vercel.json`. A site in its own repository has no such file and gets the project's setting: on 2026-11-23 both client site projects (`dld`, `landssamband-bakarameistara`) run functions in `iad1`, while `vefstjorn` and `vefstjorn-demo` run in `fra1` and the database is in `eu-west-1`. Which region a client site should use is Einar's open decision (platform STATUS.md, "Open"). Read the setting back after creating a project: `vercel api /v9/projects/<site-project>`, field `serverlessFunctionRegion`.
+- **Functions in `fra1`** (decision 77), and `X-Robots-Tag: noindex`, as in `apps/demo-site/vercel.json`. A site in its own repository commits a `vercel.json` at its root with at least:
+
+  ```json
+  { "regions": ["fra1"] }
+  ```
+
+  The file wins over the project's setting, and travels with the code, so a rollback or a new project keeps it. Frankfurt is the region closest to the database (`eu-west-1`) and to Iceland. On 2026-12-04 the move from `iad1` cut the live check after a notification from 2.0–2.9 s to 0.6–1.3 s (`docs/plans/2026-12-04-phase3-rollout.md` §9). DLD and LABAK did it as one commit each, tagged `pre-fra1-2026-12` before it. After the first production deployment, read the region back: the deployment's `regions` (`vercel api /v13/deployments/<url>`) holds `fra1`, and a page's `x-vercel-id` header starts `fra1::`.
 - Deployment Protection: Vercel Authentication, Standard Protection, so the custom domain stays public and every `*.vercel.app` URL doesn't.
 - For a site in this repository: Production Branch `production`, and this Ignored Build Step. A site in its own repository uses that repository's production branch, and builds previews or not as it chooses (production runbook G6.1 records one such setup).
 

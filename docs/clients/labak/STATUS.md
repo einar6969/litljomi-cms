@@ -12,6 +12,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 
 ## SDK 0.3.0 and the listing check (2026-12-04, publish latency Phase 3)
 
+- **Publish latency initiative closed (2026-12-04, decision 77).** Phase 4 (Hub #131) stops the background CDN poll whenever every site answers `pointer: "origin"`, which this site does. Nothing changes on the site. **Still open, as operations: acceptance monitoring** (Hub `docs/king/OPEN-ISSUES.md`, R12). Over the first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s from request to „Birt á vef“, and no staleness failures. LABAK has no active editors yet, so the window starts with the first editor publish.
 - **Functions in Frankfurt (2026-12-04):** site `main` = `e9b2ef1` (`vercel.json` `"regions": ["fra1"]`, a commit of its own; tag `pre-fra1-2026-12` → `996e41a`); `x-vercel-id` on function routes `fra1::fra1`. Three sequential unchanged republishes after it: see Hub `docs/plans/2026-12-04-phase3-rollout.md` §9 (cold and warm, 3.1–6.0 s request → live).
 - **The site** `einar6969/landssamband-bakarameistara` `main` = `996e41a`: the merge of `cms/sdk-0-3-0` `bfe0016`, which re-vendored the SDK only, from Hub `57cc91f`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `f9d1fab`. Production Ready at 01:55:04 UTC. Functions still in `iad1`.
 - **A mismatch found while verifying, older than this work.**
