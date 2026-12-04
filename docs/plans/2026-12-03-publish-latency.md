@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **Phases 0–3 and the Frankfurt move are deployed and verified on production (§9, §10). Every site reads the origin pointer; publishing takes 3–6 s, down from about a minute. Open: acceptance monitoring, Phase 4 (cleanup and spec), optional Phase 5 (§10).** |
+| Status | **Closed on 2026-12-04 (decision 77).** Phases 0–4 and the Frankfurt move are deployed and verified on production (§9, §10). Every site reads the origin pointer, and publishing takes 3–6 s, down from about a minute. Phase 5 and the non-blocking Minors are deferred. Still open, as operations: acceptance monitoring for DLD and LABAK (`docs/king/OPEN-ISSUES.md`, R12). |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
@@ -346,16 +346,16 @@ Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which t
 
 **Remaining work to close the initiative:**
 1. **Acceptance monitoring, open for both tenants:** over the first week or first 10 editor publishes, median ≤ 10 s, p90 ≤ 15 s, no staleness failures. Read with §4.7's query. DLD's editors publish most days; LABAK has no active editors yet.
-2. **Phase 4: cleanup and spec** (small; boundary review for the worker change):
+2. **Phase 4: cleanup and spec. Done 2026-12-04** (#131, deployed as `38499a7`; docs on `main`). Verified with one unchanged demo republish (release 62): live 4.95 s after the request, `pointer_lag_ms` null, no `pointer` log line. The original items:
    - Stop the CDN poll on deliveries where every site answered `origin`. Today it still runs ~50 s in the background of each publish, only to record `pointer_lag_ms`. Keep it, and decision 48's +31 s rule, for any legacy site.
    - Amend spec §7.2 (pointer metadata; `max-age` is browser-only under Smart CDN), §7.3 (the origin read; a never-rendered page answers 500 during a Storage origin outage), §7.4 (bounded resends, origin-first delivery) and §11 A6 (replaced by the measured Smart CDN behaviour).
    - Note decisions 48 and 49.1 as superseded in part, and "Pointer lag stays a measured limitation" (50.5) as resolved.
    - The onboarding runbook (§2): a new site vendors SDK ≥ 0.3.0, uses the Supabase public delivery URL, and sets `"regions": ["fra1"]` in `vercel.json`.
-3. **Phase 5: optional, measure-first.** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
+3. **Phase 5: optional, measure-first. Deferred by Einar (2026-12-04): "Further performance optimization is not warranted by the current results."** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
    - The build's storage round trips: previous bundle download, bundle and pointer read-backs, 0.1–0.4 s each.
    - The snapshot when publishes overlap.
    - The R11 panel-poll backoff, which also trims what the editor waits for in background tabs.
-4. **Minors recorded in the PRs (#118–#123, #128),** none blocking. For example: the settle isn't measured from the first notification for origin sites; `JOOMLA_SAME_DAY_ORDER` is mirrored from LABAK's site; the per-instance guard is in-process only.
+4. **Minors recorded in the PRs (#118–#123, #128, #131), deferred by Einar,** none blocking. #131 adds one: the lazy poll's `{ poll }` holder could be a plain variable. For example: the settle isn't measured from the first notification for origin sites; `JOOMLA_SAME_DAY_ORDER` is mirrored from LABAK's site; the per-instance guard is in-process only.
 
 ## Sources
 

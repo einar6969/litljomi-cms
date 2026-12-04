@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-04 |
-| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified, SDK 0.3.0 and functions in `fra1` (§9). Acceptance monitoring stays open for both tenants.** |
+| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified, SDK 0.3.0 and functions in `fra1` (§9). Acceptance monitoring stays open for both tenants, as an operational follow-up (`docs/king/OPEN-ISSUES.md`, R12). The latency initiative closed on 2026-12-04 (decision 77).** |
 | Parent | `docs/plans/2026-12-03-publish-latency.md` (§8 Phase 3, §9 Phase 2 results) |
 | Evidence | Fresh clones of `einar6969/dld` (`main` `8238bca`) and `einar6969/landssamband-bakarameistara` (`main` `f9d1fab`); Vercel project settings (API, read-only); production database (read-only); a dry-run upgrade of both sites in throwaway clones (below) |
 
