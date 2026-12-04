@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **§8 approved by Einar (2026-12-03). Phases 0, 1a, 1b and 2 are deployed and verified on production (§9); the demo site runs SDK 0.3.0. Phase 3 (DLD, LABAK) waits for Einar's review of the results.** No client site has been touched. |
+| Status | **Phases 0–3 and the Frankfurt move are deployed and verified on production (§9, §10). Every site reads the origin pointer; publishing takes 3–6 s, down from about a minute. Open: acceptance monitoring, Phase 4 (cleanup and spec), optional Phase 5 (§10).** |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
@@ -322,6 +322,40 @@ Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which t
 - A target's budget can be spent on a send `bounded` swallowed.
 - A failed renotify is only logged.
 - The 'live window' kill test runs only in the origin-first order.
+
+## 10. Results and what remains (2026-12-04)
+
+**Request → „Birt á vef“ confirmed, server side** (the editor sees it at the panel's next 2 s poll):
+
+| Site | Before (CDN wait, 0.2.x) | SDK 0.3.0, functions in `iad1` | SDK 0.3.0, functions in `fra1` |
+|---|---|---|---|
+| Demo (fra1 throughout) | median 55.9 s, p90 88.1 s | n/a | **median 3.85 s, p90 4.37 s** (11 publishes: edits, new, withdrawals) |
+| DLD | median 59.4 s, p90 61.2 s (92 publishes) | cold 10.86 s; warm 5.42, 5.19 s | **cold 6.04 s; warm 3.60, 4.01 s** |
+| LABAK | median 74.5 s (13 publishes) | 5.75, 5.96, 5.41 s (first after an hour idle; after the #128 fix) | **cold 3.72 s; warm 4.26, 3.07 s** |
+
+**Where the time went:**
+- The site's page check after notification took 2.0–2.9 s warm in `iad1` (7.5 s cold on DLD), and 0.6–1.3 s in `fra1` (1.8 s cold).
+- The origin route names a release 0.35–0.87 s after the write.
+- The build takes 1.5–3 s from request to delivered when publishes don't overlap. That is now the largest part.
+- The CDN still takes 1.5–53 s to catch up, and nothing waits on it.
+
+**Found and fixed along the way:**
+- The Smart CDN invalidation (~52 s) behind the minute-long publishes (§3).
+- The edge-local freshness check and the single +31 s resend, behind the 170 s tail (bounded resends, Phase 1b).
+- LABAK's `/frettir` listing check, broken since the site paginated on 2026-11-23 (#128).
+
+**Remaining work to close the initiative:**
+1. **Acceptance monitoring, open for both tenants:** over the first week or first 10 editor publishes, median ≤ 10 s, p90 ≤ 15 s, no staleness failures. Read with §4.7's query. DLD's editors publish most days; LABAK has no active editors yet.
+2. **Phase 4: cleanup and spec** (small; boundary review for the worker change):
+   - Stop the CDN poll on deliveries where every site answered `origin`. Today it still runs ~50 s in the background of each publish, only to record `pointer_lag_ms`. Keep it, and decision 48's +31 s rule, for any legacy site.
+   - Amend spec §7.2 (pointer metadata; `max-age` is browser-only under Smart CDN), §7.3 (the origin read; a never-rendered page answers 500 during a Storage origin outage), §7.4 (bounded resends, origin-first delivery) and §11 A6 (replaced by the measured Smart CDN behaviour).
+   - Note decisions 48 and 49.1 as superseded in part, and "Pointer lag stays a measured limitation" (50.5) as resolved.
+   - The onboarding runbook (§2): a new site vendors SDK ≥ 0.3.0, uses the Supabase public delivery URL, and sets `"regions": ["fra1"]` in `vercel.json`.
+3. **Phase 5: optional, measure-first.** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
+   - The build's storage round trips: previous bundle download, bundle and pointer read-backs, 0.1–0.4 s each.
+   - The snapshot when publishes overlap.
+   - The R11 panel-poll backoff, which also trims what the editor waits for in background tabs.
+4. **Minors recorded in the PRs (#118–#123, #128),** none blocking. For example: the settle isn't measured from the first notification for origin sites; `JOOMLA_SAME_DAY_ORDER` is mirrored from LABAK's site; the per-instance guard is in-process only.
 
 ## Sources
 

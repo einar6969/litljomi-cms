@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-04 |
-| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified (§9). Both sites still in `iad1`; the Frankfurt move waits for Einar's word.** |
+| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified, SDK 0.3.0 and functions in `fra1` (§9). Acceptance monitoring stays open for both tenants.** |
 | Parent | `docs/plans/2026-12-03-publish-latency.md` (§8 Phase 3, §9 Phase 2 results) |
 | Evidence | Fresh clones of `einar6969/dld` (`main` `8238bca`) and `einar6969/landssamband-bakarameistara` (`main` `f9d1fab`); Vercel project settings (API, read-only); production database (read-only); a dry-run upgrade of both sites in throwaway clones (below) |
 
@@ -186,3 +186,24 @@ Each publish must show:
 - Builds took 1.96–2.93 s with no overlap, against 3.7–7.8 s when three overlapped earlier.
 - **Before:** LABAK median 74.5 s.
 - **Baseline for the Frankfurt step (both sites in `iad1`):** DLD warm republishes 5.2–5.4 s, LABAK 5.4–6.0 s, with the live check after notify at 1.95–2.9 s.
+
+**Frankfurt (fra1), 2026-12-04** (Einar: "fra1 in vercel.json … separate, independently reversible commit"; the three-publish baselines approved in place of ten natural publishes):
+
+| | DLD | LABAK |
+|---|---|---|
+| Commit | `2150db6`: `"regions": ["fra1"]` added to `vercel.json`. Review: PASS | `b047d84`: a new `vercel.json` with only that key, plus the README's one sentence. Review: PASS |
+| Merge, deploy | `e5f0c8d`, pushed 03:14:44 UTC; Ready 03:15:08 | `e9b2ef1`, pushed 03:18:12 UTC; Ready 03:18:36 |
+| Rollback | tag `pre-fra1-2026-12` → `82094a7`, or revert `2150db6` | tag `pre-fra1-2026-12` → `996e41a`, or revert `b047d84` |
+| Effective region | Deployment `regions: ['fra1']`; `x-vercel-id` on the function routes `fra1::fra1::…` (was `fra1::iad1::…`) | the same |
+| Pages | `/`, `/thjonusta`, `/verk`, a project, `/frettir`, `/um-okkur`: 200, release 141, `x-vercel-cache: PRERENDER`; `/api/slugs` `HIT` | `/`, `/frettir`, `/frettir/sida/5`, an article, `/um-felagid`, `/kaka-arsins`, `/hafa-samband`: 200, release 62, `PRERENDER` |
+
+| Sequential unchanged republish | Release | Live (s) | Live check after notify (s) | Notify (ms) |
+|---|---|---|---|---|
+| DLD „Landmannalaugar“ (cold: first after the deploy) | 142 | **6.04** | 1.79 | 269 |
+| DLD „Laugavegur“ (warm) | 143 | **3.60** | 1.19 | 92 |
+| DLD „Norrænahúsið“ (warm) | 144 | **4.01** | 0.99 | 77 |
+| LABAK `nemakeppni-2017` (cold: first after the deploy) | 63 | **3.72** | 1.26 | 293 |
+| LABAK `adalfundur-labak-2017` (warm) | 64 | **4.26** | 1.24 | 123 |
+| LABAK `kona-i-stjorn-labak-2017` (warm) | 65 | **3.07** | 0.61 | 95 |
+
+All six had one notification, no resend and no failure, and the site answered `pointer: "origin"`.
