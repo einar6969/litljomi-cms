@@ -1333,18 +1333,35 @@ describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
     expect(result.previousBundle?.release).toBe(2);
   });
 
-  it('a failed previous bundle is the failure, reported once the snapshot has settled', async () => {
+  it('a failed previous bundle is the failure, reported only once the snapshot has settled', async () => {
     withPreviousRelease();
     mem.fail.download = (path) => path === 'prufa/releases/2.json';
-    let snapshotDone = false;
-    const snapshotOf = handlers.worker_release_snapshot!;
-    handlers.worker_release_snapshot = (args) => {
-      snapshotDone = true;
-      return snapshotOf(args);
-    };
-    const result = await build();
+    // The snapshot answers only after the previous bundle has failed: the failure waits for it.
+    const events: string[] = [];
+    let releaseSnapshot!: () => void;
+    const snapshotGate = new Promise<void>((r) => (releaseSnapshot = r));
+    const rpc = fakeClient.rpc.getMockImplementation()!;
+    fakeClient.rpc.mockImplementation(async (fn, args) => {
+      if (fn === 'worker_release_snapshot') {
+        const reply = rpc(fn, args);
+        await snapshotGate;
+        events.push('snapshot settled');
+        return reply;
+      }
+      if (fn === 'worker_finish_release') events.push('finish');
+      return rpc(fn, args);
+    });
+    onTestFinished(() => {
+      fakeClient.rpc.mockImplementation(rpc);
+    });
+    const running = build();
+    await vi.waitFor(() => expect(mem.ops).toContain('download delivery/prufa/releases/2.json'));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(events).toEqual([]);
+    releaseSnapshot();
+    const result = await running;
     expect(result.status).toBe('failed');
-    expect(snapshotDone).toBe(true);
+    expect(events).toEqual(['snapshot settled', 'finish']);
     expect(finishCalls()).toEqual([expect.objectContaining({ p_status: 'failed', p_error: expect.objectContaining({ step: 'previous_bundle' }) })]);
     expect(mem.ops.some((op) => op.startsWith('upload'))).toBe(false);
   });
