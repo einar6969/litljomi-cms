@@ -29,6 +29,7 @@ import { t } from '@/i18n/is';
 import { processPendingRequests, processRequestById } from '../process-request';
 import { removeExpiredReleaseFiles } from '../retention';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite } from './fake-site';
+import { labakNewsPage } from './labak-pages';
 import { prepareLabak, settleEntryChecks } from './labak-setup';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
 
@@ -70,7 +71,7 @@ async function loadBundle(): Promise<Bundle | null> {
 
 const news = (): BundleEntry[] => rendered?.entries['news'] ?? [];
 const hashOf = (e: BundleEntry) => frozenHashes.get(e.id) ?? e.contentHash;
-const listing = () => html(releaseMeta(rendered?.release ?? 0), `<ul>${news().map((e) => `<li>${entryMarker(e.id, hashOf(e))}${e.title}</li>`).join('')}</ul>`);
+const listing = (items: BundleEntry[] = news()) => html(releaseMeta(rendered?.release ?? 0), `<ul>${items.map((e) => `<li>${entryMarker(e.id, hashOf(e))}${e.title}</li>`).join('')}</ul>`);
 
 async function startLabakSite(): Promise<FakeSite> {
   const s = await startFakeSite(PORT);
@@ -90,7 +91,10 @@ async function startLabakSite(): Promise<FakeSite> {
     }
     const stale = stalePages.get(req.path);
     if (stale !== undefined) return { status: 200, html: stale };
-    if (req.path === '/' || req.path === '/frettir') return { status: 200, html: listing() };
+    if (req.path === '/') return { status: 200, html: listing() };
+    // /frettir in pages, as the LABAK site lists it (the module checks the article's page).
+    const listed = labakNewsPage(news(), req.path);
+    if (listed) return { status: 200, html: listing(listed) };
     const slug = /^\/frettir\/([a-z0-9-]+)$/.exec(req.path)?.[1];
     const entry = slug ? news().find((e) => e.slug === slug) : undefined;
     if (entry) return { status: 200, html: html(releaseMeta(rendered!.release), `<article>${entryMarker(entry.id, hashOf(entry))}<h1>${entry.title}</h1></article>`) };
@@ -879,7 +883,8 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
           return { status: 200, html: '{}' };
         }
         const items = second?.entries['news'] ?? [];
-        if (req.path === '/' || req.path === '/frettir') return { status: 200, html: html(releaseMeta(second?.release ?? 0), items.map((e) => entryMarker(e.id, e.contentHash)).join('')) };
+        const listed = req.path === '/' ? items : labakNewsPage(items, req.path);
+        if (listed) return { status: 200, html: html(releaseMeta(second?.release ?? 0), listed.map((e) => entryMarker(e.id, e.contentHash)).join('')) };
         const slug = /^\/frettir\/([a-z0-9-]+)$/.exec(req.path)?.[1];
         const e = slug ? items.find((x) => x.slug === slug) : undefined;
         return e ? { status: 200, html: html(releaseMeta(second!.release), entryMarker(e.id, e.contentHash)) } : { status: 404, html: '' };

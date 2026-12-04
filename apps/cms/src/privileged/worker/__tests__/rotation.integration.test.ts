@@ -24,6 +24,7 @@ import { buildRelease } from '../build-release';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processPendingRequests } from '../process-request';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite, type Recorded } from './fake-site';
+import { labakNewsPage } from './labak-pages';
 import { prepareLabak, settleEntryChecks } from './labak-setup';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
 
@@ -68,7 +69,7 @@ const signedWith = (req: Recorded, secrets: string[]) =>
   });
 
 const news = (): BundleEntry[] => rendered?.entries['news'] ?? [];
-const listing = () => html(releaseMeta(rendered?.release ?? 0), `<ul>${news().map((e) => `<li>${entryMarker(e.id, e.contentHash)}${e.title}</li>`).join('')}</ul>`);
+const listing = (items: BundleEntry[] = news()) => html(releaseMeta(rendered?.release ?? 0), `<ul>${items.map((e) => `<li>${entryMarker(e.id, e.contentHash)}${e.title}</li>`).join('')}</ul>`);
 
 async function startLabakSite(): Promise<FakeSite> {
   const s = await startFakeSite(PORT);
@@ -78,7 +79,10 @@ async function startLabakSite(): Promise<FakeSite> {
       rendered = await loadBundle();
       return { status: 200, html: '{"revalidated":true}' };
     }
-    if (req.path === '/' || req.path === '/frettir') return { status: 200, html: listing() };
+    if (req.path === '/') return { status: 200, html: listing() };
+    // /frettir in pages, as the LABAK site lists it (the module checks the article's page).
+    const listed = labakNewsPage(news(), req.path);
+    if (listed) return { status: 200, html: listing(listed) };
     const slug = /^\/frettir\/([a-z0-9-]+)$/.exec(req.path)?.[1];
     const entry = slug ? news().find((e) => e.slug === slug) : undefined;
     if (entry) return { status: 200, html: html(releaseMeta(rendered!.release), `<article>${entryMarker(entry.id, entry.contentHash)}<h1>${entry.title}</h1></article>`) };
