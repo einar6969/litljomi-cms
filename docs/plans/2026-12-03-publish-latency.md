@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **Closed on 2026-12-04 (decision 77).** Phases 0–4 and the Frankfurt move are deployed and verified on production (§9, §10). Every site reads the origin pointer, and publishing takes 3–6 s, down from about a minute. Phase 5 and the non-blocking Minors are deferred. Still open, as operations: acceptance monitoring for DLD and LABAK (`docs/king/OPEN-ISSUES.md`, R12). |
+| Status | **Reopened for Phase 5 on 2026-12-04 at Einar's request; its investigation and plan, awaiting approval: `docs/plans/2026-12-04-phase5-plan.md`.** Phases 0–4 closed on 2026-12-04 (decision 77). Phases 0–4 and the Frankfurt move are deployed and verified on production (§9, §10). Every site reads the origin pointer, and publishing takes 3–6 s, down from about a minute. Phase 5 and the non-blocking Minors are deferred. Still open, as operations: acceptance monitoring for DLD and LABAK (`docs/king/OPEN-ISSUES.md`, R12). |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
