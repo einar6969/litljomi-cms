@@ -1,7 +1,18 @@
 import { newsType, type ProjectionContext, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import fixture from '../../fixtures/news.json';
-import labak, { HOME_CAKE_COUNT, HOME_MEMBER_COUNT, HOME_LATEST_COUNT, MANAGER_TITLES } from '../index.ts';
+import labak, {
+  HOME_CAKE_COUNT,
+  HOME_MEMBER_COUNT,
+  HOME_LATEST_COUNT,
+  JOOMLA_SAME_DAY_ORDER,
+  MANAGER_TITLES,
+  NEWS_PAGE_SIZE,
+  newsPageCount,
+  newsPageHref,
+  newsPageOf,
+  siteNewsOrder,
+} from '../index.ts';
 
 const news = labak.types.find((t) => t.name === 'news')!;
 const site = labak.site.news!;
@@ -367,3 +378,125 @@ describe('labak copy batch', () => {
     expect(draft.safeParse({ ...v1, managerTitle: 'Framkvæmdarstjóri' }).success).toBe(false);
   });
 });
+
+// The site paginates `/frettir` (its commit 14f6cc6, 2026-11-23): twelve articles a page, newest
+// first; page 1 is /frettir, page n /frettir/sida/<n>. The checks look on the page the article is on.
+describe('labak news checks on the paginated /frettir', () => {
+  /** n articles, entry(1) newest: dated 2026-01-01 minus i days so any count stays newest first. */
+  const dated = (n: number, sortAt?: string): SiteEntry => ({
+    id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+    type: 'news',
+    slug: `frett-${n}`,
+    sortAt: sortAt ?? new Date(Date.UTC(2026, 0, 1) - n * 86_400_000).toISOString(),
+  });
+  const rel = (list: SiteEntry[]): ReleaseView => ({ entries: (type) => (type === 'news' ? list : []) });
+  const many = (count: number) => Array.from({ length: count }, (_, i) => dated(i + 1));
+  const paths = (cs: { path: string; expect: string }[]) => cs.map((c) => `${c.expect} ${c.path}`);
+
+  it('mirrors the site: twelve a page, /frettir then /frettir/sida/<n>, at least one page', () => {
+    expect(NEWS_PAGE_SIZE).toBe(12);
+    expect([0, 11, 12, 23, 24, 63].map(newsPageOf)).toEqual([1, 1, 2, 2, 3, 6]);
+    expect([0, 1, 12, 13, 64].map(newsPageCount)).toEqual([1, 1, 1, 2, 6]);
+    expect([1, 2, 6].map(newsPageHref)).toEqual(['/frettir', '/frettir/sida/2', '/frettir/sida/6']);
+  });
+
+  it('a page boundary: the twelfth article is on /frettir, the thirteenth on /frettir/sida/2', () => {
+    const r = rel(many(30));
+    expect(paths(site.checks(dated(12), r, null))).toEqual(['present /frettir/frett-12', 'present /frettir']);
+    expect(paths(site.checks(dated(13), r, null))).toEqual(['present /frettir/frett-13', 'present /frettir/sida/2']);
+  });
+
+  it('an unchanged republish of an old article (the 2026-12-04 case): its own page, no absent check', () => {
+    const r = rel(many(64));
+    expect(paths(site.checks(dated(61), r, r))).toEqual(['present /frettir/frett-61', 'present /frettir/sida/6']);
+  });
+
+  it('a new article: present on page 1 and the home page, nothing it left', () => {
+    const before = many(30);
+    const added = dated(0);
+    expect(paths(site.checks(added, rel([added, ...before]), rel(before)))).toEqual(['present /frettir/frett-0', 'present /frettir', 'present /']);
+  });
+
+  it('newer articles push an article over a boundary: present on its new page, absent from the one it left', () => {
+    const before = many(30); // frett-12 at position 11: page 1
+    const now = [dated(0), ...before]; // frett-12 at position 12: page 2
+    expect(paths(site.checks(dated(12), rel(now), rel(before)))).toEqual([
+      'present /frettir/frett-12',
+      'present /frettir/sida/2',
+      'absent /frettir',
+    ]);
+  });
+
+  it('a date change moves an article from the home page to page 3: present there, absent from page 1 and the home page', () => {
+    const before = many(40); // frett-2 at position 1: page 1, on the home page
+    const moved = dated(2, new Date(Date.UTC(2026, 0, 1) - 30.5 * 86_400_000).toISOString());
+    // The site sorts by day: the moved article now shares frett-31's day and, listed after it in the
+    // release, comes after it (position 30, page 3).
+    const now = siteNewsOrder([...before.filter((x) => x.id !== moved.id), moved]);
+    expect(positionIn(now, moved)).toBe(30);
+    expect(paths(site.checks(moved, rel(now), rel(before)))).toEqual([
+      'present /frettir/frett-2',
+      'present /frettir/sida/3',
+      'absent /frettir',
+      'absent /',
+    ]);
+  });
+
+  it('a date change within its page: no absent check', () => {
+    const before = many(30);
+    const moved = dated(20, new Date(Date.UTC(2026, 0, 1) - 22.5 * 86_400_000).toISOString());
+    const now = siteNewsOrder([...before.filter((x) => x.id !== moved.id), moved]);
+    expect(paths(site.checks(moved, rel(now), rel(before)))).toEqual(['present /frettir/frett-20', 'present /frettir/sida/2']);
+  });
+
+  it('a withdrawal: absent from its own page and the page of /frettir it was on', () => {
+    const before = many(64);
+    const gone = dated(40);
+    expect(paths(site.checks(gone, rel(before.filter((x) => x.id !== gone.id)), rel(before)))).toEqual([
+      'absent /frettir/frett-40',
+      'absent /frettir/sida/4',
+    ]);
+  });
+
+  it('a withdrawal that empties the last page checks the new last page (an absent check needs a page that answers 200)', () => {
+    const before = many(25); // frett-25 alone on page 3
+    const gone = dated(25);
+    expect(paths(site.checks(gone, rel(before.filter((x) => x.id !== gone.id)), rel(before)))).toEqual([
+      'absent /frettir/frett-25',
+      'absent /frettir/sida/2',
+    ]);
+  });
+
+  it('a withdrawal from the home page: absent from /frettir and the home page', () => {
+    const before = many(20);
+    const gone = dated(3);
+    expect(paths(site.checks(gone, rel(before.filter((x) => x.id !== gone.id)), rel(before)))).toEqual([
+      'absent /frettir/frett-3',
+      'absent /frettir',
+      'absent /',
+    ]);
+  });
+
+  it('the site’s same-day order: imported pairs in the old site’s order, before the day’s other articles', () => {
+    const day = '2017-03-22T00:00:00.000Z';
+    const at = (n: number, slug: string, sortAt = day): SiteEntry => ({ ...dated(n), slug, sortAt });
+    // The release lists them by id: the pair in the opposite order, another article of the day first.
+    const other = at(1, 'onnur-frett-sama-dag');
+    const kona = at(2, 'kona-i-stjorn-labak-2017');
+    const urslit = at(3, 'nemakeppni-2017-urslit');
+    expect(JOOMLA_SAME_DAY_ORDER.indexOf('nemakeppni-2017-urslit')).toBeLessThan(JOOMLA_SAME_DAY_ORDER.indexOf('kona-i-stjorn-labak-2017'));
+    expect(siteNewsOrder([other, kona, urslit]).map((x) => x.slug)).toEqual(['nemakeppni-2017-urslit', 'kona-i-stjorn-labak-2017', 'onnur-frett-sama-dag']);
+    // Straddling a page boundary, the order decides the page: eleven newer articles, then the day.
+    const newer = Array.from({ length: 11 }, (_, i) => at(100 + i, `nyrri-${i}`, `2018-01-${String(20 - i).padStart(2, '0')}T00:00:00.000Z`));
+    const r = rel([...newer, other, kona, urslit]);
+    expect(paths(site.checks(urslit, r, null))[1]).toBe('present /frettir');
+    expect(paths(site.checks(kona, r, null))[1]).toBe('present /frettir/sida/2');
+  });
+
+  it('an article with no date is listed last, as the site does', () => {
+    const undated = { ...dated(99), sortAt: null };
+    expect(siteNewsOrder([undated, ...many(3)]).at(-1)!.id).toBe(undated.id);
+  });
+});
+
+const positionIn = (list: SiteEntry[], e: SiteEntry) => list.findIndex((x) => x.id === e.id);
