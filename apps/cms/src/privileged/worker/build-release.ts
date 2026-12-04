@@ -153,6 +153,13 @@ export type BuildOptions = {
   clock?: () => number;
   /** Waits between media records while a sweep is deleting (M3-06); defaults to a timer. */
   sleep?: (ms: number) => Promise<void>;
+  /**
+   * Told the moment the pointer upload has succeeded, before it is read back (Phase 5, P2): the
+   * delivery starts its origin read then, so it runs beside the read-back and `finish`. Nothing may
+   * be notified from here: the release is delivered only when this build returns it so. An error it
+   * throws is logged and changes nothing in the build.
+   */
+  onPointerWritten?: (written: { tenantSlug: string; number: number; pointerWrittenAt: number }) => void;
 };
 
 type ReleaseRow = { id: string | null; tenant_id: string | null; number: number | null; status: string | null; bundle_path?: string | null };
@@ -250,19 +257,29 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
   };
 
   try {
-    // Right after beginning: the previous release and its bundle (decision 35).
-    const previous = await at('previous_release', () => callRpc<ReleaseRow | null>(db, 'worker_previous_release', { p_tenant_id: tenantId }));
-    if (previous?.id != null) {
-      previousBundle = await at('previous_bundle', async () => {
-        if (!previous.bundle_path) throw new Error(`delivered release ${previous.number} has no bundle path`);
-        const bundle = parseJson<Bundle>(await storage.download(DELIVERY, previous.bundle_path));
-        if (bundle.format !== 1 || bundle.release !== previous.number) throw new Error(`bundle ${previous.bundle_path} is not release ${previous.number}`);
-        return bundle;
-      });
-    }
-
-    // Step 2. One snapshot of everything the build reads.
-    const snapshot = await at('snapshot', () => callRpc<Snapshot>(db, 'worker_release_snapshot', { p_release_id: releaseId }));
+    // Right after beginning: the previous release and its bundle (decision 35), and (step 2) one
+    // snapshot of everything the build reads. Neither needs the other, so they run side by side
+    // (Phase 5, P2); both have settled before anything goes on, and a failure is reported in this
+    // order (the previous release's first), as when they ran one after the other.
+    const [previousRead, snapshotRead] = await Promise.allSettled([
+      (async () => {
+        const previous = await at('previous_release', () => callRpc<ReleaseRow | null>(db, 'worker_previous_release', { p_tenant_id: tenantId }));
+        if (previous?.id == null) return { previous, bundle: null };
+        const bundle = await at('previous_bundle', async () => {
+          if (!previous.bundle_path) throw new Error(`delivered release ${previous.number} has no bundle path`);
+          const read = parseJson<Bundle>(await storage.download(DELIVERY, previous.bundle_path));
+          if (read.format !== 1 || read.release !== previous.number) throw new Error(`bundle ${previous.bundle_path} is not release ${previous.number}`);
+          return read;
+        });
+        return { previous, bundle };
+      })(),
+      at('snapshot', () => callRpc<Snapshot>(db, 'worker_release_snapshot', { p_release_id: releaseId })),
+    ]);
+    if (previousRead.status === 'rejected') throw previousRead.reason;
+    if (snapshotRead.status === 'rejected') throw snapshotRead.reason;
+    const previous = previousRead.value.previous;
+    previousBundle = previousRead.value.bundle;
+    const snapshot = snapshotRead.value;
     const slug = snapshot.tenant.slug;
     if (snapshot.release.id !== releaseId || snapshot.tenant.id !== tenantId) throw new BuildFailure('snapshot', new Error('snapshot of another release'));
     if (previousBundle !== null && previousBundle.tenant !== slug) throw new BuildFailure('previous_bundle', new Error('previous bundle of another tenant'));
@@ -344,6 +361,11 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
       if (!upload.ok) throw upload.error;
     });
     const pointerWrittenAt = now().getTime();
+    try {
+      options.onPointerWritten?.({ tenantSlug: slug, number, pointerWrittenAt });
+    } catch (error) {
+      console.error(`[cms-worker] release ${number}: onPointerWritten failed`, error);
+    }
     await at('pointer_verify', async () => {
       const p = await readPointer();
       if (p.release !== number || p.bundle !== pointer.bundle) throw new Error(`the pointer reads back release ${String(p.release)}`);

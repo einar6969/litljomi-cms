@@ -837,6 +837,37 @@ describe('confirmRelease: the public pointer', () => {
     };
     const window = { pollMs: 20, timeoutMs: 1_000 };
 
+    // Phase 5, P2: the build started the origin wait at the pointer upload; confirmRelease uses it.
+    it('uses an origin wait the build already started, and reads the origin route no second time', async () => {
+      answer('origin');
+      const cdn = gatedCdn();
+      const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+      let resolveWait!: (r: { fresh: boolean; lagMs: number; polls: number; cache: string | null; metadataRelease: number | null }) => void;
+      const originWait = new Promise<{ fresh: boolean; lagMs: number; polls: number; cache: string | null; metadataRelease: number | null }>((r) => (resolveWait = r));
+      const done = confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true, originWait }, { ...window, pointer: cdn.seams, origin: o.seams });
+      // Nothing is notified while the started wait is still running.
+      await new Promise((r) => setTimeout(r, 30));
+      expect(events).toEqual([]);
+      resolveWait({ fresh: true, lagMs: 300, polls: 1, cache: 'DYNAMIC', metadataRelease: 2 });
+      await done;
+      expect(o.urls).toEqual([]);
+      expect(events).toEqual(['notify /api/revalidate/s1']);
+      expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
+      expect(lags).toEqual([]);
+    });
+
+    it('a started origin wait that found the release not fresh sends every site through the CDN wait, as before', async () => {
+      answer('origin');
+      const cdn = gatedCdn();
+      setTimeout(cdn.open, 30);
+      const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+      const originWait = Promise.resolve({ fresh: false, lagMs: 10_000, polls: 40, cache: 'DYNAMIC', metadataRelease: 1 });
+      await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true, originWait }, { ...window, pointer: cdn.seams, origin: o.seams });
+      expect(o.urls).toEqual([]);
+      expect(events.indexOf('notify /api/revalidate/s1')).toBeGreaterThan(events.indexOf('poll 2'));
+      expect(lags).toHaveLength(1);
+    });
+
     // Phase 4: no site reads the CDN pointer, so the public pointer poll never starts and the release
     // keeps no pointer lag (null: not measured); the confirmation is unchanged.
     it('a site answering pointer "origin" is notified and confirmed with no CDN poll at all, and no pointer lag recorded', async () => {

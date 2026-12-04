@@ -87,6 +87,11 @@ export type DeliveredRelease = {
   pointerWrittenAt?: number;
   /** The build wrote the pointer's user metadata (Phase 1a), so the origin route can be waited for; absent on a retry. */
   pointerMetadata?: true;
+  /**
+   * The origin wait, already started when the pointer was uploaded (Phase 5, P2: beside the build's
+   * read-back and `finish`); absent when it was not, and `confirmRelease` starts it itself.
+   */
+  originWait?: Promise<OriginWaitResult | null>;
 };
 
 /**
@@ -537,7 +542,7 @@ export async function confirmRelease(
       }
       return cdn.poll;
     };
-    const origin = release.pointerMetadata ? await awaitOriginPointer(release, written, options) : null;
+    const origin = release.pointerMetadata ? await (release.originWait ?? awaitOriginPointer(release, written, options)) : null;
     if (origin?.fresh) {
       results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options, { cdn: cdnPoll })));
     } else {
@@ -555,7 +560,11 @@ export async function confirmRelease(
  * one line per delivered release. Null (and no line) without a project URL. Never throws; bounded by
  * ORIGIN_WAIT_MAX_MS and by the run deadline as the CDN poll is (pointerWaitEnd).
  */
-async function awaitOriginPointer(release: DeliveredRelease, pointerWrittenAt: number, options: DeliveryOptions): Promise<OriginWaitResult | null> {
+async function awaitOriginPointer(
+  release: Pick<DeliveredRelease, 'tenantSlug' | 'number'>,
+  pointerWrittenAt: number,
+  options: DeliveryOptions,
+): Promise<OriginWaitResult | null> {
   let projectUrl: string;
   try {
     projectUrl = supabaseUrl();
@@ -625,10 +634,23 @@ async function recordPointerLag(db: SupabaseClient, release: DeliveredRelease, r
  */
 export async function deliverTenant(tenantId: string, options: DeliveryOptions & Pick<BuildOptions, 'db'> = {}): Promise<BuildResult> {
   const db = options.db ?? createAdminClient();
-  const result = await buildRelease(tenantId, { db });
+  // Phase 5, P2: the origin read starts the moment the pointer is uploaded, beside the build's
+  // read-back and `finish`. It only reads; no site is notified until the build returns delivered.
+  let originWait: Promise<OriginWaitResult | null> | undefined;
+  const result = await buildRelease(tenantId, {
+    db,
+    onPointerWritten: (written) => {
+      originWait = awaitOriginPointer(written, written.pointerWrittenAt, options);
+    },
+  });
   // A delivered build always carries its release id, number and bundle; the checks only narrow
   // BuildResult's optional fields (Task 21 quality r1, Minor 4).
-  if (result.status !== 'delivered' || !result.bundle || !result.releaseId || result.number === undefined) return result;
+  if (result.status !== 'delivered' || !result.bundle || !result.releaseId || result.number === undefined) {
+    // A build that failed after its pointer upload: the started read (bounded, never throws) ends
+    // within this run, as everything it started does.
+    if (originWait) await originWait;
+    return result;
+  }
   await confirmRelease(
     db,
     {
@@ -641,6 +663,7 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
       requests: result.requests ?? [],
       pointerWrittenAt: result.pointerWrittenAt,
       ...(result.pointerMetadata ? { pointerMetadata: true as const } : {}),
+      ...(originWait ? { originWait } : {}),
     },
     options,
   );
