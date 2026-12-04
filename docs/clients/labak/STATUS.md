@@ -10,6 +10,24 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 | Sessions | The CMS session in `litljomi-cms` owned the onboarding, the Hub and the site repository both, from 2026-11-22 (Einar, "Rulings") to the handoff on 2026-11-23, where it ends. Stages 12–14 go to a new session Einar starts |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
+## SDK 0.3.0 and the listing check (2026-12-04, publish latency Phase 3)
+
+- **The site** `einar6969/landssamband-bakarameistara` `main` = `996e41a`: the merge of `cms/sdk-0-3-0` `bfe0016`, which re-vendored the SDK only, from Hub `57cc91f`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `f9d1fab`. Production Ready at 01:55:04 UTC. Functions still in `iad1`.
+- **A mismatch found while verifying, older than this work.**
+  - Since the site's commit `14f6cc6` (2026-11-23), `/frettir` lists twelve articles a page (page n at `/frettir/sida/<n>`). The module still checked `/frettir` for every article, so the first three republishes (releases 57–59, older articles) couldn't be confirmed.
+  - Fixed in the Hub by #128 (CMS `eb36802`, deployed 02:33 UTC): the check looks on the article's page, in the site's own order, the imported same-day pairs included.
+  - Cross-checked against the live site: 64 of 64 articles on the page the module computes.
+- **Releases 57–59 stay not confirmed as delivery records.**
+  - 57 and 58 were superseded by 59, and 59 by the republishes below (M3-03 stops retrying a superseded delivery). On Einar's word, release 59's scheduled retry wasn't waited for.
+  - No delivery record was changed by hand. Their three articles are confirmed through their new releases.
+- **Three sequential unchanged republishes, no overlap** (Einar signed in):
+  - `nemakeppni-2017`: release 60, live in 5.75 s.
+  - `adalfundur-labak-2017`: release 61, live in 5.96 s.
+  - `kona-i-stjorn-labak-2017`: release 62, live in 5.41 s.
+  - The origin route named each release in 0.40–0.61 s, and the site answered `pointer: "origin"`. Live checks passed in 2.0–2.2 s with one notification each and no failure.
+  - The overview reads „Vefurinn þinn er uppfærður“.
+  - Before this, a LABAK publish took a median of 74.5 s.
+
 ## State at handoff (2026-11-23, verified at the source)
 
 Read-only: production's database, the public pointer, Vercel's deployments by project id, the live pages.
