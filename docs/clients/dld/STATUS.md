@@ -13,6 +13,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 ## Today (2026-11-17, checked at the source)
 
 **Live**
+- **Publish latency initiative closed (2026-12-04, decision 77).** Phase 4 (Hub #131) stops the background CDN poll whenever every site answers `pointer: "origin"`, which this site does. Nothing changes on the site. **Still open, as operations: acceptance monitoring** (Hub `docs/king/OPEN-ISSUES.md`, R12). Over the first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s from request to „Birt á vef“, and no staleness failures. DLD's editors publish most days.
 - **Functions in Frankfurt (2026-12-04):** site `main` = `e5f0c8d` (`vercel.json` `"regions": ["fra1"]`, a commit of its own; tag `pre-fra1-2026-12` → `82094a7`); `x-vercel-id` on function routes `fra1::fra1`. Three sequential unchanged republishes after it: see Hub `docs/plans/2026-12-04-phase3-rollout.md` §9 (cold and warm, 3.1–6.0 s request → live).
 - **SDK 0.3.0, publishes live in seconds (2026-12-04, publish latency Phase 3, on Einar's word: "Approved. Proceed with Phase 3 as proposed").**
   - The site `einar6969/dld` `main` = `82094a7`: the merge of `cms/sdk-0-3-0` `f5419dc`, which re-vendored the SDK only, from Hub `f2b4bf1`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `8238bca`.
