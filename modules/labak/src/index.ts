@@ -150,6 +150,65 @@ const has = (entries: SiteEntry[], e: SiteEntry): boolean => entries.some((x) =>
 const positionIn = (entries: SiteEntry[], e: SiteEntry): number => entries.findIndex((x) => x.id === e.id);
 
 /**
+ * Articles on one page of the site's `/frettir`: its `NEWS_PAGE_SIZE`
+ * (`src/core/data/news/pagination.ts` in the site's repository, since 2026-11-23). Page 1 is
+ * `/frettir`; page n is `/frettir/sida/<n>`.
+ */
+export const NEWS_PAGE_SIZE = 12;
+
+/**
+ * The imported articles that share their date with another, each day's in the old site's order:
+ * the site's `JOOMLA_SAME_DAY_ORDER` (`src/core/data/source/news-order.ts`), mirrored so the module
+ * places each article on the same page of `/frettir` as the site. Slugs, since a published entry's
+ * slug never changes.
+ */
+export const JOOMLA_SAME_DAY_ORDER: readonly string[] = [
+  'hatidarkvedja-stjorn-2024',
+  'nina-metayer-kokugerdarmadur',
+  'sveinsprof-2023',
+  'ny-stjorn-labak-2023',
+  'nemakeppni-kornax-forkeppni-2018',
+  'kaka-arsins-2018-katrin-jakobsdottir',
+  'nemakeppni-2017-urslit',
+  'kona-i-stjorn-labak-2017',
+  'adalfundur-labak-2017',
+  'nemakeppni-2017',
+];
+const joomlaRank = new Map(JOOMLA_SAME_DAY_ORDER.map((slug, i) => [slug, i]));
+const DAY = /^\d{4}-\d{2}-\d{2}/;
+
+/** The day an article is listed under ("" when it has none: listed last), as the site reads its date. */
+const dayOf = (e: SiteEntry): string => (e.sortAt !== null && DAY.test(e.sortAt) ? e.sortAt.slice(0, 10) : '');
+
+/**
+ * The site's order of news (its `newsOrder`, then its data layer's date sort): newest day first;
+ * within a day the imported pairs first, in JOOMLA_SAME_DAY_ORDER, and the rest in the release's
+ * order (the sort is stable).
+ */
+export function siteNewsOrder(entries: SiteEntry[]): SiteEntry[] {
+  return [...entries].sort((a, b) => {
+    const da = dayOf(a);
+    const db = dayOf(b);
+    if (da !== db) return da < db ? 1 : -1;
+    const ra = a.slug === null ? undefined : joomlaRank.get(a.slug);
+    const rb = b.slug === null ? undefined : joomlaRank.get(b.slug);
+    if (ra !== undefined && rb !== undefined) return ra - rb;
+    if (ra !== undefined) return -1;
+    if (rb !== undefined) return 1;
+    return 0;
+  });
+}
+
+/** The page of `/frettir` that lists the article at `position` (from 0) in the site's order. */
+export const newsPageOf = (position: number): number => Math.floor(position / NEWS_PAGE_SIZE) + 1;
+
+/** How many pages `/frettir` has for `total` articles: at least one (the site's `newsPageCount`). */
+export const newsPageCount = (total: number): number => Math.max(1, Math.ceil(total / NEWS_PAGE_SIZE));
+
+/** A page's address: `/frettir` for the first (the site's `newsPageHref`). */
+export const newsPageHref = (page: number): string => (page === 1 ? '/frettir' : `/frettir/sida/${page}`);
+
+/**
  * Checks for a type listed on one page and on the home page's first `homeCount` places, in the
  * release's own order (never re-sorted by date). While the entry is published the release decides;
  * once it is gone, the previous release says whether it was among those places.
@@ -203,18 +262,39 @@ export default defineModule({
   site: {
     news: {
       path: newsPath,
+      // In the site's order (siteNewsOrder), `/frettir` lists NEWS_PAGE_SIZE articles a page and the
+      // home page the latest HOME_LATEST_COUNT. The release decides while the entry is published;
+      // once it is gone, the previous release says where it was listed.
       checks(e, release, previous) {
-        const current = release.entries('news');
-        const present = has(current, e);
-        const expect: LiveCheck['expect'] = present ? 'present' : 'absent';
-        // The home page lists the latest HOME_LATEST_COUNT entries. The release decides while the
-        // entry is published; once it is gone, the previous release says whether it was listed.
-        const position = positionIn(present ? current : (previous?.entries('news') ?? []), e);
-        const onHome = position !== -1 && position < HOME_LATEST_COUNT;
+        const current = siteNewsOrder(release.entries('news'));
+        const before = previous ? siteNewsOrder(previous.entries('news')) : [];
+        const pages = newsPageCount(current.length);
+        const now = positionIn(current, e);
+        const was = positionIn(before, e);
+        if (now !== -1) {
+          const page = newsPageOf(now);
+          const checks: LiveCheck[] = [
+            { path: newsPath(e), expect: 'present' },
+            { path: newsPageHref(page), expect: 'present' },
+            ...(now < HOME_LATEST_COUNT ? [{ path: '/', expect: 'present' as const }] : []),
+          ];
+          // Moved since the previous release (its date changed, or newer articles pushed it on): the
+          // page of `/frettir` it left, where that page still exists, and the home page, if it left
+          // the latest, no longer list it.
+          if (was !== -1) {
+            const left = newsPageOf(was);
+            if (left !== page && left <= pages) checks.push({ path: newsPageHref(left), expect: 'absent' });
+            if (was < HOME_LATEST_COUNT && now >= HOME_LATEST_COUNT) checks.push({ path: '/', expect: 'absent' });
+          }
+          return checks;
+        }
+        // Withdrawn: the page of `/frettir` it was on (the last page, when that one is gone; page 1
+        // with no previous release) and the home page, if it was among the latest, no longer list it.
+        const page = was === -1 ? 1 : Math.min(newsPageOf(was), pages);
         return [
-          { path: newsPath(e), expect },
-          { path: '/frettir', expect },
-          ...(onHome ? [{ path: '/', expect }] : []),
+          { path: newsPath(e), expect: 'absent' },
+          { path: newsPageHref(page), expect: 'absent' },
+          ...(was !== -1 && was < HOME_LATEST_COUNT ? [{ path: '/', expect: 'absent' as const }] : []),
         ];
       },
     },
