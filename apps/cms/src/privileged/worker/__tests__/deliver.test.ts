@@ -8,11 +8,21 @@ import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite } from './
 const mocks = vi.hoisted(() => ({
   alert: vi.fn(async (_event: string, _details: Record<string, unknown>) => {}),
   module: { current: undefined as unknown },
+  // Phase 5, P2: deliverTenant's build, replaced per test (the real one otherwise).
+  buildRelease: undefined as undefined | ((tenantId: string, options: Record<string, unknown>) => Promise<unknown>),
 }));
+vi.mock('../build-release', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../build-release')>();
+  return {
+    ...real,
+    buildRelease: (tenantId: string, options: Record<string, unknown>) =>
+      mocks.buildRelease ? mocks.buildRelease(tenantId, options) : real.buildRelease(tenantId, options as never),
+  };
+});
 vi.mock('../alerts', () => ({ alert: (event: string, details: Record<string, unknown>) => mocks.alert(event, details) }));
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 
-const { FRESH_MAX_RESENDS, bounded, once, clockOf, confirmRelease, confirmSite, confirmWithdrawals, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
+const { FRESH_MAX_RESENDS, bounded, once, clockOf, confirmRelease, confirmSite, confirmWithdrawals, deliverTenant, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type StoredWithdrawal = import('../deliver').StoredWithdrawal;
 type WithdrawalState = import('../deliver').WithdrawalState;
@@ -836,6 +846,107 @@ describe('confirmRelease: the public pointer', () => {
       };
     };
     const window = { pollMs: 20, timeoutMs: 1_000 };
+
+    // Phase 5, P2: deliverTenant wires the build's onPointerWritten to the origin wait.
+    describe('deliverTenant', () => {
+      type Hook = (w: { tenantSlug: string; number: number; pointerWrittenAt: number }) => void;
+      afterEach(() => {
+        mocks.buildRelease = undefined;
+      });
+      /** A build that uploads the pointer (calling the hook), then `ends` decides how it finishes. */
+      function fakeBuild(written: number, ends: () => Promise<void>, status: 'delivered' | 'failed') {
+        mocks.buildRelease = async (_tenantId, options) => {
+          events.push('pointer written');
+          (options.onPointerWritten as Hook)({ tenantSlug: 'prufa', number: 2, pointerWrittenAt: written });
+          await ends();
+          events.push(`build ${status}`);
+          return status === 'delivered'
+            ? { status, releaseId: 'rel', number: 2, omitted: [], bundle: published.bundle, previousBundle: null, requests: published.requests, pointerWrittenAt: written, pointerMetadata: true }
+            : { status, releaseId: 'rel', number: 2, omitted: [] };
+        };
+      }
+
+      it('starts the origin read when the pointer is written, before the build returns, and notifies only after it returns', async () => {
+        answer('origin');
+        const cdn = gatedCdn();
+        const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+        // The rest of the build (read-back, finish) takes a while after the upload.
+        fakeBuild(cdn.c.t, () => new Promise((r) => setTimeout(r, 40)), 'delivered');
+        await deliverTenant('t', { db, ...window, pointer: cdn.seams, origin: o.seams });
+        expect(events.slice(0, 3)).toEqual(['pointer written', 'origin', 'build delivered']);
+        expect(events.filter((e) => e === 'origin')).toHaveLength(1);
+        expect(events.at(-1)).toBe('notify /api/revalidate/s1');
+        expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
+      });
+
+      it('a build that fails after the pointer upload notifies nothing, and its origin read has ended when it returns', async () => {
+        answer('origin');
+        const cdn = gatedCdn();
+        let originEnded = false;
+        const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+        const fetch = o.seams.fetch;
+        o.seams.fetch = (async (...args: Parameters<typeof fetch>) => {
+          await new Promise((r) => setTimeout(r, 30));
+          const response = await fetch(...args);
+          originEnded = true;
+          return response;
+        }) as typeof fetch;
+        fakeBuild(cdn.c.t, async () => {}, 'failed');
+        const result = await deliverTenant('t', { db, ...window, pointer: cdn.seams, origin: o.seams });
+        expect(result).toMatchObject({ status: 'failed' });
+        expect(originEnded).toBe(true);
+        expect(events.some((e) => e.startsWith('notify'))).toBe(false);
+        expect(recorded).toEqual([]);
+      });
+
+      it('a delivered release with no active site still ends its origin read before returning', async () => {
+        sites = [];
+        const cdn = gatedCdn();
+        let originEnded = false;
+        const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+        const fetch = o.seams.fetch;
+        o.seams.fetch = (async (...args: Parameters<typeof fetch>) => {
+          await new Promise((r) => setTimeout(r, 30));
+          const response = await fetch(...args);
+          originEnded = true;
+          return response;
+        }) as typeof fetch;
+        fakeBuild(cdn.c.t, async () => {}, 'delivered');
+        await deliverTenant('t', { db, ...window, pointer: cdn.seams, origin: o.seams });
+        expect(originEnded).toBe(true);
+      });
+    });
+
+    // Phase 5, P2: the build started the origin wait at the pointer upload; confirmRelease uses it.
+    it('uses an origin wait the build already started, and reads the origin route no second time', async () => {
+      answer('origin');
+      const cdn = gatedCdn();
+      const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+      let resolveWait!: (r: { fresh: boolean; lagMs: number; polls: number; cache: string | null; metadataRelease: number | null }) => void;
+      const originWait = new Promise<{ fresh: boolean; lagMs: number; polls: number; cache: string | null; metadataRelease: number | null }>((r) => (resolveWait = r));
+      const done = confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true, originWait }, { ...window, pointer: cdn.seams, origin: o.seams });
+      // Nothing is notified while the started wait is still running.
+      await new Promise((r) => setTimeout(r, 30));
+      expect(events).toEqual([]);
+      resolveWait({ fresh: true, lagMs: 300, polls: 1, cache: 'DYNAMIC', metadataRelease: 2 });
+      await done;
+      expect(o.urls).toEqual([]);
+      expect(events).toEqual(['notify /api/revalidate/s1']);
+      expect(recorded.at(-1)).toMatchObject({ p_site_id: 's1', p_live_status: 'ok' });
+      expect(lags).toEqual([]);
+    });
+
+    it('a started origin wait that found the release not fresh sends every site through the CDN wait, as before', async () => {
+      answer('origin');
+      const cdn = gatedCdn();
+      setTimeout(cdn.open, 30);
+      const o = originSeams({ format: 1, tenant: 'prufa', release: 2 });
+      const originWait = Promise.resolve({ fresh: false, lagMs: 10_000, polls: 40, cache: 'DYNAMIC', metadataRelease: 1 });
+      await confirmRelease(db, { ...published, pointerWrittenAt: cdn.c.t, pointerMetadata: true, originWait }, { ...window, pointer: cdn.seams, origin: o.seams });
+      expect(o.urls).toEqual([]);
+      expect(events.indexOf('notify /api/revalidate/s1')).toBeGreaterThan(events.indexOf('poll 2'));
+      expect(lags).toHaveLength(1);
+    });
 
     // Phase 4: no site reads the CDN pointer, so the public pointer poll never starts and the release
     // keeps no pointer lag (null: not measured); the confirmation is unchanged.
