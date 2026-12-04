@@ -551,9 +551,14 @@ describe('confirmRelease: the public pointer', () => {
   const lags: Array<{ args: Record<string, unknown>; notifiedBefore: number }> = [];
   let lagError: { code: string; message: string } | null = null;
   let sites: unknown[];
+  /** Called with each worker_record_delivery call, as it is made. */
+  let onRecord: ((args: Record<string, unknown>) => void) | null = null;
   const db = {
     rpc: async (fn: string, args: Record<string, unknown>) => {
-      if (fn === 'worker_record_delivery') recorded.push(args);
+      if (fn === 'worker_record_delivery') {
+        recorded.push(args);
+        onRecord?.(args);
+      }
       if (fn === 'worker_record_pointer_lag') {
         lags.push({ args, notifiedBefore: events.filter((e) => e.startsWith('notify')).length });
         return lagError ? { data: null, error: lagError } : { data: true, error: null };
@@ -593,6 +598,7 @@ describe('confirmRelease: the public pointer', () => {
     recorded.length = 0;
     lags.length = 0;
     lagError = null;
+    onRecord = null;
     vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
     info = vi.spyOn(console, 'info').mockImplementation(() => {});
     site = await startFakeSite();
@@ -852,8 +858,16 @@ describe('confirmRelease: the public pointer', () => {
     it('one site of each kind: the CDN poll starts once, for the site that reads it, and its lag is recorded once', async () => {
       const cdn = gatedCdn();
       const legacy = await startFakeSite();
+      // The CDN serves the release only once the origin site is confirmed: an origin site that waited
+      // for the CDN would wait for the fallback, and be confirmed after the poll saw the release.
+      onRecord = (args) => {
+        if (args.p_site_id === 's1' && args.p_live_status === 'ok') {
+          events.push('live s1');
+          cdn.open();
+        }
+      };
+      const fallback = setTimeout(cdn.open, 2_000);
       try {
-        let opened = false;
         site.handler = (req) => {
           if (req.method !== 'POST') return undefined;
           events.push('notify origin-site');
@@ -862,10 +876,6 @@ describe('confirmRelease: the public pointer', () => {
         legacy.handler = (req) => {
           if (req.method !== 'POST') return undefined;
           events.push('notify cdn-site');
-          if (!opened) {
-            opened = true;
-            setTimeout(cdn.open, 30);
-          }
           return { status: 200, html: JSON.stringify({ revalidated: true }) };
         };
         for (const path of ['/n/a', '/n']) legacy.pages.set(path, { status: 200, html: entryMarker(E1, 'h-' + E1) });
@@ -878,11 +888,13 @@ describe('confirmRelease: the public pointer', () => {
         expect(events.filter((e) => e === 'notify origin-site')).toHaveLength(1);
         expect(lags).toHaveLength(1);
         expect(infoLines('pointer')).toHaveLength(1);
-        const live = recorded.filter((r) => r.p_live_status === 'ok').map((r) => r.p_site_id);
-        expect(live.sort()).toEqual(['s1', 's2']);
-        // The origin site was confirmed before the CDN served the release.
-        expect(live[0]).toBe('s1');
+        expect(recorded.filter((r) => r.p_live_status === 'ok').map((r) => r.p_site_id)).toEqual(['s1', 's2']);
+        // The origin site was confirmed while the CDN still served the old pointer, and the CDN site was
+        // notified again only after the poll saw the release.
+        expect(events.indexOf('live s1')).toBeLessThan(events.indexOf('poll 2'));
+        expect(events.lastIndexOf('notify cdn-site')).toBeGreaterThan(events.indexOf('poll 2'));
       } finally {
+        clearTimeout(fallback);
         await legacy.close();
       }
     });
