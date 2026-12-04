@@ -30,6 +30,12 @@ As of 2026-11-12 (evening, after the production move).
 - **Next:** onboard a **new client**. Ask Einar for the client's name and site, where the site's code lives and how it's hosted, what content they edit, and who their editors are.
 - **How agents work:** decision 75. No sandbox, full git and CLI autonomy; `CLAUDE.md` "Autonomy" lists the few things that need Einar's word. The G0–G7 gates and `gates.json` are history.
 - **Publishing takes seconds, not a minute (2026-12-03 to 12-04, decision 77; closed).** Publishes used to wait about 52 s for Supabase's Smart CDN to serve the new pointer. Now sites read the release from Storage's uncached origin route (SDK 0.3.0), and the worker confirms at once. Measured „Birta“ → „Birt á vef“ medians: demo 55.9 → 3.85 s; DLD 59.4 s → 3.6–4.0 s warm, 6.0 s cold; LABAK 74.5 s → 3.1–4.3 s warm, 3.7 s cold. Both client sites run in `fra1`. Record: `docs/plans/2026-12-03-publish-latency.md` §10. Still open, as operations: acceptance monitoring for DLD and LABAK (`OPEN-ISSUES.md`, R12).
+- **Publishing latency, Phase 5 (2026-12-04; awaiting Einar's acceptance).**
+  - Built and deployed: adaptive panel polling (#134), side-by-side build reads (#135) and a cheaper sweep claim (#136).
+  - Editor-visible median: 6.1 s → 4.05 s. Database time a minute: −41%.
+  - Site warm-up was measured and not adopted.
+  - Found: a publish that arrives during its tenant's build waits up to a minute for the sweep (`OPEN-ISSUES.md`, R13; a fix is proposed).
+  - Record: `docs/plans/2026-12-04-phase5-plan.md` §7.
 - **Real content is live (corrected 2026-11-23):** two client sites read the CMS on production, DLD (dld.litljomi.is) and LABAK (labak.litljomi.is); each client's `STATUS.md` says who edits and what remains before launch. labak.is itself is still the old Joomla site.
 
 ## 2. What the Hub is and why it exists
