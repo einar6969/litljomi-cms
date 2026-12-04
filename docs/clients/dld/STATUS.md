@@ -13,6 +13,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 ## Today (2026-11-17, checked at the source)
 
 **Live**
+- **Functions in Frankfurt (2026-12-04):** site `main` = `e5f0c8d` (`vercel.json` `"regions": ["fra1"]`, a commit of its own; tag `pre-fra1-2026-12` → `82094a7`); `x-vercel-id` on function routes `fra1::fra1`. Three sequential unchanged republishes after it: see Hub `docs/plans/2026-12-04-phase3-rollout.md` §9 (cold and warm, 3.1–6.0 s request → live).
 - **SDK 0.3.0, publishes live in seconds (2026-12-04, publish latency Phase 3, on Einar's word: "Approved. Proceed with Phase 3 as proposed").**
   - The site `einar6969/dld` `main` = `82094a7`: the merge of `cms/sdk-0-3-0` `f5419dc`, which re-vendored the SDK only, from Hub `f2b4bf1`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `8238bca`.
   - Vercel production Ready at 01:48:38 UTC. `/`, `/verk`, `/frettir`, `/thjonusta` and the project pages answer 200.

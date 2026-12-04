@@ -35,6 +35,7 @@ One line per change an editor can see, newest first. The DLD handbook's first sc
 
 | Date | PR | What an editor sees |
 |---|---|---|
+| 2026-12-04 | DLD site `e5f0c8d`, LABAK site `e9b2ef1` (functions in Frankfurt) | **DLD and LABAK:** „Birt á vef“ / „Tekið af vef“ arrives a second or two sooner again, about 3–4 s after „Birta“. No text or control changes. |
 | 2026-12-04 | #128 (deployed 2026-12-04) | **LABAK only, a fix:** publishing or taking off a news item older than the newest twelve now reaches „Birt á vef“ / „Tekið af vef“. Before, it stayed „Ekki staðfest á vef“ since the site lists /frettir in pages (the CMS looked only at the first page). No text or control changes. |
 | 2026-12-04 | LABAK site `996e41a` (SDK 0.3.0) | **LABAK only:** after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in about 6 s instead of over a minute. No text or control changes. |
 | 2026-12-04 | DLD site `82094a7` (SDK 0.3.0) | **DLD only:** after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in about 5 s instead of about a minute. No text or control changes. LABAK follows (docs/plans/2026-12-04-phase3-rollout.md). |

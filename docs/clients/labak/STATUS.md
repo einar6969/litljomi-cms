@@ -12,6 +12,7 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 
 ## SDK 0.3.0 and the listing check (2026-12-04, publish latency Phase 3)
 
+- **Functions in Frankfurt (2026-12-04):** site `main` = `e9b2ef1` (`vercel.json` `"regions": ["fra1"]`, a commit of its own; tag `pre-fra1-2026-12` → `996e41a`); `x-vercel-id` on function routes `fra1::fra1`. Three sequential unchanged republishes after it: see Hub `docs/plans/2026-12-04-phase3-rollout.md` §9 (cold and warm, 3.1–6.0 s request → live).
 - **The site** `einar6969/landssamband-bakarameistara` `main` = `996e41a`: the merge of `cms/sdk-0-3-0` `bfe0016`, which re-vendored the SDK only, from Hub `57cc91f`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `f9d1fab`. Production Ready at 01:55:04 UTC. Functions still in `iad1`.
 - **A mismatch found while verifying, older than this work.**
   - Since the site's commit `14f6cc6` (2026-11-23), `/frettir` lists twelve articles a page (page n at `/frettir/sida/<n>`). The module still checked `/frettir` for every article, so the first three republishes (releases 57–59, older articles) couldn't be confirmed.
