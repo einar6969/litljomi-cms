@@ -23,7 +23,7 @@
 --   5a02 holds a confirmed row for c101: an inactive site counts for nothing.
 begin;
 \ir _helpers.sql
-select plan(49);
+select plan(54);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -199,6 +199,14 @@ select is(tests.check_row('c109'), 'pending 0 - - claimed', 'the republished ent
 select is((select request_id from cms.site_entry_checks where site_id = tests.k('5a01') and entry_id = tests.entry('c109')), tests.k('e1f9'),
   'for its newest request');
 select is(tests.check_row('c102'), 'pending 2 - 10 free', 'a row not due is not claimed');
+-- Phase 5, P3 (20261204120000_entry_checks_claim_once.sql): final rows for the same request are left
+-- out of the claim's open candidates, and left exactly as they were.
+select is(tests.check_row('c103'), 'confirmed 1 - - free', 'a confirmed check of the same request is left as it was');
+select is(tests.check_row('c104'), 'nothing_checked 1 - - free', 'a nothing_checked check of the same request is left as it was');
+select is(tests.check_row('c105'), 'unconfirmed 10 - - free', 'an unconfirmed check of the same request is not started over');
+select is(tests.check_row('c10a'), 'confirmed 1 - - free', 'a superseded check (the entry unpublished since) is left as it was');
+select is((select request_id from cms.site_entry_checks where site_id = tests.k('5a01') and entry_id = tests.entry('c10a')), tests.k('e10a'),
+  'with its own request');
 select is_empty($$ select * from api.worker_claim_entry_checks(now(), 10) $$, 'a second claim at once finds nothing: the rows are claimed');
 select results_eq($$ select entry_id from api.worker_claim_entry_checks(now() + interval '10 minutes', 10) $$,
   $$ values (tests.entry('c102')) $$, 'the row not due is claimed once due');
