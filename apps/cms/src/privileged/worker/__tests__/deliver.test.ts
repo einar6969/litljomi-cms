@@ -1704,7 +1704,7 @@ describe('followOnBuilds (R13)', () => {
     });
 
     it(`with less than ${FOLLOW_ON_MIN_REMAINING_MS / 1000} s left, nothing is asked or built, and the stop is logged`, async () => {
-      expect(FOLLOW_ON_MIN_REMAINING_MS).toBe(120_000);
+      expect(FOLLOW_ON_MIN_REMAINING_MS).toBe(180_000);
       unreleased = [true];
       await followOnBuilds(db, 't', first, withTime(FOLLOW_ON_MIN_REMAINING_MS - 1));
       expect(calls).toEqual([]);

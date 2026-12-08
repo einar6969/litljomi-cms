@@ -682,12 +682,13 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
 export const MAX_FOLLOW_ON_BUILDS = 3;
 
 /**
- * R13: a follow-on build starts only with at least this long left before the run's deadline: a
- * build, then the live check's window (60 s) and the finish margin (pointer-fresh.ts). A worker
- * killed mid-build leaves a `building` release that blocks the tenant until the sweep fails it
- * at STALE_RELEASE_SECONDS (420 s), far longer than waiting for the sweep's next build.
+ * R13: a follow-on build starts only with at least this long left before the run's deadline: the
+ * run's own budget for one build and its confirmation (pointer-fresh.ts): up to 110 s for the
+ * build, the live check's window (60 s) and the finish margin (10 s). A worker killed mid-build
+ * leaves a `building` release that blocks the tenant until the sweep fails it at
+ * STALE_RELEASE_SECONDS (420 s), far longer than waiting for the sweep's next build.
  */
-export const FOLLOW_ON_MIN_REMAINING_MS = 120_000;
+export const FOLLOW_ON_MIN_REMAINING_MS = 180_000;
 
 /**
  * The follow-on build (R13; docs/king/OPEN-ISSUES.md, docs/plans/2026-12-04-phase5-plan.md §7.2).
