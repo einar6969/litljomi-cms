@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | **Closed on 2026-12-08.** Einar accepted Phases 0–5, the LABAK correction, the Frankfurt move and R13, and the two reviewed deviations of R13 (decision 78). R12 (acceptance monitoring on genuine editor publishes) stays open as a separate operational item. |
+| Status | **Closed on 2026-12-08.** Einar accepted Phases 0–5, the LABAK correction, the Frankfurt move and R13, and the two reviewed deviations of R13 (decision 78). R12 (acceptance monitoring) was closed the same day for both tenants, and the remaining items deferred (decision 79). |
 | Covers | 2026-12-03 to 2026-12-08. PRs #118–#140; decisions 77 and 78 (`docs/plans/2026-11-01-m0-m1.md`) |
 | Detail | `docs/plans/2026-12-03-publish-latency.md` (investigation, Phases 0–4), `docs/plans/2026-12-04-phase3-rollout.md` (client sites, Frankfurt), `docs/plans/2026-12-04-phase5-plan.md` (Phase 5, R13), `docs/platform/STATUS.md` (deploy log, editor changelog), spec `docs/architecture.md` §7 |
 | This record | One page to read first. It reconciles the plans, the code and production as read back on 2026-12-08, and lists what is left. It changes no earlier record; where those disagree, the notes added to them point here |
@@ -132,7 +132,7 @@ Server-side means from the request row to the site's recorded live confirmation 
 - **The windows don't match in activity.** The short window holds the measurement publishes, and the long one is mostly idle. So the figure is "about half", not a precise percentage.
 - **Most calls pay a first-call cost.** The cached plan pays off only on a reused connection, and PostgREST reopens its connections, so most calls pay about 37 ms. Every statement together now costs about 0.1 s of database time a minute. The 2026-12-04 migration's header says connections "live for days"; the Phase 5 plan §7.3 corrects that.
 
-### 4.5 Genuine editor activity (R12 evidence, 2026-12-08)
+### 4.5 Genuine editor activity (R12 evidence; R12 closed by decision 79)
 
 - **DLD:** the first 10 genuine editor publishes after the move came on 2026-12-04, 15:34–17:42 UTC, from one DLD editor. Request → live: median 4.8 s, p90 7.4 s, max 11.3 s. All were confirmed live, each delivery with one notification attempt.
 - **LABAK:** none yet.
@@ -233,7 +233,7 @@ Server-side means from the request row to the site's recorded live confirmation 
 
 ## 8. Review Minors (consolidated backlog; none blocks)
 
-**Open, deferred by Einar (decision 77.6), for a later quality pass:**
+**Open, deferred by Einar (decisions 77.6 and 79.7), for a later quality pass:**
 - **#118:**
   - the failed build line logs `tenantId` where the delivered line logs `tenant`;
   - older build tests print log noise;
@@ -285,20 +285,21 @@ Server-side means from the request row to the site's recorded live confirmation 
 - the contents of #136's security Minor ("fails closed") and its quality Minors;
 - #139's two quality Minors (test-fixture tidiness, and the order of the deadline and database checks).
 
-## 9. What stays open after closure
+## 9. What stays open after closure (as settled by decision 79)
 
-- **R12, acceptance monitoring:**
-  - DLD meets the criteria on its first 10 genuine publishes (§4.5) and awaits Einar's acceptance.
-  - LABAK starts with its first genuine editor publish.
-  - `docs/king/OPEN-ISSUES.md`.
+- **R12, acceptance monitoring: closed** for both tenants.
+  - DLD on genuine editor activity (§4.5).
+  - LABAK on controlled verification only: the Phase 3 republishes and R13's bursts. It has no genuine editor publish yet.
+  - No dedicated monitoring follows.
 - **R11, the database load of 2026-11-23:**
   - Items 1 and 2a are done.
-  - 2b and 4 are open; 5 is Einar's decision; 3 was not pursued.
-  - The stale `pending` entry check of 2026-11-23 is left as it is.
-- **R14, a build-versus-adopt audit of open-source libraries:** a separate future investigation, on Einar's word.
+  - 2b and 4 are deferred, to revisit when production evidence or increased usage justifies them.
+  - 5, a database instance upgrade, is not approved; 3 was not pursued.
+  - The stale `pending` entry check of 2026-11-23 stays untouched.
+- **R14, a build-versus-adopt audit of open-source libraries:** an independent future initiative, not begun.
 - **Client-side text:**
-  - The DLD site's README §Deployment quotes `vercel.json` without `regions`. Fix it with the next site change, because a push to `main` redeploys.
-  - The DLD handbook (not sent) says a publish takes "about half a minute to a minute". It needs Einar's word on new copy before it goes to DLD.
+  - The DLD site's README §Deployment quotes `vercel.json` without `regions`. It is deferred to the next scheduled site change, with no deploy of its own (DLD workspace `docs/open-items.md`, LB-26).
+  - The DLD handbook's publishing-time paragraph carries Einar's wording of 2026-12-08, in the Markdown source only. The PDF must be rebuilt from it before sending, and it is not to be sent yet (LB-25).
 - **The SDK has no README or CHANGELOG of its own;** the spec §7.3 and this record describe 0.3.0.
 - **The release-108 tail** that the latency plan §9 said to watch was not followed up separately. The later measurements show no such tail.
 
@@ -322,5 +323,5 @@ Server-side means from the request row to the site's recorded live confirmation 
 | Decisions 77, 78 | Recorded; 48, 49.1 and 50.5 cross-referenced |
 | Spec, runbooks, onboarding, client records | Reconciled on 2026-12-08 (this record's PR) |
 | Deploy guard after the P3 incident | Runbook §8 amended; the incident stays in the deploy log |
-| R12 | Open, separately tracked |
+| R12 | Closed by decision 79 (DLD: genuine activity; LABAK: controlled verification) |
 | Deferred Minors, R11 rest, R14 | In §8, §9 and `OPEN-ISSUES.md` |

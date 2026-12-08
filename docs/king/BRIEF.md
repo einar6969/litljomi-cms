@@ -35,7 +35,7 @@ As of 2026-11-12 (evening, after the production move).
   - Editor-visible median: 6.1 s → 4.05 s. Database time per minute: −41%.
   - A publish that arrives during a running build now goes live in seconds (15 of 15 in five production bursts, 2.5–8.3 s); before, it waited up to a minute for the sweep.
   - Site warm-up was measured and not adopted.
-  - Record: `docs/plans/2026-12-04-phase5-plan.md` §7. R12 stays open.
+  - Record: `docs/plans/2026-12-08-publish-latency-closure.md`. R12 closed by decision 79; R11's rest deferred, R14 a future initiative.
 - **Real content is live (corrected 2026-11-23):** two client sites read the CMS on production, DLD (dld.litljomi.is) and LABAK (labak.litljomi.is); each client's `STATUS.md` says who edits and what remains before launch. labak.is itself is still the old Joomla site.
 
 ## 2. What the Hub is and why it exists
@@ -147,6 +147,7 @@ All numbered decisions are in `docs/plans/2026-11-01-m0-m1.md`, despite its name
 | 74–76 | Production is the current Supabase project and `vefstjorn.is`; agent autonomy; the production plan |
 | 77 | Publishing latency: origin-first delivery (SDK 0.3.0, pointer metadata, bounded resends), the CDN wait only where a site needs it, `fra1` for client sites; Phases 0–4 closed |
 | 78 | Publishing latency Phase 5 and R13: adaptive panel polling, side-by-side build reads, the cheaper sweep claim, the bounded follow-on build; the initiative closed 2026-12-08 (`docs/plans/2026-12-08-publish-latency-closure.md`) |
+| 79 | The latency initiative accepted in full; R12 closed for both tenants (DLD on genuine editor activity, LABAK on controlled verification); the DLD handbook's publishing-time wording; R11's rest deferred and no database upgrade; R14 a future initiative; review Minors stay deferred |
 
 **Known not to be in the numbered decisions:**
 
