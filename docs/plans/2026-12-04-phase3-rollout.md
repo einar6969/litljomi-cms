@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-04 |
-| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified, SDK 0.3.0 and functions in `fra1` (§9). Acceptance monitoring stays open for both tenants, as an operational follow-up (`docs/king/OPEN-ISSUES.md`, R12). The latency initiative closed on 2026-12-04 (decision 77).** |
+| Status | **Approved by Einar on 2026-12-04 (fra1 via `vercel.json`, after the SDK rollout; no client notification). DLD and LABAK done and verified, SDK 0.3.0 and functions in `fra1` (§9). Acceptance monitoring stays open for both tenants, as an operational follow-up (`docs/king/OPEN-ISSUES.md`, R12). The latency initiative closed on 2026-12-04 (decision 77), was reopened for Phase 5, and closed on 2026-12-08 (decision 78).** |
 | Parent | `docs/plans/2026-12-03-publish-latency.md` (§8 Phase 3, §9 Phase 2 results) |
 | Evidence | Fresh clones of `einar6969/dld` (`main` `8238bca`) and `einar6969/landssamband-bakarameistara` (`main` `f9d1fab`); Vercel project settings (API, read-only); production database (read-only); a dry-run upgrade of both sites in throwaway clones (below) |
 
@@ -42,7 +42,7 @@ The SDK's public API is unchanged apart from one added export (`REVALIDATE_POINT
 ## 3. Compatibility
 
 - **The CMS already handles both SDKs** (Phase 1b). A site on 0.2.x keeps the CDN path; a site on 0.3.0 answers `pointer: "origin"` and is confirmed without the CDN wait. No CMS change and no migration is needed.
-- **The base URL** must be the Supabase public delivery URL, as both sites document. If it were anything else, the site would still read the CDN pointer and be slower, never wrong (§4.5 of the parent plan). The first publish after deploy shows which: a live check passing in seconds, with no resend, means the origin route is in use.
+- **The base URL** must be the Supabase public delivery URL, as both sites document. If it were anything else, the site would still read the CDN pointer and be slower, never wrong (§4.5 of the parent plan). The first publish after deploy shows which: a live check passing in seconds, with no resend, means the origin route is in use. *(Corrected at closure, 2026-12-08: such a site's webhook still answers `origin`, so the worker does not wait for the CDN for it, and its publishes show live not confirmed until a sweep retry passes. Never wrong, but not only slower: spec §7.3.)*
 - **Failure behaviour changes in one way** (accepted in Phase 2, parent §4.3). If Storage's origin is down, a page never rendered before answers 500, where 0.2.x might have rendered it from CDN copies. Rendered pages keep serving. For DLD, a slug published after the last build and never visited is such a page.
 - **Preview** (draft mode) is unchanged: it reads the CMS's preview endpoint, as before.
 
@@ -92,7 +92,7 @@ Each publish must show:
 - **Fastest:** in Vercel, promote the previous production deployment (seconds, no code). Then revert the merge on `main` (a new commit) so the next push doesn't redeploy 0.3.0.
 - **By git:** revert the merge commit; Vercel redeploys 0.2.x. The tag `pre-sdk-0-3-0-2026-12` marks the point.
 - **Effect:** the site stops answering `origin`, and the CMS goes back to the CDN path for it at once (about a minute per publish, as today). No CMS change, no data change.
-- **Not to roll back** while any site runs 0.3.0: the CMS's metadata write (Phase 1a). See the parent plan §4.5 and Einar's note on the per-instance guard.
+- **Not to roll back** while any site runs 0.3.0: the CMS's metadata write (Phase 1a). See the parent plan §4.5 and Einar's note on the per-instance guard. *(Clarified at closure, 2026-12-08: a rollback of the metadata write is possible and safe, only slow. SDK 0.3.0 then reads the CDN pointer for every publish, and its per-instance guard fails a render, keeping the last good page, rather than accept a CDN pointer older than one it already read from the origin. The parent plan's "yes, slow; guarded" is the accurate summary. The note referred to is not recorded elsewhere.)*
 
 ## 7. Separate optimization: functions in Frankfurt
 

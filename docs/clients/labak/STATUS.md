@@ -4,23 +4,24 @@ The living record of LABAK's onboarding, the Hub's second client. Rulings are Ei
 
 | | |
 |---|---|
-| Last updated | 2026-11-23, at the handoff: stage 15 done, stages 12–14 on hold by Einar's word |
+| Last updated | 2026-12-08, the Hub's latency closure (the publishing bullets); otherwise 2026-11-23, at the handoff: stage 15 done, stages 12–14 on hold by Einar's word |
 | Where things stand | **LABAK's technical onboarding is complete and verified (2026-11-23).** labak.litljomi.is reads the CMS on production (site `main` `79dcdda`, release 56); Hub `production` `76f1ad4` (#106–#110). Stages 0–11 and 15 done. **Stages 12–14 (the email, the invitation, the walkthrough) are on hold by Einar's word** ("Rulings"). Nothing else is open for LABAK |
-| Next action | None. When Einar resumes the client-facing stages, he starts a new session, which begins at [START.md](START.md) |
+| Next action | None for the onboarding. Acceptance monitoring (R12) begins with LABAK's first genuine editor publish. When Einar resumes the client-facing stages, he starts a new session, which begins at [START.md](START.md) |
 | Sessions | The CMS session in `litljomi-cms` owned the onboarding, the Hub and the site repository both, from 2026-11-22 (Einar, "Rulings") to the handoff on 2026-11-23, where it ends. Stages 12–14 go to a new session Einar starts |
 | Rule | Technical onboarding is independent of LABAK; no step waits on them (A15, A18) |
 
 ## SDK 0.3.0 and the listing check (2026-12-04, publish latency Phase 3)
 
-- **Publish latency initiative closed (2026-12-04, decision 77).** Phase 4 (Hub #131) stops the background CDN poll whenever every site answers `pointer: "origin"`, which this site does. Nothing changes on the site. **Still open, as operations: acceptance monitoring** (Hub `docs/king/OPEN-ISSUES.md`, R12). Over the first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s from request to „Birt á vef“, and no staleness failures. LABAK has no active editors yet, so the window starts with the first editor publish.
+- **Publishing latency initiative closed (2026-12-08, decisions 77 and 78; Hub `docs/plans/2026-12-08-publish-latency-closure.md`).** This site reads the release from Storage's origin route (SDK 0.3.0) and runs in `fra1`. Every LABAK publish since the move was a controlled verification publish from Einar's account (unchanged republishes, including R13's five bursts on 2026-12-08, releases 71–82); none is a genuine editor publish. **Acceptance monitoring (R12) stays open** and starts with the first one.
+  - Earlier wording of this bullet (2026-12-04): **Publish latency initiative closed (2026-12-04, decision 77).** Phase 4 (Hub #131) stops the background CDN poll whenever every site answers `pointer: "origin"`, which this site does. Nothing changes on the site. **Still open, as operations: acceptance monitoring** (Hub `docs/king/OPEN-ISSUES.md`, R12). Over the first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s from request to „Birt á vef“, and no staleness failures. LABAK has no active editors yet, so the window starts with the first editor publish.
 - **Functions in Frankfurt (2026-12-04):** site `main` = `e9b2ef1` (`vercel.json` `"regions": ["fra1"]`, a commit of its own; tag `pre-fra1-2026-12` → `996e41a`); `x-vercel-id` on function routes `fra1::fra1`. Three sequential unchanged republishes after it: see Hub `docs/plans/2026-12-04-phase3-rollout.md` §9 (cold and warm, 3.1–6.0 s request → live).
-- **The site** `einar6969/landssamband-bakarameistara` `main` = `996e41a`: the merge of `cms/sdk-0-3-0` `bfe0016`, which re-vendored the SDK only, from Hub `57cc91f`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `f9d1fab`. Production Ready at 01:55:04 UTC. Functions still in `iad1`.
+- **The site** `einar6969/landssamband-bakarameistara` `main` = `996e41a`: the merge of `cms/sdk-0-3-0` `bfe0016`, which re-vendored the SDK only, from Hub `57cc91f`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `f9d1fab`. Production Ready at 01:55:04 UTC. Functions were still in `iad1` then; `fra1` from the next step (the bullet above).
 - **A mismatch found while verifying, older than this work.**
   - Since the site's commit `14f6cc6` (2026-11-23), `/frettir` lists twelve articles a page (page n at `/frettir/sida/<n>`). The module still checked `/frettir` for every article, so the first three republishes (releases 57–59, older articles) couldn't be confirmed.
   - Fixed in the Hub by #128 (CMS `eb36802`, deployed 02:33 UTC): the check looks on the article's page, in the site's own order, the imported same-day pairs included.
   - Cross-checked against the live site: 64 of 64 articles on the page the module computes.
 - **Releases 57–59 stay not confirmed as delivery records.**
-  - 57 and 58 were superseded by 59, and 59 by the republishes below (M3-03 stops retrying a superseded delivery). On Einar's word, release 59's scheduled retry wasn't waited for.
+  - 57 and 58 were superseded by 59, and 59 by the republishes below (M3-03 stops retrying a superseded delivery). On Einar's word, release 59's scheduled retry wasn't waited for: its recovery was intentionally left unverified, because the republishes superseded it (confirmed at the closure audit, 2026-12-08: the records of 57–59 stay `not_confirmed`, 59 after 7 notifications).
   - No delivery record was changed by hand. Their three articles are confirmed through their new releases.
 - **Three sequential unchanged republishes, no overlap** (Einar signed in):
   - `nemakeppni-2017`: release 60, live in 5.75 s.

@@ -187,7 +187,7 @@ The metadata write is its own commit (Phase 1a) and is never part of a rollback 
   - With the origin pointer, misses, and therefore resends, should be rare. The Phase 1 log counts them.
 - **Tests (Phase 1b):** the bound, the 2 s rule, the legacy CDN gate, and two concurrent deliveries to one site.
 
-### 4.7 Instrumentation (done; PR open)
+### 4.7 Instrumentation (done; merged as #118)
 
 On branch `cms/publish-latency-instrumentation`; no migration, no new dependency:
 
@@ -351,7 +351,7 @@ Getting a text edit **under 5 s** then takes Phase 5 (build round trips, which t
    - Amend spec §7.2 (pointer metadata; `max-age` is browser-only under Smart CDN), §7.3 (the origin read; a never-rendered page answers 500 during a Storage origin outage), §7.4 (bounded resends, origin-first delivery) and §11 A6 (replaced by the measured Smart CDN behaviour).
    - Note decisions 48 and 49.1 as superseded in part, and "Pointer lag stays a measured limitation" (50.5) as resolved.
    - The onboarding runbook (§2): a new site vendors SDK ≥ 0.3.0, uses the Supabase public delivery URL, and sets `"regions": ["fra1"]` in `vercel.json`.
-3. **Phase 5: done the same day, at Einar's request.** P1–P3 are deployed; P4 was measured and not adopted. Results: `docs/plans/2026-12-04-phase5-plan.md` §7. Earlier, **deferred by Einar (2026-12-04): "Further performance optimization is not warranted by the current results."** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
+3. **Phase 5: done at Einar's request, with R13; closed 2026-12-08 (decision 78).** P1–P3 are deployed; P4 was measured and not adopted. Results: `docs/plans/2026-12-04-phase5-plan.md` §7. Earlier, **deferred by Einar (2026-12-04): "Further performance optimization is not warranted by the current results."** Both sites already meet the original aspiration (under 5 s for a text edit) when warm. What's left:
    - The build's storage round trips: previous bundle download, bundle and pointer read-backs, 0.1–0.4 s each.
    - The snapshot when publishes overlap.
    - The R11 panel-poll backoff, which also trims what the editor waits for in background tabs.
