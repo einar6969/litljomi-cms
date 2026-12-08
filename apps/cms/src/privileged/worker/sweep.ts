@@ -17,7 +17,9 @@
 //      that delivery, so step 3's retries of it run (Thread E). When the hour ends with sites still
 //      unsettled, the selection names those not alerted yet, and the sweep raises one alert per
 //      release and site (`delivery.withdrawal_unconfirmed`), marks it on the delivery, and builds
-//      the housekeeping release.
+//      the housekeeping release. A delivered build is followed by at most MAX_FOLLOW_ON_BUILDS more
+//      while committed requests remain unreleased and the run has time (followOnBuilds, R13), as
+//      on the fast path; a build that did not deliver retries the tenant's deliveries as before.
 //   3. Deliveries of each tenant's latest delivered release that still need a notification or a
 //      live check, or whose live check missed (not_confirmed, M3-03), are retried when their next
 //      attempt is due (api.worker_deliveries_to_retry): the site is notified again and the full
@@ -67,6 +69,7 @@ import {
   confirmRelease,
   confirmWithdrawalRetry,
   deliverTenant,
+  followOnBuilds,
   markWithdrawalAlerted,
   type DeliveredRelease,
   type DeliveryOptions,
@@ -248,7 +251,11 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
         failed('release')(error);
         return;
       }
-      if (result.status === 'delivered') return;
+      if (result.status === 'delivered') {
+        // R13: what was committed while it built (never throws).
+        await followOnBuilds(db, tenantId, result, options);
+        return;
+      }
       await retryReleases(db, ofTenant(tenantId, false), options, failed);
     }),
     // W1: withdrawal checks of superseded releases do not wait for the build.

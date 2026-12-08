@@ -1,8 +1,9 @@
 // The worker's jobs, imported only by the worker and cron route handlers (decision 35).
 import 'server-only';
 import { WORKER_MAX_DURATION_MS } from '../../lib/delivery';
+import { createAdminClient } from '../admin-client';
 import type { DeliveryOptions } from './deliver';
-import { deliverTenant } from './deliver';
+import { deliverTenant, followOnBuilds } from './deliver';
 import { processRequestById } from './process-request';
 import { runSweep } from './sweep';
 
@@ -26,14 +27,19 @@ const withRunDeadline = ({ arrivedAt, ...options }: PipelineOptions): DeliveryOp
 /**
  * The fast path (spec §6.1): claims and processes one publish request; when it commits, builds
  * the tenant's release and, once it is delivered, notifies every active site and live-checks every
- * request linked to the release (Task 21, decision 35). A request that does not commit, or a build
- * that is busy or fails, ends here: the sweep picks up what is left.
+ * request linked to the release (Task 21, decision 35). A delivered build is followed by at most
+ * MAX_FOLLOW_ON_BUILDS more while committed requests remain unreleased (those committed while it
+ * ran found the tenant busy) and the run has time (followOnBuilds, R13). A request that does not
+ * commit, or a build that is busy or fails, ends here: the running build's worker or the sweep
+ * picks up what is left.
  */
 export async function processAndDeliver(requestId: string, options: PipelineOptions = {}): Promise<void> {
   const bounded = withRunDeadline(options);
   const outcome = await processRequestById(requestId);
   if (outcome.status !== 'committed') return;
-  await deliverTenant(outcome.tenantId, bounded);
+  const db = createAdminClient();
+  const result = await deliverTenant(outcome.tenantId, { ...bounded, db });
+  await followOnBuilds(db, outcome.tenantId, result, bounded);
 }
 
 /** Picks up whatever the fast path missed: pending requests, unreleased commits, deliveries to retry. */

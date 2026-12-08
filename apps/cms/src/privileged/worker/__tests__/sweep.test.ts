@@ -47,9 +47,12 @@ const confirmWithdrawalRetryMock = vi.fn(
     order.push(`confirmWithdrawalRetry ${release.tenantId} #${release.number}→#${release.notifyRelease} [${[...states.keys()].join(',')}]`);
   },
 );
+/** R13: the follow-on after a tenant's build (its own behaviour is in deliver.test.ts). */
+const followOnMock = vi.fn(async (_db: unknown, _tenantId: string, _first: unknown, _o: unknown) => {});
 vi.mock('../deliver', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../deliver')>()),
   deliverTenant: (tenantId: string) => deliverTenantMock(tenantId),
+  followOnBuilds: (db: unknown, tenantId: string, first: unknown, o: unknown) => followOnMock(db, tenantId, first, o),
   confirmWithdrawalRetry: (db: unknown, release: { tenantId: string; number: number; notifyRelease: number }, states: ReadonlyMap<string, unknown>, o: unknown) =>
     confirmWithdrawalRetryMock(db, release, states, o),
   confirmRelease: (db: unknown, release: { tenantId: string; number: number }, o: unknown, retry?: ReadonlySet<string>) =>
@@ -72,6 +75,7 @@ beforeEach(() => {
   alertMock.mockClear();
   processPendingMock.mockClear();
   deliverTenantMock.mockClear();
+  followOnMock.mockClear();
   confirmReleaseMock.mockClear();
   confirmWithdrawalRetryMock.mockClear();
   bundles.clear();
@@ -361,6 +365,41 @@ describe('runSweep', () => {
       await runSweep();
 
       expect(order.indexOf('deliverTenant prufa')).toBeLessThan(order.indexOf('confirmRelease prufa #3 [sp1]'));
+    });
+
+    // R13: the sweep's build is followed on as the fast path's is.
+    it('a tenant whose build delivered a release is followed on, with the sweep’s client and options', async () => {
+      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      const options = { ...clock, runDeadline: clock.now() + 300_000 };
+
+      await runSweep(options);
+
+      expect(followOnMock).toHaveBeenCalledTimes(1);
+      expect(followOnMock).toHaveBeenCalledWith(fakeClient, 'prufa', { status: 'delivered', releaseId: 'rel-prufa', omitted: [] }, options);
+      expect(followOnMock.mock.invocationCallOrder[0]).toBeGreaterThan(deliverTenantMock.mock.invocationCallOrder[0]!);
+    });
+
+    it.each(['busy', 'failed'])('a tenant whose build was %s is not followed on, and retries as before', async (status) => {
+      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
+      deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
+        order.push(`deliverTenant ${tenantId}`);
+        return { status, omitted: [] };
+      });
+
+      await runSweep();
+
+      expect(followOnMock).not.toHaveBeenCalled();
+      expect(order.indexOf('deliverTenant prufa')).toBeLessThan(order.indexOf('confirmRelease prufa #3 [sp1]'));
+    });
+
+    it('a tenant whose build threw is not followed on', async () => {
+      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      deliverTenantMock.mockRejectedValueOnce(new Error('prufa broke'));
+
+      await expect(runSweep()).rejects.toThrow(AggregateError);
+
+      expect(followOnMock).not.toHaveBeenCalled();
     });
 
     it('a tenant whose build threw leaves its retries to the next sweep, and the error is reported', async () => {

@@ -629,8 +629,10 @@ async function recordPointerLag(db: SupabaseClient, release: DeliveredRelease, r
 
 /**
  * Builds the tenant's next release and, when it is delivered, confirms it on every active site.
- * `busy` (another build is running; it or the sweep delivers what is committed) and `failed` (the
- * build alerted; the sweep rebuilds) are returned as they are.
+ * `busy` (another build is running; its worker's follow-on build or the sweep delivers what is
+ * committed) and `failed` (the build alerted; the sweep rebuilds) are returned as they are. Its
+ * callers follow a delivered build with followOnBuilds (R13): at most MAX_FOLLOW_ON_BUILDS more
+ * while committed requests remain unreleased and the run has time.
  */
 export async function deliverTenant(tenantId: string, options: DeliveryOptions & Pick<BuildOptions, 'db'> = {}): Promise<BuildResult> {
   const db = options.db ?? createAdminClient();
@@ -674,4 +676,56 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
     if (originWait) await originWait;
   }
   return result;
+}
+
+/** R13: a run builds at most this many releases after its first delivered one (followOnBuilds). */
+export const MAX_FOLLOW_ON_BUILDS = 3;
+
+/**
+ * R13: a follow-on build starts only with at least this long left before the run's deadline: the
+ * run's own budget for one build and its confirmation (pointer-fresh.ts): up to 110 s for the
+ * build, the live check's window (60 s) and the finish margin (10 s). A worker killed mid-build
+ * leaves a `building` release that blocks the tenant until the sweep fails it at
+ * STALE_RELEASE_SECONDS (420 s), far longer than waiting for the sweep's next build.
+ */
+export const FOLLOW_ON_MIN_REMAINING_MS = 180_000;
+
+/**
+ * The follow-on build (R13; docs/king/OPEN-ISSUES.md, docs/plans/2026-12-04-phase5-plan.md §7.2).
+ * A release links only the committed requests its snapshot saw, and a request committed while its
+ * tenant's build runs finds the tenant busy, so its own worker ends. So after a delivered build
+ * (`first`), the same run asks the database whether the tenant still has committed requests in no
+ * release (api.worker_has_unreleased_commits) and, if so, builds and delivers once more
+ * (deliverTenant), up to MAX_FOLLOW_ON_BUILDS times. Only a delivered build continues: `busy`
+ * means another worker's build carries them (and that worker follows on itself), `failed` that the
+ * sweep rebuilds on its schedule (M3-02).
+ *
+ * Every build still goes through api.worker_begin_release, one building release per tenant: two
+ * workers that both decide to follow on get one build and one `busy`. A request committed while a
+ * build ran was committed before that build finished, so the check after it sees the request.
+ *
+ * Bounded by the run: no follow-on starts without a run deadline or with less than
+ * FOLLOW_ON_MIN_REMAINING_MS left (read before each build, on the wall clock the deadline is set
+ * by; `options.now` is the retry schedule's clock and may be moved by tests). Never throws: a
+ * failed check or build is logged and ends the follow-on, and the sweep stays the backstop.
+ */
+export async function followOnBuilds(db: SupabaseClient, tenantId: string, first: BuildResult, options: DeliveryOptions): Promise<void> {
+  if (first.status !== 'delivered') return;
+  for (let attempt = 1; attempt <= MAX_FOLLOW_ON_BUILDS; attempt++) {
+    if (options.runDeadline === undefined) return;
+    const remainingMs = options.runDeadline - Date.now();
+    if (remainingMs < FOLLOW_ON_MIN_REMAINING_MS) {
+      console.info('[cms-worker] follow-on build skipped: too little time left in the run', { tenant: tenantId, attempt, remainingMs });
+      return;
+    }
+    try {
+      if (!(await callRpc<boolean | null>(db, 'worker_has_unreleased_commits', { p_tenant_id: tenantId }))) return;
+      console.info('[cms-worker] follow-on build', { tenant: tenantId, attempt });
+      const result = await deliverTenant(tenantId, { ...options, db });
+      if (result.status !== 'delivered') return;
+    } catch (error) {
+      console.error(`[cms-worker] follow-on build ${attempt} of tenant ${tenantId} failed; the sweep picks up what is left`, error);
+      return;
+    }
+  }
 }

@@ -22,7 +22,22 @@ vi.mock('../build-release', async (importOriginal) => {
 vi.mock('../alerts', () => ({ alert: (event: string, details: Record<string, unknown>) => mocks.alert(event, details) }));
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 
-const { FRESH_MAX_RESENDS, bounded, once, clockOf, confirmRelease, confirmSite, confirmWithdrawals, deliverTenant, liveTargets, markWithdrawalAlerted, releaseView } = await import('../deliver');
+const {
+  FOLLOW_ON_MIN_REMAINING_MS,
+  FRESH_MAX_RESENDS,
+  MAX_FOLLOW_ON_BUILDS,
+  bounded,
+  once,
+  clockOf,
+  confirmRelease,
+  confirmSite,
+  confirmWithdrawals,
+  deliverTenant,
+  followOnBuilds,
+  liveTargets,
+  markWithdrawalAlerted,
+  releaseView,
+} = await import('../deliver');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type StoredWithdrawal = import('../deliver').StoredWithdrawal;
 type WithdrawalState = import('../deliver').WithdrawalState;
@@ -1595,5 +1610,159 @@ describe('withdrawal state (W1)', () => {
     expect(recorded).toEqual([
       { p_release_id: 'rel-17', p_site_id: 's', p_notify_status: null, p_live_status: null, p_error: { withdrawal_alerted: '2026-11-03T12:00:00.000Z' }, p_now: '2026-11-03T12:00:00.000Z' },
     ]);
+  });
+});
+
+// R13 (docs/king/OPEN-ISSUES.md): a worker that delivered a release builds again while committed
+// requests remain in no release, at most MAX_FOLLOW_ON_BUILDS times and only while the run has
+// time. The builds go through deliverTenant, so the fake build here is buildRelease's.
+describe('followOnBuilds (R13)', () => {
+  const NOW = 1_800_000_000_000;
+  /** What happened, in order: `check <tenant>` per database question, `build <tenant>` per build. */
+  const calls: string[] = [];
+  /** The database's answers to worker_has_unreleased_commits, in order (false once they run out). */
+  let unreleased: Array<boolean | Error>;
+  /** The builds' outcomes, in order ('delivered' once they run out); an Error is thrown. */
+  let builds: Array<'delivered' | 'busy' | 'failed' | Error>;
+  /** How far each build moves the clock (ms). */
+  let buildMs: number;
+  const db = {
+    rpc: async (fn: string, args: Record<string, unknown>) => {
+      if (fn === 'worker_has_unreleased_commits') {
+        calls.push(`check ${String(args.p_tenant_id)}`);
+        const next = unreleased.shift() ?? false;
+        return next instanceof Error ? { data: null, error: { code: '08006', message: next.message } } : { data: next, error: null };
+      }
+      return { data: fn === 'worker_sites' ? [] : null, error: null };
+    },
+  } as unknown as SupabaseClient;
+  const delivered = (n: number) => ({
+    status: 'delivered' as const,
+    releaseId: `rel-${n}`,
+    number: n,
+    omitted: [],
+    bundle: bundle(n, []),
+    previousBundle: null,
+    requests: [],
+  });
+  const first = delivered(10);
+  const withTime = (ms: number) => ({ runDeadline: NOW + ms, pollMs: 20 });
+  let error: ReturnType<typeof vi.spyOn>;
+  let info: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://example.supabase.co');
+    calls.length = 0;
+    unreleased = [];
+    builds = [];
+    buildMs = 2_000;
+    let n = 10;
+    mocks.buildRelease = async (tenantId, options) => {
+      calls.push(`build ${tenantId}`);
+      expect(options.db).toBe(db);
+      vi.setSystemTime(Date.now() + buildMs);
+      const next = builds.shift() ?? 'delivered';
+      if (next instanceof Error) throw next;
+      return next === 'delivered' ? delivered(++n) : { status: next, omitted: [] };
+    };
+    error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    info = vi.spyOn(console, 'info').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    mocks.buildRelease = undefined;
+    error.mockRestore();
+    info.mockRestore();
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  });
+
+  it('builds once more while committed requests remain in no release, and stops when none do', async () => {
+    unreleased = [true, false];
+    await followOnBuilds(db, 't', first, withTime(300_000));
+    expect(calls).toEqual(['check t', 'build t', 'check t']);
+    expect(info).toHaveBeenCalledWith('[cms-worker] follow-on build', { tenant: 't', attempt: 1 });
+  });
+
+  it('builds nothing when nothing is unreleased', async () => {
+    await followOnBuilds(db, 't', first, withTime(300_000));
+    expect(calls).toEqual(['check t']);
+  });
+
+  it('builds at most MAX_FOLLOW_ON_BUILDS (3) times in one run, however much stays unreleased', async () => {
+    expect(MAX_FOLLOW_ON_BUILDS).toBe(3);
+    unreleased = Array.from({ length: 10 }, () => true);
+    await followOnBuilds(db, 't', first, withTime(300_000));
+    expect(calls).toEqual(['check t', 'build t', 'check t', 'build t', 'check t', 'build t']);
+  });
+
+  describe('the run deadline', () => {
+    it('without one, nothing is asked or built', async () => {
+      unreleased = [true];
+      await followOnBuilds(db, 't', first, { pollMs: 20 });
+      expect(calls).toEqual([]);
+    });
+
+    it(`with less than ${FOLLOW_ON_MIN_REMAINING_MS / 1000} s left, nothing is asked or built, and the stop is logged`, async () => {
+      expect(FOLLOW_ON_MIN_REMAINING_MS).toBe(180_000);
+      unreleased = [true];
+      await followOnBuilds(db, 't', first, withTime(FOLLOW_ON_MIN_REMAINING_MS - 1));
+      expect(calls).toEqual([]);
+      expect(info).toHaveBeenCalledWith('[cms-worker] follow-on build skipped: too little time left in the run', {
+        tenant: 't',
+        attempt: 1,
+        remainingMs: FOLLOW_ON_MIN_REMAINING_MS - 1,
+      });
+    });
+
+    it('with exactly the minimum left, it goes ahead', async () => {
+      unreleased = [true];
+      buildMs = 0;
+      await followOnBuilds(db, 't', first, withTime(FOLLOW_ON_MIN_REMAINING_MS));
+      expect(calls).toEqual(['check t', 'build t', 'check t']);
+    });
+
+    it('is read again before each build: one that used up the time stops the next', async () => {
+      unreleased = [true, true, true];
+      buildMs = 60_000;
+      await followOnBuilds(db, 't', first, withTime(FOLLOW_ON_MIN_REMAINING_MS + 50_000));
+      expect(calls).toEqual(['check t', 'build t']);
+    });
+  });
+
+  it('a busy build stops: another worker’s build carries the requests, and it follows on itself', async () => {
+    unreleased = [true, true];
+    builds = ['busy'];
+    await followOnBuilds(db, 't', first, withTime(300_000));
+    expect(calls).toEqual(['check t', 'build t']);
+  });
+
+  it('a failed build stops: the sweep rebuilds on its schedule', async () => {
+    unreleased = [true, true];
+    builds = ['failed'];
+    await followOnBuilds(db, 't', first, withTime(300_000));
+    expect(calls).toEqual(['check t', 'build t']);
+  });
+
+  it('a database error is logged, not thrown, and nothing is built', async () => {
+    unreleased = [new Error('connection failure')];
+    await expect(followOnBuilds(db, 't', first, withTime(300_000))).resolves.toBeUndefined();
+    expect(calls).toEqual(['check t']);
+    expect(error).toHaveBeenCalledTimes(1);
+    expect(String(error.mock.calls[0]![0])).toContain('[cms-worker] follow-on build');
+  });
+
+  it('a build that throws is logged, not thrown, and stops', async () => {
+    unreleased = [true, true];
+    builds = [new Error('boom')];
+    await expect(followOnBuilds(db, 't', first, withTime(300_000))).resolves.toBeUndefined();
+    expect(calls).toEqual(['check t', 'build t']);
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['busy', 'failed'] as const)('a first build that is %s starts nothing', async (status) => {
+    unreleased = [true];
+    await followOnBuilds(db, 't', { status, omitted: [] }, withTime(300_000));
+    expect(calls).toEqual([]);
   });
 });
