@@ -187,6 +187,8 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     ['worker_release_retry', { p_release_id: randomUUID() }],
     ['worker_tenants_to_release', { p_now: new Date().toISOString() }],
     ['worker_deliveries_to_retry', { p_now: new Date().toISOString() }],
+    // R13.
+    ['worker_has_unreleased_commits', { p_tenant_id: TENANT.labak }],
     ['admin_create_tenant', { p_slug: 'x-a3', p_name: 'x' }],
     ['admin_create_site', { p_tenant_id: TENANT.labak, p_base_url: 'http://x', p_revalidate_url: 'http://x', p_preview_url: null, p_webhook_secret: 's' }],
     ['admin_add_membership', { p_tenant_id: TENANT.labak, p_user_id: PERSONAS.outsider.id }],
@@ -205,6 +207,8 @@ describe('A3: worker and admin functions are for the secret key only', () => {
   it('A3: the secret key reaches the worker read functions', async () => {
     const s = secretClient().schema('api');
     expect((await s.rpc('worker_previous_release', { p_tenant_id: TENANT.labak })).error).toBeNull();
+    // R13: the follow-on build's question, a boolean either way.
+    expect(typeof (await s.rpc('worker_has_unreleased_commits', { p_tenant_id: TENANT.labak })).data).toBe('boolean');
     const sites = await s.rpc('worker_sites', { p_tenant_id: TENANT.demo });
     expect(sites.error).toBeNull();
     expect(sites.data?.length).toBeGreaterThan(0);

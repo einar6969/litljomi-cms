@@ -18,7 +18,7 @@ import { mailsTo, sleep, waitMail } from '../../../../../../tests/integration/sr
 import { editorClient, publicUrl, secretClient } from '../../../../../../tests/integration/src/clients.ts';
 import { env, stack } from '../../../../../../tests/integration/src/env.ts';
 import { TENANT } from '../../../../../../tests/integration/src/fixtures.ts';
-import { closeAll, ownerQuery, withTx } from '../../../../../../tests/integration/src/sql.ts';
+import { closeAll, closeClient, ownerQuery, pgAs, withTx } from '../../../../../../tests/integration/src/sql.ts';
 import { createAdminClient } from '../../admin-client';
 import { buildRelease } from '../build-release';
 import { deliverTenant } from '../deliver';
@@ -342,6 +342,147 @@ describe('processAndDeliver', () => {
     } finally {
       frozenHashes.delete(r.entryId);
     }
+  });
+});
+
+// R13 (docs/king/OPEN-ISSUES.md; docs/plans/2026-12-04-phase5-plan.md §7.2): a release links only
+// the committed requests its snapshot saw, so a publish committed while its tenant's build runs
+// found the tenant busy and waited for the per-minute sweep (53 s on production, 2026-12-04). The
+// worker whose build was running now looks again once it has delivered, and builds once more. No
+// test here runs the sweep.
+describe('a publish committed while its tenant builds (R13: the follow-on build)', () => {
+  type ReleaseRow = { id: string; number: number; status: string; requests: number };
+  /** labak's newest release number. */
+  const latestNumber = async () =>
+    (await ownerQuery<{ n: number }>('select coalesce(max(number), 0)::int as n from cms.releases where tenant_id = $1', [TENANT.labak]))[0]!.n;
+  /** labak's releases numbered above `n`, each with how many requests it links. */
+  const releasesAfter = (n: number) =>
+    ownerQuery<ReleaseRow>(
+      `select r.id, r.number, r.status, (select count(*)::int from cms.publish_requests pr where pr.release_id = r.id) as requests
+       from cms.releases r where r.tenant_id = $1 and r.number > $2 order by r.number`,
+      [TENANT.labak, n],
+    );
+  const unreleased = async () =>
+    (
+      await ownerQuery<{ n: number }>(
+        `select count(*)::int as n from cms.publish_requests where tenant_id = $1 and status = 'committed' and release_id is null`,
+        [TENANT.labak],
+      )
+    )[0]!.n;
+  /** Waits until labak has a building release numbered above `after`, and returns it. */
+  async function buildingAfter(after: number): Promise<{ id: string; number: number }> {
+    const until = Date.now() + 30_000;
+    for (;;) {
+      const [row] = await ownerQuery<{ id: string; number: number }>(
+        `select id, number from cms.releases where tenant_id = $1 and status = 'building' and number > $2`,
+        [TENANT.labak, after],
+      );
+      if (row) return row;
+      if (Date.now() > until) throw new Error('no labak build began');
+      await sleep(5);
+    }
+  }
+  const notifiedOf = (release: number, from: number) =>
+    webhooks()
+      .slice(from)
+      .filter((hook) => (JSON.parse(hook.body.toString('utf8')) as { release: number }).release === release);
+
+  it('a publish whose worker found the build busy goes live through the running build’s worker, without the sweep', async () => {
+    expect(await unreleased()).toBe(0);
+    const before = await latestNumber();
+    const r1 = await requested('Fyrri í hrinu');
+    const r2 = await requested('Seinni í hrinu');
+    const hooks = webhooks().length;
+
+    // R1's run, held inside its build: this transaction locks the building release's row, which the
+    // build locks only after its snapshot (worker_record_release_media, then worker_finish_release).
+    const first = processAndDeliver(r1.requestId, fast);
+    let firstEnded = false;
+    void first.finally(() => (firstEnded = true)).catch(() => {});
+    const running = await buildingAfter(before);
+    const gate = await pgAs('owner');
+    try {
+      const held = await gate.query<{ status: string }>('select status from cms.releases where id = $1 for update', [running.id]);
+      expect(held.rows[0]?.status, 'the gate must close while R1 still builds').toBe('building');
+
+      // R2 commits while that build runs: its worker finds the tenant busy, and its run ends.
+      await processAndDeliver(r2.requestId, fast);
+      expect(await deliveryOf(r2.requestId)).toMatchObject({ status: 'committed', release_id: null });
+      expect(firstEnded).toBe(false);
+      expect((await releasesAfter(before)).map((r) => r.number)).toEqual([running.number]);
+    } finally {
+      await closeClient(gate);
+    }
+    await first;
+
+    // R1's release carried R1 only; the same run then built R2's release and confirmed it live.
+    const d1 = await deliveryOf(r1.requestId);
+    expect(d1).toMatchObject({ status: 'committed', number: running.number, notify_status: 'ok', live_status: 'ok' });
+    const d2 = await deliveryOf(r2.requestId);
+    expect(d2).toMatchObject({ status: 'committed', number: running.number + 1, notify_status: 'ok', live_status: 'ok' });
+    expect(await releasesAfter(before)).toEqual([
+      { id: running.id, number: running.number, status: 'delivered', requests: 1 },
+      { id: d2.release_id, number: running.number + 1, status: 'delivered', requests: 1 },
+    ]);
+    expect(notifiedOf(d2.number, hooks).length).toBeGreaterThan(0);
+    expect(news().some((e) => e.id === r2.entryId)).toBe(true);
+    expect(await unreleased()).toBe(0);
+  });
+
+  it('a publish committed after a build finished, before its worker looks again, is carried by exactly one release', async () => {
+    expect(await unreleased()).toBe(0);
+    const before = await latestNumber();
+    const r1 = await requested('Fyrri á eftir');
+    const r2 = await requested('Seinni á eftir');
+    const hooks = webhooks().length;
+
+    // R1's first notification comes after its build finished and before its worker looks for
+    // anything unreleased: R2's worker starts then, and the webhook is answered once R2 committed.
+    let second: Promise<void> | null = null;
+    const handler = site.handler!;
+    site.handler = async (req, res) => {
+      if (second === null && req.method === 'POST' && req.path === '/api/cms/revalidate') {
+        second = processAndDeliver(r2.requestId, fast);
+        const until = Date.now() + 30_000;
+        while ((await deliveryOf(r2.requestId)).status !== 'committed') {
+          if (Date.now() > until) throw new Error('R2 never committed');
+          await sleep(5);
+        }
+      }
+      return handler(req, res);
+    };
+    try {
+      await processAndDeliver(r1.requestId, fast);
+      expect(second).not.toBeNull();
+      await second;
+    } finally {
+      site.handler = handler;
+    }
+
+    // Whichever began first (R2's worker, or R1's follow-on build), the other found the tenant
+    // busy: two consecutive releases, each linking one request, both live.
+    const d1 = await deliveryOf(r1.requestId);
+    const d2 = await deliveryOf(r2.requestId);
+    expect(d1).toMatchObject({ status: 'committed', number: before + 1, live_status: 'ok' });
+    expect(d2).toMatchObject({ status: 'committed', number: before + 2, live_status: 'ok' });
+    expect(await releasesAfter(before)).toEqual([
+      { id: d1.release_id, number: before + 1, status: 'delivered', requests: 1 },
+      { id: d2.release_id, number: before + 2, status: 'delivered', requests: 1 },
+    ]);
+    expect(notifiedOf(d2.number, hooks).length).toBeGreaterThan(0);
+    expect(await unreleased()).toBe(0);
+  });
+
+  it('a single publish makes exactly one release: nothing is left to follow on', async () => {
+    expect(await unreleased()).toBe(0);
+    const before = await latestNumber();
+    const r = await requested('Ein ein');
+
+    await processAndDeliver(r.requestId, fast);
+
+    const d = await deliveryOf(r.requestId);
+    expect(d).toMatchObject({ status: 'committed', number: before + 1, live_status: 'ok' });
+    expect(await releasesAfter(before)).toEqual([{ id: d.release_id, number: before + 1, status: 'delivered', requests: 1 }]);
   });
 });
 

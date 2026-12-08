@@ -64,10 +64,11 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- trash_assets, restore_assets), worker_purge_expired, the two service_role purge functions
 -- (purge_entry, purge_assets: service-only like worker_* and admin_*, so the checks below treat
 -- purge_* as theirs) and the editor view trash_list.
--- A task that adds an api function or view updates these counts (and 010's 44).
-select is((select count(*)::int from tests.api_functions()), 66, 'api holds 66 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 44,
-  '44 of them are worker_* or admin_*');
+-- R13 (20261208120000_worker_unreleased_commits, 121) added worker_has_unreleased_commits.
+-- A task that adds an api function or view updates these counts (and 010's 45).
+select is((select count(*)::int from tests.api_functions()), 67, 'api holds 67 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 45,
+  '45 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 17, 'api holds 17 views');
 
 select tests.seed();
