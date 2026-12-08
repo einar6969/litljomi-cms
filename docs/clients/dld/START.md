@@ -76,7 +76,7 @@ After my reply, come to me only with my steps, each with its commands filled in,
 - `demo.vefstjorn.is/` answers 404 by design; check `/events`.
 
 #### Production facts that surprise
-- A publish reaches the site in about half a minute to a minute, not seconds. The 2.6 s figure was the local stack.
+- A publish reaches the site in about half a minute to a minute, not seconds. The 2.6 s figure was the local stack. *(Superseded on 2026-12-04: about 3–5 s since SDK 0.3.0 and `fra1`; decisions 77 and 78.)*
 - Preview works only for a draft that could be published. Otherwise the editor says what is missing.
 - The focal point lives on the library image, not on its use. Setting one changes it everywhere, at the next publish.
 - A draft's version number moves on every save. Add and remove something and the entry reads „Óbirtar breytingar" (until PR #97: „Breytt eftir birtingu") with identical content; only „Birta" clears it.

@@ -4,16 +4,17 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
 
 | | |
 |---|---|
-| Last updated | 2026-11-17, coordinator session #4 |
+| Last updated | 2026-12-08, the Hub's latency closure (the publishing bullets at the top of "Today"); the rest as of 2026-11-17, coordinator session #4 |
 | Where things stand | **The CMS feeds `dld.litljomi.is`; Einar can edit at vefstjorn.is. DLD's own editors are not invited yet.** WP1 to WP6 done. Nothing is running. |
 | Next action | **Waiting for DLD's reply.** Einar sent the one email on 2026-11-17, with the handbook attached; DLD's first editor was invited the same day (link valid 24 hours, not yet accepted at 06:20 UTC). The walkthrough is the meeting DLD proposed, after Elisa is back; the second editor is invited then. **WP9 is done except the parts that wait for the walkthrough** (merged 2026-11-17). |
 | Coordinator | Session #4 runs both tracks, the editor and platform work and this onboarding, kept apart: this file for DLD, the platform record for the rest (Einar, 2026-11-17). |
 | Rule | Einar, 2026-11-16: „its important to not get lost in small edge cases." Stay on the goal; do not raise parked items unless he does. |
 
-## Today (2026-11-17, checked at the source)
+## Today (2026-11-17, checked at the source; the publishing bullets first are 2026-12-04 to 2026-12-08)
 
 **Live**
-- **Publish latency initiative closed (2026-12-04, decision 77).** Phase 4 (Hub #131) stops the background CDN poll whenever every site answers `pointer: "origin"`, which this site does. Nothing changes on the site. **Still open, as operations: acceptance monitoring** (Hub `docs/king/OPEN-ISSUES.md`, R12). Over the first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s from request to „Birt á vef“, and no staleness failures. DLD's editors publish most days.
+- **Publishing latency initiative closed (2026-12-08, decisions 77 and 78; Hub `docs/plans/2026-12-08-publish-latency-closure.md`).** This site reads the release from Storage's origin route (SDK 0.3.0) and runs in `fra1`; Phase 4 stops the CDN poll for it, Phase 5 and R13 changed the CMS only. **Acceptance monitoring (R12) stays open:** DLD's editor made the first 10 genuine publishes after the move on 2026-12-04 (15:34–17:42 UTC): request → live median 4.8 s, p90 7.4 s, max 11.3 s, all 10 confirmed live with one notification each, against ≤ 10 s, ≤ 15 s and no failures. Recorded as evidence; R12 closes for DLD on Einar's acceptance.
+  - Earlier wording of this bullet (2026-12-04): **Publish latency initiative closed (2026-12-04, decision 77).** Phase 4 (Hub #131) stops the background CDN poll whenever every site answers `pointer: "origin"`, which this site does. Nothing changes on the site. **Still open, as operations: acceptance monitoring** (Hub `docs/king/OPEN-ISSUES.md`, R12). Over the first week or first 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s from request to „Birt á vef“, and no staleness failures. DLD's editors publish most days.
 - **Functions in Frankfurt (2026-12-04):** site `main` = `e5f0c8d` (`vercel.json` `"regions": ["fra1"]`, a commit of its own; tag `pre-fra1-2026-12` → `82094a7`); `x-vercel-id` on function routes `fra1::fra1`. Three sequential unchanged republishes after it: see Hub `docs/plans/2026-12-04-phase3-rollout.md` §9 (cold and warm, 3.1–6.0 s request → live).
 - **SDK 0.3.0, publishes live in seconds (2026-12-04, publish latency Phase 3, on Einar's word: "Approved. Proceed with Phase 3 as proposed").**
   - The site `einar6969/dld` `main` = `82094a7`: the merge of `cms/sdk-0-3-0` `f5419dc`, which re-vendored the SDK only, from Hub `f2b4bf1`. Independent review: PASS. Rollback tag `pre-sdk-0-3-0-2026-12` → `8238bca`.
@@ -23,7 +24,7 @@ The living record of DLD's onboarding. Rulings are Einar's words. Checked means 
     - The origin route named each release at 0.35–0.47 s.
     - The site answered `pointer: "origin"`, with one notification each and no resend.
     - Before this, a DLD publish took a median of 59.4 s.
-  - Functions still run in `iad1`; the Frankfurt move is a separate, later step (Hub `docs/plans/2026-12-04-phase3-rollout.md` §7).
+  - Functions ran in `iad1` at this step; they moved to `fra1` the same day (the bullet above; Hub `docs/plans/2026-12-04-phase3-rollout.md` §7).
 - **Wave 2 content model, deployed 2026-12-03 with #114** (production `628c9c6`; #112): `lead` and `heroVideo` on project and news, and two singletons, `services` („Þjónusta – tengd verk“, eight lists of up to three projects) and `site-images` („Myndir á vefnum“). Additive: no migration, no version bump. Landed with `cms/trash` through the integration PR #114. Field keys are final and DLD's site is coded against them; the 16 labels were approved by Einar on 2026-12-03 ([#112 comment](https://github.com/einar6969/litljomi-cms/pull/112#issuecomment-7368684696)). See [content-model.md](content-model.md) 3.1, 3.2, 3.6, 3.7.
 - The platform: `production` = `2c45651`, details in [docs/platform/STATUS.md](../../platform/STATUS.md). **The editor has changed since the handbook's screenshots** (PRs #95 to #104, each in that record's editor changelog). Einar's three last editor changes are live since 2026-11-17: the account page (the sidebar's „Skrá út" is now on it; the handbook's §1 and its sidebar screenshots are wrong), the share image, and the new emails (the hosted templates applied the same day; Einar's real-mail check passed). The handbook has since been reworked and re-shot against the frozen editor.
 - Site `dld-is` `main` = `98d28e5` since 2026-11-17 (five site changes DLD asked for, a local run; `4b99e13` before) (Vercel project `dld`, serves `dld.litljomi.is`). Rollback tags: `pre-sdk-0-2-3-2026-11`, `pre-focal-2026-11`, `pre-preview-fix-2026-11`, `pre-links-2026-11`, `pre-cms-2026-11`.

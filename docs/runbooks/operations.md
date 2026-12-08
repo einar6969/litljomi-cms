@@ -57,7 +57,7 @@
 | `<site>` | The absolute path of the checkout of a site that lives in its own repository | Einar's Mac |
 | `<deployment-url>` | A deployment's URL | The `vercel ls` line just before it |
 
-**The check after a publish.** Sections 2 to 5 use this one check. It needs a platform admin at `aal2` (section 6). In the console, open `/console/t/<tenant>`. In **Deliveries**, the new release's row for the site shows Notified `ok` and Live `ok`, with `1 attempt` and `–` under Last error. On production a publish reaches the site and this state in about half a minute to a minute (37 s and 61 s, measured on 2026-11-16; decision 49.1's pointer lag). Seconds are a local stack's figure. The editor shows "Birt á vef" with a check icon.
+**The check after a publish.** Sections 2 to 5 use this one check. It needs a platform admin at `aal2` (section 6). In the console, open `/console/t/<tenant>`. In **Deliveries**, the new release's row for the site shows Notified `ok` and Live `ok`, with `1 attempt` and `–` under Last error. On production, for a site on SDK 0.3.0 or later, a publish reaches the site and this state in about 2.5–8 s (typically 3–5 s, measured 2026-12-04 to 2026-12-08, decisions 77 and 78); a site on an older SDK, or one rolled back to it, takes about a minute (it waits for the CDN copy). The editor shows "Birt á vef" with a check icon.
 
 ## 2. New tenant in under an hour
 
@@ -306,7 +306,7 @@ A site gets the SDK and the renderer as vendored `npm pack` tarballs with a real
 pnpm pack:sdk <site>/vendor
 ```
 
-It writes two tarballs and `litljomi-packages.json`, which names each package's version, tarball and SHA-256, and the commit they were packed from. **The SDK must be 0.3.0 or later** (decision 77): earlier versions read the pointer through the CDN, and every publish to the site then waits about a minute for it (spec §7.3, §7.4). It refuses if `packages/sdk` or `packages/rich-text` has uncommitted changes, or if the folder is inside this repository. It leaves nothing behind here.
+It writes two tarballs and `litljomi-packages.json`, which names each package's version, tarball and SHA-256, and the commit they were packed from. **The SDK must be 0.3.0 or later** (decision 77): earlier versions read the pointer through the CDN, and every publish to the site then waits for the CDN copy, measured at 1.5–53 s, typically about 52 s (spec §7.3, §7.4, §11 A6). They still work: the CMS detects such a site from its webhook answer (anything but `pointer: "origin"`) and waits for the CDN for it alone. So rolling a site back to an older SDK is safe, only slow. It refuses if `packages/sdk` or `packages/rich-text` has uncommitted changes, or if the folder is inside this repository. It leaves nothing behind here.
 
 In the site's `package.json`, with the file names the command printed:
 
@@ -384,7 +384,7 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 | `CMS_PREVIEW_SECRETS` | A secret | By the preview route | 11d |
 | `CMS_PREVIEW_BASE_URL` | The CMS's origin | In draft mode | 11d |
 
-The first three are public. A build without the first two fails with `CMS_DELIVERY_BASE_URL is not set`. **`CMS_DELIVERY_BASE_URL` keeps exactly the Supabase form above:** the SDK derives the uncached origin route from `…/storage/v1/object/public/`, and a URL of any other form (a proxy, a custom domain) makes it read the CDN copy and wait for it, as before 0.3.0. A build also fails while the tenant has no release, on purpose.
+The first three are public. A build without the first two fails with `CMS_DELIVERY_BASE_URL is not set`. **`CMS_DELIVERY_BASE_URL` keeps exactly the Supabase form above:** the SDK derives the uncached origin route from `…/storage/v1/object/public/`, and a URL of any other form (a proxy, a custom domain) makes it read the CDN copy, as before 0.3.0, while its webhook still answers `origin`: the CMS then does not wait for the CDN, so publishes show **live not confirmed** until a sweep retry passes (spec §7.3). After the first production publish, confirm the site answered `pointer: "origin"` (the worker's `live check` log line) and went live in seconds. A build also fails while the tenant has no release, on purpose.
 
 **Verify,** locally, after the first publish (step 9) and with the three public variables set:
 
@@ -426,7 +426,7 @@ Nothing checks this rule. The reviewer of such a PR does.
   { "regions": ["fra1"] }
   ```
 
-  The file wins over the project's setting, and travels with the code, so a rollback or a new project keeps it. Frankfurt is the region closest to the database (`eu-west-1`) and to Iceland. On 2026-12-04 the move from `iad1` cut the live check after a notification from 2.0–2.9 s to 0.6–1.3 s (`docs/plans/2026-12-04-phase3-rollout.md` §9). DLD and LABAK did it as one commit each, tagged `pre-fra1-2026-12` before it. After the first production deployment, read the region back: the deployment's `regions` (`vercel api /v13/deployments/<url>`) holds `fra1`, and a page's `x-vercel-id` header starts `fra1::`.
+  The file wins over the project's setting, and travels with the code, so a rollback or a new project keeps it. Frankfurt is the CMS's own region and close to Iceland; Dublin (`dub1`) sits beside the database's `eu-west-1` (Ireland), a difference of tens of milliseconds per read, so Frankfurt is the standard (`docs/plans/2026-12-04-phase3-rollout.md` §7). On 2026-12-04 the move from `iad1` cut the live check after a notification from 2.0–2.9 s to 0.6–1.3 s (`docs/plans/2026-12-04-phase3-rollout.md` §9). DLD and LABAK did it as one commit each, tagged `pre-fra1-2026-12` before it. After the first production deployment, read the region back: the deployment's `regions` (`vercel api /v13/deployments/<url>`) holds `fra1`, and a page's `x-vercel-id` header starts `fra1::`.
 - Deployment Protection: Vercel Authentication, Standard Protection, so the custom domain stays public and every `*.vercel.app` URL doesn't.
 - For a site in this repository: Production Branch `production`, and this Ignored Build Step. A site in its own repository uses that repository's production branch, and builds previews or not as it chooses (production runbook G6.1 records one such setup).
 
@@ -966,23 +966,24 @@ cat supabase/.temp/project-ref
 **The two pushes.**
 
 ```sh
-supabase db push
+supabase db push --dry-run
+supabase db push            # a session without a terminal: supabase db push --yes
 supabase migration list
 git push origin origin/main:refs/heads/production
 ```
 
-`supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. `supabase migration list` must show no local version with an empty remote column. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` (production runbook G3.2b).
+`supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. **Run each command on its own and read its result before the next:** never pipe `db push` through `tail`, `head` or `grep`, and never chain the `production` push after it with `;`. A pipe reports the last command's exit status, so a failed push looks like success: on 2026-12-04 a `db push` stopped to ask for consent on the hosted database (`HostedMutationConsentRequiredError`), its output went through `tail`, and `production` was advanced before the migration applied (#136's deploy; harmless only because #136 had no app code; `docs/platform/STATUS.md`, deploy log). Push `production` only when `db push` exited 0 and printed `Finished supabase db push.`, and `supabase migration list` shows the new version in both columns. A prompt for consent, or any other stop, is a failure. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` (production runbook G3.2b).
 
 Never force the push to `production`. It must be a fast-forward.
 
 **Verify:**
 
 ```sh
-vercel ls --environment production --limit 1 --cwd ~/vercel-link/vefstjorn
-vercel ls --environment production --limit 1 --cwd ~/vercel-link/vefstjorn-demo
+vercel ls vefstjorn --prod
+vercel ls vefstjorn-demo --prod
 ```
 
-Both show a new Ready deployment, of the commit you pushed.
+Both show a new Ready deployment, of the commit you pushed (the deployment's `meta.githubCommitSha`, or the Vercel connector's deployment list, names it). Name the project: `~/vercel-link/vefstjorn` is not linked (`docs/platform/STATUS.md`, found 2026-11-23), so a `--cwd` there lists the team's latest deployment of any project.
 
 The editor timeout took effect. In the SQL editor, `rolconfig` must contain `statement_timeout=3s`:
 

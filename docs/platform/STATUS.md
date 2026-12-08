@@ -4,20 +4,21 @@ The Hub's own record, kept apart from any client's. Production's state, the depl
 
 | | |
 |---|---|
-| Last updated | 2026-11-23, LABAK's CMS session, after a read-only audit |
+| Last updated | 2026-12-08, the publishing latency initiative's closure audit (production read back the same day; "Production today" below) |
 | Production | `production` = `4339aa2` (#139, deployed 2026-12-08); `main` is the same code plus docs. 55 migrations (last `20261208120000_worker_unreleased_commits`). The hosted link lifetime is 24 hours (Einar, 2026-11-17) and all six hosted email templates equal their files |
-| The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 to #104 |
+| The editor | Changed since the DLD handbook's screenshots (16 Nov, 10:16–10:50): see the changelog, from PR #95 on |
 | The freeze | **Called by Einar on 2026-11-17**, after PR #104 and the hosted email templates. Frozen until the walkthrough is done and the handbook re-shot: anything an editor sees or reads that the handbook or walkthrough describes. Allowed: fixes that change nothing on screen, security and dependency updates, backend work, other tenants' modules, each checked against the handbook before it merges ([PLAN.md](../clients/dld/PLAN.md), "The freeze") |
 | Created | 2026-11-17 on Einar's ruling: "Create a Hub record of its own (you choose the place under docs/) for production's state, the deploy log and an editor changelog: one line for every change an editor can see. Move this session's per-PR write-ups there." |
 
-## Production today (checked again 2026-11-23, at LABAK's handoff)
+## Production today (checked again 2026-12-08, read-only, at the latency initiative's closure)
 
-- Hub `production` = `76f1ad4` (#106–#110); Vercel `vefstjorn` (vefstjorn.is) and `vefstjorn-demo` (demo.vefstjorn.is) Ready on it. `main` = that code plus #111 (`.env.example` and docs only; no deploy needed) and docs. No open PR.
-- Database: 51 migrations applied, the same 51 as in `supabase/migrations/` (last `20261116120000_site_entry_checks`). **No backups** (decision 74; Einar, 2026-11-12).
+- Hub `production` = `4339aa2` (#139); Vercel `vefstjorn` (vefstjorn.is) and `vefstjorn-demo` (demo.vefstjorn.is) Ready on it, deployment `regions` `fra1`. `main` = that code plus docs only (checked with `git diff --name-only origin/production origin/main`). No open PR.
+- Database: 55 migrations applied, the same 55 as in `supabase/migrations/` (last `20261208120000_worker_unreleased_commits`). Every `api.worker_*` function checked is security invoker, `search_path` empty, EXECUTE for `service_role` only. **No backups** (decision 74; Einar, 2026-11-12).
+- Client sites: DLD `main` `e5f0c8d` and LABAK `main` `e9b2ef1` Ready on Vercel, deployment `regions` `fra1`, `x-vercel-id` `fra1::fra1::…`; both vendor SDK 0.3.0. Each site's latest delivery is notified `ok` and live `ok` (demo release 67, DLD 160, LABAK 82). Rollback tags `pre-sdk-0-3-0-2026-12` and `pre-fra1-2026-12` exist in both site repositories, locally and on GitHub.
 - Next.js 16.4.6 in `apps/cms` and `apps/demo-site`. Packages on `main`: SDK 0.3.0, rich-text 0.2.2. The demo site, DLD's and LABAK's all run SDK 0.3.0, and DLD's and LABAK's run functions in `fra1` (2026-12-04, decision 77).
-- Tenants: `demo`; `dld` (live at dld.litljomi.is, release 33; its own STATUS.md); `labak` (live at labak.litljomi.is from the CMS since 2026-11-23, release 56; `docs/clients/labak/STATUS.md`). `labak-hub` (Vercel project and DNS record) retired on 2026-11-23 (LABAK's stage 9.5).
+- Tenants: `demo`; `dld` (live at dld.litljomi.is, release 160 on 2026-12-08; its own STATUS.md); `labak` (live at labak.litljomi.is from the CMS since 2026-11-23, release 82 on 2026-12-08; `docs/clients/labak/STATUS.md`). `labak-hub` (Vercel project and DNS record) retired on 2026-11-23 (LABAK's stage 9.5).
 - Old M1 hosts retired, 2026-11-23, on Einar's word ("remove both domains from vercel, then i'll delete the records"): Einar removed `vefumsjon-staging.litljomi.is` from `vefstjorn` and `demo-staging.litljomi.is` from `vefstjorn-demo`. Checked: neither project lists it, both answer 404, vefstjorn.is/login and demo.vefstjorn.is/events answer 200; no `cms.sites` row, code or CI used them. Einar then deleted both CNAMEs at ISNIC; checked: both names answer NXDOMAIN from both ISNIC name servers (zone serial `1795430533`). The `vefumsjon-staging.vercel.app` and `demo-staging-delta.vercel.app` hosts stay.
-- Local: no stack, CMS or site server running. Slot 1's data (LABAK's rehearsal tenant) was deleted at LABAK's clean-up; slot 2's volumes are untouched.
+- Local (2026-12-08): slot 1's stack stopped; slot 2's stack belongs to another session and was left running.
 
 ## How work runs on this track
 

@@ -25,7 +25,7 @@ As of 2026-11-12 (evening, after the production move).
 
 - **Accepted milestones:** M0, M1 (C4), M2 and M3 (C5), M4 (C6), M5 (C7). M6 (LABAK) was parked (decision 74) and is **replaced by LABAK's onboarding as the Hub's second client**, restarted from step 1 on 2026-11-22: `docs/clients/labak/` (PLAN.md approved, STATUS.md). **Technical completion on 2026-11-23**: labak.litljomi.is reads the CMS on production; the copy batch, the handbook and the leave-behind done the same day; the email, invitation and walkthrough are on hold by Einar's word, to be resumed by a new session from `docs/clients/labak/START.md`.
 - **Done on 2026-11-12:** the UI level-up (#61) and tenant overview (#62); password sign-in (decision 72, #63–#65), rolled out and verified on the Supabase project (`docs/verification/pw-production.md`); S29 and R7 (#66): sign-out on the set-password page, and the CMS server never refreshes a session.
-- **Production is live at `https://vefstjorn.is`** (decisions 74 and 76; `docs/verification/production.md`, 2026-11-12). The Supabase project `rwpgpfsmhhtimauvpoyt` is production, on the Free plan, with no backups and no separate staging (both accepted, R2). The Supabase project is named "vefstjorn"; the Vercel projects are `vefstjorn` (the CMS) and `vefstjorn-demo` (the demo site). It runs `production` = `a772423` (the `production` branch, formerly `staging`, is the Vercel production switch). `vefumsjon-staging.litljomi.is` redirected to `vefstjorn.is` until 2026-11-23, when it was removed from Vercel. The secret key is fresh (`cms_prod_2026_11`, S17 closed), the legacy JWT keys are disabled, and the only account is `einsi@litljomi.is`.
+- **Production is live at `https://vefstjorn.is`** (decisions 74 and 76; `docs/verification/production.md`, 2026-11-12). The Supabase project `rwpgpfsmhhtimauvpoyt` is production, on the Free plan, with no backups and no separate staging (both accepted, R2). The Supabase project is named "vefstjorn"; the Vercel projects are `vefstjorn` (the CMS) and `vefstjorn-demo` (the demo site). It ran `production` = `a772423` then (the `production` branch, formerly `staging`, is the Vercel production switch); today's is in `docs/platform/STATUS.md`. `vefumsjon-staging.litljomi.is` redirected to `vefstjorn.is` until 2026-11-23, when it was removed from Vercel. The secret key is fresh (`cms_prod_2026_11`, S17 closed), the legacy JWT keys are disabled, and the only account is `einsi@litljomi.is`.
 - **Follow-ups to the production run (Einar, 2026-11-12):** S32 closed (PR #67: Auth links skip SendGrid's click tracking, verified on real mail); S33 closed (old HS256 signing key revoked); the `m4-probe` tenant deleted (the module stays as a local test fixture). Staging-era names renamed: the Supabase project "vefstjorn", the Vercel projects `vefstjorn` and `vefstjorn-demo`, the branch `production`, the env file `.env.production.local` (Einar renamed his on 2026-11-12), the demo site moved to `demo.vefstjorn.is`, and `demo-next15-staging` deleted with its two inactive `cms.sites` records.
 - **Next:** onboard a **new client**. Ask Einar for the client's name and site, where the site's code lives and how it's hosted, what content they edit, and who their editors are.
 - **How agents work:** decision 75. No sandbox, full git and CLI autonomy; `CLAUDE.md` "Autonomy" lists the few things that need Einar's word. The G0–G7 gates and `gates.json` are history.
@@ -117,7 +117,7 @@ All numbered decisions are in `docs/plans/2026-11-01-m0-m1.md`, despite its name
 | 42.4 | SDK vendored as `npm pack` files. The registry planned for the second site is dropped (Einar, 2026-11-12; `docs/clients/dld/STATUS.md`, D6). Pack with `pnpm pack:sdk` |
 | 43, 47 | Hosted boundaries and credential rules. Einar enters every key |
 | 46 | The adapter for A1–A4 on staging |
-| 49.1 | Notify only once the public pointer is fresh |
+| 49.1 | Notify only once the public pointer is fresh (superseded in part by 77: only for a site that reads the CDN, or when the origin route misses its 10 s bound) |
 | 50, 50.5, 50.6 | Cloud execution, the nine answered questions, plan approval |
 | 51, 51.1–51.5 | Acceptance approvals, rulings and acceptance |
 | 52 | Fallbacks local-only, next15 site inactive, HTTP 400 accepted, stale warning to clear |
@@ -144,6 +144,9 @@ All numbered decisions are in `docs/plans/2026-11-01-m0-m1.md`, despite its name
 | 72.3 | Email codes are 10 digits; the sign-up confirmation email carries no link |
 | 72.4 | Password sign-in runs in the browser, so Auth's limit counts the editor's address (M5 finding 7) |
 | 73 | Working rules for speed: review scaled to risk, standing staging approval inside an approved plan (G3, G6), batched copy, one agent on the local stack. Also in `CLAUDE.md` |
+| 74–76 | Production is the current Supabase project and `vefstjorn.is`; agent autonomy; the production plan |
+| 77 | Publishing latency: origin-first delivery (SDK 0.3.0, pointer metadata, bounded resends), the CDN wait only where a site needs it, `fra1` for client sites; Phases 0–4 closed |
+| 78 | Publishing latency Phase 5 and R13: adaptive panel polling, side-by-side build reads, the cheaper sweep claim, the bounded follow-on build; the initiative closed 2026-12-08 (`docs/plans/2026-12-08-publish-latency-closure.md`) |
 
 **Known not to be in the numbered decisions:**
 
@@ -154,7 +157,7 @@ All numbered decisions are in `docs/plans/2026-11-01-m0-m1.md`, despite its name
 **Rulings worth knowing:**
 
 - Webhook replay within 5 minutes is accepted as harmless (50.5).
-- Pointer lag stays a measured limitation (50.5).
+- Pointer lag stays a measured limitation (50.5; resolved by 77.4: no site on SDK 0.3.0 or later waits for it).
 - GitHub Pro was declined. Vercel Pro at $20 a month is approved. Staging Supabase (now the production project) stays on Free.
 - Icelandic copy: 103 strings approved at once (51.3). Treat that as approval to proceed, and expect changes once real editors use it.
 
@@ -281,7 +284,7 @@ Test content stays on the production project, because entries can't be deleted t
 - **zsh:** `$VAR:path` is read as a modifier. Use literal refs such as `origin/main:path`.
 - **Sandbox:** sessions in this repo reach GitHub only through `gh`, `git fetch`, `git pull` and `git push`, which run outside the sandbox with Einar's login. The `ask` rules still apply. Run each as one bare command from inside the repo. `git -C <path> push`, `cd … && gh`, `gh | grep` and `gh > file` all stay sandboxed, and a sandboxed `gh auth status` wrongly reports an invalid token.
 - **Connectors:** the Vercel connector can't set Production Branch and was refused firewall writes (403). `get_project` reports `live: false` for a serving project. Don't rely on it. `plugin:vercel` needs `/mcp` login; the separate connector works.
-- **Supabase CDN:** ignores `max-age=30`. Pointer lag is 1.5–53 s, usually about 52 s. Sites on SDK 0.3.0 or later read the release from the uncached origin route, so nothing waits for it. Only a site on an older SDK makes the worker wait (spec §7.4, decision 77).
+- **Supabase CDN:** ignores `max-age=30`. Pointer lag is 1.5–53 s, usually about 52 s. Sites on SDK 0.3.0 or later read the release from the uncached origin route, so nothing waits for it. The worker waits for it only for a site that reads the CDN (an older SDK, or a site rolled back to one), when the origin route does not name the release within 10 s, or when the pointer has no metadata (spec §7.4, decision 77).
 - **Storage:** a removed public file answers HTTP 400 with a 404 in its body. Accepted (decision 52).
 - **Region:** the Supabase project is `eu-west-1`, while CMS functions are set to `fra1`. Runtime logs have shown `iad1` for the sweep. Older records said Frankfurt. The two client sites run in `fra1` since 2026-12-04 (`vercel.json`, decision 77), the standard for new sites.
 - **Cron:** retries can run about two minutes after they fall due.

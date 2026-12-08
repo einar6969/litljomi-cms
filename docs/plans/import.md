@@ -177,7 +177,7 @@ The CLI cannot start the worker (that needs the secret), so its requests wait fo
 - **Never a referrer before its target is published.** A wave starts only when the previous wave is fully published. A failure in a wave stops the run before the next wave.
 - **Polling** `publication_status` every 10 seconds. No progress for 10 minutes stops the run with "the sweep may have stopped" (B11).
 - **The first batch is measured** and printed: requested, committed, release built, delivered, per request, with the number and bytes of new images. `--first-batch-only` stops there, so production's first batch can be looked at before the rest. Hosted copies are unmeasured (the probe guesses 10 to 50 times local).
-- Expected on production: 60 entries ≈ 20 sweeps ≈ 20–25 minutes, plus 35–54 s of pointer lag per release.
+- Expected on production: 60 entries ≈ 20 sweeps ≈ 20–25 minutes, plus 35–54 s of pointer lag per release *(no longer for a site on SDK 0.3.0 or later, decision 77)*.
 - Import before the tenant's site is registered (decision 45.1): with no site there are no live checks, so a release counts as published when it is delivered to storage.
 
 ### 2.6 Resume after a failure
