@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | Date | 2026-12-03 (revised the same day after Phase 0) |
-| Status | **Closed.** Phases 0–4 closed on 2026-12-04 (decision 77). Phase 5 closed on 2026-12-08 (decision 78): editor-visible median 6.1 s → 4.05 s, and a publish that arrives during a build no longer waits for the sweep (`docs/plans/2026-12-04-phase5-plan.md` §7). Still open, as operations: acceptance monitoring for DLD and LABAK (`docs/king/OPEN-ISSUES.md`, R12). |
+| Status | **Closed.** Phases 0–4 closed on 2026-12-04 (decision 77). Phase 5 closed on 2026-12-08 (decision 78): editor-visible median 6.1 s → 4.05 s, and a publish that arrives during a build no longer waits for the sweep (`docs/plans/2026-12-04-phase5-plan.md` §7). Acceptance monitoring for DLD and LABAK (R12) closed on 2026-12-08 (decision 79). |
 | Evidence | Production database (read-only SQL over every delivered release); anonymous HTTP probes of production Storage; storage-api v1.82.1 source; an isolated throwaway Supabase stack (its own project id and ports, not a CMS slot, since removed); Next.js 15.5.28 and 16.4.6 source as installed; the worker, SDK and spec |
 
 ## Summary
