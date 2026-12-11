@@ -25,7 +25,7 @@ import type { Page, Route } from '@playwright/test';
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
 import { t } from '../src/i18n/is';
 import { deriveBand, summarizeStatus, type OverviewStatusRow } from '../src/editor/overview';
-import { arrangeOverview, arrangePages, cleanOverview, cleanPages, grantStatusRead, resetAdmin, revokeStatusRead } from './support/console-admin';
+import { arrangeOverview, arrangePages, cleanOverview, cleanPages, grantStatusRead, resetAdmin, retireSingleton, revokeStatusRead } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { createEvent, createNews } from './support/editor';
 import { DEMO_SITE_URL } from './support/demo-site';
@@ -364,6 +364,18 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     await expect(page.getByText(t.tenant.greeting)).toBeVisible();
     await shoot(page, 'tenant-home-groups');
 
+    // The opening step is the first open only: a singleton that has its entry shows the entry's
+    // form at this address at once. The demo tenant keeps its entries between runs, so the one an
+    // earlier run or spec opened is retired first.
+    await retireSingleton('site-info');
+
+    // The failure first: its action is aborted, so nothing is created and the next open is still the first.
+    await page.route('**/t/demo/site-info', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
+    await page.goto('/t/demo/site-info');
+    await expect(page.getByRole('alert').filter({ hasText: t.singleton.openFailed })).toBeVisible(SAVED);
+    await shoot(page, 'singleton-failed');
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+
     await page.route('**/t/demo/site-info', async (route) => {
       if (route.request().method() !== 'POST') return route.fallback();
       await new Promise((resolve) => setTimeout(resolve, 8_000));
@@ -373,11 +385,6 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     await expect(page.getByRole('status')).toHaveText(t.singleton.opening);
     await shoot(page, 'singleton-opening');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
-
-    await page.route('**/t/demo/site-info', (route) => (route.request().method() === 'POST' ? route.abort() : route.fallback()));
-    await page.goto('/t/demo/site-info');
-    await expect(page.getByRole('alert').filter({ hasText: t.singleton.openFailed })).toBeVisible(SAVED);
-    await shoot(page, 'singleton-failed');
   });
 
   test('every field kind, with list items', async ({ page }) => {
@@ -611,8 +618,10 @@ test.describe('the tenant overview', () => {
     await page.getByLabel('Location').fill('Reykjavík');
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     // Opening the singleton gives the Síður card an entry with a pill.
+    // An existing one is shown at the type's own address; a first open moves to the entry's.
     await page.goto('/t/demo/site-info');
-    await page.waitForURL(/\/t\/demo\/site-info\/[0-9a-f-]{36}$/);
+    await expect(page.locator('main[data-entry]')).toBeVisible({ timeout: 30_000 });
+    await expect(page).toHaveURL(/\/t\/demo\/site-info(\/[0-9a-f-]{36})?$/);
 
     // The demo tenant keeps what earlier specs left, so what the band must say comes from the rows.
     // Computed with production `deriveBand`, so this checks the wiring; overview.test.ts pins the rules.

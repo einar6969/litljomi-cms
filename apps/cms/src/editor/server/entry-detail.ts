@@ -13,18 +13,28 @@ export type EntryDetail = {
   published_draft_version: number | null;
   first_published_at: string | null;
   status: 'draft' | 'published' | 'changed' | 'archived';
+  /** Whether the entry is its type's singleton entry (`cms.entries.singleton`). Absent from a database before 20261211120100. */
+  singleton?: boolean;
 };
 
 /**
  * One entry and its draft data, read with the editor's own session through
- * `api.entry_detail_by_id` (§4.6: no view carries `data`). RLS decides what is visible; a row of
- * another tenant than the one the caller resolved reads as none. The call's `error` and `status`
- * are the caller's to handle.
+ * `api.entry_detail_by_id` (§4.6: no view carries `data`). RLS decides what is visible. The row is
+ * not yet held to a tenant: a caller that reads before it has resolved the tenant checks
+ * `tenant_id` itself and treats any other tenant's row as none (`readEntryDetail` does both). The
+ * call's `error` and `status` are the caller's to handle.
+ */
+export async function readEntryRow(client: SupabaseClient, entryId: string) {
+  const result = await client.rpc('entry_detail_by_id', { p_entry_id: entryId });
+  return { error: result.error, status: result.status, data: result.data as EntryDetail | null };
+}
+
+/**
+ * As `readEntryRow`, held to the tenant the caller resolved: a row of another tenant reads as none.
  */
 export async function readEntryDetail(client: SupabaseClient, entryId: string, tenantId: string) {
-  const result = await client.rpc('entry_detail_by_id', { p_entry_id: entryId });
-  const row = result.data as EntryDetail | null;
-  return { error: result.error, status: result.status, data: row?.tenant_id === tenantId ? row : null };
+  const { error, status, data: row } = await readEntryRow(client, entryId);
+  return { error, status, data: row?.tenant_id === tenantId ? row : null };
 }
 
 /**
@@ -32,7 +42,8 @@ export async function readEntryDetail(client: SupabaseClient, entryId: string, t
  * for the publish panel's first state: the same read the panel makes in the browser. Undefined
  * when the read fails, so the panel reads it itself.
  */
-export async function readPublicationStatus(client: SupabaseClient, entryId: string): Promise<PublicationStatusRow | null | undefined> {
-  const { data, error } = await client.from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('entry_id', entryId).maybeSingle();
+export async function readPublicationStatus(client: SupabaseClient, tenantId: string, entryId: string): Promise<PublicationStatusRow | null | undefined> {
+  // The tenant narrows nothing the entry does not: it lets the view read one tenant's deliveries.
+  const { data, error } = await client.from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('tenant_id', tenantId).eq('entry_id', entryId).maybeSingle();
   return error ? undefined : ((data as PublicationStatusRow | null) ?? null);
 }

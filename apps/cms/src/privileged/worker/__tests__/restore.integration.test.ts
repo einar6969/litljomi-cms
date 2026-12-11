@@ -39,6 +39,13 @@ afterAll(async () => {
   await closeAll();
 });
 
+/** The signed-in user as Auth verifies them, which the entry page passes to the history (`requireUserId`). */
+const userIdOf = async (client: SupabaseClient<any, 'api'>): Promise<string> => {
+  const { data, error } = await client.auth.getUser();
+  if (error || !data.user) throw new Error('getUser: no user');
+  return data.user.id;
+};
+
 const rpc = async <T>(fn: string, args: Record<string, unknown>): Promise<T> => {
   const { data, error } = await editor.rpc(fn, args);
   if (error) throw new Error(`${fn}: ${error.code} ${error.message}`);
@@ -96,7 +103,7 @@ describe('restore from a revision (M2-16)', () => {
     const [rev1, rev2] = before;
 
     // The history: newest first, the editor's own, the published one marked.
-    const history = await loadRevisionHistory(editor, TENANT.demo, id);
+    const history = await loadRevisionHistory(editor, TENANT.demo, id, await userIdOf(editor));
     expect(history).toEqual([
       { id: rev2!.id, committedAt: expect.any(String), mine: true, current: true },
       { id: rev1!.id, committedAt: expect.any(String), mine: true, current: false },
@@ -141,7 +148,7 @@ describe('restore from a revision (M2-16)', () => {
     const listed = await other.from('revision_list').select('id').eq('id', rev!.id);
     expect(listed.error).toBeNull();
     expect(listed.data).toEqual([]);
-    expect(await loadRevisionHistory(other, TENANT.demo, id)).toEqual([]);
+    expect(await loadRevisionHistory(other, TENANT.demo, id, await userIdOf(other))).toEqual([]);
     expect(await restoreRevision(other, id, rev!.id, version)).toEqual({ ok: false, code: 'error' });
 
     // Nor can a revision of one entry be restored into another entry.

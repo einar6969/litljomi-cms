@@ -44,6 +44,9 @@ export const arrangeOverview = (state: OverviewState) => run<{ arranged: string 
 /** Removes the fixture tenant and its membership. */
 export const cleanOverview = () => run<{ cleaned: true }>('clean-overview');
 
+/** Withdraws the demo tenant's live singleton entry of a type and moves it to the trash, so the type's next open is a first open. */
+export const retireSingleton = (type: string) => run<{ retired: number }>('retire-singleton', type);
+
 /** Takes SELECT on api.publication_status from editors on the local database, so the read really fails. */
 export const revokeStatusRead = () => run<{ revoked: true }>('revoke-status-read');
 

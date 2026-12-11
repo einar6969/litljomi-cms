@@ -8,14 +8,14 @@
 //   factors           counts its verified and unverified factors.
 import { randomBytes } from 'node:crypto';
 import { adminAuth, auth, brief, passwordSignIn, totp } from '../src/auth-api.ts';
-import { PERSONAS, PERSONA_PASSWORD, type PersonaName } from '../src/fixtures.ts';
+import { PERSONAS, PERSONA_PASSWORD, TENANT, type PersonaName } from '../src/fixtures.ts';
 import { closeAll, ownerQuery } from '../src/sql.ts';
 // Also: arrange-pages and clean-pages, the fixtures of console-pages.spec.ts (M4-05);
 // arrange-email-change, address-of <id> and remove-user <id>, those of sign-in-sessions.spec.ts (M5-03);
 // arrange-overview <state>, clean-overview, revoke-status-read and grant-status-read, those of the
 // tenant overview's screenshots in design.spec.ts; recovery-link <persona>, the confirm page's link for
 // auth.spec.ts (PW-03); invite-account, arrange-account and arrange-totp-admin, the accounts of
-// password.spec.ts (PW-03).
+// password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts.
 
 const { id } = PERSONAS.platform_admin;
 /** The module tenant of the overview's fixture; nothing seeds it, so the slug is free. */
@@ -177,6 +177,21 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     await ownerQuery(`delete from cms.audit_log where tenant_id in ${ids}`);
     await ownerQuery(`delete from cms.tenants where slug = '${OVERVIEW_TENANT}'`);
     return { cleaned: true };
+  },
+
+  // A singleton type's page shows the opening step only while the type has no live entry (its first
+  // open); after that it shows the entry. The demo tenant keeps its singletons between runs, and an
+  // editor cannot put one in the trash, so design.spec.ts's shots of that step start from here: the
+  // type's live singleton entry, if any, withdrawn and moved to the trash, as the integration tests
+  // leave their own entries. The next open creates a new one.
+  async 'retire-singleton'(type) {
+    if (!type || !/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(type)) throw new Error('retire-singleton needs a type name');
+    const retired = await ownerQuery<{ id: string }>(
+      `update cms.entries set published_rev_id = null, published_draft_version = null, archived_at = now()
+       where tenant_id = $1 and type = $2 and singleton and archived_at is null returning id`,
+      [TENANT.demo, type],
+    );
+    return { retired: retired.length };
   },
 
   // A real failed read for the overview, which reads on the server, where a browser route cannot

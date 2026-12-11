@@ -45,7 +45,9 @@ type Props = {
   initialStatus?: PublicationStatusRow | null;
   publish?: typeof requestPublishAction;
   unpublish?: typeof requestUnpublishAction;
-  loadStatus?: (entryId: string) => Promise<PublicationStatusRow | null>;
+  /** The entry's tenant, for the status read: with it the view reads that tenant's deliveries only. */
+  tenantId?: string;
+  loadStatus?: (entryId: string, tenantId?: string) => Promise<PublicationStatusRow | null>;
   /**
    * The entry's `published_draft_version` now. Read when a publish this panel did not send settles
    * (the page was opened while it was on its way): the version the page was rendered with is stale.
@@ -76,12 +78,10 @@ const TRACKS: Readonly<Record<string, readonly [string, string, string]>> = {
 };
 
 /** The entry's row of `api.publication_status`, read with the editor's own session (RLS). */
-async function loadPublicationStatus(entryId: string): Promise<PublicationStatusRow | null> {
-  const { data, error } = await createBrowserEditorClient()
-    .from('publication_status')
-    .select(PUBLICATION_STATUS_COLUMNS)
-    .eq('entry_id', entryId)
-    .maybeSingle();
+async function loadPublicationStatus(entryId: string, tenantId?: string): Promise<PublicationStatusRow | null> {
+  const query = createBrowserEditorClient().from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('entry_id', entryId);
+  // The tenant narrows nothing the entry does not: it lets the view read one tenant's deliveries.
+  const { data, error } = await (tenantId === undefined ? query : query.eq('tenant_id', tenantId)).maybeSingle();
   if (error) throw new Error(`publication_status: ${error.code}`);
   return (data as PublicationStatusRow | null) ?? null;
 }
@@ -192,6 +192,7 @@ export function PublishPanel({
   fieldLabels,
   publish = requestPublishAction,
   unpublish = requestUnpublishAction,
+  tenantId,
   loadStatus = loadPublicationStatus,
   loadTitles = loadEntryTitles,
   loadPublishedVersion = loadEntryPublishedVersion,
@@ -284,7 +285,7 @@ export function PublishPanel({
     const tick = async () => {
       let next: PublicationStatusRow | null | undefined;
       try {
-        next = await loadStatus(entryId);
+        next = await loadStatus(entryId, tenantId);
       } catch {
         next = undefined;
       }
@@ -339,7 +340,7 @@ export function PublishPanel({
       document.removeEventListener('visibilitychange', onVisibility);
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [entryId, loadStatus, pollRun]);
+  }, [entryId, tenantId, loadStatus, pollRun]);
 
   const send = useCallback(
     async (call: () => Promise<PublishActionResult>, sentVersion: number | null) => {

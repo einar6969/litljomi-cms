@@ -2,7 +2,7 @@
 
 import { NodeViewWrapper, ReactNodeViewRenderer, type Extensions, type Node, type ReactNodeViewProps } from '@tiptap/react';
 import { useEffect, useState } from 'react';
-import { assetPreviewAction } from '@/app/(editor)/t/[tenant]/asset-actions';
+import type { PreviewResult } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 
 /** A file's preview in the text: its thumbnail's signed URL and its default alt text. */
@@ -15,7 +15,11 @@ export type ImagePreviews = {
   refresh(ref: string): Promise<ImagePreview | null>;
 };
 
-export function imagePreviews(load: typeof assetPreviewAction = assetPreviewAction): ImagePreviews {
+/**
+ * The previews of the images in one field, read by `load`: in a form, the tenant's previews route
+ * with the form's other images (`loadAssetPreview`), never a server action.
+ */
+export function imagePreviews(load: (ref: string) => Promise<PreviewResult>): ImagePreviews {
   const cache = new Map<string, Promise<ImagePreview | null>>();
   const fetchOne = (ref: string): Promise<ImagePreview | null> => {
     const pending = load(ref)
@@ -42,7 +46,7 @@ type ViewOptions = { previews: ImagePreviews };
 
 /**
  * An image in the text of a field whose `images` option is on: the file's thumbnail through a signed
- * URL (`assetPreviewAction`), with this use's alt text. Clicking it, or reaching it with the arrow
+ * URL (`imagePreviews`), with this use's alt text. Clicking it, or reaching it with the arrow
  * keys, selects it; the toolbar then shows its alt text, replace and remove (RichTextField).
  */
 function RichTextImageView({ node, selected, extension }: ReactNodeViewProps) {

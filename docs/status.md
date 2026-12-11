@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11: no difference, and nothing waiting to be deployed but documentation.
+Last compared with the live systems on 2026-12-11, after the deployment of `29b356d`: no difference, and nothing waiting to be deployed.
 
 ## Clients
 
@@ -32,6 +32,7 @@ Nothing. The platform readiness initiative ended on 2026-12-11, accepted by Eina
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R16, R17, R18 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
+| **Navigation performance** | Live since 2026-12-11 (#151). Lists, singletons and the overview are about twice as fast; entries and image previews miss their targets: [plans/navigation-performance.md](plans/navigation-performance.md), section 9 | The Dublin experiment, at Einar's word |
 
 ## Coming up
 
@@ -109,7 +110,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
-| R11 | Cheaper status reads (`api.publication_status`), fewer releases in a burst, a retry of the snapshot step | The fourth part, a larger database, came with Micro on 2026-12-11. The day before, on Nano, it had happened again: for two minutes (18:32 UTC) editors' pages took 7–19 s and 15 statements timed out; no release failed. On Micro the median answer took 62 ms in its first half hour, against about 110 in quiet hours before (Supabase's API log), but no busy day has been seen. **Still deferred. If the Postgres log shows `canceling statement due to statement timeout` again, start with the status reads:** they were most of what failed. The burst is mostly handled by the follow-on build (#139). Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
+| R11 | Fewer releases in a burst, a retry of the snapshot step | **The status reads were made cheaper on 2026-12-11** (#151): the tenant-wide read of `api.publication_status` takes about 10 ms for DLD, from 313. One entry's read is unchanged (28–100 ms). The larger database came with Micro the same day. The burst is mostly handled by the follow-on build (#139). **Still deferred.** If the Postgres log shows `canceling statement due to statement timeout` again, read which statement it was first. Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
 | R10 | Browser tests against the hosted project | None exist |
 | R14 | An audit of what to build and what to adopt from open source | An initiative of its own (decision 79) |
 | — | `migrate-drafts --local`; a separate staging project; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |

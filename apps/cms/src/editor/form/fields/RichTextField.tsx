@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MAX_ALT_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import type { PickedFile } from '@/editor/media/picker-selection';
+import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -14,6 +15,7 @@ import { RequiredMarker } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
+import { useOptionalEditorTenant } from '../tenant-context';
 import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, type SelectedImage } from '../rich-text-images';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 
@@ -62,7 +64,14 @@ function RichTextEditor({ id, label, required, initial, onChange, images }: Edit
   }, [onChange]);
   const labelId = `${id}-label`;
   // One field's image previews, shared by its text and its toolbar (only with the images option).
-  const [previews] = useState<ImagePreviews | null>(() => (images ? imagePreviews() : null));
+  // They are read from the previews route of the form's tenant, with the form's other images.
+  const tenant = useOptionalEditorTenant();
+  const [previews] = useState<ImagePreviews | null>(() => {
+    if (!images) return null;
+    if (!tenant) throw new Error('RichTextField: images need an EditorTenantProvider');
+    const { slug } = tenant;
+    return imagePreviews((ref) => loadAssetPreview(slug, ref));
+  });
   const editor = useEditor({
     extensions: previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,

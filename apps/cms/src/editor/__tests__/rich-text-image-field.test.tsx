@@ -10,12 +10,14 @@ import { t } from '@/i18n/is';
 
 const actions = vi.hoisted(() => ({
   registerAssetAction: vi.fn(),
-  assetPreviewAction: vi.fn(),
   updateAssetAction: vi.fn(),
   pickerFilesAction: vi.fn(),
   ensureThumbnailAction: vi.fn(),
 }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
+// Previews come from the tenant's previews route, through the loader (never a server action).
+const loader = vi.hoisted(() => ({ loadAssetPreview: vi.fn() }));
+vi.mock('@/editor/media/preview-loader', () => loader);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 
 const { RichTextField } = await import('../form/fields/RichTextField');
@@ -48,7 +50,7 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   vi.clearAllMocks();
-  actions.assetPreviewAction.mockImplementation(async (id: string) => ({
+  loader.loadAssetPreview.mockImplementation(async (_slug: string, id: string) => ({
     ok: true,
     url: `http://127.0.0.1:54321/storage/v1/object/sign/media-private/${id}`,
     thumbnail: true,
@@ -108,7 +110,7 @@ describe('RichTextField without the images option', () => {
     expect(shown.getAttribute('data-asset')).toBe(A);
     expect(shown.hasAttribute('src')).toBe(false);
     expect(container.querySelector('.rt-img')).toBeNull();
-    expect(actions.assetPreviewAction).not.toHaveBeenCalled();
+    expect(loader.loadAssetPreview).not.toHaveBeenCalled();
     // Selected, it has no alt text, replace or remove.
     await act(async () => void editorOf().commands.setNodeSelection(3));
     expect(container.querySelector('[data-testid="field-x-image"]')).toBeNull();
@@ -135,7 +137,7 @@ describe('RichTextField with the images option', () => {
     const shown = container.querySelector('.rt-img img')!;
     expect(shown.getAttribute('src')).toBe(`http://127.0.0.1:54321/storage/v1/object/sign/media-private/${A}`);
     expect(shown.getAttribute('alt')).toBe('Brauð');
-    expect(actions.assetPreviewAction).toHaveBeenCalledWith(A);
+    expect(loader.loadAssetPreview).toHaveBeenCalledWith('acme', A);
   });
 
   it("inserts the chosen file at the cursor with its default alt text, and shows that alt text, replace and remove", async () => {
