@@ -38,10 +38,10 @@ How production is configured where no file in this repository holds it: Supabase
 - **A change to an Auth setting, template or hook is followed by section 4.**
 - `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
 
-**The browser pane's sign-ins** (Einar, 2026-12-11). The Claude app's Browser pane keeps its cookies („Keep cookies: Shared“), so a sign-in there lasts across restarts, sessions and worktrees. **Every Code session and Cowork on the machine shares them.**
+**The browser pane's sign-ins** (Einar, 2026-12-11). The Claude app's Browser pane keeps its cookies („Keep cookies: Shared“), so a sign-in there lasts across restarts, sessions and worktrees. **Every Code session and Cowork on the machine shares them.** A session started outside this repository has the same sign-ins but not these rules, and no setting guards what is done in a dashboard. Einar's personal instructions to Claude keep other work away from them.
 
 - The CMS is signed in as the agents' account, below. Einar uses the CMS in his own browser. Supabase's dashboard is signed in as Einar, the organisation's owner: the widest access there is here.
-- **An agent doesn't sign in or out, import or clear cookies, or change „Keep cookies“.** When a sign-in has ended, it asks Einar once and goes on with other work. The CMS ends one after 7 days without use.
+- **An agent doesn't sign in or out, import or clear cookies, or change „Keep cookies“.** When a sign-in has ended, it asks Einar once and goes on with other work. The browser drops the CMS's after 7 days without use.
 
 **The agents' CMS account** (decision 83).
 
@@ -50,14 +50,15 @@ How production is configured where no file in this repository holds it: Supabase
 | Address | `claude@litljomi.is`, an alias Einar reads. He holds the password |
 | User id, the actor in the audit log | `d6c60903-9411-4ca0-8d45-333cb84a4b48` |
 | Access | Editor on `demo`, `dld` and `labak`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
-| Shared by | Every session and worktree. The audit log says that an agent did something, not which session: the pull request or the session's report says that. SQL run through the connector isn't this account's and doesn't appear as it |
-| Removing it | `provision remove-editor`, at once ([operations.md](operations.md), section 5) |
+| Shared by | Every session and worktree. Which session did something isn't recorded: the pull request or the session's report says that |
+| What the audit log shows | What it creates, publishes, unpublishes, trashes and deletes. **Edits to a draft aren't audited;** only the draft's last editor is kept, so a session that changes a client's content names the entries in its report. An import Einar runs with this account appears as it; SQL run through the connector doesn't |
+| Removing it | Einar runs `provision remove-editor` with every tenant's id ([operations.md](operations.md), section 5): access ends at the next request. The sign-in itself ends when he changes the password or deletes the account. Supabase's dashboard is separate: he signs out there |
 
 **In a client's tenant:**
 
 - An agent may open and read it when its task concerns that client.
 - It changes content only when the task asks for it, and publishes, unpublishes or deletes only on Einar's word.
-- Tests run on `demo` or a local stack. If only the client's own tenant will do, Einar approves it first; the test stays an unpublished draft and goes to the trash afterwards.
+- Tests run on `demo` or a local stack. If only the client's own tenant will do, Einar approves it first; the test is a new entry of its own, never an existing entry or a single page, stays unpublished, and goes to the trash afterwards. (Trashing a published entry takes it off the site, and a draft has no history to go back to.)
 
 ## 2. Auth settings
 

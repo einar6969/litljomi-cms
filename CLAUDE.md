@@ -51,7 +51,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 
 **A documented procedure says how, not whether.** That a step is written down authorizes nothing. Deleting production data, a restore, and SQL that isn't written down are approved as the exact step, whatever wider authorization there is. A step that a procedure gives to Einar stays his.
 
-**Kept by setting** (`.claude/settings.json`): agents can't read or write `.env`, `.env.local` or `.env.*.local`, or print the project's keys with the Supabase CLI; the three Supabase commands above ask first, and so do the CLI's commands that delete the project or stored files, restore a backup, or change database or network settings.
+**Kept by setting** (`.claude/settings.json`): agents can't read or write `.env`, `.env.local` or `.env.*.local`. The Supabase CLI's commands that print the project's keys are denied. The three Supabase commands above ask first, and so do the CLI's commands that delete the project or stored files, restore a backup, undo migrations, or change the encryption key or database and network settings. These are a guard against a slip, not a wall: a connector or a dashboard reaches the same things, and there the rules above are the protection.
 
 **Access isn't authorization.** A browser that is signed in, a membership, a connector or a CLI login says what an agent can do, never that it may: the list above holds wherever the agent works.
 
