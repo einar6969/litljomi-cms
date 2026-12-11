@@ -15,7 +15,7 @@ import { callRpc } from '../worker/rpc';
 import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
 
 /**
- * The preview endpoint (spec §7.5, §13.2; plan M3-11): `GET /api/preview/{tenant}` with a preview
+ * The preview endpoint (spec §7.5; plan M3-11): `GET /api/preview/{tenant}` with a preview
  * token from the token route (M3-10) as `Authorization: Bearer <token>`. In draft mode the site's
  * SDK fetches its content here (M3-12).
  *
@@ -268,7 +268,7 @@ function isoOrNull(s: string | null): string | null {
 
 const STATUS: Record<PreviewFailure, number> = { invalid_token: 401, not_found: 404, draft_changed: 409, draft_invalid: 422 };
 
-/** Never cached (§7.5, §13.2): the response holds a draft and is scoped by a short-lived token. */
+/** Never cached (§7.5): the response holds a draft and is scoped by a short-lived token. */
 const NO_STORE = { 'cache-control': 'private, no-store' };
 
 const json = (status: number, value: unknown, extra: Record<string, string> = {}) =>

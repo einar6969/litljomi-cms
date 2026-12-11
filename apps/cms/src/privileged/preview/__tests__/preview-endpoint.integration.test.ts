@@ -1,5 +1,5 @@
-// The preview endpoint against the local stack (spec §7.5, §13.2 "preview cannot be obtained across
-// tenants and is never cached"; plan M3-11). Editors publish and save drafts over the Data API with
+// The preview endpoint against the local stack (spec §7.5: never obtained across
+// tenants, never cached; plan M3-11). Editors publish and save drafts over the Data API with
 // their own sessions; tokens come from the real token route logic (M3-10) with the site's Vault
 // secret; the endpoint runs with the secret key, as in production.
 //
@@ -264,7 +264,7 @@ describe('preview endpoint: the overlay (§7.5)', () => {
   });
 });
 
-describe('preview endpoint: refused tokens (§7.5, §13.2)', () => {
+describe('preview endpoint: refused tokens (§7.5)', () => {
   let labakEntry = '';
   let demoEntry = '';
   let demoEditor: SupabaseClient;

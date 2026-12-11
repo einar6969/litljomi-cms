@@ -1,4 +1,4 @@
-// M2-17 against the local stack (spec §4.4, §13.2 "session expiry loses no work"): an editor's
+// M2-17 against the local stack (spec §4.4 "An expired session loses no work"): an editor's
 // session is revoked mid-edit (its refresh token and session are gone, as when it expires). The
 // real autosave controller and server actions keep every edit in the tab while signed out; after
 // signing in again the save lands at the expected version with all of them. A reload of the tab

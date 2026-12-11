@@ -21,9 +21,9 @@ export function slugFits(slug: string | null, base: string): boolean {
 }
 
 /**
- * Keeps an entry's slug in step with its title (Einar, 2026-11-05: tenants never see or set a slug).
+ * Keeps an entry's slug in step with its title (decision 81).
  * It runs after a draft is saved and writes only when the title has moved away from the slug, since
- * a slug change is audited (§4.8). A taken slug gets a number. Once the entry is published the
+ * a slug change is audited (§4.7). A taken slug gets a number. Once the entry is published the
  * database answers `slug_locked` and the slug stays (§4.3).
  *
  * The save has already succeeded, so this never fails it: the next save tries again, and a publish
