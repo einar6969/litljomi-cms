@@ -262,7 +262,7 @@ Supabase Auth, with one pool of users for editors and platform admins.
 
 **Changing a password when signed in.** The account page asks for the current password and proves it by signing in with it from the browser, then sets the new one, after the TOTP code where the account has one. That check belongs to the form, not to the server: Auth itself accepts a change from any session under 24 hours old (`aal2` where there is an authenticator). `update_password_require_current_password` stays off because it would break „Gleymt lykilorð?“, whose session Auth reports as `otp`. Changing a password ends the account's other sessions.
 
-**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limit on those attempts counts the CMS server's address and is shared by everyone (open issue S34).
+**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limits on those attempts count the CMS server's address and are shared by everyone (open issue S34).
 
 Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. The hosted settings are verified against the runbook.
 
