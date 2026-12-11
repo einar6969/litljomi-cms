@@ -54,6 +54,12 @@ How production is configured where no file in this repository holds it: Supabase
 | What the audit log shows | What it creates, publishes, unpublishes, trashes and deletes. **Edits to a draft aren't audited;** only the draft's last editor is kept, so a session that changes a client's content names the entries in its report. An import Einar runs with this account appears as it; SQL run through the connector doesn't |
 | Removing it | Einar runs `provision remove-editor` with every tenant's id ([operations.md](operations.md), section 5): access ends at the next request. The sign-in itself ends when he changes the password or deletes the account. Supabase's dashboard is separate: he signs out there |
 
+**`demo` is the agents' playground** (decision 84). There an agent creates, changes, publishes, unpublishes and deletes content as it likes, for good included, without asking. Nobody relies on what is in it. The freedom ends where something else is touched:
+
+- **It is content, through the CMS.** The tenant's set-up (its status, memberships, site addresses and secrets), SQL that writes and the demo site's deploys follow the ordinary rules.
+- **The database, the worker and the mail are every client's.** No load test there: use a local stack.
+- **The site is public.** Made-up content only, nothing of a client's and no personal data.
+
 **In a client's tenant:**
 
 - An agent may open and read it when its task concerns that client.

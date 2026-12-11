@@ -8,7 +8,7 @@ What is true now: production, the clients, the work in progress and the open iss
 |---|---|
 | The CMS | `https://vefstjorn.is`, from the `production` branch. What is deployed: `git log -1 origin/production`; what is waiting: `git log origin/production..origin/main` |
 | The database | Supabase `rwpgpfsmhhtimauvpoyt`, **production**, on Supabase Pro with Micro compute ([environment.md](environment.md), section 1). **The database is backed up daily; the files in Storage are not. No staging** (decision 74). The applied migrations should equal `supabase/migrations/` (`supabase migration list`) |
-| The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the place to try publishing on production |
+| The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
 Last compared with the live systems on 2026-12-11: no difference, and nothing waiting to be deployed but documentation.
