@@ -26,18 +26,29 @@
       "Write(/.env.*.local)",
       "Write(/**/.env)",
       "Write(/**/.env.local)",
-      "Write(/**/.env.*.local)"
+      "Write(/**/.env.*.local)",
+      "Bash(*supabase* projects api-keys*)",
+      "Bash(*supabase* encryption get-root-key*)",
+      "Bash(*supabase* branches get*)"
     ],
     "ask": [
-      "Bash(supabase db reset --linked*)",
-      "Bash(supabase config push*)",
-      "Bash(supabase migration repair*)",
-      "Bash(pnpm exec supabase db reset --linked*)",
-      "Bash(pnpm exec supabase config push*)",
-      "Bash(pnpm exec supabase migration repair*)",
-      "Bash(npx supabase db reset --linked*)",
-      "Bash(npx supabase config push*)",
-      "Bash(npx supabase migration repair*)"
+      "Bash(*supabase* db reset*--linked*)",
+      "Bash(*supabase* db reset*--project-ref*)",
+      "Bash(*supabase* db reset*--db-url*)",
+      "Bash(*supabase* migration* down*--linked*)",
+      "Bash(*supabase* migration* down*--project-ref*)",
+      "Bash(*supabase* migration* down*--db-url*)",
+      "Bash(*supabase* config push*)",
+      "Bash(*supabase* migration* repair*)",
+      "Bash(*supabase* projects delete*)",
+      "Bash(*supabase* backups restore*)",
+      "Bash(*supabase* storage rm*)",
+      "Bash(*supabase* storage mv*)",
+      "Bash(*supabase* encryption update-root-key*)",
+      "Bash(*supabase* postgres-config update*)",
+      "Bash(*supabase* postgres-config delete*)",
+      "Bash(*supabase* network-restrictions update*)",
+      "Bash(*supabase* ssl-enforcement update*)"
     ]
   },
   "sandbox": {

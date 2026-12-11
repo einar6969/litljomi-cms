@@ -61,6 +61,16 @@ Routine documentation may be pushed straight to `main`: a fact brought up to dat
 
 **Versions.** A change to a shipped file of `packages/sdk` or `packages/rich-text` raises that package's version, even a comment: sites vendor the files, and one version must mean one content.
 
+## Reaching the hosted systems
+
+Use whichever does the job with the least access and the least effort; none is a first choice by rule. What may be done is the same through all of them (`CLAUDE.md`), and the sign-ins are described in [environment.md](environment.md), section 1.
+
+| Tool | Good for |
+|---|---|
+| The Supabase connector | Read-only SQL, logs, health and advice. Its SQL runs as the owner, so it can also change anything |
+| The Supabase CLI | Migrations, the list of backups, and **`supabase config diff --project-ref <project-ref>`:** it compares the hosted Auth, API and Storage settings with `supabase/config.toml`, only reads, and masks secrets. The local file differs on purpose in addresses, mail and the like, and the limit on emails an hour isn't compared |
+| The browser pane | What an editor sees, the demo site, and what only a dashboard shows or changes: usage, billing, Storage's settings |
+
 ## What an editor sees
 
 - **Copy is Einar's.** New Icelandic strings, whether in `is.ts`, a module or an email, are collected and approved **in one batch per piece of work**, before it merges. Put the batch in the pull request.

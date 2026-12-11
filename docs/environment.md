@@ -31,12 +31,34 @@ How production is configured where no file in this repository holds it: Supabase
 
 **Rules for working here.**
 
-- **Einar does every login and enters every key and password.** An agent works in a dashboard only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
+- **Einar does every login and enters every key and password.** An agent works in a dashboard, and in the CMS, only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
 - **The dashboard can show secrets:** don't open or copy a key on a settings page.
 - **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) needs Einar's authorization (`CLAUDE.md`), and is run only as written in these documents, or after he has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
 - **Never run `supabase config push`:** `supabase/config.toml` describes the local stack and would send its values to production.
 - **A change to an Auth setting, template or hook is followed by section 4.**
 - `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
+
+**The browser pane's sign-ins** (Einar, 2026-12-11). The Claude app's Browser pane keeps its cookies („Keep cookies: Shared“), so a sign-in there lasts across restarts, sessions and worktrees. **Every Code session and Cowork on the machine shares them.** A session started outside this repository has the same sign-ins but not these rules, and no setting guards what is done in a dashboard. Einar's personal instructions to Claude keep other work away from them.
+
+- The CMS is signed in as the agents' account, below. Einar uses the CMS in his own browser. Supabase's dashboard is signed in as Einar, the organisation's owner: the widest access there is here.
+- **An agent doesn't sign in or out, import or clear cookies, or change „Keep cookies“.** When a sign-in has ended, it asks Einar once and goes on with other work. The browser drops the CMS's after 7 days without use.
+
+**The agents' CMS account** (decision 83).
+
+| | |
+|---|---|
+| Address | `claude@litljomi.is`, an alias Einar reads. He holds the password |
+| User id, the actor in the audit log | `d6c60903-9411-4ca0-8d45-333cb84a4b48` |
+| Access | Editor on `demo`, `dld` and `labak`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
+| Shared by | Every session and worktree. Which session did something isn't recorded: the pull request or the session's report says that |
+| What the audit log shows | What it creates, publishes, unpublishes, trashes and deletes. **Edits to a draft aren't audited;** only the draft's last editor is kept, so a session that changes a client's content names the entries in its report. An import Einar runs with this account appears as it; SQL run through the connector doesn't |
+| Removing it | Einar runs `provision remove-editor` with every tenant's id ([operations.md](operations.md), section 5): access ends at the next request. The sign-in itself ends when he changes the password or deletes the account. Supabase's dashboard is separate: he signs out there |
+
+**In a client's tenant:**
+
+- An agent may open and read it when its task concerns that client.
+- It changes content only when the task asks for it, and publishes, unpublishes or deletes only on Einar's word.
+- Tests run on `demo` or a local stack. If only the client's own tenant will do, Einar approves it first; the test is a new entry of its own, never an existing entry or a single page, stays unpublished, and goes to the trash afterwards. (Trashing a published entry takes it off the site, and a draft has no history to go back to.)
 
 ## 2. Auth settings
 

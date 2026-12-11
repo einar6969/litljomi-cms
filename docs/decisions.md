@@ -92,6 +92,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [80](#80) | One tenant per client | Active |  |
 | [81](#81) | Slugs are never part of the editor | Active |  |
 | [82](#82) | Public images carry no metadata | Active | The one-time exception was used on 2026-12-11 and is over |
+| [83](#83) | Agents have their own CMS account | Active |  |
 
 ## The decisions
 
@@ -1012,3 +1013,16 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     > I can confirm that none of the relevant images has specific licensing or attribution requirements that necessitate preserving embedded metadata.
 
     And: "I approve in principle the one-time exception to the public-file immutability guarantee, allowing existing public images to be replaced at their existing addresses for this remediation." Architecture §5.6, §6.2, §7.1 and §8.1 are amended. The rule covers what cameras, phones and programs write; it is no defence against someone hiding data on purpose in the compressed image or its colour profile, which are kept as they are. The exception ends when the files published before this decision have been cleaned ([operations.md](operations.md), section 11).
+
+### 83
+
+*Active.*
+
+83. **Agents have their own CMS account (Einar, 2026-12-11).** Einar in chat, verbatim: "I would prefer Claude Code to have its own dedicated CMS editor account rather than relying on my personal account." And on the proposal: "I approve the proposed dedicated CMS editor account with standing access to Demo, DLD and LABAK", with these considerations:
+
+    > - Agent access should be considered as part of standard client onboarding.
+    > - MCP, CLI and browser usage should remain a pragmatic choice rather than a rigid hierarchy.
+    > - Existing production authorization boundaries must remain unchanged.
+    > - The dedicated account should serve as a shared operational identity across Claude Code sessions and worktrees.
+
+    The account is an editor and never a platform admin. The same approval covers what an agent may do in a client's tenant, and that the Browser pane keeps its sign-ins, shared by every session on the machine: both are in [environment.md](environment.md), section 1.
