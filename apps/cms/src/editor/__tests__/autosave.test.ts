@@ -2,7 +2,7 @@
 import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AutosaveController, RESUME_POLL_MS, useAutosave } from '../autosave';
+import { AutosaveController, PUBLISH_HOLD_MS, RESUME_POLL_MS, useAutosave } from '../autosave';
 import type { UnsavedCopy, UnsavedStore } from '../unsaved';
 
 type Save = Parameters<typeof useAutosave>[0]['save'];
@@ -140,6 +140,235 @@ describe('the autosave controller', () => {
     c.dispose();
     await pause(0);
     expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { a: 1 });
+  });
+});
+
+describe('saving before a publish request (2026-12-11)', () => {
+  /** A save that answers only when the test says so. */
+  const deferredSave = () => {
+    const finishes: ((r: Result) => void)[] = [];
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => finishes.push(resolve)));
+    return { save, finish: (r: Result) => finishes.shift()!(r) };
+  };
+
+  it('with nothing pending, answers the current version at once and sends nothing', async () => {
+    const save = saveAnswering();
+    const c = controllerFor(save);
+    expect(await c.prepareToPublish()).toMatchObject({ ok: true, version: 3 });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it('saves an edit still waiting for the debounce now, and answers the version it returned', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ title: 'typed' });
+    const prepared = await c.prepareToPublish();
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'typed' });
+    expect(prepared).toMatchObject({ ok: true, version: 4 });
+    await pause(); // the debounce it replaced sends nothing more
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for a save in flight and answers its version', async () => {
+    const { save, finish } = deferredSave();
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    const prepared = c.prepareToPublish();
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toMatchObject({ ok: true, version: 4 });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('a save in flight with an edit after it: both saved before answering, the last version answered', async () => {
+    const { save, finish } = deferredSave();
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 }); // waits behind the save in flight
+    const prepared = c.prepareToPublish();
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+    finish({ ok: true, version: 5 });
+    expect(await prepared).toMatchObject({ ok: true, version: 5 });
+  });
+
+  it('a save in flight with an edit waiting behind it: the click\'s document is saved and published, a later edit is not', async () => {
+    const { save, finish } = deferredSave();
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 }); // before the click, waiting behind the save in flight
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 3 }); // after the click
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+    finish({ ok: true, version: 5 });
+    const result = await prepared;
+    expect(result).toMatchObject({ ok: true, version: 5 });
+    expect(c.pendingData()).toEqual({ n: 3 }); // held, not published
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(2);
+    if (!result.ok) throw new Error('unreachable');
+    result.release();
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(3, ENTRY, 5, { n: 3 });
+  });
+
+  it('edits made while it saves, and after it answers, are held until release, then saved', async () => {
+    const { save, finish } = deferredSave();
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 2 }); // typed during the save the click started
+    finish({ ok: true, version: 4 });
+    const result = await prepared;
+    expect(result).toMatchObject({ ok: true, version: 4 });
+    c.schedule({ n: 3 });
+    await pause(DEBOUNCE * 4);
+    expect(save).toHaveBeenCalledTimes(1); // held: the request carries version 4
+    expect(c.pendingData()).toEqual({ n: 3 });
+    if (!result.ok) throw new Error('unreachable');
+    result.release();
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 3 });
+    finish({ ok: true, version: 5 });
+    await pause(0);
+    expect(c.getSnapshot()).toEqual({ version: 5, state: 'saved' });
+  });
+
+  it('the hold ends by itself after PUBLISH_HOLD_MS', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    expect(await c.prepareToPublish()).toMatchObject({ ok: true, version: 3 });
+    c.schedule({ late: true });
+    await pause(PUBLISH_HOLD_MS - 1);
+    expect(save).not.toHaveBeenCalled();
+    await pause(1);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { late: true });
+  });
+
+  it.each([
+    ['an error', { ok: false, code: 'error' } as Result, 'error'],
+    ['a conflict', { ok: false, code: 'version_conflict' } as Result, 'conflict'],
+    ['a lost session', { ok: false, code: 'auth' } as Result, 'signed_out'],
+  ])('a save that ends in %s refuses, and holds nothing back', async (_, answer, state) => {
+    const save = saveAnswering(answer, { ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    expect(await c.prepareToPublish()).toEqual({ ok: false });
+    expect(c.getSnapshot().state).toBe(state);
+    expect(c.pendingData()).toEqual({ n: 1 });
+    if (state === 'error') {
+      c.schedule({ n: 2 }); // not held: tried again after the debounce as before
+      await pause();
+      expect(save).toHaveBeenNthCalledWith(2, ENTRY, 3, { n: 2 });
+    }
+  });
+
+  it('refuses at once in a conflict, saving nothing', async () => {
+    const save = saveAnswering({ ok: false, code: 'version_conflict' });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    expect(c.getSnapshot().state).toBe('conflict');
+    expect(await c.prepareToPublish()).toEqual({ ok: false });
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('a second prepare replaces the first; the first one\'s release no longer frees the second\'s hold', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    const first = await c.prepareToPublish();
+    const second = await c.prepareToPublish();
+    c.schedule({ n: 1 });
+    if (!first.ok || !second.ok) throw new Error('unreachable');
+    first.release();
+    await pause(DEBOUNCE);
+    expect(save).not.toHaveBeenCalled();
+    second.release();
+    await pause(0);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('sign-out while it saves refuses, and nothing is held or saved afterwards', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => (finish = resolve)));
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.close();
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toEqual({ ok: false });
+    c.schedule({ n: 2 });
+    await pause(PUBLISH_HOLD_MS);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('unmounting while it saves refuses, and the edits are sent once, now', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 2 }); // held
+    c.dispose();
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toEqual({ ok: false });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+  });
+
+  it('a save that throws while it prepares releases the hold, so later edits are not held', async () => {
+    const save = vi.fn<Save>().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ ok: true, version: 4 });
+    const c = controllerFor(save, { sessionIsValid: async () => { throw new Error('session check'); } });
+    c.schedule({ n: 1 });
+    await c.prepareToPublish().catch(() => undefined);
+    c.retry();
+    await pause(0);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 3, { n: 1 });
+  });
+
+  it('if the hold ends during its own slow save, it refuses, and edits typed meanwhile are saved after that save', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 2 }); // held
+    await pause(PUBLISH_HOLD_MS); // the hold ends while the save is in flight
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toEqual({ ok: false });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+  });
+
+  it('a save in flight at the click that fails is tried once more; a second failure refuses', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: false, code: 'error' });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    const prepared = c.prepareToPublish();
+    finish({ ok: false, code: 'error' });
+    expect(await prepared).toEqual({ ok: false });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(c.getSnapshot().state).toBe('error');
+  });
+
+  it('held edits are sent when the form unmounts', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    await c.prepareToPublish();
+    c.schedule({ leaving: true });
+    c.dispose();
+    await pause(0);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { leaving: true });
   });
 });
 
@@ -282,6 +511,30 @@ describe('session expiry loses no work (M2-17)', () => {
     await pause();
     expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
     expect(copies.has(ENTRY)).toBe(false);
+  });
+
+  it('edits held for a publish are in the tab at the acknowledged version: a reload restores them, a failed save after the hold keeps them', async () => {
+    const { store, copies } = memoryStore();
+    const c = controllerFor(saveAnswering({ ok: true, version: 4 }, { ok: false, code: 'error' }), { store });
+    c.schedule({ n: 1 });
+    const prepared = await c.prepareToPublish();
+    expect(prepared).toMatchObject({ ok: true, version: 4 });
+    c.schedule({ n: 2 }); // held
+    expect(copies.get(ENTRY)).toEqual({ version: 4, data: { n: 2 } });
+
+    // A reload while held: a new form on the same tab finds the copy and offers it.
+    const reloaded = controllerFor(saveAnswering(), { store, initialVersion: 4 });
+    reloaded.start();
+    expect(reloaded.getSnapshot()).toMatchObject({ version: 4, state: 'restored' });
+    expect(reloaded.pendingData()).toEqual({ n: 2 });
+
+    // The hold ends (decided, or PUBLISH_HOLD_MS) and the network fails: the copy and the data stay.
+    if (!prepared.ok) throw new Error('unreachable');
+    prepared.release();
+    await pause(0);
+    expect(c.getSnapshot().state).toBe('error');
+    expect(c.pendingData()).toEqual({ n: 2 });
+    expect(copies.get(ENTRY)).toEqual({ version: 4, data: { n: 2 } });
   });
 
   it('after an expired-session answer keeps every later edit in the tab, at the version they were made on', async () => {

@@ -400,6 +400,8 @@ Inserting images in the editor is opted into per field (`richText({ images: true
 
 There is one draft per entry and no history inside it. History is the published revisions.
 
+**Publishing while the autosave has work to do** (2026-12-11). „Birta“ first saves what is waiting or being saved, and the request carries the version that save got back, never one older than the screen. If that save fails (an error, a conflict, a lost session), nothing is requested and the save's own notice says why. Edits made after the click are kept, on the screen and in the tab's copy, but not sent until the worker has decided the request, or for 30 s at most: a save during the commit would make it end `superseded` (§6.2). Leaving the page sends them at once, so nothing is lost, and the request may then end `superseded`. The button sends one request however often it is pressed (`editor/autosave.ts`, `prepareToPublish`).
+
 ### 5.6 Media
 
 **Guarantee.**
@@ -459,6 +461,8 @@ Editor           CMS app (editor route)       Worker (privileged)               
 6. Inserts the revision: data, schema version, draft version, title, sort date and requester.
 7. Moves the entry's publication pointer, and sets `first_published_at` if it is null, which locks the slug.
 8. Marks the request `committed`, with its audit event.
+
+**How it locks** (20261212090000_publish_entry_lock.sql). The entry is locked `FOR NO KEY UPDATE`, the draft `FOR UPDATE`. `save_draft` locks the draft and then, through its `draft_refs` foreign key, takes `FOR KEY SHARE` on the entry; with the entry `FOR UPDATE` the two deadlocked (2026-12-09, R19). `FOR NO KEY UPDATE` still excludes every other writer of the entry (a commit, an unpublish, trash, a slug change), and a save of the draft either commits first, so step 2 sees it, or waits for the commit.
 
 **Before the commit** the worker validates strictly, checks the files the entry needs (each exists, is what was registered, and has a public copy, §5.6), and projects the draft as the build would. A draft that can't be projected is never committed, so what is committed is known to be deliverable. A type with a page of its own also needs a slug.
 

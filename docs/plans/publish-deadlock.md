@@ -1,6 +1,6 @@
 # A publish and an autosave deadlocked (R19)
 
-**Status: evidence only, kept for an investigation that hasn't started. Nothing is proposed or approved here.** Delete this file when R19 is closed.
+**Status: evidence only. The cause is found and fixed on branch `publish-lock-and-save-first` (the account is in [history.md](../history.md), Incidents, 2026-12-09); kept until that is deployed.** Delete this file when R19 is closed.
 
 Read from production on 2026-12-11, before Supabase's logs (about seven days) drop the records around 2026-12-16. The rows of the request and the audit log stay in the database. The tenant, the entry and the editor are left out on purpose: the request's id leads to them.
 
