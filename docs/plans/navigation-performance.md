@@ -1,6 +1,6 @@
 # Navigation performance: investigation and execution plan
 
-**Status: live on production since 2026-12-11 (`29b356d`, PR #151; Dublin and the slug change `00db4eb`, PR #153). Navigation meets its targets but for two slower-end figures on DLD. „Birt á vef“ now arrives about 1.5 s later than from Frankfurt, though the page itself is out about as soon (section 11): Einar decides whether to correct that before the initiative closes.**
+**Status: closed on 2026-12-11 on Einar's instruction. Live: PR #151 (`29b356d`), #153 (`00db4eb`), #154 (`fde99a9`). The outcome is in `status.md`, `history.md`, the architecture and decision 85.**
 
 Evidence is labelled as [working.md](../working.md) asks: **Hosted** (measured on production), **Code** (read in the code or in Next.js's bundled documentation, not measured), **Estimate** (derived from measured parts; not measured as a whole).
 
@@ -400,16 +400,23 @@ The ambitious column of the first plan (lists ≤ 250 ms, entries ≤ 280 ms) is
 
 **Why.** The worker checks the page right after the webhook. Its check now enters Vercel's network at Dublin, which has not yet dropped the page the site's function expired in Frankfurt, so the first check gets the old page and the next comes 3 s later (`DEFAULT_POLL_MS`). Polling the page through the Dublin edge during two publishes showed the new version served 2.3 s and 2.0 s after „Birta“, 2.5 s before the confirmation. **So the site is not slower; the badge is late, and never early.** Section 10's estimate (half a second faster) was right for delivery and wrong for the badge. Not tried on DLD or LABAK; the same mechanism holds for them.
 
-**The correction proposed.** When the first check misses, check again after about 0.5, 1 and 2 s before settling into every 3 s. Estimate: „Birt á vef“ at about 2.5 s. What a check proves, the resends, the 60 s window and the retries stay as they are. It is a small change in `privileged/worker/live-check.ts`, with the security review that folder calls for and one sentence of architecture §7.4.
+**The correction (#154, approved by Einar).** When the first check misses, it looks again after about 0.5, 1 and 2 s, as far as the site answers quickly enough, then every 3 s as before. The same proof, window and bound on resends; a recheck never counts towards a resend. Hosted, the same change to the same event on `demo`, 13:18–13:21 UTC:
 
-## 12. Open
+| Median (range) | Frankfurt (n = 4) | Dublin (n = 6) | **Dublin with the correction** (n = 10) |
+|---|---|---|---|
+| Delivered after „Birta“ | 1.9 s | 1.2 s | **1.2 s** (1.0–2.4) |
+| Then confirmed | 1.2 s | 3.8 s | **1.4 s** (0.7–2.4) |
+| „Birt á vef“ after „Birta“ | 3.2 s (2.9–4.1) | 4.8 s (4.6–7.0) | **2.6 s** (1.9–4.5) |
 
-- **Einar's decision:** the correction above, before or after the initiative closes.
-- **„Forsíða“'s twelve previews** take 0.9–1.6 s; the request makes five calls in series and Storage's signing varies.
-- **Occasional slow clicks** of 0.68–0.91 s remain (5 of 105), the first after a deployment among them. Not explained: Vercel's function timings were not examined.
-- **R17:** the upgrade rehearsal of [operations.md](../operations.md), section 8, has still not been run in full from its text. It stays an open issue of its own in [status.md](../status.md).
-- **A busy day on Micro** has not been seen, and only this machine was measured.
-- **Minor review remarks:** on PR #151 (a request without `Sec-Fetch-Site` passes the read routes' origin check; two small test gaps; a 500 there leaves no server log) and on #153 (one test reads its log a tick too early).
+Three of the ten took 4.3–4.5 s. In the one traced, Storage took 1.2 s to read the pointer back. A withdrawal: „Tekið af vef“ after 2.6 s. The webhook was not sent again in any. Not tried on a client's site. The sweep runs from Dublin too: every one since the move reached the database there.
+
+## 12. Closed, and what stays
+
+- **Accepted by Einar:** „Forsíða“'s twelve previews take 0.9–1.6 s, and an occasional click takes 0.7–0.9 s (5 of 105, unexplained).
+- **Deferred (decision 85):** local session verification, one call per page (the slug function included), a client cache, a client data layer; streaming only where a measured slow read remains.
+- **R17** stays an open issue of its own in `status.md`.
+- **Not seen:** a busy day on Micro, other editors' networks and browsers.
+- **Minor review remarks:** on the pull requests.
 
 ## Appendix: how to repeat the measurements
 
