@@ -11,8 +11,8 @@
 | **Public images are the uploaded files at full size.** DLD: 342 files, 655 MB, half over 0.5 MB, 99 over 1 MB, 48 over 5 MB, the largest 18 MB. LABAK: 124 files, 149 MB | Measured from the files |
 | **DLD's site shows those files as they are** (`images.unoptimized`). One page loaded about 11 MB when last measured, in October | The site's code; DLD's LB-4 |
 | **LABAK's site resizes them** with Vercel's optimizer: an example came out as a 125 KB WebP | Measured |
-| **Storage holds everything twice:** originals 843 MB, public copies 767 MB | Measured |
-| **349 imported images are stored as `no-cache`,** so every view asks again. The import sends no cache time; browser uploads and, since S35, the worker ask for an hour | Read in Storage; `tools/cli/src/import/session.ts` |
+| **Storage holds everything twice:** 1.69 GB in all, a little more than half of it originals and thumbnails | Measured |
+| **349 imported images are stored as `no-cache`,** so every view asks again. The import sends no cache time; browser uploads ask for an hour, and so will the worker once S35 is deployed | Read in Storage; `tools/cli/src/import/session.ts` |
 | **Images are served with `x-robots-tag: none`,** which asks search engines not to index them. It is Supabase Storage's default, and an upload can set another | Measured on one file; Storage's source |
 
 ## To weigh
