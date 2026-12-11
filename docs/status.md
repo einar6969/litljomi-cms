@@ -24,7 +24,7 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-Documentation Architecture 2.0. Nothing else.
+Nothing.
 
 **Next, by Einar's priority (2026-12-11):** S34 (security) and S35 (privacy) below, each as work of its own. After them, and independent of them and of each other: R15, R16 and R17. None has been started.
 
