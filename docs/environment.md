@@ -20,11 +20,13 @@ How production is configured where no file in this repository holds it: Supabase
 | | |
 |---|---|
 | Cost | $25 a month for the organisation, with $10 of compute credit in it, which covers Micro for one project |
-| Included each month | 100 GB of files, 250 GB of traffic and another 250 GB from the CDN's cache, 8 GB of database disk. In use on 2026-12-11: 1.69 GB of files, and a database of 23 MB |
+| Files (Storage) | 100 GB included. In use on 2026-12-11: 1.69 GB |
+| Traffic, **two separate allowances a month** | **Uncached, 250 GB** ("Egress"): everything that leaves Supabase without coming from the CDN's cache: the database, the API, Auth, and files the CDN didn't hold. **Cached, 250 GB** ("Cached Egress"): what the CDN serves from its cache. One can't be used for the other |
+| Database disk | 8 GB included; 2 GB provisioned, and the database is 23 MB |
 | Compute | Micro: 2 shared ARM cores, 1 GB of memory, 60 direct connections. It bursts, as Nano did; dedicated cores begin at Large. A change restarts the database |
-| Backups | The database, daily, kept 7 days. Not the files. [operations.md](operations.md), section 7 |
-| Spend cap | **To be on:** it stops files, traffic and image transformations at what is included, rather than billing past it |
-| Image transformations (Storage, Settings) | **To be off.** On, anyone can have any public image resized through a public address, billed past 100 source images a month. Nothing here uses it |
+| Backups | **The database only,** daily at about 02:11 UTC, kept 7 days. Read in the dashboard on 2026-12-11: one from just after the upgrade (07:04 UTC), and daily ones back to 4 December. **The files in Storage are in none of them;** the database holds only their names and sizes. A restore into production isn't allowed yet: [operations.md](operations.md), section 7 |
+| Spend cap | **On** (read 2026-12-11), and to stay on. Nothing is billed past what is included. The other side of it: a project that goes over can become unresponsive or read-only, so the usage page is worth a look now and then |
+| Image transformations (Storage, Settings) | **Off** since 2026-12-11, and to stay off: the public address answers 403. On, anyone can have any public image resized through a public address, billed past 100 source images a month. Nothing here uses it |
 | The CDN | Smart CDN: a replaced or deleted file leaves it within about a minute. Browsers still keep a file for up to an hour |
 
 **Rules for working here.**

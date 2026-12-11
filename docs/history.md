@@ -44,7 +44,7 @@ PRs #94 and #99 changed nothing an editor sees.
 
 | When | What | Pull requests | Decisions | Detail at `docs-1.0` |
 |---|---|---|---|---|
-| Dec 2026 | **Platform readiness:** public images carry no metadata, the ones already public were cleaned, and the project moved to Supabase Pro with Micro compute. Prepared for later: DLD's addresses (A5), the limit on emailed links (S34), media delivery | #145, #146, and the one that adds this line | 82 | In the documents as they stand; the clean-up's command and procedure are at commit `a43abef` |
+| Dec 2026 | **Platform readiness:** public images carry no metadata, the ones already public were cleaned, and the project moved to Supabase Pro with Micro compute. Prepared for later: DLD's addresses (A5), the limit on emailed links (S34), media delivery | #145, #146, #147 | 82 | In the documents as they stand; the clean-up's command and procedure are at commit `a43abef`. **S35 and the Supabase upgrade formally accepted by Einar, 2026-12-11** |
 | Dec 2026 | **Documentation Architecture 2.0:** the decision register, the architecture as built, this structure | #143, #144 | 80, 81 | The state before it: the whole tag. The clients' records went to their workspaces. **Accepted in full and closed by Einar, 2026-12-11** |
 | Dec 2026 | **Publishing in seconds:** from about a minute to about 4 s, by reading the release from Storage's origin, side-by-side build steps and follow-on builds | #118–#140 | 77, 78, 79 | `docs/plans/2026-12-08-publish-latency-closure.md`, which indexes the rest |
 | Dec 2026 | **The trash,** replacing the archive: 30 days to restore, then permanent deletion | #113, #114 | — (Einar, 2026-12-03) | `docs/plans/2026-12-03-trash.md` |
