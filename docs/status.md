@@ -17,7 +17,7 @@ Last compared with the live systems on 2026-12-11: no difference, and nothing wa
 
 | Client | Tenant | Site | State | More |
 |---|---|---|---|---|
-| **DLD** (Dagný Land Design) | `dld` | `dld.litljomi.is` | **Their editors publish here.** The launch on `dld.is` is planned for 14–18 December 2026 | [modules/dld/README.md](../modules/dld/README.md) |
+| **DLD** (Dagný Land Design) | `dld` | `dld.litljomi.is` | **Their editors publish here.** `dld.is` still serves their old WordPress site; the launch there is planned for 14–18 December 2026 | [modules/dld/README.md](../modules/dld/README.md) |
 | **LABAK** (Landssamband bakarameistara) | `labak` | `labak.litljomi.is` | Live from the CMS. No LABAK editor is invited: the email, the invitation and the walkthrough are on hold at Einar's word | [modules/labak/README.md](../modules/labak/README.md) |
 
 Each README says where the client's workspace and site repository are. Client business, correspondence, handbooks and walkthroughs are tracked in the workspace, not here.
@@ -39,11 +39,11 @@ Reasoned from the code unless it says otherwise.
 | ID | P | Issue | Next step |
 |---|---|---|---|
 | S34 | **P1** | **Emailed links can perhaps be blocked by an outsider.** Links are verified on the CMS server (`apps/cms/src/app/auth/confirm/actions.ts`), so Auth's limit of 30 verifications per 5 minutes counts the server's address, for everyone together. Posting random hashes could use it up and block invitations and password resets for a while. The console's TOTP code is verified on the server too, under its own limit. **Not measured** | Measure it on a local stack or a test project. Then verify links from the browser, or limit the confirm page |
-| S31 | P3 | A confirm link can replace a signed-in session without asking when that session's access has just expired, and the replaced session isn't revoked at Auth. A narrow window | — |
+| S31 | P3 | Three narrow gaps in sign-in: a confirm link can replace a signed-in session without asking when that session's access has just expired, and the replaced session isn't revoked at Auth; if `/auth/refresh` hangs, the link's token hash stays in the browser's history; and signing out from a machine whose clock is well behind may not revoke the session | — |
 | S21 | P2 | Signing out, or signing in with a password, doesn't revoke a pending link's session: it stays valid until it expires | Revoke it at Auth |
 | S25 | P2 | A failed build's error message can quote a fragment of published text into `releases.error`, the audit log and perhaps the alert email | Never let a message quote a payload |
 | S30 | P3 | An oversized `next` in a link makes the browser drop the cookie that asks for a password. Only the link's holder can do it, to themselves | Cap `next` |
-| S19 | P2 | Cloud sessions, if used again, hold connectors to hosted systems, kept in check only by instruction | Decide before using them |
+| S19 | **P1** | Cloud sessions, if used again, hold connectors to hosted systems, kept in check only by instruction | Einar decides before they are used |
 
 ### Confirmed defects and weaknesses
 
@@ -51,6 +51,9 @@ Reasoned from the code unless it says otherwise.
 |---|---|---|---|
 | S35 | **P1** | **Images are published with their EXIF and GPS data.** The worker copies the original byte for byte to public storage | Strip the metadata, or build the web-sized copy (B3) |
 | — | P2 | Nobody is told if the sweep stops, so publishing could fall silent (B11) | An alert from outside the worker |
+| — | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message doesn't tell them what to fix. (LB-24 in DLD's workspace) | A clearer refusal, shown where the fault is |
+| — | P3 | `pnpm typecheck` never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | Write each glob out twice |
+| — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
@@ -76,7 +79,7 @@ Known, and accepted or bounded. Not work unless something changes.
 | — | Changes to `platform_admins` aren't audited | — |
 | — | Client sites have no CI, so a break between the SDK and a module shows at build time or in the live check | — |
 | B5 | Four fallback cases are proven locally only | Decision 52 |
-| — | Review findings from November, rated Minor and **not checked again since**: draft mode on a site has no way out; `next/image` may cache signed draft media for hours; a failing preview breaks the site in that browser; signed upload addresses outlive a revocation; sign-in has no session time limit; no automated dependency updates. The full lists are at the tag: `docs/verification/m5-review.md`, `docs/execution/deferred-minors.md`, `docs/plans/2026-12-08-publish-latency-closure.md` §8 | Decisions 69, 79 |
+| — | Review findings from November, rated Minor and **not checked again since**: draft mode on a site has no way out; `next/image` may cache signed draft media for hours; a failing preview breaks the site in that browser; signed upload addresses outlive a revocation; sign-in has no session time limit; no automated dependency updates. The full lists: `docs-1.0:docs/verification/m5-review.md`, `docs-1.0:docs/execution/deferred-minors.md`, `docs-1.0:docs/plans/2026-12-08-publish-latency-closure.md` §8 | Decisions 69, 79 |
 
 ### Not built
 
@@ -84,14 +87,14 @@ Ideas and deferred work. Each starts only at Einar's word.
 
 | ID | What | Note |
 |---|---|---|
-| B3 | A web-sized public copy of each image (at most 2,560 px, no EXIF or GPS) | Would also settle S35. Design: tag, `docs/plans/media-library.md` §7.2 |
+| B3 | A web-sized public copy of each image (at most 2,560 px, no EXIF or GPS) | Would also settle S35. Design: `docs-1.0:docs/plans/media-library.md` §7.2 |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
-| B4, B5, B6 | Documents (PDF), tags and folders in the library | Same plan, §7 |
-| A5 | Moving a site to another address, or retiring it, without SQL | **Needed for DLD's move to `dld.is`**, or done by owner SQL then |
+| B4, B5, B6 | Documents (PDF), tags and folders in the library | The same design, §7 |
+| A5 | Moving a site to another address, or retiring it, without SQL | **DLD's launch on `dld.is` needs this, or a statement of SQL that Einar has seen,** to change the site's address: live checks and preview go to the recorded one |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
-| R11 | Cheaper status reads, a retry of the snapshot step, a larger database | Deferred until production shows the need (decision 79). Evidence: tag, `docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
+| R11 | Cheaper status reads, a retry of the snapshot step, a larger database | Deferred until production shows the need (decision 79). Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
 | R10 | Browser tests against the hosted project | None exist |
 | R14 | An audit of what to build and what to adopt from open source | An initiative of its own (decision 79) |
 | — | `migrate-drafts --local`; a separate staging project with Pro and backups; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |
@@ -101,4 +104,4 @@ Ideas and deferred work. Each starts only at Einar's word.
 - **B4, the sites with the CMS down:** proven on the hosted project once, in November. Repeat before a client's launch.
 - **B6, before a launch:** an email change confirmed by both addresses on the hosted project; an image answering 404 before publication and 200 after; the DMARC record.
 - **The verification of [environment.md](environment.md) section 4:** no full run is recorded since the link lifetime changed on 2026-11-17.
-- **The editor's motion** hasn't been tried by hand in Safari or Firefox.
+- **The editor's motion, and preview in a new tab,** haven't been tried by hand in Safari or Firefox.

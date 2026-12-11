@@ -17,7 +17,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 
 ## 1. Rules and limits
 
-**What binds.** A procedure is the known-good route; use judgement where it doesn't fit, and say what you did differently. These always hold: the secrets rules below, "read before you run" for anything marked **HOSTED**, migrations before code (section 8), and withdrawing before suspending (section 5).
+**What binds.** This section's rules, and in a procedure marked **HOSTED** who runs it, its order, its **Verify** steps and its stop conditions. If one doesn't fit the case, stop and ask Einar. How you prepare, and how you go about a local procedure, is yours to judge.
 
 **HOSTED** marks a step that changes or reads something outside this repository. This document approves nothing: `CLAUDE.md` says what needs Einar's word, and a deploy to production always does.
 
@@ -34,7 +34,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 
 - A secret reaches a tool only through a pipe, from a variable generated or read in the same terminal. It is never an argument, never in a file, the clipboard, shell history or chat, and never printed.
 - `.env.production.local` is never sourced.
-- In the SQL editor, run one statement at a time, and never select `vault.decrypted_secrets` or a secret column.
+- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) is run only as written in these documents, or after Einar has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column.
 
 **`provision` is hosted, unless given `--local`.** With `--expect-ref` it accepts only `https://<project-ref>.supabase.co` and refuses loopback. With `--local` it accepts only a local stack's own address and never a hosted one (section 9). Exit codes: `0` done, `1` refused or failed, `2` wrong arguments. A run succeeded only if it printed its result line. Never trust the exit code alone.
 
@@ -98,10 +98,14 @@ The waits dominate: CI and review in step 5, and the deploys in steps 6 and 11. 
 (
   T='<tenant>'
   case "$T" in
-    ''|demo|labak|*[^a-z0-9-]*)
+    ''|*[^a-z0-9-]*)
       echo 'FAILED: set T to the slug of the copy to remove; nothing was changed' >&2
       exit 1 ;;
   esac
+  if git cat-file -e "origin/main:modules/$T" 2>/dev/null; then
+    echo "FAILED: modules/$T is on main, so it is no trial copy; nothing was changed" >&2
+    exit 1
+  fi
   git switch --discard-changes main || exit 1
   git branch -D "module/$T"
   rm -rf -- "modules/$T"
@@ -109,7 +113,7 @@ The waits dominate: CI and review in step 5, and the deploys in steps 6 and 11. 
 )
 ```
 
-Paste the whole block at once, and set `T` in it even if step 1 set it: a new terminal has lost it. The parentheses make it one unit, so a failed guard stops everything after it. The guard stops on an empty value, on the placeholder, and on `demo` and `labak`.
+Paste the whole block at once, and set `T` in it even if step 1 set it: a new terminal has lost it. The parentheses make it one unit, so a failed guard stops everything after it. The guard stops on an empty value, on the placeholder, and on any module that is already on `main`, every client's among them.
 
 ### Step 1. Copy and rename the module
 
@@ -152,7 +156,7 @@ Edit these six files by hand, each with the real slug. `<V>` is the name the mod
 | `tools/cli/package.json` | In `dependencies`, add `"@litljomi/module-<tenant>": "workspace:*",` |
 | `apps/cms/src/modules/registry.ts` | Add `import <V> from '@litljomi/module-<tenant>';` and add `<V>` to the `modules` array |
 | `apps/cms/next.config.ts` | Add `'@litljomi/module-<tenant>'` to `transpilePackages` |
-| `apps/cms/src/modules/__tests__/registry.test.ts` | In the test `registers labak and demo, once each`, add `'<tenant>'` to the list after `toEqual(`, in alphabetical order, since the test sorts first: `['acme', 'demo', 'labak']` |
+| `apps/cms/src/modules/__tests__/registry.test.ts` | In the test that lists the registered modules, add `'<tenant>'` to the list after `toEqual(`, in alphabetical order, since the test sorts first |
 | `vitest.workspace.ts` | Copy the `demo` project block and paste it straight after, before the `rich-text` block, with `name: '<tenant>'` and `include: ['modules/<tenant>/src/__tests__/**/*.test.ts']`. Without it, the module's tests never run |
 
 `registry.ts` is the only file in the CMS app that may import a module, and lint enforces that.
@@ -180,7 +184,7 @@ In a sandboxed session, `pnpm` and `vercel` may print `ERROR: failed to copy tru
 pnpm lint && pnpm typecheck && pnpm check:slugs && pnpm check:schema && pnpm test
 ```
 
-**Verify:** the command exits 0. `check:slugs` prints `3 tenant slug(s) checked` for the first new tenant (`labak`, `demo` and the new one), and one more for each after it.
+**Verify:** the command exits 0. `check:slugs` counts one tenant slug more than before.
 
 ### Step 5. Code PR under the merge rule
 
@@ -237,7 +241,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 
 ### Step 9. Publish once
 
-**HOSTED.** Owner: the editor, signed in to the CMS. A publish changes content on the production project, so the approval must cover it.
+**HOSTED.** Owner: the editor, signed in to the CMS. A publish changes content on the production project.
 
 Sign in through the invitation mail and open `/t/<tenant>`. For a copy of `demo`: open "Events", create an entry with "Ný færsla", fill Title and Start date, wait for "Vistað", and press "Birta". Nobody sets a slug: it follows the title each time the draft is saved, until the first publish locks it. If the type has site pages, a publish that finds no slug is rejected with `slug_required`; that happens when the title holds nothing a slug can be made of. For a real tenant, fill whatever its type requires.
 
@@ -275,7 +279,7 @@ The ledger and the report are written beside the manifest. Keep them with the cl
 
 ### Step 10. Check the release
 
-**HOSTED (read only).** Owner: Einar. A session runs it only if the recorded approval covers it.
+**HOSTED (read only).** Owner: Einar. A session may run it: it only reads.
 
 In the console, `/console/t/<tenant>` shows the request as `committed` and release 1 as delivered. The public pointer exists:
 
@@ -298,7 +302,7 @@ The site's code comes first (§9.2, step 3). `apps/demo-site` is the reference a
 
 **Owner:** Einar or a session. Local, in two checkouts: steps marked *Hub* run in `~/litljomi-cms`, the rest in `<site>`. They are numbered Site 1 to Site 9, so that "step 9" still means this section's. The site's branch is pushed under that repository's own rules.
 
-A site gets the SDK and the renderer as vendored `npm pack` tarballs with a real version. There's no package registry, by Einar's ruling (§9.1). The steps come from the reference site and from one probe of a site outside this repository, on Next.js 16.2.4 with npm and a local server (the report of 2026-11-12 under `docs/clients/`, `probes/site-without-export.md`). The probe ran nothing on Vercel. The two Hub commands were run on 2026-11-12, into a scratch folder.
+A site gets the SDK and the renderer as vendored `npm pack` tarballs with a real version. There's no package registry, by Einar's ruling (§9.1). The steps come from the reference site and from one probe of a site outside this repository, on Next.js 16.2.4 with npm and a local server (`docs-1.0:docs/clients/dld/probes/site-without-export.md`). The probe ran nothing on Vercel. The two Hub commands were run on 2026-11-12, into a scratch folder.
 
 **Site 1. Vendor the packages (Hub).** From an up-to-date `main`:
 
@@ -455,7 +459,7 @@ printf '%s' '<project-ref>.supabase.co' | vercel env add CMS_MEDIA_HOST producti
 
 A site in its own repository that also builds Preview deployments needs the same three in the Preview environment, or those builds fail on the missing variable. The first client's site has them for Production and Preview (2026-11-16). `vercel env add <NAME> preview <git-branch>` scopes one to a branch; `vercel env rm <NAME> preview <git-branch> --yes` removes it (the second client's, 2026-11-23). With them set, the site branch's preview deployment can be built against the production tenant as a trial before anything merges.
 
-**When the project builds only its production branch from Git** (the second client's Ignored Build Step), Preview variables are never used. The trial is then a CLI deployment from a checkout of the site branch linked to the project, giving it the three public values directly: `vercel deploy --yes --build-env <NAME>=<value> --env <NAME>=<value>` for each. It makes a preview deployment, never a production one. Remove any branch-scoped Preview variables once the branch has merged (ONBOARDING.md, step 16).
+**When the project builds only its production branch from Git** (the second client's Ignored Build Step), Preview variables are never used. The trial is then a CLI deployment from a checkout of the site branch linked to the project, giving it the three public values directly: `vercel deploy --yes --build-env <NAME>=<value> --env <NAME>=<value>` for each. It makes a preview deployment, never a production one. Remove any branch-scoped Preview variables once the branch has merged ([onboarding.md](onboarding.md), step 16).
 
 `vercel env add` stores a value as Secret by default. That is fine for these three too.
 
@@ -512,13 +516,13 @@ unset PREVIEW_SECRET
 
 - **What the editor sees:** "Bíður athugunar á vefnum" (pending, not counted in "n breytingar bíða birtingar") until the entry's check passes, then "Birt á vef" ("Birt, ekki staðfest á vef" for a type no page is checked for). If ten checks over about 8.5 hours, or 24 hours, never confirm it: "Birt, ekki athugað á vef", a final warning, also not counted as waiting.
 - **Pace:** at most 10 entries a sweep, one sweep a minute, so 60 entries take about 6 minutes when the site answers. A miss is checked again 1, 2, 4 … minutes later. On the first client's tenant 60 entries were confirmed in about five minutes, each on its first attempt, and nothing was republished (2026-11-16).
-- **Counting what is confirmed:** `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected. An entry published since is confirmed by its own release's row in `cms.site_deliveries`. Count both before calling an entry unconfirmed. An entry published again before the sweep reached its row keeps that row `pending` for good, since it is no longer a candidate; its own release confirms it (the second client had one, platform STATUS.md, "Open").
+- **Counting what is confirmed:** `cms.site_entry_checks` holds a row only for an entry whose release was delivered before the site was connected. An entry published since is confirmed by its own release's row in `cms.site_deliveries`. Count both before calling an entry unconfirmed. An entry published again before the sweep reached its row keeps that row `pending` for good, since it is no longer a candidate; its own release confirms it (the second client had one, [status.md](status.md)).
 - **What the operator sees:** one alert per site, `delivery.entry_checks_unconfirmed` (tenant, site, the first entry), when the first entry's checks run out. Then check the site's pages for the entry's marker, as for "Ekki staðfest á vef". Read-only, per tenant: `select status, count(*), max(attempts), max(updated_at) from cms.site_entry_checks where tenant_id = '<tenant-id>' group by 1;` (`pending`, `confirmed`, `nothing_checked`, `unconfirmed`).
 - **What it does not cover:** an entry whose own delivery to a site that already had deliveries went missing keeps "Ekki staðfest á vef", as before (publishing it again settles it). So does a withdrawal: an entry unpublished before the site was connected shows "Ekki staðfest á vef" for its unpublish, since only published entries are checked.
 
 ## 3. Webhook secret rotation
 
-**HOSTED, every step.** Owner: Einar. The approval must cover the test publishes too.
+**HOSTED, every step.** Owner: Einar.
 
 **How it works.** The worker signs each webhook with the secret in Vault. The site accepts every secret in `CMS_WEBHOOK_SECRETS`, comma-separated (§8.2). So the site must accept both before Vault changes. The order below is exact. Do one site at a time, and check after each step.
 
@@ -921,7 +925,7 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 
 **The rule.** Migrations and `production` advance together. `supabase db push` first, the push to `production` straight after. Merging to `main` deploys nothing. Only the `production` branch does ([environment.md](environment.md), section 7).
 
-**Before you start, read what's going out.** A migration that drops a function the old worker calls breaks the sweep until the new worker is live. On 2026-11-04 that cost one failed sweep minute. Migrations are forward-only.
+**Before you start, read what's going out.** A migration that drops a function the old worker calls breaks the sweep until the new worker is live. Migrations are additive and forward-only (§8.4).
 
 ```sh
 git fetch origin
@@ -933,9 +937,19 @@ The first line after `git fetch` lists the migrations. The second lists what the
 
 **What to look for in a migration:**
 
-- **A drop, or a view that loses a column:** the deployed app breaks until the new deployment is live, so plan for the length of a build, or split the change in two.
+- **A drop of something deployed code uses, a view that loses a column, or a changed signature: stop.** It breaks the additive rule. Add the new object, deploy the code that uses it, and drop the old one in a later deploy.
 - **A new limit on existing columns:** rows already over it block the migration or stay unvalidated. Count them first, read-only, in the SQL editor: names and counts, no content.
-- **A changed signature:** the old worker calls the old one until it is replaced.
+
+**Rehearsing a migration as an upgrade.** CI only ever applies migrations to an empty database, so this is the only test of what production will go through. On a slot you hold:
+
+1. Check out `origin/production`, `pnpm install`, `pnpm db:reset`. The database now has exactly production's migrations.
+2. Put rows in it with that code: the seeds (`pnpm seed:local`) and, through the integration or browser tests, a file, a published entry and a delivered release. Note the counts.
+3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
+4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
+5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. The counts of step 2 are unchanged, and the old release still reads.
+6. Then `pnpm db:reset` and the full suites on the branch.
+
+Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.
 
 **Confirm the link.** Einar's `supabase login` and `supabase link --project-ref <project-ref>` are already done; he types the database password only at the CLI's prompt. The next command must print the production project's reference:
 
@@ -952,7 +966,7 @@ supabase migration list
 git push origin origin/main:refs/heads/production
 ```
 
-`supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. **Run each command on its own and read its result before the next:** never pipe `db push` through `tail`, `head` or `grep`, and never chain the `production` push after it with `;`. A pipe reports the last command's exit status, so a failed push looks like success ([history.md](history.md), 2026-12-04). Push `production` only when `db push` exited 0 and printed `Finished supabase db push.`, and `supabase migration list` shows the new version in both columns. A prompt for consent, or any other stop, is a failure. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` (production runbook G3.2b).
+`supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. **Run each command on its own and read its result before the next:** never pipe `db push` through `tail`, `head` or `grep`, and never chain the `production` push after it with `;`. A pipe reports the last command's exit status, so a failed push looks like success ([history.md](history.md), 2026-12-04). Push `production` only when `db push` exited 0 and printed `Finished supabase db push.`, and `supabase migration list` shows the new version in both columns. A prompt for consent, or any other stop, is a failure. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` ([environment.md](environment.md), section 1).
 
 Never force the push to `production`. It must be a fast-forward.
 
@@ -978,7 +992,7 @@ alter role authenticated set statement_timeout = '3s';
 notify pgrst, 'reload config';
 ```
 
-The CMS project's logs show `/api/cron/sweep` answering `200` each minute. A failed minute or two while the new deployment comes up is expected if a migration dropped something. If it goes on after both are Ready, stop and report.
+The CMS project's logs show `/api/cron/sweep` answering `200` each minute. If it fails for more than a minute or two, or at all after both are Ready, stop and report.
 
 Then publish on `demo` and run the check in section 1.
 
@@ -1080,7 +1094,7 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 
 **Verify:** a page that renders an entry holds `data-cms-entry` and its images load. Edit the entry and publish again: the editor reaches "Birt á vef", within seconds on a local stack. Preview a draft from the editor. Unpublish, and it reaches "Tekið af vef".
 
-**Clean up.** `unset WEBHOOK_SECRET PREVIEW_SECRET`, `rm -r "$(dirname "$LOCAL_ENV")"`, stop the CMS and the site, and delete the `.next` folders the builds wrote. The tenant stays on the slot until its next `pnpm db:reset`. A rehearsal with a client's real export leaves the client's content and files in the slot: when the onboarding no longer needs it, delete the slot's data (`pnpm db:stop`, then remove that slot's `supabase_*_<project-id>` Docker volumes, or `pnpm db:reset`) as part of ONBOARDING.md, step 16.
+**Clean up.** `unset WEBHOOK_SECRET PREVIEW_SECRET`, `rm -r "$(dirname "$LOCAL_ENV")"`, stop the CMS and the site, and delete the `.next` folders the builds wrote. The tenant stays on the slot until its next `pnpm db:reset`. A rehearsal with a client's real export leaves the client's content and files in the slot: when the onboarding no longer needs it, delete the slot's data (`pnpm db:stop`, then remove that slot's `supabase_*_<project-id>` Docker volumes, or `pnpm db:reset`) as part of [onboarding.md](onboarding.md), step 16.
 
 **Rehearsing a schema version change.** Import with the module as it was, build and start the CMS from the changed module, run the drafts' migration, publish, and check the site. `migrate-drafts` has no `--local` mode ([status.md](status.md)): drive it as `tests/integration/src/migrate-drafts.test.ts` does.
 

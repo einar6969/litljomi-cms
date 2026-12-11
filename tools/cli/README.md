@@ -19,7 +19,7 @@ Run without arguments, it prints each command's usage. When to use them is in [o
 
 # The import
 
-**What it is.** `import` in `tools/cli` takes a tenant-neutral manifest and a media folder and writes them into one tenant through the same `api` functions an editor calls, signed in as an editor. It validates everything offline first, can be run again without duplicates, publishes in batches the sweep can drain, and ends with a report that compares the public bundle with the manifest word for word and file by hash. Turning a client's old site into a manifest is the client's own script, outside core (platform-offer §5, §6).
+**What it is.** `import` in `tools/cli` takes a tenant-neutral manifest and a media folder and writes them into one tenant through the same `api` functions an editor calls, signed in as an editor. It validates everything offline first, can be run again without duplicates, publishes in batches the sweep can drain, and ends with a report that compares the public bundle with the manifest word for word and file by hash. Turning a client's old site into a manifest is the client's own script, outside core.
 
 ### 1. The manifest
 
@@ -135,7 +135,7 @@ The server is the truth; a **ledger** file is the memory. It sits beside the man
 
 `create_entry` takes the slug, but until first publish every editor save re-derives it from the title (`auto-slug.ts:32-34`) unless the slug already fits the title (`slugFits`). So an imported slug holds only if the entry is published before any editor saves it.
 
-- Each entry is published in the same run that creates it, and no editor of the tenant should exist yet .
+- Each entry is published in the same run that creates it, and no editor of the tenant should exist yet.
 - Before `request_publish`, `entry_detail` is read again: slug and draft version must still be the importer's. If not, that entry is not published and is reported.
 - The report lists every published slug that differs from the manifest. A published slug cannot be changed afterwards.
 

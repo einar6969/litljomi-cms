@@ -9,6 +9,7 @@ Use your own judgement. This file holds the rules that bind; everything else her
 1. **This file.**
 2. **Einar's active decisions,** in [docs/decisions.md](docs/decisions.md). Superseded and historical ones bind nothing.
 3. **Passages marked Guarantee** in [docs/architecture.md](docs/architecture.md): the platform's invariants and security boundaries. They change only by Einar's decision. **If the code breaks one, that is a defect to report, never a reason to edit the Guarantee.**
+4. **The safety rules** in section 1 of [docs/operations.md](docs/operations.md) and of [docs/environment.md](docs/environment.md), and **in any procedure marked HOSTED: who runs it, its order, its checks and its stop conditions.** If one doesn't fit the case, stop and ask.
 
 A newer decision of Einar's overrides the architecture, which is then amended in the same change. If an instruction conflicts with a Guarantee, or two of these conflict, ask him.
 
@@ -39,7 +40,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 **Ask Einar first only for:**
 - anything that costs money or changes billing;
 - DNS changes;
-- deleting production data or user accounts;
+- deleting production data or user accounts, and changing production's data, roles, grants or Auth settings other than through the product or a documented procedure;
 - production secrets: Einar creates and enters keys; agents never read, print or store secret values;
 - the three destructive Supabase commands (`db reset --linked`, `config push`, `migration repair`), which also prompt by setting;
 - messages to clients or anyone outside the project;
@@ -55,8 +56,9 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - **Never force-push or delete `main` or `production`.** GitHub doesn't protect them (a private repository without GitHub Pro), so this rule is the protection.
 - **Migrations are additive and forward-only:** no dropped object that deployed code uses, no changed signature. Each is rehearsed as an upgrade of a local database that holds rows, and pushed to production **before** the code that needs it.
 - **Deploy by [docs/operations.md](docs/operations.md), section 8.** Merging to `main` deploys nothing; the `production` branch does.
-- **Work at the security boundary gets an independent security review:** migrations, grants and RLS, the Auth hook and settings, `privileged/`, sign-in and sessions, the proxy. Other consequential changes get an independent review. How deep, and by whom, follows the risk ([docs/working.md](docs/working.md)).
-- **A reviewed change merges only** with `Review: PASS <sha>` naming its exact head, up to date with `main`, and CI green.
+- **Work at the security boundary gets an independent security review:** migrations, grants and RLS, the Auth hook and settings, Storage policies, `privileged/`, the CLI's code that uses the secret key, sign-in and sessions, the proxy, `.claude/settings.json` and `main-guard`. Other consequential changes get an independent review. How deep, and by whom, follows the risk ([docs/working.md](docs/working.md)).
+- **Code reaches `main` only through a pull request,** up to date with `main` (unless `main` moved only under `docs/`) and with CI green. Where a review is called for, it also needs `Review: PASS <sha>` naming its exact head.
+- **Pull requests built side by side land through one integration branch** (Einar, 2026-11-13). It gets CI, the full browser suite, an upgrade rehearsal of its migrations, and an independent review of every file at the security boundary that more than one of them changed.
 - **Consequential documentation goes through a pull request and a review:** this file, `.claude/agents/`, decisions, Guarantees, and safety-critical procedures. Routine documentation may be pushed straight to `main`.
 - **Core stays generic:** no client name or slug in `apps/cms/src` or `packages/`. What is a client's lives in `modules/<client>` and in that client's site.
 - **No client's private matters in this repository:** no correspondence, prices, payment terms or personal contact details. Those are in the client's workspace.
@@ -80,7 +82,7 @@ Node 22, pnpm 11, and Docker (OrbStack) for the stack.
 | Command | Does |
 |---|---|
 | `pnpm install` | Installs. Also after editing a `package.json` version |
-| `pnpm lint`, `pnpm typecheck` | ESLint with the import boundaries; TypeScript |
+| `pnpm lint`, `pnpm typecheck` | ESLint with the import boundaries; TypeScript, **except** `apps/demo-site` and part of `packages/rich-text` ([docs/status.md](docs/status.md)) |
 | `pnpm test` | Unit tests and repository checks, the documentation's links included |
 | `pnpm check:slugs` | Fails on a tenant's slug in core code |
 | `pnpm check:schema` | Fails on a breaking content-type change without a version bump and transform; `--update` records an intended change |

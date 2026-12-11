@@ -94,7 +94,7 @@ describe('evaluatePush', () => {
 describe('isRoutineDocs', () => {
   const commit = (...paths: string[]): CommitFiles => ({ parents: 1, files: paths.length, paths });
 
-  it.each(['docs/status.md', 'docs/history.md', 'docs/working.md', 'docs/onboarding.md', 'docs/editor-craft.md', 'docs/plans/2027-01-05-x.md'])(
+  it.each(['docs/status.md', 'docs/history.md', 'docs/onboarding.md', 'docs/editor-craft.md', 'docs/plans/2027-01-05-x.md'])(
     'lets %s through',
     (path) => expect(isRoutineDocs(commit(path))).toBe(true),
   );
@@ -107,6 +107,7 @@ describe('isRoutineDocs', () => {
     'docs/decisions.md',
     'docs/operations.md',
     'docs/environment.md',
+    'docs/working.md',
     'docs/new.md',
     'docs/status.md.ts',
     'docs/plans/x/y.md',
@@ -227,6 +228,13 @@ describe('runGuard', () => {
     expect(result.exitCode).toBe(1);
     expect(calls).toEqual([]);
     expect(result.output).toContain(`::error::main guard: FAIL: main deleted by ${EINAR}`);
+  });
+
+  it('fails closed when GitHub lists no commit for a push', async () => {
+    const { gh } = fakeGh(mergedPulls(), []);
+    const result = await run(push(), gh);
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('no new commits were listed');
   });
 
   it('fails closed when the GitHub API call fails', async () => {

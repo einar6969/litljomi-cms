@@ -1,6 +1,6 @@
 # Onboarding a client
 
-The order of work for a new client, learned from the first two: what to decide, what must be true before a step, what done means, and the trap met there. It is guidance; adapt it to the client. The commands are in [operations.md](operations.md) ("section N" below), the hosted settings in [environment.md](environment.md), and "§" is [architecture.md](architecture.md).
+The order of work for a new client, learned from the first two, DLD ("the first client") and LABAK ("the second"): what to decide, what must be true before a step, what done means, and the trap met there. It is guidance; adapt it to the client. The commands are in [operations.md](operations.md) ("section N" below), the hosted settings in [environment.md](environment.md), and "§" is [architecture.md](architecture.md).
 
 The steps name what Einar does. The rest is the session's, which decides how to split and review it.
 
@@ -18,7 +18,7 @@ The steps name what Einar does. The rest is the session's, which decides how to 
 
 **Why the split:** the Hub is about the platform. A client's project record grows with the client, and belongs where Einar works with that client. No correspondence, price, personal contact detail or client-facing draft goes in this repository.
 
-The workspaces aren't under version control, so keep what must not be lost in the site's repository or say that a copy is needed. Check a state at its source before writing it down: a report is not proof.
+Ask Einar where the new client's workspace is. The workspaces aren't under version control, so keep what must not be lost in the site's repository or say that a copy is needed. Check a state at its source before writing it down: a report is not proof.
 
 ## The steps
 
@@ -38,7 +38,7 @@ The workspaces aren't under version control, so keep what must not be lost in th
 | 12 | The email to the client | sends it |
 | 13 | Inviting the client's editors | runs the invitations |
 | 14 | The walkthrough | holds it |
-| 15 | The leave-behind | none |
+| 15 | What this client taught | none |
 | 16 | Clean-up | none |
 
 Steps 4, 5 and 6 don't wait for each other and start together once step 2 is approved. Step 10 runs beside everything.
@@ -69,7 +69,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 
 - **Who:** sessions build under the Hub's own rules ([working.md](working.md)); Einar approves the list and each deploy.
 - **Before:** a list of enhancements with a rough size each, in two tracks: what this client needs before its editors start, and what only makes the platform better. Einar approves which go in. The second never delays the first.
-- **Do:** every enhancement is generic, for all tenants; nothing shaped for one client in core ("improve the platform, don't work around it"). Parallel PRs land as one integration PR. A migration is additive and rehearsed as an upgrade on a local database that holds rows.
+- **Do:** every enhancement is generic, for all tenants; nothing shaped for one client in core ("improve the platform, don't work around it"). Parallel PRs land as one integration PR. A migration is additive and rehearsed as an upgrade ([operations.md](operations.md), section 8).
 - **Done:** merged under the merge rule and on production.
 - **Trap:** PRs built side by side passed review one by one and still collided: two migrations with one number, and one database function replaced twice, the second from the old body. Only the integration branch showed it.
 

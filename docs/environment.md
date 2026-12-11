@@ -18,9 +18,9 @@ How production is configured where no file in this repository holds it: Supabase
 **Rules for working here.**
 
 - **Einar does every login and enters every key and password.** An agent works in a dashboard only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
-- **The dashboard and the SQL editor can show secrets.** Don't open or copy a key on a settings page, and never select from `vault.decrypted_secrets` or a secret column.
-- **One SQL statement at a time,** each with its result read before the next. The editor may show only the last of several.
-- Run `supabase config push` never: `supabase/config.toml` describes the local stack and would send its values to production.
+- **The dashboard can show secrets:** don't open or copy a key on a settings page.
+- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) is run only as written in these documents, or after Einar has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
+- **Never run `supabase config push`:** `supabase/config.toml` describes the local stack and would send its values to production.
 - **A change to an Auth setting, template or hook is followed by section 4.**
 - `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
 
@@ -74,7 +74,7 @@ Expected: `signup_disabled` (HTTP 422), and `select count(*) from auth.users whe
 
 ## 3. Email templates
 
-The **six** files in `supabase/templates/` are pasted unchanged into the hosted project's Auth templates, each with its subject from `supabase/config.toml`. A hosted project doesn't read the local files: without this it sends Supabase's English defaults, whose links sign in on GET. **After a change to a template, paste it again** and compare the saved body with the file after reloading the page: a scripted click on "Save changes" has been seen not to save.
+The **six** files in `supabase/templates/` are pasted unchanged into the hosted project's Auth templates, each with its subject from `supabase/config.toml`. A hosted project doesn't read the local files: without this it sends Supabase's English defaults, whose links sign in on GET. **After a change to a template, paste it again:** first check that the hosted body still equals the file's previous version (a difference means someone edited it there: stop and find out), then paste, save, and compare the saved body with the file after reloading the page: a scripted click on "Save changes" has been seen not to save. The dashboard's editor is Monaco: a script reads and sets its model, not the visible text.
 
 | File | Template | Subject (`config.toml`) | What it carries |
 |---|---|---|---|
@@ -93,7 +93,7 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 
 What keeps sign-in right on the hosted project is three things together, and all three live in the dashboard, where a change can undo them silently: the hook, the six templates and the code length. Auth reports every emailed link as `otp`, so the hook can't refuse a magic link without also refusing invitations.
 
-**When to run it:** after any change to hosted Auth settings, templates or hooks, after enabling the hook on a new project, and after a restore (decision 20).
+**When to run it** (decision 20): after any change to hosted Auth settings, templates or hooks, whether in the dashboard, through the Management API or by a configuration push; after enabling the hook on a new project; after a restore; and before a client's launch or any other acceptance.
 
 **Who:** an agent runs the dashboard and SQL checks and the public `curl` requests, in a browser session Einar signed in to; Einar invites and deletes the test account, reads its mailbox and does every sign-in. Record the date, the trigger and each result in [history.md](history.md), without secrets.
 
@@ -105,14 +105,14 @@ What keeps sign-in right on the hosted project is three things together, and all
 |---|---|---|---|
 | S1 | Authentication hooks page | Agent | Custom Access Token hook **enabled**, Postgres, `private.sign_in_access_token` |
 | S2 | Function and grants: section 12, "The hook", step 2, statements 2a–2f, each on its own | Agent | As there: execute only for the owner and `supabase_auth_admin`, which has nothing else in `api`, `cms` or `private`; not `SECURITY DEFINER`; `search_path` empty; the old `private.passwordless_access_token` gone |
-| S3 | Hosted templates and code length: the Auth email templates page and the email provider's settings | Agent | Each of the six hosted templates has the subject and the body of its repository file (section 3), so `magic_link` and `confirmation` hold no `{{ .ConfirmationURL }}`, `{{ .TokenHash }}` or `{{ .Token }}` and no placeholder but `{{ .SiteURL }}`; Email OTP Length **10**; Email OTP Expiration **86400** |
+| S3 | Hosted templates and code length: the Auth email templates page and the email provider's settings | Agent | Each of the six hosted templates has the subject and the body of its repository file (section 3), so `magic_link` and `confirmation` hold no `{{ .ConfirmationURL }}`, `{{ .TokenHash }}` or `{{ .Token }}` and no placeholder but `{{ .SiteURL }}`; Email OTP Length **10**; Email OTP Expiration **86400**; Token verifications **30 per 5 minutes** per address |
 | S4 | Sign-up and anonymous sign-in, with the publishable key (commands below), then S4c in the SQL editor | Agent | Both refused with HTTP **422**, no token: sign-up `signup_disabled`; anonymous `signup_disabled` or `anonymous_provider_disabled` (record which); S4c `0` |
-| S5 | Invite: Einar invites the test account from the dashboard (Authentication, Users, "Invite user"; confirm the path at execution time), opens the mail in a private browser window and presses "Halda áfram" | Einar | The mail ("Þér er boðið í Litljómi vefstjórn") links to `https://vefstjorn.is/auth/confirm?token_hash=…&type=invite`; opening it shows only the confirm page and its button; the button's POST signs in and opens the set-password page; Einar sets a throwaway password and reaches the CMS |
+| S5 | Invite: Einar invites the test account from the dashboard (Authentication, Users, "Invite user"), opens the mail in a private browser window and presses "Halda áfram" | Einar | The mail ("Þér er boðið í Litljómi vefstjórn") links to `https://vefstjorn.is/auth/confirm?token_hash=…&type=invite`; opening it shows only the confirm page and its button; the button's POST signs in and opens the set-password page; Einar sets a throwaway password and reaches the CMS |
 | S6 | Password sign-in: Einar signs out, then signs in at `/login` with a wrong password, then with the right one | Einar | Wrong password: "Innskráning tókst ekki. Athugaðu netfang og lykilorð og reyndu aftur." (decision 72.5); right password: signed in |
 | S7 | Reset: Einar signs out, uses "Gleymt lykilorð?" for the test account, opens the mail and presses "Halda áfram", sets a new password; signs out; signs in with the old password, then with the new one, and stays signed in | Einar | The mail ("Nýtt lykilorð í Litljómi vefstjórn") links to the confirm page with `type=recovery`; the button's POST opens the set-password page; the old password gets S6's message; the new one signs in |
 | S8 | Magic-link and code request, with the publishable key (command below), for the test account; Einar reads the mail that arrives | Agent (request), Einar (mailbox) | HTTP **200**; the mail ("Innskráning í Litljómi vefstjórn") says that sign-in is with email and password at `https://vefstjorn.is`, and holds **no link to `/auth/confirm`, no token hash and no code**: no run of digits, and no `token_hash` anywhere in the message source ("show original" or equivalent) |
 | S9 | SQL editor (S9a–S9c), while the test account still exists and Einar is still signed in from S7 | Agent | S9a: one id (`<test-account-id>`); S9b: every method on the project is `password`, `otp` or `totp`; S9c: `password_rows` at least `1` |
-| S10 | Einar deletes the test account in the dashboard (Authentication, Users; confirm at execution time); then S10a and S10b | Einar (deletion), agent (SQL) | The account is gone: S10a and S10b each **0** |
+| S10 | Einar deletes the test account in the dashboard (Authentication, Users); then S10a and S10b | Einar (deletion), agent (SQL) | The account is gone: S10a and S10b each **0** |
 
 **S4 and S8 requests.** Each in one shell command that starts with section 2's URL check, so a wrong URL stops it before anything is sent. They print only error codes and HTTP codes.
 
@@ -124,7 +124,7 @@ What keeps sign-in right on the hosted project is three things together, and all
     | jq -r '.error_code // "no error_code: anonymous sign-in may be on"'
   ```
   Expected `signup_disabled` or `anonymous_provider_disabled`.
-- **S4c** (SQL editor). Expected `0` (confirm at execution time that the hosted Auth version has the column):
+- **S4c** (SQL editor). Expected `0`:
   ```sql
   select count(*) from auth.users where is_anonymous;
   ```
@@ -223,6 +223,8 @@ if [ "$VERCEL_ENV" = "production" ]; then exit 1; else exit 0; fi
 
 **DNS.** `vefstjorn.is` points at Vercel. Nothing in a client's zone is ever changed for the Hub.
 
+**Not settled:** `vefstjorn-demo` has Vercel's managed `crs` firewall rules in log mode, left from a test in November. Whether they cost anything was never checked.
+
 ## 8. Secrets
 
 Every hosted secret is made for this project alone. Rotating one is in [operations.md](operations.md), sections 3 and 4. Who may hold which is a guarantee (§8.2).
@@ -283,7 +285,7 @@ Sites hold no Supabase credentials and no API URL (§8.1): they read only public
 - a value contains characters that cannot occur in it: `NEXT_PUBLIC_SUPABASE_URL` must be exactly `https://`, 20 lowercase letters or digits (the project reference) and `.supabase.co`, with nothing before or after; the keys may contain only letters, digits, `.`, `_` and `-` (this also keeps quotes, spaces, `$`, `%`, `\` and a stray carriage return out of the curl configuration);
 - the URL is not the hosted project's: Einar passes the project reference as `EXPECT_REF`, taken from his Supabase dashboard (or his own records), never from a repository file, and the URL must be `https://$EXPECT_REF.supabase.co`.
 
-A refusal prints a `FAILED:` line naming the variable, never its value. Before its first request, a script prints the target host (`target: <project-ref>.supabase.co`). A local-stack URL (for example `http://127.0.0.1:54321`, as `.env.local` holds for local work) is refused, so a script can never run against the local stack by mistake; the scripts read the separate file `.env.production.local`, which holds the hosted project's values, and `.env.local` is not swapped. **Confirm at execution time** that the hosted project's reference has 20 characters and that the publishable and secret keys contain only the characters above. If the hosted URL or a key has another shape, stop and report; do not loosen the check.
+A refusal prints a `FAILED:` line naming the variable, never its value. Before its first request, a script prints the target host (`target: <project-ref>.supabase.co`). A local-stack URL (for example `http://127.0.0.1:54321`, as `.env.local` holds for local work) is refused, so a script can never run against the local stack by mistake; the scripts read the separate file `.env.production.local`, which holds the hosted project's values, and `.env.local` is not swapped. If the hosted URL or a key has another shape, stop and report; do not loosen the check.
 
 ## 11. `boundary-check`: A1–A4 on the hosted project
 

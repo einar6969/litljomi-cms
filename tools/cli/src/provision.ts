@@ -3,7 +3,7 @@
 //
 // Safety rules (decision 44, docs/environment.md section 10; all but the stdin rule live in ./hosted.ts,
 // shared with `boundary-check`):
-// - The env file is read as text, never executed, with the rules of the runbook's `env_value`: each
+// - The env file is read as text, never executed, with the `env_value` rules of docs/environment.md section 10: each
 //   needed name exactly once on a plain NAME=value line, its value matching a fixed pattern. A
 //   refusal names the variable, never its value.
 // - The URL must be https://<--expect-ref>.supabase.co; any other host (loopback included) is refused.

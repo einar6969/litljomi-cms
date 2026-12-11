@@ -1,7 +1,7 @@
 // The safety rules shared by the commands that reach the hosted production project (`provision`,
 // `boundary-check`; decisions 44 and 46; docs/environment.md section 10).
 //
-// - The env file is read as text, never executed, with the rules of the runbook's `env_value`: each
+// - The env file is read as text, never executed, with the `env_value` rules of docs/environment.md section 10: each
 //   needed name exactly once on a plain NAME=value line, its value matching a fixed pattern. A
 //   refusal names the variable, never its value.
 // - The URL must be https://<--expect-ref>.supabase.co; any other host (loopback included) is refused.
@@ -104,7 +104,7 @@ export function requiredFlag(p: ParsedArgs, name: string, pattern: RegExp): stri
 // ---------------------------------------------------------------------------------------------
 // The env file (docs/environment.md section 10, `env_value`)
 
-/** NAME's value from the env file's text; refuses, naming only NAME, as the runbook's env_value does. */
+/** NAME's value from the env file's text; refuses, naming only NAME, as the env_value there does. */
 export function envValue(text: string, name: string, allowed: RegExp, file: string): string {
   const assigned = new RegExp(`^\\s*(export\\s+)?${name}\\s*=`);
   let count = 0;

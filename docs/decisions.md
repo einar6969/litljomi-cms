@@ -63,7 +63,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [51](#51) | Hosted acceptance of M2 and M3, and the rulings of 2026-11-04 | Active in part | Item 4, the two-hour withdrawal bound, stands. The rest is acceptance history |
 | [52](#52) | Rulings on C5's four "Decisions for Einar" | Active in part | Items 1 and 3 stand; item 4 was built |
 | [53](#53) | M4's scope and where it runs | Active in part | Item 1 is replaced by 56. Offboarding stays parked; suspend and revoke stand |
-| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Item 5: routine docs may be pushed directly, consequential ones go through a PR (Einar, 2026-12-11) |
+| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11) |
 | [55](#55) | Single-tenant restore dropped | Active |  |
 | [56](#56) | On-demand export dropped | Active |  |
 | [57](#57) | M4 unfrozen, and how GitHub is used | History | How M4 ran; replaced by 75 |
@@ -696,7 +696,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 54
 
-*Active in part. Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Item 5: routine docs may be pushed directly, consequential ones go through a PR (Einar, 2026-12-11).*
+*Active in part. Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11).*
 
 54. **Rulings of 2026-11-05 on the repo, W1 and docs (Einar).** Einar in chat, verbatim: "i made the repo public so i dont have to pay for extra CI billing."; "github billing is not an issue, since the repo is public. drop it."; "no secrets are in the repo."; "no need for the gated staging advance, W1 was a part of M3 which is completed and verified."; asked whether to defer or drop W1's staging run: "Drop it"; "CI IS ACTIVE AND WORKS. DONT THINK ITS NOT."; "THERE IS NEVER A NEED TO OPEN A PR WHEN THE COMMIT ONLY INTRODUCES DOCUMENTS."; "lets go, youre the new king!"; "one thing that needs attention is the github repo approach, like here youre just gonna update some docs and stuff, that could just be local stuff."
 

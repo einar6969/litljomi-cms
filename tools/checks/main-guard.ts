@@ -32,9 +32,10 @@ const MAIN = 'refs/heads/main';
 /**
  * The documents that may be pushed straight to `main`. A list of what is allowed, so a new document
  * needs a pull request until it is named here. Not here on purpose: the architecture, the decisions,
- * the operating procedures, the hosted configuration, CLAUDE.md and the agent definitions.
+ * how work is reviewed and merged, the operating procedures, the hosted configuration, CLAUDE.md and
+ * the agent definitions.
  */
-const ROUTINE_DOCS = /^docs\/(?:(?:status|history|working|onboarding|editor-craft)\.md|plans\/[^/]+\.md)$/;
+const ROUTINE_DOCS = /^docs\/(?:(?:status|history|onboarding|editor-craft)\.md|plans\/[^/]+\.md)$/;
 /** GitHub lists at most this many files of a commit in one answer; a commit with as many is not judged by them. */
 const MAX_LISTED_FILES = 300;
 
@@ -116,6 +117,8 @@ export async function runGuard(input: {
   let verdict: Verdict;
   try {
     const shas = event.ref === MAIN ? await newCommitShas(event, gh) : [];
+    // A push that only moves `main` forward brings commits. None listed means the answer can't be trusted.
+    if (event.ref === MAIN && !event.deleted && shas.length === 0) throw new Error('no new commits were listed for the push');
     const pulls: Record<string, PullSummary[]> = {};
     const routineDocs = new Set<string>();
     for (const sha of shas) {

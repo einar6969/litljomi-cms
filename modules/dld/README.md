@@ -4,7 +4,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 
 | | |
 |---|---|
-| Site | `https://dld.litljomi.is`, to move to `https://dld.is` |
+| Site | `https://dld.litljomi.is`, to move to `https://dld.is`, which still serves the client's old WordPress site |
 | Site repository | `einar6969/dld` (private). Its `README.md` is the site's own reference, with the integration in "Litljómi CMS Hub" |
 | Local checkout | `~/Documents/Litljómi ehf/Projects/2026/LAW Takeover/DLD/dld-is`. It can be stale: read the state from the remote |
 | Vercel project | `dld` |

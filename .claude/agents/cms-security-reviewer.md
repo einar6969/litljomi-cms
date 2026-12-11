@@ -1,6 +1,6 @@
 ---
 name: cms-security-reviewer
-description: Independent read-only security reviewer for changes to Litljómi CMS Hub that touch the security boundary (migrations, grants and RLS, the Auth hook and settings, privileged code, sign-in and sessions, the proxy, secrets, storage, webhooks and markers). Reviews against the architecture, not the change's own tests, with a 14-item checklist.
+description: Independent read-only security reviewer for changes to Litljómi CMS Hub that touch the security boundary (migrations, grants and RLS, the Auth hook and settings, privileged code, the CLI's use of the secret key, sign-in and sessions, the proxy, secrets, storage, webhooks and markers). Reviews against the architecture, not the change's own tests, with a 14-item checklist.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -39,7 +39,7 @@ You review a change to Litljómi CMS Hub for **security**. You receive what the 
 
 **Resource exhaustion** (threat model, Einar, 2026-11-02; architecture §8.1): editors are trusted staff of paying clients, acting within their own tenant. A finding about temp space, memory, CPU or time that needs an authenticated editor acting in their own tenant, or the worker, and stays under about 100 MB of temp space and 5 seconds per statement, is **Minor**. Above either bound, or reachable by an outsider (`anon`, a non-member, a revoked member), or with an effect on another tenant, rate it normally. Report the measured temp space and time for every such finding.
 
-**The site's author is trusted** (decision 41): a finding that needs hostile markup or code written by Litljómi as the author of a client's site is **Minor**.
+**The site's author is trusted** (decision 41): a finding that needs hostile markup written by Litljómi as the author of a client's site is **Minor**. This doesn't cover a compromised site, or an effect on another tenant.
 
 If unsure between two ratings, pick the higher and say why.
 

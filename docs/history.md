@@ -10,14 +10,14 @@ What happened, kept short: changes an editor can see, shipped initiatives, incid
 
 One line per change an editor can see, newest first, written in the change that makes it. A handbook is checked against this list before a walkthrough. Routine deploys aren't listed anywhere: `git log --first-parent origin/production` shows them, Vercel shows whether each one succeeded, and the pull request shows how it was checked.
 
-| Date | PR |What an editor sees |
+| Date | PR | What an editor sees |
 |---|---|---|
 | 2026-12-08 | #139 (R13: the bounded follow-on build) | **Every tenant:** a publish or unpublish made while another one of the same site is being built now goes live a few seconds after that one, instead of waiting up to a minute for the next scheduled check. No text or control changes. |
 | 2026-12-04 | #134 (Phase 5, P1: adaptive panel polling) | **Every tenant:** after „Birta“ or „Taka af vef“, the panel shows „Birt á vef“ / „Tekið af vef“ about a second sooner on average, up to two. It checks every half second while the result is due, and less often after. A panel in a background tab stops checking and checks again as soon as the tab is shown. After a failed check it waits longer before the next one. No text or control changes. |
 | 2026-12-04 | DLD site `e5f0c8d`, LABAK site `e9b2ef1` (functions in Frankfurt) | **DLD and LABAK:** „Birt á vef“ / „Tekið af vef“ arrives a second or two sooner again, about 3–4 s after „Birta“. No text or control changes. |
 | 2026-12-04 | #128 (deployed 2026-12-04) | **LABAK only, a fix:** publishing or taking off a news item older than the newest twelve now reaches „Birt á vef“ / „Tekið af vef“. Before, it stayed „Ekki staðfest á vef“ since the site lists /frettir in pages (the CMS looked only at the first page). No text or control changes. |
 | 2026-12-04 | LABAK site `996e41a` (SDK 0.3.0) | **LABAK only:** after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in about 6 s instead of over a minute. No text or control changes. |
-| 2026-12-04 | DLD site `82094a7` (SDK 0.3.0) | **DLD only:** after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in about 5 s instead of about a minute. No text or control changes. LABAK follows (docs/plans/2026-12-04-phase3-rollout.md). |
+| 2026-12-04 | DLD site `82094a7` (SDK 0.3.0) | **DLD only:** after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in about 5 s instead of about a minute. No text or control changes. LABAK follows (tag: `docs/plans/2026-12-04-phase3-rollout.md`). |
 | 2026-12-03 | #123 | **Demo only** (the demo site runs SDK 0.3.0; DLD and LABAK unchanged until their sites upgrade): after „Birta“ or „Taka af vef“, „Birt á vef“ / „Tekið af vef“ arrives in seconds rather than about a minute, since the site reads the new release from Storage's origin and the CMS no longer waits for the CDN (tag: `docs/plans/2026-12-03-publish-latency.md`). No text or control changes. |
 | 2026-12-03 | #116 | **DLD only; copy approved by Einar on 2026-12-03.** In „Myndir á vefnum", „Um okkur – mynd efst" has a help line under its label: „Ef mynd er valin hér kemur hún í stað myndbandsins efst á Um okkur. Annars birtist myndbandið.“ (A module can now give a field help text; only image fields show it so far.) Nothing else changes. |
 | 2026-12-03 | #115 | **A fix, every tenant:** an entry or single page whose saved content is again what the site has (a character typed and deleted, an optional field cleared back to empty, an edit undone) reads „Birt á vef“ again, in the editor and in lists and their „Óbirtar breytingar“ filter, instead of „Óbirtar breytingar“; no „Birta“ needed. An entry already showing „Óbirtar breytingar“ for this reason when the fix is deployed goes back at its next save. No new text. |
@@ -97,7 +97,7 @@ PRs #94 and #99 changed nothing an editor sees.
 | A webhook secret rotated with no failed delivery | **Hosted:** four releases, 5 November | `C6.md` |
 | A new tenant from the runbook in under an hour | **Hosted:** 26 min 36 s | `C6.md` |
 | Secure password change (decision 21) | **Local:** Auth v2.197.0 | `docs/verification/decision-21-secure-password-change.md` |
-| No secret in the repository's history (S18) | 587 commits scanned by pattern and entropy, 5 November | `docs/verification/m5-review.md` |
+| No secret in the repository's history (S18) | 587 commits scanned by pattern and entropy, 5 November | `docs/verification/m5-review.md`; the commands in `docs/runbooks/production.md`, G2.0 |
 | Publishing in seconds (R12) | **Hosted:** DLD's editors' first ten publishes, median 4.8 s; for LABAK controlled publishes only, all from Einar's account | `docs/plans/2026-12-08-publish-latency-closure.md` |
 | A publish during a build doesn't wait for the sweep (R13) | **Hosted:** 15 of 15 in five bursts, 2.5–8.3 s | The same |
 | Two imports compared word for word with their sources | **Hosted:** DLD 16 November, LABAK 23 November | The clients' records |

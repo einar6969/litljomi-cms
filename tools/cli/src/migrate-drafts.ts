@@ -14,7 +14,7 @@
 // build upcasts them when reading (M2-05).
 //
 // It reads its key as `provision` and `boundary-check` do (./hosted.ts): the env file is read as
-// text with the runbook's `env_value` rules, the URL must be https://<--expect-ref>.supabase.co,
+// text with the `env_value` rules of docs/environment.md section 10, the URL must be https://<--expect-ref>.supabase.co,
 // requests go only to that origin with the key in headers, and server errors are reduced to status,
 // code and message with the key redacted. Output is entry ids, versions and counts, never draft data.
 import type { ContentType, ModuleManifest } from '@litljomi/cms-schema';
