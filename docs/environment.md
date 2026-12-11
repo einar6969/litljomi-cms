@@ -20,7 +20,7 @@ How production is configured where no file in this repository holds it: Supabase
 | | |
 |---|---|
 | Cost | $25 a month for the organisation, with $10 of compute credit in it, which covers Micro for one project |
-| Included each month | 100 GB of files, 250 GB of traffic and another 250 GB from the CDN's cache, 8 GB of database disk |
+| Included each month | 100 GB of files, 250 GB of traffic and another 250 GB from the CDN's cache, 8 GB of database disk. In use on 2026-12-11: 1.69 GB of files, and a database of 23 MB |
 | Compute | Micro: 2 shared ARM cores, 1 GB of memory, 60 direct connections. It bursts, as Nano did; dedicated cores begin at Large. A change restarts the database |
 | Backups | The database, daily, kept 7 days. Not the files. [operations.md](operations.md), section 7 |
 | Spend cap | **To be on:** it stops files, traffic and image transformations at what is included, rather than billing past it |

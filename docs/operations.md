@@ -855,7 +855,6 @@ select count(*) from auth.mfa_factors f join auth.users u on u.id = f.user_id wh
 
 The first lists the address. The second returns `1`.
 
-
 ### Recover a lost factor
 
 **HOSTED: owner SQL.** Owner: Einar, and nobody else, in the SQL editor. Use the SQL, not the dashboard: these statements were tried on the local stack, and the dashboard's user page wasn't. There are no recovery codes.
@@ -907,19 +906,22 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 - **Supabase backs the database up daily and keeps 7 days** (Pro, since 2026-12-11). A restore loses what was written since the backup: up to a day.
 - **The files in Storage are not in it.** The backup holds only their names and sizes. A file deleted since the backup stays deleted, though the restored database lists it.
 - A restore is of the whole project, so it **rolls back every tenant**. One tenant can't be restored alone, and no per-tenant export exists (decisions 55 and 56). To undo one tenant's mistake with an older entry version, restore that revision in the editor and publish it (§8.4). That's the only way that touches one tenant.
-- **To look before rolling anyone back,** Pro can restore a backup into a new project instead (Database, Backups, "Restore to a new project"; beta in December 2026). It copies the database, accounts and Vault secrets included, not the files or the Auth settings, and is billed as another project while it exists. It is a way to see or copy out what was lost. Creating it, and deleting it afterwards, are Einar's.
-- It rolls back the database, including memberships, audit rows and the secrets in Vault.
+- **To look before rolling anyone back,** Pro can restore a backup into a new project instead (Database, Backups, "Restore to a new project"; beta in December 2026). It copies the database, accounts and Vault secrets included, not the files or the Auth settings, stays in the same region, and is billed as another project while it exists. It is a way to see or copy out what was lost. **It is a second copy of production,** without its sign-in rules: Einar creates it, turns sign-up off first, connects nothing to it, exposes no schema and puts none of its keys in a file. Section 1 and the SQL rules of [environment.md](environment.md) apply to it. He deletes it the same day, and both times are recorded.
+- **It undoes protections as well as mistakes.** Memberships, platform admins, tenant statuses, passwords, second factors, the audit log and the secrets in Vault go back too. An editor removed since the backup has access again, and **an entry taken off a site since the backup counts as published again: the next release would put it back.** So the CMS is held from before the restore until steps 5 and 6 are done.
 
-**Steps.** Owner: Einar. The menu path and the restore's effects are to be confirmed against Supabase's current documentation at execution time. They have never been run.
+**Steps.** Owner: Einar. Nobody has run them. The session that prepares a restore confirms each against Supabase's and Vercel's documentation of the day, and rehearses step 6 on a local stack.
 
-1. Tell every affected client first. Note the time of the backup. Everything after it is lost.
-2. In the Supabase dashboard, open Database, Backups, and restore the chosen backup. The project is down while it runs.
-3. Check the project: `supabase migration list` shows no missing row. A migration newer than the backup is applied again with section 8.
-4. Verify sign-in ([environment.md](environment.md), section 4).
-5. Confirm the Auth settings against the table in environment.md, section 2.
-6. Check each site. A webhook secret rotated after the backup is now back to its old value in Vault, while the site holds the new one. Deliveries will fail until they match, so rotate it (section 3).
-7. Check the files. They did not roll back: a file uploaded since the backup is in Storage with no row for it, and one deleted since is listed but gone. If `current.json` names a newer release than the database knows, publish once per tenant and run the check in section 1.
-8. Record what was lost, by tenant.
+1. **Tell every affected client.** Note the time of the backup. What was written after it is lost.
+2. **Hold the CMS:** `vercel project pause vefstjorn`. Editors get an error page and the worker and its sweep stop. The clients' sites are other projects, and keep serving their last release. **Verify:** `https://vefstjorn.is` no longer answers with the sign-in page, and the sweep has stopped in the logs.
+3. **List what must be done again,** and keep the list outside the database, because the audit log rolls back with the rest. Everything since the time of the backup: memberships and platform admins removed; tenants suspended; entries taken off a site, put in the trash or deleted for good; accounts whose password or second factor was reset for safety; webhook and preview secrets rotated. If the database can't be read, ask Einar and each client for the same.
+4. **Restore:** in the Supabase dashboard, Database, Backups, the chosen backup. The project is down while it runs. Then `supabase migration list` shows no missing row; a migration newer than the backup is applied again with section 8.
+5. **Put the protections back, before anything else:** remove those memberships and admins, suspend those tenants (section 5), reset those accounts and end their sessions (section 6 for a lost factor; the rest in the dashboard, Authentication, Users). Compare the Auth settings with the table in environment.md, section 2.
+6. **Take the listed entries out of publication while the CMS is still held.** „Taka af vef“ isn't enough: each withdrawal builds a release, and the first would carry the others. It takes SQL, and none is written: Einar approves the exact statement, after it has been rehearsed. **Until it has run and been checked, the CMS stays paused.**
+7. **The secrets.** A webhook or preview secret rotated after the backup is back to its old value in Vault, while the site holds the new one. Deliveries or previews fail until they match, so rotate it (sections 3 and 4).
+8. **Let the CMS go:** `vercel project resume vefstjorn`. Verify sign-in ([environment.md](environment.md), section 4).
+9. **Publishing.** If a site's `current.json` names a newer release than the database knows, builds are refused (`the current pointer already names release …`) until the numbers have passed it. Publish until one is delivered, then run the check in section 1 for each tenant, and see that no listed entry is on a site.
+10. **The files.** They did not roll back: one uploaded since the backup is in Storage with no row for it, and one deleted since is listed but gone. One overwritten since (`current.json` is, at each publish) may not match its row: check that it can be read.
+11. Record what was lost, and what was done again, by tenant.
 
 ## 8. Advance `production`
 
@@ -972,7 +974,7 @@ git push origin origin/main:refs/heads/production
 
 Never force the push to `production`. It must be a fast-forward.
 
-**Never roll the CMS back to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, roll forward soon, and clean what was published meanwhile with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11). Never copy originals into `media-public`.
+**Never roll the CMS back to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, roll forward soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
 
 **Verify:**
 
