@@ -1328,9 +1328,6 @@ begin
   where d.release_id = x.release_id and d.site_id = x.site_id;
   insert into cms.site_deliveries select x.* from jsonb_populate_recordset(null::cms.site_deliveries, l -> 'deliveries') x
   where exists (select 1 from cms.sites s where s.tenant_id = x.tenant_id and s.id = x.site_id);
-  -- Not the last release's: without it the sweep calls each site again, and checks it, once its tenant is open.
-  delete from cms.site_deliveries d using (select distinct on (r.tenant_id) r.id from cms.releases r where r.status = 'delivered'
-    order by r.tenant_id, r.number desc) last where d.release_id = last.id;
 
   -- The entries: trash, order and slugs as they were, then the ones created since.
   create temp table was on commit drop as
@@ -1378,6 +1375,15 @@ begin
     revision_id = (select r.id from cms.revisions r where r.id = x.revision_id)
   from jsonb_populate_recordset(null::cms.publish_requests, l -> 'requests') x
   where q.id = x.id and (q.status <> 'committed' or q.release_id is null);
+
+  -- Without its last release's delivery, the sweep calls a site again and checks it, once the tenant is open. One that
+  -- withdrew something keeps it, with the checks in it: the housekeeping release that follows calls the site.
+  delete from cms.site_deliveries d using (select distinct on (r.tenant_id) r.id, r.tenant_id, r.number, r.public_assets
+    from cms.releases r where r.status = 'delivered' order by r.tenant_id, r.number desc) last
+  where d.release_id = last.id
+    and not exists (select 1 from cms.publish_requests q where q.release_id = last.id and q.action = 'unpublish')
+    and coalesce((select p.public_assets from cms.releases p where p.tenant_id = last.tenant_id and p.status = 'delivered'
+      and p.number < last.number order by p.number desc limit 1), '{}') <@ coalesce(last.public_assets, '{}');
 
   -- The proof: nothing is published that was not, and nothing that was is missing.
   select count(*) into n from cms.entries e full join was w on w.id = e.id
@@ -1444,10 +1450,10 @@ where e.archived_at is null order by 1, 2, 3;
 
 The last command lists the entries that the site's newest pages showed in step 2 in exactly the version the database has. **They may stay, unless the client or an alert mail in step 1 named them:** take those out by hand.
 
-*b. The rest is decided by a person.* Every other entry was withdrawn or changed since the backup, or was seen in two versions (`doubtful.txt`), or is on no page, or its bundle is gone (a tenant that has published twice since the backup). For each one, Einar or the client compares the saved page with the text in the database, and adds it only if it is the same: `{"<id>": "<revision>"}`, from `published.json`. **In doubt, leave it out.** Then all tenants' lists become one:
+*b. The rest is decided by a person.* Every other entry was withdrawn or changed since the backup, or was seen in two versions (`doubtful.txt`), or is on no page, or its bundle is gone (a tenant that has published twice since the backup). For each one, Einar or the client compares the saved page with the text in the database, and adds it only if it is the same: `{"<id>": "<revision>"}`, from `published.json`. **In doubt, leave it out.** It goes into the tenant's own `keep-<tenant>.json`. Then the lists of the tenants handled now, and no others, become one:
 
 ```sh
-jq -sc add keep-*.json > keep.json; cat keep.json
+jq -sc add keep-<tenant>.json keep-<tenant>.json > keep.json; cat keep.json
 ```
 
 *c. A number no site has seen.* **For every tenant that is handled now, also one that has never had a release here:** it may have had its first since the backup. The highest release in its `-before/release.txt` plus 1,000, or `last_number` plus 1,000 if it has no site. A tenant created since the backup is made again first (section 2, step 7) and suspended at once (section 5), and gets a number like the others. Write them to `numbers.json`, as `{"<tenant>": <number>}`. Then, for each:
@@ -1479,7 +1485,7 @@ put() { # <file> <path in the bucket>
 put bundle "$1/releases/$2.json"; put pointer "$1/current.json"
 ```
 
-**Verify:** two `written:` lines for each tenant, and `held.sql` still gives only zeros.
+**Verify:** two `written:` lines for each tenant, and `held.sql` as before. (Once another tenant is open, its members, sessions and passwords are counted, and its pointer is no longer held. `requests_waiting` may be its own too.)
 
 *d. Withhold everything else,* for the tenants in `numbers.json`, in one transaction. No other tenant is touched:
 
@@ -1583,7 +1589,7 @@ A site with a preview secret gets a new one in the same way (section 4). A site 
 **Step 8. Access, an hour after the hold at the earliest.** Until then a token from before may still be valid. Everybody's password is gone, so each person sets a new one through „Gleymt lykilorð?“, once the CMS is open.
 
 - **Path A:** first write the people who are **not** to get access again, whom a client named in step 1, to `out.json`, as `["<tenant>: <address>"]`; `[]` if there is nobody. Then `bash run.sh access.sql && bash run.sh people.sql`. It gives back the ledger's other memberships. `left_out` repeats the list; `invite_or_ask` lists people it left out: an account made since the backup is invited again; **one whose address has changed is Einar's to settle.** `accounts_deleted_since` are accounts that should not exist: they have no access, and Einar decides whether to delete them.
-- **Path B:** Einar names each editor from memory and the clients' word, never from the database, and adds them with `provision editor --email` (section 5).
+- **Path B:** Einar names each editor from memory and the clients' word, never from the database, and adds them with `provision editor --email` (section 5), **to a tenant that has been through step 6 only:** `withhold.sql` refuses one with members.
 
 ```sql
 -- access.sql: path A, an hour after the hold. The ledger's memberships, for accounts that still have the same
@@ -1592,7 +1598,8 @@ do $access$
 declare
   l constant jsonb := convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb;
   v_out constant jsonb := convert_from(decode('<json:out>', 'base64'), 'UTF8')::jsonb;
-  v_held timestamptz := (select max(at) from cms.audit_log where action in ('system.recovery.hold', 'system.recovery.hold_auth') having count(distinct action) = 2);
+  v_held timestamptz := (select max(at) from cms.audit_log where action in ('system.recovery.hold', 'system.recovery.hold_auth')
+    and at >= timestamptz '<restore-time>' having count(distinct action) = 2);
   v_wrong text;
 begin
   if v_held is null or v_held > now() - interval '1 hour' then raise exception 'REFUSED: it is not an hour since hold and hold-auth (%)', v_held; end if;
@@ -1629,7 +1636,7 @@ select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) fro
 
 1. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
 2. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
-3. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again, and checks it (after the next minute or two). Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
+3. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
 4. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
 5. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
 
@@ -1650,10 +1657,11 @@ from cms.tenants t order by 1;
 set -euo pipefail
 bundle="$2/bundle.json"; curl -sf --max-time 30 -o "$bundle" "$EXPECT_URL/storage/v1/object/public/delivery/$1/releases/$3.json" || { echo "FAILED: release $3 of $1 can't be read; nothing was compared" >&2; exit 1; }
 jq -e --arg t "$1" --argjson n "$3" '.tenant == $t and .release == $n' "$bundle" > /dev/null || { echo 'FAILED: that is another release' >&2; exit 1; }
-older="$(awk -F '\t' -v n="$3" '$1 != "-" && $1 != n' "$2/pages.tsv")"; down="$(awk -F '\t' '$2 != 200 && $2 != 404' "$2/pages.tsv")"
+older="$(awk -F '\t' -v n="$3" '$1 != "-" && $1 != n' "$2/pages.tsv")"; down="$(awk -F '\t' '($2 != 200 && $2 != 404) || ($2 == 200 && $1 == "-")' "$2/pages.tsv")"
 strays="$(jq -r --rawfile all "$2/all.txt" '[.entries[][] | .id + " " + .contentHash] as $ok | $all | split("\n")[] | select(. != "") | split(" ") as [$release, $id, $hash]
   | select(($ok | index($id + " " + $hash)) == null) | "a page on release \($release) shows \($id), which release \('"$3"') does not hold so"' "$bundle")"
 seen="$(awk -F '\t' -v n="$3" '$1 == n' "$2/pages.tsv" | wc -l | tr -d ' ')"; printf '%s\n' "$older" "$down" "$strays" | grep . || true
+if [ ! -s "$2/all.txt" ] && jq -e '[.entries[][]] | length > 0' "$bundle" > /dev/null; then echo 'FAILED: no page shows any entry' >&2; exit 1; fi
 if [ -z "$older$down$strays" ] && [ "$seen" -gt 0 ]; then echo "PASSED: $seen pages on release $3, $(wc -l < "$2/all.txt" | tr -d ' ') markers compared"; else echo "FAILED: $seen pages on release $3" >&2; exit 1; fi
 ```
 
