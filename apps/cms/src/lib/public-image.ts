@@ -185,6 +185,10 @@ function jpeg(input: Input): Uint8Array<ArrayBuffer> {
     if (!isApp && marker !== M.SOS && marker !== M.COM && !drawsThePicture(marker)) return end('an unknown JPEG marker');
 
     const size = position + 2 <= input.length ? input.u16(position) : 0;
+    if (size < 2 && (isApp || marker === M.COM) && position + 2 <= input.length) {
+      position += 2; // a size that doesn't count itself: libjpeg takes the segment as empty and goes on
+      continue;
+    }
     if (size < 2 || position + size > input.length) return end('a JPEG segment that is not whole');
     const body = position + 2;
     const segment = input.slice(body, position + size);

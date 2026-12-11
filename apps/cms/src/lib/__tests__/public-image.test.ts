@@ -149,6 +149,12 @@ describe('a JPEG', () => {
     const after = publicImage(spoiled);
     expect(secretIn(after)).toBe(false);
     expect(await pixels(after)).toBe(await pixels(before));
+
+    // A segment there with a size too small to count itself hides nothing that follows it.
+    for (const empty of [Buffer.from([0xff, 0xfe, 0, 0]), Buffer.from([0xff, 0xe5, 0, 1])]) {
+      const whole = publicImage(Buffer.concat([before.subarray(0, at), empty, before.subarray(at)]));
+      expect(await pixels(whole)).toBe(await pixels(before));
+    }
   });
 
   it.each(['cmyk', 'b-w'] as const)('keeps the pixels of a %s picture, whose colours the Adobe segment decides', async (space) => {
