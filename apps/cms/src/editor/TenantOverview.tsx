@@ -59,7 +59,7 @@ function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { 
           return (
             <tr key={row.id} role="row">
               <td role="cell">
-                <Link href={entryHref(tenantSlug, row.type, row)} className={row.title || named ? 't' : 't text-muted'}>
+                <Link href={entryHref(tenantSlug, row.type, row)} prefetch={false} className={row.title || named ? 't' : 't text-muted'}>
                   {row.title || named || t.entries.untitled}
                   <LinkPending />
                 </Link>
@@ -156,7 +156,7 @@ export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, o
               </div>
             ) : null}
             {pages.map(({ type, label, entry }) => (
-              <Link key={type} href={`${base}/${encodeURIComponent(type)}`} className="pg-row">
+              <Link key={type} href={`${base}/${encodeURIComponent(type)}`} prefetch={false} className="pg-row">
                 <span>
                   {label}
                   <LinkPending />

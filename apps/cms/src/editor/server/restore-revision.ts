@@ -17,10 +17,11 @@ type RevisionRow = { tenant_id: string; entry_id: string; data: unknown; schema_
 /**
  * An entry's published revisions, newest first, read from `api.revision_list` with the editor's
  * own session (RLS: members of the entry's tenant only), filtered to the tenant the page resolved.
- * Editors cannot see each other's addresses, so "who" is whether the reader asked for it. A
- * database error is thrown.
+ * Editors cannot see each other's addresses, so "who" is whether the reader asked for it:
+ * `userId` is the reader, as Supabase Auth verified them for this request (`requireUserId`), so
+ * the history asks Auth nothing itself. A database error is thrown.
  */
-export async function loadRevisionHistory(client: SupabaseClient, tenantId: string, entryId: string): Promise<RevisionSummary[]> {
+export async function loadRevisionHistory(client: SupabaseClient, tenantId: string, entryId: string, userId: string): Promise<RevisionSummary[]> {
   const { data, error } = await client
     .from('revision_list')
     .select('id, committed_at, requested_by, is_published')
@@ -30,9 +31,7 @@ export async function loadRevisionHistory(client: SupabaseClient, tenantId: stri
     .order('id', { ascending: false })
     .limit(HISTORY_LIMIT);
   if (error) throw new Error(`revision_list: ${error.code}`);
-  const user = await client.auth.getUser();
-  const me = user.data.user?.id ?? null;
-  return (data as HistoryRow[]).map((r) => ({ id: r.id, committedAt: r.committed_at, mine: me !== null && r.requested_by === me, current: r.is_published }));
+  return (data as HistoryRow[]).map((r) => ({ id: r.id, committedAt: r.committed_at, mine: r.requested_by === userId, current: r.is_published }));
 }
 
 /**

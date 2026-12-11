@@ -6,7 +6,15 @@ import { summarizeStatus } from '../overview';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: () => undefined }) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ createEntryAction: vi.fn() }));
-vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+// Each link's `prefetch`, by its address, so the tests see which links are not prefetched.
+const prefetched = vi.hoisted(() => new Map<string, boolean | undefined>());
+vi.mock('next/link', () => ({
+  useLinkStatus: () => ({ pending: false }),
+  default: ({ href, children, prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => {
+    prefetched.set(href, prefetch);
+    return <a href={href} {...rest}>{children}</a>;
+  },
+}));
 
 const { TenantOverview } = await import('../TenantOverview');
 
@@ -184,6 +192,13 @@ describe('the tenant overview', () => {
     expect(html).toContain('<a href="/t/acme/about" class="pg-row"><span>Um okkur</span>');
     expect(html).toMatch(/<a href="\/t\/acme\/hours" class="pg-row"><span>Opnunartímar<\/span><\/a>/);
     expect(html).toContain(t.entries.statuses.changed);
+  });
+
+  it('prefetches neither the recent entries nor the pages, whose addresses read an entry when rendered', () => {
+    prefetched.clear();
+    render({ pages: [{ type: 'about', label: 'Um okkur', entry: null }] }, [{ type: 'about', label: 'Um okkur', singleton: true }]);
+    expect(prefetched.get('/t/acme/news/e1')).toBe(false);
+    expect(prefetched.get('/t/acme/about')).toBe(false);
   });
 
   it('keeps the Síður rows with no pills and shows the load error when their read failed', () => {
