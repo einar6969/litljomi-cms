@@ -1,7 +1,7 @@
 // runLiveChecks (spec §7.3, §7.4; plan Task 21, decisions 7 and 35) against a local fake site.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { LiveCheck } from '@litljomi/cms-schema';
-import { createPageFetcher, DEFAULT_TIMEOUT_MS, MAX_CONCURRENT_FETCHES, RESEND_INTERVAL_MS, RESEND_SETTLE_MS, runLiveChecks, type PageFetcher } from '../live-check';
+import { createPageFetcher, DEFAULT_POLL_MS, DEFAULT_TIMEOUT_MS, EARLY_RECHECKS_MS, MAX_CONCURRENT_FETCHES, RESEND_INTERVAL_MS, RESEND_SETTLE_MS, runLiveChecks, type PageFetcher } from '../live-check';
 import { POINTER_MAX_AGE_S } from '../storage-paths';
 import { entryMarker, html, releaseMeta, startFakeSite, type FakeSite } from './fake-site';
 
@@ -300,11 +300,11 @@ describe('resend', () => {
     });
     it('a page that missed and then passed still resends when due while a media URL is pending (sticky)', async () => {
       const resend = vi.fn(async () => {});
-      let polls = 0;
+      const start = Date.now();
       const fetchPage: PageFetcher = async (url) => {
         if (!url.endsWith(OWN)) return { status: 404, body: null };
-        polls++;
-        return polls <= 2 ? { status: 404, body: html(releaseMeta(5), '<main></main>') } : { status: 200, body: html(releaseMeta(6), entryMarker(ID, NEW)) };
+        // Misses on the first poll, the early rechecks and the second poll; passes on the third.
+        return Date.now() - start <= 3_000 ? { status: 404, body: html(releaseMeta(5), '<main></main>') } : { status: 200, body: html(releaseMeta(6), entryMarker(ID, NEW)) };
       };
       const done = runLiveChecks({ baseUrl: 'https://site.test', checks: [present()], ownPath: OWN, entry: { id: ID, contentHash: NEW }, mediaUrls: ['https://media.test/a.jpg'], resend, fetchPage, pointerWrittenAt: Date.now() });
       await vi.advanceTimersByTimeAsync(POINTER_MAX_AGE_S * 1_000 + 1_000);
@@ -401,6 +401,74 @@ describe('resend', () => {
     expect((await run({ checks: [present()], resend })).live).toBe(false);
     expect(resend).toHaveBeenCalledTimes(1);
     error.mockRestore();
+  });
+});
+
+describe('early rechecks after a first poll that misses (decision 85)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_000_000 });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+  /** Runs on the default rhythm against a page that shows the new hash from `freshAt` ms on; the moments of its fetches and resends. */
+  const runUntil = async (freshAt: number, o: Partial<Parameters<typeof runLiveChecks>[0]> = {}) => {
+    const start = Date.now();
+    const fetches: number[] = [];
+    const resends: number[] = [];
+    const fetchPage: PageFetcher = async () => {
+      const at = Date.now() - start;
+      fetches.push(at);
+      return { status: 200, body: html(releaseMeta(5), entryMarker(ID, at >= freshAt ? NEW : OLD)) };
+    };
+    let settledAt = -1;
+    const done = runLiveChecks({
+      baseUrl: 'https://site.test',
+      checks: [present()],
+      ownPath: OWN,
+      entry: { id: ID, contentHash: NEW },
+      mediaUrls: [],
+      resend: async () => void resends.push(Date.now() - start),
+      maxResends: 3,
+      fetchPage,
+      ...o,
+    }).finally(() => (settledAt = Date.now() - start));
+    await vi.advanceTimersByTimeAsync(DEFAULT_TIMEOUT_MS + 1);
+    return { ...(await done), fetches, resends, settledAt };
+  };
+
+  it('confirms at the first recheck that proves the page, not a whole interval later, and sends nothing again', async () => {
+    const result = await runUntil(300);
+    expect(result).toMatchObject({ live: true, fetches: [0, 500], resends: [], settledAt: 500 });
+  });
+
+  it('keeps the regular polls where they were, and rechecks only within the first interval', async () => {
+    const { live, fetches } = await runUntil(Infinity);
+    expect(live).toBe(false);
+    expect(fetches.slice(0, 7)).toEqual([0, ...EARLY_RECHECKS_MS, DEFAULT_POLL_MS, 2 * DEFAULT_POLL_MS, 3 * DEFAULT_POLL_MS]);
+    expect(fetches).toHaveLength(DEFAULT_TIMEOUT_MS / DEFAULT_POLL_MS + EARLY_RECHECKS_MS.length);
+  });
+
+  it('misses on the rechecks never arm a resend: a page that is right at the second poll gets none', async () => {
+    const result = await runUntil(DEFAULT_POLL_MS);
+    expect(result).toMatchObject({ live: true, resends: [], settledAt: DEFAULT_POLL_MS });
+  });
+
+  it('makes no recheck when the first poll passes', async () => {
+    expect((await runUntil(0)).fetches).toEqual([0]);
+  });
+
+  it('makes no recheck at or past the next poll', async () => {
+    expect((await runUntil(Infinity, { pollMs: 1_000, timeoutMs: 3_000 })).fetches).toEqual([0, 500, 1_000, 2_000]);
+    expect((await runUntil(Infinity, { pollMs: 100, timeoutMs: 300 })).fetches).toEqual([0, 100, 200]);
+  });
+
+  it('a recheck proves no less than a poll: the old hash, a 404 or an unproven withdrawal still miss', async () => {
+    const stale = async (status: number, body: string, check: LiveCheck) =>
+      (await runUntil(0, { checks: [check], timeoutMs: 2_500, fetchPage: async () => ({ status, body }) })).live;
+    expect(await stale(200, html(releaseMeta(6), entryMarker(ID, OLD)), present())).toBe(false);
+    expect(await stale(404, html(releaseMeta(6), entryMarker(ID, NEW)), present())).toBe(false);
+    expect(await stale(200, html(releaseMeta(6), ''), absent())).toBe(false);
   });
 });
 

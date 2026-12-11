@@ -8,6 +8,15 @@ import { POINTER_MAX_AGE_S } from './storage-paths';
 /** §7.4: poll about every 3 seconds, up to 60 seconds. */
 export const DEFAULT_POLL_MS = 3_000;
 export const DEFAULT_TIMEOUT_MS = 60_000;
+/**
+ * When the first poll misses, what is still pending is checked again this long after it, within the
+ * first interval. The worker runs beside the database and the sites elsewhere (decision 85), so its
+ * first request can reach an edge that has not dropped the expired page yet; without these the next
+ * look was a whole interval away. They can only confirm sooner: a miss on one never counts towards a
+ * resend, and the regular polls and resends keep their moments (a recheck still waiting for a slow
+ * page holds the second poll until it has answered).
+ */
+export const EARLY_RECHECKS_MS = [500, 1_000, 2_000] as const;
 /** One page fetch may take at most this long (and never past the window). */
 const FETCH_TIMEOUT_MS = 10_000;
 /** A page is read up to this size; a larger one fails its check (and bounds the marker scan). */
@@ -112,6 +121,9 @@ export function createPageFetcher(maxConcurrent = MAX_CONCURRENT_FETCHES): PageF
  *   nothing about the page). An entry without an own path (`ownPath` null) has only other pages.
  * - media: every URL answers 200.
  *
+ * After a first poll that misses, the pending checks are also made at EARLY_RECHECKS_MS, by the same
+ * rules, as far as those moments fall before the second poll. Below, "poll" means the regular ones.
+ *
  * When a page check fails on any poll after the first (the first request triggers regeneration), for
  * whatever reason (decision 48.1: a page built from an old pointer shows the old hash, no marker,
  * a 404 or a marker it should not), `resend()` is called, once by default, but no earlier than the
@@ -197,9 +209,9 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
       console.error('[cms-worker] live check: sending the webhook again failed', error);
     }
   };
-  for (let round = 1; ; round++) {
+  /** Makes every pending check once; whether a page check (not a media URL) failed. */
+  const checkPending = async (): Promise<boolean> => {
     let missed = false;
-    const roundStartedAt = Date.now();
     await Promise.all(
       [...pending.values()].map(async (item) => {
         const result = await item.evaluate();
@@ -210,6 +222,11 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
         }
       }),
     );
+    return missed;
+  };
+  for (let round = 1; ; round++) {
+    const roundStartedAt = Date.now();
+    const missed = await checkPending();
     if (pending.size === 0) break;
     // Deliberately sticky: once a page missed, the resend goes out when due while any check is still
     // pending, even if that page has passed or failed differently since.
@@ -217,7 +234,20 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
     await resendWhenDue();
     const left = deadline - Date.now();
     if (left <= 0) break;
-    const nextPoll = Date.now() + Math.min(pollMs, left);
+    const roundEndedAt = Date.now();
+    const nextPoll = roundEndedAt + Math.min(pollMs, left);
+    if (round === 1) {
+      // Its result is not looked at for a resend: only a regular poll's miss arms one (below).
+      for (const after of EARLY_RECHECKS_MS) {
+        const at = roundEndedAt + after;
+        if (at >= nextPoll) break;
+        if (at < Date.now()) continue; // the recheck before it took longer
+        await sleep(at - Date.now());
+        await checkPending();
+        if (pending.size === 0) break;
+      }
+      if (pending.size === 0) break;
+    }
     // A resend due before the next poll is sent at its moment; the poll keeps its time. Since
     // dueAt() < nextPoll <= deadline here, the resend never falls outside the window.
     if (missSeen && resends < maxResends && dueAt() < nextPoll) {
