@@ -24,24 +24,20 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-Nothing. The platform readiness initiative ended on 2026-12-11 ([history.md](history.md)): metadata is out of every public image, and the project is on Supabase Pro. What it prepared and left for later, each on its own:
+Nothing. The platform readiness initiative ended on 2026-12-11, accepted by Einar ([history.md](history.md)): metadata is out of every public image, and the project is on Supabase Pro. What it prepared and left for later, each on its own:
 
 | What | State | Starts when |
 |---|---|---|
-| **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the run |
+| **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R16, R17, R18 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
 
-### Supabase, to finish the upgrade
-
-In the dashboard, by Einar: turn **image transformations off** (Storage, Settings; on when last read, 2026-12-11), confirm **the spend cap is on**, and see that **the first daily backup** is listed under Database, Backups, from 2026-12-12.
-
 ### DLD's move to `dld.is`
 
-Planned for 14–18 December 2026, and run from DLD's workspace (`docs/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect.
+Planned for 14–18 December 2026, and run from DLD's workspace (`docs/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect. **Not on Tuesday 15 December between 14:15 and 15:15 UTC:** Supabase has announced maintenance, and its dashboard, where the statement is run, may not open. Running projects aren't affected.
 
 **Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
 
@@ -71,7 +67,7 @@ Reasoned from the code unless it says otherwise.
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
 | R17 | P2 | **The upgrade rehearsal is written down but nobody has run it from the text** ([operations.md](operations.md), section 8). `CLAUDE.md` requires it of every migration, and what is behind it is a backup that can be a day old and takes every client back | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
-| R18 | P2 | **There are backups of the database, but no rehearsed way to restore one.** A restore brings back removed editors, withdrawn content and old secrets, and can put a site back on an older release within an hour. Found by reading the code, 2026-12-11; what a restore has to take care of is in [operations.md](operations.md), section 7. Recovering single items from a copy in a new project needs none of it | Write the procedure out and rehearse it on a local stack |
+| R18 | P2 | **There are backups of the database, but no rehearsed way to restore one.** A restore brings back removed editors, withdrawn content and old secrets, and can put a site back on an older release within an hour. Found by reading the code, 2026-12-11; what a restore has to take care of is in [operations.md](operations.md), section 7. Recovering single items from a copy in a new project needs none of it | An initiative of its own, at Einar's word: write the procedure out, have it reviewed and rehearse it on a local stack. **Until then no restore into production** (Einar, 2026-12-11) |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |

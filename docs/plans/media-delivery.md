@@ -18,7 +18,7 @@
 ## To weigh
 
 - **One web-sized copy per image** (at most 2,560 px), published instead of the full file: the design at `docs-1.0:docs/plans/media-library.md`, §7.2. It needs a migration, a new path and retention's attention. It would also replace S35's copy.
-- **Sizes made on request:** Supabase's image transformations (on Pro, which the project has: 100 source images a month included, then $5 per 1,000; sources up to 25 MB and 50 megapixels, and DLD has larger) against Vercel's optimizer, which LABAK uses.
+- **Sizes made on request:** Supabase's image transformations (turned off on 2026-12-11; on Pro, which the project has: 100 source images a month included, then $5 per 1,000; sources up to 25 MB and 50 megapixels, and DLD has larger) against Vercel's optimizer, which LABAK uses.
 - **The site's side:** `sizes` and `srcset`, and what the SDK should offer.
 - **Cache time:** longer is cheaper, but a withdrawn file outlives its deletion in every browser that holds it. The CDN drops a deleted file within about a minute (Pro, since 2026-12-11); browsers don't.
 - **Indexing:** whether a client's photographs should be found by image search is the client's and Einar's choice, not a default to inherit.
