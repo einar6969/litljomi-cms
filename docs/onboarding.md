@@ -31,7 +31,7 @@ Ask Einar where the new client's workspace is. The workspaces aren't under versi
 | 5 | The site's integration | none |
 | 6 | The content export | none |
 | 7 | The local rehearsal | none |
-| 8 | Production: tenant, import, connect the site | approves any deletion of the tenant's old data, runs each command, says yes to the site's merge |
+| 8 | Production: tenant, import, connect the site | approves any deletion of the tenant's old data, runs each command, authorizes the site's merge |
 | 9 | Copy | approves the batches |
 | 10 | Changes to the editor along the way | names each change, looks at it |
 | 11 | The handbook | approves it |
@@ -67,7 +67,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 
 ### 3. Platform work the client needs
 
-- **Who:** sessions build under the Hub's own rules ([working.md](working.md)); Einar approves the list and each deploy.
+- **Who:** sessions build under the Hub's own rules ([working.md](working.md)); Einar approves the list, and authorizes the deploys with it or one by one.
 - **Before:** a list of enhancements with a rough size each, in two tracks: what this client needs before its editors start, and what only makes the platform better. Einar approves which go in. The second never delays the first.
 - **Do:** every enhancement is generic, for all tenants; nothing shaped for one client in core ("improve the platform, don't work around it"). Parallel PRs land as one integration PR. A migration is additive and rehearsed as an upgrade ([operations.md](operations.md), section 8).
 - **Done:** merged under the merge rule and on production.
@@ -91,7 +91,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **The delivery standard (decisions 77 and 78):** vendor `@litljomi/cms-sdk` 0.3.0 or later; set `CMS_DELIVERY_BASE_URL` to exactly `https://<project-ref>.supabase.co/storage/v1/object/public/delivery` (any other form reads the slow CDN copy and leaves publishes unconfirmed until a retry); add `"regions": ["fra1"]` to `vercel.json` and tag the commit before it. After the first production publish, check that the site answered `pointer: "origin"` and went live in seconds. An older SDK, or a rollback to one, still works but each publish waits about a minute for the CDN (section 2, Site 1, Site 9 and 11a; spec §7.3, §7.4).
 - **Trap:** a builder's own comparison can hide its defect. One compared pages with script tags removed and missed a difference in the page data; a separate reviewer comparing the whole output found it. Site builds also vary run to run in small orderings: build the base twice before calling a difference real.
 
-If the site's main branch deploys to a host the client can see, never push it during this work: branch, review, and merge on Einar's word.
+If the site's main branch deploys to a host the client can see, never push it during this work: branch, review, and merge on Einar's authorization.
 
 ### 6. The content export
 

@@ -19,7 +19,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 
 **What binds.** This section's rules, and in a procedure marked **HOSTED** who runs it, its order, its **Verify** steps and its stop conditions. If one doesn't fit the case, stop and ask Einar. How you prepare, and how you go about a local procedure, is yours to judge.
 
-**HOSTED** marks a step that changes or reads something outside this repository. This document approves nothing: `CLAUDE.md` says what needs Einar's word, and a deploy to production always does.
+**HOSTED** marks a step that changes or reads something outside this repository. This document authorizes nothing: `CLAUDE.md` says what needs Einar's authorization and how far one reaches. A deploy to production always needs one.
 
 **Who runs what.** Einar runs every HOSTED step that needs a key, in his own terminal, from `~/litljomi-cms`. He does every login and enters every key. A session writes out the exact command and reads back the output, which holds no secrets. A session never receives a secret.
 
@@ -34,13 +34,13 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 
 - A secret reaches a tool only through a pipe, from a variable generated or read in the same terminal. It is never an argument, never in a file, the clipboard, shell history or chat, and never printed.
 - `.env.production.local` is never sourced.
-- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) is run only as written in these documents, or after Einar has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column.
+- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) needs Einar's authorization (`CLAUDE.md`), and is run only as written in these documents, or after he has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column.
 
 **`provision` is hosted, unless given `--local`.** With `--expect-ref` it accepts only `https://<project-ref>.supabase.co` and refuses loopback. With `--local` it accepts only a local stack's own address and never a hosted one (section 9). Exit codes: `0` done, `1` refused or failed, `2` wrong arguments. A run succeeded only if it printed its result line. Never trust the exit code alone.
 
 **Plain limits.**
 
-- Pushes to `production` need Einar's word. That's a rule; nothing technical stops a session.
+- Pushes to `production` need Einar's authorization (`CLAUDE.md`). That's a rule; nothing technical stops a session.
 - The console is read-only. It shows requests, releases, deliveries, sites and audit events. Every change is made with `provision`, owner SQL or the editor.
 - One operator runs this, so a mistake has no second reader. Check each result before the next step.
 - Test content on production is moved to the trash, and deleted from there once its withdrawal has been cleaned up (§4.3).
@@ -922,7 +922,7 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 
 ## 8. Advance `production`
 
-**HOSTED.** A deploy needs Einar's word each time. Einar, or the session he names, then runs `supabase db push` and the push to `production`, in this order, with nothing in between.
+**HOSTED.** A deploy needs Einar's authorization: for itself, or as part of a scope he has approved (`CLAUDE.md`). Then Einar, or the session that does the authorized work, runs `supabase db push` and the push to `production`, in this order, with nothing in between.
 
 **The rule.** Migrations and `production` advance together. `supabase db push` first, the push to `production` straight after. Merging to `main` deploys nothing. Only the `production` branch does ([environment.md](environment.md), section 7).
 
@@ -941,7 +941,7 @@ The first line after `git fetch` lists the migrations. The second lists what the
 - **A drop of something deployed code uses, a view that loses a column, or a changed signature: stop.** It breaks the additive rule. Add the new object, deploy the code that uses it, and drop the old one in a later deploy.
 - **A new limit on existing columns:** rows already over it block the migration or stay unvalidated. Count them first, read-only, in the SQL editor: names and counts, no content.
 
-**Rehearsing a migration as an upgrade.** CI only ever applies migrations to an empty database, so this is the only test of what production will go through. On a slot you hold:
+**Rehearsing a migration as an upgrade.** *Written down on 2026-12-11 from the rehearsals of November, and not yet run from this text. Whoever runs it first corrects it and takes this line out (R17 in [status.md](status.md)).* CI only ever applies migrations to an empty database, so this is the only test of what production will go through. On a slot you hold:
 
 1. Check out `origin/production`, `pnpm install`, `pnpm db:reset`. The database now has exactly production's migrations.
 2. Put rows in it with that code: the seeds (`pnpm seed:local`) and, through the integration or browser tests, a file, a published entry and a delivered release. Note the counts.

@@ -30,8 +30,9 @@ export type Verdict = { ok: boolean; lines: string[] };
 const MAIN = 'refs/heads/main';
 
 /**
- * The documents that may be pushed straight to `main`. A list of what is allowed, so a new document
- * needs a pull request until it is named here. Not here on purpose: the architecture, the decisions,
+ * The documents that may be pushed straight to `main` when the change is routine. Whether it is, the guard
+ * can't tell: that is the author's to judge (docs/working.md, "Merging"). A list of what is allowed, so a
+ * new document needs a pull request until it is named here. Not here on purpose: the architecture, the decisions,
  * how work is reviewed and merged, the operating procedures, the hosted configuration, CLAUDE.md and
  * the agent definitions.
  */

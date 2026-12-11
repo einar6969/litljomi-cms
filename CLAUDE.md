@@ -40,12 +40,16 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 **Ask Einar first only for:**
 - anything that costs money or changes billing;
 - DNS changes;
-- deleting production data or user accounts, and changing production's data, roles, grants or Auth settings other than through the product or a documented procedure;
+- deleting production data or user accounts, and changing production's data, roles, grants or Auth settings in any way but ordinary use of the product;
 - production secrets: Einar creates and enters keys; agents never read, print or store secret values;
 - the three destructive Supabase commands (`db reset --linked`, `config push`, `migration repair`), which also prompt by setting;
 - messages to clients or anyone outside the project;
 - copy editors will see (approved in one batch per piece of work);
-- deploying: moving the `production` branch or pushing migrations to production, and merging a client site's main branch, which deploys it.
+- deploying to production: moving the `production` branch, pushing migrations, or merging to the branch a client's site deploys from.
+
+**How far an authorization reaches** (Einar, 2026-12-11). It may cover one step, or a whole initiative, plan or sequence of deployments with a clear scope. Within a scope he has approved, implement, review, deploy and verify without asking again for each deployment. Ask again when the work materially exceeds that scope, or brings a consequential decision he hasn't approved.
+
+**A documented procedure says how, not whether.** That a step is written down authorizes nothing. Where a procedure asks for Einar's approval of the exact step (a restore, a deletion, SQL that isn't written down), or gives him the step to run, a wider authorization doesn't replace that.
 
 **Kept by setting** (`.claude/settings.json`): agents can't read or write `.env`, `.env.local` or `.env.*.local`; the three Supabase commands above ask first.
 
@@ -59,7 +63,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - **Work at the security boundary gets an independent security review:** migrations, grants and RLS, the Auth hook and settings, Storage policies, `privileged/`, the CLI's code that uses the secret key, sign-in and sessions, the proxy, `.claude/settings.json` and `main-guard`. Other consequential changes get an independent review. How deep, and by whom, follows the risk ([docs/working.md](docs/working.md)).
 - **Code reaches `main` only through a pull request,** up to date with `main` (unless `main` moved only under `docs/`) and with CI green. Where a review is called for, it also needs `Review: PASS <sha>` naming its exact head.
 - **Pull requests built side by side land through one integration branch** (Einar, 2026-11-13). It gets CI, the full browser suite, an upgrade rehearsal of its migrations, and the security boundary's independent reviews on every file that more than one of them changed.
-- **Consequential documentation goes through a pull request and a review:** this file, `.claude/agents/`, decisions, Guarantees, and safety-critical procedures. Routine documentation may be pushed straight to `main`.
+- **Documentation is reviewed for what the change says, not for which file it is in.** A change to a Guarantee, a security requirement, an architectural decision, an operational policy, a safety-critical procedure, this file or `.claude/agents/` goes through a pull request and a review, **also when it is made in a document that is otherwise routine.** Routine maintenance may be pushed straight to `main` ([docs/working.md](docs/working.md), "Merging").
 - **Core stays generic:** no client name or slug in `apps/cms/src` or `packages/`. What is a client's lives in `modules/<client>` and in that client's site.
 - **No client's private matters in this repository:** no correspondence, prices, payment terms or personal contact details. Those are in the client's workspace.
 - **Try things on the `demo` tenant,** never in a client's.

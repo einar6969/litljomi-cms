@@ -26,7 +26,18 @@ Each README says where the client's workspace and site repository are. Client bu
 
 Documentation Architecture 2.0. Nothing else.
 
-**Next, by Einar's priority (2026-12-11):** investigate S34 and S35 below, each as work of its own.
+**Next, by Einar's priority (2026-12-11):** S34 (security) and S35 (privacy) below, each as work of its own. After them, and independent of them and of each other: R15, R16 and R17. None has been started.
+
+## Coming up: DLD's move to `dld.is`
+
+Planned for 14–18 December 2026. The launch itself is run from DLD's workspace: DNS and Microsoft 365, the redirects from the old site, indexing and the site's own address are in its `docs/go-live-checklist.md` and `docs/open-items.md` (LB-7, LB-8). **The Hub's part, which none of that does by itself:**
+
+1. **The CMS has three addresses recorded for the site,** all at `dld.litljomi.is` (read in production 2026-12-11): the site, the notification after a publish (`revalidate_url`) and preview. Preview moves with `provision preview-url` ([operations.md](operations.md), section 2, step 11d). **For the other two there is no command** (A5). Either A5 is built first, or they are changed by one SQL statement, rehearsed on a local stack and shown to Einar with its row count.
+2. **The order matters, because the CMS follows no redirect** when it notifies a site or checks it. First `dld.is` serves the new site, then the addresses are moved, and only then may `dld.litljomi.is` redirect. Redirect too early, and a publish or a withdrawal reaches the site up to an hour late and is never confirmed.
+3. **Afterwards,** check that a publish is confirmed („Birt á vef“) and that „Forskoða“ opens on `dld.is`, and update the address here and in [modules/dld/README.md](../modules/dld/README.md).
+4. **Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
+
+**Needs Einar:** whether A5 is built or SQL is used; the SQL statement; the DNS change; the site's merge.
 
 ## Open issues
 
@@ -51,9 +62,10 @@ Reasoned from the code unless it says otherwise.
 |---|---|---|---|
 | S35 | **P1** | **Images are published with their EXIF and GPS data.** The worker copies the original byte for byte to public storage | Strip the metadata, or build the web-sized copy (B3) |
 | — | P2 | Nobody is told if the sweep stops, so publishing could fall silent (B11) | An alert from outside the worker |
-| — | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | A clearer refusal, shown where the fault is |
-| — | P3 | `pnpm typecheck` never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | Write each glob out twice |
+| R16 | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | Reproduce the four cases on `demo`, then a clearer refusal shown where the fault is. New wording is for Einar's approval |
+| R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
+| R17 | P2 | **The upgrade rehearsal is written down but nobody has run it from the text** ([operations.md](operations.md), section 8). `CLAUDE.md` requires it of every migration, and there is no backup behind it | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
@@ -90,7 +102,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B3 | A web-sized public copy of each image (at most 2,560 px, no EXIF or GPS) | Would also settle S35. Design: `docs-1.0:docs/plans/media-library.md` §7.2 |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
 | B4, B5, B6 | Documents (PDF), tags and folders in the library | The same design, §7 |
-| A5 | Moving a site to another address, or retiring it, without SQL | **DLD's launch on `dld.is` needs this, or a statement of SQL that Einar has seen,** to change the site's address: live checks and preview go to the recorded one |
+| A5 | Moving a site to another address, or retiring it, without SQL | **DLD's move to `dld.is` needs this, or SQL:** see "Coming up" above |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |

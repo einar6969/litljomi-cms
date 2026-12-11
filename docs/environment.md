@@ -19,7 +19,7 @@ How production is configured where no file in this repository holds it: Supabase
 
 - **Einar does every login and enters every key and password.** An agent works in a dashboard only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
 - **The dashboard can show secrets:** don't open or copy a key on a settings page.
-- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) is run only as written in these documents, or after Einar has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
+- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) needs Einar's authorization (`CLAUDE.md`), and is run only as written in these documents, or after he has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
 - **Never run `supabase config push`:** `supabase/config.toml` describes the local stack and would send its values to production.
 - **A change to an Auth setting, template or hook is followed by section 4.**
 - `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
