@@ -40,7 +40,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 **Ask Einar first only for:**
 - anything that costs money or changes billing;
 - DNS changes;
-- deleting production data or user accounts, and changing production's data, roles, grants or Auth settings in any way but ordinary use of the product;
+- deleting production data or user accounts, and changing production's data, roles, grants or Auth settings in any way but ordinary use of the product (content on `demo` is free to use and delete: decision 84);
 - production secrets: Einar creates and enters keys; agents never read, print or store secret values;
 - the three destructive Supabase commands (`db reset --linked`, `config push`, `migration repair`), which also prompt by setting;
 - messages to clients or anyone outside the project;
@@ -68,7 +68,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - **Documentation is reviewed for what the change says, not for which file it is in.** A change to a Guarantee, a security requirement, an architectural decision, an operational policy, a safety-critical procedure, this file or `.claude/agents/` goes through a pull request and a review, **also when it is made in a document that is otherwise routine.** Routine maintenance may be pushed straight to `main` ([docs/working.md](docs/working.md), "Merging").
 - **Core stays generic:** no client name or slug in `apps/cms/src` or `packages/`. What is a client's lives in `modules/<client>` and in that client's site.
 - **No client's private matters in this repository:** no correspondence, prices, payment terms or personal contact details. Those are in the client's workspace.
-- **Try things on the `demo` tenant** or a local stack, never in a client's. What an agent may do in a client's tenant is in [docs/environment.md](docs/environment.md), section 1.
+- **Try things on the `demo` tenant,** the agents' playground, or on a local stack, never in a client's. What an agent may do in each is in [docs/environment.md](docs/environment.md), section 1.
 
 ## Einar sees it first
 

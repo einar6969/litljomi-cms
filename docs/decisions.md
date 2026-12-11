@@ -93,6 +93,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [81](#81) | Slugs are never part of the editor | Active |  |
 | [82](#82) | Public images carry no metadata | Active | The one-time exception was used on 2026-12-11 and is over |
 | [83](#83) | Agents have their own CMS account | Active |  |
+| [84](#84) | `demo` is the agents' playground | Active |  |
 
 ## The decisions
 
@@ -1026,3 +1027,9 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     > - The dedicated account should serve as a shared operational identity across Claude Code sessions and worktrees.
 
     The account is an editor and never a platform admin. The same approval covers what an agent may do in a client's tenant, and that the Browser pane keeps its sign-ins, shared by every session on the machine: both are in [environment.md](environment.md), section 1.
+
+### 84
+
+*Active.*
+
+84. **`demo` is the agents' playground (Einar, 2026-12-11).** Einar in chat, verbatim: "Formally designate the `demo` tenant as Claude's playground, where agents have full autonomy to experiment, modify, publish and delete test content without prior approval, provided other tenants and shared infrastructure remain unaffected." What that leaves outside is in [environment.md](environment.md), section 1.
