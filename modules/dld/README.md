@@ -1,0 +1,35 @@
+# DLD: the module, and what Hub work must know
+
+The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio. `src/index.ts` is the model: types, fields, limits, labels and site checks. This page holds what the code can't say.
+
+| | |
+|---|---|
+| Site | `https://dld.litljomi.is`, to move to `https://dld.is` |
+| Site repository | `einar6969/dld` (private). Its `README.md` is the site's own reference, with the integration in "Litljómi CMS Hub" |
+| Local checkout | `~/Documents/Litljómi ehf/Projects/2026/LAW Takeover/DLD/dld-is`. It can be stale: read the state from the remote |
+| Vercel project | `dld` |
+| **Client workspace** | `~/Documents/Litljómi ehf/Projects/2026/LAW Takeover/DLD`. Start with its `CLAUDE.md`, the current state; open items are in `docs/open-items.md`. The onboarding's records (plan, recon, copy batches, Einar's rulings, the full content model) are in `docs/2026-12-11-cms-onboarding/` |
+
+## Rules
+
+- **Every push to the site's `main` is live at once** on the site and in the client's review frame. Work on a branch; the merge is Einar's word. No site deployment for documentation alone.
+- **Their editors publish on production.** Try things on `demo`, never in `dld`.
+- **The client's copy is verbatim.** Nothing is reworded, corrected or translated.
+- **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, adding a field or an option, and changing a label are free. The stored value of a category is never renamed.
+- Checks in the site's repository: `npx tsc --noEmit && npm run build && npm run test:cms`. No lint script and no CI. A build needs `CMS_DELIVERY_BASE_URL` and `CMS_TENANT`.
+- The vendored packages and the generated types are refreshed from here ([operations.md](../../docs/operations.md), section 2), never edited in the site.
+
+## The model's reasons
+
+Approved by Einar on 2026-11-12, with additions on 2026-12-03.
+
+- **`project`** has one list of images, the first being the cover. Projects and people are ordered by hand; a new one comes first until someone moves it.
+- **`news`** is a type of the tenant's own, not the shared one: the shared type's `excerpt` and `source` show nowhere on this site, and a field that does nothing misleads an editor. The fields they share are identical, so adopting it later only adds.
+- A **Christmas card** is a news post whose full date is stored and whose year alone is shown. The label on a post („Frétt“, „Verkefnapistill“, „Jólakveðja“) is derived by the site.
+- **`contact`** isn't called `settings`: a type shouldn't take a name the editor's own pages may want.
+- **`services`** holds up to three featured projects for each of eight services. A field's key is the service's slug on the site.
+- **`site-images`** are optional: an empty one falls back to the site's own file.
+
+**What stays in the site's code,** and the client has been told is fixed: the services and their texts, page texts and headings, navigation, the logo (an SVG, which the Hub doesn't take), the categories' labels and order (mirrored here: a new one is a change in both), and the redirects from the old WordPress addresses.
+
+**What the site must do with the model:** show projects and people in the delivered order; skip a reference whose target is unpublished, and drop a repeated one; take image sizes from the delivered values; keep its fallbacks for an empty alt text, excerpt and slogan list.

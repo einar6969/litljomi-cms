@@ -262,9 +262,9 @@ Supabase Auth, with one pool of users for editors and platform admins.
 
 **Changing a password when signed in.** The account page asks for the current password and proves it by signing in with it from the browser, then sets the new one, after the TOTP code where the account has one. That check belongs to the form, not to the server: Auth itself accepts a change from any session under 24 hours old (`aal2` where there is an authenticator). `update_password_require_current_password` stays off because it would break „Gleymt lykilorð?“, whose session Auth reports as `otp`. Changing a password ends the account's other sessions.
 
-**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limits on those attempts count the CMS server's address and are shared by everyone (open issue S34).
+**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limits on those attempts count the CMS server's address and are shared by everyone (S34 in [status.md](status.md)).
 
-Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. The hosted settings are verified against the runbook.
+Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. The hosted settings are in [environment.md](environment.md), with how to verify them.
 
 ### 4.5 Authorization: who checks what
 
@@ -410,7 +410,7 @@ There is one draft per entry and no history inside it. History is the published 
 | `media-public` | Everyone | `{tenant_slug}/{asset_id}/{filename}` | The worker only |
 | `delivery` | Everyone | `{tenant_slug}/releases/{N}.json`, `{tenant_slug}/current.json` | The worker only |
 
-- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`, **byte for byte, with any EXIF and GPS data it holds** (a known weakness, open issue S35). A public file never changes; replacing an image makes a new asset.
+- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`, **byte for byte, with any EXIF and GPS data it holds** (a known weakness, S35 in [status.md](status.md)). A public file never changes; replacing an image makes a new asset.
 - **Uploads are JPEG, PNG or WebP, at most 20 MB.** The server reads the file and derives its type, size and hash; the worker derives them again at publish rather than trusting what was registered.
 - **Media are delivered at `https:` addresses only.** The one exception is a local stack, recognised by the worker's own Supabase address being `http:` on a loopback host, never by a setting.
 
@@ -510,7 +510,7 @@ One bundle per tenant is adequate up to a few hundred entries.
 
 ### 7.3 What a site does
 
-The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and the steps are in the operations runbook.
+The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and the steps are in [operations.md](operations.md), section 2.
 
 **Guarantee: a correct integration.**
 
@@ -622,7 +622,7 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 - **The console** shows requests, releases, deliveries and the audit log per tenant, read-only.
 - **Backups: none** (accepted, decision 74). So no restore is possible. With Supabase Pro, its daily backups would restore the whole project; restoring one tenant isn't supported (decision 55).
 - **Migrations are additive and forward-only. Guarantee.** With no staging and no backups, a migration is first rehearsed on a local stack as an upgrade of a database that holds rows, with the full suite, then pushed to production **before** the code that needs it.
-- **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content first, **wait until it has left public storage** (§7.2), and only then suspend); revoke an editor (immediate, apart from what was already handed out: a preview token or a media address signed by the CMS lasts up to 10 minutes, and one an editor signed directly with Storage can last longer); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in the operations runbook.
+- **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content first, **wait until it has left public storage** (§7.2), and only then suspend); revoke an editor (immediate, apart from what was already handed out: a preview token or a media address signed by the CMS lasts up to 10 minutes, and one an editor signed directly with Storage can last longer); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in [operations.md](operations.md), section 5.
 
 ### 8.5 Testing
 
@@ -664,6 +664,8 @@ Two tenants in the repository are fixtures, not clients: `demo`, deliberately un
 4. **Site:** integrate it (§7.3), create its record and secrets, and connect it **last:** its build fails while the tenant has no release, and the sweep then checks what was published before (§7.4).
 5. **Smoke test:** publish, edit, preview and unpublish one entry, and see each state proven.
 6. **Hand over** to the client's editors, with a short guide in Icelandic.
+
+The order of work around these steps is in [onboarding.md](onboarding.md).
 
 ---
 
@@ -715,13 +717,13 @@ The numbers (A1–A15) are cited by tests and by the `boundary-check` tool.
 |---|---|
 | One shared project: a mistake in RLS or a grant could expose another tenant | Composite keys, no definer functions, the catalog and persona suites, security review of every change to the boundary |
 | The secret key opens every tenant | Held in two places only, by rule and by lint; rotatable |
-| Sign-in depends on hosted Auth settings that no migration holds | Verified against the runbook after any change; the hook fails closed |
+| Sign-in depends on hosted Auth settings that no migration holds | Verified after any change ([environment.md](environment.md), section 4); the hook fails closed |
 | One deployment updates every tenant, regressions included, with no staging | The full suite, the upgrade rehearsal, the demo tenant, a quick rollback of the `production` branch |
 | No backups | Accepted (decision 74) |
 | An agent with repository and CLI access can reach production | Accepted (decisions 65 and 75); what needs Einar's word is in `CLAUDE.md` |
 | Rich text and media cost the most to maintain | A narrow node set, Tiptap's core, images only |
 | Client-specific code creeping into core | §3.1's lint, §3.3's rule, and a fixture tenant unlike the clients |
-| One maintainer | This document, the runbook, and tests that state the rules |
+| One maintainer | This documentation, and tests that state the rules |
 | A supplier changes its price or behaviour | Standard Postgres; a release format of our own |
 
 **Known differences between design and code.** Clients' sites were to check their tenant's fixture bundle in CI, and no client site has CI, so a break between the SDK and a module shows at build time or in the live check. And rule 6 of §4.1 was written with a *tenant connection resolver*: every database and storage client would be obtained per tenant, so that moving one tenant to its own project would need no change in core. It was never built. The rest of the rule holds. Building it is worth doing only if a tenant is to be moved.
