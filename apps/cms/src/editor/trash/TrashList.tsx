@@ -72,7 +72,7 @@ function purgeRefusal(kind: TrashRow['kind'], result: Exclude<PurgeResult, 'dele
 const failure = (code: string): RowState => ({ step: 'refused', message: code === 'auth' ? t.editor.signedOut : t.trash.failed });
 
 /**
- * The trash's items, newest first (H2, docs/plans/2026-12-03-trash.md section 7): each with its type,
+ * The trash's items, newest first (H2, docs-1.0:docs/plans/2026-12-03-trash.md section 7): each with its type,
  * title, when and by whom it was deleted and the days left, „Endurheimta" and „Eyða endanlega",
  * which asks first. A refusal says why, in the row: where the item is used (with links), still on
  * the site in an older version, or being taken off the site. A restored entry or file links to its

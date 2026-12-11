@@ -61,7 +61,7 @@ const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([
  * item's key. An empty list is cleared. Adding stops at `max`. A stored value that is not a valid
  * list is named in an error and replaced only when the editor adds an item.
  *
- * A list of images (media library L6, docs/plans/media-library.md section 6.3) also offers "Bæta
+ * A list of images (media library L6, docs-1.0:docs/plans/media-library.md section 6.3) also offers "Bæta
  * við úr safni": the library in pick mode for several files, appended in the order chosen, each
  * with its default alt text, as many as `max` leaves room for; the rest are counted out in words.
  * Removing an item's image removes the item, so no empty item is left to block publishing.

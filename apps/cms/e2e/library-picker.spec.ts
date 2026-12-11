@@ -1,4 +1,4 @@
-// Media library L6 (docs/plans/media-library.md sections 6.3 to 6.5): the library in an image
+// Media library L6 (docs-1.0:docs/plans/media-library.md sections 6.3 to 6.5): the library in an image
 // field, as editor_labak against the local CMS and stack. "Velja úr safni" opens the library in
 // pick mode; a file uploaded there arrives selected and is used at once; a file chosen from the
 // library brings its default alt text; replacing an image keeps the alt text of this use; a file
@@ -138,7 +138,7 @@ test('the picker with the keyboard only, and at 375 px filling the screen', asyn
     await page.setViewportSize({ width: 375, height: 812 });
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await expect(options(page).first()).toBeVisible();
-    // The dialog opens on the snap spring, settling from 98.5 % (docs/design/editor-craft.md): its
+    // The dialog opens on the snap spring, settling from 98.5 % (docs/editor-craft.md): its
     // box is measured once that has run.
     await picker(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const box = (await picker(page).boundingBox())!;

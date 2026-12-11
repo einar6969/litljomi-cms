@@ -98,7 +98,7 @@ describe('the set-password page (PW-03)', () => {
     await expect(render()).rejects.toThrow(/^REDIRECT \/login$/);
   });
 
-  // It is not a "change password" screen for a signed-in editor (docs/plans/passwords.md).
+  // It is not a "change password" screen for a signed-in editor (docs-1.0:docs/plans/passwords.md).
   it('sends a session without the step home', async () => {
     step.readPasswordStep.mockResolvedValue(null);
     await expect(render()).rejects.toThrow(/^REDIRECT \/$/);

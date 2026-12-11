@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// H2 (docs/plans/2026-12-03-trash.md section 7): the trash's components with fake actions. The
+// H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 7): the trash's components with fake actions. The
 // trashed entry's page restores; a file's „Eyða" asks first and names where a file in use is used;
 // the library deletes several picked files in one call and sums it up; the trash's list restores,
 // asks before „Eyða endanlega" and says why the database refused.

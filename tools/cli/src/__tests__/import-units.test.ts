@@ -1,4 +1,4 @@
-// The import's offline parts (docs/plans/import.md sections 1 and 2.1): the frame, reference
+// The import's offline parts (tools/cli/README.md sections 1 and 2.1): the frame, reference
 // replacement, wave derivation, derived ids and the copies of the CMS's own derivations.
 import { describe, expect, it } from 'vitest';
 import { checkFrame } from '../import/manifest.ts';

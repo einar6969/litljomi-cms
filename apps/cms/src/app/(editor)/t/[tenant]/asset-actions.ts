@@ -152,7 +152,7 @@ export async function assetPreviewAction(id: string): Promise<AssetPreviewResult
 /**
  * A signed URL of the asset's thumbnail, made, stored and recorded first if it has none
  * (`ensureThumbnail`), for a view that asks for each visible file without one, one after another
- * (the library, docs/plans/media-library.md section 5). Never an original: a file that cannot have
+ * (the library, docs-1.0:docs/plans/media-library.md section 5). Never an original: a file that cannot have
  * a thumbnail answers the generic error and keeps its icon. The tenant comes from the asset.
  */
 export async function ensureThumbnailAction(id: string): Promise<EnsureThumbnailResult> {
@@ -203,7 +203,7 @@ const textArgs = z.object({ id: assetIdShape, texts: assetTextShape });
 
 /**
  * Saves a file's default alt text, caption and credit together, from the library's detail panel
- * (docs/plans/media-library.md section 6.1), through `api.update_asset_text`, which finds the row
+ * (docs-1.0:docs/plans/media-library.md section 6.1), through `api.update_asset_text`, which finds the row
  * under RLS and refuses a suspended tenant. Each text is trimmed; an empty one is cleared. The
  * tenant comes from the asset and must be active.
  */
@@ -230,7 +230,7 @@ const pickerArgs = z.object({
 });
 
 /**
- * The library in pick mode, for an image field or a list of images (docs/plans/media-library.md
+ * The library in pick mode, for an image field or a list of images (docs-1.0:docs/plans/media-library.md
  * section 6.3, slice L6): the tenant's images, newest first, narrowed by the search (trimmed), every
  * page of 60 up to `page`, with their thumbnails signed (`loadPickerFiles`). The tenant comes only
  * from `api.my_tenants` and must be active; RLS decides what `api.asset_list` returns. A database

@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 
 const FILTER_LABELS: Record<LibraryFilter, string> = { 'missing-alt': t.library.filter.missingAlt, unused: t.library.filter.unused };
 
-// The media library (docs/plans/media-library.md section 6, slices L4 and L5): all of a tenant's
+// The media library (docs-1.0:docs/plans/media-library.md section 6, slices L4 and L5): all of a tenant's
 // files, newest first, in a grid or a table, with a search, two quick filters, a sort and a page
 // of 60 at a time; a file's details in a panel beside them (`?file=`), and an upload of several
 // files at once. Rendered on the server with the state in the URL, like the entry list, so a view

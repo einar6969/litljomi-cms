@@ -1,5 +1,5 @@
 // `import`: a tenant-neutral manifest and a media folder, written into one tenant through the same
-// `api` functions an editor calls, signed in as an editor (enhancement A2; docs/plans/import.md).
+// `api` functions an editor calls, signed in as an editor (enhancement A2; tools/cli/README.md).
 // Run by Einar only, in his own terminal.
 //
 // Safety rules (import plan section 3):

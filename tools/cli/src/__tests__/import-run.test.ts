@@ -1,4 +1,4 @@
-// The writing run and the report (docs/plans/import.md sections 2.2 to 2.7 and 3), against an
+// The writing run and the report (tools/cli/README.md sections 2.2 to 2.7 and 3), against an
 // in-memory Hub over HTTP: a full run, a second run that creates nothing, a run killed after every
 // call and resumed, an editor's save before publish, batch waits on a fake clock, manual order and
 // thumbnails, and report differences. Every run checks the section 3 rules: no secret key, no admin or worker call, no

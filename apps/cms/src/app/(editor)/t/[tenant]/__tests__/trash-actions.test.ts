@@ -1,4 +1,4 @@
-// H2 (docs/plans/2026-12-03-trash.md sections 2, 3 and 7): the trash's server actions with a fake
+// H2 (docs-1.0:docs/plans/2026-12-03-trash.md sections 2, 3 and 7): the trash's server actions with a fake
 // editor client. Every argument is checked before anything is read; the tenant comes only from
 // api.my_tenants and the items only from what RLS shows; the database's answers are mapped to the
 // editor's outcomes. The purge itself is privileged code (privileged/trash), mocked here; its own

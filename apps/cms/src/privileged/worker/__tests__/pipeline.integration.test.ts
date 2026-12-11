@@ -345,7 +345,7 @@ describe('processAndDeliver', () => {
   });
 });
 
-// R13 (docs/king/OPEN-ISSUES.md; docs/plans/2026-12-04-phase5-plan.md §7.2): a release links only
+// R13 (docs-1.0:docs/king/OPEN-ISSUES.md; docs-1.0:docs/plans/2026-12-04-phase5-plan.md §7.2): a release links only
 // the committed requests its snapshot saw, so a publish committed while its tenant's build runs
 // found the tenant busy and waited for the per-minute sweep (53 s on production, 2026-12-04). The
 // worker whose build was running now looks again once it has delivered, and builds once more. No

@@ -24,7 +24,7 @@ type State = 'idle' | 'confirm' | 'deleting' | 'done' | 'signed_out' | 'failed';
 const goTo = (path: string) => window.location.assign(path);
 
 /**
- * „Eyða" on an entry's page (H2, docs/plans/2026-12-03-trash.md section 7; `api.trash_entry`): on
+ * „Eyða" on an entry's page (H2, docs-1.0:docs/plans/2026-12-03-trash.md section 7; `api.trash_entry`): on
  * every entry but a singleton, published or not. It asks first; for an entry on the site the
  * question says it is taken off the site too (the database requests the withdrawal, as „Taka af
  * vef" does). The entry goes to the trash, where it can be restored for 30 days, and the editor to

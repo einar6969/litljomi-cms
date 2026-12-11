@@ -36,7 +36,7 @@ type Props = {
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
 
 /**
- * The library in pick mode (docs/plans/media-library.md sections 6.3 and 6.4, slice L6): a native
+ * The library in pick mode (docs-1.0:docs/plans/media-library.md sections 6.3 and 6.4, slice L6): a native
  * modal `<dialog>`, rendered outside the form, titled for its mode and naming the field. It lists
  * the tenant's images, newest first, 60 at a time, with a search (`pickerFilesAction`). The files
  * are a listbox, one tab stop: the arrow keys, Home and End move, a click or Space selects (in

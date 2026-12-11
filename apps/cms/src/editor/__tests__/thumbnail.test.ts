@@ -11,7 +11,7 @@ import {
   withDecoder,
 } from '../server/thumbnail';
 
-// The editor's thumbnail of a file (docs/plans/media-library.md section 5, design A): longest side
+// The editor's thumbnail of a file (docs-1.0:docs/plans/media-library.md section 5, design A): longest side
 // 480 px, WebP, never enlarged, rotated as EXIF says, no metadata. Only JPEG, PNG and WebP are
 // decoded, only up to the pixel cap and the decoding memory limit, and one at a time.
 

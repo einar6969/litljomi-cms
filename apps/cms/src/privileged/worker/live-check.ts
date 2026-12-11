@@ -15,7 +15,7 @@ export const MAX_PAGE_BYTES = 5 * 1024 * 1024;
 /** The resend waits this long past the pointer's max-age after it was written (§7.4, decision 48). */
 export const RESEND_MARGIN_MS = 1_000;
 /**
- * Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.6): with `maxResends` above 1, a further
+ * Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.6): with `maxResends` above 1, a further
  * resend waits this long after the previous one, and counts only misses seen on a poll that began at
  * least RESEND_SETTLE_MS after it (a regeneration in flight is not a miss).
  */

@@ -162,7 +162,7 @@ describe('buildRelease (labak)', () => {
     const bundle = await fetchPublic('delivery', `labak/releases/${second.number}.json`);
     expect(JSON.parse(bundle.body!)).toEqual(second.bundle);
     expect(second.previousBundle).toEqual(first.bundle);
-    // Decision 34.4: what the local Storage API serves (docs/verification/m1-gates.md, Task 20).
+    // Decision 34.4: what the local Storage API serves (docs-1.0:docs/verification/m1-gates.md, Task 20).
     expect(bundle.cacheControl).toBe(BUNDLE_CACHE_CONTROL);
     expect(bundle.cacheControl).toBe('public, max-age=31536000, immutable');
     expect((await fetchPublic('delivery', 'labak/current.json')).cacheControl).toBe(POINTER_CACHE_CONTROL);

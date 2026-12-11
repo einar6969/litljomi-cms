@@ -1,4 +1,4 @@
-// What the library picker chooses, and what a form makes of it (docs/plans/media-library.md section
+// What the library picker chooses, and what a form makes of it (docs-1.0:docs/plans/media-library.md section
 // 6.3, slice L6), with no I/O. An image field takes one file; a list of images takes many, appended
 // in the order they were chosen, as far as the list's `max` allows. Each new use of a file gets the
 // file's default alt text, so the editor does not type it again and can still change it there.

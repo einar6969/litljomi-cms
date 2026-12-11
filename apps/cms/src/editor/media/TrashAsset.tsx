@@ -21,7 +21,7 @@ type State = { step: 'idle' | 'confirm' | 'deleting' | 'done' | 'signed_out' | '
 const goTo = (path: string) => window.location.assign(path);
 
 /**
- * „Eyða" on a file's details (H2, docs/plans/2026-12-03-trash.md section 7; `api.trash_assets`):
+ * „Eyða" on a file's details (H2, docs-1.0:docs/plans/2026-12-03-trash.md section 7; `api.trash_assets`):
  * it asks first, then the file goes to the trash and the editor back to the library. A file in
  * use (by an entry's draft or its published version) is refused, with each entry that uses it.
  */

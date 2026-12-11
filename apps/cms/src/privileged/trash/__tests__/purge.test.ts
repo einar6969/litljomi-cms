@@ -1,4 +1,4 @@
-// The privileged purge with fake clients (docs/plans/2026-12-03-trash.md section 3): the session is
+// The privileged purge with fake clients (docs-1.0:docs/plans/2026-12-03-trash.md section 3): the session is
 // verified first, each id is looked up in api.trash_list under the editor's own session (RLS), and
 // only then is the secret-key client created and the purge function called with p_actor = the
 // verified user. The real session, RLS and the database's own refusals run in

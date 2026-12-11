@@ -1,7 +1,7 @@
 // `provision`: tenants, sites and editors on the hosted production project (plan Task 28 Step 5,
-// decision 44; runbook docs/runbooks/production.md section 11). Run by Einar only, in his own terminal.
+// decision 44; docs/operations.md section 2). Run by Einar only, in his own terminal.
 //
-// Safety rules (decision 44, runbook sections 1 and 7.4; all but the stdin rule live in ./hosted.ts,
+// Safety rules (decision 44, docs/environment.md section 10; all but the stdin rule live in ./hosted.ts,
 // shared with `boundary-check`):
 // - The env file is read as text, never executed, with the rules of the runbook's `env_value`: each
 //   needed name exactly once on a plain NAME=value line, its value matching a fixed pattern. A
@@ -199,7 +199,7 @@ async function tenant(p: Parsed, ctx: Context): Promise<number> {
 async function readSecret(deps: ProvisionDeps, kind: 'webhook' | 'preview'): Promise<string> {
   const input = await deps.readStdin();
   if (input === null) {
-    const where = kind === 'webhook' ? ' (runbook section 11, P-2)' : '';
+    const where = kind === 'webhook' ? ' (docs/operations.md section 2, step 11)' : '';
     throw new Failure(`FAILED: standard input is a terminal; pipe the ${kind} secret in${where}; nothing was sent`);
   }
   const secret = input.endsWith('\n') ? input.slice(0, -1) : input;

@@ -39,7 +39,7 @@ const privilegedExceptPreviewEndpointPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!preview/endpoint-route(\\.ts)?$))`, message: PREVIEW_ENDPOINT_ONLY_MESSAGE },
 ];
 // H2: the trash's server actions import their entry, `privileged/trash/purge-route`, under the same
-// rules (docs/plans/2026-12-03-trash.md section 3).
+// rules (docs-1.0:docs/plans/2026-12-03-trash.md section 3).
 const TRASH_ONLY_MESSAGE = 'The trash actions may import only privileged/trash/purge-route from privileged/.';
 const privilegedExceptTrashPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!trash/purge-route(\\.ts)?$))`, message: TRASH_ONLY_MESSAGE },

@@ -488,7 +488,7 @@ describe('PublishPanel', () => {
   });
 });
 
-// docs/design/editor-craft.md section 3: "Birt á vef" has a check in the dot's place, which draws
+// docs/editor-craft.md section 3: "Birt á vef" has a check in the dot's place, which draws
 // only when the panel itself saw the entry go live during this visit, never on load.
 describe('the live check', () => {
   const check = () => container.querySelector('[data-testid="publish-state"] .dot-check');
@@ -522,7 +522,7 @@ describe('the live check', () => {
   });
 });
 
-// Phase 5, P1 (docs/plans/2026-12-04-phase5-plan.md §5): the read schedule.
+// Phase 5, P1 (docs-1.0:docs/plans/2026-12-04-phase5-plan.md §5): the read schedule.
 describe('the read schedule', () => {
   const REQUEST_2 = '00000000-0000-4000-8000-0000000000d2';
   let visibility: DocumentVisibilityState = 'visible';

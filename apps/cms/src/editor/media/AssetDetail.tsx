@@ -82,7 +82,7 @@ const inTextField = (target: EventTarget | null) =>
   target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
 /**
- * One file's details (docs/plans/media-library.md section 6.1; spec §5.6): its thumbnail with the
+ * One file's details (docs-1.0:docs/plans/media-library.md section 6.1; spec §5.6): its thumbnail with the
  * focal point picker, its type, size, dimensions and upload date, a link to its original, its
  * default alt text, caption and credit saved together with one button (`updateAssetTextAction`),
  * and the entries that use it, and „Eyða" (H2: into the trash, refused while the file is in use).

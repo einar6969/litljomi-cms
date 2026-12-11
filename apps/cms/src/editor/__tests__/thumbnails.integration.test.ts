@@ -1,4 +1,4 @@
-// Media library L2 against the local stack (docs/plans/media-library.md sections 5 and 8; spec
+// Media library L2 against the local stack (docs-1.0:docs/plans/media-library.md sections 5 and 8; spec
 // §5.6): the real server actions, each with a real editor session, on real Storage. A registered
 // upload gets its thumbnail at once; a file registered without one (as before L2) gets it on first
 // view; another tenant's editor can neither sign nor make it; and after a simulated day the sweep's

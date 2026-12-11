@@ -1,4 +1,4 @@
-// The words and numbers of the media library (docs/plans/media-library.md sections 6 and 10), with
+// The words and numbers of the media library (docs-1.0:docs/plans/media-library.md sections 6 and 10), with
 // no I/O: sizes and dates in Icelandic form, the summary line's counts, the upload's result.
 import { t } from '@/i18n/is';
 import { formatDate } from '@/lib/icelandic-date';

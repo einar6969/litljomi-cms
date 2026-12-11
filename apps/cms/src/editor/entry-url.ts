@@ -25,7 +25,7 @@ export function entryHref(tenantSlug: string, type: string, e: EntryAddress): st
 
 /**
  * The id an entry's row in its list carries, so the way back from the entry (`#e-<id>`) opens the
- * list at it (ReturnMark, docs/design/editor-craft.md section 3).
+ * list at it (ReturnMark, docs/editor-craft.md section 3).
  */
 export const entryRowId = (id: string): string => `e-${id}`;
 

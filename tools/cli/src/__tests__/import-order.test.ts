@@ -1,4 +1,4 @@
-// The import's manual order (docs/plans/import.md section 2.3, step 5; A12, spec §5.1): which moves
+// The import's manual order (tools/cli/README.md section 2.3, step 5; A12, spec §5.1): which moves
 // put a type's entries in the manifest's order through api.move_entry, that a list already in order
 // needs none, that entries outside the manifest are never moved, and the order check of the report.
 import { describe, expect, it } from 'vitest';

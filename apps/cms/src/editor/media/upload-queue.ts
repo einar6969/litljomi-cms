@@ -1,4 +1,4 @@
-// Uploading several files at once (docs/plans/media-library.md section 6.2, slice L5), with no I/O
+// Uploading several files at once (docs-1.0:docs/plans/media-library.md section 6.2, slice L5), with no I/O
 // of its own: the upload, the registration and the check before upload are given to it, so the
 // states can be tested without a browser. Each file is checked first (type, size), then uploaded,
 // `PARALLEL_UPLOADS` at a time, then registered; it holds its place until its registration answers.

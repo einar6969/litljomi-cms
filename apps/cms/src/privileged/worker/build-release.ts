@@ -126,7 +126,7 @@ export type BuildResult = {
   /**
    * Delivered only: the pointer was written with its fields as user metadata (Phase 1a), so the
    * delivery may wait for Storage's origin route to name the release (Phase 1b,
-   * docs/plans/2026-12-03-publish-latency.md §4.5).
+   * docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5).
    */
   pointerMetadata?: true;
 };
@@ -514,7 +514,7 @@ async function writePointer(
   readPointer: () => Promise<Pointer>,
 ): Promise<{ ok: true; written: true } | { ok: false; written: boolean | null; error: unknown }> {
   try {
-    // Phase 1a (docs/plans/2026-12-03-publish-latency.md): the pointer's own fields are also its
+    // Phase 1a (docs-1.0:docs/plans/2026-12-03-publish-latency.md): the pointer's own fields are also its
     // user metadata, in the same upload, so Storage's uncached origin route (`info/public`) names the
     // current release. Nothing reads it yet; the SDK will (Phase 2).
     await storage.upload(DELIVERY, path, new TextEncoder().encode(JSON.stringify(pointer)), {

@@ -1,4 +1,4 @@
-// The import manifest, format 1 (docs/plans/import.md section 1). `checkFrame` applies the plan's JSON
+// The import manifest, format 1 (tools/cli/README.md section 1). `checkFrame` applies the plan's JSON
 // Schema (`MANIFEST_SCHEMA`, kept here word for word) by hand, so the CLI needs no schema library, and
 // lists every problem rather than the first. The module's validators check each `data` afterwards.
 

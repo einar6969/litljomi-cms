@@ -1,9 +1,9 @@
 // `boundary-check`: re-proves gates A1–A4 on the hosted production project over HTTP only (plan
-// decision 46; runbook docs/runbooks/production.md section 14). Run by Einar only, in his own terminal.
+// decision 46; docs/environment.md section 11). Run by Einar only, in his own terminal.
 // It mirrors the assertions of tests/integration/src/http-boundary.test.ts and
 // storage-boundary.test.ts that need no database connection, limited to what decision 46 lists.
 //
-// The safety rules are `provision`'s (./hosted.ts): the env file read as text with the runbook's
+// The safety rules are `provision`'s (./hosted.ts): the env file read as text with environment.md section 10's
 // env_value rules, --expect-ref required, the URL exactly https://<ref>.supabase.co, requests to
 // that origin only with keys and tokens in headers only, no redirect followed, and output limited
 // to ids, statuses and the error code and message fields, with every key and token redacted.
@@ -70,7 +70,7 @@ const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x4
 // Different bytes, so a successful overwrite would show in the content.
 const OTHER_JPEG = new Uint8Array([...JPEG.slice(0, -2), 0x00, 0xff, 0xd9]);
 
-// The schemas that must not be reachable (spec §4.2; runbook G3.3 lists graphql_public too).
+// The schemas that must not be reachable (spec §4.2; graphql_public too).
 const HIDDEN_SCHEMAS = ['cms', 'private', 'public', 'graphql_public'] as const;
 // The A3 function: read-only (`stable`, a single select) and it returns no secret, unlike
 // worker_sites, which decrypts the sites' webhook secrets from Vault.

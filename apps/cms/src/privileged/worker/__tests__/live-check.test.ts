@@ -320,7 +320,7 @@ describe('resend', () => {
       expect((await done).live).toBe(false);
       expect(resend).not.toHaveBeenCalled();
     });
-    // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.6): bounded repeated resends.
+    // Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.6): bounded repeated resends.
     it('with maxResends 3: resends at the second poll, then 10 s after each, three in all, within the window', async () => {
       const at: number[] = [];
       const start = Date.now();

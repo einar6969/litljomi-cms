@@ -1,5 +1,5 @@
 -- supabase/tests/database/115_withdrawal_safety.test.sql
--- M5-01 (findings 1 and 2 of docs/verification/m5-review.md; spec §6.2, §7.4; decision 65;
+-- M5-01 (findings 1 and 2 of docs-1.0:docs/verification/m5-review.md; spec §6.2, §7.4; decision 65;
 -- migration 20261105130000_withdrawal_safety):
 --   1. api.request_unpublish refuses an entry that is not published and has no publish in flight
 --      (`not_published`, no request row).

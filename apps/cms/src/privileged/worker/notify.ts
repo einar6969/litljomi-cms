@@ -8,7 +8,7 @@ export const MAX_REPLY_BYTES = 1024;
 
 /**
  * Whether the site reads the current release from Storage's origin route (SDK 0.3.0 and later
- * answer `"pointer": "origin"`, docs/plans/2026-12-03-publish-latency.md §4.5). Anything else,
+ * answer `"pointer": "origin"`, docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5). Anything else,
  * including an unreadable answer, is a site that reads the CDN pointer (`legacy`).
  */
 export type SitePointer = 'origin' | 'legacy';

@@ -160,7 +160,7 @@ max_indexes = 5
 enabled = true
 # The base URL of your website. Used as an allow-list for redirects and for constructing URLs used
 # in emails.
-# Local only (decision 37.4): the CMS runs with `next start -p 3100`. Hosted: the Task 3 runbook.
+# Local only (decision 37.4): the CMS runs with `next start -p 3100`. Hosted: docs/environment.md, section 2.
 site_url = "http://localhost:3100"
 # The public URL that Auth serves on. Defaults to the API external URL with `/auth/v1` appended.
 # external_url = ""
@@ -204,7 +204,7 @@ password_requirements = ""
 
 [auth.rate_limit]
 # Number of emails that can be sent per hour. Requires auth.email.smtp to be enabled.
-# Local only (decision 37.4): room for the e2e runs' sign-ins. Hosted: the Task 3 runbook (G3.6).
+# Local only (decision 37.4): room for the e2e runs' sign-ins. Hosted: docs/environment.md, section 2.
 email_sent = 60
 # Number of SMS messages that can be sent per hour. Requires auth.sms to be enabled.
 sms_sent = 30
@@ -260,7 +260,7 @@ otp_expiry = 86400
 # sender_name = "Admin"
 
 # Icelandic, Litljómi-branded templates for the email flows v1 uses (spec §4.4; Task 22). Hosted
-# projects take the same files (docs/runbooks/production.md, "Email templates"). `content_path` is
+# projects take the same files (docs/environment.md, section 3). `content_path` is
 # read from the project root, as in the Supabase CLI's own scaffold.
 [auth.email.template.magic_link]
 subject = "Innskráning í Litljómi vefstjórn"

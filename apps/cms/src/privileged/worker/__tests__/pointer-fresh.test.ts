@@ -222,7 +222,7 @@ describe('waitForPublicPointer', () => {
   });
 });
 
-// Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the origin route names the release in
+// Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5): the origin route names the release in
 // the pointer's user metadata (Phase 1a); the delivery waits for it before notifying.
 describe('waitForOriginPointer', () => {
   const ORIGIN_URL = `${SUPABASE}/storage/v1/object/info/public/delivery/prufa/current.json`;

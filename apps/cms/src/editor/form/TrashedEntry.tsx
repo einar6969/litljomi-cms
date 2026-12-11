@@ -25,7 +25,7 @@ const REFUSALS: Partial<Record<State, string>> = {
 };
 
 /**
- * The page of an entry in the trash (H2, docs/plans/2026-12-03-trash.md section 7), reached by an
+ * The page of an entry in the trash (H2, docs-1.0:docs/plans/2026-12-03-trash.md section 7), reached by an
  * old link: it says so and offers „Endurheimta" (`api.restore_entry`), and nothing else: no form,
  * no publishing. A restored entry is never published by the restore; its page then opens its form.
  */

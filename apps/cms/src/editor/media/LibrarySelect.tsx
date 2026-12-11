@@ -23,7 +23,7 @@ type Props = {
 type Summary = { trashed: number; inUse: { id: string; filename: string; uses: TrashUse[] }[]; failed: boolean; signedOut: boolean };
 
 /**
- * The library's files with „Eyða" for several at once (H2, docs/plans/2026-12-03-trash.md section
+ * The library's files with „Eyða" for several at once (H2, docs-1.0:docs/plans/2026-12-03-trash.md section
  * 7): „Velja skrár" gives each file a checkbox; „Eyða" asks first and sends the picked files to the
  * trash in one call (`api.trash_assets`, at most 200). Then a short summary: how many went to the
  * trash, and each file refused because it is in use, with the entries that use it. Files that went

@@ -54,7 +54,7 @@ function Pick({ file, selection }: { file: LibraryFile; selection: LibrarySelect
 }
 
 /**
- * The library's files (docs/plans/media-library.md section 6.1, 6.4): a grid of cards or a table,
+ * The library's files (docs-1.0:docs/plans/media-library.md section 6.1, 6.4): a grid of cards or a table,
  * from the same rows. The grid is one tab stop: the arrow keys, Home and End move between the
  * cards, Enter opens a file's details. Each card is a link named by the file's name and alt text,
  * its thumbnail decorative. When a file's details close, focus goes back to its card. While files

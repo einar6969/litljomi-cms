@@ -35,7 +35,7 @@ describe('notifySite', () => {
     expect(verifyWebhook({ body: call.body, signature, timestamp, secrets: ['leynd-2'], nowSeconds })).toBe(false);
   });
 
-  // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the site's capability is read from its answer.
+  // Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5): the site's capability is read from its answer.
   it('reads "pointer": "origin" from a 2xx JSON answer; anything else is legacy', async () => {
     const answer = async (status: number, html: string) => {
       site.pages.set('/api/cms/revalidate', { status, html });

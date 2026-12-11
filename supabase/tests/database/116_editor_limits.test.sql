@@ -1,5 +1,5 @@
 -- supabase/tests/database/116_editor_limits.test.sql
--- M5-02 (findings 3, 4 and 5 of docs/verification/m5-review.md; spec §4.3, §4.5, §4.6; decision 65;
+-- M5-02 (findings 3, 4 and 5 of docs-1.0:docs/verification/m5-review.md; spec §4.3, §4.5, §4.6; decision 65;
 -- migrations 20261105140000_editor_limits and 20261105140100_view_data_removal):
 --   1. No view in api reads drafts.data or revisions.data, so PostgREST can neither bulk-read it
 --      nor run a filter over it.

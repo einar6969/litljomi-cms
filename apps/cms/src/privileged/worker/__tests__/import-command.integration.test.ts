@@ -1,4 +1,4 @@
-// The `import` command (tools/cli, docs/plans/import.md section 4) against the local stack, into the
+// The `import` command (tools/cli/README.md section 4) against the local stack, into the
 // demo tenant with its module, signed in as editor_demo with its password. It lives beside the
 // worker's tests because the import only files requests: its waits are replaced here by the real
 // sweep, which a test may run with the stack's secret key. The importer itself never sees that key:

@@ -1,6 +1,6 @@
 -- supabase/tests/database/012_auth_hook.test.sql
 -- The sign-in Custom Access Token hook (spec §4.4, §4.5 "Auth hook grant"; plan
--- decisions 18, 72 and 72.1, docs/plans/passwords.md PW-01). It replaces decision 18's
+-- decisions 18, 72 and 72.1, docs-1.0:docs/plans/passwords.md PW-01). It replaces decision 18's
 -- passwordless hook: a password, `otp` (every link verified by token hash: invite,
 -- recovery, email change), TOTP step-up and refresh. Everything else is refused, the
 -- PKCE-only `magiclink`, `recovery` and `invite` included. Magic links and email codes

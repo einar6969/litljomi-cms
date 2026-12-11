@@ -1,4 +1,4 @@
-// The import command (tools/cli, docs/plans/import.md decision 2) carries copies of four of the
+// The import command (tools/cli/README.md section 5) carries copies of four of the
 // editor's derivations until L2 moves them into one shared package. The worker re-checks every
 // asset with the editor's inspectImage (`asset_mismatch`) and the editor re-derives slugs from
 // titles, so the copies must give exactly the same answers; this runs both on the same input.

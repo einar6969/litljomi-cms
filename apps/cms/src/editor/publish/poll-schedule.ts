@@ -1,6 +1,6 @@
 /**
  * When the publish panel reads the entry's status next (Phase 5, P1:
- * docs/plans/2026-12-04-phase5-plan.md §5). Pure: the panel passes the times, and tests pass their own.
+ * docs-1.0:docs/plans/2026-12-04-phase5-plan.md §5). Pure: the panel passes the times, and tests pass their own.
  *
  * - After a request this panel sent: nothing before FAST_FROM_MS (a publish takes longer on the
  *   server), then every FAST_POLL_MS until FAST_UNTIL_MS, every POLL_MS until SLOW_FROM_MS, then

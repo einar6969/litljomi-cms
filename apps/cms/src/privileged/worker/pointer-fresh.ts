@@ -145,7 +145,7 @@ export type OriginWaitResult = {
 };
 
 /**
- * Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): waits until Storage's origin route names
+ * Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5): waits until Storage's origin route names
  * the release in the pointer's user metadata (Phase 1a writes it), the read a site on SDK 0.3.0
  * makes. Polls originPointerInfoUrl about every ORIGIN_POLL_MS until `metadata.release` is at least
  * `release`, or until `maxMs` (ORIGIN_WAIT_MAX_MS) after it began. A fetch error, a status other

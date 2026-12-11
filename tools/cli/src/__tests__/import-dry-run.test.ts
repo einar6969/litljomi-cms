@@ -1,4 +1,4 @@
-// The dry run (docs/plans/import.md section 2.1): each check failing on its own, the counts, and
+// The dry run (tools/cli/README.md section 2.1): each check failing on its own, the counts, and
 // the text the report will compare. Offline: no fetch, no env file, no password.
 import { describe, expect, it } from 'vitest';
 import { runImport, type ImportDeps } from '../import.ts';

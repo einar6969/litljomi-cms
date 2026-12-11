@@ -1,4 +1,4 @@
-// H2: „Eyða" and „Ruslakarfa" (docs/plans/2026-12-03-trash.md section 7), against the local CMS,
+// H2: „Eyða" and „Ruslakarfa" (docs-1.0:docs/plans/2026-12-03-trash.md section 7), against the local CMS,
 // the local stack and the demo site.
 //   - Entries, as editor_demo: a published event is deleted from its page (the question says it is
 //     taken off the site), leaves the list, is in the trash; its old link says so; „Eyða endanlega"

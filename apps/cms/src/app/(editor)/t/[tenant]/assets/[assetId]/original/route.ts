@@ -3,7 +3,7 @@ import { previewUrl } from '@/editor/upload';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 
-// "Opna upprunalegu skrána" (docs/plans/media-library.md section 6.1): an original is signed only
+// "Opna upprunalegu skrána" (docs-1.0:docs/plans/media-library.md section 6.1): an original is signed only
 // when the editor asks for it, so a page never holds a signature of it that expires while open.
 // The asset is read from api.asset_list with the editor's session, filtered to the tenant of the
 // URL, which must be active; the original is signed with the same session (Storage RLS) for 600
