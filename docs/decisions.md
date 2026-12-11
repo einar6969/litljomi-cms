@@ -97,6 +97,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [85](#85) | Navigation performance: remove the waste first; the CMS's functions run in Dublin | Active | C2, B2, D1 and D2 are deferred |
 | [86](#86) | Recovery from a backup: documented and rehearsed locally, with its limits accepted | Active |  |
 | [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active |  |
+| [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 
 ## The decisions
 
@@ -1091,3 +1092,15 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     3. **The demo site's own tests run in CI.**
     4. **The `m4-probe` module is retired.** The overview of a tenant with nothing waiting is tested without a browser.
     5. **Vercel creates deployments from Git only for `production`;** pull requests carry no Vercel status.
+
+### 88
+
+*Active. Retrying a failed call to the database is deferred.*
+
+88. **The sweep is watched from outside, and its alerts say what failed (Einar, 2026-12-11).** On the investigation of the `release_cleanup` alert of 2026-12-10. Einar in chat, verbatim, on the priorities: "I consider the database dependency of the existing alerting mechanism and the absence of independent sweep monitoring more significant than the original incident." "Defer for now. The scheduled sweep recovered as designed, and I want to avoid introducing unnecessary complexity or retry risks across privileged database operations." And on the proposal: "The refined proposal is approved, including Healthchecks.io as the independent monitoring service." "The heartbeat is emitted only following a fully successful production sweep, with a bounded timeout and no adverse effect on worker execution." "The heartbeat URL is treated as a secret and never exposed in logs." And when the security review found that Vercel may show it: "I accept the identified Vercel runtime telemetry exposure as a bounded security risk specific to the heartbeat URL." "I approve decision 88 and the associated architectural amendment."
+
+    What this settles:
+    1. **After a sweep in which no step failed, production calls an address at Healthchecks.io** (free plan). When the calls stop for about ten minutes, that service emails the platform admin (§8.4).
+    2. **The address is a secret** of the CMS app's server environment (§8.2). No log of ours holds it. Vercel's record of a function's outgoing requests, seen by members of the Vercel team only, may show it. **That risk is accepted for this address alone.** Whoever has it can send false signals both ways, a healthy sweep or a failed one, and reaches nothing else.
+    3. **`worker.step_failed` carries a short code** of what failed, never a message (S25).
+    4. **A failed call to the database isn't retried within a sweep.** The next sweep is the retry. Reopen it if such failures become common.

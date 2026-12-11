@@ -34,6 +34,6 @@ export async function removePrivateOrphans(db: SupabaseClient, options: OrphanOp
   const names = rows.map((r) => r.name);
   if (names.length === 0) return [];
   const { error } = await db.storage.from(MEDIA_PRIVATE).remove(names);
-  if (error) throw new Error(`media-private remove(${names.length} orphans): ${error.message}`);
+  if (error) throw new Error(`media-private remove(${names.length} orphans): ${error.message}`, { cause: error });
   return names;
 }

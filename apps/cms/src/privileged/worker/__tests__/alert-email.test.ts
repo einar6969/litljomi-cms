@@ -114,6 +114,11 @@ describe('composeAlertEmail', () => {
     expect(email.text).toContain('Time: 2026-11-03T20:00:00.000Z\n');
   });
 
+  it("says why a sweep's step failed", () => {
+    const email = composeAlertEmail('worker.step_failed', { step: 'release_cleanup', code: 'cloudflare_1001', failures: 1, bucket: '2026-12-10T21' }, at);
+    expect(email.text).toContain('Reason: cloudflare_1001 at step release_cleanup\n');
+  });
+
   it('shows only allowlisted scalars: no error message, no secret, no content; lists as counts', () => {
     const email = composeAlertEmail(
       'release.entry_omitted',

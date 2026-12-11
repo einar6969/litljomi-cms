@@ -13,6 +13,7 @@ How production is configured where no file in this repository holds it: Supabase
 | The demo site | Vercel project `vefstjorn-demo` → `https://demo.vefstjorn.is` |
 | Client sites | Their own Vercel projects; each is named in `modules/<client>/README.md` |
 | Mail | SendGrid, Einar's account; `litljomi.is` is authenticated there |
+| The sweep's heartbeat (decision 88) | Healthchecks.io, Einar's account, free plan. It receives the time of each call and the address of Vercel's server, nothing else. Setting it up: [operations.md](operations.md), section 4 |
 | DNS | `vefstjorn.is` and `litljomi.is`. Einar makes every change |
 
 **The Supabase plan** (raised by Einar on 2026-12-11; changing it is his).
@@ -278,6 +279,7 @@ Every hosted secret is made for this project alone. Rotating one is in [operatio
 | Supabase secret key | Supabase's API keys page | `vefstjorn` (`SUPABASE_SECRET_KEY`); Einar's `.env.production.local` | The privileged zone; `tools/cli` in Einar's terminal |
 | Internal worker secret | 32 random bytes, piped in by Einar | `vefstjorn` (`CMS_INTERNAL_SECRET`) | The CMS, to call itself |
 | Cron secret | The same | `vefstjorn` (`CRON_SECRET`) | Vercel Cron and the sweep's route |
+| The heartbeat's address | Healthchecks.io, when Einar makes the check | `vefstjorn` (`CMS_HEARTBEAT_URL`) | The sweep. Whoever has it can send false signals both ways: a healthy sweep, which would hide an outage, or a failed one, which would raise a false alarm. It opens nothing in the CMS or its data. **Our code never logs it, but Vercel may show it:** its Runtime Logs list a function's outgoing requests with their URL, to members of the Vercel team only |
 | A site's webhook secret | Einar, one per site | Supabase Vault, by `provision site`; the site's `CMS_WEBHOOK_SECRETS` | The worker; the site |
 | A site's preview secret | Einar, one per site | Vault, by `provision preview-secret`; the site's `CMS_PREVIEW_SECRETS` | The token route and the preview endpoint; the site |
 | SendGrid keys (Mail Send only) | Einar | Auth's SMTP settings; `vefstjorn` (`CMS_ALERT_SMTP_PASSWORD`) | Auth; the worker |
@@ -309,6 +311,7 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `CMS_ALERT_SMTP_PASSWORD` | CMS app (alert emails) | **Yes** | A SendGrid API key with Mail Send only; entered by Einar (section 8) | `vefstjorn` |
 | `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails) | No | A sender verified in SendGrid for litljomi.is | `vefstjorn` |
 | `CMS_ALERT_EMAIL_TO` | CMS app (alert emails) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
+| `CMS_HEARTBEAT_URL` | CMS app (`privileged/worker/heartbeat.ts`, after a sweep in which no step failed) | **Yes** | The check's ping URL from Healthchecks.io, `https://hc-ping.com/<uuid>`; entered by Einar ([operations.md](operations.md), section 4). Read only in a production deployment. Unset: no heartbeat | `vefstjorn`, production only |
 | `CMS_DELIVERY_BASE_URL` | Sites (SDK release reading) | No | Public URL of the `delivery` bucket, as Storage shows it (expected `https://<project-ref>.supabase.co/storage/v1/object/public/delivery`) | Each site project |
 | `CMS_TENANT` | Sites | No | The site's tenant slug: `demo`, `dld` or `labak` | Each site project |
 | `CMS_WEBHOOK_SECRETS` | Sites (revalidation route) | **Yes** | The site's webhook secret; two, comma-separated, during rotation; entered by Einar | Each site project, its own secret only |

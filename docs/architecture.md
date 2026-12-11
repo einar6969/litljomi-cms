@@ -608,6 +608,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 |---|---|
 | Supabase secret key | The CMS app's server environment; the operator's local environment. Never in a browser, a site or a module |
 | Internal worker secret, cron secret | The CMS app's server environment |
+| The heartbeat's address (§8.4) | The CMS app's server environment; the monitoring service that issued it. Vercel's record of outgoing requests, seen by its team's members only, may show it too: an accepted risk (decision 88) |
 | A site's webhook and preview secrets | Supabase Vault, read only by the privileged zone; and the site's own environment |
 | Mail credentials | Supabase Auth's settings; the CMS app's server environment, for alerts |
 
@@ -622,7 +623,8 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 ### 8.4 Operations
 
 - **The sweep** runs every minute (Vercel Cron). It finishes publishes the fast path missed, fails builds older than 420 s, retries deliveries, re-checks withdrawals, cleans up releases and orphaned files, and empties the trash.
-- **Alerts** go to the platform admin by email, and are in the audit log and the server log. A failing step of the sweep raises one too.
+- **Alerts** go to the platform admin by email, and are in the audit log and the server log. A failing step of the sweep raises one too, with a short code of what failed: the database's own (`57014`), `http_521`, `cloudflare_1001`, `network`, `storage_544` or `unknown`, never a message. **An alert needs the database:** it is recorded there, and its email is claimed there so that it goes out once. While the database can't be reached, an alert is only in the server log.
+- **The heartbeat** covers that, and a sweep that doesn't run at all (decision 88). After a sweep in which no step failed, production calls a secret address at Healthchecks.io, a service outside the platform. It emails the platform admin when no call has come for about ten minutes. The call goes out after the sweep has answered, waits 3 s at most, and its failure is one line in the log. An outage shorter than that raises nothing. **It says that the sweep ran and that no step failed, not that every publish succeeded.** What a step handles by itself doesn't hold the call back: a release that failed, a request left for another attempt, a check or an alert that couldn't be recorded. Releases and requests that fail for good have alerts of their own.
 - **The console** shows requests, releases, deliveries and the audit log per tenant, read-only.
 - **Backups: the database, daily, kept 7 days** (Supabase Pro, since 2026-12-11). A restore takes the whole project back, every tenant with it, and loses what was written since the backup; restoring one tenant isn't supported (decision 55). It also undoes revocations and withdrawals, and puts a site back on an older release by itself. **So what is lost is recovered from a copy of a backup where that is possible, and a whole-project restore is the last resort.** Its procedure has been rehearsed on a local stack only, and **none is run on production until Einar ends that rule** ([operations.md](operations.md), section 7; decision 86). What is deleted for good stays in the backups for up to 7 days more.
 - **A release number is never used twice for a tenant.** A site keeps every bundle it has read under its address, and would show the old one again. Numbers only rise while the database is whole; after a restore the procedure raises them.

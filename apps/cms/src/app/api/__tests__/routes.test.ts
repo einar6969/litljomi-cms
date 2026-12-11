@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const pipeline = vi.hoisted(() => ({
   processAndDeliver: vi.fn<(requestId: string, options?: { arrivedAt?: number }) => Promise<void>>(),
   sweep: vi.fn<() => Promise<void>>(),
+  sendHeartbeat: vi.fn<() => Promise<string>>(),
 }));
 vi.mock('@/privileged/worker/pipeline', () => pipeline);
 // after() needs a Next.js request scope; the fake records the callback so a test can run it.
@@ -66,6 +67,7 @@ beforeEach(() => {
   vi.mocked(after).mockClear();
   pipeline.processAndDeliver.mockReset().mockResolvedValue(undefined);
   pipeline.sweep.mockReset().mockResolvedValue(undefined);
+  pipeline.sendHeartbeat.mockReset().mockResolvedValue('sent');
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -168,6 +170,20 @@ describe('GET /api/cron/sweep', () => {
     const res = await cron.GET(cronRequest(authorization));
     expect(res.status).toBe(401);
     expect(pipeline.sweep).not.toHaveBeenCalled();
+    expect(after).not.toHaveBeenCalled();
+  });
+  it('sends the heartbeat only once the sweep has succeeded and the response is on its way', async () => {
+    let finish = () => {};
+    pipeline.sweep.mockReturnValue(new Promise<void>((resolve) => (finish = resolve)));
+    const pending = cron.GET(cronRequest(`Bearer ${CRON}`));
+    await Promise.resolve();
+    expect(after).not.toHaveBeenCalled();
+    finish();
+    expect((await pending).status).toBe(200);
+    expect(pipeline.sendHeartbeat).not.toHaveBeenCalled();
+    expect(scheduled).toHaveLength(1);
+    await scheduled[0]!();
+    expect(pipeline.sendHeartbeat).toHaveBeenCalledExactlyOnceWith();
   });
   it('returns 401 when CRON_SECRET is not set', async () => {
     vi.stubEnv('CRON_SECRET', undefined);
@@ -181,6 +197,7 @@ describe('GET /api/cron/sweep', () => {
     const res = await cron.GET(cronRequest(`Bearer ${CRON}`));
     expect(res.status).toBe(500);
     expect(error).toHaveBeenCalledWith(expect.stringMatching(/^\[cms-alert\]/), expect.any(Error));
+    expect(after).not.toHaveBeenCalled();
   });
 });
 
