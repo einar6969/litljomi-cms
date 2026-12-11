@@ -42,7 +42,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // editor's session and held to the tenant and type of the URL: a row of another tenant or type is
 // simply not found. Past this point only the entry's id is used.
 //
-// The tenant lookup, Auth's check of the editor and (for an id) the entry's read are independent,
+// The tenant lookup, Auth's check of the editor and the entry's read (for
+// an id) or its slug's lookup are independent,
 // so they start together; they are then looked at in the order they used to run in, so what the
 // page answers is unchanged: an unknown tenant or type is 404 and an inactive tenant renders
 // nothing whatever the others say, then a signed-out editor goes to /login, then a missing entry

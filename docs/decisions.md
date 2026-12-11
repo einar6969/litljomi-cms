@@ -52,7 +52,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [40](#40) | Editor design | History | The first editor design, built; the current look is in the editor-craft document |
 | [41](#41) | The finish line to C3 | Active in part | Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72 |
 | [42](#42) | Rulings at checkpoint C3 | Active in part | Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74 |
-| [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, link lifetime is 24 hours |
+| [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, the CMS's region by 85, link lifetime is 24 hours |
 | [44](#44) | Sitting 2 rulings: auto-expose, `cms provision`, G6 | Active in part | `public` stays unexposed. Item 2's refusal of a rerun is replaced (see 60): a rerun succeeds and changes nothing |
 | [45](#45) | Before P-1: build order, first articles, link files, hosts | Active in part | Item 1 stands: publish first, then deploy the site |
 | [46](#46) | The A1–A4 adapter for staging | Active | The `boundary-check` tool |
@@ -94,6 +94,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [82](#82) | Public images carry no metadata | Active | The one-time exception was used on 2026-12-11 and is over |
 | [83](#83) | Agents have their own CMS account | Active |  |
 | [84](#84) | `demo` is the agents' playground | Active |  |
+| [85](#85) | Navigation performance: remove the waste first; the CMS's functions run in Dublin | Active | C2, B2, D1 and D2 are deferred |
 
 ## The decisions
 
@@ -1033,3 +1034,28 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 *Active.*
 
 84. **`demo` is the agents' playground (Einar, 2026-12-11).** Einar in chat, verbatim: "Formally designate the `demo` tenant as Claude's playground, where agents have full autonomy to experiment, modify, publish and delete test content without prior approval, provided other tenants and shared infrastructure remain unaffected." What that leaves outside is in [environment.md](environment.md), section 1.
+
+### 85
+
+*Active.*
+
+85. **Navigation performance: remove the waste before changing the model; the CMS's functions run in Dublin (Einar, 2026-12-11).** On the investigation in `docs/plans/navigation-performance.md`. Einar in chat, verbatim, on the strategy:
+
+    > 1. Approve the proposed implementation strategy covering roadmap steps 0–4 (A1–A5 and B1), subject to the existing testing, review and operational safeguards.
+    > 2. Incorporate R11's publication-status read optimisation into this initiative. Preserve the existing publication guarantees and require comprehensive equivalence testing against the current status logic.
+    > 3. Retain the Dublin region experiment as a subsequent investigation, after measuring the results of the application and database optimisations. Evaluate its impact on both editorial navigation and publishing performance before recommending a production change.
+    > 4. Defer C2, local session verification. I approve eliminating redundant authentication checks where existing security semantics are preserved, but I am not authorising a change to session invalidation behaviour at this stage.
+    > 5. C3, progressive rendering of publication statuses and secondary editor information, is an acceptable option if justified by subsequent measurements. First optimise the underlying operations. Any progressive rendering must preserve correct HTTP semantics, avoid misleading statuses and follow the existing visual acceptance process.
+    > 6. Disable entry-row prefetching initially, rather than introducing hover-based prefetching.
+    > 7. Defer B2, D1 and D2. Reconsider them only if the initial improvements reveal a demonstrated need.
+
+    And, after the region experiment: "I approve moving the CMS functions to Dublin (`dub1`)." "I also approve the application-level slug-resolution optimisation, provided it preserves tenant scoping, existing authorisation guarantees and correct URL semantics. Defer the new database RPC." "Do not change the client websites' regions, authentication semantics or other unrelated infrastructure."
+
+    What this settles:
+    1. **Reads the editor's form needs are not server actions.** Next.js sends server actions one at a time, so a read sent as one holds back saves and publishes. Previews and reference options are `GET` routes under `/t/[tenant]/`, with the authorization the actions had.
+    2. **An existing singleton's editor is shown at its type's address** (`/t/<tenant>/<type>`); the entry's own address keeps working. Rendering never creates an entry.
+    3. **Links to entries are not prefetched.**
+    4. **A function asks Auth who the editor is at most once per request,** and still asks Auth: no check is replaced by reading the token locally (C2 is deferred), and the proxy's own check stays.
+    5. **The CMS's functions run in `dub1`** (`apps/cms/vercel.json`), beside the database: each call to Supabase measured 34 ms from there against 65 ms from Frankfurt, and a call to a site's function 52 ms against 36. Architecture §2.2 is amended. **The sites stay in `fra1`:** decision 77.5 stands.
+    6. **Deferred:** local session verification (C2), one database call per page (B2, the slug function included), a client cache of visited pages (D1) and a client-side data layer (D2). Streaming (C3) only where a measured slow read remains, with correct status codes and Einar's look.
+

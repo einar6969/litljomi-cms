@@ -431,7 +431,7 @@ Nothing checks this rule. The reviewer of such a PR does.
   { "regions": ["fra1"] }
   ```
 
-  The file wins over the project's setting, and travels with the code, so a rollback or a new project keeps it. Frankfurt is the CMS's own region and close to Iceland; Dublin (`dub1`) sits beside the database's `eu-west-1` (Ireland), a difference of tens of milliseconds per read, so Frankfurt is the standard. After the first production deployment, read the region back: the deployment's `regions` (`vercel api /v13/deployments/<url>`) holds `fra1`, and a page's `x-vercel-id` header starts `fra1::`.
+  The file wins over the project's setting, and travels with the code, so a rollback or a new project keeps it. Frankfurt is the sites' standard (decision 77.5). The CMS's own functions moved to Dublin (`dub1`), beside the database's `eu-west-1` (Ireland), on 2026-12-11 (decision 85); the sites did not move, and a site's region changes only by Einar's decision. After the first production deployment, read the region back: the deployment's `regions` (`vercel api /v13/deployments/<url>`) holds `fra1`, and a page's `x-vercel-id` header starts `fra1::`.
 - Deployment Protection: Vercel Authentication, Standard Protection, so the custom domain stays public and every `*.vercel.app` URL doesn't.
 - For a site in this repository: Production Branch `production`, and this Ignored Build Step. A site in its own repository uses that repository's production branch, and builds previews or not as it chooses.
 

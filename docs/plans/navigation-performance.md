@@ -1,6 +1,6 @@
 # Navigation performance: investigation and execution plan
 
-**Status: live on production since 2026-12-11 (`29b356d`, PR #151), on Einar's approval. Lists, singletons and the overview meet their targets; entries and image previews don't yet (section 9, "After the rollout"). The Dublin experiment is the next step, on Einar's word.**
+**Status: live on production since 2026-12-11 (`29b356d`, PR #151). Lists, singletons and the overview meet their targets; entries and image previews don't yet (section 9). Einar approved the move to Dublin and the slug change S1 the same day (decision 85, PR #153): to be deployed and measured.**
 
 Evidence is labelled as [working.md](../working.md) asks: **Hosted** (measured on production), **Code** (read in the code or in Next.js's bundled documentation, not measured), **Estimate** (derived from measured parts; not measured as a whole).
 
@@ -316,14 +316,65 @@ The after-idle figures get no target until they are explained; they are recorded
 
 **The media library.** On Micro its reads are cheap in the database (`asset_usage` 11 ms, `asset_summary` 11 ms, `asset_list` 3–6 ms at the median; small samples). The multi-second figures of section 4.6 were Nano's. Its pages were not timed in the browser.
 
-## 10. Open
+## 10. The region experiment and the remaining measurements (2026-12-11)
 
-- **The Dublin experiment (C1),** on a preview deployment, measured for navigation and for publishing: the next step, on Einar's word. It bears on both unmet targets.
-- **Entries by slug in fewer hops,** and **previews in fewer hops:** candidates after C1 is measured.
+**Method (Hosted).** Preview deployments of this project carry no environment variables and no sign-in, so the signed-in CMS can't run there without changing the project's settings. Instead, two previews of the same commit, one with `"regions": ["fra1"]` and one with `["dub1"]`, carried a temporary probe route that times fixed public calls from inside the function: Supabase through its uncached origin route and through its CDN, each site's cached page, and each site's function (an unsigned webhook, refused there). Six runs on each, alternating, ten calls per target per run; then the whole thing again on a second pair of deployments. The branch was never pushed or merged.
+
+| Call from the function | Frankfurt, median (p90) | Dublin, median (p90) | Difference |
+|---|---|---|---|
+| **Supabase, to its origin** (what every database, Auth and Storage call does) | 65 ms (104) · second pair 64 (121) | **34 ms (53)** · 32 (48) | **−31 ms a call** |
+| Supabase through the CDN | 32 ms (48) · 37 (76) | 21 ms (44) · 23 (42) | −12 ms |
+| A site's cached page (demo, DLD, LABAK) | 28–34 ms | 16–20 ms | −12 ms |
+| **A site's function** (demo, DLD; in `fra1`) | 36 ms (52) | **52 ms (60)** | **+16 ms a call** |
+
+n = 54 per cell. The publishable key was not used: calls to Auth and the Data API without it are refused at the gateway, so the origin figure is Storage's uncached route, which travels the same path.
+
+**What it means for navigation (Estimate from these and section 9).** A list makes two calls in series from the function, an entry four, a previews request four; a visitor from Iceland also loses the Dublin–Frankfurt leg on the way in and out today.
+
+| | Now (Frankfurt) | In Dublin, estimated |
+|---|---|---|
+| List | 371 ms | about 290 ms |
+| Entry | 560 ms | about 410 ms |
+| Singleton | 450 ms | about 330 ms |
+| All previews shown | 1.18 s | about 0.95 s |
+
+**What it means for publishing (Hosted for the counts, Estimate for the effect).** One publish on `demo` (one site), read from the request log: 5 calls to Supabase from the editor's action and 23 from the worker (13 database, 10 Storage), over 4.6 s from the click to the worker's last call. A site gets one webhook and a few page checks. Dublin would save about 31 ms on each of roughly twenty calls in series and cost about 16 ms on each of three to six: **about half a second faster per publish, at most.** How much of that an editor sees is uncertain, because the wait for „Birt á vef“ is mostly the site rebuilding its page and the checks' three-second rhythm. **A publish from a function in Dublin was not run:** it would need the project's secrets on a preview.
+
+**Cost and reach.** Vercel prices function time by region, so Dublin's rate should be read on Vercel's pricing page before a move (not checked). The sites stay in `fra1` (decision 77.5); their own reads of the delivery pointer from Supabase's origin would gain the same 31 ms in Dublin, a separate question.
+
+**Recommendation: move the CMS's functions to `dub1`.** It is one line in `apps/cms/vercel.json`, it gains on every call the CMS makes, and what it costs (calls to the sites' functions) is smaller and rarer. It amends architecture §2.2 and the sentence in operations section 2 that calls Frankfurt the CMS's own region, and it is a production change: Einar's decision. Acceptance after it: section 9's table repeated, and the time from „Birta“ to „Birt á vef“ on `demo`, DLD-sized, before and after.
+
+**The slug's round trip.** An entry's address carries its slug once it has been published, and the page looks the slug up before it can read the entry: one call more than an address with an id. Two ways out, both feasible:
+
+| | Change | Saves | Cost |
+|---|---|---|---|
+| **S1** | Start the slug lookup together with the tenant lookup, by type and slug alone under RLS, and keep the row whose tenant matches once the tenant is known | One call in series (about 60 ms in Frankfurt, 35 in Dublin) | Application code only; no migration |
+| **S2** | A function `api.entry_detail_by_slug` that returns the same one document for a tenant, type and slug, the trashed fallback included | Two calls in series: an entry by slug becomes as short as one by id | A migration and a function at the security boundary; decision 65 still holds (one row) |
+
+S1 is the proportionate step. S2 is worth it only if entries still miss their target after Dublin and S1. Changing the addresses to ids is not proposed: the slug address is Einar's ruling of 2026-11-16.
+
+**Across tenants, after the rollout (Hosted;** same machine and method, five cycles each, warm).
+
+| Pathway | demo | LABAK | DLD |
+|---|---|---|---|
+| List (sidebar and back) | 367 ms (n = 15; was 387) | 367 ms (n = 14; was 532) | 371 ms (n = 19; was 616) |
+| Entry | 470 ms (n = 5; was 528) | 463 ms (n = 5) | 560 ms (n = 10; was 544) |
+| All previews shown | 0.91 s | 0.95 s | 1.18 s |
+| Singleton | 429 ms (n = 5; was 1170) | 514 ms (n = 4) | 450 ms (n = 12; was 967) |
+| Overview | 415 ms | 424 ms | 420 ms (was 778) |
+
+The tenants now cost the same: the difference between them was the status read.
+
+**The media library (Hosted).** Not a problem. The library's list opens in 419 ms on demo (8 files), 397 ms on LABAK and 391 ms on DLD (361 files, 60 shown); a file's page in 410–455 ms; the trash in 305–327 ms (n = 4–5 each). Its database reads take 3–11 ms. No work is proposed.
+
+## 11. Open
+
+- **Dublin and S1** are approved (decision 85); the measurements after the deployment are outstanding.
+- **R17:** the upgrade rehearsal of [operations.md](../operations.md), section 8, has still not been run in full from its text. #151's migrations were applied without a reset to a database holding identities, not content. It stays an open issue in [status.md](../status.md), to be run with the next migration at the latest.
+- **Four preview deployments of the experiment** remain on the `vefstjorn` project (protected, idle): the Vercel CLI deletes only on a person's approval.
 - **The slow first click** after a deployment or an idle spell, and three earlier outliers of 1.1–1.6 s: Vercel's function timings were not examined.
-- **A busy day on Micro** has not been seen. **Other editors' conditions** (networks, Safari, Firefox): only this machine was measured. The media library's pages were not timed in the browser.
+- **A busy day on Micro** has not been seen. **Other editors' conditions** (networks, Safari, Firefox): only this machine was measured.
 - **Minor review remarks, written on PR #151:** a request without `Sec-Fetch-Site` passes the read routes' origin check; two small test gaps; the read routes' 500 leaves no server log.
-- **The upgrade rehearsal** ([operations.md](../operations.md), section 8) was run only in part: the migrations were applied without a reset to a database holding identities, not content. R17 stays open.
 
 ## Appendix: how to repeat the measurements
 
