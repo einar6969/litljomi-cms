@@ -94,7 +94,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const outdated = entry.schema_version < type.version;
   const [revisions, initialStatus] = outdated || trashed
     ? [[], undefined]
-    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId, userId), readPublicationStatus(client, entryId)]);
+    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId, userId), readPublicationStatus(client, tenant.id, entryId)]);
   const published = entry.status === 'published' || entry.status === 'changed';
   const fields = describeFields(type);
   const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));

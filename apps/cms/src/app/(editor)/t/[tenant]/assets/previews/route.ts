@@ -21,7 +21,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
   const ids = idsShape.safeParse(new URL(req.url).searchParams.get('ids')?.split(',') ?? []);
   if (!ids.success) return badRequest();
   return answering(async () => {
-    const access = await readRouteAccess((await ctx.params).tenant);
+    const access = await readRouteAccess(req, (await ctx.params).tenant);
     if (access instanceof Response) return access;
     return readAnswer(await loadAssetPreviews(access.client, access.tenant.id, [...new Set(ids.data)]));
   });

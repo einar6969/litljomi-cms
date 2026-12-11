@@ -123,6 +123,20 @@ describe('the previews route', () => {
     expect(state.signs).toEqual([]);
   });
 
+  it.each(['cross-site', 'same-site', 'none'])('answers 403 to a request another origin started (Sec-Fetch-Site: %s), before the session is asked', async (site) => {
+    const request = new Request(`http://localhost/t/acme/assets/previews?ids=${id(1)}`, { headers: { 'sec-fetch-site': site } });
+    const response = await GET(request, { params: Promise.resolve({ tenant: 'acme' }) });
+    expect(response.status).toBe(403);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(state.queries).toEqual([]);
+    expect(state.signs).toEqual([]);
+  });
+
+  it('answers a request the page itself made (Sec-Fetch-Site: same-origin)', async () => {
+    const request = new Request(`http://localhost/t/acme/assets/previews?ids=${id(9)}`, { headers: { 'sec-fetch-site': 'same-origin' } });
+    expect((await GET(request, { params: Promise.resolve({ tenant: 'acme' }) })).status).toBe(200);
+  });
+
   it('answers 401 without a session and reads nothing', async () => {
     state.user = null;
     const response = await get(id(1));

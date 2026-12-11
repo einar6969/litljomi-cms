@@ -187,6 +187,7 @@ export function EntryForm({
           {/* The request carries the version the editor last saw (review focus 3). */}
           <PublishPanel
             entryId={entryId}
+            tenantId={tenant.id}
             version={autosave.version}
             disabled={blocked}
             initiallyPublished={published}

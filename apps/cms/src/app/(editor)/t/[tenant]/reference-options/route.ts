@@ -22,7 +22,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
   const types = typesShape.safeParse(new URL(req.url).searchParams.get('types')?.split(',') ?? []);
   if (!types.success) return badRequest();
   return answering(async () => {
-    const access = await readRouteAccess((await ctx.params).tenant);
+    const access = await readRouteAccess(req, (await ctx.params).tenant);
     if (access instanceof Response) return access;
     const { options, truncated } = await listReferenceOptions(access.client, access.tenant.id, types.data);
     return readAnswer({ options, truncated });

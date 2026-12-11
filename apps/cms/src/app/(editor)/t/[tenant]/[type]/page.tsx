@@ -59,17 +59,11 @@ const typeHeading = (tenantSlug: string, typeName: string): string | null => {
 };
 
 /**
- * The id of a singleton type's one live entry, or null when it has none yet. `api.entry_list` under
- * the editor's session, so RLS decides what is found; live is "not in the trash", as
- * `api.create_singleton_entry` reads it (tenant, type, `archived_at is null`). The view does not
- * carry `cms.entries.singleton`, so that part of the function's condition is read from the count:
- * the database lets a type's live entries be one singleton entry or any number of ordinary ones,
- * never both (private.entries_check_singleton), so more than one live entry means none is the
- * singleton. Then the page hands over to the action, which answers as it always has. What the
- * count cannot tell: a type with exactly one live entry that is not marked a singleton (a type
- * made a singleton in its module after one ordinary entry was written). That entry is shown as the
- * type's page, where the action refuses it (`singleton_mismatch`). A database error is thrown with
- * its code only.
+ * The id of the one live entry of a singleton type, or null when it has none or several.
+ * `api.entry_list` under the editor's session, by tenant, type and `archived_at is null`, as
+ * `api.create_singleton_entry` finds it. The view does not say whether the entry is marked a
+ * singleton; `api.entry_detail_by_id` does, and the page checks it there. A database error is
+ * thrown with its code only.
  */
 async function liveSingletonId(client: SupabaseClient, tenantId: string, type: string): Promise<string | null> {
   const { data, error } = await client.from('entry_list').select('id').eq('tenant_id', tenantId).eq('type', type).is('archived_at', null).limit(2);
@@ -116,8 +110,9 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     if (entryId !== null) {
       const userId = await userRead;
       const loaded = await loadEntry(slug, type.name, entryId);
-      // Gone, or in the trash, between the two reads: as when there is none.
-      if (loaded && loaded.entry.status !== 'archived') {
+      // Gone, or in the trash, between the two reads: as when there is none. And only an entry marked
+      // a singleton is the type's page: for a lone ordinary entry the action answers, as it always has.
+      if (loaded && loaded.entry.status !== 'archived' && loaded.entry.singleton === true) {
         return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM] === '1' });
       }
     }

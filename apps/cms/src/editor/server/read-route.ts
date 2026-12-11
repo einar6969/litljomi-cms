@@ -21,14 +21,28 @@ export const badRequest = (): Response => readAnswer({ error: 'invalid' }, 400);
  * verified its session (one `getUser`), and the tenant named by the address, resolved only through
  * `api.my_tenants` with that session. Otherwise the answer to send: 401 without a session; 404 for
  * a tenant that does not exist, that the editor is not a member of (the two are indistinguishable)
- * or that is suspended. A database error is thrown, with its code only.
+ * or that is suspended; 403 for a request another site started. A database error is thrown, with
+ * its code only.
  */
-export async function readRouteAccess(slug: string): Promise<{ client: SupabaseClient; tenant: MyTenant } | Response> {
+export async function readRouteAccess(request: Request, slug: string): Promise<{ client: SupabaseClient; tenant: MyTenant } | Response> {
+  if (!fromThisOrigin(request)) return readAnswer({ error: 'forbidden' }, 403);
   const client = await createEditorClient();
   if (!(await hasSession(client))) return readAnswer({ error: 'auth' }, 401);
   const tenant = await resolveTenant(client, slug);
   if (!tenant || !isActive(tenant)) return readAnswer({ error: 'not_found' }, 404);
   return { client, tenant };
+}
+
+/**
+ * False for a request the browser says another origin started (`Sec-Fetch-Site`): a link, an image
+ * or a navigation from elsewhere. The session cookies are SameSite=Lax, so such a GET could still
+ * carry them on a top-level navigation or from a same-site page, and a preview can make and store
+ * a thumbnail. The server actions these routes replace had Next.js's own origin check. A request
+ * without the header (not a current browser) is let through: it reads nothing the session may not.
+ */
+function fromThisOrigin(request: Request): boolean {
+  const site = request.headers.get('sec-fetch-site');
+  return site === null || site === 'same-origin';
 }
 
 /** Runs a read route's work; whatever it throws is answered 500, with no message. */

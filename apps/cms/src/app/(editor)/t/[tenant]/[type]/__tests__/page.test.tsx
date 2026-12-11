@@ -90,7 +90,7 @@ const render = async (searchParams: Record<string, string | string[]> = {}) => r
 
 const ENTRY_ID = '00000000-0000-4000-8000-0000000000e1';
 const detail = (over: Record<string, unknown> = {}) => ({
-  tenant_id: TENANT.id, type: 'news', slug: null, data: { title: 'Um okkur' }, schema_version: 1, draft_version: 3, published_draft_version: null, first_published_at: null, status: 'draft', ...over,
+  tenant_id: TENANT.id, type: 'news', slug: null, data: { title: 'Um okkur' }, schema_version: 1, draft_version: 3, published_draft_version: null, first_published_at: null, status: 'draft', singleton: true, ...over,
 });
 
 beforeEach(() => {
@@ -218,6 +218,8 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
     ['is in the trash by then', detail({ status: 'archived' })],
     ["is another tenant's", detail({ tenant_id: '00000000-0000-4000-8000-0000000000f2' })],
     ["is another type's", detail({ type: 'events' })],
+    ['is an ordinary entry, not marked a singleton', detail({ singleton: false })],
+    ['comes from a database that does not say (before 20261211120100)', detail({ singleton: undefined })],
   ])('hands over when the entry %s: nothing of it is shown', async (_case, row) => {
     rows.detail = row;
     const html = await render();

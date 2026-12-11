@@ -224,6 +224,9 @@ insert into cms.revisions (id, tenant_id, entry_id, draft_version, schema_versio
 select tests.u(t || '-rev-' || i || '-' || v), tests.tenant(t), tests.u(t || '-entry-' || i), v, 1, '{}', 'e-' || i, tests.persona('editor_' || t)
 from unnest(array['labak', 'demo']) as t, generate_series(1, 48) as i, generate_series(1, 2) as v;
 
+-- One site's first delivery is to a release that then failed: the first delivery counts whatever became of it.
+update cms.releases set status = 'failed' where id = tests.u('demo-rel-6');
+
 -- Every entry: a publish committed in release 1 + (i mod 8).
 insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id, release_id)
 select tests.u(t || '-req-' || i), tests.tenant(t), tests.u(t || '-entry-' || i), 'publish', 1, tests.persona('editor_' || t),
@@ -254,9 +257,9 @@ from unnest(array['labak', 'demo']) as t, unnest(array['a', 'b', 'd']) as s, gen
 where (i + ascii(s)) % 5 <> 0;
 
 create function tests.only_before() returns bigint language sql stable set search_path = ''
-as $$ select pg_catalog.count(*) from (select * from tests.publication_status_before except select * from api.publication_status) as x $$;
+as $$ select pg_catalog.count(*) from (select * from tests.publication_status_before except all select * from api.publication_status) as x $$;
 create function tests.only_after() returns bigint language sql stable set search_path = ''
-as $$ select pg_catalog.count(*) from (select * from api.publication_status except select * from tests.publication_status_before) as x $$;
+as $$ select pg_catalog.count(*) from (select * from api.publication_status except all select * from tests.publication_status_before) as x $$;
 grant execute on function tests.only_before(), tests.only_after() to authenticated;
 
 -- Both tenants at once.
@@ -280,10 +283,10 @@ select is(tests.only_before() + tests.only_after(), 0::bigint, 'one tenant: iden
 -- A single entry, as the publish panel reads it.
 select is((select count(*) from (
              select * from tests.publication_status_before where entry_id = tests.u('demo-entry-13')
-             except select * from api.publication_status where entry_id = tests.u('demo-entry-13')) as x)
+             except all select * from api.publication_status where entry_id = tests.u('demo-entry-13')) as x)
           + (select count(*) from (
              select * from api.publication_status where entry_id = tests.u('demo-entry-13')
-             except select * from tests.publication_status_before where entry_id = tests.u('demo-entry-13')) as y),
+             except all select * from tests.publication_status_before where entry_id = tests.u('demo-entry-13')) as y),
           0::bigint, 'one entry: identical row');
 select is((select count(*) from api.publication_status where entry_id = tests.u('demo-entry-13')), 1::bigint, 'one entry: one row');
 

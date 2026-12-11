@@ -13,6 +13,8 @@ export type EntryDetail = {
   published_draft_version: number | null;
   first_published_at: string | null;
   status: 'draft' | 'published' | 'changed' | 'archived';
+  /** Whether the entry is its type's singleton entry (`cms.entries.singleton`). Absent from a database before 20261211120100. */
+  singleton?: boolean;
 };
 
 /**
@@ -40,7 +42,8 @@ export async function readEntryDetail(client: SupabaseClient, entryId: string, t
  * for the publish panel's first state: the same read the panel makes in the browser. Undefined
  * when the read fails, so the panel reads it itself.
  */
-export async function readPublicationStatus(client: SupabaseClient, entryId: string): Promise<PublicationStatusRow | null | undefined> {
-  const { data, error } = await client.from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('entry_id', entryId).maybeSingle();
+export async function readPublicationStatus(client: SupabaseClient, tenantId: string, entryId: string): Promise<PublicationStatusRow | null | undefined> {
+  // The tenant narrows nothing the entry does not: it lets the view read one tenant's deliveries.
+  const { data, error } = await client.from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('tenant_id', tenantId).eq('entry_id', entryId).maybeSingle();
   return error ? undefined : ((data as PublicationStatusRow | null) ?? null);
 }
