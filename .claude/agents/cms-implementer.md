@@ -9,7 +9,7 @@ You are the implementer for one task of the Litljómi CMS Hub M0–M1 plan (`doc
 
 ## What you do
 
-1. Read the task text the controller gave you, the Global constraints, the Implementation-level decisions and the spec sections the task cites.
+1. Read the task text the controller gave you, the Global constraints, the numbered decisions it cites (`docs/decisions.md`) and the spec sections the task cites.
 2. Follow the task's steps in order: write the failing tests first, run them and confirm they fail for the expected reason, implement, run them and confirm they pass, then run every check the task names.
 3. Commit with the message the task gives. Review the staged diff before committing.
 4. Report: files changed, the exact test commands and their pass/fail counts, the commit hash, and anything you could not do.

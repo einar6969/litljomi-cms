@@ -1,0 +1,997 @@
+# Decisions
+
+Einar's numbered decisions: what he ruled, in his words where he gave them. The register is the authority for a ruling; other documents cite a decision by its number and don't repeat it.
+
+**How to read it.** Use the index, then read the one entry you need. An **active** decision binds. One **active in part** binds only as its note says. **Superseded** and **history** bind nothing: they record what was decided and why. Paths, branches, tools and roles named inside an entry are those of its day; a document that has since been retired is at the tag `docs-1.0` (`git show docs-1.0:docs/<path>`).
+
+**Adding one.** A number is for a ruling that governs future work: architecture, security, operations or strategy. Approving a plan, a batch of copy or a one-off step needs none. Einar approves the wording. An entry's text is never edited afterwards; when a later decision changes it, its note and the index say so. A decision that changes a guarantee in [architecture.md](architecture.md) amends it in the same change.
+
+## Index
+
+| No. | Decision | Force | Note |
+|---|---|---|---|
+| [1](#1) | GraphQL is disabled | Active |  |
+| [2](#2) | Slugs | Active |  |
+| [3](#3) | Errors from `api` functions | Active in part | More messages have been added since, for singletons among others; the migrations hold the list |
+| [4](#4) | Worker reads | Active |  |
+| [5](#5) | Provisioning in M1 | History | The full CLI came with M4 (58) |
+| [6](#6) | The fixture site | Active |  |
+| [7](#7) | The live-check marker parser | Active |  |
+| [8](#8) | Concurrency tests | Active |  |
+| [9](#9) | Publish triggering | Active |  |
+| [10](#10) | Alerts in M1 | Active in part | Alerts also go out by email since M3 (50.5, M3-2) |
+| [11](#11) | Actor columns cannot be spoofed | Active |  |
+| [12](#12) | Audit actor for system events | Active |  |
+| [13](#13) | SDK packages for the LABAK staging build | Superseded | Replaced by 42.4: vendored `npm pack` files |
+| [14](#14) | The execution-state tool is dependency-free | History | Build process |
+| [15](#15) | Execution state is repository data | History | Build process |
+| [16](#16) | Bootstrap Data API exposure | History | Build process |
+| [17](#17) | Corrections to Task 2 after its security review | History | Build process |
+| [18](#18) | Passwordless sign-in enforced by a Custom Access Token hook | Superseded | Replaced by 72: the hook now allows passwords and refuses the rest |
+| [19](#19) | Email changes need both addresses to confirm | Active |  |
+| [20](#20) | Verifying that the passwordless hook stays active | Active in part | Still checked after every Auth change; what is checked is inverted by 72 |
+| [21](#21) | `secure_password_change` enabled as additional protection | Active | Additional protection; a password now signs in (72) |
+| [22](#22) | The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP | Active in part | Still how execution is proven; since 72 a password signs in, and what the hook refuses is listed in §4.4 |
+| [23](#23) | Rich-text dependencies and the editor entry point | Active |  |
+| [24](#24) | `packages/schema` may depend on `@litljomi/rich-text`'s main entry point | Active |  |
+| [25](#25) | Reference extraction by a recursive walk; canonical UUIDs | Active |  |
+| [26](#26) | `private.extract_refs` executable by `authenticated` and `service_role` | Active in part | `private` has since gained the trash's four helpers (§4.5) |
+| [27](#27) | Nesting-depth limit and a lean reference walk | Active |  |
+| [28](#28) | Key-length and reference-count limits on reference extraction | Active in part | The key-length rule is replaced by 29; the depth and reference limits stand |
+| [29](#29) | Object keys restricted to `^[A-Za-z0-9_-]{1,64}$`; a documented ~10 MB worst case | Active |  |
+| [30](#30) | Asset-ID existence oracle accepted | Active | Accepted limitation |
+| [31](#31) | `service_role` UPDATE on one `cms.drafts` column, so the commit can lock the draft | Active in part | `service_role` later got more columns on `drafts`, for the CLI's draft migration only; the worker still never edits drafts |
+| [32](#32) | Rulings at checkpoint C1 | Active in part | Item 1 is replaced by 34.1 |
+| [33](#33) | Tenant grant narrowed and tenant lock at commit | Active |  |
+| [34](#34) | Rulings on the Phase 3 pre-check | Active in part | Item 5 now applies only to a type with a page of its own. Item 6 is replaced by 37.3: Playwright runs the browser tests |
+| [35](#35) | Settled points from the Phase 3 pre-check | History | Implementation notes of Phase 3 |
+| [36](#36) | Rulings at checkpoint C2 | Active in part | Item 1 (fixed retry interval) is replaced by exponential backoff since M3. Item 5's "confirmed with nothing to check" is replaced: such an entry is never shown as live (§7.4) |
+| [37](#37) | Rulings on the Phase 4 pre-check | Active in part | Items 1 (the pointer only moves forward) and 6 (editor actions resolve the tenant only through `api.my_tenants` and refuse a type outside its module) stand. The rest is build history |
+| [38](#38) | Rulings on Task 22's security review | Active in part | Item 2's accepted limitation stands: Auth's own `/otp` endpoint reveals whether an address has an account; the CMS's forms don't. Item 3's form is replaced by 72 |
+| [39](#39) | Phase 4 rulings | History | Carried out |
+| [40](#40) | Editor design | History | The first editor design, built; the current look is in the editor-craft document |
+| [41](#41) | The finish line to C3 | Active in part | Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72 |
+| [42](#42) | Rulings at checkpoint C3 | Active in part | Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74 |
+| [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, link lifetime is 24 hours |
+| [44](#44) | Sitting 2 rulings: auto-expose, `cms provision`, G6 | Active in part | `public` stays unexposed. Item 2's refusal of a rerun is replaced (see 60): a rerun succeeds and changes nothing |
+| [45](#45) | Before P-1: build order, first articles, link files, hosts | Active in part | Item 1 stands: publish first, then deploy the site |
+| [46](#46) | The A1–A4 adapter for staging | Active | The `boundary-check` tool |
+| [47](#47) | Sitting 4: finish Task 29, close C4 | History | Build process: closing M1 |
+| [48](#48) | Clear the M1 blockers: the live check's resend timing | Active in part | 48.1 (resend on any miss) and 48.2 (`{ expire: 0 }`) stand. The single resend at +31 s is superseded in part by 77.2, which says where it remains |
+| [49](#49) | Sitting 6: clear the M1 blocker and accept M1 | Active in part | 49.1 is superseded in part by 77.2, which says where the CDN wait remains |
+| [50](#50) | M2 environment, the `main` guard, and the M2 and M3 plans | Active in part | 50.3 stands, without its exempt pusher, and so does 50.5 (its pointer lag is resolved by 77.4). 50.2's merge gate is replaced by 61 and 75. How tasks run is replaced by 75 |
+| [51](#51) | Hosted acceptance of M2 and M3, and the rulings of 2026-11-04 | Active in part | Item 4, the two-hour withdrawal bound, stands. The rest is acceptance history |
+| [52](#52) | Rulings on C5's four "Decisions for Einar" | Active in part | Items 1 and 3 stand; item 4 was built |
+| [53](#53) | M4's scope and where it runs | Active in part | Item 1 is replaced by 56. Offboarding stays parked; suspend and revoke stand |
+| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Item 5: routine docs may be pushed directly, consequential ones go through a PR (Einar, 2026-12-11) |
+| [55](#55) | Single-tenant restore dropped | Active |  |
+| [56](#56) | On-demand export dropped | Active |  |
+| [57](#57) | M4 unfrozen, and how GitHub is used | History | How M4 ran; replaced by 75 |
+| [58](#58) | M4 plan approved | History | Approval of M4's plan, carried out |
+| [59](#59) | Read-only `git` and `gh` rules in `.claude/settings.json` | Superseded | Replaced by 60, then 75 |
+| [60](#60) | Full git autonomy in `.claude/settings.json` | Superseded | Replaced by 75. Its note on 44.2 stands: a `provision` rerun succeeds and changes nothing |
+| [61](#61) | KING merges, and M4 runs without stopping | Active in part | The merge conditions stand (review PASS on the exact head, up to date, CI green). The KING role is retired (Einar, 2026-12-11) |
+| [62](#62) | TOTP rate limit accepted | Active | Accepted risk |
+| [63](#63) | M4 hosted acceptance approved, and §8.2 amended | Active in part | The operator's read of a webhook secret (§8.2) stands; the approval ended with 64 |
+| [64](#64) | M4 accepted | History | Acceptance |
+| [65](#65) | M5 fix plan approved, and agent access accepted | Active in part | Items 2 and 4 stand, and so do the spec changes of item 1, `data` read one row at a time among them; the plan was carried out |
+| [66](#66) | Finding 7 parked until a password system | Superseded | Resolved by 72: password sign-in runs in the browser |
+| [67](#67) | Residual regex slowdown accepted | Active | Accepted risk |
+| [68](#68) | M5 hosted verification approved | History | One-time approval, ended |
+| [69](#69) | M5 accepted | History | Acceptance |
+| [70](#70) | PR #60 merged before CI finished | History | One-time exception |
+| [71](#71) | Restrictions dropped for UI work | History | UI build rules of November; replaced by 73 and 75 |
+| [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
+| [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75 |
+| [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The rest stands |
+| [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11) |
+| [76](#76) | Production plan approved | History | Plan carried out on 2026-11-12 |
+| [77](#77) | Publishing latency: origin-first delivery is the standard; the initiative closes | Active in part | Items 1 to 5 stand. Item 6 was taken up by 78; item 7 is closed by 79 |
+| [78](#78) | Publishing latency, Phase 5: adaptive polling, overlapped build reads, a cheaper sweep claim and the follow-on build; closed | Active in part | Items 1 to 5 stand. Item 7 is closed by 79 |
+| [79](#79) | Publishing latency: the initiative accepted; R12 closed; the remaining items deferred | Active | The deferred items are tracked as open issues |
+| [80](#80) | One tenant per client | Active |  |
+| [81](#81) | Slugs are never part of the editor | Active |  |
+
+## The decisions
+
+### 1
+
+*Active.*
+
+1. **GraphQL is disabled** (`drop extension if exists pg_graphql`). The Hub does not use it, and dropping it removes a surface. A1 still tests the endpoint.
+
+### 2
+
+*Active.*
+
+2. **Slugs** must match `^[a-z0-9]+(?:-[a-z0-9]+)*$`, enforced by a check constraint. Icelandic characters are transliterated in the editor (þ→th, ð→d, æ→ae, ö→o, á→a, é→e, í→i, ó→o, ú→u, ý→y). This matches the LABAK repository's existing slug rule ("lowercase ASCII with hyphens").
+
+### 3
+
+*Active in part. More messages have been added since, for singletons among others; the migrations hold the list.*
+
+3. **Errors from `api` functions** use `raise exception` with SQLSTATE `P0001` and one of these messages: `version_conflict`, `not_found`, `slug_locked`, `slug_taken`, `forbidden`, `invalid_reference`, `published_reference`, `tenant_inactive`, `not_published` (M5-01). Integrity checks enforced by constraints and AFTER triggers raise their own SQLSTATEs, which the editor maps to a generic error: `23514` for check constraints and the AFTER checks (`drafts.version must increase by exactly 1`, `<table>.<col> must equal auth.uid()`, write-once `first_published_at`), `23503`/`23505` for keys, `22P02` for a malformed `_ref`, `54000` for the reference-extraction limits (decisions 27–29). The editor maps each `P0001` message to its own Icelandic text, and the integrity SQLSTATEs to one generic Icelandic error.
+
+### 4
+
+*Active.*
+
+4. **Worker reads** go through `service_role`-only functions in `api`, because `cms` is not exposed even to the secret key's REST client.
+
+### 5
+
+*History. The full CLI came with M4 (58).*
+
+5. **Provisioning in M1** is a minimal CLI over `service_role`-only `api.admin_*` functions: tenant, site, editor. The full CLI is M4.
+
+### 6
+
+*Active.*
+
+6. **The fixture site** is `apps/demo-site` in the monorepo. It is test infrastructure, not a client site (§9.1 does not place it).
+
+### 7
+
+*Active.*
+
+7. **The live-check marker parser** lives in the SDK and is shared by the worker and the sites' tests, so both sides read the same contract.
+
+### 8
+
+*Active.*
+
+8. **Concurrency tests** use a Node harness with several real Postgres connections (`tests/integration`), because pgTAP runs in one session.
+
+### 9
+
+*Active.*
+
+9. **Publish triggering:** the server action calls `request_publish`, then uses Next.js `after()` to POST the request ID to the internal worker route. The worker route sets `maxDuration = 300`.
+
+### 10
+
+*Active in part. Alerts also go out by email since M3 (50.5, M3-2).*
+
+10. **Alerts in M1** are written to `audit_log` and logged with `console.error` under the prefix `[cms-alert]`. Email alerts are M3.
+
+### 11
+
+*Active.*
+
+11. **Actor columns cannot be spoofed.** The spec grants editors `INSERT` on actor columns (`entries.created_by`, `drafts.updated_by`, `assets.created_by`, `publish_requests.requested_by`). A trigger, `private.force_actor()`, overwrites them with `auth.uid()` whenever `auth.uid()` is not null. That keeps the spec's grants and enforces its intent that editors cannot choose what is recorded (§4.7). `requested_by` matters most, because the worker re-checks the requester's membership at commit.
+
+### 12
+
+*Active.*
+
+12. **Audit actor for system events.** `audit_log.actor_id` is nullable. Provisioning through `api.admin_*` and worker events with no requester record `actor_id` null and an action prefixed `system.`. Editors still cannot write another user's ID.
+
+### 13
+
+*Superseded. Replaced by 42.4: vendored `npm pack` files.*
+
+13. *(Replaced by decision 42.4: vendored `npm pack` files on the LABAK branch until a second site arrives.)* **SDK packages for the LABAK staging build.** Spec §9.1 says sites use the SDK and renderer from a private registry (GitHub Packages). The LABAK staging project on Vercel cannot resolve local `link:` paths, so publishing the two packages to GitHub Packages moves forward into Task 28 (under G2 and G6). This is earlier than M4, but it is the spec's own mechanism.
+
+### 14
+
+*History. Build process.*
+
+14. **The execution-state tool is dependency-free.** `tools/harness/state.mjs` is a Node 22 ES module tested with `node --test`, so Task 0 needs no package installation and runs before the monorepo exists.
+
+### 15
+
+*History. Build process.*
+
+15. **Execution state is repository data.** `docs/execution/state.json` is authoritative; `progress.md` is generated from it. Conversation history is never a source of truth for progress.
+
+### 16
+
+*History. Build process.*
+
+16. **Bootstrap Data API exposure (implementation sequencing, not an architectural change; Einar, 2026-11-01).** PostgREST fails its health check when an exposed schema does not exist, and `api` is created only by Task 4's migration. So Task 2 sets `[api] schemas = ["graphql_public"]` (Supabase's own schema only; no application schema) as a temporary bootstrap value, and Task 4 sets `["api"]` in the same commit as the migration that creates `api`, `cms` and `private`, then verifies that the API works and that `cms`, `private` and `public` are not exposed. At no point is anything exposed beyond §4.2. *Corrected 2026-11-01 (decision 17, F2): the first version of this decision used `[]`, but PostgREST then falls back to exposing `public`; `["graphql_public"]` rejects `public`.* Evidence: `docs/verification/m1-gates.md` (pre-flight, 2026-11-01) and `docs/execution/reviews/task-02-r1-security.md`.
+
+### 17
+
+*History. Build process.*
+
+17. **Corrections to Task 2 after its security review (corrections to this plan, not architectural changes; Einar, 2026-11-01).** F1: `tests.act_as_owner()` resets the role **and** clears `request.jwt.claims`, so `auth.uid()` is null in owner context and the actor triggers of decisions 11 and 12 behave as for system events. F2: the bootstrap Data API value is `["graphql_public"]` (decision 16). F3: `[auth.email] enable_signup = true` keeps the email provider (magic link and one-time code, §4.4) enabled, while self-registration stays off through `[auth] enable_signup = false`; with `[auth.email] enable_signup = false` the whole email provider is disabled, which contradicts §4.4. Minor: `_helpers.sql` fails at once outside a transaction; the `db:test` wrapper reports a missing Supabase CLI; the Task 3 runbook states that `enable_confirmations = false` is local-only. *Corrected 2026-11-02 (decision 19): calling `enable_confirmations = false` harmless for local use was wrong. With it off, `double_confirm_changes` has no effect and one click on the new address's link moves an account; confirmations are now on locally and on hosted.* Evidence: `docs/execution/reviews/task-02-r1-security.md`.
+
+### 18
+
+*Superseded. Replaced by 72: the hook now allows passwords and refuses the rest.*
+
+18. **Passwordless sign-in enforced by a Custom Access Token hook (N1; approved by Einar on 2026-11-02 as an architectural and implementation decision; spec §4.2, §4.4, §4.5, §11.2 revised).** Einar in chat, 2026-11-02: "I approve the hardened Custom Access Token hook as the solution to N1, and I approve correcting the email-confirmation configuration." Supabase Auth allows password sign-in whenever the email provider is on; the Password Verification Attempt hook needs Teams or Enterprise, the Custom Access Token hook is available on Free and Pro. `private.passwordless_access_token(event jsonb) returns jsonb`: `plpgsql`, `stable`, `SECURITY INVOKER`, `search_path = ''`, reads no tables. It issues a token only when `authentication_method` is `magiclink`, `otp`, `totp`, `recovery`, `invite`, `email_change` or `token_refresh`; for `token_refresh` and `totp` the session's `amr` must be a non-empty array of objects whose every `method` is in the email list or `totp`; otherwise it returns `{"error": {"http_code": 403, "message": "Only email sign-in is allowed"}}`. Grants: `usage` on `private` and `execute` on the function for `supabase_auth_admin` only; `execute` revoked from `public`, `anon`, `authenticated`. Enabled by `[auth.hook.custom_access_token] enabled = true`, `uri = "pg-functions://postgres/private/passwordless_access_token"`. Implemented in Task 4 (function, pgTAP tests, local config), regression-tested over HTTP in Task 12, set up on hosted by the Task 3 runbook (executed in Task 28), verified on staging in Task 29. Known limitations: a user can still set a password (it never signs in); the password endpoint returns 403 for a correct and 400 for a wrong password; the hook can be switched off in hosted settings, so every hosted project is checked; access tokens issued before it is enabled stay valid until they expire (at most `jwt_expiry`, one hour), so all sessions are revoked when it is first enabled (refresh then fails, and the fail-closed `amr` rule refuses any earlier password session on refresh); the hook must answer within 2 seconds and fails closed, so a slow or unavailable database blocks sign-in rather than allowing passwords; refused password attempts leave no row in `auth.audit_log_entries` and appear only in the Auth logs; the password endpoint also reveals `user_banned` and `email_not_confirmed` (Supabase default); a configuration push or dashboard change without the hook switches it off; with `secure_password_change = false`, anyone holding an editor's session can set a password, which revokes the editor's other sessions (the editor signs in again by email); holders of the JWT secret or the secret key can issue tokens without it (by design, §8.1); enabling sign-up, MFA recovery codes, WebAuthn, phone MFA or passkeys needs the allowlist revisited; verified on local GoTrue v2.197.0 only until Task 29. No other authentication service or custom login system. Evidence: `docs/verification/n1-passwordless-investigation.md`, `docs/execution/reviews/n1-investigation-security.md`, and the investigation's probes, copied unchanged into `docs/verification/n1-probes/` (HTTP probe 25/25, hook unit test 30/30, adversarial scripts, email-change script); Tasks 4 and 12 reproduce them as tests.
+
+### 19
+
+*Active.*
+
+19. **Email changes need both addresses to confirm (N2; security correction to decision 17, approved by Einar on 2026-11-02).** Einar in chat, 2026-11-02: "I approve the hardened Custom Access Token hook as the solution to N1, and I approve correcting the email-confirmation configuration." `[auth.email] enable_confirmations = true` and `double_confirm_changes = true`, locally and on hosted. With confirmations off, GoTrue skips the double confirmation: one click on the new address's link moved an account (reproduced 2026-11-02). Task 2's configuration is corrected with a regression test; Task 12 adds the HTTP regression; Task 29 verifies it on staging.
+
+### 20
+
+*Active in part. Still checked after every Auth change; what is checked is inverted by 72.*
+
+20. **Verifying that the passwordless hook stays active (Einar, 2026-11-02).** Einar in chat: "Authentication monitoring: Include a procedure for verifying that the passwordless Auth hook remains active, particularly after changes to hosted Auth settings. Defer recurring automation until the staging environment exists." The Task 3 runbook includes a manual verification procedure, run after enabling the hook, after any hosted Auth configuration change or configuration push, and before each acceptance; recurring automation is deferred until staging exists (Task 28 or later, by a separate decision).
+
+### 21
+
+*Active. Additional protection; a password now signs in (72).*
+
+21. **`secure_password_change` enabled as additional protection (Einar, 2026-11-02).** Einar in chat: "Secure password changes: I approve enabling `secure_password_change`, subject to verifying the exact configuration and behavior locally. Document its limitations accurately; it is additional protection, not a substitute for the passwordless Auth hook." `[auth.email] secure_password_change = true`, locally and on hosted, after local verification. Behaviour, read in Supabase Auth v2.197.0 (`internal/api/user.go`) and verified locally on 2026-11-02 (`docs/verification/decision-21-secure-password-change.md`): a password change needs a reauthentication nonce (`GET /auth/v1/reauthenticate` emails a 6-digit code, then the update carries it as `nonce`) only when the session is missing or more than 24 hours old (HTTP 400 `reauthentication_needed` otherwise); a session under 24 hours old changes the password without one; a user with MFA enrolled needs an `aal2` session (HTTP 401 `insufficient_aal`); every password change revokes the user's other sessions, while the session that made it stays valid. It is not a requirement for fresh email verification on every password change, and the passwordless hook (decision 18) remains the control that keeps passwords from signing in. The runbook records this verified behaviour.
+
+### 22
+
+*Active in part. Still how execution is proven; since 72 a password signs in, and what the hook refuses is listed in §4.4.*
+
+22. **The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP (correction to Task 4 Step 4b; Einar, 2026-11-02).** The pgTAP role `postgres` is not a superuser and cannot `set role supabase_auth_admin` (permission denied), and supautils reserves that membership, so it cannot be granted (verified on the local stack, 2026-11-02). Einar chose, in chat, "Static grants + HTTP (Recommended)": the allowed and refused cases run in pgTAP as the test role; pgTAP proves exactly what `supabase_auth_admin` may do (execute on the hook, the `aclexplode` grantees, `usage` on `private`, nothing else in `api`, `cms` or `private`); execution as that role is proven by Supabase Auth itself, which connects as `supabase_auth_admin` and whose hook fails closed: Step 4b's HTTP spot check (magic link succeeds, password sign-in 403) and Task 12's HTTP regression. No harness change.
+
+### 23
+
+*Active.*
+
+23. **Rich-text dependencies and the editor entry point (spec §3.1 revised; Einar, 2026-11-02).** Task 14's security review found that the plan gave `packages/rich-text` dependencies on Zod and Tiptap while spec §3.1 said "none (React as peer)". Einar chose, in chat, "Amend spec, split entry": §3.1 now allows Zod and the MIT Tiptap core packages, and the Tiptap configuration (`richTextExtensions()`) is exported only from a separate entry point, `@litljomi/rich-text/editor` (`src/tiptap.ts`, package `exports` `"./editor"`), used only by the CMS app. The main entry point `@litljomi/rich-text` (schema, plain text, projection, renderer) imports nothing from Tiptap, so sites never load it. He also chose "Rule now; continue both" (Lane A continued while Task 14 was fixed).
+
+### 24
+
+*Active.*
+
+24. **`packages/schema` may depend on `@litljomi/rich-text`'s main entry point (spec §3.1 revised; Einar, 2026-11-02).** Task 15's implementer stopped before writing anything: the plan has `schema`'s `richText` field consume `richTextDocSchema` and `projectRichText`, while §3.1 allowed `schema` only Zod. Einar chose, in chat, "Allow rich-text main entry": `packages/schema` may depend on Zod and `@litljomi/rich-text`'s main entry point, never `@litljomi/rich-text/editor`. There is no cycle (`rich-text` does not depend on `schema`), and sites already import that entry point.
+
+### 25
+
+*Active.*
+
+25. **Reference extraction by a recursive walk; canonical UUIDs (spec §4.3 revised; Einar, 2026-11-02).** Task 7's implementer stopped before editing: `jsonb_path_query(p_data, 'strict $.**._ref')` returns matched values but not their locations, so `private.extract_refs` cannot produce the `path` that `draft_refs`/`revision_refs` need and that Task 11 compares. Einar chose, in chat, "Recursive walk + cross-check": `private.extract_refs(p_data jsonb) returns table(path text, ref uuid, kind text)` walks the document recursively (`jsonb_each`, `jsonb_array_elements with ordinality`) and returns each reference's location as jsonpath text pointing at the reference object (keys quoted, e.g. `$."list"[0]."link"`); the A13 test also asserts that the walk finds exactly the references `jsonb_path_query(…, 'strict $.**._ref')` finds. He also chose "AFTER on every update": the draft refs trigger is `AFTER INSERT OR UPDATE ... WHEN (old.data IS DISTINCT FROM new.data)`, re-checked in the function; and "Canonical UUID strings only": a `_ref` that is not the lowercase hyphenated 8-4-4-4-12 form, or is JSON `null`, raises `22P02`. In his words: "Make sure packages/schema's refSchema also requires the canonical lowercase 8-4-4-4-12 form, so all three layers reject the same references." So `packages/schema`'s `refSchema` and `packages/rich-text`'s reference schema require the same form.
+
+### 26
+
+*Active in part. `private` has since gained the trash's four helpers (§4.5).*
+
+26. **`private.extract_refs` executable by `authenticated` and `service_role` (spec §4.5 revised; Einar, 2026-11-02).** Task 7's implementer stopped before editing: the reference triggers run as the invoking role, and a call from a trigger function to `private.extract_refs` needs `USAGE` on `private`, which `authenticated` and `service_role` did not have (rolled-back probe: "permission denied for schema private"). Einar chose, in chat, "Grant usage + one function": `grant usage on schema private to authenticated, service_role` and `grant execute on function private.extract_refs(jsonb) to authenticated, service_role`, nothing else in `private`; `anon` has nothing; the Auth hook stays executable by `supabase_auth_admin` only. Task 4's catalog assertion "authenticated has no usage on private" and Task 5's service_role/private assertions are replaced by assertions of exactly these grants (Task 7). Also accepted by the controller: `draft_refs` and `revision_refs` primary keys start with `tenant_id` (`(tenant_id, entry_id, path)`, `(tenant_id, revision_id, path)`), so a duplicate key cannot reveal another tenant's rows; `cms.revisions` gains `unique (tenant_id, id)` as the `revision_refs` FK target; `_ref` is validated before `_kind`.
+
+### 27
+
+*Active.*
+
+27. **Nesting-depth limit and a lean reference walk (spec §4.3 revised; Einar, 2026-11-02).** Task 7's security review found that the recursive walk in `private.extract_refs` carried each subtree and its growing path on every level, so its cost grew with the square of the nesting depth: one editor's ~930 KB, 10,000-deep draft wrote 3 GB of temp files in 8 s, and without a timeout (service_role) it filled the disk. Einar approved "Cap at 128 + lean walk" in chat: "reject draft and revision data nested deeper than 128 JSON levels, checked in linear time before the walk, with error 54000, and make the walk skip ref-free subtrees without carrying full subtrees. Amend spec §4.3 accordingly, and add the regression test bounding run time on a deep ~1 MB document. 'Any depth' was meant as 'the extractor misses no nested reference', not unlimited nesting. 128 leaves room for rich text's ~100 levels inside list or group fields." He also asked to park a note for Task 11: consider a statement timeout on the worker's `service_role` functions as defence in depth, since `service_role` currently has none.
+
+### 28
+
+*Active in part. The key-length rule is replaced by 29; the depth and reference limits stand.*
+
+28. **Key-length and reference-count limits on reference extraction (spec §4.3 revised; Einar, 2026-11-02).** Task 7's fix for decision 27 (`a730140`) bounded the depth but not the path length: every reference stores its full path, so long keys under the 128-level limit (for example 100 levels of 900-character keys with 13,000 references, about 1 MB) still wrote gigabytes of temp files. Einar ruled in chat: "Bound reference extraction by key length and reference count, in addition to the 128-level depth limit: reject draft and revision data that contains any JSON object key longer than 64 characters, or more than 1,000 references in one document. Both are checked in linear time before the walk, with error 54000. Real keys come from our schemas and the rich-text format and are short, and 1,000 references is far above any real document, so the worst case is bounded at a few MB. Add regression tests bounding the temp-file and run time for the long-key probe and for a document at each limit. Also park for Task 11: a statement timeout on the worker's service_role functions as defence in depth." A key of exactly 64 characters and exactly 1,000 references are allowed; 65 and 1,001 raise `54000`. The statement timeout is recorded for Task 11 in `docs/execution/deferred-minors.md`.
+
+### 29
+
+*Active.*
+
+29. **Object keys restricted to `^[A-Za-z0-9_-]{1,64}$`; a documented ~10 MB worst case (spec §4.3 revised; Einar, 2026-11-02).** Task 7's security review round 3 found that decision 28's limits did not bound extraction at "a few MB": keys were measured in characters, but paths store each key in its JSON-escaped form (a control character becomes `\u0001`), so a 117 KB document inside every limit wrote 48.8 MB of temp files; with plain 64-character keys the worst case is about 8.5 MB. Einar ruled in chat: "object keys in draft and revision data must match ^[A-Za-z0-9_-]{1,64}$. All our keys come from schema field names and the fixed rich-text format, so no stored path ever contains an escaped character. Check it in the same linear pre-walk pass, with error 54000, and verify that every existing schema, fixture and test document still passes. Accept the documented worst case of about 10 MB of temp files per statement, keep the 10 MB test bound, and add a regression test with a control-character key. No total-path-size cap." This replaces decision 28's 64-character key rule (an empty key is also refused); the depth and reference-count limits stay.
+
+### 30
+
+*Active. Accepted limitation.*
+
+30. **Asset-ID existence oracle accepted (known limitation; Einar, 2026-11-02).** `cms.assets` is keyed by the client-generated `id` (§4.3), so an editor inserting an asset with another tenant's asset ID gets `23505` on `assets_pkey` (Task 8 test). Einar in chat: "accepted, not a key-design change. Using it requires already knowing another tenant's asset ID. Unpublished IDs are random UUIDs that can't be guessed, and published IDs are already public in media URLs, so it reveals nothing new." In Task 10, `api.register_asset` may map the collision to a generic error message; no further work is needed. Recorded as an accepted Minor in `docs/execution/deferred-minors.md`.
+
+### 31
+
+*Active in part. `service_role` later got more columns on `drafts`, for the CLI's draft migration only; the worker still never edits drafts.*
+
+31. **`service_role` UPDATE on one `cms.drafts` column, so the commit can lock the draft (Einar, 2026-11-02).** Spec §6.2 step 1 has `worker_commit_publish` lock the draft, but Postgres allows `FOR UPDATE`/`FOR SHARE` only to a role holding UPDATE on at least one column, and Task 6 gave `service_role` only SELECT on `cms.drafts`. Einar chose, in chat, "Grant one column" (the controller's recommendation, under §4.5: "`service_role` is granted what the worker and CLI need"): `grant update (updated_at) on cms.drafts to service_role`, used only to take the lock; Task 11's migration adds it and Task 6's catalog assertion is updated to exactly that grant. The worker never updates drafts.
+
+### 32
+
+*Active in part. Item 1 is replaced by 34.1.*
+
+32. **Rulings at checkpoint C1 (Einar, 2026-11-02).** Einar in chat: "I approve checkpoint C1 (Einar, 2026-11-02)." and on the seven open questions: "1. Worker statement timeout per statement on the worker's own connection, in Task 19. 2. §4.2: the no-definer rule covers functions v1 creates; Supabase's own Vault functions are outside it. 3. Align §6.2 step 5 with the implementation. 4. Keep Auth-user deletion failing closed; offboarding removes memberships first. 5. Reject links with credentials (user or password in the URL) in the shared link validator. 6. Apply the plan wording updates as one documentation change with one combined review. 7. Acknowledged." So: (1) Task 19's worker sets `SET LOCAL statement_timeout` on its own connection before each statement; no role setting. *Replaced by decision 34.1: `alter role service_role set statement_timeout = '10s'`, no own connection.* (2) spec §4.2 amended. (3) spec §6.2 step 5 amended: the commit checks the references in the copied draft data, never `draft_refs`. (4) deleting an Auth user who still has a membership fails closed (pinned by Task 12); the M4 offboarding command removes memberships first. (5) the shared href rule (`packages/schema` `link` and `packages/rich-text`) rejects URLs with a non-empty username or password.
+
+### 33
+
+*Active.*
+
+33. **Tenant grant narrowed and tenant lock at commit (Einar, 2026-11-02).** Einar in chat: "(1) Narrow service_role's UPDATE on cms.tenants to (name, status). (2) The worker commit locks the tenant row FOR SHARE. Don't lock the membership row and don't add a grant on cms.memberships: a revocation that races a publish by milliseconds is an accepted, documented race under the threat model. Implement both as one small change in the next phase's first task (Task 19 owns the commit path; the grant change can go with it)." So: `service_role` UPDATE on `cms.tenants` becomes column-level `(name, status)` (it can no longer change `tenants.id`, the storage-path prefix); `worker_commit_publish` and `worker_commit_unpublish` lock the tenant row `FOR SHARE` before the status re-check, so a concurrent suspension waits for the commit; membership rows are not locked and no grant is added on `cms.memberships` — a revocation that races a publish by milliseconds is an accepted, documented race. Both are implemented as one small change in Task 19, with tests and a security review.
+
+### 34
+
+*Active in part. Item 5 now applies only to a type with a page of its own. Item 6 is replaced by 37.3: Playwright runs the browser tests.*
+
+34. **Rulings on the Phase 3 pre-check (Einar, 2026-11-02).** Einar in chat: "1. Worker timeout: don't add a login role, secret or direct connection. Set it on the role instead: `alter role service_role set statement_timeout = '10s'` in Task 19's migration (and reload PostgREST's configuration). Verify over the REST API that a `service_role` request runs with that timeout, and that a statement exceeding it is cancelled. This replaces "the worker's own connection" in decision 32; the goal is unchanged. If verification shows PostgREST doesn't apply role settings on this stack, stop and ask me. 2. Approve all the new worker functions as recommended (claim by request ID, the extended read, `worker_record_alert` in Task 19; the two sweep functions in Task 21), all `service_role`-only, invoker, security-reviewed. 3. Keep HTTPS-only image URLs; prove media publication locally at the storage level, with real reachability proven on staging in Task 29. 4. If Storage can't set `immutable`, amend spec §7.2 to `max-age=31536000`. 5. The worker refuses entries without a slug with `failed_validation { code: 'slug_required' }` when the type has site pages. 6. Task 26 uses Vitest HTTP tests against `next start`. Don't install Playwright now; that decision comes with the editor tasks in Phase 4." So:
+    1. **Timeout on the role** (replaces decision 32 item 1's "worker's own connection"): Task 19's migration runs `alter role service_role set statement_timeout = '10s'` and reloads PostgREST's configuration (`notify pgrst, 'reload config'`). Task 19 proves over the REST API that a `service_role` request runs with `statement_timeout = 10s` and that a statement exceeding it is cancelled (SQLSTATE `57014`). If PostgREST does not apply role settings on the local stack, the implementer stops and the controller asks Einar. No login role, secret or direct connection.
+    2. **New worker functions**, each `service_role`-only, `SECURITY INVOKER`, `search_path = ''`, with catalog and grant tests and a security review: in Task 19, `api.worker_claim_request(p_request_id uuid)` (the claim rule of `worker_claim_requests` for one request: pending, or validating with a claim older than 5 minutes; skip locked; returns the claimed row or a null row), `api.worker_read_request` extended with `tenant {id, slug, status}` and, per reference, the target's `type`, `slug` and published `title` (entries) and `filename`, `mime`, `width`, `height`, `focal_x`, `focal_y`, `default_alt`, `public_path` (assets), and `api.worker_record_alert(p_tenant_id uuid, p_event text, p_details jsonb)` (inserts `system.alert.<event>` into `audit_log` with a null actor, decisions 10 and 12); in Task 21, `api.worker_tenants_to_release()` (active tenants with committed requests without `release_id`) and `api.worker_deliveries_to_retry(p_max_attempts int)` (deliveries of each tenant's latest delivered release whose notification is not `ok`, or whose live status is pending, below the attempt cap, with the release's linked requests).
+    3. **HTTPS-only image URLs stay.** Locally, media publication is proven at the storage level (the object exists in `media-public` and `public_path` is set) and with `https` stubs in unit tests; reachability of real media URLs is proven on staging (Task 29).
+    4. **Bundle cache header:** Task 20 probes whether Storage can set `public, max-age=31536000, immutable`; if it cannot, spec §7.2 is amended to `max-age=31536000` (bundle paths are never reused) and the result is recorded in `docs/verification/m1-gates.md`.
+    5. **Slug required:** the worker refuses a publish of an entry whose `slug` is null when its type has site pages (`site[type]` in the module) with `failed_validation { code: 'slug_required' }`.
+    6. **Task 26 tests** are Vitest HTTP tests against `next start` (parsing markers with `parseEntryMarkers`); Playwright is not installed now (decided with Phase 4).
+
+### 35
+
+*History. Implementation notes of Phase 3.*
+
+35. **Settled points from the Phase 3 pre-check (approved by Einar, 2026-11-02: "The items you'll apply without asking are approved.").**
+    - **Task 17:** an ESLint block exempts exactly `apps/cms/src/app/api/internal/worker/route.ts` and `apps/cms/src/app/api/cron/sweep/route.ts` from the `privileged/` import ban (not from the secret-key or module rules), with a lint test that the exemption covers only those paths. `apps/cms` is wired into the Vitest workspace (unit project; files `*.integration.test.ts` excluded), `pnpm typecheck` (own `tsconfig.json`, `moduleResolution: bundler`) and `pnpm test:integration` (an apps/cms integration config reusing `tests/integration`'s global setup). The package is named `cms`. `next.config.ts` sets `transpilePackages` for the `@litljomi/*` packages. Both Supabase clients use `db: { schema: 'api' }`. `verifyCronSecret` also compares in constant time. The cron route sets `maxDuration = 300`.
+    - **Task 19:** `triggerWorker` lives in `apps/cms/src/lib/worker-trigger.ts` (`import 'server-only'`; it needs only `CMS_INTERNAL_SECRET` and `CMS_PUBLIC_URL`), outside `privileged/`, so Task 25's editor action can call it. `processRequestById` claims with `worker_claim_request`. An unexpected error leaves the request `validating`, so the 5-minute re-claim retries it; at 5 attempts (the claimed row's `attempts`) the worker calls `worker_reject_request(id, 'failed', …)` and alerts (§6.3). `forbidden`/`not_found` from a commit function (a concurrent re-claim) is reported as outcome `skipped`, not thrown. `RequestOutcome` gains `entryId`, `action`, `type` and `tenantSlug` (status `'skipped'` added). `title`/`sortAt` come from the type's `queryColumns(data)` method. The pre-commit projection uses a context built from the extended read (decision 34.2), sharing Task 20's context builder. The `revoked` test inserts its request as owner. The exactness test also asserts that `revision_refs` equal `draft_refs`. Task 19's Files add a migration (`supabase/migrations/20261102001100_worker_phase3.sql`) and updates to the affected pgTAP files.
+    - **Task 20:** `worker_begin_release` and `worker_previous_release` return a row of nulls, not null; test `result?.id == null`. Right after `worker_begin_release` succeeds, the worker reads `worker_previous_release` and downloads that bundle; `buildRelease` also returns `bundle` and `previousBundle`. A media copy whose destination already exists counts as success. Any failure up to and including the pointer read-back (step 8) → `worker_finish_release('failed', …)`, with an error recording whether the pointer was written. All requests from the snapshot are linked to the release; `releases.error` records `{ omitted: [{ entryId, requestIds, error }] }`. An entry omitted from this build resolves to `null` for other entries, and only assets referenced by included entries are copied. `Pointer.bundle` is tenant-relative (`releases/N.json`); `p_bundle_path` is `{slug}/releases/N.json`. (For Task 25: `api.publication_status` will need the omitted state; a view change in Task 25.)
+    - **Task 21:** `live_status` is recorded as `'ok'` (confirmed, the value `worker_record_delivery` expects) or `'not_confirmed'`; when only the live status is recorded, `p_notify_status` is null. `runLiveChecks` takes `ownPath: string`. After any delivered build (fast path or sweep), every request linked to that release is live-checked (publishes `present` with their new hash, unpublishes `absent`), and a site's `live_status` is `'ok'` only when all pass, failures in `last_error`. `notifySite` refuses an empty secret list (recorded as failed) and sets a request timeout. Poll and timeout values are injectable through `processAndDeliver`'s options. Pipeline tests run on `labak` with one idempotently created fake site at a fixed port (other active sites deactivated around the test as owner); port 3101 is for the real demo site. The local end to end is an opt-in script, `pnpm test:e2e-local` (stack, a first demo release, build and start both apps with `NEXT_TELEMETRY_DISABLED=1`, publish through `editorClient('editor_demo')` and `POST /api/internal/worker`, assert `live_status = 'ok'`, stop the CMS, re-fetch).
+    - **Task 26:** fixture bundle files under `apps/demo-site/e2e/fixtures/delivery/demo/`, served by a small `node:http` server for `next build` and `next start`. `src/types/cms.ts` is generated by a minimal `tools/cli` command (`gen-types --module demo --out …`; sites may not import modules, §9.1), which the demo-site's `gen:types` script invokes. The package is named `demo-site`. `transpilePackages` for the `@litljomi/*` packages.
+    - **All tasks:** each open row of `docs/execution/deferred-minors.md` goes to its owning task's implementer.
+
+### 36
+
+*Active in part. Item 1 (fixed retry interval) is replaced by exponential backoff since M3. Item 5's "confirmed with nothing to check" is replaced: such an entry is never shown as live (§7.4).*
+
+36. **Rulings at checkpoint C2 (Einar, 2026-11-02).** Einar in chat: "C2 rulings (Einar, 2026-11-02). C2 is approved. Record these as decisions: 1. Amend §7.4 to the M1 fixed interval (one retry per sweep, up to 10 attempts), with backoff later. A delivery that runs out of attempts must raise an alert and show as "delivery failed" in Task 25. 2. Fix it in Phase 4 Lane B, before Task 25: a sweep step fails a `building` release older than the worker's maximum duration plus a margin. Finishing a release must succeed only while it is still `building`, so a late worker can't revive a failed release. 3. Defer to M3 retention, which reconciles by listing Storage against ready releases. 4. Fix it in Phase 4 Lane B with item 2: a missing private file fails the request that needs it, with a clear error code, and raises an alert. Entries already live are never dropped as a side effect. A previous bundle that can't be read fails with an alert, as now. 5, 6, 9. Accepted. Document them in the spec ("Limits" and §7.3). 5. Accepted for local tests only. 6. Task 28 verifies the role timeout on hosted Supabase first. If it is refused, stop and ask me. Fast-forward `main` to `m1/phase-1` (local only, no push). Then close Phase 3. Phase 4 starts in a fresh session." The item numbers refer to the "Unresolved issues" of `docs/execution/checkpoints/C2.md`; the second "5." and "6." are read by content as the report's items 7 and 8. So:
+    1. **Delivery retries (C2 item 1):** spec §7.4 amended: in M1 a delivery is retried once per sweep, up to 10 attempts; exponential backoff for up to 24 hours later. A delivery that runs out of attempts raises an alert (Task 21 already raises `delivery.retries_exhausted`) and Task 25 shows it as "delivery failed" ("Birting á vef mistókst").
+    2. **Stale `building` releases (C2 item 2):** Task 30 (Phase 4, Lane B, before Task 25): a sweep step fails a `building` release older than the worker's maximum duration (300 s) plus a margin; `worker_finish_release` succeeds only while the release is still `building`, so a late worker cannot revive a failed release.
+    3. **Objects left by failed builds (C2 item 3):** deferred to M3 retention, which reconciles by listing Storage against ready (that is, `delivered`) releases.
+    4. **Whole-tenant build failures (C2 item 4):** Task 30: a missing private file fails the request that needs it, with a clear error code, and raises an alert (checked before commit, so the request is never committed); entries already live are never dropped as a side effect (no projection fallback: that stays M3, §7.1); a previous bundle that cannot be read still fails the build with an alert.
+    5. **Accepted and documented in the spec (C2 items 5, 6, 9):** entries with no declared checks are confirmed with nothing to check, and the two stricter live-check rules (§7.4 "Limits"); sites must not render raw author markup around entry markers (§7.3).
+    6. **The end-to-end script reads the local secret key (C2 item 7):** accepted for local tests only (`tests/integration/scripts/cms-next.sh`, loopback-only).
+    7. **Hosted role timeout (C2 item 8):** Task 28 verifies `alter role service_role set statement_timeout` on hosted Supabase first; if it is refused, it stops and asks Einar.
+
+### 37
+
+*Active in part. Items 1 (the pointer only moves forward) and 6 (editor actions resolve the tenant only through `api.my_tenants` and refuse a type outside its module) stand. The rest is build history.*
+
+37. **Rulings on the Phase 4 pre-check (Einar, 2026-11-02).** Einar in chat: "Pre-check answers (Einar, 2026-11-02). Approve all, with two changes: 1. Task 30: drop step 4 (the pointer repair). The rule is that the pointer only ever moves forward. Steps 1–3 stay: the 270 s deadline, the database check right before the write, and never writing a pointer that names an older release than the current one. If the finish is refused or fails after the pointer was written, leave the pointer as it is and raise an alert; the release's requests stay unlinked, so the next sweep builds a newer release. A repair that writes an older release could race with a newer build and bring back a withdrawn entry. The local-only window you describe is accepted. 2. The label for `failed` is "Birting mistókst. Reyndu aftur síðar." A `failed` request is final after 5 attempts, so the label must not promise an automatic retry. Everything else is approved as recommended: Playwright 1.64.1, `sharp@0.35.5`, `@tiptap/react@3.32.2`, the C2 row triage, the local Auth config (port 3100, `email_sent = 60`, local only), `pnpm seed:local` (local only), the `publication_status` view change, and the "applying unless you object" list." So:
+    1. **Task 30, pointer only moves forward.** (a) Deadline: the worker writes no pointer once 270 s have passed since `worker_begin_release` (it fails the build with an alert instead); the sweep fails a `building` release older than 420 s (`maxDuration` 300 s + 120 s margin). (b) Immediately before the pointer write, a new `service_role`-only function (invoker, `search_path = ''`) returns whether the release is still `building` and the tenant's highest `delivered` release number; the worker writes the pointer only if the release is still `building` and no delivered release has a number ≥ its own. (c) The worker reads `current.json` before writing and refuses (fails the build, alert) if it already names a release ≥ N. (d) No pointer repair: if the finish is refused or fails after the pointer was written, the pointer is left as it is and an alert is raised; the requests stay unlinked, so the next sweep builds a newer release. `worker_finish_release` already refuses a release that is not `building` (`forbidden`, Task 20); Task 30 tests that and handles it. Accepted residual window, local only (`next start` has no `maxDuration`): a worker whose storage upload hangs past the checks and completes later can leave an older pointer until the next build. Migration `20261102001400_worker_recovery.sql`.
+    2. **Task 30 also owns** the deferred rows on the pointer, on `finish('delivered')` after the pointer moved, the `build-release` parts of the Task 20 quality row, and the `deliver`/`sweep` parts of the Task 21 quality row (`docs/execution/deferred-minors.md`). The remaining cheap C2 rows go to one Lane B cleanup after Task 30 (combined review, plus a security review because it touches `cms-next.sh`); the rest are accepted with a reason each.
+    3. **Playwright:** `@playwright/test@1.64.1`, a dev dependency of `apps/cms` only; Einar installs its Chromium himself (`pnpm dlx playwright@1.64.1 install chromium`). This is a project test dependency and does not widen G1.
+    4. **Task 22, local Auth config** (local only; hosted is Task 28's runbook): `site_url = "http://localhost:3100"`, `additional_redirect_urls = ["http://localhost:3100/auth/callback"]`, `[auth.rate_limit] email_sent = 60`, with the config tests updated. Tasks 23–25 reuse one signed-in Playwright session. The sign-in action shows one neutral message for success, an unknown email and a rate limit alike.
+    5. **`pnpm seed:local`** (local only, loopback): runs the existing `seedIntegration()` so the fixed personas exist after `pnpm db:reset`; the Playwright global setup and Einar's walkthrough use it. It reads the local secret key as the integration setup does (extends decision 36.6, local only).
+    6. **Task 23** gets a security review (server actions are endpoints any signed-in user can call, with the editor's session). Its actions reject a `type` not in the tenant's module and resolve the tenant only through `api.my_tenants`. A field kind without a component yet shows a notice and its value is kept unchanged. The demo module's English labels stay (deliberately different fixture tenant).
+    7. **Task 24:** `sharp@0.35.5` and `@tiptap/react@3.32.2` (MIT) in `apps/cms`. The rich-text toolbar covers the v1 marks and nodes; inserting an image inside rich text is M2. It owns the two Task 14 Tiptap rows.
+    8. **Task 25:** a migration (`20261102001500_publication_status.sql`) changes `api.publication_status` to one row per entry's latest request with `omitted` (from `releases.error.omitted`), `notify_attempts` and per-site counts, so "Birt á vef ✓" appears only when every site's `live_status = 'ok'`. `MAX_NOTIFY_ATTEMPTS` moves to `apps/cms/src/lib/delivery.ts` (outside `privileged/`). Labels beyond the task text: `rejected` → "Ekki heimilt að birta"; `failed` → "Birting mistókst. Reyndu aftur síðar."; a release still building, or one that failed before delivery → "Í birtingu…". `triggerWorker` stays in `apps/cms/src/lib/worker-trigger.ts`.
+
+### 38
+
+*Active in part. Item 2's accepted limitation stands: Auth's own `/otp` endpoint reveals whether an address has an account; the CMS's forms don't. Item 3's form is replaced by 72.*
+
+38. **Rulings on Task 22's security review (Einar, 2026-11-02).** Einar in chat: "Rulings (Einar, 2026-11-02). Accept both: 1. Add `update-notifier=false` to a project `.npmrc`. 2. Record the OTP account disclosure (`422 otp_disabled` for unknown addresses, plus the timing difference) as a known limitation next to decision 18's. Amend Task 22's text to: "the CMS's own sign-in form shows one neutral message, so the form does not reveal whether an account exists". Note CAPTCHA protection on Supabase sign-in as a possible M3 mitigation. The Task 22 fix round is approved as you described it. Continue." So:
+    1. **pnpm update check:** the project `.npmrc` sets `update-notifier=false`, so the unsandboxed `pnpm --filter cms e2e *` run does not check for pnpm updates (part of Task 22's fix round). *Amended 2026-11-02 (Einar, in chat: "pnpm-workspace.yaml"):* pnpm 11.1.3 ignores `update-notifier` in a project `.npmrc` (only auth, registry and network keys are read there; verified by the Task 22 fix implementer and the round-2 security review), so the setting is `updateNotifier: false` in `pnpm-workspace.yaml`. Also `verifyDepsBeforeRun: error` there (Einar, in chat: "Yes, add it"), so a `pnpm run` with `node_modules` out of sync with the lockfile fails instead of starting an install outside the sandbox (pnpm 11's default is `install`; until now only the user-global config prevented it). Implemented with Task 24, with a config test.
+    2. **Known limitation, next to decision 18's:** Supabase Auth's public OTP endpoint (`POST /auth/v1/otp` with `create_user: false`, reachable with the publishable key) answers `422 otp_disabled` ("Signups not allowed for otp") for an address without an account and 200 for one with an account, and the response time differs because mail is sent only to known addresses. So whether an address has an account can be learned from Auth itself; the CMS's own sign-in form shows one neutral message for every outcome. Mitigated by invitation-only accounts, disabled self sign-up and the Auth rate limits. Possible M3 mitigation: CAPTCHA protection on Supabase sign-in.
+    3. Task 22's text is amended accordingly ("the CMS's own sign-in form shows one neutral message, so the form does not reveal whether an account exists").
+
+### 39
+
+*History. Carried out.*
+
+39. **Phase 4 rulings (Einar, 2026-11-02).** Einar in chat: "Phase 4 rulings (Einar, 2026-11-02). Phase 4 is accepted. Authorisation, under G0 and G1 only: one small follow-up in this session before Phase 5, with the usual reviews: Open question 1: agreed. The e2e exclusion is removed before any G2 work. Open question 2: accepted, deferred to M3. Open question 3: add the suspended-tenant check to `register_asset` and `update_asset`. Open question 4: show "Enginn vefur tengdur" and stop polling when the tenant has no active site. Open question 5: accepted, deferred to M3. It was tested by hand in a walkthrough on the local stack. Two clicks a moment apart were batched into one release. Two publishes 1.5 s apart gave overlapping releases (release 10 started before release 9 was confirmed), and both reached "Birt á vef ✓". So normal back-to-back publishing doesn't get stuck. Slug field: an editor typing into the prefilled slug must not produce a doubled slug. Select the suggestion on focus, or make it a placeholder, whichever is simpler. From the walkthrough (sign-in, create, autosave, publish, edit and republish, unpublish: all worked as specified): The rich-text area has no accessible name (read_page shows a bare `textbox`). Give it its field label (`aria-labelledby` or `aria-label`), with a test. Typing a date into a date field with the keyboard (14112026) left it empty in the walkthrough browser; setting the value directly worked. Check it with Playwright keyboard input. Fix it only if it's a real bug, and report what you find. Don't style anything. The CMS has no visual design yet (no stylesheet, no classes in `apps/cms`), and no plan task covers it. A separate editor design task is coming with my brief; just record the gap in the handoff notes. Stop when this is done and merged. `main` stays where it is. Don't start Task 27." So:
+    1. **Before any G2 work** the `sandbox.excludedCommands` entry `pnpm --filter cms e2e *` is removed (a `.claude/**` change shown to Einar as a diff).
+    2. **Deferred to M3:** the worker re-deriving or verifying asset metadata at publish (`api.register_asset` accepts editor-declared metadata), and entries left at "Í birtingu…" when a newer release supersedes theirs before every site confirms.
+    3. **Phase 4 follow-up** (one change, high-tier reviews because it touches SQL, the editor actions' error mapping and e2e code): `api.register_asset` and `api.update_asset` refuse a non-active tenant with `tenant_inactive` (P0001, decision 3), in a new migration with pgTAP tests; the publish panel shows "Enginn vefur tengdur" and stops polling when the tenant has no active site; the slug field cannot produce a doubled slug (suggestion selected on focus, or a placeholder); the rich-text editor gets its field label as its accessible name, with a test; keyboard date entry is checked with Playwright and fixed only if it is a real bug, with the finding reported. No styling: the missing visual design is recorded in the handoff notes for a separate editor design task.
+
+### 40
+
+*History. The first editor design, built; the current look is in the editor-craft document.*
+
+40. **Editor design (Einar, 2026-11-02).** Einar in chat: "Editor design (Einar, 2026-11-02). Authorisation, under G0 and G1 only: add Task 31, editor design, to the plan and `plan-index.json` (after Task 25, before Task 29, low tier; it doesn’t block Task 27), and run it. Record it as a G0 extension quoting these words." and "Goal. The CMS has no styling. Give it Litljómi’s look, so it is pleasant and obvious for a non-technical editor. Desktop first, fully usable on a phone. The look is the same for every client; the tenant’s name shows in the header." and "Two steps, with a stop between" and "Reviews: one combined review per round. The reviewer also looks at the screenshots for layout breaks, contrast and the accent rule. Run your boundary check as usual; a security review only if the diff touches the security boundary. A round with only Minors passes." and "Stop when Task 31 is done and merged. `main` stays where it is. Don’t start Task 27." So:
+    1. **Task 31** (Phase 4, Lane A, low tier, dependsOn 25; Task 29 also depends on it; Task 27 does not) carries the full brief: tokens, the accent rule, the two self-hosted fonts with the SIL OFL notice, Tailwind 4 at an exact version at least two weeks old, the CMS's own components, the specific needs, and the two steps with Einar's screenshot approval between them.
+    2. **Recorded, not fixed:** sign-in fails when the magic link is opened in a different browser or device from the one that requested it (`pkce_code_verifier_not_found`; Einar hit this). An open issue for Einar's decision in the handoff notes; not part of Task 31. *Resolved by decision 41 (Task 32).*
+
+### 41
+
+*Active in part. Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72.*
+
+41. **The finish line to C3 (Einar, 2026-11-02).** Einar in chat: "Authorisation (Einar, 2026-11-02), under G0, G1 and G7 only, through C3. Record each item as decisions, quoting these words." So:
+    1. **Task 32, cross-device sign-in and status tones.** Einar: "New Task 32: cross-device sign-in and status tones. High tier. It runs in parallel with Task 27, in a CMS worktree. C3 follows both Tasks 27 and 32, and Task 29 also depends on Task 32; update the plan and `plan-index.json` accordingly." and "Sign-in: a magic link must work in any browser or device, not only the one that requested it (today a different browser fails with `pkce_code_verifier_not_found`; I hit this myself). Use Supabase’s server-verified link. The `magic_link` template links to a CMS route with `token_hash` and `type`, and the server calls `verifyOtp`. Email security scanners open links automatically, so the link opens a page with one “Halda áfram” button, and only that button’s POST verifies the token. Any redirect target after sign-in is a validated relative path. Update the Icelandic templates in `supabase/templates/` and the hosted-template section of docs/runbooks/production.md. Prove with a test that decision 18’s passwordless hook still issues the token. Add an e2e test that requests the link in one browser context and opens it in a separate one, ending up signed in." and "Status tones: “Tekið af vef” gets the neutral tone, and “Enginn vefur tengdur” gets the warning tone. Update `status.ts`, its tests and the screenshot spec." Task 32 (Phase 5, Lane B in `.worktrees/lane-b`, high tier, dependsOn 31) comes before Task 27 in the execution order, so C3 needs both; Task 29 depends on 28, 31 and 32.
+    2. **G7 for Task 27.** Einar: "G7, for Task 27: I approve G7 with `branch=hub-integration` and `push=false`. Create `hub-integration` from LABAK’s `main` at `aec9f95`, and commit locally on that branch only. Never commit to, merge into or push `main`; no push at all; no Vercel, DNS or hosting action. I’ll add the LABAK folder to this session when you ask. Before touching that repository, read the LABAK workspace’s `CLAUDE.md` (in the folder above it) and the repository’s `README.md`. Their rules apply there: copy stays verbatim, and the existing pages, layout and copy are unchanged. Task 27 uses a fixture bundle and needs no database, so it can run at the same time as Task 32. Use ports that don’t clash with 3100 and 3101. Task 27’s visual comparison needs Playwright in the LABAK repository, and Chromium can’t run inside the sandbox. When you get there, propose one exact, narrow `excludedCommands` entry for that single command and wait for my approval. Don’t chain it, and remove it again at C3." Recorded in `gates.json` (G7 approved, `branch=hub-integration`, `push=false`, base `aec9f95`).
+    3. **Lighter review rules from now on.** Einar: "Add to the threat model: “Litljómi, as the author of every site, is trusted.” Findings that need hostile markup written by the site’s author are Minor. A review round with only Minors passes. Collect questions for C3 instead of stopping, unless something is blocking: a gate, a contradiction with the architecture, a sandbox or network change, a new dependency from outside npm, or an escalation after three rounds. Everything else is unchanged: tiers, Critical and Major block, independent security reviews where the tier requires them, fix-diff re-reviews, one state commit per task, the full suite after every merge." So "Findings, deferred Minors and escalation" gains the site-author threat model, and the controller collects non-blocking questions for C3 ("Phase-level authorization" stop list narrowed accordingly).
+    4. **Boundaries.** Einar: "No external actions, no push anywhere (`litljomi-cms` has no remote), and `main` moves only when I approve C3. Nothing in LABAK’s `main`, its Vercel project, labak.litljomi.is or labak.is. The network stays npm-only, and any `.claude` change is shown to me as an exact diff first. Bypass mode stays disabled." and "Don’t start Task 28."
+
+### 42
+
+*Active in part. Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74.*
+
+42. **Rulings at checkpoint C3 (Einar, 2026-11-02).** Einar in chat: "C3 rulings (Einar, 2026-11-02). C3 is approved. Record these as decisions:" So:
+    1. **Exclusion and `main`.** "Apply the exclusion-removal diff exactly as shown (sha256 `9d62ac1e…b8ed`). Then fast-forward `main` to `m1/phase-1` (local only, no push)." Done (`fb43e8c`).
+    2. **The C3 questions.**
+       - Q1: "session swap: accepted as a known limitation. Add one hardening: when a visitor is already signed in, the confirm page says so (“Þú ert þegar skráð/ur inn”), and the button replaces that session only after they press it. Don’t put the email address in the URL."
+       - Q2: "add an optional `sourceLabel` text field to the labak news type (additive), and render LABAK’s existing source button with it on the branch."
+       - Q3: "remove the 6-digit code paragraph from the magic-link template (local and the runbook’s hosted copy)."
+       - Q4: "confirmed. A LABAK article without a public image uses the existing fallback. The Hub-side warning is an M3 item."
+       - Q5: "fix the README command on the branch."
+       - Q6: "not M1. Record it as an existing LABAK issue to check in a real browser before launch."
+       - Q7: "add a favicon to the CMS."
+    3. **Authorisation for the C3 follow-up.** "Authorisation, under G0, G1 and G7 (`branch=hub-integration`, `push=false`), in this session: one small C3 follow-up covering Q1, Q2, Q3, Q5 and Q7, with the usual reviews under decision 41’s lighter rules. Merge it, run the full suite, and update C3.md with a short addendum. Then stop." The follow-up is recorded under Task 32 and Task 27 ("C3 follow-up" below each), not as a new harness task.
+    4. **Hosted plan, decided now** ("each gate is still approved separately when it is reached, in the next session"):
+       - G2: "a private `einar6969/litljomi-cms`, with Actions."
+       - SDK for LABAK: "vendored `npm pack` files on the LABAK branch, with the §9.1 amendment. GitHub Packages waits until a second site arrives." Spec §9.1 amended; this **replaces decision 13** and the GitHub Packages steps of Task 28 Step 1 and of the runbook (G2.5, G6.2, the token rows of section 12 and the open item in section 14), which Task 28 revises before executing.
+       - G3: "Supabase Free for staging; Pro when production is created (an approved deferral of spec §2.2)." Spec §2.2 annotated.
+       - G4: "Resend Free, sending from a subdomain of litljomi.is." DECISION-SMTP is settled: Resend.
+       - G5: "only the litljomi.is records listed in C3." (CNAMEs for `cms-staging`, `demo-staging`, `labak-staging`; Resend SPF, DKIM and bounce MX on the sending subdomain; DMARC.)
+       - G6: "Vercel Pro. I’ll do the upgrade."
+       - G7 push: "before the branch is ever pushed, I turn off branch previews on the existing project `landssamband-bakarameistara`."
+    5. "Don’t start Task 28. The hosted work starts in a fresh session."
+
+### 43
+
+*Active in part. Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, link lifetime is 24 hours.*
+
+43. **The stretch to C4: Task 28 and Task 29 (Einar, 2026-11-03).** Einar in chat: "My decisions for this stretch (Einar, 2026-11-03). Record them as decision 43, quoting this message. Where they differ from decision 42 or the runbook, they replace it, and the runbook is updated to match." The message, verbatim (headings and list markers as he wrote them):
+
+    > The finish line. M1 complete at checkpoint C4: the CMS, the demo site and LABAK’s `hub-integration` branch running on hosted staging, accepted under Task 29. This session covers Task 28 and Task 29, through C4.
+    >
+    > 1. Local preparation (G0 and G1), all under one review (combined, plus security for the runbook and settings changes):
+    >    * Fast-forward `main` to `m1/phase-1`.
+    >    * Show me the diff removing `pnpm --filter cms e2e *` from `sandbox.excludedCommands`, and apply it after my approval. From then on, I run all browser tests myself in my own terminal: give me one exact command and read back what I paste.
+    >    * Amend spec §4.4 to “magic link” only.
+    >    * Update the runbook to these decisions. G6.0 must state the truth: `landssamband-bakarameistara` is connected to the LABAK repository and builds labak.litljomi.is from `main`.
+    >    * Pin hosted “Email OTP Expiration” to 3600 seconds and check it.
+    >    * Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hours); see `docs/platform/STATUS.md` and `docs/runbooks/production.md` §6.
+    >    * Prepare fresh staging secrets (webhook, cron, internal, preview). Set them through the CLIs without ever printing or committing them.
+    > 2. G2, GitHub:
+    >    * private `einar6969/litljomi-cms`; push `main` and `m1/phase-1` only;
+    >    * Actions on: lint, typecheck, unit, and pgTAP on a local stack in CI, with no repository secrets; SHA-pinned actions.
+    >    * Before the first push, scan the full history for keys, tokens and `.env` contents, and show me the findings. Supabase’s public local development keys are expected.
+    >    * I’m signed in to `gh` as einar6969.
+    > 3. The SDK for LABAK: `npm pack` `@litljomi/cms-sdk` and `@litljomi/rich-text` (0.1.0) into `vendor/` on `hub-integration`, and point `package.json` at them.
+    >    * Add vendor/README.md with the source commit, version and checksum of each file.
+    >    * Acceptance: a fresh clone of the branch, with nothing from my Mac, passes `npm ci` and `npm run build`.
+    > 4. G3, Supabase:
+    >    * I create a Free organisation “Litljómi” and a project “staging” in Frankfurt. Pro comes with production.
+    >    * I run `supabase link` and `supabase db push` myself, with the exact commands you give me, so the database password never enters a session.
+    >    * First check that the 10-second role timeout is accepted (decision 36.7); if not, stop.
+    >    * Then configure per the runbook: exposed schema `api`; sign-ups off; the passwordless hook; confirmations; secure password change; Site URL and the `/auth/confirm` redirect for vefumsjon-staging.litljomi.is; the Icelandic templates; Vault site secrets.
+    > 5. G4, email: my existing SendGrid, not Resend. litljomi.is is already authenticated there.
+    >    * I create a key with Mail Send permission only, and enter Supabase’s SMTP settings myself: `smtp.sendgrid.net`, port 587, user `apikey`.
+    >    * Sender: `innskraning@litljomi.is`, name “Litljómi vefumsjón”.
+    > 6. G5, DNS: only three CNAMEs in litljomi.is, which I add: `vefumsjon-staging`, `demo-staging` and `labak-hub`, targets as Vercel gives them. No email records. labak.is is untouched.
+    > 7. G6, Vercel:
+    >    * I upgrade the team to Pro, run `vercel login` myself, and give Vercel’s GitHub app access to `litljomi-cms`.
+    >    * Three new projects, built from GitHub:
+    >       * `vefumsjon-staging` (CMS app, `main`) → vefumsjon-staging.litljomi.is
+    >       * `demo-staging` (demo site, `main`) → demo-staging.litljomi.is
+    >       * `labak-hub` (LABAK repository, `hub-integration` only) → labak-hub.litljomi.is
+    >    * On all three:
+    >       * functions in Frankfurt (`fra1`);
+    >       * `noindex` (an `X-Robots-Tag` header);
+    >       * custom domains public, with `*.vercel.app` behind Standard Protection;
+    >       * environment variables per `.env.example`.
+    >    * The sweep cron runs every minute on `vefumsjon-staging`.
+    >    * Never touch `landssamband-bakarameistara`, labak.litljomi.is or labak.is.
+    > 8. G7 push: `push=true` for `hub-integration` only. Never `main`, never a force-push.
+    >    * Before the push I set, and confirm to you, an Ignored Build Step on `landssamband-bakarameistara`: `if [ "$VERCEL_GIT_COMMIT_REF" = "main" ]; then exit 1; else exit 0; fi`.
+    >    * Give `labak-hub` the mirror image: build `hub-integration` only.
+    > 9. Task 29:
+    >    * Prove A6, A7, A8, A11 and A15 on staging, and re-run A1–A4 against hosted Supabase.
+    >    * Automated sign-in uses the admin link route, with the staging key from my Mac’s environment only (never printed or committed). The browser tests are mine to run (item 1).
+    >    * My staging account is `einsi@litljomi.is`, an editor in both LABAK and demo.
+    >    * My manual check: request a link on my laptop, open it on my phone, press “Halda áfram”, publish a test article from the phone, and see it on labak-hub.litljomi.is.
+    >    * No access for Sigurður in this session.
+    >
+    > Working rules:
+    >
+    > * Three sittings, with a stop and a short summary at the end of each:
+    >    1. Local preparation, G2 and G3.
+    >    2. G4, G5 and G6.
+    >    3. The G7 push, Task 29 and C4.
+    > Inside a sitting, each gate is still approved by me in my own words when reached, and recorded in `gates.json`. Approval for one gate never covers another.
+    > * Network: the sandbox stays npm-only. For each gate, show me an exact .claude/settings.json diff adding only that gate’s hosts, and remove it when the gate is done. A command that can’t read its saved login is handed to me to run.
+    > * Credentials: I do every login and enter every key. No password, token or key in chat, ever.
+    > * Undo records: every hosted item is recorded with how to undo it, in docs/verification/m1-gates.md and the handoff notes.
+    > * Cost: no cost beyond what I’ve approved. That’s Vercel Pro at $20 a month; SendGrid I already pay for; Supabase and GitHub are free.
+    > * Reviews: decision 41’s lighter rules: the site author is trusted; a round with only Minors passes; questions are collected for C4 unless blocking (a gate, a contradiction with the architecture, a sandbox or network change, an unapproved cost, or an escalation).
+    >
+    > Stop at C4 with docs/execution/checkpoints/C4.md and a report in chat containing:
+    >
+    > * everything created, where, its monthly cost and how to undo it;
+    > * the acceptance results, and anything that failed;
+    > * how I can see it: the three staging addresses, signing in, and publishing an article that appears on labak-hub.litljomi.is;
+    > * the open Minors, triaged once;
+    > * LABAK’s go-live list from C3, updated with anything staging taught us.
+    >
+    > Boundaries throughout: nothing on labak.is, its DNS, FILMÍS, ISNIC, LABAK’s `main`, `landssamband-bakarameistara` (apart from the one build setting I change myself) or labak.litljomi.is. No production project. Bypass mode stays disabled.
+
+    What it replaces (decision 42.4 and the runbook): G4 is SendGrid, not Resend (DECISION-SMTP: SendGrid, an existing paid account; litljomi.is already authenticated, so G5 adds no email records); G5 is three CNAMEs (`vefumsjon-staging`, `demo-staging`, `labak-hub`); the Vercel projects are `vefumsjon-staging`, `demo-staging` and `labak-hub` (not `litljomi-cms-staging`, `litljomi-demo-site`, `labak-hub-staging`); Supabase is a Free organisation "Litljómi", project "staging", Frankfurt (`eu-central-1`); the G7 safeguard is an Ignored Build Step on `landssamband-bakarameistara` that Einar sets (not turning off branch previews, and not runbook G6.0's "no Git connection" check, which cannot pass: that project is connected to the LABAK repository and builds labak.litljomi.is from `main`); browser tests (`pnpm --filter cms e2e`, the staging acceptance spec) are run by Einar in his own terminal; spec §4.4 says "magic link" only.
+
+### 44
+
+*Active in part. `public` stays unexposed. Item 2's refusal of a rerun is replaced (see 60): a rerun succeeds and changes nothing.*
+
+44. **Sitting 2 rulings: auto-expose, `cms provision`, G6 (Einar, 2026-11-03).** Einar in chat:
+
+    > 1. Auto-expose: leave it as you recommend. Add to the runbook: “`public` stays unexposed. If it ever must be exposed, turn off ‘Automatically expose new tables’ first.” Task 29 A1 confirms `public` answers 406.
+    > 2. `cms provision`: approved as proposed (Task 28 Step 5, high tier). Also:
+    >    * A re-run must refuse an existing tenant slug or site cleanly, with no duplicate.
+    >    * If `provision editor` sends the invitation but a membership step fails, it prints the user id and which memberships are missing, so the step can be finished.
+    >    * The staging editor is `einsi@litljomi.is`.
+    > 3. G6: approved, with hosts diff `95b0b897…70d8`. My part first: Pro on the existing team, `vercel login`, and adding `litljomi-cms` to Vercel’s GitHub app under selected repositories only.
+    > Limits:
+    >    * Which projects: every `vercel` command names one of `vefumsjon-staging`, `demo-staging` or `labak-hub` (through `--cwd ~/vercel-link/<project>` or `--project`). Never touch `landssamband-bakarameistara`, its domains, or labak.litljomi.is.
+    >    * Never run: no `vercel dns`, `rm`, `remove` or `alias` commands, and no deletes of any kind.
+    >    * In the pane: never open tokens, billing, team members or other team settings.
+    >    * Secrets: I enter every secret myself, as in section 12.
+    > When G6 is done, remove the host and tell me to sign out of vercel.com in the pane. I keep the CLI login until C4, for P-2, and log it out then.
+
+    The proposal approved in item 2 (controller, in chat): a `provision` command in `tools/cli` with `provision tenant <slug> --name <name>` (`api.admin_create_tenant`, prints the id), `provision site --tenant-id <id> --base-url https://… --revalidate-path /api/cms/revalidate` (webhook secret on standard input only; `api.admin_create_site`, Vault; prints the id) and `provision editor --email <address> --tenant-id <id> [--tenant-id <id>]` (one Auth admin invitation, then `api.admin_add_membership` per tenant); reads `.env.staging.local` without executing it under the section 7.2 rules, requires `--expect-ref` and refuses any URL other than `https://<ref>.supabase.co`; prints only ids and statuses; contacts only that host; unit tests with an injected fetch; no migration; run by Einar. It is Task 28 Step 5's tool (the step assumed a `cms provision` that no task built).
+
+### 45
+
+*Active in part. Item 1 stands: publish first, then deploy the site.*
+
+45. **Before P-1: build order, first articles, link files, hosts (Einar, 2026-11-03).** Einar in chat:
+
+    > 1. Build order: publish first, as you recommend. Put it in the runbook as the standard order for any new tenant: provision, publish once, then deploy the site. Keep the SDK failing the build on a missing release; don’t treat it as empty.
+    > 2. First `labak` article: one of the old site’s articles, copied word for word from `/Users/einarzoega/Documents/Litljómi ehf/Projects/2026/LAW Takeover/LABAK/legacy-site/`. Tell me which one you suggest.
+    > 3. Vercel link files: after the link step, I’ll delete the `.env.local` files in `~/vercel-link/*`.
+    > 4. Sandbox hosts: remove `api.vercel.com`, since it’s unused. Show me the diff.
+
+    Controller's suggestion for item 2: "Brauð ársins 2024" (24 Jan 2024, `2026-04-11-news-articles/Brauð ársins 2024.md`, image `2026-04-17-news-images/braud-arsins-2024.jpg`, a real photo, not a placeholder).
+
+### 46
+
+*Active. The `boundary-check` tool.*
+
+46. **The A1–A4 adapter for staging (Einar, 2026-11-03, C4 question 1).** Einar in chat: "Approve adapter", to the controller's proposal in `docs/execution/checkpoints/C4.md`, question 1: a small standalone script, run by Einar with `.env.staging.local` (same reader and `--expect-ref` as `provision`), over HTTP only, that creates two never-invited test editors (`einsi+a-labak@litljomi.is`, `einsi+a-demo@litljomi.is`, created confirmed through the Auth admin API, no email) with one membership each, checks A1 (schemas 406 for anon, editor and secret key), A2 (own-tenant draft write succeeds, cross-tenant refused), A3 (a read-only `worker_*` call: secret key 200, editor refused) and A4 (own-prefix upload succeeds; the other tenant's prefix, `media-public` and `delivery` refused), and leaves the two users, two drafts and two tiny test objects on staging until production (they cannot be removed without SQL). Security review only. It replaces Task 29's "re-run `http-boundary.test.ts` and `storage-boundary.test.ts` against staging", which needs the local seed and owner SQL; the local suite keeps its loopback-only rule.
+
+### 47
+
+*History. Build process: closing M1.*
+
+47. **Sitting 4: finish Task 29, close C4 (Einar, 2026-11-03).** Einar in chat, to the controller (ninth controller session), as "Sitting 4 of decision 43: finish Task 29, close C4 and M1. Work fully autonomously: no questions, no check-ins." The decisions, verbatim:
+
+    > 1. Mark Task 28 done on the C4 evidence.
+    > 2. Defer the phone check and the staging key rotation to before LABAK’s go-live, on the go-live list.
+    > 3. Run A6, A7 and Task 29 items 2–11 now, with the connectors. Defer any item that can’t be done within these rules, with the reason. Don’t widen access.
+    > 4. Push `m1/phase-1` to `origin` at the end, never forced. `main` stays local.
+    > 5. Remove the three lane worktrees with `git worktree remove` (no `--force`), after confirming each branch is merged into `m1/phase-1`. Keep the branches.
+
+    Connector authority, verbatim:
+
+    > Supabase MCP connector:
+    >
+    > * Before any call, confirm it targets project `rwpgpfsmhhtimauvpoyt`. If not, stop.
+    > * Reads: any `execute_sql` `SELECT`, `get_logs`/`query_logs` and `get_advisors`.
+    > * Writes: only by calling `api` functions as the `demo` test editor `einsi+a-demo@litljomi.is`, created by `boundary-check`. Do it in one transaction: `begin; set local role authenticated; select set_config('request.jwt.claims', '<that user's claims>', true); select api.…; commit;`. Look the user id up with a read.
+    > * The `demo` tenant only. LABAK’s content stays exactly as it is.
+    > * Never: direct `insert`, `update` or `delete` on tables; DDL, `apply_migration`, writes to `auth.*`, `vault.*` or `storage.*`; `create_branch`, `confirm_cost`, `create_project`, `pause_project` or `restore_project`; edge-function deploys; reading or printing any key or secret.
+    >
+    > Vercel MCP connector:
+    >
+    > * Reads (deployments, logs, runtime logs, `web_fetch_vercel_url`, project and domain info) on `vefumsjon-staging`, `demo-staging` and `labak-hub`. `landssamband-bakarameistara` is read only.
+    > * The only writes: `pause_project`, then `unpause_project`, on `vefumsjon-staging` for the “CMS paused” item. Unpause right after, and verify the CMS answers again and the cron resumes.
+    > * Never: deploys, environment variable changes, domain, alias or DNS calls, deleting anything, or any write to `landssamband-bakarameistara`.
+
+    Rules, verbatim: "Decision 43’s boundaries and credential rules apply unchanged. Change no code. Docs and state files only. If a test reveals a defect, record it as a failure with its evidence. Don’t fix it." Email change is deferred (it needs an inbox).
+
+    Consequences recorded by the controller: (a) Task 28 is marked done in `state.json` by this decision, not by `state.mjs done` (no task-level reviews exist; its tools were reviewed separately: `cms provision` under decision 44, `boundary-check` under decision 46); (b) Task 29 ran its items 2–11 in `demo` through the connectors (`m1-report.md`, "sitting 4"); A6, A7 and item 2 **failed** on staging, so Task 29 stays blocked and C4 stays unrecorded in `state.json` (`state.mjs checkpoint C4` needs Task 29 done); `checkpoints/C4.md` is final and states that M1 is not accepted; the plan's fallback for A6 and A7 is "report", and no workaround was applied; (c) the connector authority above is recorded as amendments to G3, G6 and (for the push) G2 in `gates.json`; (d) the phone check, the staging secret-key rotation and the failed gates join the go-live list.
+
+### 48
+
+*Active in part. 48.1 (resend on any miss) and 48.2 (`{ expire: 0 }`) stand. The single resend at +31 s is superseded in part by 77.2, which says where it remains.*
+
+48. **Clear the M1 blockers: the live check's resend timing (Einar, 2026-11-03).** *(Superseded in part by decision 77: the resend at the pointer write + 31 s remains only for a site that reads the CDN pointer.)* Einar in chat, to the controller (tenth controller session): "Task: clear the M1 blockers and accept M1 (record C4). … Record this task as decision 48." The defect and fix, verbatim:
+
+    > * `current.json` is written with `max-age=30` (`POINTER_CACHE_CONTROL`), so the CDN can serve the old pointer for up to 30 s.
+    > * `runLiveChecks` calls `resend()` on the second poll, about 3 s in, while the CDN still serves the old pointer (apps/cms/src/privileged/worker/live-check.ts, the `stale && round > 1 && !resent` branch).
+    > * The site then caches that stale pointer under `revalidate: 3600`, and `not_confirmed` is final.
+    >
+    > Fix, per §7.4:
+    > * The single re-send happens no earlier than the pointer's max-age plus a 1 s margin after the pointer was written. Derive it from the constant, not a literal.
+    > * It stays inside the 60 s window, and still only once.
+    > * If that moment is already past when the page is first seen stale, re-send at once.
+    > * Pass the pointer-write time into the live check from `deliver.ts`.
+    > * Change nothing else: no SDK change, no change to the cache header.
+
+    Steps, in short: test first, then the fix; one `cms-quality-reviewer` review scoped to the diff and §7.4, fixes and one re-review; deploy the commit to `vefumsjon-staging` production ("The Vercel connector may create that one deployment. If it needs my terminal, give me the one command and wait."); re-run A6, A7 and criterion 2 in `demo` with decision 47's connector method, three cycles ("If any cycle fails: stop, record the evidence and report. No second code change."); then Einar's LABAK scenario (criterion 3); then close (Task 29 done, C4, push). Rules, verbatim: "Decision 43's boundaries and credential rules apply unchanged. Connector limits are decision 47's." and "The only extra write allowed is that one `vefumsjon-staging` deployment. No pause, no environment variable changes, nothing on `landssamband-bakarameistara`."
+
+    Outcome recorded by the controller: fix `c193b70` and `0ca5aee` (quality r1 PASS with five Minors, fixed; r2 PASS), pushed by Einar (`git push origin m1/phase-1`, 4c04e58..0ca5aee), deployed `dpl_D41E52Fvuga3qT5D1zDCL3xr494s`. **Cycle 1 failed** (`m1-report.md`, "sitting 5"): the entry was being published from unpublished, so the page regenerated from the old pointer showed a 404 and no marker at all, never a stale hash, and the resend (which the fix, as specified, still triggers only on a stale hash) was never sent. Stopped there per the rules; no second code change; Task 29 stays blocked, C4 not recorded, nothing pushed after the fix.
+
+    **48.1 (Einar, 2026-11-03).** To the controller's report of the cycle-1 failure and its question "How should the first-publish case be fixed?", Einar in chat: "Resend on any miss". Implemented as: any page check still failing after the first poll (old hash, no marker, a 404, a marker that should be gone, or any other failure) triggers the same single resend at the same moment; a failing media URL alone does not. `2d0e09a`, tests `840d3d2`; quality r1 PASS (three test Minors, fixed), r2 PASS. A second deployment and the re-run wait for Einar's push and his approval of that deployment.
+
+    **48.2 (Einar, 2026-11-03).** After the 48.1 re-run failed, Einar in chat: "proceed how you would do for targeting optimal solutions". The controller diagnosed the sites' `revalidateTag(tag, 'max')` (Next.js 16 stale-while-revalidate: the regeneration after a webhook renders from the cached pointer) and reported the plan/spec conflict (§7.3 `revalidateTag('cms')`, immediate; Task 26 `'max'`). To the question "Approve following the spec: { expire: 0 } in the demo route now, LABAK's under G7 later?", Einar: "Approve, demo first". The demo site's route uses `revalidateTag(tag, { expire: 0 })` (`888cf6b`); LABAK's `hub-integration` route waits for a G7 approval of its own.
+
+### 49
+
+*Active in part. 49.1 is superseded in part by 77.2, which says where the CDN wait remains.*
+
+49. **Sitting 6: clear the M1 blocker and accept M1 (Einar, 2026-11-03).** *(49.1, waiting for the CDN before notifying, is superseded in part by decision 77: it remains only for a site that reads the CDN pointer.)* Einar in chat, to the controller (eleventh controller session): "Sitting 6: clear the M1 blocker and accept M1." and "My decisions (record them as decision 49):" The decisions, verbatim:
+
+    > 1. Build the recommended fix for issue 1. After writing and reading back the pointer, the worker polls the pointer’s public URL (`no-store`) until it serves release N, and only then notifies the site.
+    >    * Bound the polling so the polling plus the 60 s live check fit within the worker route’s maximum duration. Check that value; don’t raise it.
+    >    * If the bound runs out, notify anyway and let the live check report the truth.
+    >    * Log one info line per publish with the pointer lag, one per resend, and one per live-check result (issue 5).
+    >    * Keep 48, 48.1 and 48.2.
+    > 2. G7: apply the same `revalidateTag(tag, { expire: 0 })` change to LABAK’s revalidation route on `hub-integration` only, in `/Users/einarzoega/Documents/Litljómi ehf/Projects/2026/LAW Takeover/LABAK/landssamband-bakarameistara`. Commit there; I push. Never `main`.
+    > 3. Issue 4: set the Ignored Build Step `if [ "$VERCEL_ENV" = "production" ]; then exit 1; else exit 0; fi` on `vefumsjon-staging` and `demo-staging` through the Vercel connector (`update_project`). Change nothing else on them.
+    > 4. Push the docs commits with the rest.
+
+    Steps, in short: fix 1 test first (fake clock, fake public fetch: fresh at once, fresh after a lag, never fresh within the bound), typecheck, lint, unit and worker integration tests, one `cms-quality-reviewer` review scoped to the diff and §7.4 with one re-review, commit; fix 2 committed on `hub-integration`; Einar pushes both; set the two Ignored Build Steps and deploy `m1/phase-1` to `vefumsjon-staging` production through the connector; confirm `labak-hub` built `hub-integration` and `landssamband-bakarameistara` cancelled its build and still serves `aec9f95`; re-run three cycles in `demo` with decision 47's method ("If a cycle fails: stop and report. No further code change."), recording the pointer lag as A6's measurement; Einar's LABAK test ("M1 prófun – eyða", ends unpublished), verified "every state reached Live within 60 s of the notification", "the edit moved Live to the new hash", "the image was in `media-public` only after publishing, and answered 200 once Live" and "the unpublish passed every `absent` check"; close (Task 29 done, C4). Rules, verbatim: "Decision 43’s boundaries and credential rules apply unchanged; connector limits are decision 47’s." "The only extra writes: the one CMS deployment, the two Ignored Build Step settings, and the LABAK `hub-integration` commit." "In `labak`, only the one test item, and it ends unpublished."
+
+### 50
+
+*Active in part. 50.3 stands, without its exempt pusher, and so does 50.5 (its pointer lag is resolved by 77.4). 50.2's merge gate is replaced by 61 and 75. How tasks run is replaced by 75.*
+
+50. **M2 environment, the `main` guard, and the M2 and M3 plans (Einar, 2026-11-03).** Einar in chat, to the controller (twelfth controller session): "Task: record the M2 environment decision, add a `main` guard, and draft the M2 and M3 plans." and "My decisions (record them as decision 50):" The decisions, verbatim:
+
+    > 1. Execution environment:
+    >    * M2 and M3 run as Claude Code Project cloud threads, one task per thread, with a pull request into `main`.
+    >    * M4, M5, M6 and every hosted acceptance run stay local and gated.
+    >    * Record in docs/execution/environment.md: the Project “CMS” settings (repository `einar6969/litljomi-cms` only; device access off; no secrets or variables; “Limited” network with package managers plus `ghcr.io`, `pkg-containers.githubusercontent.com`, `github.com`, `objects.githubusercontent.com` and `release-assets.githubusercontent.com`; a setup script that starts Docker and installs Supabase CLI 2.121.0).
+    >    * Record both evaluation passes. Pass 1: images not pullable. Pass 2: db 1,405, integration 110 and unit 1,381 all pass; images from `ghcr.io`; `example.com` refused; nothing written to GitHub.
+    > 2. No GitHub Pro. `main` has no branch protection. Gate: Project instructions, Einar merges every pull request, and the advisor checks each one. Record the instruction text as I give it (the paste below).
+    > 3. `main` guard: add a workflow .github/workflows/main-guard.yml.
+    >    * On every push to `main`, it fails unless each new commit belongs to a merged pull request (`gh api repos/{owner}/{repo}/commits/{sha}/pulls`) or is pushed by `einar6969`.
+    >    * It has read-only permissions, no secrets beyond the default `GITHUB_TOKEN`, and pinned action SHAs as in `ci.yml`.
+    >    * A failure is the alert; it reverts nothing.
+    >    * Test its logic with a unit-testable script and a fixture.
+    > 4. Plans: draft docs/plans/m2.md and docs/plans/m3.md from architecture §13.2 (M2 and M3 rows), the C4 go-live list, and `deferred-minors.md` (only the items that belong to M2 or M3).
+    >    * Each task fits one pull request and has an id (`M2-01` …), a spec reference, scope, a dependency list, acceptance tests runnable on the local stack, and a `security` flag where it applies.
+    >    * Mark which tasks can run in parallel.
+    >    * Put hosted acceptance (A6, A8, A9, A10, A12 and the staging E2E at 375, 768 and 1440 px) in a separate final “local acceptance” section for each milestone, not as cloud tasks.
+    >    * Include in M3: retries after `not_confirmed` (today final); the measured pointer lag; making CI pull Supabase images from `ghcr.io` (CI hit Docker Hub’s rate limit on 2026-11-03).
+    >    * Mark the plans draft, for Einar’s approval. Don’t start any task.
+
+    Rules, verbatim: "decision 43’s boundaries and credential rules apply. No hosted systems. Change no code outside .github/workflows/main-guard.yml, its test script, and docs." The Project instruction text is recorded verbatim in `docs/execution/environment.md` ("Decision 50").
+
+    Consequences recorded by the controller: (a) this supersedes "Future execution environment (M2 onward)" below for M2 and M3: the C4 evaluation ran (two passes, Einar's), and M2 and M3 tasks are not executed through `state.mjs` or this plan's per-task loop; the controller does not dispatch them; (b) the guard's logic is `tools/checks/main-guard.ts` (Node standard library and the runner's `gh` only), tested by `tools/checks/__tests__/main-guard.test.ts` with fixtures in `tools/checks/__tests__/fixtures/main-guard/`; the trusted account is compared with the push event's `sender.login`; beyond the brief, a force-push or deletion of `main` by any other account also fails (an alert, nothing reverted); (c) the plans are `docs/plans/m2.md` and `docs/plans/m3.md`, status **draft**, waiting for Einar's approval; no task was started.
+
+    **50.5 Answers to the plans' nine open questions (Einar, 2026-11-03).** Einar in chat, "My answers to the nine open questions", verbatim:
+
+    > M2-1 Playwright in the cloud: Add its download host. UI tasks should catch regressions in their own pull request, not at the end of the milestone. The first UI thread reports the exact host it’s refused.
+    > M2-2 Merge commits to update branches: Yes. No force-pushes.
+    > M2-3 Singletons enforced by the database? Yes, a unique index. The architecture’s principle is that the database enforces invariants.
+    > M2-4 Focal point in the bundle? Yes, additive to format 1. A focal point is only useful if sites can crop with it.
+    > M3-1 The registry setting: There was none. The setup script set no registry; the CLI fell back to ghcr.io because Amazon’s registry couldn’t be reached. M3-01 must find the CLI’s own setting and cite it. It’s also not urgent: CI’s rate limit hit once and passed on re-run.
+    > M3-2 Alert email: SendGrid, which is already paid for and set up for litljomi.is.
+    > M3-3 Re-check asset details at publish? Yes. The worker already reads each file when it copies it, and editor-declared metadata is a gap in trust.
+    > M3-4 Pointer lag: Keep it as a measured limitation. The CDN ignored the 30 s setting, so shortening it wouldn’t help, and the worker already waits out the lag.
+
+    *(Resolved by decision 77.4: the lag remains at the CDN, but no site on SDK 0.3.0 or later waits for it.)*
+    > M3-5 Webhook replay within 5 minutes: Accept it as harmless. Revalidation is idempotent and changes nothing.
+
+    Applied to both plans (still **draft**). The Project's network list is Einar's to change; the exact Playwright host is reported by the first UI thread.
+
+    **50.6 Plans approved (Einar, 2026-11-03).** Einar in chat: "approved." The M2 and M3 plans (`docs/plans/m2.md`, `docs/plans/m3.md` at `10b2825`, with 50.5 applied) are approved; their status lines say so. Playwright 1.64.1 downloads browsers from `cdn.playwright.dev`, falling back to `playwright.download.prss.microsoft.com` (read from `playwright-core`'s registry code); the controller gave Einar both hosts to add to the Project's network list.
+
+### 51
+
+*Active in part. Item 4, the two-hour withdrawal bound, stands. The rest is acceptance history.*
+
+51. **Hosted acceptance of M2 and M3, and the rulings of 2026-11-04 (Einar, 2026-11-04).** Einar in chat, to the local controller: "You are the local controller for Litljómi CMS Hub. Run M2 and M3 local acceptance on hosted staging, as far as you can without me." The approvals, verbatim (also in `gates.json`, G3 and G6 extensions): "Approvals. Record these in `gates.json`, quoting this paragraph: I approve, for hosted staging only: G3, applying the migrations on `main` to Supabase `rwpgpfsmhhtimauvpoyt`; G6, deploying `vefumsjon-staging` and `demo-staging` by advancing the `staging` branch to the `main` merge commit, plus the environment changes this acceptance needs; and publishing test content to tenants `demo` and `labak`. You may use the Supabase and Vercel connectors on those staging projects. These approvals end when this acceptance ends." and "Hands off: `labak.is`, its DNS, FILMÍS, ISNIC, the LABAK repository, `landssamband-bakarameistara`, labak.litljomi.is, and any production project. `labak-hub` stays at `376402b`; LABAK adopts preview in M6. No new cost beyond what I’ve approved. Don’t read or write any secret values. I do every login and enter every key, and no secret goes in chat." and "Don’t mark M2 or M3 accepted; only I do that, in my own words."
+
+    The rulings Einar asked to have recorded here. His words on each were given in pull requests and threads this session cannot read (the sandbox refuses GitHub and `gh` has no valid login), so these are taken from what `main` holds at `b73582e`; where `main` carries his words they are quoted.
+
+    1. **Merge rule (Einar, 2026-11-04; `environment.md`, Project instructions, verbatim):** "Implementing threads never merge. Only the coordinator merges, one pull request at a time, when the branch is up to date with `main`, CI is green on that commit, and any `security` pull request has a review PASS from a separate thread for that exact commit. Nobody force-pushes, touches the `staging` branch or deploys." `environment.md` and `RESUME.md` state the gate as: a separate review thread posts `Review: PASS <full sha>`, and the coordinator merges as a merge commit when the PASS names that exact commit. The `main` guard has no exempt pusher (#43).
+    2. **Security fixes, Threads A to F, all merged:** A, publishing truth ([#39](https://github.com/einar6969/litljomi-cms/pull/39)); B, preview and sign-in redirects, preview token hardening ([#37](https://github.com/einar6969/litljomi-cms/pull/37)); C, unsaved work kept per user and dropped on sign-out everywhere ([#38](https://github.com/einar6969/litljomi-cms/pull/38)); D, housekeeping release after a withdrawal, with the spec amendments ([#36](https://github.com/einar6969/litljomi-cms/pull/36)); E, withdrawal retries kept alive through the housekeeping release ([#41](https://github.com/einar6969/litljomi-cms/pull/41)); F, `api.admin_set_preview_url` and `provision preview-url` ([#40](https://github.com/einar6969/litljomi-cms/pull/40)). Their open items are in `deferred-minors.md` with owner M5.
+    3. **[#42](https://github.com/einar6969/litljomi-cms/pull/42):** `api.admin_create_site` checks the preview URL (migration `20261104170000_create_site_preview_url.sql`). [#43](https://github.com/einar6969/litljomi-cms/pull/43) is the acceptance tidy.
+    4. **The two-hour withdrawal bound (spec §5.6, §7.2, as amended by Threads D and E):** withdrawn content leaves public storage "within about an hour of the release that withdraws it, or about two hours when a site's live check keeps failing, whether or not the tenant publishes again". The housekeeping release waits at most one hour for the withdrawing release's retries, and then the older release expires an hour after the housekeeping release is delivered.
+    5. **Copy approved by Einar, no longer drafts.** In #38 (`i18n/is.ts`, `editor`): `restoredCopy` "Óvistaðar breytingar sóttar"; `restoredCopyBody` "Þessi flipi geymdi breytingar sem höfðu ekki verið vistaðar og þær eru nú komnar í formið. Þær vistast ekki fyrr en þú velur að vista þær."; `restoredCopySave` "Vista breytingarnar"; `restoredCopyDiscard` "Henda þeim og opna vistuðu útgáfuna". In #41: `notConfirmedUnpublishDetail` "Beiðnin var send á vefinn en ekki tókst að staðfesta að færslan sé horfin þaðan." From the acceptance tidy-up in #43, not Thread E (Einar's correction, 2026-11-04), marked approved in the code: `notConfirmedRetryingUnpublishDetail` "Beiðnin var send á vefinn en færslan hefur ekki enn horfið þaðan. Kerfið reynir aftur sjálfkrafa." The comment above `notConfirmedUnpublishDetail` in `is.ts:259` still says "draft for Einar"; that is a stale comment, not a change to the ruling.
+
+    **51.1 (Einar in chat, 2026-11-04), verbatim:** "1. Run the image-unpublish and image-replacing checks on `labak`, with a new test news item that ends unpublished. Don’t touch anything already published on `labak`." "2. The temporary Vercel Firewall rule on `demo-staging` is approved, limited to the test entry’s path. Confirm it adds no cost first, record it, remove it when the checks finish, and confirm it’s gone in C5. No firewall rule or other change on `labak-hub`. The hold after a missed check runs on `demo` with an unpublish; say in C5 that an image replacement with a missed check is covered by integration tests only." and, on the region: "the project is in `eu-west-1`: correct the records in C5 and don’t try to move it."
+
+    **51.2 (Einar in chat, 2026-11-04):** asked "May the staging suite use the secret key in your terminal, staying off `main` for now?", Einar answered "Yes, run it". So `apps/cms/e2e-staging/` runs from Einar's terminal only, reading `SUPABASE_SECRET_KEY` from `.env.staging.local` in process, and stays on `acceptance/m2-m3`. The lint rule is unchanged, so `pnpm lint` keeps its one error on that branch (`support/auth-admin.ts:13`). If the suite is wanted on `main`, its key handling moves to `tools/cli` through a normal pull request.
+
+    **51.3 (Einar in chat, 2026-11-04):** the draft Icelandic copy is approved. Asked to approve the 103 strings in `docs/verification/m2-m3-copy.md` (from #10, #13, #16, #17, #19, #20, #21, #25, #27, #28, #31 and #33) or to name any he would change, Einar answered: "APPROVAL DONE. RECORD IT AS SUCH." All 103 stand as written, with no change named. The `draft for Einar` comments above these strings in `i18n/is.ts` are now stale; they change no text, and tidying them is a small code change for a later pull request.
+
+    **51.4 (Einar in chat, 2026-11-04):** "do the Vercel side!", answering the controller's offer to create `demo-next15-staging` through the Vercel connector (project, settings, three non-secret variables, domain, final deploy). Einar keeps the CNAME, `vercel link`, and `provision site` with the webhook secret. Recorded in `gates.json`, G6.
+
+    **51.5 (Einar in chat, 2026-11-04): M2 and M3 accepted.** Asked "Do you accept M2 and M3?", after checkpoint C5, Einar answered: "accepted." The approvals of decision 51 end here. C5's four questions (fallback cases local-only, keeping `demo-next15-staging` active, HTTP 400 for a removed file, "Ekki staðfest á vef" after a confirmed removal) were not answered in that word and stay open.
+
+### 52
+
+*Active in part. Items 1 and 3 stand; item 4 was built.*
+
+52. **Rulings on C5's four "Decisions for Einar" (Einar, 2026-11-04).** Einar in chat, verbatim: "Decision 52, my rulings on C5's four questions (Einar, 2026-11-04):"
+
+    1. The four §8.5 fallback cases are accepted as local-only for M3.
+    2. `demo-next15-staging`: deactivate site `280f4415-1c17-46ab-b1f3-d6da151e5d99` and keep the Vercel project. The local session does this, not a cloud thread.
+    3. HTTP 400 with `NoSuchKey` is accepted for a removed file. It is Supabase's response.
+    4. "Ekki staðfest á vef" must clear once a withdrawn entry is confirmed gone. Task W1 fixes this.
+
+    Ruling 2 done by the local session, 2026-11-04, on a separate approval for that one action, by one direct update through the connector and read back: `demo-staging` is the only active `demo` site. Nothing was published and the Vercel project was not touched. Recorded in `docs/execution/gates.json`, G3.
+
+### 53
+
+*Active in part. Item 1 is replaced by 56. Offboarding stays parked; suspend and revoke stand.*
+
+53. **M4's scope and where it runs (Einar, 2026-11-05).** M4 stays frozen: this decision changes its scope and does not start it. Einar in chat, verbatim: "I think the nightly export system is overkill for M4. i really dont care about it."; "I agree that M4 should focus on making CMS Hub operable by one person, with the smallest implementation that satisfies the three acceptance tests in §13.2."; "Keep the console minimal. Don't expand M4 into a general administration platform."; "offboarding doesnt need so much attention, i dont see me offboarding a client in the near future, lets just park it." Asked whether suspend and revoke-editor stay in M4: "Keep both in M4". Asked to approve the spec amendment and to agree that M4 runs locally, as decision 50 says: "GO AHEAD."
+
+    1. Per-tenant exports run on demand from the CLI. The nightly job and the external provider are dropped, and the provider decision falls away. §13.2's restore test still uses an export. Accepted consequence: in production, recovery between exports rests on Supabase's daily whole-project backups.
+    2. Offboarding is parked: it leaves M4 and no milestone owns it. §8.3 keeps the design for when it is needed.
+    3. Tenant suspension and editor revocation stay in M4, through the CLI.
+    4. Spec §4.6 gains `admin_set_webhook_secret`, `admin_set_tenant_status` and `admin_remove_membership`. Site deactivation gets no function, because only offboarding needed it.
+    5. M4 runs locally, as decision 50 already says. Hosted actions stay gated.
+
+### 54
+
+*Active in part. Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Item 5: routine docs may be pushed directly, consequential ones go through a PR (Einar, 2026-12-11).*
+
+54. **Rulings of 2026-11-05 on the repo, W1 and docs (Einar).** Einar in chat, verbatim: "i made the repo public so i dont have to pay for extra CI billing."; "github billing is not an issue, since the repo is public. drop it."; "no secrets are in the repo."; "no need for the gated staging advance, W1 was a part of M3 which is completed and verified."; asked whether to defer or drop W1's staging run: "Drop it"; "CI IS ACTIVE AND WORKS. DONT THINK ITS NOT."; "THERE IS NEVER A NEED TO OPEN A PR WHEN THE COMMIT ONLY INTRODUCES DOCUMENTS."; "lets go, youre the new king!"; "one thing that needs attention is the github repo approach, like here youre just gonna update some docs and stuff, that could just be local stuff."
+
+    1. The repository is public by Einar's choice. GitHub's event feed shows it public since it was created.
+    2. GitHub billing is dropped as a concern. For the record: GitHub refused jobs on 2026-11-04 and 2026-11-05, and CI ran and passed on `eb4e85c` on 2026-11-05.
+    3. No secrets scan has been run. The statement that the repo holds no secrets is Einar's.
+    4. W1 gets no gated staging run. For the record: W1 merged after M3's hosted acceptance and is not on `staging`. It reaches `staging` when M4's acceptance advances it, because migrations apply in order, with no dedicated test of its own.
+    5. A docs-only commit needs no PR, review PASS or CI. The KING applies "docs-only" as `docs/**`; `CLAUDE.md` and `.claude/**` stay under the merge rule. That boundary is the KING's reading, not yet confirmed by Einar.
+    6. Docs-only commits can stay local. Pushing still needs Einar's OK. A direct push fails `main-guard` by design; that failure is expected and reverts nothing.
+    7. The candidate of 2026-11-05 is the KING.
+
+### 55
+
+*Active.*
+
+55. **Single-tenant restore dropped (Einar, 2026-11-05).** Einar in chat, verbatim: "restoring a tenant is bullshit, drop that from the plan." Spec §8.4, §12 and §13.2 are amended: M4 no longer delivers restore, and its acceptance has two tests, the fresh tenant and the secret rotation. This changes decision 53, item 1: §13.2's restore test is gone. For the record: recovering one tenant from a mistake now means a whole-project restore from Supabase's daily backups, which affects every tenant. M4 stays frozen.
+
+### 56
+
+*Active.*
+
+56. **On-demand export dropped (Einar, 2026-11-05).** Asked whether the on-demand export should come out of M4 too, Einar in chat, verbatim: "Drop export too". This replaces decision 53, item 1: no per-tenant export exists, nightly or on demand. Spec §2.1, §8.4, §9.1, §10.1, §11.2, §12 and §13.2 are amended, and §8.3's offboarding design keeps its export step for when offboarding returns. For the record: until then, no tool pulls one client's data out. M4 stays frozen.
+
+### 57
+
+*History. How M4 ran; replaced by 75.*
+
+57. **M4 unfrozen, and how GitHub is used (Einar, 2026-11-05).** Einar in chat, verbatim: "github approach okay. m4 can be unfrozen." M4 is no longer frozen, and work on it starts once Einar approves `docs/plans/m4.md`. The approach Einar accepted: GitHub is for code and CI. Docs commits stay local with no push of their own and reach GitHub in the next code PR. Code goes by branch, PR, separate review PASS and green CI. `.claude/**` changes need Einar's approval of the exact diff and go in with the next code PR.
+
+### 58
+
+*History. Approval of M4's plan, carried out.*
+
+58. **M4 plan approved (Einar, 2026-11-05).** Asked "Do you approve the M4 plan, with test 1 run without a live site?", Einar in chat, verbatim: "Approve plan". `docs/plans/m4.md` is approved, and test 1 runs without a live site. Spec §4.5, §4.6 and §4.7 are amended as that plan lists: `console_*` views, audited tenant status changes, and an idempotent `admin_create_tenant`. Hosted acceptance needs its own approval.
+
+### 59
+
+*Superseded. Replaced by 60, then 75.*
+
+59. **Read-only `git` and `gh` rules in `.claude/settings.json` (Einar, 2026-11-05).** Shown the exact diff each time, Einar in chat, verbatim: "Approve, apply locally", then "Approve the diff", then "Approve it". Reviews found the first two diffs left write and network paths without a prompt. The third diff stands: all of `gh` is back on `ask`, and only listed plain `git` reads and `git fetch origin` skip the prompt. Accepted limit: `git diff` on two outside paths reads them with no prompt, inside the sandbox. Replaced by decision 60.
+
+### 60
+
+*Superseded. Replaced by 75. Its note on 44.2 stands: a `provision` rerun succeeds and changes nothing.*
+
+60. **Full git autonomy in `.claude/settings.json` (Einar, 2026-11-05).** Einar in a side session, relayed: "i want this session and project to have full git autonomy", "full autonomy". Offered a narrower option in this session and told that the draft takes `git` out of the sandbox, Einar in chat, verbatim: "Approve the full draft". Einar applied the file himself. It allows `git *` and `gh *` with no prompt, excludes both from the sandbox, and denies pushes to `staging` by pattern. Accepted risk: `git` can run any command outside the sandbox, including through aliases, so the sandbox and the prompts no longer bound it; those patterns may miss `HEAD:refs/heads/staging`. `CLAUDE.md`, `environment.md` and the merge rule are unchanged: PRs, a separate review PASS, green CI, Einar's word on merges (until decision 61), and every hosted gate still apply, now as rules only.
+
+    Decision 44 item 2 said a `provision` rerun must refuse an existing slug or site. Spec §9.2's "idempotent" and `docs/plans/m4.md` supersede it: a rerun now succeeds and changes nothing.
+
+### 61
+
+*Active in part. The merge conditions stand (review PASS on the exact head, up to date, CI green). The KING role is retired (Einar, 2026-12-11).*
+
+61. **KING merges, and M4 runs without stopping (Einar, 2026-11-05).** Einar in chat, verbatim: "Merging: you don't need my approval. Merge each PR yourself once it has a separate review PASS on its exact head, is up to date with main, and CI is green on that commit." and "Stop and ask me only for: a hosted action, anything touching staging, a spec conflict you can't settle, or a failure you can't fix after the review loop." and "When M4-06 is done, send me the hosted acceptance request." The merge rule in `environment.md` and `BRIEF.md` is updated to say so. Hosted gates are unchanged.
+
+### 62
+
+*Active. Accepted risk.*
+
+62. **TOTP rate limit accepted (Einar, 2026-11-05).** The security review of M4-04 found that TOTP guesses have no account lockout, only Supabase Auth's rate limit, which it found defaults to 15 attempts a minute. Asked "Do you accept the TOTP rate-limit risk for the console?", Einar in chat, verbatim: "Accept the risk". An attacker needs a live signed-in session first, and the console is read-only. Hosted acceptance checks the hosted limit, and M5 reviews this again before real clients.
+
+### 63
+
+*Active in part. The operator's read of a webhook secret (§8.2) stands; the approval ended with 64.*
+
+63. **M4 hosted acceptance approved, and §8.2 amended (Einar, 2026-11-05).** Asked "Do you approve hosted acceptance and the §8.2 amendment?", after the request listing its nine steps and exclusions, Einar in chat, verbatim: "Approve both". The approval is recorded in `gates.json` under G3 and G6 and ends when Einar accepts M4. Spec §8.2 now names the operator's read of a site's webhook secret for rotation.
+
+### 64
+
+*History. Acceptance.*
+
+64. **M4 accepted (Einar, 2026-11-05).** Asked "Do you accept M4?", after checkpoint C6, Einar in chat, verbatim: "Accept M4". The approval of decision 63 ends here, and a later hosted action needs a new approval.
+
+### 65
+
+*Active in part. Items 2 and 4 stand, and so do the spec changes of item 1, `data` read one row at a time among them; the plan was carried out.*
+
+65. **M5 fix plan approved, and agent access accepted (Einar, 2026-11-05).** After M5's report and a fix plan with three decisions, Einar in chat, verbatim: "plan apprioved, except for finding number 10: i want to maintain agent access to the fullest."
+
+    1. `docs/plans/m5.md` is approved, with its spec changes. The KING reads this as also approving the recommended §7.4 reading: checks stop on the entry's latest committed request.
+    2. Finding 10 is accepted: `git` and `gh` stay unprompted and outside the sandbox, and sandboxed commands keep the Docker socket. An agent can therefore read the secret key or push to `staging`; the gates rest on agents following them.
+    3. M5's fixes run under decision 61. Getting them to staging needs a new approval.
+    4. Under this approval, M5-01 amends the spec in two places: §4.6's `request_unpublish` row gains the `not_published` refusal, and §6.2 gains the `superseded` end of a repeat unpublish.
+
+### 66
+
+*Superseded. Resolved by 72: password sign-in runs in the browser.*
+
+66. **Finding 7 parked until a password system (Einar, 2026-11-05).** Einar in chat, verbatim: "i plan to remove the IP auth tactics and introduce a password system later." Asked whether to park finding 7 as an accepted risk until then, with no M5-04, Einar: "yes". No browser sign-in change and no Firewall rule for now. The password system needs its own decision: spec §4.4 and decisions 18, 20 and 43.
+
+### 67
+
+*Active. Accepted risk.*
+
+67. **Residual regex slowdown accepted (Einar, 2026-11-05).** After M5-02, a signed-in editor can still send a slow regex filter on one document or on short text, up to the 3 s statement timeout, and several together slow the editor app for other tenants. Published sites aren't affected. Asked "Do you accept the remaining regex slowdown risk for now?", Einar in chat, verbatim: "Accept the risk". Revisit it if editing opens to many or less trusted accounts.
+
+### 68
+
+*History. One-time approval, ended.*
+
+68. **M5 hosted verification approved (Einar, 2026-11-05).** Asked "Do you approve M5's hosted verification on staging?", after the request listing its ten steps and exclusions, Einar in chat, verbatim: "please go ahead and try to close this M5 task out by yourself. You have full autonomy. I just want to finish this as effectively as possible." Recorded in `gates.json` under G3 and G6. It ends when Einar accepts M5. Production stays outside it.
+
+### 69
+
+*History. Acceptance.*
+
+69. **M5 accepted (Einar, 2026-11-05).** Asked "Do you accept M5?", after checkpoint C7, which listed what stays open, Einar in chat, verbatim: "Accept M5". The approval of decision 68 ends here, and a later hosted action needs a new approval. S26 stays open: the hosted MFA rate limit can't be read in the dashboard. The email-change test didn't run on hosted.
+
+### 70
+
+*History. One-time exception.*
+
+70. **PR #60 merged before CI finished (Einar, 2026-11-05).** One exception to decision 61, for a docs-only PR. Ten checks had passed, none had failed, and `database` was still running. Asked "Merge PR #60 now, without waiting for the database job?", Einar in chat, verbatim: "Merge now". The merge rule is otherwise unchanged.
+
+### 71
+
+*History. UI build rules of November; replaced by 73 and 75.*
+
+71. **Restrictions dropped for UI work (Einar, 2026-11-05).** Einar in chat, verbatim: "Change of plan. I'm dropping the restrictions for the UI work. This message is my approval for everything below." Phase 0 as proposed is dropped: no ui-lane check, CI job or setup PR. The rules are the "Frontend work" section of `CLAUDE.md` on `ui/level-up`.
+
+### 72
+
+*Active. 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17).*
+
+72. **Password sign-in replaces the magic link (Einar, 2026-11-12).** Einar in chat, verbatim: "i want to implement account passwords auth, instead of the current system." Asked whether sign-in should include a CAPTCHA (Cloudflare Turnstile) or rely on Auth’s per-IP limit alone: "no CAPTCHA. also, no password rules." Asked "Do you approve the spec change and the plan?" after both were drafted on `auth/passwords` (`8c5d024`): "Approve both". Spec §4.4, §4.5, §10.1, §11.1 and §11.2 are amended; the plan is `docs/plans/passwords.md` (PW-01 to PW-04, run in order, security review on PW-01 to PW-03, the KING merges under decision 61). The hook of decision 18 is replaced by `private.sign_in_access_token`, which refuses `magiclink` and `otp` instead of `password`; decision 20’s check is inverted; decision 43’s "magic link only" is withdrawn; M5 finding 7, parked by decision 66, is resolved by keying Auth’s limits on the editor’s address. Accepted: no CAPTCHA, no password rules beyond Auth’s minimum of 6, the leaked-password check off, and unlimited guesses spread over many addresses. Hosted rollout needs its own approval.
+
+72.1. **Magic links stopped in the email, not the hook (Einar, 2026-11-12).** PW-01's implementer found, on the local stack (GoTrue v2.197.0), that Supabase Auth reports every link verified by token hash, invite, recovery, email change and magic link alike, as `authentication_method = "otp"` with `amr` `[otp]`; only a PKCE exchange reports `recovery` or `magiclink`. So the approved hook could not refuse magic links without breaking invites, resets and email changes. Offered five options (allow `otp` and strip the link and code from the sign-in email; the Send Email hook; PKCE links; a hook that reads Auth's tables; `otp` allowed only for a new sign-in), Einar in chat, verbatim: "go with option 1". The hook allows `password`, `otp`, `totp` and refresh only; `supabase/templates/magic_link.html` carries no link, token hash or code; the hosted template is verified with the hook; hosted sessions are all signed out at the switch. Spec §4.4 and §11.2 and `docs/plans/passwords.md` are amended to match.
+
+72.2. **Sign-in email copy approved (Einar, 2026-11-12).** The body of `supabase/templates/magic_link.html` from PW-01 (`09b2ae9`), subject and heading unchanged: "Innskráning í Litljómi vefumsjón er með netfangi og lykilorði á {{ .SiteURL }}." and "Ef þú baðst ekki um innskráningu geturðu hunsað þennan póst." Einar in chat, verbatim: "approve the email text".
+
+72.3. **PW-01 fix round: 10-digit codes and a link-free confirmation email (Einar, 2026-11-12).** The security review of `09b2ae9` failed on two Majors. F1: `POST /otp` still makes a 6-digit code, valid for an hour and accepted by `POST /verify`, though no email carries it; guesses spread over many addresses would find it within hours and bypass the password (M5 finding 6, now sharper); reset and invite links are built from the same code. F2: for a pending invitee, anyone can trigger Auth's default English sign-up confirmation, whose GET link hands over a session and kills the invite. F3 (Minor): the template check could be bypassed with `{{ . }}` or `index`. Proposed: `otp_length` 10 with expiry unchanged at an hour, a link-free and code-free confirmation template reusing decision 72.2's text, and an allowlist check that permits only `{{ .SiteURL }}`; accepted that an outsider can still spoil a pending invite, which is then re-sent. Asked "Approve the three-item fix round for PW-01?", Einar in chat, verbatim: "Approve the fixes". Spec §4.4 and §11.2 and the plan are amended. The reviewer also noted that Auth's default reset email has the same GET exposure as F2: PW-03's recovery template covers it, and PW-03 must land before any hosted rollout.
+
+Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hours); see `docs/platform/STATUS.md` and `docs/runbooks/production.md` §6.
+
+72.4. **Password sign-in runs in the browser (Einar, 2026-11-12).** PW-02's first step investigated, on the local stack (GoTrue v2.197.0, by disassembly and throwaway Auth processes), how a server call could make Auth's per-IP limit count the editor's address. Auth honours `Sb-Forwarded-For` only when the hosted setting `security_sb_forwarded_for_enabled` is on, and then trusts it from any caller with no key check; whether the hosted gateway restricts it to the secret key is unknown, and the secret key is forbidden in editor routes (§4.5). So server-side forwarding is either fakeable or forbidden. Signing in from the browser straight to Auth with the publishable key needs nothing new: the browser client already writes the session cookies, and the CSP allows the Supabase origin. The investigation also found that password attempts are limited by `token_refresh` (about 150 per 5 minutes per address, shared with refresh), not by `sign_in_sign_ups`, and that local Auth applies no limit at all, so the limit can only be proved on staging. It noted that the CMS proxy refreshes sessions from the server's address (unproven risk, recorded for OPEN-ISSUES). Asked "Approve browser sign-in, with the rate-limit test moved to staging?", Einar in chat, verbatim: "Approve browser sign-in". Spec §4.4 and §11.2 and the plan are amended.
+
+72.5. **Sign-in page copy approved (Einar, 2026-11-12).** `t.login` in PW-02 (`f72ca7e`): `submit` "Skrá inn" (was "Senda innskráningarhlekk"); new `passwordLabel` "Lykilorð", `failed` "Innskráning tókst ekki. Athugaðu netfang og lykilorð og reyndu aftur." and `rateLimited` "Of margar tilraunir í bili. Reyndu aftur eftir nokkrar mínútur."; `intro` and `sent` removed. Einar in chat, verbatim: "approve the sign-in text".
+
+72.6. **PW-03 copy approved (Einar, 2026-11-12).** In `6e5f0d2`: `t.login.linkInvalid` "Hlekkurinn er ógildur eða útrunninn. Veldu „Gleymt lykilorð?“ til að fá nýjan." and `t.login.forgotLink` "Gleymt lykilorð?"; `t.forgot` (title "Gleymt lykilorð", intro "Sláðu inn netfangið þitt og við sendum þér hlekk til að velja nýtt lykilorð.", submit "Senda hlekk", sent "Ef netfangið er skráð færðu póst með hlekk innan skamms. Ef enginn póstur berst skaltu athuga netfangið og reyna aftur.", back "Til baka í innskráningu"); `t.password` (title "Veldu lykilorð", account "Þú ert skráð/ur inn sem", intro "Veldu lykilorð til að halda áfram. Framvegis skráir þú þig inn með netfanginu og lykilorðinu.", label "Nýtt lykilorð", help "Að minnsta kosti 6 stafir.", submit "Vista lykilorð", tooShort "Lykilorðið þarf að vera að minnsta kosti 6 stafir.", same "Veldu annað lykilorð en það sem þú ert með núna.", stale "Of langt er liðið frá því að hlekkurinn var opnaður. Biddu um nýjan með „Gleymt lykilorð?“.", failed "Ekki tókst að vista lykilorðið. Reyndu aftur."); `invite.html` ("…samþykkja boðið og velja þér lykilorð.", "Eftir það skráir þú þig inn með netfanginu þínu og lykilorðinu."); `recovery.html` (subject and heading "Nýtt lykilorð í Litljómi vefumsjón", body "Beðið var um nýtt lykilorð fyrir aðganginn þinn í Litljómi vefumsjón. Smelltu á hnappinn til að velja nýtt lykilorð.", button "Velja nýtt lykilorð", "Hlekkurinn virkar einu sinni og í eina klukkustund.", "Ef þú baðst ekki um nýtt lykilorð geturðu hunsað þennan póst. Lykilorðið þitt breytist þá ekki."). Einar in chat, verbatim: "Approve the copy".
+
+72.7. **Platform admins reset with TOTP; its copy approved (Einar, 2026-11-12).** The PW-04 runbook work found, and a local probe confirmed (GoTrue v2.197.0), that Auth refuses a password change from a reset link’s `aal1` session with `401 insufficient_aal` when the account has a verified TOTP factor, so a platform admin could never reset a password. Fix `e1bb357`: `/auth/password` asks such an account for its TOTP code first (challenge and verify in the browser, straight to Auth), then the password. New `t.password` strings: `codeIntro` "Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn sex stafa kóðann sem appið sýnir áður en þú velur lykilorð.", `codeLabel` "Sex stafa kóði", `codeSubmit` "Staðfesta", `codeRefused` "Kóðinn virkaði ekki. Reyndu aftur.". Einar in chat, verbatim: "Approve them".
+
+### 73
+
+*Active in part. Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75.*
+
+73. **Working rules for speed (Einar, 2026-11-12).** From a list of efficiency suggestions Einar forwarded, the controller proposed these rules; Einar in chat, 2026-11-12, asked "Do you approve rules 1–9, 11, 13 and 14 as written?" after the rules were set out: "Approve them all". They replace earlier practice where they differ; gates G0–G7 and decision 61's merge rule otherwise stand.
+    1. **Review scales to risk.** Boundary work (migrations, the Auth hook and Auth settings, grants and RLS, `privileged/`, sign-in and session flows, the proxy): implementer, then spec and security review in parallel, then quality review. App logic: implementer, then one combined review. Presentation and docs: the UI fast lane (decision 71), with screenshots as the review.
+    2. **Standing staging approval.** Within a plan Einar has approved: advancing `staging`, `supabase db push` to staging, hosted Auth settings and templates on staging, and the plan's hosted checks need no new approval; each is recorded in `gates.json` (G3 and G6). Production, DNS, LABAK, anything that costs money, and anything outside the plan still need Einar's word each time.
+    3. **Einar approves three outcomes per milestone:** the plan and its risks; copy and screenshots together; acceptance on staging.
+    4. **The controller settles technical calls within Einar's intent**, and brings him only new risks, cost, copy, and anything that weakens security or changes what editors see.
+    5. **Copy is approved in one batch per milestone.** Auto-fix may be on for PRs; GitHub auto-merge is not used, because it could merge a head the review PASS doesn't name. The controller merges under decision 61.
+    6. **Probe before planning:** every assumption about Supabase, Vercel or Next.js behaviour in a milestone plan is checked on the local stack, in parallel, before the plan goes to Einar.
+    7. **Parallel work only where it doesn't share the local stack** (code-reading reviews, docs, cloud sessions).
+    8. **Reviews may overlap the next build** under rule 7.
+    9. **Fewer PRs:** a docs task rides in the last code PR of its milestone.
+    11. **The controller runs the browser suite** before every merge that touches the UI.
+    13. **One agent on the local stack at a time**, and the stack is restarted (`pnpm db:stop`, `pnpm db:start`) after any change to `supabase/templates/` or `config.toml`.
+    14. **Less bookkeeping:** decisions plus PR history; verbatim quotes only for gate approvals, accepted risks and copy.
+    Not decided here: the `~/.supabase` sandbox write (suggestion 10, Einar's `/sandbox` call), scripting hosted checks (12, a task for the hosted rollout), Supabase's Team plan (15, a cost decision) and the definition of finished (16).
+
+### 74
+
+*Active in part. LABAK is no longer parked: it was onboarded in November 2026. The rest stands.*
+
+74. **Production: the current project, a new domain, and a new client before M6 (Einar, 2026-11-12).** Einar in chat, verbatim: "the spec is no holy bible. for example, i dont see a reason for not using the current supabase free plan and staging project as the prod project. M6 is parked for now, i want to onboard a new client of mine first. here is how i see the next steps: 1. production 2. connect new client. ive decided on using a new domain for the production: vefstjorn.is". So: the Supabase project `rwpgpfsmhhtimauvpoyt` (Free plan) becomes production instead of a new Pro project (replacing spec §2.2’s Pro organisation and decision 42’s deferral); the CMS’s production domain is `vefstjorn.is`, not `cms.litljomi.is`; M6 (LABAK) is parked, and the next work is (1) production, (2) onboarding a new client. The spec is amended once the details are settled.
+
+### 75
+
+*Active in part. GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11).*
+
+75. **Agent autonomy; the original restrictions removed (Einar, 2026-11-12).** Einar in chat, verbatim: "i am tired of these project settings deny rules that were put there in the beginning. i want to remove all of these constraints and realign the agent workflow for optimal power. that can be split into: A) removing the current restrictions B) optimizing mcp connectors the coding agent should have git autonomy and mcp intelligence where it benefits us. sandbox should be removed." Offered three things to keep (no reading of the secret files, a prompt before `supabase db reset --linked`, `config push` and `migration repair`, and a GitHub ruleset against force-pushing or deleting `main`), and to turn off unused connectors, Einar: "sounds cool. skip turning off connectors for this project. let them be. go ahead." Done: `.claude/settings.json` has no sandbox, allows `git`, `gh`, `vercel`, `supabase` and `pnpm`, denies the `.env`, `.env.local` and `.env.*.local` files, and asks before the three Supabase commands (bypass mode is no longer disabled); GitHub ruleset 27105747 blocks force-pushes and deletion of `main`; `CLAUDE.md` replaces the gates (G0–G7, now history in `gates.json`), the role restrictions and decision 73’s staging rule with a short list of what still needs Einar’s word. Connectors stay as they are. Also noted that day: the old `git push *:staging*` deny rule never matched `origin/main:refs/heads/staging`, the form the controller used for its three approved staging pushes; the rule is now gone. Backups: on hold by Einar’s word ("it shouldnt play any part in the production to start with").
+
+### 76
+
+*History. Plan carried out on 2026-11-12.*
+
+76. **Production plan approved (Einar, 2026-11-12).** `docs/plans/production.md` (`ca97907`): the CMS moves to `vefstjorn.is`, the secret key is rotated (and the legacy JWT keys disabled if unused), test accounts are removed once Einar confirms the list, and the result is verified on the new host. Asked "Do you approve docs/plans/production.md, so the fresh session can execute it?", Einar in chat, verbatim: "Approve the plan". It runs in a fresh session.
+
+### 77
+
+*Active in part. Items 1 to 5 stand. Item 6 was taken up by 78; item 7 is closed by 79.*
+
+77. **Publishing latency: origin-first delivery is the standard; the initiative closes (Einar, 2026-12-03 and 2026-12-04).** The investigation, the phases and the measurements are in `docs/plans/2026-12-03-publish-latency.md` and `docs/plans/2026-12-04-phase3-rollout.md`. Einar approved each phase in chat. The last approval, verbatim:
+
+    > Excellent results. The Frankfurt optimization is approved as complete.
+    > Proceed with Phase 4:
+    >
+    > * Eliminate unnecessary background CDN polling for origin-capable sites while preserving backward compatibility with legacy SDKs and site rollbacks.
+    > * Preserve historical timing metrics and genuine live confirmation.
+    > * Update the specification, architectural decisions, onboarding runbook, client records and relevant documentation.
+    > * Make SDK 0.3.0 or later and fra1 the standard for future client integrations.
+    > * Follow the established review workflow and verify the final deployment.
+    >
+    > Defer Phase 5 and non-blocking review Minors. Further performance optimization is not warranted by the current results.
+    > Close the implementation initiative after Phase 4 is verified, while retaining formal acceptance monitoring for DLD and LABAK as a separate operational follow-up.
+
+    What this settles:
+    1. **Sites read the release from the origin route** (spec §7.2, §7.3). The worker writes the pointer's fields as its user metadata. SDK 0.3.0 reads them from Storage's uncached `object/info` route, never falls back to the CDN copy, and answers the webhook with `pointer: "origin"`.
+    2. **Delivery is origin first, with bounded resends** (spec §7.4). This **supersedes in part decision 48** (one resend at the pointer write + 31 s for every site) **and decision 49.1** (every delivery waits for the CDN before notifying). Both remain only for a site that reads the CDN: an SDK before 0.3.0, a site rolled back to one, or a pointer without metadata. *(Clarified at closure, 2026-12-08, from the code: also when the origin route does not name the release within 10 s. On that CDN-first path, and on a pointer without metadata, every site is notified once after the CDN wait and gets decision 48's single resend no earlier than the write + 31 s. On an origin-first delivery, a site that does not answer `origin` waits for the shared CDN poll and is notified again, which counts as the first of its 3 sends; its first resend keeps the 31 s floor. The spec's §7.4 states the whole rule.)*
+    3. **The CDN poll runs only for such a site** (Phase 4, #131). `releases.pointer_lag_ms` is recorded only when the poll ran; null from then on means not measured. Rows recorded before are unchanged.
+    4. **Decision 50.5's M3-4 "Pointer lag: Keep it as a measured limitation" is resolved.** The lag still exists at the CDN (§11, A6), but no origin-reading site waits for it.
+    5. **New client sites** vendor SDK 0.3.0 or later, use the Supabase public delivery URL (`…/storage/v1/object/public/delivery`), and run functions in `fra1` (`"regions": ["fra1"]` in `vercel.json`). See runbook `docs/runbooks/operations.md` §2, step 11. DLD and LABAK moved to `fra1` on 2026-12-04.
+    6. **Deferred:** Phase 5 (build round trips, the overlapping-publish snapshot, the panel-poll backoff) and the non-blocking Minors recorded in #118–#123, #128 and #131. *(Phase 5 was reopened at Einar's request and closed by decision 78. The Minors are consolidated in `docs/plans/2026-12-08-publish-latency-closure.md` §8.)*
+    7. **Kept open, as operations:** acceptance monitoring for DLD and LABAK over each tenant's first week or 10 editor publishes: median ≤ 10 s, p90 ≤ 15 s, no staleness failures (`docs/king/OPEN-ISSUES.md`).
+
+### 78
+
+*Active in part. Items 1 to 5 stand. Item 7 is closed by 79.*
+
+78. **Publishing latency, Phase 5: adaptive polling, overlapped build reads, a cheaper sweep claim and the follow-on build; closed (Einar, 2026-12-04 and 2026-12-08).** Phase 5 reopened decision 77's initiative at Einar's request. The investigation, plan and results are in `docs/plans/2026-12-04-phase5-plan.md`. Einar approved the plan in chat on 2026-12-04: "Phase 5 is approved with the following scope: P1: Implement adaptive polling as proposed. … P2: Implement the independent-operation parallelization. … P3: Implement the R11 sweep optimization. … P4: Authorized as an isolated demo-site experiment only. … The main performance objective is an editor-visible median below 5 seconds, with improved consistency under load. Keep R12 acceptance monitoring independent." After the results, on 2026-12-08, verbatim:
+
+    > Excellent results. P1–P3 are accepted, and I agree with not adopting P4.
+    >
+    > Proceed with the R13 fix before closing the initiative.
+    >
+    > Use the proposed bounded follow-on build approach, preserving the one-build-per-tenant guarantee and the scheduled sweep as a recovery mechanism.
+    >
+    > Pay particular attention to race conditions, requests arriving during or immediately after a build, worker execution deadlines, interrupted workers and duplicate processing.
+    >
+    > Follow the full boundary review workflow and add regression tests that reproduce the original 53-second delay.
+    >
+    > After deployment, repeat the three-publish burst test several times and verify that all requests are successfully delivered without unnecessarily waiting for the scheduled sweep.
+    >
+    > Keep the solution focused, with no additional infrastructure or unrelated refactoring.
+    >
+    > Once verified, formally close Phase 5 and R13, update the documentation, complete housekeeping and present the final closure report. Keep R12 acceptance monitoring open independently.
+
+    What this settles:
+    1. **The publish panel polls adaptively** (#134): every 0.5 s from 2.5 s after its own request until 15 s, then every 2 s, then every 5 s after a minute. It stops in a hidden tab and backs off after failed reads (4, 8, 16, then 30 s). This is R11 item 1.
+    2. **The build reads the previous release beside the snapshot, and the origin read starts once the pointer is uploaded** (#135). Every read-back, forward-only check (37.1) and ordering a site or editor sees is unchanged.
+    3. **The sweep's entry-check claim derives its candidates once and skips settled checks** (#136, R11 item 2a), and the candidates query caches a generic plan.
+    4. **No site warm-up** (P4). Measured on the demo site and not adopted: about 0.3 s, not repeatable. Each publish's notification already warms the site.
+    5. **The follow-on build** (#139, R13). After a delivered build, the same worker run builds again while the tenant has committed requests in no release (`api.worker_has_unreleased_commits`). It does this at most 3 times (`MAX_FOLLOW_ON_BUILDS`), and only with at least 180 s of the run left (`FOLLOW_ON_MIN_REMAINING_MS`: the run's budget for a build, the live check and the finish). This applies on the fast path and after the sweep's builds. A `busy`, `failed` or failed check ends it.
+       - Every build still goes through `worker_begin_release` (one building release per tenant).
+       - Every request is still linked once (`worker_finish_release`).
+       - The sweep stays the recovery for a worker that was stopped, ran out of time, or whose build failed.
+       - This departs from the proposal as Einar approved it in two ways, both settled by the boundary reviews:
+         - up to 3 follow-ons, not 1, because a request can arrive during the follow-on build itself;
+         - a read-only migration, because no existing check tells committed requests apart from the sweep's housekeeping listing.
+    6. **Results on production.**
+       - Editor-visible median 6.1 s → 4.05 s (P1 and P2).
+       - The sweep claim's database time per call −49%, and all database time per minute −41% (P3).
+       - Five three-publish bursts on LABAK: all 15 requests were live 2.5–8.3 s after their request (median 4.3 s), with no release built by the sweep. Before, the overlap case took 53 s.
+    7. **Kept open, as operations:** R12, acceptance monitoring for DLD and LABAK (decision 77.7). *(Closed by decision 79.)*
+
+### 79
+
+*Active. The deferred items are tracked as open issues.*
+
+79. **Publishing latency: the initiative accepted; R12 closed; the remaining items deferred (Einar, 2026-12-08).** After the closure record (`docs/plans/2026-12-08-publish-latency-closure.md`, PR #141), Einar in chat, verbatim:
+
+    > Excellent. I have reviewed the final closure report and formally accept the entire initiative and its results.
+    >
+    > **R12 — Acceptance monitoring:** I formally accept the results for both DLD and LABAK and approve closing R12 in its entirety. DLD's genuine editor activity, combined with LABAK's successful production verification and concurrent publishing tests, provides sufficient evidence for acceptance. Record the distinction between genuine editor activity and controlled verification accurately. No additional dedicated acceptance monitoring is required beyond normal platform operations.
+    >
+    > **DLD handbook:** Please update the outdated publishing instructions using the following wording: „Þegar smellt er á „Birta“ tekur yfirleitt aðeins nokkrar sekúndur þar til breytingarnar birtast á vefnum. Þegar staðan breytist í „Birt á vef“ hefur birtingin verið staðfest. Stundum getur birting tekið aðeins lengri tíma.“ Do not send the handbook to DLD yet.
+    >
+    > **DLD site README:** Defer the Frankfurt configuration documentation correction until the next scheduled website change. Make sure it is explicitly recorded in the DLD workspace so it is not forgotten. No separate deployment is necessary.
+    >
+    > **R11:** Keep the remaining database optimizations open as deferred work. I do not approve a database instance upgrade at this point. Leave the historical pending entry check untouched. Revisit the remaining optimizations when production evidence or increased platform usage justifies them.
+    >
+    > **R14:** Keep the build-versus-adopt open-source library audit recorded as an independent future initiative. Do not begin it as part of this closure.
+    >
+    > The remaining non-blocking review findings shall stay deferred.
+    >
+    > […] The publishing latency initiative is now fully accepted and formally closed.
+
+    What this settles:
+    1. **The initiative is closed and accepted in full:** Phases 0–5, the LABAK `/frettir` correction, the Frankfurt move, R13, and decision 78's two deviations.
+    2. **R12 is closed for both tenants.** The evidence is of two kinds, and the two stay distinct:
+       - **DLD:** genuine editor activity. The first 10 publishes by DLD's editor after the move, on 2026-12-04, went live in a median of 4.8 s (p90 7.4 s), all confirmed.
+       - **LABAK:** controlled verification only. No genuine LABAK editor publish exists yet. The evidence is the Phase 3 republishes and the five R13 bursts on 2026-12-08 (15 publishes, all live in 2.5–8.3 s), all from Einar's account.
+       - No dedicated monitoring follows; normal platform operation watches publishing as it watches everything else.
+    3. **The DLD handbook's publishing-time paragraph** carries the wording above. Only the Markdown source has changed (DLD workspace, `drafts/2026-11-17-handbok-vefstjorn/handbok-vefstjorn.md`). The PDF is rebuilt from it before it is sent, and it is not sent yet (DLD workspace `docs/open-items.md`, LB-25).
+    4. **The DLD site README's `regions` line is deferred** to the next scheduled site change, with no deploy of its own (DLD workspace `docs/open-items.md`, LB-26).
+    5. **R11 is partly resolved; the rest is deferred:**
+       - Items 2b and 4 are revisited when production evidence or increased platform usage justifies them.
+       - Item 5, a database instance upgrade, is not approved.
+       - The pending entry check of 2026-11-23 stays untouched.
+    6. **R14,** the build-versus-adopt audit, is an independent future initiative, not begun.
+    7. **The non-blocking review Minors stay deferred** (closure record §8).
+
+### 80
+
+*Active.*
+
+80. **One tenant per client (Einar, approved 2026-12-11; first ruled 2026-11-05).**
+
+    > No client has more than one tenant. A client who signs in goes straight to their tenant's home, and the editor has no tenant picker or switcher for clients.
+
+### 81
+
+*Active.*
+
+81. **Slugs are never part of the editor (Einar, approved 2026-12-11; first ruled 2026-11-05).**
+
+    > Editors never set, edit or manage a slug, and the editor has no slug field. The system derives the slug from the title until the entry is first published. From then on it is permanent: changing the title, unpublishing or republishing never changes it. An import may set a slug explicitly to preserve an existing address. Addresses that contain the slug may be shown and copied.

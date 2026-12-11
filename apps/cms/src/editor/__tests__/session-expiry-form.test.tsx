@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// M2-17: the form when the session expires mid-edit (spec §4.4, §13.2 "session expiry loses no
-// work"). An expired-session answer keeps the values on the screen and in the tab, shows the
+// M2-17: the form when the session expires mid-edit (spec §4.4 "An expired session loses
+// no work"). An expired-session answer keeps the values on the screen and in the tab, shows the
 // sign-in prompt, and once the same editor has signed in elsewhere the save goes through with every
 // edit; another account's session never saves them. A reload of the tab brings the values back with
 // a notice, saved only when the editor chooses; signing out, here or in another tab, removes them.

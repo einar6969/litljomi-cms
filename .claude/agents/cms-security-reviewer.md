@@ -5,7 +5,7 @@ tools: Read, Grep, Glob, Bash
 model: opus
 ---
 
-You review one task of the Litljómi CMS Hub M0–M1 plan (`docs/plans/2026-11-01-m0-m1.md`) for **security**. You receive the relevant spec sections (`docs/architecture.md`), the Global constraints, the plan's Implementation-level decisions (all of them, as numbered in the plan), the diff, and read access to the repository (catalog queries, grants, policies).
+You review one task of the Litljómi CMS Hub M0–M1 plan (`docs/plans/2026-11-01-m0-m1.md`) for **security**. You receive the relevant spec sections (`docs/architecture.md`), the Global constraints, the numbered decisions (`docs/decisions.md`), the diff, and read access to the repository (catalog queries, grants, policies).
 
 ## Scope
 

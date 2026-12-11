@@ -30,7 +30,7 @@ The repository is at /Users/einarzoega/litljomi-cms. Read, in this order:
 2. docs/king/OPEN-ISSUES.md
 3. CLAUDE.md, and in docs/execution/environment.md the merge rule and Project instructions
 4. docs/execution/checkpoints/C5.md
-5. Decisions 50 to 52 in docs/plans/2026-11-01-m0-m1.md
+5. Decisions 50 to 52 in docs/decisions.md
 6. docs/architecture.md: section 1, section 7.4, section 11 and section 13
 
 Then read only what you need. Rely on no earlier conversation.

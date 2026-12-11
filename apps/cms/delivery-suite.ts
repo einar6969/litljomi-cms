@@ -1,4 +1,4 @@
-// The Delivery suite (spec §8.5 Delivery row, §13.2 M3 criterion; plan M3-16): each case of the
+// The Delivery suite (spec §8.5 Delivery row; plan M3-16): each case of the
 // row, word for word, and the integration tests against the local stack that prove it. A test may
 // prove more than one case. `pnpm test:delivery` runs exactly these tests
 // (vitest.delivery.config.ts); `pnpm test:integration` runs them with all the others.

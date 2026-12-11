@@ -1,6 +1,6 @@
 # Litljómi CMS Hub
 
-One Litljómi-owned CMS platform (Next.js app over one Supabase project) giving each client site an isolated editing environment. Specification: `docs/architecture.md`. Plan: `docs/plans/2026-11-01-m0-m1.md`.
+One Litljómi-owned CMS platform (Next.js app over one Supabase project) giving each client site an isolated editing environment. Architecture: `docs/architecture.md`. Decisions: `docs/decisions.md`.
 
 ## Commands
 

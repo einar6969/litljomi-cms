@@ -1,4 +1,4 @@
-// M2-17 (spec §4.4, §13.2 "session expiry loses no work"): editor_labak's session ends mid-edit.
+// M2-17 (spec §4.4 "An expired session loses no work"): editor_labak's session ends mid-edit.
 // The form keeps the values and shows the sign-in prompt; after signing in again in another tab the
 // save lands with every edit by itself. Signing out removes the tab's copy of unsaved changes.
 import { t } from '../src/i18n/is';

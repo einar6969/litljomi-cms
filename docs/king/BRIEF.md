@@ -106,7 +106,7 @@ Delivered and verified, in brief:
 
 ## 5. Decisions that matter
 
-All numbered decisions are in `docs/plans/2026-11-01-m0-m1.md`, despite its name. They start at about line 240 and quote Einar. Start with these:
+All numbered decisions are in `docs/decisions.md` and quote Einar. Start with these:
 
 | Decision | Why it matters |
 |---|---|
@@ -235,7 +235,7 @@ Off-limits without Einar's explicit say-so: labak.is, its DNS, FILMÍS, ISNIC, t
 | **M5 Independent review** | Fresh-context security review of the boundary, worker, preview and SDK | Accepted (C7, decision 69) |
 | **M6 LABAK integration** | Replaced on 2026-11-22 by LABAK's onboarding by the client checklist: five content areas, 64 articles | `docs/clients/labak/PLAN.md`. `hub-integration` at `376402b` proved the slice and stays as history |
 
-The validation criteria are in spec §13.2. Inviting real editors and launching are separate decisions after M6.
+The validation criteria were in the spec's §13.2 (tag `docs-1.0`). Inviting real editors and launching are separate decisions after M6.
 
 **Finishing the platform also needs these, which no milestone owns:**
 
@@ -301,7 +301,7 @@ Test content stays on the production project, because entries can't be deleted t
 |---|---|
 | The rules of the repo | `CLAUDE.md`, `docs/execution/environment.md`, `gates.json` |
 | The spec | `docs/architecture.md` |
-| Plans | `docs/plans/m2.md`, `m3.md`, `m4.md`; M0, M1 and every decision in `2026-11-01-m0-m1.md` |
+| Plans | `docs/plans/m2.md`, `m3.md`, `m4.md`; M0 and M1 in `2026-11-01-m0-m1.md`; every decision in `docs/decisions.md` |
 | Checkpoint reports | `docs/execution/checkpoints/C0.md` to `C6.md`. C6 is the latest |
 | M1 reviews | `docs/execution/reviews/`. It stops at M1 |
 | M2 and M3 reviews | PR comments on GitHub |

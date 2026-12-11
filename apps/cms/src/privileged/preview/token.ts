@@ -195,7 +195,7 @@ const body = z.strictObject({ entryId: canonicalUuid, siteId: canonicalUuid.opti
 
 const STATUS: Record<MintFailure, number> = { auth: 401, not_found: 404, preview_unavailable: 409, site_required: 409, draft_invalid: 422 };
 
-/** Never cached (§7.5, §13.2): the token is the editor's and short-lived. */
+/** Never cached (§7.5): the token is the editor's and short-lived. */
 const NO_STORE = { 'cache-control': 'private, no-store' };
 
 const json = (status: number, value: unknown) =>
