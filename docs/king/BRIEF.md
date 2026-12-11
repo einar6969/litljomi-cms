@@ -235,7 +235,7 @@ Off-limits without Einar's explicit say-so: labak.is, its DNS, FILMÍS, ISNIC, t
 | **M5 Independent review** | Fresh-context security review of the boundary, worker, preview and SDK | Accepted (C7, decision 69) |
 | **M6 LABAK integration** | Replaced on 2026-11-22 by LABAK's onboarding by the client checklist: five content areas, 64 articles | `docs/clients/labak/PLAN.md`. `hub-integration` at `376402b` proved the slice and stays as history |
 
-The validation criteria are in spec §13.2. Inviting real editors and launching are separate decisions after M6.
+The validation criteria were in the spec's §13.2 (tag `docs-1.0`). Inviting real editors and launching are separate decisions after M6.
 
 **Finishing the platform also needs these, which no milestone owns:**
 

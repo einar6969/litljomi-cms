@@ -12,7 +12,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 |---|---|---|---|
 | [1](#1) | GraphQL is disabled | Active |  |
 | [2](#2) | Slugs | Active |  |
-| [3](#3) | Errors from `api` functions | Active |  |
+| [3](#3) | Errors from `api` functions | Active in part | More messages have been added since, for singletons among others; the migrations hold the list |
 | [4](#4) | Worker reads | Active |  |
 | [5](#5) | Provisioning in M1 | History | The full CLI came with M4 (58) |
 | [6](#6) | The fixture site | Active |  |
@@ -31,11 +31,11 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [19](#19) | Email changes need both addresses to confirm | Active |  |
 | [20](#20) | Verifying that the passwordless hook stays active | Active in part | Still checked after every Auth change; what is checked is inverted by 72 |
 | [21](#21) | `secure_password_change` enabled as additional protection | Active | Additional protection; a password now signs in (72) |
-| [22](#22) | The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP | Active |  |
+| [22](#22) | The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP | Active in part | Still how execution is proven; since 72 a password signs in and the other methods are refused |
 | [23](#23) | Rich-text dependencies and the editor entry point | Active |  |
 | [24](#24) | `packages/schema` may depend on `@litljomi/rich-text`'s main entry point | Active |  |
 | [25](#25) | Reference extraction by a recursive walk; canonical UUIDs | Active |  |
-| [26](#26) | `private.extract_refs` executable by `authenticated` and `service_role` | Active |  |
+| [26](#26) | `private.extract_refs` executable by `authenticated` and `service_role` | Active in part | `private` has since gained the trash's four helpers (§4.5) |
 | [27](#27) | Nesting-depth limit and a lean reference walk | Active |  |
 | [28](#28) | Key-length and reference-count limits on reference extraction | Active in part | The key-length rule is replaced by 29; the depth and reference limits stand |
 | [29](#29) | Object keys restricted to `^[A-Za-z0-9_-]{1,64}$`; a documented ~10 MB worst case | Active |  |
@@ -43,23 +43,23 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [31](#31) | `service_role` UPDATE on one `cms.drafts` column, so the commit can lock the draft | Active in part | `service_role` later got more columns on `drafts`, for the CLI's draft migration only; the worker still never edits drafts |
 | [32](#32) | Rulings at checkpoint C1 | Active in part | Item 1 is replaced by 34.1 |
 | [33](#33) | Tenant grant narrowed and tenant lock at commit | Active |  |
-| [34](#34) | Rulings on the Phase 3 pre-check | Active in part | Item 6 is replaced by 37.3: Playwright runs the browser tests |
+| [34](#34) | Rulings on the Phase 3 pre-check | Active in part | Item 5 now applies only to a type with a page of its own. Item 6 is replaced by 37.3: Playwright runs the browser tests |
 | [35](#35) | Settled points from the Phase 3 pre-check | History | Implementation notes of Phase 3 |
-| [36](#36) | Rulings at checkpoint C2 | Active in part | Item 1 (fixed retry interval) is replaced by exponential backoff since M3 |
-| [37](#37) | Rulings on the Phase 4 pre-check | Active in part | Item 1, the pointer only moves forward, stands. The rest is build history |
-| [38](#38) | Rulings on Task 22's security review | Active in part | Items 2 and 3 describe magic-link sign-in, replaced by 72 |
+| [36](#36) | Rulings at checkpoint C2 | Active in part | Item 1 (fixed retry interval) is replaced by exponential backoff since M3. Item 5's "confirmed with nothing to check" is replaced: such an entry is never shown as live (§7.4) |
+| [37](#37) | Rulings on the Phase 4 pre-check | Active in part | Items 1 (the pointer only moves forward) and 6 (editor actions resolve the tenant only through `api.my_tenants` and refuse a type outside its module) stand. The rest is build history |
+| [38](#38) | Rulings on Task 22's security review | Active in part | Item 2's accepted limitation stands: Auth's own `/otp` endpoint reveals whether an address has an account; the CMS's forms don't. Item 3's form is replaced by 72 |
 | [39](#39) | Phase 4 rulings | History | Carried out |
 | [40](#40) | Editor design | History | The first editor design, built; the current look is in the editor-craft document |
-| [41](#41) | The finish line to C3 | Active in part | The trusted site author (item 3) stands. Magic-link sign-in is replaced by 72 |
-| [42](#42) | Rulings at checkpoint C3 | Active in part | Item 4's vendored SDK stands. Its hosted plan is replaced by 43 and 74 |
+| [41](#41) | The finish line to C3 | Active in part | Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72 |
+| [42](#42) | Rulings at checkpoint C3 | Active in part | Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74 |
 | [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, link lifetime is 24 hours |
 | [44](#44) | Sitting 2 rulings: auto-expose, `cms provision`, G6 | Active in part | `public` stays unexposed. Item 2's refusal of a rerun is replaced (see 60): a rerun succeeds and changes nothing |
 | [45](#45) | Before P-1: build order, first articles, link files, hosts | Active in part | Item 1 stands: publish first, then deploy the site |
 | [46](#46) | The A1–A4 adapter for staging | Active | The `boundary-check` tool |
 | [47](#47) | Sitting 4: finish Task 29, close C4 | History | Build process: closing M1 |
-| [48](#48) | Clear the M1 blockers: the live check's resend timing | Active in part | Superseded in part by 77: the single resend at +31 s remains only for a site that reads the CDN pointer |
-| [49](#49) | Sitting 6: clear the M1 blocker and accept M1 | Active in part | 49.1 is superseded in part by 77: the CDN wait remains only for a site that reads the CDN pointer |
-| [50](#50) | M2 environment, the `main` guard, and the M2 and M3 plans | Active in part | 50.2, 50.3 and 50.5 stand (50.5's pointer lag is resolved by 77.4). How tasks run is replaced by 75 |
+| [48](#48) | Clear the M1 blockers: the live check's resend timing | Active in part | 48.1 (resend on any miss) and 48.2 (`{ expire: 0 }`) stand. The single resend at +31 s is superseded in part by 77.2, which says where it remains |
+| [49](#49) | Sitting 6: clear the M1 blocker and accept M1 | Active in part | 49.1 is superseded in part by 77.2, which says where the CDN wait remains |
+| [50](#50) | M2 environment, the `main` guard, and the M2 and M3 plans | Active in part | 50.3 stands, without its exempt pusher, and so does 50.5 (its pointer lag is resolved by 77.4). 50.2's merge gate is replaced by 61 and 75. How tasks run is replaced by 75 |
 | [51](#51) | Hosted acceptance of M2 and M3, and the rulings of 2026-11-04 | Active in part | Item 4, the two-hour withdrawal bound, stands. The rest is acceptance history |
 | [52](#52) | Rulings on C5's four "Decisions for Einar" | Active in part | Items 1 and 3 stand; item 4 was built |
 | [53](#53) | M4's scope and where it runs | Active in part | Item 1 is replaced by 56. Offboarding stays parked; suspend and revoke stand |
@@ -74,16 +74,16 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [62](#62) | TOTP rate limit accepted | Active | Accepted risk |
 | [63](#63) | M4 hosted acceptance approved, and §8.2 amended | Active in part | The operator's read of a webhook secret (§8.2) stands; the approval ended with 64 |
 | [64](#64) | M4 accepted | History | Acceptance |
-| [65](#65) | M5 fix plan approved, and agent access accepted | Active in part | Items 2 and 4 stand; the plan was carried out |
+| [65](#65) | M5 fix plan approved, and agent access accepted | Active in part | Items 2 and 4 stand, and so do the spec changes of item 1, `data` read one row at a time among them; the plan was carried out |
 | [66](#66) | Finding 7 parked until a password system | Superseded | Resolved by 72: password sign-in runs in the browser |
 | [67](#67) | Residual regex slowdown accepted | Active | Accepted risk |
 | [68](#68) | M5 hosted verification approved | History | One-time approval, ended |
 | [69](#69) | M5 accepted | History | Acceptance |
 | [70](#70) | PR #60 merged before CI finished | History | One-time exception |
 | [71](#71) | Restrictions dropped for UI work | History | UI build rules of November; replaced by 73 and 75 |
-| [72](#72) | Password sign-in replaces the magic link | Active | 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
+| [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
 | [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75 |
-| [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active |  |
+| [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The rest stands |
 | [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11) |
 | [76](#76) | Production plan approved | History | Plan carried out on 2026-11-12 |
 | [77](#77) | Publishing latency: origin-first delivery is the standard; the initiative closes | Active in part | Items 1 to 5 stand. Item 6 was taken up by 78; item 7 is closed by 79 |
@@ -108,7 +108,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 3
 
-*Active.*
+*Active in part. More messages have been added since, for singletons among others; the migrations hold the list.*
 
 3. **Errors from `api` functions** use `raise exception` with SQLSTATE `P0001` and one of these messages: `version_conflict`, `not_found`, `slug_locked`, `slug_taken`, `forbidden`, `invalid_reference`, `published_reference`, `tenant_inactive`, `not_published` (M5-01). Integrity checks enforced by constraints and AFTER triggers raise their own SQLSTATEs, which the editor maps to a generic error: `23514` for check constraints and the AFTER checks (`drafts.version must increase by exactly 1`, `<table>.<col> must equal auth.uid()`, write-once `first_published_at`), `23503`/`23505` for keys, `22P02` for a malformed `_ref`, `54000` for the reference-extraction limits (decisions 27–29). The editor maps each `P0001` message to its own Icelandic text, and the integrity SQLSTATEs to one generic Icelandic error.
 
@@ -222,7 +222,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 22
 
-*Active.*
+*Active in part. Still how execution is proven; since 72 a password signs in and the other methods are refused.*
 
 22. **The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP (correction to Task 4 Step 4b; Einar, 2026-11-02).** The pgTAP role `postgres` is not a superuser and cannot `set role supabase_auth_admin` (permission denied), and supautils reserves that membership, so it cannot be granted (verified on the local stack, 2026-11-02). Einar chose, in chat, "Static grants + HTTP (Recommended)": the allowed and refused cases run in pgTAP as the test role; pgTAP proves exactly what `supabase_auth_admin` may do (execute on the hook, the `aclexplode` grantees, `usage` on `private`, nothing else in `api`, `cms` or `private`); execution as that role is proven by Supabase Auth itself, which connects as `supabase_auth_admin` and whose hook fails closed: Step 4b's HTTP spot check (magic link succeeds, password sign-in 403) and Task 12's HTTP regression. No harness change.
 
@@ -246,7 +246,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 26
 
-*Active.*
+*Active in part. `private` has since gained the trash's four helpers (§4.5).*
 
 26. **`private.extract_refs` executable by `authenticated` and `service_role` (spec §4.5 revised; Einar, 2026-11-02).** Task 7's implementer stopped before editing: the reference triggers run as the invoking role, and a call from a trigger function to `private.extract_refs` needs `USAGE` on `private`, which `authenticated` and `service_role` did not have (rolled-back probe: "permission denied for schema private"). Einar chose, in chat, "Grant usage + one function": `grant usage on schema private to authenticated, service_role` and `grant execute on function private.extract_refs(jsonb) to authenticated, service_role`, nothing else in `private`; `anon` has nothing; the Auth hook stays executable by `supabase_auth_admin` only. Task 4's catalog assertion "authenticated has no usage on private" and Task 5's service_role/private assertions are replaced by assertions of exactly these grants (Task 7). Also accepted by the controller: `draft_refs` and `revision_refs` primary keys start with `tenant_id` (`(tenant_id, entry_id, path)`, `(tenant_id, revision_id, path)`), so a duplicate key cannot reveal another tenant's rows; `cms.revisions` gains `unique (tenant_id, id)` as the `revision_refs` FK target; `_ref` is validated before `_kind`.
 
@@ -294,7 +294,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 34
 
-*Active in part. Item 6 is replaced by 37.3: Playwright runs the browser tests.*
+*Active in part. Item 5 now applies only to a type with a page of its own. Item 6 is replaced by 37.3: Playwright runs the browser tests.*
 
 34. **Rulings on the Phase 3 pre-check (Einar, 2026-11-02).** Einar in chat: "1. Worker timeout: don't add a login role, secret or direct connection. Set it on the role instead: `alter role service_role set statement_timeout = '10s'` in Task 19's migration (and reload PostgREST's configuration). Verify over the REST API that a `service_role` request runs with that timeout, and that a statement exceeding it is cancelled. This replaces "the worker's own connection" in decision 32; the goal is unchanged. If verification shows PostgREST doesn't apply role settings on this stack, stop and ask me. 2. Approve all the new worker functions as recommended (claim by request ID, the extended read, `worker_record_alert` in Task 19; the two sweep functions in Task 21), all `service_role`-only, invoker, security-reviewed. 3. Keep HTTPS-only image URLs; prove media publication locally at the storage level, with real reachability proven on staging in Task 29. 4. If Storage can't set `immutable`, amend spec §7.2 to `max-age=31536000`. 5. The worker refuses entries without a slug with `failed_validation { code: 'slug_required' }` when the type has site pages. 6. Task 26 uses Vitest HTTP tests against `next start`. Don't install Playwright now; that decision comes with the editor tasks in Phase 4." So:
     1. **Timeout on the role** (replaces decision 32 item 1's "worker's own connection"): Task 19's migration runs `alter role service_role set statement_timeout = '10s'` and reloads PostgREST's configuration (`notify pgrst, 'reload config'`). Task 19 proves over the REST API that a `service_role` request runs with `statement_timeout = 10s` and that a statement exceeding it is cancelled (SQLSTATE `57014`). If PostgREST does not apply role settings on the local stack, the implementer stops and the controller asks Einar. No login role, secret or direct connection.
@@ -318,7 +318,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 36
 
-*Active in part. Item 1 (fixed retry interval) is replaced by exponential backoff since M3.*
+*Active in part. Item 1 (fixed retry interval) is replaced by exponential backoff since M3. Item 5's "confirmed with nothing to check" is replaced: such an entry is never shown as live (§7.4).*
 
 36. **Rulings at checkpoint C2 (Einar, 2026-11-02).** Einar in chat: "C2 rulings (Einar, 2026-11-02). C2 is approved. Record these as decisions: 1. Amend §7.4 to the M1 fixed interval (one retry per sweep, up to 10 attempts), with backoff later. A delivery that runs out of attempts must raise an alert and show as "delivery failed" in Task 25. 2. Fix it in Phase 4 Lane B, before Task 25: a sweep step fails a `building` release older than the worker's maximum duration plus a margin. Finishing a release must succeed only while it is still `building`, so a late worker can't revive a failed release. 3. Defer to M3 retention, which reconciles by listing Storage against ready releases. 4. Fix it in Phase 4 Lane B with item 2: a missing private file fails the request that needs it, with a clear error code, and raises an alert. Entries already live are never dropped as a side effect. A previous bundle that can't be read fails with an alert, as now. 5, 6, 9. Accepted. Document them in the spec ("Limits" and §7.3). 5. Accepted for local tests only. 6. Task 28 verifies the role timeout on hosted Supabase first. If it is refused, stop and ask me. Fast-forward `main` to `m1/phase-1` (local only, no push). Then close Phase 3. Phase 4 starts in a fresh session." The item numbers refer to the "Unresolved issues" of `docs/execution/checkpoints/C2.md`; the second "5." and "6." are read by content as the report's items 7 and 8. So:
     1. **Delivery retries (C2 item 1):** spec §7.4 amended: in M1 a delivery is retried once per sweep, up to 10 attempts; exponential backoff for up to 24 hours later. A delivery that runs out of attempts raises an alert (Task 21 already raises `delivery.retries_exhausted`) and Task 25 shows it as "delivery failed" ("Birting á vef mistókst").
@@ -331,7 +331,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 37
 
-*Active in part. Item 1, the pointer only moves forward, stands. The rest is build history.*
+*Active in part. Items 1 (the pointer only moves forward) and 6 (editor actions resolve the tenant only through `api.my_tenants` and refuse a type outside its module) stand. The rest is build history.*
 
 37. **Rulings on the Phase 4 pre-check (Einar, 2026-11-02).** Einar in chat: "Pre-check answers (Einar, 2026-11-02). Approve all, with two changes: 1. Task 30: drop step 4 (the pointer repair). The rule is that the pointer only ever moves forward. Steps 1–3 stay: the 270 s deadline, the database check right before the write, and never writing a pointer that names an older release than the current one. If the finish is refused or fails after the pointer was written, leave the pointer as it is and raise an alert; the release's requests stay unlinked, so the next sweep builds a newer release. A repair that writes an older release could race with a newer build and bring back a withdrawn entry. The local-only window you describe is accepted. 2. The label for `failed` is "Birting mistókst. Reyndu aftur síðar." A `failed` request is final after 5 attempts, so the label must not promise an automatic retry. Everything else is approved as recommended: Playwright 1.64.1, `sharp@0.35.5`, `@tiptap/react@3.32.2`, the C2 row triage, the local Auth config (port 3100, `email_sent = 60`, local only), `pnpm seed:local` (local only), the `publication_status` view change, and the "applying unless you object" list." So:
     1. **Task 30, pointer only moves forward.** (a) Deadline: the worker writes no pointer once 270 s have passed since `worker_begin_release` (it fails the build with an alert instead); the sweep fails a `building` release older than 420 s (`maxDuration` 300 s + 120 s margin). (b) Immediately before the pointer write, a new `service_role`-only function (invoker, `search_path = ''`) returns whether the release is still `building` and the tenant's highest `delivered` release number; the worker writes the pointer only if the release is still `building` and no delivered release has a number ≥ its own. (c) The worker reads `current.json` before writing and refuses (fails the build, alert) if it already names a release ≥ N. (d) No pointer repair: if the finish is refused or fails after the pointer was written, the pointer is left as it is and an alert is raised; the requests stay unlinked, so the next sweep builds a newer release. `worker_finish_release` already refuses a release that is not `building` (`forbidden`, Task 20); Task 30 tests that and handles it. Accepted residual window, local only (`next start` has no `maxDuration`): a worker whose storage upload hangs past the checks and completes later can leave an older pointer until the next build. Migration `20261102001400_worker_recovery.sql`.
@@ -345,7 +345,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 38
 
-*Active in part. Items 2 and 3 describe magic-link sign-in, replaced by 72.*
+*Active in part. Item 2's accepted limitation stands: Auth's own `/otp` endpoint reveals whether an address has an account; the CMS's forms don't. Item 3's form is replaced by 72.*
 
 38. **Rulings on Task 22's security review (Einar, 2026-11-02).** Einar in chat: "Rulings (Einar, 2026-11-02). Accept both: 1. Add `update-notifier=false` to a project `.npmrc`. 2. Record the OTP account disclosure (`422 otp_disabled` for unknown addresses, plus the timing difference) as a known limitation next to decision 18's. Amend Task 22's text to: "the CMS's own sign-in form shows one neutral message, so the form does not reveal whether an account exists". Note CAPTCHA protection on Supabase sign-in as a possible M3 mitigation. The Task 22 fix round is approved as you described it. Continue." So:
     1. **pnpm update check:** the project `.npmrc` sets `update-notifier=false`, so the unsandboxed `pnpm --filter cms e2e *` run does not check for pnpm updates (part of Task 22's fix round). *Amended 2026-11-02 (Einar, in chat: "pnpm-workspace.yaml"):* pnpm 11.1.3 ignores `update-notifier` in a project `.npmrc` (only auth, registry and network keys are read there; verified by the Task 22 fix implementer and the round-2 security review), so the setting is `updateNotifier: false` in `pnpm-workspace.yaml`. Also `verifyDepsBeforeRun: error` there (Einar, in chat: "Yes, add it"), so a `pnpm run` with `node_modules` out of sync with the lockfile fails instead of starting an install outside the sandbox (pnpm 11's default is `install`; until now only the user-global config prevented it). Implemented with Task 24, with a config test.
@@ -371,7 +371,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 41
 
-*Active in part. The trusted site author (item 3) stands. Magic-link sign-in is replaced by 72.*
+*Active in part. Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72.*
 
 41. **The finish line to C3 (Einar, 2026-11-02).** Einar in chat: "Authorisation (Einar, 2026-11-02), under G0, G1 and G7 only, through C3. Record each item as decisions, quoting these words." So:
     1. **Task 32, cross-device sign-in and status tones.** Einar: "New Task 32: cross-device sign-in and status tones. High tier. It runs in parallel with Task 27, in a CMS worktree. C3 follows both Tasks 27 and 32, and Task 29 also depends on Task 32; update the plan and `plan-index.json` accordingly." and "Sign-in: a magic link must work in any browser or device, not only the one that requested it (today a different browser fails with `pkce_code_verifier_not_found`; I hit this myself). Use Supabase’s server-verified link. The `magic_link` template links to a CMS route with `token_hash` and `type`, and the server calls `verifyOtp`. Email security scanners open links automatically, so the link opens a page with one “Halda áfram” button, and only that button’s POST verifies the token. Any redirect target after sign-in is a validated relative path. Update the Icelandic templates in `supabase/templates/` and the hosted-template section of docs/runbooks/production.md. Prove with a test that decision 18’s passwordless hook still issues the token. Add an e2e test that requests the link in one browser context and opens it in a separate one, ending up signed in." and "Status tones: “Tekið af vef” gets the neutral tone, and “Enginn vefur tengdur” gets the warning tone. Update `status.ts`, its tests and the screenshot spec." Task 32 (Phase 5, Lane B in `.worktrees/lane-b`, high tier, dependsOn 31) comes before Task 27 in the execution order, so C3 needs both; Task 29 depends on 28, 31 and 32.
@@ -381,7 +381,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 42
 
-*Active in part. Item 4's vendored SDK stands. Its hosted plan is replaced by 43 and 74.*
+*Active in part. Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74.*
 
 42. **Rulings at checkpoint C3 (Einar, 2026-11-02).** Einar in chat: "C3 rulings (Einar, 2026-11-02). C3 is approved. Record these as decisions:" So:
     1. **Exclusion and `main`.** "Apply the exclusion-removal diff exactly as shown (sha256 `9d62ac1e…b8ed`). Then fast-forward `main` to `m1/phase-1` (local only, no push)." Done (`fb43e8c`).
@@ -559,7 +559,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 48
 
-*Active in part. Superseded in part by 77: the single resend at +31 s remains only for a site that reads the CDN pointer.*
+*Active in part. 48.1 (resend on any miss) and 48.2 (`{ expire: 0 }`) stand. The single resend at +31 s is superseded in part by 77.2, which says where it remains.*
 
 48. **Clear the M1 blockers: the live check's resend timing (Einar, 2026-11-03).** *(Superseded in part by decision 77: the resend at the pointer write + 31 s remains only for a site that reads the CDN pointer.)* Einar in chat, to the controller (tenth controller session): "Task: clear the M1 blockers and accept M1 (record C4). … Record this task as decision 48." The defect and fix, verbatim:
 
@@ -584,7 +584,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 49
 
-*Active in part. 49.1 is superseded in part by 77: the CDN wait remains only for a site that reads the CDN pointer.*
+*Active in part. 49.1 is superseded in part by 77.2, which says where the CDN wait remains.*
 
 49. **Sitting 6: clear the M1 blocker and accept M1 (Einar, 2026-11-03).** *(49.1, waiting for the CDN before notifying, is superseded in part by decision 77: it remains only for a site that reads the CDN pointer.)* Einar in chat, to the controller (eleventh controller session): "Sitting 6: clear the M1 blocker and accept M1." and "My decisions (record them as decision 49):" The decisions, verbatim:
 
@@ -601,7 +601,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 50
 
-*Active in part. 50.2, 50.3 and 50.5 stand (50.5's pointer lag is resolved by 77.4). How tasks run is replaced by 75.*
+*Active in part. 50.3 stands, without its exempt pusher, and so does 50.5 (its pointer lag is resolved by 77.4). 50.2's merge gate is replaced by 61 and 75. How tasks run is replaced by 75.*
 
 50. **M2 environment, the `main` guard, and the M2 and M3 plans (Einar, 2026-11-03).** Einar in chat, to the controller (twelfth controller session): "Task: record the M2 environment decision, add a `main` guard, and draft the M2 and M3 plans." and "My decisions (record them as decision 50):" The decisions, verbatim:
 
@@ -772,7 +772,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 65
 
-*Active in part. Items 2 and 4 stand; the plan was carried out.*
+*Active in part. Items 2 and 4 stand, and so do the spec changes of item 1, `data` read one row at a time among them; the plan was carried out.*
 
 65. **M5 fix plan approved, and agent access accepted (Einar, 2026-11-05).** After M5's report and a fix plan with three decisions, Einar in chat, verbatim: "plan apprioved, except for finding number 10: i want to maintain agent access to the fullest."
 
@@ -819,7 +819,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 72
 
-*Active. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17).*
+*Active. 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17).*
 
 72. **Password sign-in replaces the magic link (Einar, 2026-11-12).** Einar in chat, verbatim: "i want to implement account passwords auth, instead of the current system." Asked whether sign-in should include a CAPTCHA (Cloudflare Turnstile) or rely on Auth’s per-IP limit alone: "no CAPTCHA. also, no password rules." Asked "Do you approve the spec change and the plan?" after both were drafted on `auth/passwords` (`8c5d024`): "Approve both". Spec §4.4, §4.5, §10.1, §11.1 and §11.2 are amended; the plan is `docs/plans/passwords.md` (PW-01 to PW-04, run in order, security review on PW-01 to PW-03, the KING merges under decision 61). The hook of decision 18 is replaced by `private.sign_in_access_token`, which refuses `magiclink` and `otp` instead of `password`; decision 20’s check is inverted; decision 43’s "magic link only" is withdrawn; M5 finding 7, parked by decision 66, is resolved by keying Auth’s limits on the editor’s address. Accepted: no CAPTCHA, no password rules beyond Auth’s minimum of 6, the leaked-password check off, and unlimited guesses spread over many addresses. Hosted rollout needs its own approval.
 
@@ -860,7 +860,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 74
 
-*Active.*
+*Active in part. LABAK is no longer parked: it was onboarded in November 2026. The rest stands.*
 
 74. **Production: the current project, a new domain, and a new client before M6 (Einar, 2026-11-12).** Einar in chat, verbatim: "the spec is no holy bible. for example, i dont see a reason for not using the current supabase free plan and staging project as the prod project. M6 is parked for now, i want to onboard a new client of mine first. here is how i see the next steps: 1. production 2. connect new client. ive decided on using a new domain for the production: vefstjorn.is". So: the Supabase project `rwpgpfsmhhtimauvpoyt` (Free plan) becomes production instead of a new Pro project (replacing spec §2.2’s Pro organisation and decision 42’s deferral); the CMS’s production domain is `vefstjorn.is`, not `cms.litljomi.is`; M6 (LABAK) is parked, and the next work is (1) production, (2) onboarding a new client. The spec is amended once the details are settled.
 

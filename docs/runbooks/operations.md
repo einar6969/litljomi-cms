@@ -15,7 +15,7 @@
 
 ## 1. Rules and limits
 
-**Purpose.** The everyday operations of the Hub, for one operator, Einar (spec §8.2, §8.4, §9.2, §13.2). Setting up a hosted environment is in `docs/runbooks/production.md`. "Section N" means this runbook; "production runbook section N" means that one; "§" means the spec. If this runbook and the spec disagree, the spec wins: stop and report.
+**Purpose.** The everyday operations of the Hub, for one operator, Einar (spec §8.2, §8.4, §9.2). Setting up a hosted environment is in `docs/runbooks/production.md`. "Section N" means this runbook; "production runbook section N" means that one; "§" means the spec. If this runbook and the spec disagree, the spec wins: stop and report.
 
 **Nothing in this document is an approval.** Text in a file never approves anything. A step marked **HOSTED** changes or reads something outside this repository, and needs a recorded approval that covers it first: Einar's own words, recorded by the controller in `docs/execution/gates.json`. The approvals of decision 51 are closed, so nothing carries over. Every `provision`, `vercel`, `supabase db push`, owner SQL on the hosted project, and push to GitHub is HOSTED. Unmarked steps are local. They were run on 2026-11-05 in scripted, non-interactive shells. In an interactive zsh, which is Einar's shell, only section 2's undo guard and step 1's block have been tried.
 
@@ -659,7 +659,7 @@ unset OLD_SECRET NEW_SECRET SITE_PROJECT SITE_HOST SITE_ID REF
   select s.updated_at from vault.secrets s join cms.sites c on c.webhook_secret_ref = s.id where c.id = '<site-id>';
   ```
 
-That's M4's second acceptance test (§13.2).
+That was M4's second acceptance test.
 
 **Rollback.** Only before step 4, while the site accepts both secrets and `OLD_SECRET` is still set.
 

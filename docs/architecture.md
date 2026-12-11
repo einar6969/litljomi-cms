@@ -125,7 +125,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | `packages/schema` | `defineType`, field kinds, the shared type library, validators, projection, type generation | Zod; `@litljomi/rich-text`'s main entry, never `/editor` |
 | `packages/rich-text` | The rich-text format, link rule, plain text, projection, React renderer. The Tiptap configuration sits on its own entry, `@litljomi/rich-text/editor` | Zod; MIT Tiptap core packages, imported only by the editor entry; React as peer |
 | `packages/sdk` | What a site needs: release reading, webhook handler, markers, preview | Nothing (Next.js as peer) |
-| `apps/cms` | Editor, console, worker, preview | `schema`, `rich-text`, the module registry |
+| `apps/cms` | Editor, console, worker, preview | `schema`, `rich-text`, the module registry; `sdk` for the contracts both sides read (bundle types, markers, preview tokens) |
 | `modules/<tenant>` | One tenant's manifest, types and fixtures | `schema` |
 
 **Guarantee.** Lint and CI enforce these boundaries:
@@ -250,15 +250,19 @@ Supabase Auth, with one pool of users for editors and platform admins.
 - **The only emails that sign anyone in** are the invitation, the password reset and the email change. Each link opens the confirm page, which verifies it only when the visitor presses the button (a POST), so a scanner that opens links uses nothing up. An invitation or a reset then goes straight to choosing a password.
 - **The Auth hook allows only what the CMS uses.** `private.sign_in_access_token` issues a token for `password`, `otp` (what Auth calls every emailed link), a TOTP step-up and a refresh. A refresh or step-up also requires every method in the session to be one of those. Everything else is refused, failing closed: sign-up, anonymous, phone, OAuth, SSO, web3, a PKCE exchange. The hook is checked on the hosted project after any change to Auth's settings (decision 20).
 - **The templates for a magic link and for sign-up confirmation carry no link, no token hash and no code,** because no hook can tell a magic link from an invitation. Auth still makes a code for such a request and accepts it, and every link is built from one, so **codes are 10 digits,** the longest Auth allows. Links and codes live 24 hours (Einar, 2026-11-17).
-- **Every attempt limit counts the editor's own address.** Password sign-in runs in the browser, straight to Auth with the publishable key (decision 72.4), so one visitor can't use up the limit for everyone, and the password never passes through the CMS server. The CMS server never refreshes a session either, for the same reason: the browser does.
-- **An email change needs confirmation from both the old and the new address.**
+- **Password sign-in, the reset request and session refresh count against the visitor's own address.** They run in the browser, straight to Auth with the publishable key (decision 72.4), so one visitor can't use up the limit for everyone, and the password never passes through the CMS server. The CMS server never refreshes a session.
+- **An email change needs confirmation from both the old and the new address.** The editor doesn't offer one.
+- **A password change needs a recent sign-in:** `secure_password_change` is on (decision 21), so Auth refuses one from a session more than 24 hours old, and wants `aal2` where the account has an authenticator.
+- **A link never swaps accounts silently.** A visitor who is already signed in is told so and keeps that session until they choose to replace it. No email address goes in a URL.
 - **The console requires `aal2`:** platform admins enrol TOTP.
 - **A failed sign-in gives the same answer whether or not the account exists.**
 - **An expired session loses no work.** Drafts autosave, and a save that fails keeps the local copy until the editor has signed in again. The copy is kept per user, and signing out clears it.
 
-**Accepted limits** (decisions 62, 72 and 72.4): no CAPTCHA; no password rule beyond Auth's minimum of 6 characters; guesses spread over many addresses aren't limited; TOTP guesses have only Auth's rate limit. From one address, Auth allows about 150 password attempts per 5 minutes, shared with session refresh, and about 8,700 code attempts a day.
+**Accepted limits** (decisions 38, 62, 72 and 72.4): no CAPTCHA; no password rule beyond Auth's minimum of 6 characters; guesses spread over many addresses aren't limited; TOTP guesses have only Auth's rate limit; and Auth's own public `/otp` endpoint reveals whether an address has an account, though the CMS's forms don't. From one address, Auth allows about 150 password attempts per 5 minutes, shared with session refresh, and about 8,700 code attempts a day.
 
 **Changing a password when signed in.** The account page asks for the current password and proves it by signing in with it from the browser, then sets the new one, after the TOTP code where the account has one. That check belongs to the form, not to the server: Auth itself accepts a change from any session under 24 hours old (`aal2` where there is an authenticator). `update_password_require_current_password` stays off because it would break „Gleymt lykilorð?“, whose session Auth reports as `otp`. Changing a password ends the account's other sessions.
+
+**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limit on those attempts counts the CMS server's address and is shared by everyone (an open issue).
 
 Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. The hosted settings are verified against the runbook.
 
@@ -305,23 +309,23 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 **The other roles.** **Guarantee.**
 
 - `anon` has nothing on `cms`.
-- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. Its only `DELETE` on content is on `entries` and `assets`, for permanent deletion; what goes with them is deleted by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
-- `EXECUTE` is revoked from `PUBLIC` by default privileges and granted per function. `worker_*`, `admin_*` and `purge_*` are executable by `service_role` only. The secret key bypasses RLS, so these functions check authorization themselves.
+- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), and `memberships` and `platform_admins` (the CLI). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
+- `EXECUTE` is revoked from `PUBLIC` by default privileges and granted per function. `worker_*`, `admin_*` and `purge_*` are executable by `service_role` only. The secret key bypasses RLS, so `worker_*` and `purge_*` check authorization themselves; `admin_*` rest on the operator holding the key.
 - Removing history (offboarding, §8.3) needs an owner-run procedure, never the API.
 
 **Auth hook grant.** **Guarantee.** `supabase_auth_admin` has `USAGE` on `private` and `EXECUTE` on the sign-in hook, and nothing else in `api`, `cms` or `private`. The hook is not executable by `PUBLIC`, `anon` or `authenticated`, and reads no tables.
 
-**Grants in `private`.** **Guarantee.** `authenticated` and `service_role` have `USAGE` on `private` and `EXECUTE` on `extract_refs`, `trash_window` and `trash_uses`; `service_role` also on `purge_refusal` and `purge_item`. Nothing else. All run as their caller.
+**Reference-extraction grant, and the rest of `private`.** **Guarantee.** `authenticated` and `service_role` have `USAGE` on `private` and `EXECUTE` on `extract_refs`, `trash_window` and `trash_uses`; `service_role` also on `purge_refusal` and `purge_item`. Nothing else. All run as their caller.
 
 ### 4.6 Functions and views in `api`
 
-Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. Publishing, moving, trashing, restoring and every change to a file are refused for a suspended tenant.
+Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft and setting a slug are not refused by the database; the editor's pages are closed.
 
 | Editor function | What holds |
 |---|---|
 | `create_entry`, `create_singleton_entry` | Creates an entry with an empty draft. A singleton type has one live entry: opening it returns that one, or creates it |
 | `save_draft` | Saves only if the draft is still at the version the editor last saw; otherwise a conflict |
-| `set_slug` | Refused once the entry has been published. Only the server's autosave calls it, to keep the slug in step with the title (decision 81) |
+| `set_slug` | Refused once the entry has been published. Only the server's autosave calls it, to keep the slug in step with the title (decision 81). That includes a slug an import set, until the entry is first published |
 | `move_entry` | Moves one entry just before or after another of the same tenant and type (§5.1) |
 | `trash_entry`, `restore_entry` | §4.3 "The trash". Trashing requests the withdrawal first when the entry is, or is about to be, published. A singleton can't be trashed. On restore, a slug that a live entry has since taken is cleared on an entry never published, and refuses the restore of one that has been |
 | `register_asset` | Records an uploaded file; refuses a path outside the file's own folder |
@@ -339,9 +343,9 @@ The editor's other reads are `security_invoker` views, `SELECT` for `authenticat
 
 ### 4.7 Audit
 
-**Guarantee.** Audit events are written by **triggers**, never by a caller. The trigger sets the actor from the session, or from the request's recorded editor when the worker acts, and the time from the database. An event with no person behind it has no actor and is prefixed `system.`. Nobody can record an event as someone else: actor columns an editor may insert are overwritten with their own id (decision 11).
+**Guarantee.** Audit events are written by **triggers**, never by an editor's call. The one exception is alerts, which two `service_role` functions write as `system.` events. The trigger sets the actor from the session, or from the request's recorded editor when the worker acts, and the time from the database. An event with no person behind it has no actor and is prefixed `system.`. Nobody can record an event as someone else: actor columns an editor may insert are overwritten with their own id (decision 11).
 
-Audited: entries created, moved, trashed, restored and deleted, and slug changes; files registered, edited, trashed, restored and deleted; publish and unpublish requests, commits, rejections and supersessions; releases delivered or failed; memberships; a tenant's status; alerts. Autosaves and thumbnails are not.
+Audited: entries created, moved, trashed, restored and deleted, and slug changes; files registered, edited, trashed, restored and deleted; publish and unpublish requests, commits, rejections and supersessions; releases delivered or failed; memberships; a tenant's status; alerts. Autosaves, thumbnails and changes to `platform_admins` are not.
 
 ---
 
@@ -366,7 +370,7 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 **A link's `href`.** **Guarantee.** One rule covers link fields and links in rich text, kept in `packages/rich-text`. An `href` is one of two things, stored in canonical form:
 
 - an **address:** absolute `https:`, `http:` or `mailto:`, with no user name or password and no surrounding whitespace;
-- a **path on the site:** starting with exactly one `/`, with no backslash, no whitespace or control character, and still on the site's own origin once resolved.
+- a **path on the site:** starting with exactly one `/`, with no backslash, no whitespace or control character, and, once resolved, still on the site's own origin **with a path that doesn't start with `//`** (so `/.//host` is refused).
 
 Everything else is refused, `javascript:`, `data:`, `//host` and relative addresses among them. An address is rendered with `rel="noopener noreferrer"`; a path is a plain link.
 
@@ -406,15 +410,15 @@ There is one draft per entry and no history inside it. History is the published 
 | `media-public` | Everyone | `{tenant_slug}/{asset_id}/{filename}` | The worker only |
 | `delivery` | Everyone | `{tenant_slug}/releases/{N}.json`, `{tenant_slug}/current.json` | The worker only |
 
-- **An original is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`. A public file never changes; replacing an image makes a new asset.
+- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`, **byte for byte, with any EXIF and GPS data it holds** (a known weakness, and an open issue). A public file never changes; replacing an image makes a new asset.
 - **Uploads are JPEG, PNG or WebP, at most 20 MB.** The server reads the file and derives its type, size and hash; the worker derives them again at publish rather than trusting what was registered.
 - **Media are delivered at `https:` addresses only.** The one exception is a local stack, recognised by the worker's own Supabase address being `http:` on a loopback host, never by a setting.
 
-**Thumbnails.** One per file, at most 480 px, WebP, upright and without metadata, made by the CMS server from a file it has already identified, within limits on pixels, memory and time. A file registers whether or not its thumbnail can be made. Thumbnails are never published.
+**Thumbnails.** One per file, at most 480 px, WebP, upright and without metadata, made by the CMS server from a file it has already identified, one at a time and within limits on pixels, memory and time (`apps/cms/src/editor/server/thumbnail-maker.ts`). A file registers whether or not its thumbnail can be made. Thumbnails are never published.
 
 **In the editor and in preview** files are shown through short-lived signed addresses.
 
-**Withdrawal.** **Guarantee.** A public file is deleted once neither the current nor the previous release refers to it (§7.2). Media that leaves a site is gone from public storage within about an hour of the release that removed it, or about two hours when a site's live check keeps failing, even if the tenant never publishes again. Copies in browsers, CDNs and search engines can't be recalled, and **no text in the editor promises that they are.**
+**Withdrawal.** **Guarantee.** A public file is deleted once neither the current nor the previous release refers to it (§7.2). Media that leaves a site is gone from public storage within about an hour of the release that removed it, or about two hours when a site's live check keeps failing, even if the tenant never publishes again, as long as the tenant is active. Copies in browsers, CDNs and search engines can't be recalled, and **no text in the editor promises that they are.**
 
 **The library** lists all of a tenant's files: search, filters, where each is used, alt text, caption and credit. An object in `media-private` that no file names is removed by the sweep after a day.
 
@@ -500,7 +504,7 @@ current.json
 
 **Retention.** **Guarantee.** Only the **current and the previous** release stay public. An hour after a release is delivered, the one before the previous is deleted, with the public media only deleted releases used. The history stays in the database.
 
-**Housekeeping release.** **Guarantee.** When a release withdraws something, the sweep builds the next one at once, so that the release still holding the withdrawn content becomes the one that is deleted. It waits while a site's delivery of the withdrawing release is unsettled, for at most an hour after that delivery; if a site is still unconfirmed then, it is built anyway and the platform admin is alerted once. **Withdrawn content therefore leaves public storage within about an hour, or about two when a site's check keeps failing, whether or not the tenant publishes again** (decision 51).
+**Housekeeping release.** **Guarantee.** When a release withdraws something, the sweep builds the next one at once, so that the release still holding the withdrawn content becomes the one that is deleted. It waits while a site's delivery of the withdrawing release is unsettled, for at most an hour after that delivery; if a site is still unconfirmed then, it is built anyway and the platform admin is alerted once. **Withdrawn content therefore leaves public storage within about an hour, or about two when a site's check keeps failing, whether or not the tenant publishes again** (decision 51). This holds while the tenant is active: the sweep skips a suspended one.
 
 One bundle per tenant is adequate up to a few hundred entries.
 
@@ -516,9 +520,11 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
    - Every read gives up after 10 s.
    - It is never `no-store`, which would make routes dynamic.
 2. **Its revalidation route verifies the signature** (HMAC-SHA256, a timestamp within 5 minutes) and then expires the tag **at once** (`{ expire: 0 }`). A replay within those minutes is accepted as harmless (decision 50.5). The answer says `pointer: "origin"`, which tells the worker the site doesn't wait for the CDN.
-3. **It renders an entry marker wherever it renders an entry,** inside the component that renders the content and from the same object, never in a layout. It renders no raw, hand-written markup around markers, which could mislead the check (decision 36). The release marker in the layout is diagnostic only.
+3. **It renders an entry marker wherever it renders an entry,** inside the component that renders the content and from the same object, never in a layout. It renders no raw, hand-written markup around markers, which could mislead the check (decision 36). It also renders the release marker in its root layout, which is diagnostic only.
 4. It allows the `media-public` host for images.
 5. It implements preview (§7.5).
+
+**The SDK supports the Next.js majors that Litljómi's sites use,** currently 15 and 16, whose `revalidateTag` signatures differ.
 
 **Independence from the CMS.** **Guarantee.** A site reads only Storage, so an outage of the CMS or the database changes nothing on it but preview. A read that fails is never cached and never rendered as empty or partial content, and a deployment fails rather than go out empty.
 
@@ -545,19 +551,20 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
 - `absent`: the page holds no marker for the entry. The entry's own page must also answer 404; any other page must answer 200. A page that can't be scanned to its end never passes.
 - An unpublish is live when all its `absent` checks pass.
 - „Revalidated“ is not „live“: the first response after the cache is expired may still be the old page.
-- An entry nothing checks is never shown as live or as withdrawn. It isn't a failure either: nothing is retried and nobody is alerted.
+- An entry nothing checks is never shown as live or as withdrawn. It isn't a failure either: nothing is retried and nobody is alerted. One exception: an unpublish of an entry no delivered release ever held is confirmed, because nothing was on a site to withdraw.
+- **The worker's requests to a site are bounded.** Webhooks and page checks go only to the site's recorded address and to root-relative paths on it, follow no redirect, time out, and read at most 5 MB of a page.
 
 **Limits.** Live proves that the declared pages render exactly this version and that its media is reachable. It doesn't prove how the page looks, or that other entries' pages showing this entry's title have been refreshed. A site behind deployment protection can't be confirmed.
 
-**Delivery order.** The worker waits until the origin route names the new release, typically within 0.1 s and at most 10 s, then notifies every site at once and checks it, about every 3 seconds for up to 60. A site that still reads the CDN (an SDK before 0.3.0) is notified again once the CDN serves the release. If the origin route doesn't name the release in time, or the pointer has no metadata, the worker waits for the CDN first, up to 120 s after the write. A site can be slow this way but never shown as live without proof.
+**Delivery order.** **No site is notified before the release is recorded as delivered.** The worker then waits until the origin route names the new release, typically within 0.1 s and at most 10 s, then notifies every site at once and checks it, about every 3 seconds for up to 60. A site that still reads the CDN (an SDK before 0.3.0) is notified again once the CDN serves the release. If the origin route doesn't name the release in time, or the pointer has no metadata, the worker waits for the CDN first, up to 120 s after the write. A site can be slow this way but never shown as live without proof.
 
-**Resends.** If a page still shows the old content, the worker sends the webhook again within the same minute: at most 3 times per site and delivery, 10 s apart, and never within 2 s of the last one. On the CDN-first path, on a sweep's retry and on a withdrawal's re-check there is one. For a site that reads the CDN, none goes out before 31 s after the pointer was written (decisions 48 and 77). A resend makes the site read the current pointer again, so it never takes a site back.
+**Resends.** If a page still shows the old content, the worker sends the webhook again within the same minute: at most 3 times per site and delivery, at least 10 s apart, counting only a miss seen on a poll that began 2 s or more after the last notification. For a site that reads the CDN, the notification after the CDN wait is the first of the three, and the next waits until 31 s after the pointer was written. On the CDN-first path every site gets one, not before those 31 s; on a sweep's retry and on a withdrawal's re-check there is one, at once (decisions 48 and 77). A resend makes the site read the current pointer again, so it never takes a site back.
 
 **Retries.** **Guarantee.** A delivery that fails is retried after 1, 2, 4… minutes for 24 hours. Then the platform admin is alerted and the editor sees that delivery failed. A newer release replaces pending work for older ones, with one exception:
 
 **An unconfirmed withdrawal is checked until it is confirmed,** even after newer releases. **Guarantee.** While the entry's latest committed request is still that unpublish, the sweep keeps running its checks against each site that hasn't confirmed, until they pass or the retries run out. Publishing the entry again stops them, without an alert. If a site is still unconfirmed an hour after the withdrawing release, the platform admin is alerted once and the editor sees that the withdrawal isn't confirmed. These checks never hold back the housekeeping release or retention.
 
-**An entry published before its site was connected** (or before a second site was added) was never checked there. Once the site has accepted the tenant's latest release, the sweep checks such entries, 10 at a time, with the same proof and against the release the site reads. Nothing is published again. After 10 misses or 24 hours the entry is shown as not checked, and the platform admin is alerted once for the site.
+**An entry published before its site was connected** (or before a second site was added) was never checked there. Once the site has accepted the tenant's latest release, the sweep checks such entries, 10 at a time, with the same proof and against the release the site reads. Nothing is published again. After 10 misses or 24 hours the entry is shown as not checked, and the platform admin is alerted once for the site. An entry whose delivery went missing on a site that already had deliveries, and an unpublish made before the site was connected, stay „live not confirmed“.
 
 **Failures are shown plainly:** validation failed, delivery or revalidation retrying, delivery failed for this entry, live not confirmed. The exact rules are in `apps/cms/src/privileged/worker/` and `api.publication_status`.
 
@@ -570,7 +577,7 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
 - **The preview endpoint returns only what its token covers:** the published content overlaid with that one draft, projected like a release, with media at short-lived signed addresses. **Responses are never cached.**
 - Preview is a site's only live dependency on the CMS, and only in draft mode.
 
-The editor opens the preview in a new tab that has no access to the one it came from. The site verifies the token, turns on draft mode and redirects to the entry's own page, or the first page its checks show it on, or the home page.
+The editor opens the preview in a new tab that has no access to the one it came from. **Guarantee.** The site verifies the token before it turns on draft mode, and follows only a validated path on itself. It redirects to the entry's own page, or the first page its checks show it on, or the home page.
 
 ---
 
@@ -585,7 +592,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 3. **Sites** hold no Supabase credentials. They receive public files and signed webhooks, and hold a webhook secret and a preview secret of their own.
 4. **Public data:** only published projections and published media are ever public.
 5. **Platform admins:** MFA for the console; content only through explicit, audited memberships.
-6. **The CMS's pages** send a content security policy with a nonce per response (no inline script, no framing), `nosniff`, HSTS and a same-origin referrer policy. A redirect after sign-in or into preview goes only to a validated path on the same site.
+6. **The CMS's pages** send a content security policy with a nonce per response (no inline script, no framing), `nosniff`, HSTS and a same-origin referrer policy. Session cookies are readable by the page's own script, as the Supabase browser client needs, so that policy is what protects them. A redirect after sign-in or into preview goes only to a validated path on the same site.
 
 **Threat model** (Einar, 2026-11-02). Outsiders and effects across tenants are held to the full standard. Editors are trusted staff of paying clients acting in their own tenant, so resource use that needs one is serious only above about 100 MB of temporary space or 5 seconds per statement. Litljómi writes every site and is trusted as their author.
 
@@ -604,7 +611,7 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 
 ### 8.3 Data protection
 
-**Guarantee.** Data is held in an EU region, under data processing agreements with Supabase and Vercel. Personal data is limited to editors' names and addresses, the audit history, and what a client publishes. Litljómi is the processor for each client.
+**Guarantee.** Data is held in an EU region, under data processing agreements with Supabase and Vercel. The personal data held is editors' names and addresses, the audit history, and whatever a client enters or uploads, published or not. Litljómi is the processor for each client.
 
 **Offboarding a client is designed but not built** (decisions 53 and 56): export its content and media, hand them over, remove its memberships, then delete its storage and, by an owner-run procedure, its rows. Deleting an Auth user who still has a membership fails, on purpose. Until it is built, no tool exports one client's data.
 
@@ -615,19 +622,19 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 - **The console** shows requests, releases, deliveries and the audit log per tenant, read-only.
 - **Backups: none** (accepted, decision 74). So no restore is possible. With Supabase Pro, its daily backups would restore the whole project; restoring one tenant isn't supported (decision 55).
 - **Migrations are additive and forward-only. Guarantee.** With no staging and no backups, a migration is first rehearsed on a local stack as an upgrade of a database that holds rows, with the full suite, then pushed to production **before** the code that needs it.
-- **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content **before** suspending); revoke an editor (immediate); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in the operations runbook.
+- **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content first, **wait until it has left public storage** (§7.2), and only then suspend); revoke an editor (immediate, apart from a preview token or signed media address already handed out, which lasts up to 10 minutes); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in the operations runbook.
 
 ### 8.5 Testing
 
-The database is the main boundary, so most security tests run there: pgTAP against a local stack, impersonating each kind of user. **Guarantee.** These suites exist, and CI runs all but the browser suite, which runs locally before a merge that touches the editor.
+The database is the main boundary, so most security tests run there: pgTAP against a local stack, impersonating each kind of user. **Guarantee.** These suites exist, and CI runs all but the browser suite, which runs locally before a merge that touches the editor. **The database suite gates every migration and every deploy,** and Supabase's security advisor is run alongside it.
 
 | Suite | Covers |
 |---|---|
-| **Catalog** | RLS on every `cms` table; `anon` has nothing; `authenticated` has exactly §4.5's grants; no `SECURITY DEFINER`; every function pinned and not executable by `PUBLIC`; every tenant table has `tenant_id` and composite keys; no update or delete on `revisions` and `audit_log`; secret columns unreadable |
+| **Catalog** | RLS on every `cms` table; `anon` has nothing; `authenticated` has exactly §4.5's grants; no `SECURITY DEFINER`; `api` holds only invoker functions and views; every function pinned and not executable by `PUBLIC`; `worker_*` executable only by `service_role`; every tenant table has `tenant_id` and composite keys; no update or delete on `revisions` and `audit_log`; secret columns unreadable |
 | **Personas** | Anonymous, an editor of each of two tenants, a user with no membership, a revoked member, a platform admin with and without `aal2`: each against every function, table and bucket, allowed or denied |
 | **Integrity** | Malformed or oversized data; bad references; a slug change after publish; an update of a revision; a data change without a version bump |
 | **Concurrency** | Two saves at one version; a draft changed, or a membership revoked, between request and commit; two builds for one tenant; the pointer never going back |
-| **Escalation** | An editor adding a membership, calling `worker_*`, moving an entry to another tenant, mixing tenant and entry ids, forging an audit actor, obtaining another tenant's preview token |
+| **Escalation** | An editor adding a membership, changing a role, calling `worker_*`, moving an entry to another tenant, mixing tenant and entry ids, forging an audit actor, obtaining another tenant's preview token |
 | **Delivery** | Fallback never includes an unpublished, archived or never-published entry; fallback refused when the published `revision_id` differs from the previous projection's; fallback refused when a referenced asset is archived or a referenced entry unpublished; an omitted entry's page returns 404; a `present` check fails while the page shows the old hash, even when the layout's release marker is newer; `absent` checks after unpublish; media URLs return 200 only after publish; unpublishing an entry that another published entry references succeeds, and the reference resolves to `null` |
 | **Worker and schema** | Strict validation, upcasting, projection, the bundle format; each module's fixtures; the schema snapshot |
 | **Lint** | The import boundaries of §3.1 |
@@ -664,13 +671,13 @@ Two tenants in the repository are fixtures, not clients: `demo`, deliberately un
 
 ### 10.1 What an editor has
 
-Password sign-in by invitation, a reset by email and a password change; one `editor` role; list views with title search, a status filter and, where the module asks for it, manual ordering; generated forms with autosave, conflict handling and session recovery; rich text; a media library with captions, credits and usage; revision history with restore; publishing, unpublishing and preview, with a status that says what is proven; a trash with a 30-day restore. **Guarantee.** A client has one tenant (decision 80), and slugs are never part of the editor (decision 81).
+An interface in Icelandic; password sign-in by invitation, a reset by email and a password change; one `editor` role; list views with title search, a status filter and, where the module asks for it, manual ordering; singletons (a type with exactly one entry, opened as a page); generated forms with autosave, conflict handling and session recovery; rich text; a media library with captions, credits and usage; revision history with restore; publishing, unpublishing and preview, with a status that says what is proven; a trash with a 30-day restore. **Guarantee.** A client has one tenant (decision 80), and slugs are never part of the editor (decision 81).
 
 The platform admin has the read-only console, alerts by email and the CLI.
 
 ### 10.2 What was left out deliberately
 
-Scheduled publishing · approval workflows and more roles · several languages per tenant · real-time collaboration · history inside a draft · changing a slug after publishing, and redirects · cropping per use · uploaded video and documents · full-text search · tenant self-service and web-based provisioning · branding of emails per tenant · copyable public file addresses · runtime-loaded modules, custom pages and tenant tables · more than one bundle per release · application data of any kind (§1.3).
+Scheduled publishing · approval workflows and more roles · several languages per tenant · real-time collaboration · history inside a draft · changing a slug after publishing, and redirects · cropping per use · uploaded video and documents · full-text search · tenant self-service and web-based provisioning · branding of emails per tenant · copyable public file addresses · runtime-loaded modules, custom pages and tenant tables · more than one bundle per release · a separate artifact host outside Supabase · a database role of the worker's own · `pg_jsonschema` and GIN indexes · application data of any kind (§1.3).
 
 These are decisions, not gaps. Each is reopened when a client needs it.
 
@@ -717,7 +724,7 @@ The numbers (A1–A15) are cited by tests and by the `boundary-check` tool.
 | One maintainer | This document, the runbook, and tests that state the rules |
 | A supplier changes its price or behaviour | Standard Postgres; a release format of our own |
 
-**Known difference between design and code.** Rule 6 of §4.1 was written with a *tenant connection resolver*: every database and storage client would be obtained per tenant, so that moving one tenant to its own project would need no change in core. It was never built. The rest of the rule holds. Building it is worth doing only if a tenant is to be moved.
+**Known differences between design and code.** Clients' sites were to check their tenant's fixture bundle in CI, and no client site has CI, so a break between the SDK and a module shows at build time or in the live check. And rule 6 of §4.1 was written with a *tenant connection resolver*: every database and storage client would be obtained per tenant, so that moving one tenant to its own project would need no change in core. It was never built. The rest of the rule holds. Building it is worth doing only if a tenant is to be moved.
 
 ### 11.3 Hard-to-reverse choices
 
