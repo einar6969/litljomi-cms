@@ -1,6 +1,6 @@
 # Navigation performance: investigation and execution plan
 
-**Status: in implementation since 2026-12-11, on Einar's decisions (section 7). Nothing is deployed. Section 9 says where it stands.**
+**Status: live on production since 2026-12-11 (`29b356d`, PR #151), on Einar's approval. Lists, singletons and the overview meet their targets; entries and image previews don't yet (section 9, "After the rollout"). The Dublin experiment is the next step, on Einar's word.**
 
 Evidence is labelled as [working.md](../working.md) asks: **Hosted** (measured on production), **Code** (read in the code or in Next.js's bundled documentation, not measured), **Estimate** (derived from measured parts; not measured as a whole).
 
@@ -293,16 +293,37 @@ The after-idle figures get no target until they are explained; they are recorded
 - **Hosted, read-only:** both definitions in one snapshot on production returned identical rows for every tenant (209 rows, 3 tenants), in 351 ms before and 11 ms after.
 - **Local:** all 51 existing database test files pass against the new definition; a new one keeps the old definition and compares the two over a generated history (members of two tenants and of one, a single entry, a non-member). The migration was applied as an upgrade without a reset.
 
-**Rollout, one approval, in this order:** (1) push the migration; (2) on production, compare the new view with the old definition again in one snapshot, and read its time; (3) move `production` to the merged commit; (4) repeat section 3's measurements against section 8's targets, and check one test entry's states on `demo`. Way back: `production` to the previous commit; for the view, a forward migration with the previous definition, which the comparison test holds word for word.
+**The rollout (Hosted, 2026-12-11).** Both migrations pushed and listed as applied; old and new status definitions compared again on production in one snapshot: 209 rows, 3 tenants, no differing row, the view in 10 ms; `production` moved to `29b356d`, both deployments Ready; the sweep answering each minute and no 4xx or 5xx in Supabase's request log afterwards; a test publish on `demo` reached „Birt á vef“ within 10 s. Way back: `production` to `a43abef`; for the view, a forward migration with the previous definition, which the comparison test holds word for word.
+
+**After the rollout (Hosted).** DLD, read-only, same machine and method as section 3, about ten minutes after the deployment, 4–5 cycles; the first cycle included, so the first clicks on new function instances are in these.
+
+| Pathway | Before, median | After, median | n | Range after | Target (section 8) |
+|---|---|---|---|---|---|
+| List (sidebar and back) | 616 ms | **371 ms** | 19 | 311–987 | ≤ 350: close, not met |
+| Overview | 778 ms | **420 ms** | 4 | 402–1027 | — |
+| Singleton | 967 ms | **450 ms** | 12 | 401–537 | as an entry: met; no „Opna…“ |
+| Singleton straight after an image-heavy editor | request sent after 2.1–4.0 s | **449 ms** | 4 | 439–457 | met |
+| Entry | 544 ms | **560 ms** | 10 | 439–822 | ≤ 400: **not met** |
+| All previews shown (T4) | 1.2–7.8 s | **1.18 s** | 14 | 0.84–2.34 s | ≤ 1.0 s: **not met,** by a little |
+| Server actions sent by opening an editor | one per image and reference field | **0** | 14 | — | met |
+| The tenant-wide status read, in the database | 313 ms | **10 ms** | 1 | — | ≤ 40 ms: met |
+
+**What is left, and why.**
+
+- **Entries didn't get faster.** A published entry's link carries its slug, so the page still goes tenant → slug lookup → entry → history ‖ status, four hops in series from Frankfurt; only an address with an id starts them together. And one entry's status still costs 28–100 ms in the database, most of it planning the view. The next gains here are the region (C1) and looking the slug up with the entry in one call.
+- **Previews are one request now, and it takes 0.45–0.75 s:** the proxy's `getUser`, the route's `getUser`, the tenant, the files, the signing, five hops in series. Twelve images arrive together about 1.2 s after the click instead of 3–8 s. Under a second needs fewer hops (C1 again, or signing while the page renders).
+- **The first click on a new function instance** is still slow (987 ms and 1027 ms in this run). Not examined further.
 
 **The media library.** On Micro its reads are cheap in the database (`asset_usage` 11 ms, `asset_summary` 11 ms, `asset_list` 3–6 ms at the median; small samples). The multi-second figures of section 4.6 were Nano's. Its pages were not timed in the browser.
 
 ## 10. Open
 
-- **The slow tail** (three outliers of 1.1–1.6 s) and the first click after idle: to be read against Vercel's function timings at the acceptance measurement.
-- **A busy day on Micro** has not been seen.
-- **Other editors' conditions:** only this machine was measured.
-- **After this is live and measured:** the Dublin experiment (C1), and streaming (C3) only if a slow read remains.
+- **The Dublin experiment (C1),** on a preview deployment, measured for navigation and for publishing: the next step, on Einar's word. It bears on both unmet targets.
+- **Entries by slug in fewer hops,** and **previews in fewer hops:** candidates after C1 is measured.
+- **The slow first click** after a deployment or an idle spell, and three earlier outliers of 1.1–1.6 s: Vercel's function timings were not examined.
+- **A busy day on Micro** has not been seen. **Other editors' conditions** (networks, Safari, Firefox): only this machine was measured. The media library's pages were not timed in the browser.
+- **Minor review remarks, written on PR #151:** a request without `Sec-Fetch-Site` passes the read routes' origin check; two small test gaps; the read routes' 500 leaves no server log.
+- **The upgrade rehearsal** ([operations.md](../operations.md), section 8) was run only in part: the migrations were applied without a reset to a database holding identities, not content. R17 stays open.
 
 ## Appendix: how to repeat the measurements
 
