@@ -13,8 +13,8 @@ export const DEFAULT_TIMEOUT_MS = 60_000;
  * first interval. The worker runs beside the database and the sites elsewhere (decision 85), so its
  * first request can reach an edge that has not dropped the expired page yet; without these the next
  * look was a whole interval away. They can only confirm sooner: a miss on one never counts towards a
- * resend, and the regular polls and resends keep their moments (a recheck still waiting for a slow
- * page holds the second poll until it has answered).
+ * resend. One is made only when, going by how long the checks just took, it will have answered before
+ * the second poll, so a slow page or a large delivery keeps its polls and resends where they were.
  */
 export const EARLY_RECHECKS_MS = [500, 1_000, 2_000] as const;
 /** One page fetch may take at most this long (and never past the window). */
@@ -238,12 +238,15 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
     const nextPoll = roundEndedAt + Math.min(pollMs, left);
     if (round === 1) {
       // Its result is not looked at for a resend: only a regular poll's miss arms one (below).
+      let took = roundEndedAt - roundStartedAt;
       for (const after of EARLY_RECHECKS_MS) {
         const at = roundEndedAt + after;
-        if (at >= nextPoll) break;
         if (at < Date.now()) continue; // the recheck before it took longer
+        if (at >= nextPoll || at + took > nextPoll) break;
         await sleep(at - Date.now());
+        const recheckStartedAt = Date.now();
         await checkPending();
+        took = Date.now() - recheckStartedAt;
         if (pending.size === 0) break;
       }
       if (pending.size === 0) break;

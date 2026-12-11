@@ -347,14 +347,13 @@ describe('resend', () => {
     it('with maxResends 3: a miss on a poll begun within RESEND_SETTLE_MS of a resend does not arm another', async () => {
       expect(RESEND_SETTLE_MS).toBe(2_000);
       const resend = vi.fn(async () => {});
-      let polls = 0;
+      const start = Date.now();
       // 1 s polls. The page is stale on the polls at 0, 1 and 2 s and fresh from 3 s; a media URL
       // that never answers keeps the run going to the end. The resend goes out at 1 s; the 2 s poll
       // began 1 s after it (inside the settle), so its miss must not arm a second resend at 11 s.
       const fetchPage: PageFetcher = async (url) => {
         if (!url.endsWith(OWN)) return { status: 404, body: null };
-        polls++;
-        return { status: 200, body: html(releaseMeta(5), entryMarker(ID, polls <= 3 ? OLD : NEW)) };
+        return { status: 200, body: html(releaseMeta(5), entryMarker(ID, Date.now() - start < 3_000 ? OLD : NEW)) };
       };
       const done = runLiveChecks({
         baseUrl: 'https://site.test',
@@ -452,6 +451,27 @@ describe('early rechecks after a first poll that misses (decision 85)', () => {
   it('misses on the rechecks never arm a resend: a page that is right at the second poll gets none', async () => {
     const result = await runUntil(DEFAULT_POLL_MS);
     expect(result).toMatchObject({ live: true, resends: [], settledAt: DEFAULT_POLL_MS });
+  });
+
+  it('on a page that answers slowly, makes only the rechecks that can finish before the second poll: polls and resends stay put', async () => {
+    const slow = async (ms: number, first = ms) => {
+      const start = Date.now();
+      const fetches: number[] = [];
+      const { resends } = await runUntil(Infinity, {
+        fetchPage: async () => {
+          fetches.push(Date.now() - start);
+          await new Promise((resolve) => setTimeout(resolve, fetches.length === 1 ? first : ms));
+          return { status: 200, body: html(releaseMeta(5), entryMarker(ID, OLD)) };
+        },
+      });
+      return { fetches: fetches.slice(0, 4), resends };
+    };
+    // 1.5 s an answer: polls at 0 and 4.5 s; only the recheck at 2 s (500 ms after the first answer) fits.
+    expect(await slow(1_500)).toEqual({ fetches: [0, 2_000, 4_500, 9_000], resends: [6_000, 16_000, 26_000] });
+    // 4 s an answer: none fits.
+    expect((await slow(4_000)).fetches).toEqual([0, 7_000, 14_000, 21_000]);
+    // The old page at once, then 1.4 s an answer while it is rebuilt: the recheck at 2 s no longer fits.
+    expect((await slow(1_400, 0)).fetches).toEqual([0, 500, 3_000, 7_400]);
   });
 
   it('makes no recheck when the first poll passes', async () => {
