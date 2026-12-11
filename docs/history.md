@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | PR | What an editor sees |
 |---|---|---|
+| 2026-12-11 | #154 (the first checks after a publish) | **Every tenant:** „Birt á vef“ / „Tekið af vef“ appears a second or two sooner again, as soon as the page is found on the site. No text or control changes. |
 | 2026-12-11 | #153 (the CMS's functions in Dublin; a slug looked up sooner) | **Every tenant:** lists, entries and single pages open in about 0.25–0.35 s. After „Birta“, the page is on the site about as soon as before, but „Birt á vef“ arrives about a second and a half later than it did (about 5 s on demo). No text or control changes. |
 | 2026-12-11 | #151 (navigation performance; deployed 2026-12-11) | **Every tenant:** pages and lists open faster. A page with one entry (a singleton, such as „Forsíða“) opens straight to its form at its own address, without the „Opna…“ step; only its very first open still shows it. An entry's images, and the choices of its reference fields, appear together shortly after the form instead of one after another, and saving no longer waits for them. Lists no longer wait for the whole site's publishing status. No text or control changes. |
 | 2026-12-08 | #139 (R13: the bounded follow-on build) | **Every tenant:** a publish or unpublish made while another one of the same site is being built now goes live a few seconds after that one, instead of waiting up to a minute for the next scheduled check. No text or control changes. |
