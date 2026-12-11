@@ -10,7 +10,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 4. Other secrets
 5. Suspend, reactivate, revoke
 6. Platform admin
-7. Whole-project restore
+7. Recovering lost data
 8. Advance `production`
 9. Rehearsing a tenant locally
 10. Changing stored values: a new schema version
@@ -897,40 +897,882 @@ TOTP guesses have no account lockout. Only Auth's rate limit stops them, which w
 
 Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and whether it shows an MFA row weren't confirmed, since the local stack has no dashboard page for it. If there's no MFA row, record "not shown"; the limit is then Auth's default, and can't be read there. Change nothing, and record what you found in the acceptance report.
 
-## 7. Whole-project restore
+## 7. Recovering lost data
 
-**HOSTED. Stop before using this:** it needs Einar's explicit approval, for this restore.
+**HOSTED.** Owner: Einar, for every step that changes or reads production, unless it says otherwise. A session prepares the files, writes out each command and reads the results with him. **Nothing here is authorized by being written down:** a restore, and each statement that changes production, needs his approval at the time (`CLAUDE.md`).
 
-**The facts (§8.4, decision 55).**
+**No whole-project restore into production.** That is Einar's rule of 2026-12-11, and it stands until he ends it (decision 86). If the database is lost, he decides then, with this text and its limits before him. Way 1 below, recovering from a copy, isn't under that rule.
 
-- **Supabase backs the database up daily and keeps 7 days** (Pro, since 2026-12-11). A restore loses what was written since the backup: up to a day.
-- **The files in Storage are not in it.** The backup holds only their names and sizes. A file deleted since the backup stays deleted, though the restored database lists it.
-- A restore is of the whole project, so it **rolls back every tenant**. One tenant can't be restored alone, and no per-tenant export exists (decisions 55 and 56). To undo one tenant's mistake with an older entry version, restore that revision in the editor and publish it (§8.4). That's the only way that touches one tenant.
-- **To look before rolling anyone back,** Pro can restore a backup into a new project instead (Database, Backups, "Restore to a new project"; beta in December 2026). It copies the database, accounts and Vault secrets included, not the files or the Auth settings, stays in the same region, and is billed as another project while it exists. It is a way to see or copy out what was lost. **It is a second copy of production,** without its sign-in rules: Einar creates it, turns sign-up off first, connects nothing to it, exposes no schema and puts none of its keys in a file. Section 1 and the SQL rules of [environment.md](environment.md) apply to it. He deletes it the same day, and both times are recorded.
-- **It undoes protections as well as mistakes.** Memberships, platform admins, tenant statuses, passwords, second factors, the audit log and the secrets in Vault go back too. An editor removed since the backup has access again, and **what was taken off a site since the backup counts as published again: the next release would put it back.** That holds for an entry that was withdrawn, and for a text or a photo that was edited out and published.
-- **A site can go back to an older release without any new one.** The release number a site reads is kept in the database, in Storage's row for `current.json` (§7.3), and it rolls back too. Sites ask again every hour, so withdrawn content can be on a site again within the hour after the restore, with the CMS paused, if the older release's file still exists.
+**What is proven.** The statements and scripts below were run from this text on a local stack on 2026-12-11, for both ways of recovering, with the demo site connected ([history.md](history.md), "What was verified"). **No part of it has been run on the hosted project.** "Measured" below means on that local stack; what the hosted project may do differently is at the end.
 
-**Not to be run yet.** Nobody has run or rehearsed a restore. What follows says what must be true, not how. **No restore into the production project until the whole procedure, the sites' side included, has been written out with its exact commands and statements, and rehearsed on a local stack** (R18 in [status.md](status.md)). If the database is lost before that, the CMS is paused (step 2), the sites go on serving, and the procedure is written and rehearsed **before step 4, not after it:** from step 4 on, time matters. To get lost content back without any of this, use a new project, above.
+### What a restore does
 
-**Steps.** Owner: Einar.
+- **Supabase backs the database up daily and keeps 7 days.** What was written since is lost: up to a day. A restore takes **every tenant** back; one tenant alone can't be restored (decision 55).
+- **The files in Storage are not in it.** They stay as they are. The database holds a row for each file, and Storage finds the bytes by the row's *version*. So after a restore:
+  - a file added since the backup can't be reached by anyone, though its bytes are still there (measured: 400). **Live pages lose the photos added since;**
+  - a file deleted since is listed, and answers 500;
+  - **a file written over since is lost under its old row.** `current.json` is written over by every release, so after a restore it can't be read, and no release can be built.
+- **It undoes protections.** Removed editors, platform admins, tenant statuses, passwords, second factors, sessions and secrets in Vault go back. Measured: a removed editor was in again with an old browser session, and a password replaced for safety stopped working while the old one worked.
+- **It publishes again what was taken off.** An entry withdrawn, edited or deleted for good since the backup counts as published as it was, and a request that was waiting at the backup goes out again.
+- **Each site goes back to the old release by itself within about an hour, with the CMS stopped.** It asks Storage's row for `current.json`, which has rolled back. Measured: once its last answer was an hour old, the withdrawn entry, the removed name and the deleted entry were all on the site. **Deleting the old release's file doesn't prevent it:** the site keeps its own copy of every bundle it has read.
+- **A release number must never be used twice.** For the same reason, a site that has read `releases/6.json` shows *that* content when a new release gets number 6. Measured: everything was withdrawn correctly in the database, release 6 was built without it, and the site showed the old release 6 with all of it.
 
-1. **Tell every affected client.** Note the time of the backup. What was written after it is lost.
-2. **Hold the CMS:** `vercel project pause vefstjorn`. Editors get an error page, and the worker and its sweep stop. The clients' sites are other projects and go on, until step 4. **Verify:** `https://vefstjorn.is` no longer answers with the sign-in page, the sweep has stopped in the logs, and no preview deployment of `vefstjorn` is Ready.
-3. **List what must be done again,** and keep the list outside the database, because the audit log rolls back with the rest. Everything since the time of the backup:
-   - memberships and platform admins removed, and tenants suspended;
-   - accounts whose password or second factor was reset for safety;
-   - webhook and preview secrets rotated;
-   - entries taken off a site, put in the trash or deleted for good, and files deleted for good;
-   - **every entry published again,** since its older version comes back.
+### Which way
 
-   If the database can't be read, ask Einar and each client for the same. **Save the sites' state as well,** outside the project and for each tenant: `current.json` with its metadata, the bundle it names, and the public files that bundle uses.
-4. **Restore:** in the Supabase dashboard, Database, Backups, the chosen backup. The project is down while it runs. Then `supabase migration list` shows no missing row; a migration newer than the backup is applied again with section 8.
-5. **The sites, then access, before anything else.** Put the saved files back at the same addresses, the pointer last and with its metadata, and see on each site that nothing on the list is showing. A site that asked between the restore and this step may show the older release until it asks again: the rehearsal measures that and closes it. Then remove those memberships and admins, and suspend those tenants (section 5). Verify with read-only SQL on `cms.memberships`, `cms.platform_admins` and `cms.tenants`, because the console is paused too. An account that was reset for safety has its old password back, and Supabase accepts it although the CMS is paused: take its membership off and end its sessions, and give the membership back only when the person has set a new password (after step 8). Compare the Auth settings with the table in environment.md, section 2.
-6. **What was withdrawn stays off the sites.** „Taka af vef“ isn't enough: each withdrawal builds a release, and the first would carry the others. It takes SQL, and none is written. Einar approves the exact statement after the rehearsal. In one transaction, for each listed entry, it clears the published revision, closes any waiting publish request, and records a committed `unpublish` that is in no release, so that the sweep withdraws them all in one release. **An entry published again since the backup is treated the same way,** unless the client confirms that its older version may be shown.
-7. **The files.** They did not roll back: one uploaded since the backup is in Storage with no row for it, and one deleted since is listed but gone. Before the CMS is let go, check for each tenant that `current.json` can be read, that the bundle of the last delivered release the database knows is still there (a build reads it first, and fails without it), and that the public images its rows name exist.
-8. **Let the CMS go:** `vercel project resume vefstjorn`. Verify sign-in ([environment.md](environment.md), section 4). Where `current.json` names a newer release than the database knows, builds are refused (`the current pointer already names release …`) until the numbers have passed it.
-9. **Per tenant:** rotate again each secret on the list, because Vault holds the old value while the site holds the new one (sections 3 and 4). When a release has been delivered, run the check in section 1, and see that nothing on the list is on the site. Then the entries of step 6 that should be shown are corrected and published, and what had been deleted for good is deleted again.
-10. Record what was lost, and what was done again, by tenant.
+**A whole-project restore is the last resort.** If the database can be read, recover from a copy.
+
+| | **1. From a copy** | **2. Whole-project restore** |
+|---|---|---|
+| What it is | The backup is restored into a new project, and what was lost is brought back from there | The production database is replaced, and what happened since is put right |
+| Use it when | Entries, drafts or rows were lost or spoiled, by a person, a script or a migration, for one tenant or all, **and the database still answers** | The database is gone, can't be opened, or is damaged in a way that statements can't repair (Supabase's own schemas, the roles, the catalog) |
+| Other tenants | Not touched | All closed until it is done, and all taken back |
+| Access, secrets, withdrawals | Not touched | All undone, and made good by the steps below |
+| Sites | Not touched | Held as they are; photos added since the backup are missing until path A puts them back, and for good in path B |
+| Data lost | What was already lost, and what was written in those items since the backup | Every draft since the backup. Path A keeps what was published since; path B doesn't |
+| Time | The copy takes Supabase some minutes or more; each batch of entries is then one statement | Half a day at least: an hour's wait for old tokens, a new password for everyone, new secrets on every site, and in path B a person comparing pages |
+| Cost | The new project, while it exists | — |
+| Demonstrated | Locally: an entry deleted for good, and a draft, brought back; nothing else changed | Locally, both paths |
+
+- **An older version of an entry** needs neither: „Endurheimta“ in its history, then publish. Nor does anything in the trash.
+- **A lost file can't be recovered by either.** No backup holds it.
+- **Damage found late** (the database answers, but a day's work is wrong everywhere): still the first way. The copy can give back any number of entries, and what is right stays.
+- **Can't tell whether the database can be repaired:** stop and ask Supabase's support before replacing it. The restore ends every chance of reading what was in it.
+
+### The files for both ways
+
+On Einar's Mac, in his own terminal tab, kept open to the end. The folder will hold clients' data (editors' addresses, published text, and in path A the files added since the backup), **no secret.** He has allowed that for the time of a recovery (decision 86), **on these terms:** it is an encrypted image with a password of its own, open only while it is used; no backup or cloud service copies it; and it is deleted at the end.
+
+```sh
+cd ~/litljomi-cms && git pull && umask 077 && ! ls -d ~/hub-recovery.sparsebundle ~/hub-recovery 2> /dev/null && diskutil image create blank --encrypt --size 20g --format UDSB --fs APFS --volumeName hub-recovery ~/hub-recovery.sparsebundle && tmutil addexclusion ~/hub-recovery.sparsebundle && diskutil image attach --nobrowse --mountPoint ~/hub-recovery ~/hub-recovery.sparsebundle && cd ~/hub-recovery && tmutil isexcluded ~/hub-recovery.sparsebundle && mount | grep hub-recovery && pwd
+```
+
+It asks for a new password, twice, and once more to open it. Einar keeps the password in his password manager, not in the Keychain: **without it the recovery can't go on, and with it gone nobody can read what is left.**
+
+**Verify:** it prints `[Excluded]`, a line that says `hub-recovery` is mounted, and the folder. **If it doesn't, stop.** Nothing of a recovery is written anywhere else. Then:
+
+```sh
+cd ~/hub-recovery && mount | grep -q " on $PWD (" && export HUB=~/litljomi-cms EXPECT_URL='https://<project-ref>.supabase.co' TARGET='--project-ref <project-ref>' &&
+awk '/^```/ { if (f) close(f); f = ""; s = ($0 != "```"); next } s && match($0, /^(--|#) [a-z-]+\.(sql|sh|jq): /) { split($2, n, ":"); f = n[1]; printf "" > f } { s = 0 } f { print > f }' "$HUB/docs/operations.md" && ls
+```
+
+**Verify:** `ls` shows 16 `.sql`, 10 `.sh` and 1 `.jq` file: every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
+
+```sh
+# run.sh: run.sh <file.sql> fills in a statement's values and runs it. Data goes in as base64, never as SQL.
+set -euo pipefail
+time='^20[0-9]{2}-[0-9]{2}-[0-9]{2}T[0-9:]{8}(\.[0-9]+)?Z$'; id='^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
+check() { if grep -q "$1" "$file" && ! [[ "$2" =~ $3 ]]; then echo "FAILED: $1 has no proper value; nothing was run" >&2; exit 1; fi; }
+file="$1"; out="filled-$(basename "$1")"
+check '<backup-time>' "${BACKUP:-}" "$time"; check '<restore-time>' "${START:-}" "$time"; check '<operator-id>' "${OPERATOR:-}" "$id"; SERVER="${SERVER:-${START:-}}"; check '<server-time>' "$SERVER" "$time"
+sed -e "s/<backup-time>/${BACKUP:-}/g" -e "s/<restore-time>/${START:-}/g" -e "s/<operator-id>/${OPERATOR:-}/g" -e "s/<server-time>/$SERVER/g" "$file" > "$out"
+for name in $(grep -oE '<json:[a-z]+>' "$file" | sed -E 's/<json:(.*)>/\1/' | sort -u); do
+  jq -es 'length == 1' "$name.json" > /dev/null || { echo "FAILED: $name.json is missing, empty or not JSON; nothing was run" >&2; exit 1; }
+  base64 < "$name.json" | tr -d '\n' > "$name.b64"
+  awk -v mark="<json:$name>" -v data="$name.b64" '{ while (i = index($0, mark)) { getline value < data; close(data)
+    $0 = substr($0, 1, i - 1) value substr($0, i + length(mark)) } print }' "$out" > "$out.next" && mv "$out.next" "$out"; rm "$name.b64"
+done
+# $TARGET is two words on purpose.
+supabase db query $TARGET --agent no -o json -f "$out"
+```
+
+Set the two values that don't change. `BACKUP` is the backup's time in UTC, as the dashboard shows it; `OPERATOR` is Einar's own user id in the CMS, the name these changes get in the audit log:
+
+```sh
+export BACKUP='<yyyy-mm-ddThh:mm:ssZ>' OPERATOR='<user-id>'
+```
+
+The scripts that use Storage's API read this one. They take the secret key from `.env.production.local` by the rules of [environment.md](environment.md), section 10, and print none of it:
+
+```sh
+# storage.sh: read by the scripts that use Storage's API. The key goes to curl on standard input, never on a command line.
+set -euo pipefail
+ENV_FILE="${ENV_FILE:-$HOME/litljomi-cms/.env.production.local}"
+eval "$(sed -n '/^env_value() {/,/^}/p' "$HUB/docs/operations.md")"
+URL="$(env_value NEXT_PUBLIC_SUPABASE_URL '^https?://[a-z0-9.:]+$')"; SK="$(env_value SUPABASE_SECRET_KEY '^[A-Za-z0-9._-]+$')"
+[ "$URL" = "$EXPECT_URL" ] || { echo "FAILED: the env file points at $URL, not $EXPECT_URL; nothing was sent" >&2; exit 1; }
+api() { # api <method> <path> <output file> < more lines of curl's configuration
+  { printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$SK" "$SK"; cat
+    printf 'request = "%s"\nurl = "%s/storage/v1/%s"\noutput = "%s"\npath-as-is\nsilent\nshow-error\nfail\nmax-time = 120\n' "$1" "$URL" "$2" "$3"; } | curl -q --config -
+}
+upload() { # upload <file> <bucket and path, encoded> <type> <cache control> <metadata as base64>
+  printf 'header = "Content-Type: %s"\nheader = "Cache-Control: %s"\nheader = "x-metadata: %s"\nheader = "x-upsert: true"\ndata-binary = "@%s"\n' \
+    "$3" "$4" "$5" "$1" | api POST "object/$2" /dev/null
+}
+hold_pointer() { # hold_pointer <tenant> <number>: a pointer that names no release, so a site refuses it and keeps its pages
+  [[ $1 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && $2 =~ ^[1-9][0-9]{0,8}$ ]] || { echo 'FAILED: not a tenant and a number' >&2; return 1; }
+  printf '{"format":1,"tenant":"%s","release":%s,"bundle":"recovery","generatedAt":"%s"}' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "pointer-$1"
+  upload "pointer-$1" "delivery/$1/current.json" application/json max-age=30 "$(printf '{"recovery":"hold"}' | base64)"
+}
+```
+
+**Verify:** `bash -c '. ./storage.sh && echo ready'` prints `ready`. That shows that the file holds a key, not that Storage accepts it: path A finds out in step 3, path B only when it holds the sites, in `sites.out`.
+
+When there is a pause in the work: `cd ~ && diskutil eject ~/hub-recovery`. To go on, the `diskutil image attach` command above, `cd ~/hub-recovery`, `umask 077` and the `export` lines again. (Never an image called `recovery`: macOS has a volume of its own by that name.)
+
+**Delete it when the recovery is accepted,** and see that it is gone:
+
+```sh
+cd ~ && diskutil eject ~/hub-recovery && rm -rf ~/hub-recovery.sparsebundle; ls -d ~/hub-recovery ~/hub-recovery.sparsebundle
+```
+
+**Verify:** both are answered with `No such file or directory`.
+
+### Way 1. From a copy
+
+1. **The copy.** In the Supabase dashboard: Database, Backups, "Restore to a new project" (beta in December 2026), the last backup from before the loss. It is billed as another project while it exists. **It is a second copy of production,** accounts, password hashes and Vault secrets included, without its sign-in rules. Einar turns sign-up off in it first, connects nothing to it, exposes no schema and puts none of its keys in a file. Section 1 applies to it.
+2. **Find what was lost.** Reading SQL on the copy and on production, by id, type, slug and title. Write the entries' ids to `entries.json`, as `["<id>","<id>"]`.
+3. **Take them from the copy:**
+
+```sh
+TARGET='--project-ref <the copy>' bash run.sh copy-out.sql | jq -r '.[0].taken' > taken.json
+jq -c '.[] | [.type, .slug, .title]' taken.json
+```
+
+```sql
+-- copy-out.sql: on the copy; reads only. The named entries, each with its draft as it was.
+select jsonb_agg(jsonb_build_object('id', e.id, 'tenant_id', e.tenant_id, 'type', e.type, 'slug', e.slug, 'singleton', e.singleton,
+         'schema_version', d.schema_version, 'data', d.data, 'title', d.title, 'sort_at', d.sort_at))::text as taken
+from cms.entries e join cms.drafts d on d.tenant_id = e.tenant_id and d.entry_id = e.id
+where e.id in (select x::uuid from jsonb_array_elements_text(convert_from(decode('<json:entries>', 'base64'), 'UTF8')::jsonb) x);
+```
+
+**Verify:** the list is the entries wanted, and no others.
+
+4. **Bring them back** on production: `bash run.sh take-back.sql`. They come back with their ids, **as unpublished drafts.** An entry that still exists gets only its draft back, over the one it has.
+
+```sql
+-- take-back.sql: on production. Brings the taken entries back as unpublished drafts; an entry that is
+-- still there gets only its draft back. Nothing is published, and nobody else's work is touched.
+do $take$
+declare
+  v_operator constant uuid := '<operator-id>';
+  l constant jsonb := convert_from(decode('<json:taken>', 'base64'), 'UTF8')::jsonb;
+  n bigint;
+begin
+  create temp table t on commit drop as
+    select * from jsonb_to_recordset(l) x (id uuid, tenant_id uuid, type text, slug text, singleton boolean, schema_version int, data jsonb, title text, sort_at timestamptz);
+  select count(*) into n from t join cms.entries e on e.id = t.id where (e.tenant_id, e.type) is distinct from (t.tenant_id, t.type) or e.archived_at is not null;
+  if n <> 0 then raise exception 'REFUSED: % of them are in the trash (restore them there first) or are another entry', n; end if;
+  insert into cms.entries (id, tenant_id, type, slug, created_by, singleton)
+  select t.id, t.tenant_id, t.type, t.slug, v_operator, t.singleton from t where not exists (select 1 from cms.entries e where e.id = t.id);
+  update cms.drafts d set data = t.data, schema_version = t.schema_version, title = t.title, sort_at = t.sort_at, updated_by = v_operator
+  from t where d.entry_id = t.id;
+  insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, sort_at, updated_by)
+  select t.id, t.tenant_id, t.schema_version, t.data, t.title, t.sort_at, v_operator from t
+  where not exists (select 1 from cms.drafts d where d.entry_id = t.id);
+  insert into cms.audit_log (tenant_id, actor_id, action, target_type, target_id, details)
+  select t.tenant_id, v_operator, 'system.recovery.taken_back', 'entry', t.id, '{"from": "a copy of a backup"}' from t;
+end
+$take$;
+```
+
+5. **The client, or Einar, reads each one in the CMS and publishes it.** One that had been deleted for good no longer has its history or its first publication date. A photo that was deleted for good is shown as missing.
+6. **Delete the copy the same day,** and record both times.
+
+For anything but entries (an editor's membership, a site's address), read the value on the copy and set it with the ordinary commands. **Stop if it would take a statement that isn't here:** Einar sees that statement first.
+
+### Way 2. Whole-project restore
+
+**Not before Einar has ended his rule** (the top of this section).
+
+**The order is the protection.** The statements that matter most, the hold, have to be waiting when the restored database first answers.
+
+- **Path A:** the old database can still be read. A *ledger* of what is published and who has access is taken first, and put back.
+- **Path B:** it can't. Nothing is known but what the sites show and what people remember, so **everything stays off that isn't shown to be right.**
+
+**Step 1. Stop the CMS, and ask every client.**
+
+```sh
+vercel project pause vefstjorn
+```
+
+**Verify:** `https://vefstjorn.is` no longer shows the sign-in page, and no preview deployment of `vefstjorn` is Ready. The clients' sites are other projects and go on. **Wait 5 minutes:** a worker that was running may take that long.
+
+Tell each client, and ask, in both paths: **what did you take off the site, change on it or delete since the backup, and whose access did you ask us to remove?** Read the alert mails since then too: a `delivery.withdrawal_unconfirmed` names something withdrawn that a site may still show.
+
+**Step 2. Save what each site shows.** For each site, its pages' addresses, one to a line, in `<tenant>.txt`: from its sitemap, or the list in its README. A page that isn't on the list proves nothing.
+
+```sh
+bash sites.sh <tenant>-before < <tenant>.txt
+```
+
+```sh
+# sites.sh: sites.sh <folder> < addresses. Saves each page into a new folder, with the release and the entries it shows.
+set -euo pipefail
+mkdir "$1" || { echo 'FAILED: a new folder each time' >&2; exit 1; }; n=0
+while IFS= read -r url || [ -n "$url" ]; do
+  n=$((n + 1)); page="$1/$n.html"; code="$(curl -sL --max-time 30 -o "$page" -w '%{http_code}' "$url" || true)"; touch "$page"
+  release="$(grep -oE 'name="cms-release" content="[0-9]+"' "$page" | grep -oE '[0-9]+' | head -1 || true)"
+  printf '%s\t%s\t%s\n' "${release:--}" "$code" "$url" >> "$1/pages.tsv"
+  grep -oE 'data-cms-entry="[0-9a-f-]{36}" data-cms-hash="[0-9a-f]{64}"' "$page" | sed -E 's/data-cms-(entry|hash)="([^"]*)"/\2/g' | sed "s/^/${release:-0} /" >> "$1/all.txt" || true
+done
+newest="$(cut -f1 "$1/pages.tsv" | grep -E '^[0-9]+$' | sort -n | tail -1 || true)"; echo "${newest:-0}" > "$1/release.txt"; touch "$1/all.txt"
+# Shown: on a page of the newest release. Doubtful: seen in two versions, or on a page that names no release.
+awk -v n="${newest:-none}" '$1 == n { print $2, $3 }' "$1/all.txt" | sort -u > "$1/new.txt"
+awk '{ if (!(($2, $3) in seen)) { seen[$2, $3] = 1; count[$2]++ } } $1 == 0 { count[$2] = 2 } END { for (e in count) if (count[e] > 1) print e }' "$1/all.txt" | sort > "$1/doubtful.txt"
+grep -vFf "$1/doubtful.txt" "$1/new.txt" > "$1/shown.txt" || true; [ -s "$1/doubtful.txt" ] || cp "$1/new.txt" "$1/shown.txt"
+echo "$1: $n pages; $(cut -f1 "$1/pages.tsv" | sort -n | uniq -c | awk '{ printf "%s%s on release %s", s, $1, $2; s = ", " }'); $(wc -l < "$1/doubtful.txt" | tr -d ' ') doubtful entries"
+```
+
+**Verify:** it prints how many pages are on which release. The pages needn't agree: one is made again only when somebody visits it after a publish. `pages.tsv` in the folder lists each page.
+
+**Then the numbers,** which the hold needs: every tenant in `numbers.json`, as `{"<tenant>": <number>}`, with the highest release in its `<tenant>-before/release.txt` plus 1,000. A tenant with no site gets 100,000. A tenant that is left out isn't held. **Before Restore is pressed, see that nobody is missing:** in path A `jq -e --slurpfile l ledger.json 'keys == ([$l[0].tenants[].slug] | sort)' numbers.json` prints `true`; in path B Einar goes through the list.
+
+**Step 3. The ledger, and the files added since the backup (path A).**
+
+```sh
+bash run.sh can.sql; bash run.sh capture.sql | jq -r '.[0].ledger' > ledger.json
+jq -c '{role, running, migration, tenants: [.tenants[] | [.slug, .status]], entries: (.entries | length), files: (.assets | length)}' ledger.json
+```
+
+```sql
+-- can.sql: reads only. What this role may not do, of what the statements below need. `missing` must be
+-- empty and `sees_all_rows` true.
+select current_user as role, (select rolbypassrls or rolsuper from pg_roles where rolname = current_user) as sees_all_rows,
+  coalesce(string_agg(x.what || ' on ' || x.tbl, ', ') filter (where not has_table_privilege(x.tbl, x.what)), '') as missing
+from (values ('storage.objects', 'select'), ('auth.sessions', 'delete'), ('auth.mfa_factors', 'delete'),
+  ('auth.one_time_tokens', 'delete'), ('auth.users', 'update'), ('cms.memberships', 'delete'), ('cms.platform_admins', 'delete'),
+  ('cms.tenants', 'update'), ('cms.publish_requests', 'update'), ('cms.releases', 'update'), ('cms.audit_log', 'insert')) x (tbl, what);
+```
+
+```sql
+-- capture.sql: reads only. One JSON text: who has access, what is published, the files' rows.
+-- No secret, no password, no draft's text. The published text in it is what the sites show already.
+select jsonb_build_object(
+  'taken_at', now(), 'role', current_user, 'since', c.since,
+  'migration', (select max(version) from supabase_migrations.schema_migrations),
+  'running', (select count(*) from cms.releases where status = 'building')
+           + (select count(*) from cms.publish_requests where status in ('pending', 'validating')),
+  'tenants', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') from cms.tenants t),
+  'memberships', (select coalesce(jsonb_agg(to_jsonb(m) order by m.tenant_id, m.user_id), '[]') from cms.memberships m),
+  'platform_admins', (select coalesce(jsonb_agg(p.user_id order by p.user_id), '[]') from cms.platform_admins p),
+  'users', (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email) order by u.id), '[]') from auth.users u),
+  'sites', (select coalesce(jsonb_agg(to_jsonb(s) - 'webhook_secret_ref' - 'preview_secret_ref' order by s.id), '[]') from cms.sites s),
+  'entries', (select coalesce(jsonb_agg(to_jsonb(e) || jsonb_build_object('order_key', e.order_key::text) order by e.id), '[]') from cms.entries e),
+  'drafts', (select coalesce(jsonb_agg(jsonb_build_object('entry_id', d.entry_id, 'schema_version', d.schema_version) order by d.entry_id), '[]') from cms.drafts d),
+  'revisions', (select coalesce(jsonb_agg(to_jsonb(r) order by r.id), '[]') from cms.revisions r
+                join cms.entries e on e.tenant_id = r.tenant_id and e.published_rev_id = r.id
+                where r.committed_at > c.since),
+  'requests', (select coalesce(jsonb_agg(to_jsonb(q) - 'error' order by q.requested_at, q.id), '[]') from cms.publish_requests q
+               where q.status = 'committed' and q.requested_at > c.since),
+  'assets', (select coalesce(jsonb_agg(to_jsonb(a) order by a.id), '[]') from cms.assets a),
+  'purged', (select coalesce(jsonb_agg(to_jsonb(p) order by p.id), '[]') from cms.purged_items p),
+  'releases', (select coalesce(jsonb_agg(to_jsonb(r) order by r.tenant_id, r.number), '[]') from cms.releases r
+               where r.created_at > c.since or r.cleaned_at > c.since or r.cleaned_at is null),
+  'deliveries', (select coalesce(jsonb_agg(to_jsonb(d) order by d.release_id, d.site_id), '[]') from cms.site_deliveries d
+                 join cms.releases r on r.id = d.release_id
+                 where r.created_at > c.since or (d.live_status <> 'ok' and d.last_error ? 'withdrawals')),
+  'objects', (select coalesce(jsonb_agg(to_jsonb(o) - 'path_tokens' order by o.bucket_id, o.name), '[]') from storage.objects o
+              where greatest(o.created_at, o.updated_at) > c.since or (o.bucket_id = 'delivery' and o.name like '%/current.json'))
+)::text as ledger
+from (select timestamptz '<backup-time>' - interval '1 hour' as since) c;
+```
+
+A file added since the backup can't be reached after the restore, so it is fetched now:
+
+```sh
+bash fetch-files.sh
+```
+
+```sh
+# fetch-files.sh: path A, before the restore. Every file the ledger names as new since the backup, and every pointer.
+. ./storage.sh; mkdir files || { echo 'FAILED: files is there already' >&2; exit 1; }; n=0
+# A name that could lead out of its folder is left out: no file of the library has one. A pointer is a tenant's own only.
+good='def good: (.name | split("/") | all(. != "" and . != "." and . != "..")) and (.name | test("[[:cntrl:]]") | not)
+  and (.bucket_id | IN("delivery", "media-public", "media-private"));
+  def plain: if test("^[A-Za-z0-9 .,;=/+_-]+$") then . else "" end; [.tenants[].slug + "/current.json"] as $pointers |'
+jq -r "$good"' .objects[] | select(good | not) | "LEFT OUT: \(.bucket_id) \(.name | @json)"' ledger.json
+jq -r "$good"' .objects[] | select(good) | . as $o | [(if .bucket_id == "delivery" and ($pointers | index($o.name)) != null then "pointer" else "file" end),
+  ([.bucket_id] + (.name | split("/")) | map(@uri) | join("/")), (.metadata.mimetype // "" | plain), (.metadata.cacheControl // "" | plain),
+  (.user_metadata // {} | tojson | @base64), (.metadata.size | tostring)] | join("|")' ledger.json > files/list
+while IFS='|' read -r kind path type cache meta size <&3; do n=$((n + 1))
+  api GET "object/authenticated/$path" "files/$n" < /dev/null || { echo "FAILED: can't read $path" >&2; exit 1; }
+  [ "$(wc -c < "files/$n" | tr -d ' ')" = "$size" ] || { echo "FAILED: $path is not $size bytes" >&2; exit 1; }
+done 3< files/list
+echo "PASSED: $n files, $(du -sh files | cut -f1)"
+```
+
+**Verify:** it ends with `PASSED`. (`LEFT OUT` names a file with a name that no file of the library can have. It is not fetched or put back, counts as one in `compare.sql`'s `file_rows`, and should be looked into.) `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
+
+- **`missing` names something, or `sees_all_rows` is false:** a statement will fail after the restore, when it matters. Stop and ask.
+- **`running` above 0:** a request was waiting, perhaps a withdrawal, or a worker was cut off. `vercel project resume vefstjorn`, wait 10 minutes for the sweep to settle it, and go back to step 1.
+- **The ledger or the files can't be read, or the content itself can't be trusted:** path B. `can.sql` can't be run then, so know the way out in step 4.
+
+**Step 4. Restore, with the hold waiting.** Note the time, and press Restore in the dashboard (Database, Backups, the chosen backup):
+
+```sh
+export START="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; echo "$START"
+```
+
+Straight after, in the same tab:
+
+```sh
+bash hold.sh
+```
+
+```sh
+# hold.sh: waits for the restored database, holds everything, and goes on until it is stopped with Ctrl+C.
+while :; do
+  if bash run.sh hold.sql > hold.out 2>&1; then echo "HELD $(date -u +%T) access and publishing"; on=1
+  elif grep -q 'the hold is already on' hold.out; then on=1; else on=0; grep -ho 'REFUSED.*' hold.out | cut -c1-120; fi
+  if [ $on = 1 ]; then
+    bash hold-sites.sh 2> sites.out || tail -1 sites.out
+    bash run.sh hold-auth.sql > auth.out 2>&1 && echo "HELD $(date -u +%T) sessions, passwords and factors"
+  fi
+  sleep "${PAUSE:-1}"
+done
+```
+
+```sql
+-- hold.sql: the first statement after a restore. Nobody has access, and nothing is published.
+do $hold$
+begin
+  if exists (select 1 from cms.audit_log a where a.at > timestamptz '<backup-time>' + interval '10 minutes' and a.at < timestamptz '<restore-time>') then
+    raise exception 'REFUSED: this database holds events from between the backup and the restore: it is not the restored one';
+  end if;
+  if pg_postmaster_start_time() < timestamptz '<server-time>' then
+    raise exception 'REFUSED: this server has run since %, before the restore began', to_char(pg_postmaster_start_time() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  end if;
+  if exists (select 1 from cms.audit_log where action = 'system.recovery.hold' and at >= timestamptz '<restore-time>') then
+    raise exception 'REFUSED: the hold is already on';
+  end if;
+  delete from cms.memberships;
+  delete from cms.platform_admins;
+  update cms.tenants set status = 'suspended' where status <> 'suspended';
+  -- What waited or was running at the backup doesn't go out.
+  update cms.publish_requests set status = 'superseded', error = '{"code": "superseded", "reason": "restore"}'
+  where status in ('pending', 'validating');
+  update cms.releases set status = 'failed', error = '{"code": "stale_building", "reason": "restore"}' where status = 'building';
+  insert into cms.audit_log (actor_id, action, target_type) values ('<operator-id>', 'system.recovery.hold', 'platform');
+end
+$hold$;
+```
+
+```sh
+# hold-sites.sh: holds the site of every tenant in numbers.json that isn't held yet, through Storage's API.
+. ./storage.sh; left=0; tenants="$(jq -er 'keys[]' numbers.json)" || { echo 'FAILED: numbers.json is missing or empty' >&2; exit 1; }
+for tenant in $tenants; do
+  info="$URL/storage/v1/object/info/public/delivery/$tenant/current.json"
+  for try in 1 2; do
+    code="$(curl -s --max-time 10 -o "info-$tenant" -w '%{http_code}' "$info" || true)"
+    case "$code" in 200) ;; 400|404) grep -qi 'not.found' "info-$tenant" && continue 2; left=1; continue 2 ;; *) left=1; continue 2 ;; esac
+    if jq -e '.metadata == {"recovery":"hold"}' "info-$tenant" > /dev/null; then [ $try = 1 ] || echo "HELD $(date -u +%T) the site of $tenant"; continue 2; fi
+    [ $try = 2 ] || hold_pointer "$tenant" "$(jq -r --arg t "$tenant" '.[$t]' numbers.json)" || true
+  done; left=1
+done
+[ $left = 0 ]
+```
+
+```sql
+-- hold-auth.sql: old sessions, links, passwords and second factors end.
+do $hold$
+begin
+  if exists (select 1 from cms.audit_log a where a.at > timestamptz '<backup-time>' + interval '10 minutes' and a.at < timestamptz '<restore-time>') then
+    raise exception 'REFUSED: this database holds events from between the backup and the restore: it is not the restored one';
+  end if;
+  if pg_postmaster_start_time() < timestamptz '<server-time>' then
+    raise exception 'REFUSED: this server has run since %, before the restore began', to_char(pg_postmaster_start_time() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  end if;
+  if exists (select 1 from cms.audit_log where action = 'system.recovery.hold_auth' and at >= timestamptz '<restore-time>') then
+    raise exception 'REFUSED: the hold is already on';
+  end if;
+  delete from auth.sessions;
+  delete from auth.mfa_factors;
+  delete from auth.one_time_tokens;
+  update auth.users set encrypted_password = '', confirmation_token = '', recovery_token = '', email_change = '',
+    email_change_token_new = '', email_change_token_current = '', reauthentication_token = '', email_change_confirm_status = 0;
+  insert into cms.audit_log (actor_id, action, target_type) values ('<operator-id>', 'system.recovery.hold_auth', 'platform');
+end
+$hold$;
+```
+
+Access and publishing are closed first, and that statement recognises the restored database: it refuses the old one, and refuses again once it has run. Only then are the sites held, through Storage's own API, and the sessions, passwords and factors ended. If the first doesn't succeed, see below: the sites are then held by hand.
+
+**When the dashboard says the restore is finished and `HELD` has been printed since for access, for each site and for the sessions,** stop it with Ctrl+C. (On a quiet night the old database can look like its own backup. If its server is started again before the restore, the hold closes that one first, and `HELD` is printed twice. **If the restore is then given up, production is closed:** path A's steps 6, 8 and 9 open it again: `put-files.sh` for the sites, `access.sql` and the tenants' status.)
+
+**Verify:** `bash run.sh held.sql`. `held_at` is a time after the restore, `pointers_held` is the number of tenants that have ever published, and every other number is 0.
+
+```sql
+-- held.sql: reads only. held_at must be after the restore, pointers_held the number of tenants that have
+-- published, and every other number 0.
+select (select min(at) from (select max(at) as at from cms.audit_log where action in ('system.recovery.hold', 'system.recovery.hold_auth')
+          and at >= timestamptz '<restore-time>' group by action having count(*) > 0) x having count(*) = 2) as held_at,
+       (select count(*) from cms.audit_log where at > timestamptz '<backup-time>' + interval '10 minutes' and at < timestamptz '<restore-time>') as not_restored,
+       (select count(*) from storage.objects where bucket_id = 'delivery' and name like '%/current.json'
+          and user_metadata is distinct from '{"recovery": "hold"}') as pointers_not_held,
+       (select count(*) from storage.objects where bucket_id = 'delivery' and name like '%/current.json'
+          and user_metadata = '{"recovery": "hold"}') as pointers_held,
+       (select count(*) from cms.tenants where status <> 'suspended') as tenants_active,
+       (select count(*) from cms.publish_requests where status in ('pending', 'validating')) as requests_waiting,
+       (select count(*) from cms.releases where status = 'building') as releases_building,
+       (select count(*) from cms.memberships) as memberships,
+       (select count(*) from cms.platform_admins) as platform_admins,
+       (select count(*) from auth.sessions) as sessions,
+       (select count(*) from auth.mfa_factors) as factors,
+       (select count(*) from auth.one_time_tokens) as links,
+       (select count(*) from auth.users where encrypted_password <> '') as passwords;
+```
+
+**If it isn't so, the hold isn't on. Don't go on, and don't leave it:**
+
+- „this server has run since …“ although the dashboard says the restore is finished: the restore didn't restart the server. `export SERVER=` with the time it names, leave `START` as it is, and start the loop again.
+- **The sites aren't held** (`cat sites.out`; `pointers_not_held` above 0): a tenant is missing from `numbers.json`, Storage doesn't answer yet, or the key isn't the project's any more (step 5). Put it right and start `hold.sh` again. **As long as a site isn't held, it goes back to the old release within the hour.**
+- `hold-auth` fails: nobody has access as long as `hold` is on. Go on, but **not past step 8:** Einar asks Supabase how to end the sessions and passwords.
+- **`hold` fails, or no statement is taken yet, although the dashboard says the restore is finished:** `hold.sh` then doesn't come to the sites, and they mustn't wait. In a second tab (the `cd`, `umask` and `export` lines again, `START` included), at once: `bash hold-sites.sh`, then `bash run.sh hold-auth.sql`. Then stop, read `hold.out`, and ask.
+
+Run the sites again, `bash sites.sh <tenant>-held < <tenant>.txt`, now **and once more 65 minutes after the hold** (`<tenant>-hour`). Compare with step 2, page by page: `diff <tenant>-before/pages.tsv <tenant>-hour/pages.tsv`. **A page on a lower release than before** means that the site asked before the hold was on, and it shows withdrawn content. It remembers that answer for up to an hour, and other pages follow it, the hold notwithstanding (measured). **That tenant goes first,** because the first call from the CMS makes a site forget what it was told: step 5, then for this tenant alone steps 6 and 7 and its part of step 9, without waiting for step 8. (Path A's step 6 is for all tenants at once. In path B `numbers.json` names only this one; the others follow later in the same way.) A build of the site within that hour may repeat the old answer, and the call after it puts that right. Tell Einar at once. If it can't wait for that, `vercel cache dangerously-delete --tag cms` on that site's project should make its pages fail rather than show it: not tried.
+
+**Until the second look shows nothing of the kind, there is a hurry. After it there isn't:** the sites stay as they are.
+
+**Step 5. What the statements don't reach.** Einar, in the dashboards, before anybody gets access:
+
+- **The API keys** (Project Settings, API Keys): the secret keys by name and prefix are only those that should exist (section 4), and the legacy keys are still disabled. **A deleted key that is back opens every tenant: delete it.** In doubt, make a new one by section 4.
+- **The Auth settings and the hook,** against [environment.md](environment.md), section 2.
+- **The role limits:** the query on `rolconfig` in section 8.
+- **Migrations:** `supabase migration list`. One that the backup is older than is missing from the remote column: apply it with `supabase db push`, by section 8, before step 6. In path A the last one must equal the ledger's `migration`.
+
+**Step 6. What is published. Path A:**
+
+```sh
+bash run.sh put-back.sql && bash put-files.sh && bash run.sh compare.sql
+```
+
+```sql
+-- put-back.sql: path A. Puts the ledger's publication state into the restored database. All or
+-- nothing. Access, tenants and sites stay closed.
+do $put$
+declare
+  v_operator constant uuid := '<operator-id>';
+  n bigint;
+  l constant jsonb := convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb;
+begin
+  if exists (select 1 from cms.tenants where status <> 'suspended') or exists (select 1 from cms.memberships) then
+    raise exception 'REFUSED: the hold is not on';
+  end if;
+  if not exists (select 1 from auth.users where id = v_operator) then raise exception 'REFUSED: no such operator'; end if;
+  if (l ->> 'running')::int is distinct from 0 or coalesce(jsonb_array_length(l -> 'entries'), 0) = 0 then
+    raise exception 'REFUSED: the ledger is empty, or something was waiting or running when it was taken';
+  end if;
+  if exists (select 1 from cms.releases r where r.number > (select max((x ->> 'number')::int)
+               from jsonb_array_elements(l -> 'releases') x where x ->> 'tenant_id' = r.tenant_id::text)) then
+    raise exception 'REFUSED: the ledger is older than this database';
+  end if;
+
+  insert into cms.tenants (id, slug, name, status)
+  select x.id, x.slug, x.name, 'suspended' from jsonb_populate_recordset(null::cms.tenants, l -> 'tenants') x
+  on conflict (id) do nothing;
+  update cms.sites s set base_url = x.base_url, revalidate_url = x.revalidate_url, preview_url = x.preview_url, active = x.active
+  from jsonb_populate_recordset(null::cms.sites, l -> 'sites') x where s.id = x.id;
+
+  -- Deleted for good since the backup: deleted again, with its tombstone.
+  create temp table gone on commit drop as
+    select x.* from jsonb_populate_recordset(null::cms.purged_items, l -> 'purged') x
+    where not exists (select 1 from cms.purged_items p where p.tenant_id = x.tenant_id and p.id = x.id);
+  insert into cms.purged_items (tenant_id, id, kind, purged_at, purged_by) select tenant_id, id, kind, purged_at, v_operator from gone;
+  delete from cms.entries e using gone g where g.kind = 'entry' and e.tenant_id = g.tenant_id and e.id = g.id;
+  delete from cms.assets a using gone g where g.kind = 'asset' and a.tenant_id = g.tenant_id and a.id = g.id;
+
+  -- The library: texts, trash and public copies as they were, and files uploaded since.
+  update cms.assets a set focal_x = x.focal_x, focal_y = x.focal_y, default_alt = x.default_alt, caption = x.caption,
+    credit = x.credit, thumb_path = x.thumb_path, archived_at = x.archived_at, public_path = x.public_path
+  from jsonb_populate_recordset(null::cms.assets, l -> 'assets') x where a.tenant_id = x.tenant_id and a.id = x.id;
+  insert into cms.assets select x.* from jsonb_populate_recordset(null::cms.assets, l -> 'assets') x
+  where not exists (select 1 from cms.assets a where a.id = x.id);
+
+  -- The releases since the backup, so the next one gets a number no site has seen.
+  update cms.releases r set status = x.status, bundle_path = x.bundle_path, delivered_at = x.delivered_at, next_attempt_at = x.next_attempt_at,
+    public_assets = x.public_assets, cleanup_assets = x.cleanup_assets, cleaned_at = x.cleaned_at, error = x.error
+  from jsonb_populate_recordset(null::cms.releases, l -> 'releases') x where r.id = x.id;
+  insert into cms.releases select x.* from jsonb_populate_recordset(null::cms.releases, l -> 'releases') x
+  where not exists (select 1 from cms.releases r where r.id = x.id);
+
+  -- What each site was told, with the withdrawals it had not confirmed: the sweep goes on checking them.
+  delete from cms.site_deliveries d using jsonb_populate_recordset(null::cms.site_deliveries, l -> 'deliveries') x
+  where d.release_id = x.release_id and d.site_id = x.site_id;
+  insert into cms.site_deliveries select x.* from jsonb_populate_recordset(null::cms.site_deliveries, l -> 'deliveries') x
+  where exists (select 1 from cms.sites s where s.tenant_id = x.tenant_id and s.id = x.site_id);
+
+  -- The entries: trash, order and slugs as they were, then the ones created since.
+  create temp table was on commit drop as
+    select x.* from jsonb_populate_recordset(null::cms.entries, l -> 'entries') x;
+  update cms.entries e set archived_at = w.archived_at, order_key = w.order_key,
+    slug = case when e.first_published_at is null then w.slug else e.slug end,
+    first_published_at = coalesce(e.first_published_at, w.first_published_at), last_published_at = w.last_published_at
+  from was w where e.tenant_id = w.tenant_id and e.id = w.id;
+  create temp table published on commit drop as
+    select x.* from jsonb_populate_recordset(null::cms.revisions, l -> 'revisions') x;
+  insert into cms.entries (id, tenant_id, type, slug, first_published_at, last_published_at, created_at, created_by, archived_at, singleton, order_key)
+  select w.id, w.tenant_id, w.type, w.slug, w.first_published_at, w.last_published_at, w.created_at, w.created_by, w.archived_at, w.singleton, w.order_key
+  from was w where w.first_published_at is not null and not exists (select 1 from cms.entries e where e.id = w.id);
+
+  -- What is published: exactly what was. An entry the ledger doesn't have as published is not.
+  insert into cms.revisions select p.* from published p where not exists (select 1 from cms.revisions r where r.id = p.id);
+  update cms.entries e set published_rev_id = null, published_draft_version = null
+  where e.published_rev_id is not null
+    and not exists (select 1 from was w where w.id = e.id and w.published_rev_id = e.published_rev_id);
+  update cms.entries e set published_rev_id = p.id, published_draft_version = p.draft_version
+  from published p where e.tenant_id = p.tenant_id and e.id = p.entry_id and e.published_rev_id is distinct from p.id;
+  -- The draft of an entry published since becomes the published text: an older one could hold what was taken out.
+  insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, sort_at, version, updated_by)
+  select p.entry_id, p.tenant_id, p.schema_version, p.data, p.title, p.sort_at, p.draft_version, p.requested_by
+  from published p where not exists (select 1 from cms.drafts d where d.entry_id = p.entry_id);
+  update cms.drafts d set data = p.data, schema_version = p.schema_version, title = p.title, sort_at = p.sort_at
+  from published p where d.entry_id = p.entry_id and d.data is distinct from p.data;
+  -- One published and taken off again since: there, but empty. Its text was never in the ledger.
+  insert into cms.drafts (entry_id, tenant_id, schema_version, updated_by)
+  select e.id, e.tenant_id, x.schema_version, v_operator
+  from jsonb_to_recordset(l -> 'drafts') x (entry_id uuid, schema_version int) join cms.entries e on e.id = x.entry_id
+  where not exists (select 1 from cms.drafts d where d.entry_id = e.id);
+  update cms.entries e set published_draft_version = d.version
+  from published p join cms.drafts d on d.entry_id = p.entry_id where e.id = p.entry_id;
+
+  -- The requests behind it, in the operator's name: the audit log says who did this, not who did that.
+  insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id, release_id)
+  select x.id, x.tenant_id, x.entry_id, x.action, x.draft_version, v_operator, x.requested_at, 'committed',
+         (select r.id from cms.revisions r where r.id = x.revision_id), x.release_id
+  from jsonb_populate_recordset(null::cms.publish_requests, l -> 'requests') x
+  where exists (select 1 from cms.entries e where e.tenant_id = x.tenant_id and e.id = x.entry_id)
+    and not exists (select 1 from cms.publish_requests q where q.id = x.id);
+  -- One that was open at the backup was committed, or went out in a release, since.
+  update cms.publish_requests q set status = 'committed', error = null, release_id = x.release_id,
+    revision_id = (select r.id from cms.revisions r where r.id = x.revision_id)
+  from jsonb_populate_recordset(null::cms.publish_requests, l -> 'requests') x
+  where q.id = x.id and (q.status <> 'committed' or q.release_id is null);
+
+  -- Without its last release's delivery, the sweep calls a site again and checks it, once the tenant is open. One that
+  -- withdrew something keeps it, with the checks in it: the housekeeping release that follows calls the site.
+  delete from cms.site_deliveries d using (select distinct on (r.tenant_id) r.id, r.tenant_id, r.number, r.public_assets
+    from cms.releases r where r.status = 'delivered' order by r.tenant_id, r.number desc) last
+  where d.release_id = last.id
+    and not exists (select 1 from cms.publish_requests q where q.release_id = last.id and q.action = 'unpublish')
+    and coalesce((select p.public_assets from cms.releases p where p.tenant_id = last.tenant_id and p.status = 'delivered'
+      and p.number < last.number order by p.number desc limit 1), '{}') <@ coalesce(last.public_assets, '{}');
+
+  -- The proof: nothing is published that was not, and nothing that was is missing.
+  select count(*) into n from cms.entries e full join was w on w.id = e.id
+  where e.published_rev_id is distinct from w.published_rev_id;
+  if n <> 0 then raise exception 'REFUSED: % entries would not be published as they were', n; end if;
+  insert into cms.audit_log (tenant_id, actor_id, action, target_type, target_id, details)
+  select t.id, v_operator, 'system.recovery.put_back', 'tenant', t.id, jsonb_build_object('ledger', l ->> 'taken_at') from cms.tenants t;
+end
+$put$;
+```
+
+```sh
+# put-files.sh: path A, after put-back.sql. Puts those files back and reads each one again. The pointers go last: they end the hold.
+. ./storage.sh
+for round in file pointer; do n=0; done_=0
+  while IFS='|' read -r kind path type cache meta size <&3; do n=$((n + 1)); [ "$kind" = "$round" ] || continue
+    if [ $kind = pointer ]; then # only where there is none, or over the hold's or the same one: never over a newer release
+      code="$(curl -s --max-time 20 -o files/info -w '%{http_code}' "$URL/storage/v1/object/info/public/$path" || true)"
+      case "$code" in
+        200) jq -e --arg m "$meta" '.metadata == {"recovery":"hold"} or .metadata == ($m | @base64d | fromjson)' files/info > /dev/null ;;
+        400|404) grep -qi 'not.found' files/info ;;
+        *) false ;;
+      esac || { echo "FAILED: $path ($code) is neither held nor the ledger's; left as it is" >&2; exit 1; }
+    fi
+    upload "files/$n" "$path" "${type:-application/octet-stream}" "${cache:-max-age=3600}" "$meta" && api GET "object/authenticated/$path" files/check < /dev/null && cmp -s files/check "files/$n" \
+      || { echo "FAILED: $path. Run it again; if it fails again, stop" >&2; exit 1; }
+    done_=$((done_ + 1))
+  done 3< files/list; echo "put back and read again: $done_ ${round}s"
+done; echo PASSED
+```
+
+```sql
+-- compare.sql: reads only. The database against the ledger. Every number must be 0; new_sites is a list.
+with l as (select convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb as j),
+e as (select x.* from l, jsonb_populate_recordset(null::cms.entries, l.j -> 'entries') x),
+a as (select x.* from l, jsonb_populate_recordset(null::cms.assets, l.j -> 'assets') x),
+r as (select x.* from l, jsonb_populate_recordset(null::cms.releases, l.j -> 'releases') x),
+o as (select x.* from l, jsonb_populate_recordset(null::storage.objects, l.j -> 'objects') x),
+g as (select x.* from l, jsonb_populate_recordset(null::cms.purged_items, l.j -> 'purged') x),
+s as (select x.* from l, jsonb_populate_recordset(null::cms.sites, l.j -> 'sites') x)
+select (select count(*) from cms.entries d full join e on e.id = d.id where d.published_rev_id is distinct from e.published_rev_id) as published_differently,
+       (select count(*) from cms.entries d join e on e.id = d.id where (d.archived_at, d.order_key) is distinct from (e.archived_at, e.order_key)) as trash_or_order,
+       (select count(*) from cms.assets d full join a on a.id = d.id
+        where (d.archived_at, d.public_path, d.default_alt, d.caption, d.credit) is distinct from (a.archived_at, a.public_path, a.default_alt, a.caption, a.credit)) as files,
+       (select count(*) from g where exists (select 1 from cms.entries d where d.id = g.id) or exists (select 1 from cms.assets d where d.id = g.id)) as deleted_but_back,
+       (select count(*) from r left join cms.releases d on d.id = r.id and d.status = r.status and (d.cleaned_at is null) = (r.cleaned_at is null) and d.error is not distinct from r.error where d.id is null) as releases,
+       (select count(*) from o left join storage.objects d on d.bucket_id = o.bucket_id and d.name = o.name
+          and d.metadata ->> 'size' = o.metadata ->> 'size' and coalesce(d.user_metadata, '{}') = coalesce(o.user_metadata, '{}') where d.id is null) as file_rows,
+       (select count(*) from storage.objects d where d.bucket_id = 'delivery' and d.name like '%/current.json' and d.user_metadata ? 'recovery') as still_held,
+       (select count(*) from s join cms.sites d on d.id = s.id where (d.base_url, d.revalidate_url, d.preview_url, d.active) is distinct from (s.base_url, s.revalidate_url, s.preview_url, s.active)) as sites,
+       (select count(*) from l, jsonb_populate_recordset(null::cms.site_deliveries, l.j -> 'deliveries') x join cms.sites k on k.id = x.site_id
+        left join cms.site_deliveries d on d.release_id = x.release_id and d.site_id = x.site_id and d.last_error is not distinct from x.last_error
+        where d.release_id is null and x.release_id not in (select distinct on (tenant_id) id from cms.releases where status = 'delivered' order by tenant_id, number desc)) as deliveries,
+       (select coalesce(jsonb_agg(s.base_url), '[]') from s where not exists (select 1 from cms.sites d where d.id = s.id)) as new_sites;
+```
+
+**Verify:** `put-files.sh` ends with `PASSED`, and every number of `compare.sql` is 0. `new_sites` lists sites connected since the backup: they are provisioned again in step 7. The sites are now where they were in step 2, with their photos, and each tenant's next release gets the number after its last. **A refusal changed nothing:** stop, and read the message. **A number other than 0: stop.** Don't open any tenant. Then `bash run.sh published.sql` (below) and look for what the clients named in step 1: if something they took off is still there, the withdrawal never reached the database. Write it down, and press „Taka af vef“ as soon as the tenant is open.
+
+Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
+
+**Step 6. What is published. Path B:**
+
+*a. What can be shown to be right.* List what the database counts as published, and for each site fetch the bundle of the tenant's last release (`last_delivered`), if it is still there:
+
+```sh
+bash run.sh published.sql > published.json; jq -r '.[] | [.tenant, .type, .slug, .title, .last_delivered] | @tsv' published.json
+curl -sf -o bundle-<tenant>.json "$EXPECT_URL/storage/v1/object/public/delivery/<tenant>/releases/<last_delivered>.json" && jq -c --rawfile shown <tenant>-before/shown.txt -f keep.jq bundle-<tenant>.json > keep-<tenant>.json; cat keep-<tenant>.json
+```
+
+```sql
+-- published.sql: reads only. What the restored database counts as published, and each tenant's last release.
+select t.slug as tenant, e.type, e.slug, r.title, e.id, e.published_rev_id as revision, r.committed_at,
+       (select max(x.number) from cms.releases x where x.tenant_id = t.id and x.status = 'delivered') as last_delivered,
+       (select max(x.number) from cms.releases x where x.tenant_id = t.id) as last_number
+from cms.entries e join cms.tenants t on t.id = e.tenant_id
+join cms.revisions r on r.tenant_id = e.tenant_id and r.id = e.published_rev_id
+where e.archived_at is null order by 1, 2, 3;
+```
+
+```sh
+# keep.jq: the entries of a bundle that the site showed in that very version, with their revisions.
+($shown | split("\n")) as $s | [.entries[][] | . as $e | select($s | index($e.id + " " + $e.contentHash)) | {($e.id): $e.revisionId}] | add // {}
+```
+
+The last command lists the entries that the site's newest pages showed in step 2 in exactly the version the database has. **They may stay, unless the client or an alert mail in step 1 named them:** take those out by hand.
+
+*b. The rest is decided by a person.* Every other entry was withdrawn or changed since the backup, or was seen in two versions (`doubtful.txt`), or is on no page, or its bundle is gone (a tenant that has published twice since the backup). For each one, Einar or the client compares the saved page with the text in the database, and adds it only if it is the same: `{"<id>": "<revision>"}`, from `published.json`. **In doubt, leave it out.** It goes into the tenant's own `keep-<tenant>.json`. Then the lists of the tenants handled now, and no others, become one:
+
+```sh
+jq -sc add keep-<tenant>.json keep-<tenant>.json > keep.json; cat keep.json
+```
+
+*c. A number no site has seen.* **For every tenant that is handled now, also one that has never had a release here:** it may have had its first since the backup. It is the number from step 2, if that is above its `last_number` too. A tenant created since the backup is made again first (section 2, step 7) and suspended at once (section 5), and gets a number like the others. `numbers.json` now names only the tenants that are handled now. Then, for each:
+
+```sh
+bash hold-files.sh <tenant> <number>
+```
+
+```sh
+# hold-files.sh: hold-files.sh <tenant> <number>. Path B. An empty bundle under a number above every one the tenant's
+# sites have seen, which the next build reads first, and the hold's pointer with that number. No site follows either.
+. ./storage.sh; hold_pointer "$1" "$2"
+printf '{"format":1,"tenant":"%s","release":%s,"generatedAt":"%s","entries":{}}' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "bundle-$1-$2"
+upload "bundle-$1-$2" "delivery/$1/releases/$2.json" application/json max-age=30 "$(printf '{}' | base64)"; echo "written: $1 $2"
+```
+
+**Verify:** a `written:` line for each tenant, and `held.sql` as before. (Once another tenant is open, its members, sessions and passwords are counted, and its pointer is no longer held. `requests_waiting` may be its own too.)
+
+*d. Withhold everything else,* for the tenants in `numbers.json`, in one transaction. No other tenant is touched:
+
+```sh
+bash run.sh withhold.sql && bash run.sh published.sql | jq -r '.[] | [.tenant, .slug, .title] | @tsv'
+```
+
+```sql
+-- withhold.sql: path B, for the tenants in numbers.json and no other. One transaction: only the entries on
+-- the list stay published, every other is withdrawn, and each tenant gets a number its sites can't have seen.
+do $withhold$
+declare
+  v_operator constant uuid := '<operator-id>';
+  v_keep constant jsonb := convert_from(decode('<json:keep>', 'base64'), 'UTF8')::jsonb;
+  v_numbers constant jsonb := convert_from(decode('<json:numbers>', 'base64'), 'UTF8')::jsonb;
+  n bigint;
+begin
+  create temp table these on commit drop as select t.id, t.slug, n.value::int as number from jsonb_each_text(v_numbers) n join cms.tenants t on t.slug = n.key;
+  if (select count(*) from these) <> (select count(*) from jsonb_each_text(v_numbers)) or not exists (select 1 from these) then
+    raise exception 'REFUSED: numbers.json names no tenant, or one that is not here';
+  end if;
+  if exists (select 1 from these join cms.tenants t on t.id = these.id where t.status <> 'suspended')
+     or exists (select 1 from these join cms.memberships m on m.tenant_id = these.id)
+     or exists (select 1 from these join cms.publish_requests q on q.tenant_id = these.id where q.status in ('pending', 'validating'))
+     or not exists (select 1 from cms.audit_log where action = 'system.recovery.hold' and at >= timestamptz '<restore-time>') then
+    raise exception 'REFUSED: the hold is not on for these tenants';
+  end if;
+  if not exists (select 1 from auth.users where id = v_operator) then raise exception 'REFUSED: no such operator'; end if;
+  select count(*) into n from jsonb_each_text(v_keep) k
+  where not exists (select 1 from cms.entries e join these on these.id = e.tenant_id where e.id = k.key::uuid and e.published_rev_id = k.value::uuid);
+  if n <> 0 then raise exception 'REFUSED: % of the entries to keep are not published in these tenants at that revision', n; end if;
+  select count(*) into n from these where these.number <= coalesce((select max(r.number) from cms.releases r where r.tenant_id = these.id), 0);
+  if n <> 0 then raise exception 'REFUSED: % tenants have a number that is not above their last', n; end if;
+
+  insert into cms.releases (tenant_id, number, status, bundle_path, delivered_at, public_assets)
+  select these.id, these.number, 'delivered', these.slug || '/releases/' || these.number || '.json', now(), '{}' from these;
+  with off as (
+    update cms.entries e set published_rev_id = null, published_draft_version = null
+    where e.tenant_id in (select id from these) and e.published_rev_id is not null and not v_keep ? e.id::text returning e.tenant_id, e.id)
+  insert into cms.publish_requests (tenant_id, entry_id, action, requested_by, status)
+  select off.tenant_id, off.id, 'unpublish', v_operator, 'committed' from off;
+  -- One kept entry of each tenant goes out again, so that every tenant gets a release, and a proof.
+  insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, status, revision_id)
+  select distinct on (e.tenant_id) e.tenant_id, e.id, 'publish', e.published_draft_version, v_operator, 'committed', e.published_rev_id
+  from cms.entries e where e.tenant_id in (select id from these) and e.published_rev_id is not null order by e.tenant_id, e.last_published_at desc;
+  -- What is in the trash gets its 30 days again: it may have been restored from there since.
+  update cms.entries set archived_at = now() where archived_at is not null and tenant_id in (select id from these);
+  update cms.assets set archived_at = now() where archived_at is not null and tenant_id in (select id from these);
+end
+$withhold$;
+```
+
+**Verify:** for these tenants, the list is exactly the entries that may be shown.
+
+*e. The public photos that are gone.*
+
+```sh
+bash run.sh media.sql | bash media.sh > missing.json; cat missing.json
+bash run.sh media-gone.sql
+```
+
+```sql
+-- media.sql: reads only. The public address of every file the database believes is public, of tenants not open yet.
+select a.id, t.slug || '/' || a.id || '/' || a.filename as path from cms.assets a join cms.tenants t on t.id = a.tenant_id
+where a.public_path is not null and t.status = 'suspended' order by 2;
+```
+
+```sh
+# media.sh: reads the list of media.sql, writes the ids of the files whose public copy does not answer.
+set -euo pipefail
+list="$(jq -er '.[] | [.id, (.path | split("/") | map(@uri) | join("/"))] | @tsv')" || { echo 'FAILED: no list' >&2; exit 1; }
+printf '%s\n' "$list" | while IFS="$(printf '\t')" read -r id path; do
+  code="$(curl -s -o /dev/null --max-time 20 -w '%{http_code}' -r 0-0 "$EXPECT_URL/storage/v1/object/public/media-public/$path?check=$id" || true)"
+  case "$code" in 200|206) ;; 400|404|500) echo "$code $path" >&2; echo "$id" ;; *) echo "$code $path" >&2; echo STOP ;; esac
+done | jq -Rnc '[inputs] | if index("STOP") then error("STOP: an answer that says nothing; try again later") else . end'
+```
+
+```sql
+-- media-gone.sql: a public copy that is gone is made again by the next release that needs it.
+update cms.assets a set public_path = null
+where a.public_path is not null and a.id in (select x::uuid from jsonb_array_elements_text(convert_from(decode('<json:missing>', 'base64'), 'UTF8')::jsonb) x)
+  and a.tenant_id in (select t.id from cms.tenants t where t.status = 'suspended')
+returning a.id, a.filename;
+```
+
+**Verify:** the second command names the same files as the first. They are made again from the originals when a release needs them.
+
+**Step 7. Secrets: new ones for every site, whether or not they were rotated.** Vault may hold a value that was replaced because it had leaked. **Not by section 3:** that reads the value in Vault and lets the site accept it again. The CMS is stopped, so nothing is lost by changing both at once. For each site, as in section 3 but with one value:
+
+```sh
+SECRET="$(openssl rand -base64 32)"
+printf '%s' "$SECRET" | vercel env add CMS_WEBHOOK_SECRETS production --sensitive --force --cwd ~/vercel-link/<site-project>
+(cd "$HUB" && printf '%s' "$SECRET" | pnpm --silent --filter ./tools/cli cli provision webhook-secret --site-id '<site-id>' --expect-ref '<project-ref>'); unset SECRET
+```
+
+A site with a preview secret gets a new one in the same way (section 4). A site connected since the backup is provisioned again (section 2, step 11).
+
+- **Path A:** redeploy each site now (section 3, step 2) and see that it is Ready.
+- **Path B:** redeploy it in step 9, because a build may fail while the site is held. **And the sites' addresses went back too:** `select t.slug, s.base_url, s.revalidate_url, s.preview_url, s.active from cms.sites s join cms.tenants t on t.id = s.tenant_id;` must name the address each site has today. One that doesn't is changed by SQL that Einar approves, as in [plans/dld-address.md](plans/dld-address.md).
+
+**Step 8. Access, an hour after the hold at the earliest.** Until then a token from before may still be valid. Everybody's password is gone, so each person sets a new one through „Gleymt lykilorð?“, once the CMS is open.
+
+- **Path A:** first write the people who are **not** to get access again, whom a client named in step 1, to `out.json`, as `["<tenant>: <address>"]`; `[]` if there is nobody. Then `bash run.sh access.sql && bash run.sh people.sql`. It gives back the ledger's other memberships. `left_out` repeats the list; `invite_or_ask` lists people it left out: an account made since the backup is invited again; **one whose address has changed is Einar's to settle.** `accounts_deleted_since` are accounts that should not exist: they have no access, and Einar decides whether to delete them.
+- **Path B:** Einar names each editor from memory and the clients' word, never from the database, and adds them with `provision editor --email` (section 5), **to a tenant that has been through step 6 only:** `withhold.sql` refuses one with members.
+
+```sql
+-- access.sql: path A, an hour after the hold. The ledger's memberships, for accounts that still have the same
+-- address, without those in out.json.
+do $access$
+declare
+  l constant jsonb := convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb;
+  v_out constant jsonb := convert_from(decode('<json:out>', 'base64'), 'UTF8')::jsonb;
+  v_held timestamptz := (select max(at) from cms.audit_log where action in ('system.recovery.hold', 'system.recovery.hold_auth')
+    and at >= timestamptz '<restore-time>' having count(distinct action) = 2);
+  v_wrong text;
+begin
+  if v_held is null or v_held > now() - interval '1 hour' then raise exception 'REFUSED: it is not an hour since hold and hold-auth (%)', v_held; end if;
+  if (l ->> 'taken_at')::timestamptz not between timestamptz '<backup-time>' and v_held then raise exception 'REFUSED: the ledger is not of this recovery'; end if;
+  select string_agg(o, ', ') into v_wrong from jsonb_array_elements_text(v_out) o where not exists (select 1
+    from jsonb_populate_recordset(null::cms.memberships, l -> 'memberships') m join cms.tenants t on t.id = m.tenant_id
+    join jsonb_to_recordset(l -> 'users') x (id uuid, email text) on x.id = m.user_id where t.slug || ': ' || x.email = o);
+  if v_wrong is not null then raise exception 'REFUSED: to be left out, but not in the ledger: %', v_wrong; end if;
+  insert into cms.memberships select m.* from jsonb_populate_recordset(null::cms.memberships, l -> 'memberships') m
+  join jsonb_to_recordset(l -> 'users') x (id uuid, email text) on x.id = m.user_id
+  join auth.users u on u.id = x.id and u.email = x.email join cms.tenants t on t.id = m.tenant_id
+  where not v_out ? (t.slug || ': ' || x.email)
+  on conflict do nothing;
+end
+$access$;
+```
+
+```sql
+-- people.sql: reads only. Path A: who has access now, and who is not settled.
+with l as (select convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb as j, convert_from(decode('<json:out>', 'base64'), 'UTF8')::jsonb as out),
+x as (select x.* from l, jsonb_to_recordset(l.j -> 'users') x (id uuid, email text)),
+m as (select m.* from l, jsonb_populate_recordset(null::cms.memberships, l.j -> 'memberships') m)
+select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) from cms.memberships c join cms.tenants t on t.id = c.tenant_id join auth.users u on u.id = c.user_id) as editors,
+       (select l.out from l) as left_out,
+       (select jsonb_agg(t.slug || ': ' || x.email) from l cross join m join x on x.id = m.user_id join cms.tenants t on t.id = m.tenant_id where not exists
+          (select 1 from cms.memberships c where c.tenant_id = m.tenant_id and c.user_id = m.user_id) and not l.out ? (t.slug || ': ' || x.email)) as invite_or_ask,
+       (select jsonb_agg(u.email) from auth.users u where not exists (select 1 from x where x.id = u.id)) as accounts_deleted_since,
+       (select jsonb_agg(x.email) from l, jsonb_array_elements_text(l.j -> 'platform_admins') a join x on x.id = a::uuid) as admins_before;
+```
+
+**Verify:** `editors` (in path B: `select t.slug, u.email from cms.memberships m join cms.tenants t on t.id = m.tenant_id join auth.users u on u.id = m.user_id order by 1, 2;`) lists exactly the people who should have access. If Auth answers with a database error the first time, run the command once more: it had a connection from before.
+
+**Step 9. Open again, one tenant at a time.**
+
+1. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
+2. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
+3. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
+4. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
+5. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
+
+```sh
+bash run.sh tenants.sql | jq -c '.[]'
+bash sites.sh <tenant>-open < <tenant>.txt && bash check-site.sh <tenant> <tenant>-open <N>
+```
+
+```sql
+-- tenants.sql: reads only. Each tenant, whether it is open, and its last release number.
+select t.slug as tenant, t.status, (select max(r.number) from cms.releases r where r.tenant_id = t.id) as last_number,
+  (select count(*) from cms.entries e where e.tenant_id = t.id and e.published_rev_id is not null) as published
+from cms.tenants t order by 1;
+```
+
+```sh
+# check-site.sh: check-site.sh <tenant> <folder of sites.sh> <release>. Whether a site shows that release and nothing else.
+set -euo pipefail
+bundle="$2/bundle.json"; curl -sf --max-time 30 -o "$bundle" "$EXPECT_URL/storage/v1/object/public/delivery/$1/releases/$3.json" || { echo "FAILED: release $3 of $1 can't be read; nothing was compared" >&2; exit 1; }
+jq -e --arg t "$1" --argjson n "$3" '.tenant == $t and .release == $n' "$bundle" > /dev/null || { echo 'FAILED: that is another release' >&2; exit 1; }
+older="$(awk -F '\t' -v n="$3" '$1 != "-" && $1 != n' "$2/pages.tsv")"; down="$(awk -F '\t' '($2 != 200 && $2 != 404) || ($2 == 200 && $1 == "-")' "$2/pages.tsv")"
+strays="$(jq -r --rawfile all "$2/all.txt" '[.entries[][] | .id + " " + .contentHash] as $ok | $all | split("\n")[] | select(. != "") | split(" ") as [$release, $id, $hash]
+  | select(($ok | index($id + " " + $hash)) == null) | "a page on release \($release) shows \($id), which release \('"$3"') does not hold so"' "$bundle")"
+seen="$(awk -F '\t' -v n="$3" '$1 == n' "$2/pages.tsv" | wc -l | tr -d ' ')"; printf '%s\n' "$older" "$down" "$strays" | grep . || true
+if [ ! -s "$2/all.txt" ] && jq -e '[.entries[][]] | length > 0' "$bundle" > /dev/null; then echo 'FAILED: no page shows any entry' >&2; exit 1; fi
+if [ -z "$older$down$strays" ] && [ "$seen" -gt 0 ]; then echo "PASSED: $seen pages on release $3, $(wc -l < "$2/all.txt" | tr -d ' ') markers compared"; else echo "FAILED: $seen pages on release $3" >&2; exit 1; fi
+```
+
+**Verify:** the last line begins with `PASSED`. **Anything else names a page that shows what it shouldn't, or couldn't be compared.** Run both again into a new folder, `<tenant>-open2`; if it still doesn't pass, stop. In path B also open each withdrawn entry's own page: it answers 404. Look at them yourself, because the CMS can't prove these withdrawals: it has no record of where the pages were. **Expect** „not confirmed“ for them, retries for a day, and one alert email for each site (`delivery.withdrawal_unconfirmed`).
+
+**Step 10. Afterwards.**
+
+- **Path B:** what was deleted for good since the backup is back as drafts and files. Einar and the clients delete it again from the trash, which works once the old releases have been cleaned, after one to two hours. **A withdrawn or edited entry's draft is the old text,** with whatever was taken out of it: tell the client before they publish it.
+- Tell each client what was lost. Record in [history.md](history.md) the time of the backup, of the hold, and of each tenant's opening.
+- **Delete the image** (above), and record that it is gone.
+
+### When to stop
+
+Stop, leave the hold on and ask Einar, when:
+
+- a statement says `REFUSED`, a number that should be 0 isn't, or a command ends in a way this text doesn't describe;
+- `held.sql` can't be made to say that the hold is on;
+- a site shows something that was withdrawn, at any time after the hold;
+- the list of people with access can't be confirmed.
+
+**The hold is safe to leave on,** once `held.sql` says it is on and the second look in step 4 found nothing. Measured over two simulated hours and a restart: every page a site had rendered stayed as it was. A page never rendered before fails, a new build of the site may fail, and editors can't work.
+
+### What isn't known
+
+**Hosted behaviour that a local stack can't show:**
+
+- **How long the sites are exposed.** Locally they were held within about a second of the database answering. On the hosted project it depends on when Supabase's management API takes statements again, compared with Storage. A site asks only when its last answer is an hour old, so most would miss a gap of minutes. Not all: step 4 looks for one that didn't, and the way out was measured in both paths. (A server that has already read a newer release refuses an older one, but each server knows only what it has read itself.)
+- How long a restore takes, whether it restarts the server, and whether it changes the project's API keys, Auth settings or roles. Steps 4 and 5 check each.
+- Whether the hosted `postgres` role may write Auth's tables as the local one may (`can.sql` asks, while the database can be read), and how large a statement the management API takes. A ledger of a few hundred entries is about 1 MB.
+- **The statements were run through the CLI's connection to a local database,** not through the management API that `--project-ref` uses, and which Supabase calls experimental. Storage was the local stack's (1.82.1), without the CDN.
+- **Nothing here writes Storage's tables:** Supabase asks that they be treated as read-only, and `held.sql` and `compare.sql` only read them.
+- Vercel's cache and several servers at once. Locally it was one server with its cache on disk.
+
+**Limits that stay** (decision 86: they are accepted, not work to do):
+
+- **No copy of the ledger or of clients' data is kept outside Supabase.** If the database is lost and can't be read, up to a day is lost, and what was withdrawn or who was removed in that day is known only from people and from what the sites still show.
+- **Nothing on a site refuses a release that has rolled back,** except a server that has read a newer one. The hold is what protects it.
+- Supabase's own restore has never been tried.
+- A file that can't be fetched before the restore, or is added after that, is lost.
+- In path B, **a withdrawal nobody remembers is caught only by the comparison with the site.** A page that wasn't on the list, or a type with no page, rests on a person.
+- The audit log since the backup is lost. Path A records the requests in the operator's name.
+- Files deleted since the backup keep a row that answers 500. It is harmless. A file put back has a new creation date in Storage, and nobody as its owner. Only the sweep that removes unregistered originals goes by the date, and then a day later.
+- Nothing here recovers a lost file.
 
 ## 8. Advance `production`
 
