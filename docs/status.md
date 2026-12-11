@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11, after the deployment of `00db4eb`: no difference, and nothing waiting to be deployed.
+Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference, and nothing waiting to be deployed.
 
 ## Clients
 
@@ -32,7 +32,6 @@ Nothing. The platform readiness initiative ended on 2026-12-11, accepted by Eina
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R16, R17, R18 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
-| **Navigation performance** | Live since 2026-12-11 (#151, #153): the CMS's functions run in Dublin, and lists, entries and single pages open about twice as fast or better. „Birt á vef“ arrives about 1.5 s later than before: [plans/navigation-performance.md](plans/navigation-performance.md), section 11 | Einar's word on the correction, then closure |
 
 ## Coming up
 
@@ -94,6 +93,7 @@ Known, and accepted or bounded. Not work unless something changes.
 | — | Suspending a tenant before withdrawn content has left public storage keeps it public | Operations, section 5 |
 | — | Changes to `platform_admins` aren't audited | — |
 | — | Client sites have no CI, so a break between the SDK and a module shows at build time or in the live check | — |
+| — | An editor with many images (DLD's „Forsíða“, twelve) shows them all 0.9–1.6 s after the click, and an occasional click takes 0.7–0.9 s, unexplained | Einar, 2026-12-11 |
 | B5 | Four fallback cases are proven locally only | Decision 52 |
 | — | Review findings from November, rated Minor and **not checked again since**: draft mode on a site has no way out; `next/image` may cache signed draft media for hours; a failing preview breaks the site in that browser; signed upload addresses outlive a revocation; sign-in has no session time limit; no automated dependency updates. The full lists: `docs-1.0:docs/verification/m5-review.md`, `docs-1.0:docs/execution/deferred-minors.md`, `docs-1.0:docs/plans/2026-12-08-publish-latency-closure.md` §8 | Decisions 69, 79 |
 
