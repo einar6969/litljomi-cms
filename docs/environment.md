@@ -60,7 +60,7 @@ How production is configured where no file in this repository holds it: Supabase
 - **The database, the worker, the mail and the plan's storage and traffic are every client's.** No load tests or bulk uploads there: use a local stack.
 - **The site is public.** Made-up content only, nothing of a client's and no personal data.
 
-**What `demo` holds between tests,** so that the next session knows what it's looking at: three published events („test“, a plain one; one with an image and formatted text; one that links to another), the published events page, the site info page, the boundary check's draft (section 11, never published), and four old `notice` entries the editor doesn't list. A test makes its own entries and puts them in the trash afterwards. „test“ is the one to publish again unchanged.
+**What `demo` holds between tests,** so that the next session knows what it's looking at: three published events („test“, a plain one; „Vorhátíð í garðinum“, with formatted text and the library's one image; „Smiðja fyrir börn“, which links to it), the published events page, the site info page as a draft, and the boundary check's draft (section 11, never published). Set up on 2026-12-11; what was there before is in the trash until it is deleted 30 days later. A test makes its own entries and puts them in the trash afterwards. „test“ is the one to publish again unchanged.
 
 **In a client's tenant:**
 

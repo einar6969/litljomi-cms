@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference, and nothing waiting to be deployed but documentation.
+Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference. Deployed since: `29adaa5` (#155, no migration). Nothing is waiting to be deployed but documentation.
 
 ## Clients
 
