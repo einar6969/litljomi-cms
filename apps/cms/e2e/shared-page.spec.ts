@@ -30,12 +30,19 @@ const SITE_NAME = 'Site name';
 const state = (page: Page) => page.getByTestId('publish-state');
 const detail = (page: Page) => page.getByTestId('publish-detail');
 
-/** Opens a demo singleton (created on first open) and returns its entry id. */
+/**
+ * Opens a demo singleton and returns its entry id. One that has its entry shows the form at the
+ * type's own address; the first open creates the entry and moves to the entry's address. Either
+ * way the page says which entry it shows (`main[data-entry]`, editor/server/entry-page.tsx).
+ */
 async function openSingleton(page: Page, type: string): Promise<string> {
-  const url = new RegExp(`^${CMS_URL}/t/demo/${type}/(${UUID})$`);
   await page.goto(`/t/demo/${type}`);
-  await page.waitForURL(url, { timeout: 30_000 });
-  return url.exec(page.url())![1]!;
+  const shown = page.locator('main[data-entry]');
+  await expect(shown).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(new RegExp(`^${CMS_URL}/t/demo/${type}(/${UUID})?$`));
+  const entryId = await shown.getAttribute('data-entry');
+  expect(entryId).toMatch(new RegExp(`^${UUID}$`));
+  return entryId!;
 }
 
 /**

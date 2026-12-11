@@ -10,7 +10,15 @@ import { t } from '@/i18n/is';
 
 const moveEntryAction = vi.hoisted(() => vi.fn());
 vi.mock('@/app/(editor)/t/[tenant]/order-actions', () => ({ moveEntryAction }));
-vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+// Each link's `prefetch`, by its address, so the tests see which links are not prefetched.
+const prefetched = vi.hoisted(() => new Map<string, boolean | undefined>());
+vi.mock('next/link', () => ({
+  useLinkStatus: () => ({ pending: false }),
+  default: ({ href, children, prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => {
+    prefetched.set(href, prefetch);
+    return <a href={href} {...rest}>{children}</a>;
+  },
+}));
 
 const { OrderedEntryTable } = await import('../OrderedEntryTable');
 type OrderedRow = import('../OrderedEntryTable').OrderedRow;
@@ -68,6 +76,13 @@ describe('the manually ordered entry list', () => {
     expect(container.querySelector('a')!.getAttribute('href')).toBe(`/t/acme/partner/${id(1)}`);
     expect(container.querySelector('#entry-order-help')!.textContent).toBe(o.help);
     expect(container.querySelector('table')!.getAttribute('aria-describedby')).toBe('entry-order-help');
+  });
+
+  it('does not prefetch the entries its rows link to', async () => {
+    prefetched.clear();
+    await render();
+    expect(prefetched.size).toBe(ROWS.length);
+    expect([...prefetched.values()]).toEqual(ROWS.map(() => false));
   });
 
   it('says a filtered list moves only among the rows shown', async () => {

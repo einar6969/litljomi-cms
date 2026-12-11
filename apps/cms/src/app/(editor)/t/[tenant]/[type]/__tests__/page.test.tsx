@@ -5,12 +5,39 @@ vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
     throw new Error('NOT_FOUND');
   }),
+  redirect: vi.fn((to: string) => {
+    throw new Error(`REDIRECT ${to}`);
+  }),
   useRouter: () => ({ push: vi.fn() }),
+  usePathname: () => '/',
 }));
-vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
+// `prefetch` is shown as data-prefetch, so the tests see which links are not prefetched.
+vi.mock('next/link', () => ({
+  useLinkStatus: () => ({ pending: false }),
+  default: ({ href, children, prefetch, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => (
+    <a href={href} data-prefetch={prefetch === undefined ? undefined : String(prefetch)} {...rest}>
+      {children}
+    </a>
+  ),
+}));
+// The entry's form, as a singleton type's page shows it: a stand-in, its own tests cover it.
+vi.mock('@/editor/form/EntryForm', () => ({
+  EntryForm: (p: { entryId: string; userId: string; restored: boolean; trashable: boolean }) => <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} />,
+}));
+vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }] }));
 vi.mock('@/editor/NewEntryButton', () => ({ NewEntryButton: () => <button data-new-entry="" /> }));
 vi.mock('@/editor/OpenSingleton', () => ({ OpenSingleton: ({ type }: { type: string }) => <div data-open-singleton={type} /> }));
-const rows = vi.hoisted(() => ({ data: [] as unknown[], calls: [] as unknown[][] }));
+const rows = vi.hoisted(() => ({
+  data: [] as unknown[],
+  error: null as { code: string } | null,
+  calls: [] as unknown[][],
+  /** Every table read, and every rpc: a page render must never call a function that writes. */
+  tables: [] as string[],
+  rpcs: [] as { name: string; args: unknown }[],
+  detail: null as unknown,
+  user: { id: 'u1' } as { id: string } | null,
+  getUser: 0,
+}));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => {
     // Records every filter call, so the tests see what the page asked api.entry_list for.
@@ -20,29 +47,58 @@ vi.mock('@/lib/supabase/server', () => ({
     };
     const query = {
       select: record('select'), eq: record('eq'), is: record('is'), ilike: record('ilike'), not: record('not'), order: record('order'),
-      limit: async () => ({ data: rows.data, error: null }),
+      limit: async (...args: unknown[]) => {
+        rows.calls.push(['limit', ...args]);
+        return { data: rows.error ? null : rows.data, error: rows.error };
+      },
     };
     // The site's address (tenant_sites), for a row's "Afrita slóð": none here, and not recorded.
     const sites = { select: () => sites, eq: () => sites, order: () => sites, limit: async () => ({ data: [], error: null }) };
-    return { from: (table: string) => (table === 'tenant_sites' ? sites : query) };
+    // An entry's history and publishing state, read for its form: none here, and not recorded.
+    const none = { select: () => none, eq: () => none, order: () => none, limit: async () => ({ data: [], error: null }), maybeSingle: async () => ({ data: null, error: null }) };
+    return {
+      auth: {
+        getUser: async () => {
+          rows.getUser += 1;
+          return { data: { user: rows.user }, error: rows.user ? null : { name: 'AuthSessionMissingError' } };
+        },
+      },
+      rpc: async (name: string, args: unknown) => {
+        rows.rpcs.push({ name, args });
+        return { data: name === 'entry_detail_by_id' ? rows.detail : null, error: null, status: 200 };
+      },
+      from: (table: string) => {
+        rows.tables.push(table);
+        return table === 'tenant_sites' ? sites : table === 'entry_list' ? query : none;
+      },
+    };
   }),
 }));
-const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as const };
-vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => TENANT) }));
-const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date' }));
+const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as 'active' | 'suspended' };
+const tenancy = vi.hoisted(() => ({ tenant: null as unknown }));
+vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => tenancy.tenant) }));
+const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true }));
 vi.mock('@/modules/registry', () => ({
-  getType: () => ({ name: 'news', label: 'Fréttir', orderBy: structure.orderBy, fields: { title: { label: 'Titill' } } }),
-  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
+  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title' }, fields: { title: { label: 'Titill' } } } : undefined),
+  getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
 }));
 
-const { default: EntryListPage } = await import('../page');
+const { default: EntryListPage, generateMetadata } = await import('../page');
 
-const render = async (searchParams: Record<string, string | string[]> = {}) =>
-  renderToStaticMarkup(await EntryListPage({ params: Promise.resolve({ tenant: 'acme', type: 'news' }), searchParams: Promise.resolve(searchParams) }));
+const page = (searchParams: Record<string, string | string[]> = {}) => EntryListPage({ params: Promise.resolve({ tenant: 'acme', type: 'news' }), searchParams: Promise.resolve(searchParams) });
+const render = async (searchParams: Record<string, string | string[]> = {}) => renderToStaticMarkup(await page(searchParams));
+
+const ENTRY_ID = '00000000-0000-4000-8000-0000000000e1';
+const detail = (over: Record<string, unknown> = {}) => ({
+  tenant_id: TENANT.id, type: 'news', slug: null, data: { title: 'Um okkur' }, schema_version: 1, draft_version: 3, published_draft_version: null, first_published_at: null, status: 'draft', ...over,
+});
 
 beforeEach(() => {
   structure.singleton = false;
   structure.orderBy = 'date';
+  structure.known = true;
+  tenancy.tenant = { ...TENANT };
+  Object.assign(rows, { error: null, tables: [], rpcs: [], detail: detail(), user: { id: 'u1' }, getUser: 0 });
   rows.calls = [];
   rows.data = [{ id: '00000000-0000-4000-8000-0000000000e1', slug: null, title: 'Frétt', status: 'draft', updated_at: '2026-11-03T12:00:00Z' }];
 });
@@ -62,20 +118,136 @@ describe('the entry list', () => {
   });
 });
 
+describe('what the page answers', () => {
+  it.each([false, true])('404 for a tenant the editor cannot see (singleton: %s)', async (singleton) => {
+    structure.singleton = singleton;
+    tenancy.tenant = null;
+    await expect(page()).rejects.toThrow('NOT_FOUND');
+    expect(rows.tables).toEqual([]);
+  });
+
+  it.each([false, true])('404 for a type that is not in the module (singleton: %s)', async (singleton) => {
+    structure.singleton = singleton;
+    structure.known = false;
+    await expect(page()).rejects.toThrow('NOT_FOUND');
+    expect(rows.tables).toEqual([]);
+  });
+
+  it.each([false, true])('nothing for an inactive tenant, and nothing is read (singleton: %s)', async (singleton) => {
+    structure.singleton = singleton;
+    tenancy.tenant = { ...TENANT, status: 'suspended' };
+    expect(await page()).toBeNull();
+    expect(rows.tables).toEqual([]);
+    expect(rows.rpcs).toEqual([]);
+    expect(rows.getUser).toBe(0);
+  });
+
+  it('does not prefetch the entries its rows link to', async () => {
+    const html = await render();
+    expect(html).toMatch(new RegExp(`<a(?=[^>]*href="/t/acme/news/${ENTRY_ID}")(?=[^>]*data-prefetch="false")`));
+    // The filter's own link is an ordinary one.
+    expect(await render({ status: 'draft' })).toMatch(/<a(?=[^>]*href="\/t\/acme\/news")(?![^>]*data-prefetch)[^>]*>Hreinsa síu/);
+  });
+});
+
 describe('a singleton type (M2-09; spec §10.1)', () => {
-  it('has no list and no "new entry" button: the page opens its one entry', async () => {
+  beforeEach(() => {
     structure.singleton = true;
+    rows.data = [{ id: ENTRY_ID }];
+  });
+
+  it("shows its one entry's form at the type's address: no list, no \"new entry\", no opening step", async () => {
+    const html = await render();
+    expect(html).toContain(`data-form="${ENTRY_ID}"`);
+    expect(html).toContain('data-user="u1"');
+    expect(html).toContain('data-trashable="false"');
+    expect(html).not.toContain('data-open-singleton');
+    expect(html).not.toContain('<table');
+    expect(html).not.toContain('data-new-entry');
+  });
+
+  it("finds the entry as the database's function does: the tenant's live entry of the type", async () => {
+    await render();
+    expect(rows.calls).toEqual([
+      ['select', 'id'],
+      ['eq', 'tenant_id', TENANT.id],
+      ['eq', 'type', 'news'],
+      ['is', 'archived_at', null],
+      ['limit', 2],
+    ]);
+  });
+
+  it('only reads: the one function it calls is the read of that entry, and Auth is asked once', async () => {
+    await render();
+    expect(rows.rpcs).toEqual([{ name: 'entry_detail_by_id', args: { p_entry_id: ENTRY_ID } }]);
+    expect(rows.getUser).toBe(1);
+  });
+
+  it('says so after a restore from the history, which reopens this address with the marker', async () => {
+    expect(await render()).toContain('data-restored="false"');
+    expect(await render({ restored: '1' })).toContain('data-restored="true"');
+  });
+
+  it('sends a signed-out editor to /login rather than showing a form', async () => {
+    rows.user = null;
+    await expect(page()).rejects.toThrow('REDIRECT /login');
+  });
+
+  it('without an entry yet, hands over to the opening step, and calls no function at all', async () => {
+    rows.data = [];
     const html = await render();
     expect(html).toContain('data-open-singleton="news"');
+    expect(html).not.toContain('data-form');
     expect(html).not.toContain('<table');
     expect(html).not.toContain('data-new-entry');
     expect(html).toContain('<h1>Fréttir</h1>');
+    expect(rows.rpcs).toEqual([]);
+    expect(rows.tables).toEqual(['entry_list']);
   });
-  it('an ordinary type keeps its list and button', async () => {
+
+  it('hands over as well when the type has several live entries (none is then the singleton), and when Auth says nothing', async () => {
+    rows.data = [{ id: ENTRY_ID }, { id: '00000000-0000-4000-8000-0000000000e2' }];
+    rows.user = null;
+    const html = await render();
+    expect(html).toContain('data-open-singleton="news"');
+    expect(rows.rpcs).toEqual([]);
+  });
+
+  it.each([
+    ['is gone by the time it is read', null],
+    ['is in the trash by then', detail({ status: 'archived' })],
+    ["is another tenant's", detail({ tenant_id: '00000000-0000-4000-8000-0000000000f2' })],
+    ["is another type's", detail({ type: 'events' })],
+  ])('hands over when the entry %s: nothing of it is shown', async (_case, row) => {
+    rows.detail = row;
+    const html = await render();
+    expect(html).toContain('data-open-singleton="news"');
+    expect(html).not.toContain('data-form');
+    expect(html).not.toContain('Um okkur');
+  });
+
+  it('throws a database error, never reading it as "no entry yet"', async () => {
+    rows.error = { code: '57014' };
+    await expect(page()).rejects.toThrow('entry_list: 57014');
+  });
+
+  it('names the page by its label without reading anything', async () => {
+    const metadata = await generateMetadata({ params: Promise.resolve({ tenant: 'acme', type: 'news' }) });
+    expect(metadata.title).toContain('Fréttir');
+    expect(rows.tables).toEqual([]);
+    expect(rows.rpcs).toEqual([]);
+    expect(rows.getUser).toBe(0);
+  });
+});
+
+describe('an ordinary type', () => {
+  it('keeps its list and button, and reads no entry', async () => {
     const html = await render();
     expect(html).toContain('<table');
     expect(html).toContain('data-new-entry');
     expect(html).not.toContain('data-open-singleton');
+    expect(html).not.toContain('data-form');
+    expect(rows.rpcs).toEqual([]);
   });
 });
 
