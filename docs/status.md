@@ -32,7 +32,7 @@ Nothing. The platform readiness initiative ended on 2026-12-11, accepted by Eina
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R16, R17, R18 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
-| **Navigation performance** | Live since 2026-12-11 (#151). Lists, singletons and the overview are about twice as fast; entries and image previews miss their targets: [plans/navigation-performance.md](plans/navigation-performance.md), section 9 | The Dublin experiment, at Einar's word |
+| **Navigation performance** | Live since 2026-12-11 (#151). Lists, singletons and the overview are about twice as fast; entries and image previews miss their targets: [plans/navigation-performance.md](plans/navigation-performance.md), section 9 | Einar's decision on moving the CMS's functions to Dublin (the plan's section 10) |
 
 ## Coming up
 
