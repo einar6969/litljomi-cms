@@ -6,7 +6,7 @@
 import type pg from 'pg';
 import { afterAll, describe, expect, it } from 'vitest';
 import { TENANT } from './fixtures.ts';
-import { closeAll, draftVersion, expectBlocked, ownerQuery, pgAs, revisionData, withTx } from './sql.ts';
+import { closeAll, closeClient, draftVersion, expectBlocked, ownerQuery, pgAs, revisionData, withTx } from './sql.ts';
 
 const one = async <T>(c: pg.Client, text: string, params: unknown[] = []): Promise<T> => {
   const { rows } = await c.query(text, params);
@@ -181,6 +181,60 @@ describe('exactness under concurrency (consideration 1)', () => {
     expect(await requestStatus(u1)).toMatchObject({ status: 'committed' });
     expect(await publishedRev(entryId)).toBeNull();
     expect(await ownerQuery<{ n: number }>('select count(*)::int as n from cms.revisions where entry_id = $1', [entryId])).toEqual([{ n: 1 }]);
+  });
+
+  // The 2026-12-09 deadlock (20261212090000_publish_entry_lock.sql): save_draft locks the draft,
+  // then its draft_refs foreign key takes FOR KEY SHARE on the entry; the commit held the entry FOR
+  // UPDATE and waited for the draft. The editor's session takes the draft first, the worker then
+  // holds the entry and waits on the draft, and only then does the save go on: that interleaving.
+  it('a save of a draft with references while the commit waits on that draft: no deadlock, the publish is superseded', async () => {
+    const target = await entryWithDraft([{ title: 'target' }]);
+    const linked = { title: 'linked', link: { _ref: target.id, _kind: 'entry' } };
+    const { id: entryId, version } = await entryWithDraft([linked]);
+    const requestId = await claimedRequest(entryId, 'publish', version);
+
+    const e = await pgAs('editor_labak');
+    const w = await pgAs('service');
+    try {
+      await e.query('select 1 from cms.drafts where entry_id = $1 for update', [entryId]); // the save's first lock
+      const commit = w.query(`select api.worker_commit_publish($1, $2, 1, 'T', now()) as status`, [requestId, version]);
+      await expectBlocked(w); // holds the request and the entry, waits on the draft
+      // With the entry FOR UPDATE this waited on w, and Postgres broke the cycle with 40P01.
+      const saved = await e.query(`select api.save_draft($1, $2, $3, 1, 'later', null) as version`, [entryId, version, { ...linked, title: 'later' }]);
+      expect(saved.rows[0].version).toBe(version + 1);
+      await e.query('commit');
+      expect((await commit).rows[0].status).toBe('superseded');
+      await w.query('commit');
+    } finally {
+      // A failure (the deadlock this guards against) must leave no locks to the tests after it.
+      await Promise.all([closeClient(e), closeClient(w)]);
+    }
+
+    expect(await requestStatus(requestId)).toMatchObject({
+      status: 'superseded',
+      error: { code: 'superseded', requested_version: version, draft_version: version + 1 },
+    });
+    expect(await publishedRev(entryId)).toBeNull();
+    expect(await draftVersion(entryId)).toBe(version + 1);
+  });
+
+  it('the lighter entry lock still excludes writers of the entry: trash_entry waits for an in-flight commit', async () => {
+    const { id: entryId, version } = await entryWithDraft([{ title: 'trash' }]);
+    const requestId = await claimedRequest(entryId, 'publish', version);
+
+    const w = await pgAs('service');
+    const e = await pgAs('editor_labak');
+    try {
+      expect(await one(w, `select api.worker_commit_publish($1, $2, 1, 'T', now())`, [requestId, version])).toBe('committed');
+      const pending = e.query('select api.trash_entry($1) as result', [entryId]);
+      await expectBlocked(e);
+      await w.query('commit');
+      // It waited, then read the committed pointer: trashing a live entry withdraws it.
+      expect((await pending).rows[0].result).toMatchObject({ withdrawing: true });
+    } finally {
+      await Promise.all([closeClient(e), closeClient(w)]); // the trash is rolled back
+    }
+    expect((await requestStatus(requestId))?.status).toBe('committed');
   });
 
   it('two worker_begin_release calls for one tenant: one row, one null', async () => {
