@@ -1463,10 +1463,13 @@ $put$;
 . ./storage.sh
 for round in file pointer; do n=0; done_=0
   while IFS='|' read -r kind path type cache meta size <&3; do n=$((n + 1)); [ "$kind" = "$round" ] || continue
-    if [ $kind = pointer ]; then # only over the hold's pointer, or the same one: never over a newer release
-      curl -sf --max-time 20 -o files/info "$URL/storage/v1/object/info/public/$path" \
-        && jq -e --arg m "$meta" '.metadata == {"recovery":"hold"} or .metadata == ($m | @base64d | fromjson)' files/info > /dev/null \
-        || { echo "FAILED: $path is neither held nor the ledger's; left as it is" >&2; exit 1; }
+    if [ $kind = pointer ]; then # only where there is none, or over the hold's or the same one: never over a newer release
+      code="$(curl -s --max-time 20 -o files/info -w '%{http_code}' "$URL/storage/v1/object/info/public/$path" || true)"
+      case "$code" in
+        200) jq -e --arg m "$meta" '.metadata == {"recovery":"hold"} or .metadata == ($m | @base64d | fromjson)' files/info > /dev/null ;;
+        400|404) grep -qi 'not.found' files/info ;;
+        *) false ;;
+      esac || { echo "FAILED: $path ($code) is neither held nor the ledger's; left as it is" >&2; exit 1; }
     fi
     upload "files/$n" "$path" "${type:-application/octet-stream}" "${cache:-max-age=3600}" "$meta" && api GET "object/authenticated/$path" files/check < /dev/null && cmp -s files/check "files/$n" \
       || { echo "FAILED: $path. Run it again; if it fails again, stop" >&2; exit 1; }
