@@ -184,11 +184,13 @@ export function EntryForm({
           ))}
         </form>
         <div className="rail">
-          {/* The request carries the version the editor last saw (review focus 3). */}
+          {/* The request carries the version the autosave acknowledged once it has saved what the
+              editor saw when they pressed Publish (review focus 3; 2026-12-11). */}
           <PublishPanel
             entryId={entryId}
             tenantId={tenant.id}
             version={autosave.version}
+            prepare={autosave.prepareToPublish}
             disabled={blocked}
             initiallyPublished={published}
             publishedVersion={publishedVersion}

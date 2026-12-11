@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import type { PublishPreparation } from '@/editor/autosave';
 import { requestPublishAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
@@ -44,6 +45,13 @@ type Props = {
    */
   initialStatus?: PublicationStatusRow | null;
   publish?: typeof requestPublishAction;
+  /**
+   * The form's autosave, asked before a publish request (2026-12-11): it saves what is pending or
+   * in flight and answers the version the server acknowledged, holding later edits until
+   * `release()`; or it refuses (a failed save, a conflict, a lost session), and nothing is sent.
+   * Without it the request carries `version`.
+   */
+  prepare?: () => Promise<PublishPreparation>;
   unpublish?: typeof requestUnpublishAction;
   /** The entry's tenant, for the status read: with it the view reads that tenant's deliveries only. */
   tenantId?: string;
@@ -191,6 +199,7 @@ export function PublishPanel({
   initiallySameAsPublished = false,
   fieldLabels,
   publish = requestPublishAction,
+  prepare,
   unpublish = requestUnpublishAction,
   tenantId,
   loadStatus = loadPublicationStatus,
@@ -342,13 +351,25 @@ export function PublishPanel({
     };
   }, [entryId, tenantId, loadStatus, pollRun]);
 
+  // The autosave's hold on later edits while this panel's publish request is decided.
+  const releaseRef = useRef<(() => void) | null>(null);
+  const releaseHold = useCallback(() => {
+    releaseRef.current?.();
+    releaseRef.current = null;
+  }, []);
+  useEffect(() => releaseHold, [releaseHold]);
+  // One click at a time, also before React has re-rendered the button disabled.
+  const sendingRef = useRef(false);
   const send = useCallback(
-    async (call: () => Promise<PublishActionResult>, sentVersion: number | null) => {
+    async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null) => {
       setBusy(true);
       setNotice(null);
       try {
         const result = await call();
         if ('requestId' in result) {
+          releaseHold();
+          releaseRef.current = release;
+          release = null;
           sentVersionRef.current = sentVersion;
           requestedAtRef.current = Date.now();
           setAwaiting(result.requestId);
@@ -360,13 +381,46 @@ export function PublishPanel({
       } catch {
         setNotice(t.publish.requestFailed);
       } finally {
+        release?.(); // no request was made: nothing to hold edits for
         setBusy(false);
       }
     },
-    [],
+    [releaseHold],
   );
+  const publishNow = useCallback(async () => {
+    if (sendingRef.current) return;
+    sendingRef.current = true;
+    try {
+      if (!prepare) {
+        await send(() => publish(entryId, version), version);
+        return;
+      }
+      setBusy(true);
+      setNotice(null);
+      let prepared: PublishPreparation;
+      try {
+        prepared = await prepare();
+      } catch {
+        prepared = { ok: false };
+      }
+      if (!prepared.ok) {
+        // The form's save notice says why (a failed save, a conflict, a lost session).
+        setBusy(false);
+        return;
+      }
+      const saved = prepared.version;
+      await send(() => publish(entryId, saved), saved, prepared.release);
+    } finally {
+      sendingRef.current = false;
+    }
+  }, [prepare, send, publish, entryId, version]);
 
   const answering = row && answers(row, awaiting) ? row : null;
+  // The worker has decided this panel's request (committed or not): later edits may be saved again.
+  const decided = answering !== null && answering.status !== 'pending' && answering.status !== 'validating';
+  useEffect(() => {
+    if (decided) releaseHold();
+  }, [decided, releaseHold]);
   // A refused publish names its references by title (A10): read once per refused request.
   const refused = refusedEntryIds(answering);
   const refusedKey = answering && refused.length > 0 ? `${answering.request_id}:${refused.join(',')}` : null;
@@ -464,7 +518,7 @@ export function PublishPanel({
         ) : null}
         <div className="pub-acts">
           <div className={published ? 'btns' : 'btns one'}>
-            <Button variant="primary" disabled={disabled || inFlight} onClick={() => void send(() => publish(entryId, version), version)}>
+            <Button variant="primary" disabled={disabled || inFlight} onClick={() => void publishNow()}>
               {t.publish.publish}
             </Button>
             {unpublishControl('unpub-in')}

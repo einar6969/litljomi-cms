@@ -42,6 +42,15 @@ export type AutosaveSnapshot = { version: number; state: AutosaveState; theirs?:
 
 export const DEFAULT_DEBOUNCE_MS = 1500;
 
+/**
+ * How long `prepareToPublish()` holds later edits back at most, should the publish request not be
+ * decided sooner (the worker is slow or down): after it, saves go on and may supersede the request.
+ */
+export const PUBLISH_HOLD_MS = 30_000;
+
+/** What `prepareToPublish()` answers: the saved version to publish, or that nothing may be sent. */
+export type PublishPreparation = { ok: true; version: number; release: () => void } | { ok: false };
+
 /** While signed out, how often the form checks whether the editor has signed in again (M2-17). */
 export const RESUME_POLL_MS = 5000;
 
@@ -56,6 +65,13 @@ export const RESUME_POLL_MS = 5000;
  * editor has signed in again after the session expired. `close()` (sign-out) drops the pending
  * data and the copy for good: the controller saves and stores nothing afterwards, not even when a
  * save that was in flight answers.
+ *
+ * Publishing (2026-12-11): `prepareToPublish()` saves what is pending or waits for the save in
+ * flight, and answers the version the server acknowledged, or refuses when that save fails. From
+ * then on later edits are held: kept pending and in the tab's store, but not sent, until the
+ * returned `release()` (the publish request was decided) or PUBLISH_HOLD_MS. A save during the
+ * commit would make the worker supersede the request (§6.2), so the version published is the one
+ * the editor saw when they pressed Publish, and their later edits become the next draft.
  */
 export class AutosaveController {
   private snapshot: AutosaveSnapshot;
@@ -69,6 +85,13 @@ export class AutosaveController {
   private restoreChecked = false;
   private resuming = false;
   private closed = false;
+  /** The seq of the data the last successful save sent. */
+  private savedSeq = 0;
+  /** The save in flight, to wait for. */
+  private running: Promise<void> | null = null;
+  /** Later edits are held while a publish request is being decided (prepareToPublish). */
+  private holdId = 0;
+  private holdTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly o: AutosaveOptions) {
@@ -92,6 +115,7 @@ export class AutosaveController {
     if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
     if (this.snapshot.state === 'saved') this.set({ state: 'idle' });
     this.clearTimer();
+    if (this.holdTimer !== null) return; // held for a publish: saved on release
     this.timer = setTimeout(() => void this.flush(), this.o.debounceMs ?? DEFAULT_DEBOUNCE_MS);
   }
 
@@ -210,12 +234,66 @@ export class AutosaveController {
     this.set({ state: 'signed_out', theirs: undefined });
   }
 
-  /** Called when the form unmounts: edits still waiting for the debounce are sent once, now. */
-  dispose(): void {
-    const waiting = this.timer !== null;
+  /**
+   * Before a publish request: saves the pending data, or waits for the save in flight, and answers
+   * the version the server acknowledged. Refuses (and holds nothing) if the state is a conflict, a
+   * lost session, a restored copy or sign-out, or if that save does not succeed: the form's own
+   * notice says why. Edits made while this saves are held, as are those after it answers, until
+   * `release()` or PUBLISH_HOLD_MS.
+   */
+  async prepareToPublish(): Promise<PublishPreparation> {
+    if (this.closed || this.blockedState()) return { ok: false };
+    const id = ++this.holdId;
     this.clearTimer();
-    if (waiting) void this.flush();
+    this.clearHoldTimer();
+    this.holdTimer = setTimeout(() => this.releaseHold(id), PUBLISH_HOLD_MS);
+    const clicked = this.seq;
+    for (;;) {
+      if (this.running) {
+        await this.running;
+        continue;
+      }
+      if (id !== this.holdId) return { ok: false }; // a later prepare, or released meanwhile
+      if (this.closed || this.blockedState()) break;
+      // Data from before the click not yet saved: save it now (with any edits since, as it is one
+      // document). A failed save has already left its state.
+      if (this.pending !== null && this.savedSeq < clicked) {
+        const before = this.savedSeq;
+        await this.flush(true);
+        if (this.savedSeq === before) break;
+        continue;
+      }
+      return { ok: true, version: this.snapshot.version, release: () => this.releaseHold(id) };
+    }
+    this.releaseHold(id);
+    return { ok: false };
+  }
+
+  /** Called when the form unmounts: edits still waiting for the debounce, or held, are sent once, now. */
+  dispose(): void {
+    const waiting = this.timer !== null || (this.holdTimer !== null && this.pending !== null);
+    this.clearTimer();
+    this.clearHoldTimer();
+    if (waiting) void this.flush(true);
     this.disposed = true;
+  }
+
+  private blockedState(): boolean {
+    const s = this.snapshot.state;
+    return s === 'conflict' || s === 'signed_out' || s === 'restored';
+  }
+
+  private releaseHold(id: number): void {
+    if (id !== this.holdId || this.holdTimer === null) return;
+    this.clearHoldTimer();
+    // Held edits go now; after a failed save they wait for the next edit or retry, as they would have.
+    const s = this.snapshot.state;
+    if (this.pending !== null && !this.closed && !this.disposed && (s === 'idle' || s === 'saved')) void this.flush();
+  }
+
+  private clearHoldTimer(): void {
+    if (this.holdTimer !== null) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
   }
 
   private clearTimer(): void {
@@ -228,13 +306,22 @@ export class AutosaveController {
     for (const listener of [...this.listeners]) listener();
   }
 
-  private async flush(): Promise<void> {
+  private flush(force = false): Promise<void> {
     this.timer = null;
-    if (this.closed || this.disposed || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
+    if (this.holdTimer !== null && !force) return Promise.resolve(); // held for a publish
     if (this.inFlight) {
-      this.rerun = true;
-      return;
+      if (this.pending !== null) this.rerun = true;
+      return this.running ?? Promise.resolve();
     }
+    const run = this.save();
+    this.running = run;
+    return run.finally(() => {
+      if (this.running === run) this.running = null;
+    });
+  }
+
+  private async save(): Promise<void> {
+    if (this.closed || this.disposed || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
     const { data } = this.pending;
     const sent = this.seq;
     this.inFlight = true;
@@ -249,6 +336,7 @@ export class AutosaveController {
       if (result.ok) {
         const clean = sent === this.seq;
         if (clean) this.pending = null;
+        this.savedSeq = sent;
         next = { version: result.version, state: clean ? 'saved' : 'idle' };
         persistAfter = true;
       } else if (result.code === 'version_conflict') {
@@ -271,7 +359,7 @@ export class AutosaveController {
       this.rerun = false;
       if (next.state === 'saved' || next.state === 'idle') {
         this.clearTimer();
-        void this.flush();
+        void this.flush(); // held edits wait for release
       }
     }
   }
@@ -330,6 +418,7 @@ export type AutosaveActions = {
   keepMine: () => void;
   takeTheirs: () => Record<string, unknown> | null;
   pendingData: () => unknown;
+  prepareToPublish: () => Promise<PublishPreparation>;
 };
 
 export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActions {
@@ -369,6 +458,7 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
       keepMine: () => controller.keepMine(),
       takeTheirs: () => controller.takeTheirs(),
       pendingData: () => controller.pendingData(),
+      prepareToPublish: () => controller.prepareToPublish(),
     }),
     [controller],
   );

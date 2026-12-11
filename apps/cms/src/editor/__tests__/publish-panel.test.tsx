@@ -490,6 +490,75 @@ describe('PublishPanel', () => {
 
 // docs/editor-craft.md section 3: "Birt á vef" has a check in the dot's place, which draws
 // only when the panel itself saw the entry go live during this visit, never on load.
+describe('saving before publishing (2026-12-11)', () => {
+  type Prepared = Awaited<ReturnType<NonNullable<PanelProps['prepare']>>>;
+
+  it('sends the version the autosave acknowledged, not the one it was rendered with', async () => {
+    const release = vi.fn();
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 7, release }));
+    const loadStatus = vi.fn(async () => null);
+    const { publish } = await renderPanel({ loadStatus, version: 4, prepare });
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(0);
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledExactlyOnceWith(ENTRY, 7);
+    expect(release).not.toHaveBeenCalled(); // held until the worker decides
+  });
+
+  it('sends nothing when the save before it fails, and the button works again', async () => {
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: false }));
+    const { publish } = await renderPanel({ loadStatus: vi.fn(async () => null), prepare });
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(0);
+    expect(publish).not.toHaveBeenCalled();
+    expect(button(t.publish.publish)!.disabled).toBe(false);
+  });
+
+  it('a second click while it saves sends nothing more, and the button is disabled meanwhile', async () => {
+    let answer!: (p: Prepared) => void;
+    const release = vi.fn();
+    const prepare = vi.fn(() => new Promise<Prepared>((resolve) => (answer = resolve)));
+    const { publish } = await renderPanel({ loadStatus: vi.fn(async () => null), prepare });
+    const publishButton = button(t.publish.publish)!;
+    await act(async () => {
+      publishButton.click();
+      publishButton.click(); // before React has re-rendered it disabled
+    });
+    expect(publishButton.disabled).toBe(true);
+    await act(async () => answer({ ok: true, version: 5, release }));
+    await advance(0);
+    expect(prepare).toHaveBeenCalledOnce();
+    expect(publish).toHaveBeenCalledExactlyOnceWith(ENTRY, 5);
+  });
+
+  it('a refused request ends the hold at once', async () => {
+    const release = vi.fn();
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, release }));
+    const { publish } = await renderPanel({ loadStatus: vi.fn(async () => null), prepare });
+    publish.mockResolvedValueOnce({ error: 'version_conflict' });
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(0);
+    expect(release).toHaveBeenCalledOnce();
+    expect(container.textContent).toContain(t.publish.superseded);
+  });
+
+  it('ends the hold once the worker has decided the request, not before', async () => {
+    const release = vi.fn();
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, release }));
+    let shown: PublicationStatusRow | null = null;
+    const loadStatus = vi.fn(async () => shown);
+    await renderPanel({ loadStatus, prepare });
+    await act(async () => button(t.publish.publish)!.click());
+    shown = row({ status: 'validating' });
+    await advance(FAST_FROM_MS + FAST_POLL_MS); // the first reads after the request
+    expect(loadStatus.mock.calls.length).toBeGreaterThan(1);
+    expect(release).not.toHaveBeenCalled();
+    shown = row({ status: 'committed' });
+    await advance(FAST_POLL_MS * 2);
+    expect(release).toHaveBeenCalledOnce();
+  });
+});
+
 describe('the live check', () => {
   const check = () => container.querySelector('[data-testid="publish-state"] .dot-check');
 
