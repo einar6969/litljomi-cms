@@ -228,7 +228,7 @@ pnpm --silent --filter ./tools/cli cli provision tenant '<tenant>' --name '<Tena
 
 Before the command runs, check the address character by character. The first client's first invitation went to a mistyped domain.
 
-**The import's editor (step 9b)** is a second address Einar controls, with no authenticator set up. The import signs in with a password only and refuses an account with a verified second factor, having written nothing. A platform admin's own account has one, so it won't do.
+**The import's editor (step 9b)** is a second address Einar controls, with no authenticator set up. The agents' account fits (decision 83; [environment.md](environment.md), section 1); Einar types its password. The import signs in with a password only and refuses an account with a verified second factor, having written nothing. A platform admin's own account has one, so it won't do.
 
 The invitation is the hosted project's `invite` template. If `supabase/templates/` changed since the hosted templates were last pasted, paste them first ([environment.md](environment.md), section 3).
 

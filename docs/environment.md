@@ -31,12 +31,33 @@ How production is configured where no file in this repository holds it: Supabase
 
 **Rules for working here.**
 
-- **Einar does every login and enters every key and password.** An agent works in a dashboard only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
+- **Einar does every login and enters every key and password.** An agent works in a dashboard, and in the CMS, only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
 - **The dashboard can show secrets:** don't open or copy a key on a settings page.
 - **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) needs Einar's authorization (`CLAUDE.md`), and is run only as written in these documents, or after he has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
 - **Never run `supabase config push`:** `supabase/config.toml` describes the local stack and would send its values to production.
 - **A change to an Auth setting, template or hook is followed by section 4.**
 - `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
+
+**The browser pane's sign-ins** (Einar, 2026-12-11). The Claude app's Browser pane keeps its cookies („Keep cookies: Shared“), so a sign-in there lasts across restarts, sessions and worktrees. **Every Code session and Cowork on the machine shares them.**
+
+- The CMS is signed in as the agents' account, below. Einar uses the CMS in his own browser. Supabase's dashboard is signed in as Einar, the organisation's owner: the widest access there is here.
+- **An agent doesn't sign in or out, import or clear cookies, or change „Keep cookies“.** When a sign-in has ended, it asks Einar once and goes on with other work. The CMS ends one after 7 days without use.
+
+**The agents' CMS account** (decision 83).
+
+| | |
+|---|---|
+| Address | `claude@litljomi.is`, an alias Einar reads. He holds the password |
+| User id, the actor in the audit log | `@@UID@@` |
+| Access | Editor on `demo`, `dld` and `labak`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
+| Shared by | Every session and worktree. The audit log says that an agent did something, not which session: the pull request or the session's report says that. SQL run through the connector isn't this account's and doesn't appear as it |
+| Removing it | `provision remove-editor`, at once ([operations.md](operations.md), section 5) |
+
+**In a client's tenant:**
+
+- An agent may open and read it when its task concerns that client.
+- It changes content only when the task asks for it, and publishes, unpublishes or deletes only on Einar's word.
+- Tests run on `demo` or a local stack. If only the client's own tenant will do, Einar approves it first; the test stays an unpublished draft and goes to the trash afterwards.
 
 ## 2. Auth settings
 

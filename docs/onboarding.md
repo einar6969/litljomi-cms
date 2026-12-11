@@ -50,6 +50,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Do:** read what the client needs and what the Hub offers as two separate passes, one arguing for the client only and one for the platform only, then reconcile them. Probe what is uncertain on a local stack before it goes into a plan: the site without a static export, the editor with content of the client's shape, a release of the client's size.
 - **Done:** a roadmap Einar has approved, and the open questions for the client listed for him to ask.
 - **Also decide here:** whether anything waits on the client. For the second client Einar ruled that technical onboarding proceeds independently of them, with no content confirmations: content is kept as the sources have it, and what looks out of date is imported as it stands and listed for the client's review after handover, never a condition. Ask him for this client's rule.
+- **And whether agents get standing access:** the agents' account as an editor on the tenant (decision 83; [environment.md](environment.md), section 1), useful for rehearsals, support and content work. If yes, it is added in step 8 with the same command as an editor.
 - **A tenant that already exists** (test content, an old site record, a staging project): inventory it here, read-only, and plan its removal for step 8 (below).
 - **Trap:** production's daily backups hold the database, not the files, and a restore rolls every client back ([operations.md](operations.md), section 7). So the client's originals stay in its workspace as well.
 
@@ -122,7 +123,7 @@ If the site's main branch deploys to a host the client can see, never push it du
   5. Check every page of the site. Einar publishes one small change: it shows on the site and reaches "Birt á vef". Preview works.
 - **Done:** step 5 holds, and the entries imported before the site was connected read "Birt á vef" without anyone publishing again (section 2, step 11, the end).
 - **If it fails:** the site's previous deployment is one click away in Vercel (Einar), and the site's main branch can be reverted with a new commit. Nothing in the CMS needs undoing.
-- **Afterwards:** the import's editor comes off the tenant (section 5, "Revoke an editor").
+- **Afterwards:** the import's editor comes off the tenant (section 5, "Revoke an editor"), unless it is the agents' account and Einar gave it standing access in step 1.
 - **Trap:** the import refuses an account with an authenticator, and Einar's own has one. And the first invitation went to a mistyped address: check every address character by character. Give `--report` a folder that exists (section 2, step 9b).
 
 On SDK 0.3.0 a publish usually reaches the site in a few seconds, sometimes longer. Describe it to the client that way.

@@ -26,7 +26,8 @@
       "Write(/.env.*.local)",
       "Write(/**/.env)",
       "Write(/**/.env.local)",
-      "Write(/**/.env.*.local)"
+      "Write(/**/.env.*.local)",
+      "Bash(*supabase projects api-keys*)"
     ],
     "ask": [
       "Bash(supabase db reset --linked*)",
@@ -37,7 +38,14 @@
       "Bash(pnpm exec supabase migration repair*)",
       "Bash(npx supabase db reset --linked*)",
       "Bash(npx supabase config push*)",
-      "Bash(npx supabase migration repair*)"
+      "Bash(npx supabase migration repair*)",
+      "Bash(*supabase projects delete*)",
+      "Bash(*supabase backups restore*)",
+      "Bash(*supabase storage rm*)",
+      "Bash(*supabase postgres-config update*)",
+      "Bash(*supabase postgres-config delete*)",
+      "Bash(*supabase network-restrictions update*)",
+      "Bash(*supabase ssl-enforcement update*)"
     ]
   },
   "sandbox": {
