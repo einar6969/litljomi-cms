@@ -25,6 +25,7 @@ import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import { contextFromRead, localStackOrigin, publicMediaUrl, type ReadRef } from './projection-context';
+import { hasPublicCopy } from './public-copy';
 import { callRpc, isApiError } from './rpc';
 import { depthGuarded, issuesOf, validate, type Failure } from './validate';
 import { MEDIA_PRIVATE, privateMediaPath } from './storage-paths';
@@ -386,13 +387,13 @@ type StoredMetadata = { id: string; original_path: string; mime: string; bytes: 
 const METADATA_FIELDS = ['mime', 'bytes', 'width', 'height', 'sha256'] as const;
 
 /** An asset whose stored metadata is not what its original says: the differing fields, or why the original was refused. */
-export type MetadataMismatch = { id: string; fields: string[] } | { id: string; original: 'type' | 'size' };
+export type MetadataMismatch = { id: string; fields: string[] } | { id: string; original: 'type' | 'size' | 'public_copy' };
 
 /**
  * The pending assets (every one has an original in media-private, checked just before) whose
  * stored metadata differs from what their original's bytes say (`inspectImage`, the same
  * derivation the upload's server action uses), in reference order. An original that is not an
- * accepted image of at most 20 MB is a mismatch too. The stored row is read through
+ * accepted image of at most 20 MB is a mismatch too, and so is one with no public copy (S35). The stored row is read through
  * api.worker_asset_metadata; an asset without one, or whose stored path is not the one checked,
  * counts as a mismatch of the path.
  */
@@ -409,11 +410,14 @@ async function mismatchedOriginals(
     const row = stored.get(asset.id);
     // missingOriginals counted a null path as missing, so every path here is set.
     if (!row || asset.path === null || row.original_path !== asset.path) return { id: asset.id, fields: ['original_path'] };
-    const derived = await inspectImage(await readOriginal(asset.path));
+    const bytes = await readOriginal(asset.path);
+    const derived = await inspectImage(bytes);
     if (!derived.ok) return { id: asset.id, original: derived.reason };
     // bigint columns may arrive as numbers or strings; compare their text.
     const fields = METADATA_FIELDS.filter((f) => String(row[f]) !== String(derived[f]));
-    return fields.length > 0 ? { id: asset.id, fields } : null;
+    if (fields.length > 0) return { id: asset.id, fields };
+    // S35: the build publishes the original without its metadata; a file that can't be is refused now.
+    return (await hasPublicCopy(bytes)) ? null : { id: asset.id, original: 'public_copy' };
   };
   const results: Array<MetadataMismatch | null> = [];
   for (let i = 0; i < assets.length; i += ORIGINAL_READS_AT_A_TIME) {

@@ -717,6 +717,19 @@ describe('processRequestById: private originals', () => {
       expect(called('worker_record_alert')).toEqual([mismatchAlert([{ id: A1, original: 'type' }])]);
     });
 
+    // S35: the build publishes a copy without metadata, so a file that has none must stop here, before the commit.
+    it('an original that reads as an image but has no public copy is a mismatch', async () => {
+      const spoiled = png.subarray(0, png.length - 12); // its end is missing: the header still reads
+      storedMetadata = () => [metadataOf(A1, P1, jpeg, 'image/jpeg', 80, 60), metadataOf(A2, P2, spoiled, 'image/png', 40, 30)];
+      const readOriginal = async (path: string) => (path === P1 ? jpeg : spoiled);
+
+      const outcome = await processRequestById('r1', { originalExists: both(), readOriginal });
+
+      expect(outcome).toMatchObject({ status: 'failed_validation', errors: { code: 'asset_mismatch', assetIds: [A2] } });
+      expect(called('worker_record_alert')).toEqual([mismatchAlert([{ id: A2, original: 'public_copy' }])]);
+      expect(called('worker_commit_publish')).toEqual([]);
+    });
+
     it('an asset without a stored row, or with another stored path, is a mismatch of the path', async () => {
       storedMetadata = () => [{ ...metadataOf(A2, P2, png, 'image/png', 40, 30), original_path: `${TENANT_ID}/${A2}/c.png` }];
 
