@@ -1,6 +1,6 @@
 # Navigation performance: investigation and execution plan
 
-**Status: live on production since 2026-12-11 (`29b356d`, PR #151). Lists, singletons and the overview meet their targets; entries and image previews don't yet (section 9). Einar approved the move to Dublin and the slug change S1 the same day (decision 85, PR #153): to be deployed and measured.**
+**Status: live on production since 2026-12-11 (`29b356d`, PR #151; Dublin and the slug change `00db4eb`, PR #153). Navigation meets its targets but for two slower-end figures on DLD. „Birt á vef“ now arrives about 1.5 s later than from Frankfurt, though the page itself is out about as soon (section 11): Einar decides whether to correct that before the initiative closes.**
 
 Evidence is labelled as [working.md](../working.md) asks: **Hosted** (measured on production), **Code** (read in the code or in Next.js's bundled documentation, not measured), **Estimate** (derived from measured parts; not measured as a whole).
 
@@ -367,14 +367,49 @@ The tenants now cost the same: the difference between them was the status read.
 
 **The media library (Hosted).** Not a problem. The library's list opens in 419 ms on demo (8 files), 397 ms on LABAK and 391 ms on DLD (361 files, 60 shown); a file's page in 410–455 ms; the trash in 305–327 ms (n = 4–5 each). Its database reads take 3–11 ms. No work is proposed.
 
-## 11. Open
+## 11. After Dublin (Hosted, 2026-12-11, 12:04–12:11 UTC)
 
-- **Dublin and S1** are approved (decision 85); the measurements after the deployment are outstanding.
-- **R17:** the upgrade rehearsal of [operations.md](../operations.md), section 8, has still not been run in full from its text. #151's migrations were applied without a reset to a database holding identities, not content. It stays an open issue in [status.md](../status.md), to be run with the next migration at the latest.
-- **Four preview deployments of the experiment** remain on the `vefstjorn` project (protected, idle): the Vercel CLI deletes only on a person's approval.
-- **The slow first click** after a deployment or an idle spell, and three earlier outliers of 1.1–1.6 s: Vercel's function timings were not examined.
-- **A busy day on Micro** has not been seen. **Other editors' conditions** (networks, Safari, Firefox): only this machine was measured.
-- **Minor review remarks, written on PR #151:** a request without `Sec-Fetch-Site` passes the read routes' origin check; two small test gaps; the read routes' 500 leaves no server log.
+`production` at `00db4eb`, no migration. Page responses carry `x-vercel-id: dub1::dub1::…`; the demo site's function still answers from `fra1`. No 4xx or 5xx in Supabase's request log and no warning or error in Vercel's. Same machine and method as section 3, starting within two minutes of the deployment, five cycles per tenant, the first included.
+
+| Pathway, median | | Before the initiative | After #151 | **After #153** | Target (section 8) |
+|---|---|---|---|---|---|
+| List | DLD | 616 ms | 371 | **260** (n = 20; p90 about 690) | ≤ 350, p90 ≤ 550: **p90 not met** |
+| | LABAK | 532 | 367 | **234** (n = 15; max 354) | met |
+| | demo | 387 | 367 | **253** (n = 15; max 325) | met |
+| Entry | DLD | 544 | 560 | **289** (n = 10; max 480) | ≤ 400, p90 ≤ 600: met |
+| | LABAK | — | 463 | **272** (n = 5; one of 852) | median met |
+| | demo | 528 | 470 | **287** (n = 5) | met |
+| Singleton | DLD | 967 | 450 | **321** (n = 10; one of 910) | within 50 ms of an entry: met |
+| | LABAK | — | 514 | **289** (n = 5) | met |
+| | demo | 1170 | 429 | **270** (n = 5) | met |
+| Overview | DLD | 778 | 420 | **348** (n = 5) | — |
+| Previews all shown | DLD, entries | 1.2–6.1 s | 1.18 s | **0.67 s** (n = 10; 0.55–1.84) | ≤ 1.0 s, p90 ≤ 1.5: median met |
+| | DLD, „Forsíða“ (12) | 3.2–7.8 s | 1.2 s | **1.35 s** (n = 5; 0.88–1.56) | ≤ 1.0 s: **not met** |
+| | LABAK · demo | — | 0.95 · 0.91 s | **0.58 · 0.50 s** (n = 5 each) | met |
+
+The ambitious column of the first plan (lists ≤ 250 ms, entries ≤ 280 ms) is all but reached. Three of DLD's twenty list clicks took 684–698 ms, one of them the first after the deployment; the others are not explained.
+
+**A call to Supabase from the function** (request log, median at the caller's edge): Auth 13 ms, `my_tenants` 11, `entry_list` 17, `entry_detail_by_id` 12, against 40–80 from Frankfurt.
+
+**Publishing: delivered sooner, confirmed later.** The same small change to one event on `demo`, published from the editor:
+
+| | Frankfurt (n = 4) | Dublin (n = 6) |
+|---|---|---|
+| Release delivered after „Birta“ | 1.9 s | **1.2 s** |
+| „Birt á vef“ confirmed after „Birta“ | 3.2 s (2.9–4.1) | **4.8 s** (4.6–7.0) |
+
+**Why.** The worker checks the page right after the webhook. Its check now enters Vercel's network at Dublin, which has not yet dropped the page the site's function expired in Frankfurt, so the first check gets the old page and the next comes 3 s later (`DEFAULT_POLL_MS`). Polling the page through the Dublin edge during two publishes showed the new version served 2.3 s and 2.0 s after „Birta“, 2.5 s before the confirmation. **So the site is not slower; the badge is late, and never early.** Section 10's estimate (half a second faster) was right for delivery and wrong for the badge. Not tried on DLD or LABAK; the same mechanism holds for them.
+
+**The correction proposed.** When the first check misses, check again after about 0.5, 1 and 2 s before settling into every 3 s. Estimate: „Birt á vef“ at about 2.5 s. What a check proves, the resends, the 60 s window and the retries stay as they are. It is a small change in `privileged/worker/live-check.ts`, with the security review that folder calls for and one sentence of architecture §7.4.
+
+## 12. Open
+
+- **Einar's decision:** the correction above, before or after the initiative closes.
+- **„Forsíða“'s twelve previews** take 0.9–1.6 s; the request makes five calls in series and Storage's signing varies.
+- **Occasional slow clicks** of 0.68–0.91 s remain (5 of 105), the first after a deployment among them. Not explained: Vercel's function timings were not examined.
+- **R17:** the upgrade rehearsal of [operations.md](../operations.md), section 8, has still not been run in full from its text. It stays an open issue of its own in [status.md](../status.md).
+- **A busy day on Micro** has not been seen, and only this machine was measured.
+- **Minor review remarks:** on PR #151 (a request without `Sec-Fetch-Site` passes the read routes' origin check; two small test gaps; a 500 there leaves no server log) and on #153 (one test reads its log a tick too early).
 
 ## Appendix: how to repeat the measurements
 

@@ -225,6 +225,7 @@ describe('the entry page', () => {
     state.slugRows = { 'jolabakstur': { id: ENTRY_ID } };
     state.tenant = { ...TENANT, status: 'suspended' };
     expect(await render('jolabakstur')).toBeNull();
+    await new Promise((resolve) => setTimeout(resolve, 0)); // whatever was started has had its turn
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([]);
   });
 

@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11, after the deployment of `29b356d`: no difference, and nothing waiting to be deployed.
+Last compared with the live systems on 2026-12-11, after the deployment of `00db4eb`: no difference, and nothing waiting to be deployed.
 
 ## Clients
 
@@ -32,7 +32,7 @@ Nothing. The platform readiness initiative ended on 2026-12-11, accepted by Eina
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R16, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
-| **Navigation performance** | Live since 2026-12-11 (#151). Lists, singletons and the overview are about twice as fast; entries and image previews miss their targets: [plans/navigation-performance.md](plans/navigation-performance.md), section 9 | The move of the CMS's functions to Dublin, approved (decision 85, #153): deploy and measure, then close |
+| **Navigation performance** | Live since 2026-12-11 (#151, #153): the CMS's functions run in Dublin, and lists, entries and single pages open about twice as fast or better. „Birt á vef“ arrives about 1.5 s later than before: [plans/navigation-performance.md](plans/navigation-performance.md), section 11 | Einar's word on the correction, then closure |
 
 ## Coming up
 
