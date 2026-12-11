@@ -85,7 +85,7 @@ Known, and accepted or bounded. Not work unless something changes.
 
 | ID | Limitation | Accepted in |
 |---|---|---|
-| R2 | The files in Storage have no backup: a lost original can't be restored. The database can be, to its last daily backup and for every client at once; no restore has ever been tried ([operations.md](operations.md), section 7). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
+| R2 | The files in Storage have no backup: a lost original can't be restored. The database can be, to its last daily backup and for every client at once; no restore has ever been tried, and the steps after it need a rehearsal and SQL that isn't written ([operations.md](operations.md), section 7). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
 | R5 | One maintainer, and one machine that holds the production keys | — |
 | S24 | GitHub doesn't protect `main`: that needs GitHub Pro for a private repository. `main-guard` raises an alert after the fact | Einar, 2026-12-11 |
 | S26, S28 | No CAPTCHA and no account lockout; guesses spread over many addresses are unlimited; TOTP has only Auth's rate limit, whose hosted value isn't shown | Decisions 62, 72, 72.4 |
