@@ -44,7 +44,7 @@ PRs #94 and #99 changed nothing an editor sees.
 
 | When | What | Pull requests | Decisions | Detail at `docs-1.0` |
 |---|---|---|---|---|
-| Dec 2026 | **Documentation Architecture 2.0:** the decision register, the architecture as built, this structure | #143, #144 | 80, 81 | The state before it: the whole tag. The clients' records went to their workspaces |
+| Dec 2026 | **Documentation Architecture 2.0:** the decision register, the architecture as built, this structure | #143, #144 | 80, 81 | The state before it: the whole tag. The clients' records went to their workspaces. **Accepted in full and closed by Einar, 2026-12-11** |
 | Dec 2026 | **Publishing in seconds:** from about a minute to about 4 s, by reading the release from Storage's origin, side-by-side build steps and follow-on builds | #118–#140 | 77, 78, 79 | `docs/plans/2026-12-08-publish-latency-closure.md`, which indexes the rest |
 | Dec 2026 | **The trash,** replacing the archive: 30 days to restore, then permanent deletion | #113, #114 | — (Einar, 2026-12-03) | `docs/plans/2026-12-03-trash.md` |
 | Dec 2026 | **Status by content:** an undone edit reads „Birt á vef“ again | #115 | — | `docs/plans/2026-11-16-proposal-content-aware-status.md` |

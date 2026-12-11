@@ -26,18 +26,18 @@ Each README says where the client's workspace and site repository are. Client bu
 
 Nothing.
 
-**Next, by Einar's priority (2026-12-11):** S34 (security) and S35 (privacy) below, each as work of its own. After them, and independent of them and of each other: R15, R16 and R17. None has been started.
+**Next, by Einar's priority (2026-12-11):** S34 (security) and S35 (privacy) below, each as work of its own. R15, R16 and R17 are future improvements, independent of them and of each other. None has been started.
 
 ## Coming up: DLD's move to `dld.is`
 
 Planned for 14–18 December 2026. The launch itself is run from DLD's workspace: DNS and Microsoft 365, the redirects from the old site, indexing and the site's own address are in its `docs/go-live-checklist.md` and `docs/open-items.md` (LB-7, LB-8). **The Hub's part, which none of that does by itself:**
 
-1. **The CMS has three addresses recorded for the site,** all at `dld.litljomi.is` (read in production 2026-12-11): the site, the notification after a publish (`revalidate_url`) and preview. Preview moves with `provision preview-url` ([operations.md](operations.md), section 2, step 11d). **For the other two there is no command** (A5). Either A5 is built first, or they are changed by one SQL statement, rehearsed on a local stack and shown to Einar with its row count.
+1. **The CMS has three addresses recorded for the site,** all at `dld.litljomi.is` (read in production 2026-12-11): the site, the notification after a publish (`revalidate_url`) and preview. Preview moves with `provision preview-url` ([operations.md](operations.md), section 2, step 11d). **For the other two there is no command** (A5), so they are changed by one SQL statement, once (Einar, 2026-12-11). It is rehearsed on a local stack, reviewed, and shown to Einar with its row count; **he approves the exact operation before it runs on production.**
 2. **The order matters, because the CMS follows no redirect** when it notifies a site or checks it. First `dld.is` serves the new site, then the addresses are moved, and only then may `dld.litljomi.is` redirect. Redirect too early, and a publish or a withdrawal reaches the site up to an hour late, and isn't confirmed while the recorded address redirects.
 3. **Afterwards,** check that a publish is confirmed („Birt á vef“) and that „Forskoða“ opens on `dld.is`, and update the address here and in [modules/dld/README.md](../modules/dld/README.md).
 4. **Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
 
-**Needs Einar:** whether A5 is built or SQL is used; the SQL statement; the DNS change; the site's merge.
+**Needs Einar:** his approval of the exact SQL; the DNS change; the site's merge.
 
 ## Open issues
 
@@ -52,7 +52,7 @@ Reasoned from the code unless it says otherwise.
 | S34 | **P1** | **Emailed links can perhaps be blocked by an outsider.** Links are verified on the CMS server (`apps/cms/src/app/auth/confirm/actions.ts`), so Auth's limit of 30 verifications per 5 minutes counts the server's address, for everyone together. Posting random hashes could use it up and block invitations and password resets for a while. The console's TOTP code is verified on the server too, under its own limit. **Not measured** | Measure it on a local stack or a test project. Then verify links from the browser, or limit the confirm page |
 | S31 | P3 | Three narrow gaps in sign-in: a confirm link can replace a signed-in session without asking when that session's access has just expired, and the replaced session isn't revoked at Auth; if `/auth/refresh` hangs, the link's token hash stays in the browser's history; and signing out from a machine whose clock is well behind may not revoke the session | — |
 | S21 | P2 | Signing out, or signing in with a password, doesn't revoke a pending link's session: it stays valid until it expires | Revoke it at Auth |
-| S25 | P2 | A failed build's error message can quote a fragment of published text into `releases.error`, the audit log and perhaps the alert email | Never let a message quote a payload |
+| S25 | P2 | A failed build's error message can quote a fragment of published text into `releases.error`, the audit log and perhaps the alert email. In the same way, the schema's message for a duplicate item key quotes the key as given (`packages/schema/src/fields/list.ts`), so a draft crafted outside the editor can put its text into `publish_requests.error` | Never let a message quote a payload |
 | S30 | P3 | An oversized `next` in a link makes the browser drop the cookie that asks for a password. Only the link's holder can do it, to themselves | Cap `next` |
 | S19 | **P1** | Cloud sessions, if used again, hold connectors to hosted systems, kept in check only by instruction | Einar decides before they are used |
 
@@ -102,7 +102,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B3 | A web-sized public copy of each image (at most 2,560 px, no EXIF or GPS) | Would also settle S35. Design: `docs-1.0:docs/plans/media-library.md` §7.2 |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
 | B4, B5, B6 | Documents (PDF), tags and folders in the library | The same design, §7 |
-| A5 | Moving a site to another address, or retiring it, without SQL | **DLD's move to `dld.is` needs this, or SQL:** see "Coming up" above |
+| A5 | Moving a site to another address, or retiring it, without SQL | Not needed for DLD's move to `dld.is`, which uses SQL once: see "Coming up" above |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
