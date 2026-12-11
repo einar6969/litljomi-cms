@@ -742,6 +742,27 @@ curl -s -o /dev/null -w 'worker, no header: %{http_code}\n' -X POST -H 'Content-
 curl -s -o /dev/null -w 'worker, wrong header: %{http_code}\n' -X POST -H 'Content-Type: application/json' -H 'x-cms-internal-secret: not-the-internal-secret' -d '{"requestId":"00000000-0000-0000-0000-000000000000"}' "$H/api/internal/worker"
 ```
 
+### The sweep's heartbeat
+
+**HOSTED.** Owner: Einar. A call to a secret address at Healthchecks.io after every sweep in which no step failed (§8.4, decision 88). The address is shown by the service, so it is copied from there straight into Vercel, and nowhere else.
+
+**Set up, or replace the address:**
+
+1. At Healthchecks.io, a check named `vefstjorn sweep`: schedule **Simple**, period **1 minute**, grace time **10 minutes**, with an email to the platform admin on. To replace a leaked address, make a new check.
+2. In Vercel, the project `vefstjorn`, Settings, Environment Variables: `CMS_HEARTBEAT_URL`, the check's ping URL, **Production** only, **Sensitive**.
+3. It takes effect with the next production deployment (section 8), or a redeploy as above. Delete the old check, if there was one, after step 4.
+4. **Verify:** the check turns **up** within two minutes and its log gains a call a minute. **Look there, not in Vercel:** the service answers `200` to an address it doesn't know. The CMS project's logs hold no `heartbeat not sent`.
+
+**Prove the email once:** a second check, period 1 minute and grace 1 minute, pinged once from its own page (a check that was never pinged raises nothing). The email comes about two minutes later. Delete that check.
+
+**When the email comes,** no sweep has succeeded for about ten minutes, so publishing may stand still. Sites go on serving what they have. Look in this order:
+
+1. The CMS project's logs for `/api/cron/sweep`. No lines: the cron isn't running, or the project is paused. `500`: the lines `[cms-alert] worker.step_failed` name the step and the code.
+2. `http_5xx`, `cloudflare_…` or `network` on every step: Supabase can't be reached. Its dashboard and status page say more. `57014`: a statement's time limit.
+3. Only `heartbeat not sent`, while the sweeps answer `200`: the fault is between Vercel and Healthchecks.io, and the CMS is well.
+
+When the sweep recovers, the service says so by itself. **If the CMS is paused on purpose** (section 7), the email is expected: pause the check too.
+
 ### The Supabase secret key
 
 **HOSTED.** Owner: Einar creates the key and enters it; a session does the rest. Last rotated on 2026-11-12. The CMS's key is the secret key named `cms_prod_2026_11`. It lives only in `SUPABASE_SECRET_KEY` on the Vercel project `vefstjorn` (production) and in Einar's `.env.production.local` for `tools/cli`. The legacy JWT keys (`anon`, `service_role`) are disabled in the `apikey` header; nothing in the Hub uses them.
@@ -1085,6 +1106,8 @@ For anything but entries (an editor's membership, a site's address), read the va
 ```sh
 vercel project pause vefstjorn
 ```
+
+The sweep's heartbeat stops with it, so its email is expected (section 4).
 
 **Verify:** `https://vefstjorn.is` no longer shows the sign-in page, and no preview deployment of `vefstjorn` is Ready. The clients' sites are other projects and go on. **Wait 5 minutes:** a worker that was running may take that long.
 

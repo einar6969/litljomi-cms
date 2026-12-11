@@ -7,6 +7,9 @@ import { deliverTenant, followOnBuilds } from './deliver';
 import { processRequestById } from './process-request';
 import { runSweep } from './sweep';
 
+/** For the cron route, which may import nothing of the worker but this file. */
+export { sendHeartbeat } from './heartbeat';
+
 /**
  * Poll and timeout of the live checks (§7.4 defaults: 3 s and 60 s); injectable for tests.
  * `arrivedAt` is when the route received the request (epoch ms): the platform's maxDuration runs

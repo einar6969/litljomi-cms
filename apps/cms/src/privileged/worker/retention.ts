@@ -99,6 +99,6 @@ async function removeAll(db: SupabaseClient, bucket: string, names: string[]): P
   for (let i = 0; i < names.length; i += REMOVE_BATCH) {
     const batch = names.slice(i, i + REMOVE_BATCH);
     const { error } = await db.storage.from(bucket).remove(batch);
-    if (error) throw new Error(`${bucket} remove(${batch.length} objects): ${error.message}`);
+    if (error) throw new Error(`${bucket} remove(${batch.length} objects): ${error.message}`, { cause: error });
   }
 }

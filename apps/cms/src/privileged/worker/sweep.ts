@@ -56,9 +56,10 @@
 //
 // A failing step does not stop the next one; the sweep throws at the end if any step failed, so
 // the cron route reports it. Before it throws, it raises one alert per failed step
-// (`worker.step_failed`, §8.4: worker failures alert the platform admin), with the step and an
-// hour bucket of the sweep's clock: the email goes out once per step and hour (incidentOf), so a
-// step that fails every minute sends one email an hour, not one a minute and not just one ever.
+// (`worker.step_failed`, §8.4: worker failures alert the platform admin), with the step, the code of
+// its first failure (failure-code.ts; never a message) and an hour bucket of the sweep's clock: the
+// email goes out once per step and hour (incidentOf), so a step that fails every minute sends one
+// email an hour, not one a minute and not just one ever.
 import type { Bundle } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
@@ -77,6 +78,7 @@ import {
 } from './deliver';
 import { readBundle } from './bundles';
 import { checkEntriesBeforeSite } from './entry-checks';
+import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { removeExpiredReleaseFiles } from './retention';
@@ -205,12 +207,13 @@ export const hourBucket = (at: string): string => new Date(at).toISOString().sli
 export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   const db = createAdminClient();
   const errors: unknown[] = [];
-  /** Failures per step, in the order the steps first failed. */
-  const failures = new Map<SweepStep, number>();
+  /** Failures per step and the code of the first, in the order the steps first failed. */
+  const failures = new Map<SweepStep, { count: number; code: string }>();
   const failed = (step: SweepStep) => (error: unknown) => {
     console.error(`[cms-worker] sweep: ${STEP_LABELS[step]} failed`, error);
     errors.push(error);
-    failures.set(step, (failures.get(step) ?? 0) + 1);
+    const first = failures.get(step);
+    failures.set(step, { count: (first?.count ?? 0) + 1, code: first?.code ?? failureCodeOf(error) });
   };
 
   // 0. Stale building releases, before anything is built.
@@ -278,7 +281,7 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   if (errors.length > 0) {
     // One alert per failed step; alert() never rejects. Platform alerts: no tenant.
     const bucket = hourBucket(clockOf(options));
-    for (const [step, count] of failures) await alert('worker.step_failed', { step, failures: count, bucket });
+    for (const [step, { count, code }] of failures) await alert('worker.step_failed', { step, code, failures: count, bucket });
     throw new AggregateError(errors, `sweep: ${errors.length} step(s) failed`);
   }
 }

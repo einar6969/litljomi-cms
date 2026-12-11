@@ -1,23 +1,39 @@
 import type { SupabaseClient } from '../../lib/supabase/types';
+import { safeCode, transportCode, withoutPage } from './failure-code';
 
-/** An error returned by an `api` function, with its SQLSTATE and message (decision 3). */
+/**
+ * An error of a call to an `api` function. `code` and `dbMessage` are the database's own (SQLSTATE and
+ * message, decision 3), and `code` is empty when the answer did not come from the database.
+ * `failureCode` says what failed in every case (failure-code.ts): it is for alerts, never for a
+ * decision about the request.
+ */
 export class WorkerRpcError extends Error {
   readonly fn: string;
   readonly code: string;
   readonly dbMessage: string;
-  constructor(fn: string, code: string, message: string) {
-    super(`${fn}: ${code} ${message}`);
+  readonly failureCode: string;
+  constructor(fn: string, code: string, message: string, failureCode: string = safeCode(code)) {
+    super(code ? `${fn}: ${code} ${message}` : `${fn}: ${failureCode} ${message}`.trimEnd());
     this.name = 'WorkerRpcError';
     this.fn = fn;
     this.code = code;
     this.dbMessage = message;
+    this.failureCode = failureCode;
   }
 }
 
-/** Calls an `api` function and returns its result; a database error is thrown as WorkerRpcError. */
+/**
+ * Calls an `api` function and returns its result; an error is thrown as WorkerRpcError. An error the
+ * database answered with keeps its code and message. One without a code came from something in
+ * between (a gateway's page, a failed connection): it gets a failure code, and a page is never kept.
+ */
 export async function callRpc<T>(db: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await db.rpc(fn, args);
-  if (error) throw new WorkerRpcError(fn, error.code ?? '', error.message ?? '');
+  const { data, error, status } = await db.rpc(fn, args);
+  if (error) {
+    const message = error.message ?? '';
+    if (error.code) throw new WorkerRpcError(fn, error.code, message);
+    throw new WorkerRpcError(fn, '', withoutPage(message), transportCode(status, message));
+  }
   return data as T;
 }
 
