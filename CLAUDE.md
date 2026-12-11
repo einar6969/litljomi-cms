@@ -4,7 +4,7 @@ This repository holds Litljómi CMS Hub: one Litljómi-owned CMS platform (a Nex
 
 ## Where things stand
 
-Start with `docs/king/BRIEF.md` ("Where things stand") and `docs/king/OPEN-ISSUES.md`. Rulings are the numbered decisions in `docs/plans/2026-11-01-m0-m1.md`. The spec is `docs/architecture.md`; Einar's rulings override it, and the spec is then amended to match. If a plan and the spec disagree and Einar hasn't ruled, ask him.
+Start with `docs/king/BRIEF.md` ("Where things stand") and `docs/king/OPEN-ISSUES.md`. Rulings are the numbered decisions in `docs/decisions.md`. The spec is `docs/architecture.md`, and its Guarantees bind; Einar's rulings override it, and the spec is then amended to match. If the code breaks a Guarantee, report it; don't edit the Guarantee to match. If a plan and the spec disagree and Einar hasn't ruled, ask him.
 
 The Supabase project `rwpgpfsmhhtimauvpoyt` is **production** (decision 74), on the Free plan, with no backups yet. Treat it accordingly.
 

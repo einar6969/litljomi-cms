@@ -106,7 +106,7 @@ Delivered and verified, in brief:
 
 ## 5. Decisions that matter
 
-All numbered decisions are in `docs/plans/2026-11-01-m0-m1.md`, despite its name. They start at about line 240 and quote Einar. Start with these:
+All numbered decisions are in `docs/decisions.md` and quote Einar. Start with these:
 
 | Decision | Why it matters |
 |---|---|
@@ -301,7 +301,7 @@ Test content stays on the production project, because entries can't be deleted t
 |---|---|
 | The rules of the repo | `CLAUDE.md`, `docs/execution/environment.md`, `gates.json` |
 | The spec | `docs/architecture.md` |
-| Plans | `docs/plans/m2.md`, `m3.md`, `m4.md`; M0, M1 and every decision in `2026-11-01-m0-m1.md` |
+| Plans | `docs/plans/m2.md`, `m3.md`, `m4.md`; M0 and M1 in `2026-11-01-m0-m1.md`; every decision in `docs/decisions.md` |
 | Checkpoint reports | `docs/execution/checkpoints/C0.md` to `C6.md`. C6 is the latest |
 | M1 reviews | `docs/execution/reviews/`. It stops at M1 |
 | M2 and M3 reviews | PR comments on GitHub |
