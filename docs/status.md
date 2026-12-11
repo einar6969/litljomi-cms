@@ -31,7 +31,7 @@ Nothing. The platform readiness initiative ended on 2026-12-11 ([history.md](his
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the run |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
-| R11, R15, R16, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
+| R11, R15, R16, R17, R18 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
 
@@ -71,6 +71,7 @@ Reasoned from the code unless it says otherwise.
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
 | R17 | P2 | **The upgrade rehearsal is written down but nobody has run it from the text** ([operations.md](operations.md), section 8). `CLAUDE.md` requires it of every migration, and what is behind it is a backup that can be a day old and takes every client back | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
+| R18 | P2 | **There are backups of the database, but no rehearsed way to restore one.** A restore brings back removed editors, withdrawn content and old secrets, and can put a site back on an older release within an hour. Found by reading the code, 2026-12-11; what a restore has to take care of is in [operations.md](operations.md), section 7. Recovering single items from a copy in a new project needs none of it | Write the procedure out and rehearse it on a local stack |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
@@ -85,7 +86,7 @@ Known, and accepted or bounded. Not work unless something changes.
 
 | ID | Limitation | Accepted in |
 |---|---|---|
-| R2 | The files in Storage have no backup: a lost original can't be restored. The database can be, to its last daily backup and for every client at once; no restore has ever been tried, and the steps after it need a rehearsal and SQL that isn't written ([operations.md](operations.md), section 7). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
+| R2 | The files in Storage have no backup: a lost original can't be restored. The database can be, to its last daily backup and for every client at once; a restore has never been rehearsed, and isn't run until it has been (R18). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
 | R5 | One maintainer, and one machine that holds the production keys | — |
 | S24 | GitHub doesn't protect `main`: that needs GitHub Pro for a private repository. `main-guard` raises an alert after the fact | Einar, 2026-12-11 |
 | S26, S28 | No CAPTCHA and no account lockout; guesses spread over many addresses are unlimited; TOTP has only Auth's rate limit, whose hosted value isn't shown | Decisions 62, 72, 72.4 |
