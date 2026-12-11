@@ -24,20 +24,36 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-Nothing.
+**Platform readiness** (Einar, 2026-12-11). Nothing of it is deployed.
 
-**Next, by Einar's priority (2026-12-11):** S34 (security) and S35 (privacy) below, each as work of its own. R15, R16 and R17 are future improvements, independent of them and of each other. None has been started.
+| What | State | Needs Einar |
+|---|---|---|
+| **S35,** metadata in published images | The fix and the clean-up are in pull request #145 | The wording of decision 82, the deploy, then the clean-up of live files |
+| **A5,** the CMS's addresses for DLD | Rehearsed: [plans/dld-address.md](plans/dld-address.md) | His approval of the run, once `dld.is` serves the site |
+| **S34,** limits on emailed links | A design: [plans/link-verification.md](plans/link-verification.md). Not before DLD's launch | Approval of the design |
+| **Supabase Pro** | Below | The upgrade, before DLD's launch |
 
-## Coming up: DLD's move to `dld.is`
+**Media delivery** is a future initiative, gathered in [plans/media-delivery.md](plans/media-delivery.md) and not started. R15, R16 and R17 are future improvements, independent of each other.
 
-Planned for 14–18 December 2026. The launch itself is run from DLD's workspace: DNS and Microsoft 365, the redirects from the old site, indexing and the site's own address are in its `docs/go-live-checklist.md` and `docs/open-items.md` (LB-7, LB-8). **The Hub's part, which none of that does by itself:**
+## Coming up
 
-1. **The CMS has three addresses recorded for the site,** all at `dld.litljomi.is` (read in production 2026-12-11): the site, the notification after a publish (`revalidate_url`) and preview. Preview moves with `provision preview-url` ([operations.md](operations.md), section 2, step 11d). **For the other two there is no command** (A5), so they are changed by one SQL statement, once (Einar, 2026-12-11). It is rehearsed on a local stack, reviewed, and shown to Einar with its row count; **he approves the exact operation before it runs on production.**
-2. **The order matters, because the CMS follows no redirect** when it notifies a site or checks it. First `dld.is` serves the new site, then the addresses are moved, and only then may `dld.litljomi.is` redirect. Redirect too early, and a publish or a withdrawal reaches the site up to an hour late, and isn't confirmed while the recorded address redirects.
-3. **Afterwards,** check that a publish is confirmed („Birt á vef“) and that „Forskoða“ opens on `dld.is`, and update the address here and in [modules/dld/README.md](../modules/dld/README.md).
-4. **Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
+### Supabase Pro
 
-**Needs Einar:** his approval of the exact SQL; the DNS change; the site's merge.
+**The project is over the Free plan's storage:** 1.69 GB in files against 1 GB (read in Storage, 2026-12-11), growing by about half a gigabyte a week. Traffic is probably over too: by the logs, about 1.7 GB of images were sent in the 24 hours to 2026-12-11 05:30 UTC (an estimate, files times requests), against 5 GB cached and 5 GB uncached a month. Supabase's own usage page needs Einar's sign-in and wasn't read. An organisation that stays over can be paused, made read-only or answered with 402 on every request, **images included**. Supabase does do it: it has dropped requests to another organisation of Einar's for this. Einar has decided in principle to upgrade, and does it himself. **The organisation to upgrade is „Litljómi“, the one that holds „vefstjorn“.**
+
+With the upgrade:
+
+1. **Leave the spend cap on.** It covers storage, traffic and image transformations.
+2. **Turn image transformations off** in Storage's settings. Pro turns on a public address that resizes any public image, billed past 100 source images a month; nothing here uses it.
+3. **Compute** stays at its present size, billed as Micro and covered by the included credit, until it is raised to Micro by hand, which restarts the database.
+4. **The CDN changes by itself** (Smart CDN): it drops a changed or deleted file within about a minute. Publish once on `demo` afterwards and see „Birt á vef“.
+5. **Daily backups begin,** kept 7 days: the database only, **not the files in Storage.** Then R2 below, [environment.md](environment.md) section 1, the architecture's §2.2 and §8.4, and [operations.md](operations.md) section 7 are brought up to date.
+
+### DLD's move to `dld.is`
+
+Planned for 14–18 December 2026, and run from DLD's workspace (`docs/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect.
+
+**Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
 
 ## Open issues
 
@@ -49,7 +65,7 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| S34 | **P1** | **Emailed links can perhaps be blocked by an outsider.** Links are verified on the CMS server (`apps/cms/src/app/auth/confirm/actions.ts`), so Auth's limit of 30 verifications per 5 minutes counts the server's address, for everyone together. Posting random hashes could use it up and block invitations and password resets for a while. The console's TOTP code is verified on the server too, under its own limit. **Not measured** | Measure it on a local stack or a test project. Then verify links from the browser, or limit the confirm page |
+| S34 | P2 | **An outsider can make emailed links fail some of the time.** The CMS server verifies them ([actions.ts](../apps/cms/src/app/auth/confirm/actions.ts)), so Auth's limit (30 at once, then one per 10 s) counts the server's address, not the visitor's. Reproduced on a disposable local server, 2026-12-11: 35 anonymous posts, and a valid invitation is called invalid; it works again shortly after. Production uses many addresses, so there it would be intermittent. Nobody has a link waiting. The console's TOTP code isn't open to outsiders | Einar approves the design: [plans/link-verification.md](plans/link-verification.md) |
 | S31 | P3 | Three narrow gaps in sign-in: a confirm link can replace a signed-in session without asking when that session's access has just expired, and the replaced session isn't revoked at Auth; if `/auth/refresh` hangs, the link's token hash stays in the browser's history; and signing out from a machine whose clock is well behind may not revoke the session | — |
 | S21 | P2 | Signing out, or signing in with a password, doesn't revoke a pending link's session: it stays valid until it expires | Revoke it at Auth |
 | S25 | P2 | A failed build's error message can quote a fragment of published text into `releases.error`, the audit log and perhaps the alert email. In the same way, the schema's message for a duplicate item key quotes the key as given (`packages/schema/src/fields/list.ts`), so a draft crafted outside the editor can put its text into `publish_requests.error` | Never let a message quote a payload |
@@ -80,11 +96,12 @@ Known, and accepted or bounded. Not work unless something changes.
 
 | ID | Limitation | Accepted in |
 |---|---|---|
-| R2 | No backups: a lost database can't be restored. No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
+| R2 | No backups: a lost database can't be restored (Supabase Pro changes this for the database, not for files: above). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
 | R5 | One maintainer, and one machine that holds the production keys | — |
 | S24 | GitHub doesn't protect `main`: that needs GitHub Pro for a private repository. `main-guard` raises an alert after the fact | Einar, 2026-12-11 |
 | S26, S28 | No CAPTCHA and no account lockout; guesses spread over many addresses are unlimited; TOTP has only Auth's rate limit, whose hosted value isn't shown | Decisions 62, 72, 72.4 |
 | — | Auth's `/otp` endpoint reveals whether an address has an account | Decision 38 |
+| — | Someone who knows an editor's address can keep replacing that person's reset link, and use up the 100 emails an hour all tenants share. Read in Auth's code, not tried | Decision 72 (no CAPTCHA), confirmed by Einar, 2026-12-11 |
 | — | A signed-in editor can slow the editor for others with a heavy filter, for up to 3 s at a time | Decision 67 |
 | — | An agent with repository and CLI access can reach production | Decisions 65, 75 |
 | — | Suspending a tenant before withdrawn content has left public storage keeps it public | Operations, section 5 |
@@ -99,10 +116,10 @@ Ideas and deferred work. Each starts only at Einar's word.
 
 | ID | What | Note |
 |---|---|---|
-| B3 | A web-sized public copy of each image (at most 2,560 px, no EXIF or GPS) | Would also settle S35. Design: `docs-1.0:docs/plans/media-library.md` §7.2 |
+| B3 | **Media delivery:** image sizes, caching, traffic and indexing, with a web-sized public copy of each image | A future initiative of its own: [plans/media-delivery.md](plans/media-delivery.md) |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
 | B4, B5, B6 | Documents (PDF), tags and folders in the library | The same design, §7 |
-| A5 | Moving a site to another address, or retiring it, without SQL | Not needed for DLD's move to `dld.is`, which uses SQL once: see "Coming up" above |
+| A5 | Moving a site to another address, or retiring it, without SQL | Not needed for DLD's move to `dld.is`, which uses SQL once: [plans/dld-address.md](plans/dld-address.md) |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
