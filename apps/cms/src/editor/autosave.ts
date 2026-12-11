@@ -326,15 +326,16 @@ export class AutosaveController {
       if (this.pending !== null) this.rerun = true;
       return this.running ?? Promise.resolve();
     }
-    const run = this.save();
+    const run = this.save(force);
     this.running = run;
     return run.finally(() => {
       if (this.running === run) this.running = null;
     });
   }
 
-  private async save(): Promise<void> {
-    if (this.closed || this.disposed || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
+  /** `force`: also after unmount, for the edits `dispose` sends once (directly or after a save in flight). */
+  private async save(force = false): Promise<void> {
+    if (this.closed || (this.disposed && !force) || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
     const { data } = this.pending;
     const sent = this.seq;
     this.inFlight = true;
@@ -372,7 +373,7 @@ export class AutosaveController {
       this.rerun = false;
       if (next.state === 'saved' || next.state === 'idle') {
         this.clearTimer();
-        void this.flush(); // held edits wait for release
+        void this.flush(this.disposed); // held edits wait for release; after unmount, sent once
       }
     }
   }

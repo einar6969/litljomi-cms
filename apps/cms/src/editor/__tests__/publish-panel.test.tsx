@@ -529,6 +529,19 @@ describe('saving before publishing (2026-12-11)', () => {
     expect(publish).toHaveBeenCalledExactlyOnceWith(ENTRY, 5);
   });
 
+  it('leaving the page while it saves sends no request, and ends the hold', async () => {
+    let answer!: (p: Prepared) => void;
+    const release = vi.fn();
+    const prepare = vi.fn(() => new Promise<Prepared>((resolve) => (answer = resolve)));
+    const { publish } = await renderPanel({ loadStatus: vi.fn(async () => null), prepare });
+    await act(async () => button(t.publish.publish)!.click());
+    await act(async () => root.unmount());
+    await act(async () => answer({ ok: true, version: 5, release }));
+    expect(publish).not.toHaveBeenCalled();
+    expect(release).toHaveBeenCalledOnce();
+    root = createRoot(container); // afterEach unmounts again
+  });
+
   it('a refused request ends the hold at once', async () => {
     const release = vi.fn();
     const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, release }));

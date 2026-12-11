@@ -284,6 +284,31 @@ describe('saving before a publish request (2026-12-11)', () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it('unmounting while it saves refuses, and the edits are sent once, now', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 2 }); // held
+    c.dispose();
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toEqual({ ok: false });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+  });
+
+  it('a save that throws while it prepares releases the hold, so later edits are not held', async () => {
+    const save = vi.fn<Save>().mockRejectedValueOnce(new Error('network')).mockResolvedValue({ ok: true, version: 4 });
+    const c = controllerFor(save, { sessionIsValid: async () => { throw new Error('session check'); } });
+    c.schedule({ n: 1 });
+    await c.prepareToPublish().catch(() => undefined);
+    c.retry();
+    await pause(0);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 3, { n: 1 });
+  });
+
   it('if the hold ends during its own slow save, it refuses, and edits typed meanwhile are saved after that save', async () => {
     let finish!: (r: Result) => void;
     const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
