@@ -83,7 +83,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [71](#71) | Restrictions dropped for UI work | History | UI build rules of November; replaced by 73 and 75 |
 | [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
 | [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75 |
-| [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The rest stands |
+| [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The project is on Supabase Pro since 2026-12-11, with daily backups of the database. The rest stands |
 | [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11) |
 | [76](#76) | Production plan approved | History | Plan carried out on 2026-11-12 |
 | [77](#77) | Publishing latency: origin-first delivery is the standard; the initiative closes | Active in part | Items 1 to 5 stand. Item 6 was taken up by 78; item 7 is closed by 79 |
@@ -91,7 +91,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [79](#79) | Publishing latency: the initiative accepted; R12 closed; the remaining items deferred | Active | The deferred items are tracked as open issues |
 | [80](#80) | One tenant per client | Active |  |
 | [81](#81) | Slugs are never part of the editor | Active |  |
-| [82](#82) | Public images carry no metadata | Active |  |
+| [82](#82) | Public images carry no metadata | Active | The one-time exception was used on 2026-12-11 and is over |
 
 ## The decisions
 
@@ -861,7 +861,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 74
 
-*Active in part. LABAK is no longer parked: it was onboarded in November 2026. The rest stands.*
+*Active in part. LABAK is no longer parked: it was onboarded in November 2026. The project is on Supabase Pro since 2026-12-11, with daily backups of the database. The rest stands.*
 
 74. **Production: the current project, a new domain, and a new client before M6 (Einar, 2026-11-12).** Einar in chat, verbatim: "the spec is no holy bible. for example, i dont see a reason for not using the current supabase free plan and staging project as the prod project. M6 is parked for now, i want to onboard a new client of mine first. here is how i see the next steps: 1. production 2. connect new client. ive decided on using a new domain for the production: vefstjorn.is". So: the Supabase project `rwpgpfsmhhtimauvpoyt` (Free plan) becomes production instead of a new Pro project (replacing spec §2.2’s Pro organisation and decision 42’s deferral); the CMS’s production domain is `vefstjorn.is`, not `cms.litljomi.is`; M6 (LABAK) is parked, and the next work is (1) production, (2) onboarding a new client. The spec is amended once the details are settled.
 
@@ -999,7 +999,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 82
 
-*Active.*
+*Active. The one-time exception was used on 2026-12-11 and is over. The procedure the entry cites is at commit `a43abef`.*
 
 82. **Public images carry no metadata (Einar, 2026-12-11).** On the assessment of S35, which found GPS positions in 22 published photos and other metadata in most. Einar in chat, verbatim:
 

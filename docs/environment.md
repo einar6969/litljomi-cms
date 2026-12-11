@@ -8,12 +8,24 @@ How production is configured where no file in this repository holds it: Supabase
 
 | What | Where |
 |---|---|
-| Supabase, **production** (decision 74) | Project "vefstjorn", `rwpgpfsmhhtimauvpoyt`, organisation "Litljómi", Free plan, `eu-west-1`. **No backups, no staging** |
+| Supabase, **production** (decision 74) | Project "vefstjorn", `rwpgpfsmhhtimauvpoyt`, organisation "Litljómi", `eu-west-1`. **Pro plan, Micro compute** since 2026-12-11. Daily backups of the database, not of the files in Storage; no staging |
 | The CMS | Vercel project `vefstjorn` → `https://vefstjorn.is` (`www` redirects to it) |
 | The demo site | Vercel project `vefstjorn-demo` → `https://demo.vefstjorn.is` |
 | Client sites | Their own Vercel projects; each is named in `modules/<client>/README.md` |
 | Mail | SendGrid, Einar's account; `litljomi.is` is authenticated there |
 | DNS | `vefstjorn.is` and `litljomi.is`. Einar makes every change |
+
+**The Supabase plan** (raised by Einar on 2026-12-11; changing it is his).
+
+| | |
+|---|---|
+| Cost | $25 a month for the organisation, with $10 of compute credit in it, which covers Micro for one project |
+| Included each month | 100 GB of files, 250 GB of traffic and another 250 GB from the CDN's cache, 8 GB of database disk. In use on 2026-12-11: 1.69 GB of files, and a database of 23 MB |
+| Compute | Micro: 2 shared ARM cores, 1 GB of memory, 60 direct connections. It bursts, as Nano did; dedicated cores begin at Large. A change restarts the database |
+| Backups | The database, daily, kept 7 days. Not the files. [operations.md](operations.md), section 7 |
+| Spend cap | **To be on:** it stops files, traffic and image transformations at what is included, rather than billing past it |
+| Image transformations (Storage, Settings) | **To be off.** On, anyone can have any public image resized through a public address, billed past 100 source images a month. Nothing here uses it |
+| The CDN | Smart CDN: a replaced or deleted file leaves it within about a minute. Browsers still keep a file for up to an hour |
 
 **Rules for working here.**
 

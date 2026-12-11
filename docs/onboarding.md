@@ -51,7 +51,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Done:** a roadmap Einar has approved, and the open questions for the client listed for him to ask.
 - **Also decide here:** whether anything waits on the client. For the second client Einar ruled that technical onboarding proceeds independently of them, with no content confirmations: content is kept as the sources have it, and what looks out of date is imported as it stands and listed for the client's review after handover, never a condition. Ask him for this client's rule.
 - **A tenant that already exists** (test content, an old site record, a staging project): inventory it here, read-only, and plan its removal for step 8 (below).
-- **Trap:** production has no backups. Raise that with Einar before real client content enters production; on the first client he ruled "backups: no", and on the second he accepted it again.
+- **Trap:** production's daily backups hold the database, not the files, and a restore rolls every client back ([operations.md](operations.md), section 7). So the client's originals stay in its workspace as well.
 
 ### 2. The content model, and what stays fixed in the site
 
@@ -112,7 +112,7 @@ If the site's main branch deploys to a host the client can see, never push it du
 ### 8. Production: tenant, import, connect the site
 
 - **Who:** Einar runs every command; the session prepares each with its values filled in (section 1, "Commands a session hands to Einar") and checks each result at the source before the next.
-- **Before:** the module deployed; a clean rehearsal; the backups risk raised (step 1).
+- **Before:** the module deployed; a clean rehearsal; the originals kept in the workspace (step 1).
 - **Do:** content first, then the site, as rehearsed:
   0. **If the tenant already exists:** remove what step 1's inventory found, on Einar's word, after showing him the exact statement and its counts, rehearsed on a local stack first. Delete in dependency order inside one transaction; keep the tenant, its memberships and its `releases` rows (numbering then continues; whether deleting them would restart it was not checked, and a restarted number could be served from the CDN's cached copy of the old release); remove storage files through the Storage API or the dashboard, since SQL can't delete storage objects. The old site record goes before the import publishes: every active site is live-checked, and one that can't show the new types turns every entry "Ekki staðfest á vef". An old staging project and its DNS record are retired by Einar.
   1. The tenant, and an editor for the import with no authenticator (section 2, steps 7 and 8).

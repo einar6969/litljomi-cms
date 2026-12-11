@@ -11,9 +11,9 @@
 // It removes what cameras, phones and programs write. It is no defence against someone hiding data in
 // the compressed image or the colour profile on purpose: those are kept as they are.
 //
-// It imports nothing from the app: the worker (privileged/worker/public-copy.ts) and the operator's
-// `clean-public-media` run this same code. Work and memory are linear in the file's size: one output
-// buffer, a little larger than the file, and nothing kept per segment.
+// It imports nothing from the app; the worker runs it (privileged/worker/public-copy.ts). Work and
+// memory are linear in the file's size: one output buffer, a little larger than the file, and nothing
+// kept per segment.
 import { crc32 } from 'node:zlib';
 
 /** The bytes are not a JPEG, PNG or WebP this code can follow to its end; nothing is published. */

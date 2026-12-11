@@ -3,7 +3,6 @@ import { dirname, resolve } from 'node:path';
 import { generateDeliveryTypes, type ModuleManifest } from '@litljomi/cms-schema';
 import { CHECK_SCHEMA_USAGE, runCheckSchema, type CheckSchemaDeps } from './check-schema.ts';
 import { BOUNDARY_CHECK_USAGE, runBoundaryCheck, type BoundaryCheckDeps } from './boundary-check.ts';
-import { CLEAN_PUBLIC_MEDIA_USAGE, runCleanPublicMedia, type CleanPublicMediaDeps } from './clean-public-media.ts';
 import { IMPORT_USAGE, runImport, type ImportDeps } from './import.ts';
 import { MIGRATE_DRAFTS_USAGE, runMigrateDrafts, type MigrateDraftsDeps } from './migrate-drafts.ts';
 import { PROVISION_USAGE, runProvision, type ProvisionDeps } from './provision.ts';
@@ -17,7 +16,6 @@ const USAGE = [
   MIGRATE_DRAFTS_USAGE.replace(/^usage: /, '       '),
   CHECK_SCHEMA_USAGE.replace(/^usage: /, '       '),
   IMPORT_USAGE.replace(/^usage: /, '       '),
-  CLEAN_PUBLIC_MEDIA_USAGE.replace(/^usage: /, '       '),
 ].join('\n');
 
 export interface CliIo {
@@ -33,8 +31,6 @@ export interface CliIo {
   checkSchema?: Omit<CheckSchemaDeps, 'loadModule'>;
   /** The network, file, clock and password access of `import`; main.ts passes Node's, tests inject fakes. */
   import?: Omit<ImportDeps, 'loadModule'>;
-  /** The network, file, clock and decoder access of `clean-public-media`; main.ts passes Node's and sharp's, tests inject fakes. */
-  cleanPublicMedia?: CleanPublicMediaDeps;
 }
 
 /** The delivered-shape declarations of a module's types, with the generated-file header. */
@@ -79,13 +75,6 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
       return 1;
     }
     return runMigrateDrafts(rest, { log: io.log, error }, { ...io.migrateDrafts, loadModule });
-  }
-  if (command === 'clean-public-media') {
-    if (io.cleanPublicMedia === undefined) {
-      error('clean-public-media: no network or file access was given (run it through main.ts)');
-      return 1;
-    }
-    return runCleanPublicMedia(rest, { log: io.log, error }, io.cleanPublicMedia);
   }
   if (command === 'check-schema') {
     if (io.checkSchema === undefined) {

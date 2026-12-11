@@ -14,7 +14,6 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 8. Advance `production`
 9. Rehearsing a tenant locally
 10. Changing stored values: a new schema version
-11. Cleaning public images published before decision 82
 
 ## 1. Rules and limits
 
@@ -856,8 +855,6 @@ select count(*) from auth.mfa_factors f join auth.users u on u.id = f.user_id wh
 
 The first lists the address. The second returns `1`.
 
-TOTP works on Supabase's Free plan.
-
 ### Recover a lost factor
 
 **HOSTED: owner SQL.** Owner: Einar, and nobody else, in the SQL editor. Use the SQL, not the dashboard: these statements were tried on the local stack, and the dashboard's user page wasn't. There are no recovery codes.
@@ -906,20 +903,34 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 
 **The facts (§8.4, decision 55).**
 
-- Supabase's daily backups need the Pro plan. **The production project is on Free, so it has no backups** and can't be restored. Pro is a cost, and Einar's decision.
-- A restore is of the whole project, so it **rolls back every tenant**. One tenant can't be restored alone, and no per-tenant export exists (decision 56). To undo one tenant's mistake with an older entry version, restore that revision in the editor and publish it (§8.4). That's the only way that touches one tenant.
-- It rolls back the database, including memberships, audit rows and the secrets in Vault.
+- **Supabase backs the database up daily and keeps 7 days** (Pro, since 2026-12-11). A restore loses what was written since the backup: up to a day.
+- **The files in Storage are not in it.** The backup holds only their names and sizes. A file deleted since the backup stays deleted, though the restored database lists it.
+- A restore is of the whole project, so it **rolls back every tenant**. One tenant can't be restored alone, and no per-tenant export exists (decisions 55 and 56). To undo one tenant's mistake with an older entry version, restore that revision in the editor and publish it (§8.4). That's the only way that touches one tenant.
+- **To look before rolling anyone back,** Pro can restore a backup into a new project instead (Database, Backups, "Restore to a new project"; beta in December 2026). It copies the database, accounts and Vault secrets included, not the files or the Auth settings, stays in the same region, and is billed as another project while it exists. It is a way to see or copy out what was lost. **It is a second copy of production,** without its sign-in rules: Einar creates it, turns sign-up off first, connects nothing to it, exposes no schema and puts none of its keys in a file. Section 1 and the SQL rules of [environment.md](environment.md) apply to it. He deletes it the same day, and both times are recorded.
+- **It undoes protections as well as mistakes.** Memberships, platform admins, tenant statuses, passwords, second factors, the audit log and the secrets in Vault go back too. An editor removed since the backup has access again, and **what was taken off a site since the backup counts as published again: the next release would put it back.** That holds for an entry that was withdrawn, and for a text or a photo that was edited out and published.
+- **A site can go back to an older release without any new one.** The release number a site reads is kept in the database, in Storage's row for `current.json` (§7.3), and it rolls back too. Sites ask again every hour, so withdrawn content can be on a site again within the hour after the restore, with the CMS paused, if the older release's file still exists.
 
-**Steps, on a Pro project.** Owner: Einar. The menu path and the restore's effects are to be confirmed against Supabase's current documentation at execution time. They have never been run.
+**Not to be run yet.** Nobody has run or rehearsed a restore. What follows says what must be true, not how. **No restore into the production project until the whole procedure, the sites' side included, has been written out with its exact commands and statements, and rehearsed on a local stack** (R18 in [status.md](status.md)). If the database is lost before that, the CMS is paused (step 2), the sites go on serving, and the procedure is written and rehearsed **before step 4, not after it:** from step 4 on, time matters. To get lost content back without any of this, use a new project, above.
 
-1. Tell every affected client first. Note the time of the backup. Everything after it is lost.
-2. In the Supabase dashboard, open Database, Backups, and restore the chosen backup. The project is down while it runs.
-3. Check the project: `supabase migration list` shows no missing row. A migration newer than the backup is applied again with section 8.
-4. Verify sign-in ([environment.md](environment.md), section 4).
-5. Confirm the Auth settings against the table in environment.md, section 2.
-6. Check each site. A webhook secret rotated after the backup is now back to its old value in Vault, while the site holds the new one. Deliveries will fail until they match, so rotate it (section 3).
-7. Check public files. Confirm whether storage objects rolled back with the database. If `current.json` names a newer release than the database knows, publish once per tenant and run the check in section 1.
-8. Record what was lost, by tenant.
+**Steps.** Owner: Einar.
+
+1. **Tell every affected client.** Note the time of the backup. What was written after it is lost.
+2. **Hold the CMS:** `vercel project pause vefstjorn`. Editors get an error page, and the worker and its sweep stop. The clients' sites are other projects and go on, until step 4. **Verify:** `https://vefstjorn.is` no longer answers with the sign-in page, the sweep has stopped in the logs, and no preview deployment of `vefstjorn` is Ready.
+3. **List what must be done again,** and keep the list outside the database, because the audit log rolls back with the rest. Everything since the time of the backup:
+   - memberships and platform admins removed, and tenants suspended;
+   - accounts whose password or second factor was reset for safety;
+   - webhook and preview secrets rotated;
+   - entries taken off a site, put in the trash or deleted for good, and files deleted for good;
+   - **every entry published again,** since its older version comes back.
+
+   If the database can't be read, ask Einar and each client for the same. **Save the sites' state as well,** outside the project and for each tenant: `current.json` with its metadata, the bundle it names, and the public files that bundle uses.
+4. **Restore:** in the Supabase dashboard, Database, Backups, the chosen backup. The project is down while it runs. Then `supabase migration list` shows no missing row; a migration newer than the backup is applied again with section 8.
+5. **The sites, then access, before anything else.** Put the saved files back at the same addresses, the pointer last and with its metadata, and see on each site that nothing on the list is showing. A site that asked between the restore and this step may show the older release until it asks again: the rehearsal measures that and closes it. Then remove those memberships and admins, and suspend those tenants (section 5). Verify with read-only SQL on `cms.memberships`, `cms.platform_admins` and `cms.tenants`, because the console is paused too. An account that was reset for safety has its old password back, and Supabase accepts it although the CMS is paused: take its membership off and end its sessions, and give the membership back only when the person has set a new password (after step 8). Compare the Auth settings with the table in environment.md, section 2.
+6. **What was withdrawn stays off the sites.** „Taka af vef“ isn't enough: each withdrawal builds a release, and the first would carry the others. It takes SQL, and none is written. Einar approves the exact statement after the rehearsal. In one transaction, for each listed entry, it clears the published revision, closes any waiting publish request, and records a committed `unpublish` that is in no release, so that the sweep withdraws them all in one release. **An entry published again since the backup is treated the same way,** unless the client confirms that its older version may be shown.
+7. **The files.** They did not roll back: one uploaded since the backup is in Storage with no row for it, and one deleted since is listed but gone. Before the CMS is let go, check for each tenant that `current.json` can be read, that the bundle of the last delivered release the database knows is still there (a build reads it first, and fails without it), and that the public images its rows name exist.
+8. **Let the CMS go:** `vercel project resume vefstjorn`. Verify sign-in ([environment.md](environment.md), section 4). Where `current.json` names a newer release than the database knows, builds are refused (`the current pointer already names release …`) until the numbers have passed it.
+9. **Per tenant:** rotate again each secret on the list, because Vault holds the old value while the site holds the new one (sections 3 and 4). When a release has been delivered, run the check in section 1, and see that nothing on the list is on the site. Then the entries of step 6 that should be shown are corrected and published, and what had been deleted for good is deleted again.
+10. Record what was lost, and what was done again, by tenant.
 
 ## 8. Advance `production`
 
@@ -971,6 +982,8 @@ git push origin origin/main:refs/heads/production
 `supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. **Run each command on its own and read its result before the next:** never pipe `db push` through `tail`, `head` or `grep`, and never chain the `production` push after it with `;`. A pipe reports the last command's exit status, so a failed push looks like success ([history.md](history.md), 2026-12-04). Push `production` only when `db push` exited 0 and printed `Finished supabase db push.`, and `supabase migration list` shows the new version in both columns. A prompt for consent, or any other stop, is a failure. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` ([environment.md](environment.md), section 1).
 
 Never force the push to `production`. It must be a fast-forward.
+
+**Never roll the CMS back to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, roll forward soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
 
 **Verify:**
 
@@ -1117,50 +1130,3 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 5. **Publish the migrated entries,** so their published revisions are stored at the new version and the editor's status settles. A few at a time: twelve within a few minutes failed one release on the snapshot's statement timeout ([history.md](history.md), 2026-11-23). The failed release's requests went out in the next one by themselves.
 6. **Check the site** shows the new values and none of the old. A site whose own types name the old value (generated types, Site 4) needs them regenerated and deployed too.
 7. **An export written before the change** can no longer be imported as it is (section 2, step 9b).
-
-## 11. Cleaning public images published before decision 82
-
-**HOSTED, once.** Takes the metadata out of the files in `media-public` that were published before the worker did it (S35; §5.6). Einar runs the command, which uses the secret key, after approving the run. When every tenant is clean, this section and the command are removed.
-
-**What makes it safe.**
-
-- **It can be stopped and run again at any time.** A clean file is recognised and left alone, and nothing is recorded anywhere.
-- **Editors go on publishing.** A build writes only files that aren't public yet. For the same original, the command and the worker write the same bytes.
-- **It can't bring back a withdrawn file.** Storage's update creates an object that is gone. So the command replaces only files that the tenant's current release shows as images (a link to a file doesn't count), read again every five minutes; retention deletes such a file an hour later at the earliest (§7.2).
-- **It changes no picture.** A file is replaced only if its pixels, orientation and colour profile are the same before and after, and it keeps its type and cache setting. It is read back afterwards.
-- It reads no private original and changes no row of `cms`, no address and no release. No site is notified.
-
-**Before.** No publish is under way when the worker is deployed (`select count(*) from cms.publish_requests where status in ('pending','validating') or (status = 'committed' and release_id is null)` and `select count(*) from cms.releases where status = 'building'` both give 0): a request the old worker accepted wasn't checked for a public copy. The worker that publishes without metadata is deployed (section 8), and a photo with a GPS position published on `demo` has come out clean: otherwise new files would keep arriving with theirs. The plan's egress allows it: each run downloads the tenant's public files once, and again what it replaces (DLD about 0.7 GB, LABAK 0.15 GB, in December 2026).
-
-**1. Dry run,** per tenant (`demo`, then `labak`, then `dld`). It writes nothing:
-
-```sh
-cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli clean-public-media --tenant '<tenant>' --expect-ref '<project-ref>'
-```
-
-**Verify:** `target: <project-ref>.supabase.co (dry run)`, and `0 left alone` on the summary line. A file left alone is named with the reason: **stop and report**.
-
-**2. The run.** The same command with `--apply yes`.
-
-**Verify:** the summary says `0 left alone`. If it stopped, or a file was left alone because of a network error, run it again.
-
-**3. Files outside the release.** The command names files in public storage that the current release doesn't, and doesn't write them. They belong to the previous release and leave by themselves within about two hours. Run the dry run again after that. One that is still there is an orphan. This lists them, read-only:
-
-```sql
-select o.name, o.created_at from storage.objects o
-where o.bucket_id = 'media-public' and not exists (
-  select 1 from cms.releases r join cms.tenants t on t.id = r.tenant_id
-  where t.slug = split_part(o.name, '/', 1) and r.cleaned_at is null
-    and split_part(o.name, '/', 2) = any (select u::text from unnest(r.public_assets) u));
-```
-
-On 2026-12-11 it gave one row, `labak/.emptyFolderPlaceholder`, an empty file. An image there is in nobody's use: deleting it, with Einar's approval of that file, is the remedy.
-
-**4. Afterwards.**
-
-- The dry run again, per tenant: `0 to clean`.
-- **Caches.** On the Free plan Supabase's CDN can serve the old copy for up to an hour, and so can a browser that already has it. On Pro the CDN drops a replaced file within about a minute. LABAK's resized copies (`/_next/image`) never held metadata; DLD's site serves the files themselves. So check a formerly tagged file by its public address an hour later.
-- Copies already taken by others, search engines among them, can't be recalled.
-- Record the result in [history.md](history.md).
-
-**If something is wrong.** Never copy originals back into `media-public`: that publishes the metadata again. If one picture is wrong, its private original is intact: fix the code and run the command, or replace the image in the editor. If the deploy must be rolled back, files already cleaned stay clean, but **the old worker publishes metadata again**: roll forward soon, and run the command afterwards.
