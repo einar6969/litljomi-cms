@@ -23,7 +23,7 @@ Editors needn't stop: both addresses serve one deployment, so a publish is confi
 
 ## The statement
 
-It runs as the database's owner (the SQL editor or the Supabase connector): no API role may change these columns. Nothing audits them, so the row it returns and [history.md](../history.md) are the record.
+It runs as the database's owner (the SQL editor or the Supabase connector): no API role may change `base_url` or `revalidate_url`. Nothing audits them, so the row it returns and [history.md](../history.md) are the record.
 
 Read-only check first. It must give `1, 1, 0`:
 
