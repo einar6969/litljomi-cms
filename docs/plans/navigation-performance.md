@@ -1,6 +1,6 @@
-# Navigation performance: investigation and proposed strategy
+# Navigation performance: investigation and execution plan
 
-**Status: investigation complete, 2026-12-11. Nothing is implemented, merged or deployed. Waiting for Einar's review of the strategy (section 7) and the decisions in section 10.**
+**Status: investigation complete; strategy decided by Einar on 2026-12-11 (section 7). The execution plan (section 9) waits for his review. Nothing is implemented, merged or deployed.**
 
 Evidence is labelled as [working.md](../working.md) asks: **Hosted** (measured on production), **Code** (read in the code or in Next.js's bundled documentation, not measured), **Estimate** (derived from measured parts; not measured as a whole).
 
@@ -16,7 +16,7 @@ Navigation is slow because **every click is paid for in a chain of small, sequen
 
 **Ruled out as causes:** the browser (rendering takes 10–30 ms after the data arrives), payload size (2–6 KB compressed for a list), JavaScript loading (cached after the first editor), row counts (an empty list is as slow as one with 42 rows), and the database's capacity for everything but the status view.
 
-**The potential.** With the changes in section 7, list and entry navigations should land at **about 250–350 ms at the median** on every tenant, singletons at the same as entries, and an editor's images within a second of the click. That is an estimate from the measured parts.
+**The potential.** With the changes decided in section 7, list and entry navigations should land at **about 250–350 ms at the median** on every tenant, singletons at the same as entries, and an editor's images within a second of the click. That is an estimate from the measured parts.
 
 **A caveat on the report that started this.** The database moved from Nano to Micro at 07:04 UTC on the day of these measurements. Over the 24 hours that include Nano, the tenant-wide status read took 293 ms at the median and 884 ms at the 90th percentile, across all tenants. What Einar saw before today was slower than what is measured here; lists on DLD would have been at or above a second.
 
@@ -206,67 +206,203 @@ Savings are **Estimates** from the measured parts unless marked.
 | D1 | **Keep visited pages in the router's cache** (`staleTimes.dynamic`, experimental) with explicit invalidation after every save, publish, move and trash | Revisits in about 20 ms | High. A list could show a status from before a publish, and other editors' changes arrive late: directly against "accurate publication status" and freshness. Experimental API |
 | D2 | **A client-side data layer** (lists and entries read in the browser, cached and revalidated) | Instant revisits with background refresh | Very high. A second way of loading everything, new failure modes for unsaved work, and the 404 semantics have to be rebuilt |
 
-## 7. Recommended strategy
+## 7. Strategy, as decided
 
-**Remove the waste before changing the model.** The measured delay is almost entirely work that needn't happen (4.3, 4.4, 4.5), work done in the wrong order (4.2), and one read that is too expensive (4.1). Fixing those reaches the floor of the present architecture, which is close to what a mature editor needs, without giving up a single guarantee. D1 and D2 buy the last 200 ms at the price of the freshness guarantees, so they are **not recommended now**; reconsider only if the targets in section 8 are missed.
+**Remove the waste before changing the model.** The measured delay is almost entirely work that needn't happen (4.3, 4.4, 4.5), work done in the wrong order (4.2), and one read that is too expensive (4.1). Fixing those reaches the floor of the present architecture without giving up a guarantee.
 
-In order of value for risk:
+**Einar's decisions (in chat, 2026-12-11), verbatim:**
 
-1. **A2, A1, A3** first. They remove the multi-second cases and the queue behind which saves wait, and need no decision beyond the usual review. A2 is the single most valuable change for DLD's editors.
-2. **A4 and A5,** then **B1.** B1 is the largest saving on lists and the one that stops the cost growing, and deserves the most careful review of all. It closes R11's first item.
-3. **C1 and C2,** if Einar approves them, each measured on its own. Together they take 150–300 ms off every navigation. C2 is the cleaner win; C1 trades against publishing latency and wants a measurement before a decision.
-4. **C3** last, and only where a slow read remains after B1. It is the answer to "one slow query must never hold the page", but it is visible, so it follows the craft process.
+> 1. Approve the proposed implementation strategy covering roadmap steps 0–4 (A1–A5 and B1), subject to the existing testing, review and operational safeguards.
+> 2. Incorporate R11's publication-status read optimisation into this initiative. Preserve the existing publication guarantees and require comprehensive equivalence testing against the current status logic.
+> 3. Retain the Dublin region experiment as a subsequent investigation, after measuring the results of the application and database optimisations. Evaluate its impact on both editorial navigation and publishing performance before recommending a production change.
+> 4. Defer C2, local session verification. I approve eliminating redundant authentication checks where existing security semantics are preserved, but I am not authorising a change to session invalidation behaviour at this stage.
+> 5. C3, progressive rendering of publication statuses and secondary editor information, is an acceptable option if justified by subsequent measurements. First optimise the underlying operations. Any progressive rendering must preserve correct HTTP semantics, avoid misleading statuses and follow the existing visual acceptance process.
+> 6. Disable entry-row prefetching initially, rather than introducing hover-based prefetching.
+> 7. Defer B2, D1 and D2. Reconsider them only if the initial improvements reveal a demonstrated need.
 
-## 8. Proposed targets
+Also his: the media library's baseline and the unexplained outliers belong to the initiative; the targets are to be made measurable, with defined image workloads and scalability thresholds for the status read; nothing is merged or deployed to production without approval; the plan is presented before implementation begins.
 
-T0–T3 at this measurement point (Iceland, warm, quiet database), per tenant, at least 20 samples per pathway.
+**What this means for scope.**
 
-| Pathway | Today, median | Realistic (A + B1) | Ambitious (with C1, C2) |
-|---|---|---|---|
-| List, any tenant | 387–616 ms | **≤ 350 ms, p90 ≤ 550** | ≤ 250 ms, p90 ≤ 450 |
-| Entry | 528–544 ms | **≤ 400 ms, p90 ≤ 600** | ≤ 280 ms, p90 ≤ 450 |
-| Singleton (existing) | 967–1170 ms | **the same as an entry;** no „Opna…“ | the same as an entry |
-| Editor images (T4) | 1.2–7.8 s | **≤ 1 s after the click,** whatever their number | ≤ 0.7 s |
-| First save after opening an editor | waits for the images | **never waits for a read** | — |
-| Tenant-wide or list status read, in the database | 313 ms (DLD) | **≤ 30 ms at 100 entries, and flat as history grows** | — |
+| | |
+|---|---|
+| **In scope now** | A1, A2, A3, A4, A5, B1 (which closes R11's first item), the measuring tools, the media library's baseline, the outliers |
+| **After these are measured** | C1 as an experiment on a preview deployment, measured for navigation and for publishing; C3 where a slow read remains |
+| **Deferred** | C2, B2, D1, D2 |
+| **How decision 4 is read** | Every `getUser` that remains is the same call to Auth as today. Only repeats *within one request, on the same token* are removed: the result is passed down instead of asked for again. The proxy's check stays, each page's and each action's own check stays, and no check is replaced by reading the token locally. The limit on `getUser` per request is therefore the proxy's one plus one in the function |
 
-Also, as budgets that tests can hold: **Supabase calls in series per navigation ≤ 3** (today 3–6), **`getUser` per request ≤ 1** (today 1–3), **prefetch requests per list view = 0**.
+## 8. Targets
 
-## 9. Roadmap
+**How every figure is taken.** T0–T3 as in section 3, from the same machine and browser pane, on production, with the script of package P0. At least 20 samples per pathway and tenant, 2.5 s apart, reported as median and p90, with the hour, the database's compute size and the deployed commit. Two conditions, reported separately: **warm** (cycling), and **after idle** (the first click after 60 s without a request, 10 samples). A target is met when the warm median and p90 both meet it on `demo` and on DLD (read-only).
 
-Each step is its own pull request under the ordinary rules; nothing deploys without Einar's authorization. Visible changes are shown to Einar running first, and get their changelog line.
+**Workloads.** Made on `demo` in P0, with made-up content, never published, and kept for the life of the initiative:
 
-| Step | What | Validation |
+| Name | What |
+|---|---|
+| `perf-plain` | An event with text fields only |
+| `perf-images-12` | An event with a main image, 12 gallery images, 2 images in rich text and 2 reference fields: 15 previews and 2 option lists, about DLD's home page |
+| `perf-list` | The existing event list (42 entries) |
+| Real check, read-only | DLD: „Verk“, one entry of it, „Forsíða“ (12 previews today) |
+
+**Navigation (warm).**
+
+| Pathway | Today, median | Target after P1–P4 |
 |---|---|---|
-| **0. Hold the baseline** | Put the measuring script used here in the repository (`tools/`), runnable against production on `demo` and read-only on a client. Add a browser spec on the local stack that counts Supabase calls per navigation and asserts the budgets above. Baseline the media library | The script reproduces section 3 within its ranges |
-| **1. Editor reads off the queue (A2)** | Previews and reference options signed in the render or batched | Local: the call-count spec; a spec that types during image loading and sees the save leave at once. Hosted, on `demo` with an image-heavy entry: T4 |
-| **2. Singletons (A1), prefetch (A3)** | | Local: prefetching or rendering a singleton page creates nothing (existing test, extended); first open still works and two concurrent first opens agree. Hosted: T0–T3 |
-| **3. Entry and list waterfalls (A4, A5)** | | Local: 404 for a missing entry, tenant and type unchanged; a failed or capped status read still shows nothing as live |
-| **4. Status read (B1)** | A new additive view or function; the old one stays for the panel. Upgrade rehearsal with rows | Database suite: the new read agrees with `api.publication_status` for every state in §7.4 on fixtures. Independent security and specification reviews. Hosted: database time from the request log |
-| **5. Decisions C1, C2** | Only what Einar approves. C1 on a preview deployment first, with publish latency measured before and after | Hosted: the per-hop table of section 3; sign-in verification ([environment.md](../environment.md), section 4) after C2 |
-| **6. Streaming (C3)** | If a slow read remains | Einar sees it; status codes by test |
-| **Acceptance** | Section 3 repeated in full after each deployed step, same method, same machine, with the targets of section 8 | A step that misses its estimate is explained before the next begins |
+| List, any tenant | 387–616 ms | **median ≤ 350 ms, p90 ≤ 550 ms** |
+| Entry (`perf-plain`, and DLD's) | 528–544 ms | **median ≤ 400 ms, p90 ≤ 600 ms** |
+| Singleton that exists | 967–1170 ms | **within 50 ms of an entry on the same tenant;** no „Opna…“ |
+| Previews of `perf-images-12` and of DLD's „Forsíða“ (T4) | 3.2–7.8 s | **all shown ≤ 1.0 s after the click at the median, ≤ 1.5 s at p90** |
+| Previews, scaling | about 450 ms per image | **T4 for 15 images within 300 ms of T4 for 1** |
+| First save after opening `perf-images-12` | behind the previews (Code) | **the save request leaves within 100 ms of autosave's own delay, previews loading or not** |
+| Singleton opened straight after `perf-images-12` | 2.1–4.0 s before its request | **as any singleton** |
 
-## 10. Open questions and decisions for Einar
+The after-idle figures get no target until P5 has explained them; they are recorded at every checkpoint.
 
-**Decisions:**
+**The status read (B1).** Measured in the database, as section 4.1 was:
 
-1. **The strategy and order of section 7,** and whether implementation may begin with steps 0–3.
-2. **R11:** fold its first item (cheaper status reads) into this initiative as B1?
-3. **C1, the region.** Approve a preview-deployment measurement of `dub1`? Architecture §2.2 and decision 77.5 name Frankfurt; a move would amend the first and needs the publishing side measured.
-4. **C2, local session verification.** A change at the security boundary with one real consequence: a page stops refusing a signed-out session up to an hour sooner than its token expires. The data's protection doesn't change.
-5. **C3:** may status pills arrive a moment after their rows, if that is what it takes for a slow read never to hold a page?
-6. **Entry-row prefetch off (A3):** hover prefetch instead, or none?
+| Measure | Today | Target |
+|---|---|---|
+| Hosted: the list's status read for DLD, database time, median over a day's request log | 313 ms | **≤ 40 ms** |
+| Hosted: the same at p90 | 371 ms (Micro, n = 13) | **≤ 100 ms** |
+| Local fixture, 100 entries, 3 requests each, 2 sites | to be recorded in P0 | **≤ one fifth of the present view on the same fixture** |
+| Local, growth with entries: 100 → 500 → 1000 (the row cap) | — | **no worse than linear; 1000 entries under 500 ms** on the local stack, a sixth of the 3 s statement limit |
+| Local, growth with history: the same 100 entries with 3, 10 and 30 requests and releases each | grows with history | **the 30-request fixture within 1.5 × the 3-request one** |
+| One entry's status (the panel's read) | 28 ms median, 103 ms seen | not worse; reported |
 
-**Not established:**
+**Budgets held by test** (P0's spec, on the local stack):
 
-- **Cold starts and the slow tail.** Vercel's function timings were not examined; three outliers of 1.1–1.6 s are unexplained.
-- **A busy day on Micro.** All of this is one quiet morning, hours after the upgrade.
-- **Other editors' conditions:** their networks, Safari and Firefox, and DLD's editors' real sessions. Only this machine was measured.
-- **Where the proxy runs.** Dublin is inferred from where its Auth calls enter Supabase's network (most at `DUB`, some at `FRA` and `LHR`); not read from Vercel.
-- **The request log's completeness.** One expected `getUser` was missing from a traced entry; the log may drop or reorder lines.
-- **Every saving in sections 6 and 8** is an estimate until the change is measured.
-- **No local experiment was run.** Slot 1 of the local stack was free and was not started; the R18 session holds slot 2 and was not touched. The diagnosis rests on production measurements; the local stack is needed for step 0's tests.
+| Budget | Today | After |
+|---|---|---|
+| Supabase calls in series in the function, list | 2 | ≤ 2 |
+| The same, entry by id / by slug | 4–5 | ≤ 3 / ≤ 4 |
+| `getUser` per request in the function (the proxy's is separate) | 1–2 | ≤ 1 |
+| Requests started by a list view that the editor didn't ask for | 5–9 prefetches | 0 |
+| Browser round trips to open an existing singleton | 3 | 1 |
+| Server actions sent by mounting an editor | one per image and reference field | 0 |
+
+## 9. Execution plan
+
+### 9.1 How the work runs
+
+- **Branches and reviews.** One branch and pull request per package, from this worktree's `nav-performance` line. Reviews by risk ([working.md](../working.md)): P1 and P4 at the security boundary, the rest an independent look. `Review: PASS <sha>`, CI green, up to date with `main`.
+- **Merging and deploying.** A reviewed package merges to `main`, which deploys nothing. **Production changes at three checkpoints, each on Einar's approval** (9.4). If he would rather approve each merge to `main` as well, the packages wait on their branches.
+- **P1, P2 and P3 run one after another,** not side by side: P2 and P3 both change the type page. So no integration branch is needed. P5 only reads and can run beside any of them.
+- **What Einar sees first.** P1 changes how previews arrive, and P2 removes „Opna…“ for an existing singleton: both are shown to him running, at normal speed, before their pull requests open, and each gets a line in the editor changelog. **No new copy is expected;** if a package needs a string, it goes in that package's batch for approval.
+- **The local stack.** Slot 1, from this worktree, for the whole initiative. The R18 session holds slot 2 and its `recovery` worktree; neither is touched. Checked on 2026-12-11: slot 2's containers are up, slot 1 is free.
+- **Shared records.** `status.md` gets one line under "In progress" when this plan is approved, and R11's row is rewritten when P4 is live; nothing else in it is touched while R18 edits it. The decisions above are entered in `decisions.md` by pull request in P0. A migration's number is checked against `main` and against R18's branch before P4's pull request opens.
+- **Client tenants.** Measurements there only read. The workloads live on `demo`.
+
+### 9.2 Packages
+
+| | Package | Depends on | Review |
+|---|---|---|---|
+| **P0** | Measurement, budgets, workloads, records | — | An independent look |
+| **P1** | Editor reads off the action queue (A2) | P0 | **Security,** and specification |
+| **P2** | Singletons without the detour (A1); no prefetch of entry rows (A3) | P0 | An independent look; Einar sees it |
+| **P3** | The entry's and the list's waterfalls (A4, A5) | P2 | An independent look |
+| **P4** | The status read (B1, R11) | P0; code switch after P3 | **Security,** specification, quality |
+| **P5** | The media library's baseline; the outliers | P0 | Its findings are reviewed with the plan they change |
+| **P6** | Acceptance, the records, and what comes next | all | — |
+
+**P0. Measurement, budgets, workloads, records.**
+
+- `tools/perf/`: the page script of the appendix as a file, with a short README: how to run it in the signed-in pane, the pathways, the two conditions, and the log queries of section 3. It writes one JSON result per run.
+- A browser spec, `apps/cms/e2e/navigation-budget.spec.ts`: the local CMS talks to Supabase through a small counting relay the spec starts (its address in place of the stack's), so the calls of one navigation are counted and ordered **without changing application code**. It asserts today's numbers first, as a baseline that later packages tighten.
+- The local fixtures for the status read's thresholds (a seed script under `supabase/tests/` or `tools/perf/`), and today's timings on them recorded here.
+- The three workloads on `demo`.
+- `decisions.md`: the decisions of section 7 as a new entry, by pull request. `status.md`: the initiative's line.
+- **Done when:** the script reproduces section 3 within its ranges; the spec passes at today's numbers; the fixtures' timings are in this document.
+
+**P1. Editor reads off the action queue (A2).**
+
+- A route handler beside the existing `assets/[assetId]/original/route.ts`, under `/t/[tenant]/`, so the proxy covers it as it covers pages: `GET` with up to 50 asset ids, answered with each one's signed thumbnail address, default alt text and focal point. One `getUser`, one `asset_list` read for all ids under RLS, the tenant from `currentTenant` and required active, and the addresses signed together. Authorization is exactly today's per asset: the editor's own session, never the secret key; an asset of another tenant is simply absent.
+- A file with no thumbnail yet still gets one made (`ensureThumbnail`), as today, but outside the batch's fast path so one old file can't hold the rest.
+- In the browser, one loader per editor page collects the ids that image fields and rich-text images ask for in the same moment and sends one request; a re-sign after an address expires (600 s) goes through the same loader. Reference fields get their options the same way, from a second `GET` handler, or from the page's render where the type's fields are already known.
+- The server actions `assetPreviewAction` and `referenceOptionsAction` stay until nothing calls them, then go in the same change.
+- **Tests.** Unit tests for the handlers: no session, another tenant's asset, a suspended tenant, an id that isn't one, more than 50. Browser specs: `thumbnails`, `rich-text-images`, `reference`, `library-picker` unchanged; a new one types into `perf-images-12`'s local twin while previews load and sees the save leave. The budget spec: 0 actions on mount.
+- **Risk.** Signed addresses to private media are handed out by a new endpoint: hence the security review. A `GET` carries ids in its address; they are not secrets, and the response is `private, no-store`.
+- **Done when:** the T4 and first-save targets of section 8 hold on the local stack, and Einar has seen it.
+
+**P2. Singletons without the detour (A1); no prefetch of entry rows (A3).**
+
+- The type page of a singleton reads the type's one live entry under RLS (`entry_list`, by tenant and type). **When it exists, the page renders that entry's editor itself,** with the form the entry page uses, moved into a shared server component; the entry's own address keeps working. When it doesn't, the page renders `OpenSingleton` as today, and only then does the action run. Rendering and prefetching still create nothing.
+- If rendering in place proves to disturb the address-dependent parts (titles, crumbs, the return mark, the trashed and outdated views), the fallback is a redirect to the entry's address from the render, which costs one more round trip than the target allows; the package says which it took and why.
+- `prefetch={false}` on the links to entries: list rows, the ordered table, and the overview's recent entries and pages.
+- **Tests.** `104_singletons` and the page's unit tests: a prefetch or render of a singleton page with no entry inserts nothing; the first open creates one; two first opens agree. Browser: `titles-and-urls`, `shared-page`, `editing` unchanged. Budget spec: 1 round trip; 0 unasked requests.
+- **Done when:** the singleton target holds locally, and Einar has seen it.
+
+**P3. The entry's and the list's waterfalls (A4, A5).**
+
+- **Entry.** `getUser` once per request, its result passed to the history loader. The tenant lookup, `getUser` and, for an address that carries the id, the entry's detail start together instead of in turn. History and the panel's first status start as soon as the id is known and no longer wait for each other's neighbours. Whether the form should stop waiting for them altogether is C3's question and is not done here.
+- **List.** With P4 in place the status read is cheap; what remains is the read of abandoned entries with its exact count, and the site's address. Each is kept, merged into P4's read, or dropped only if the page's meaning is provably the same: a failed or capped read still closes the status, never opens it.
+- **Tests.** The pages' unit tests for 404s (tenant, type, entry), the suspended tenant, the trashed and outdated views. `unchanged-status` and `publish` specs unchanged. Budget spec tightened to section 8's numbers.
+- **Done when:** the budgets hold.
+
+**P4. The status read (B1, R11).**
+
+- **A new view beside the old one,** in one additive migration: the same columns and the same meaning as `api.publication_status`, restructured so that what belongs to a tenant or a site is computed once and not once per entry. Section 4.1 found the time in the per-site part: for every entry and every site it looks up that site's first delivery again, and re-reads the deliveries. `security_invoker`, `SELECT` for `authenticated` only, a catalog test for its grant, no change to any table, policy or existing object.
+- **Equivalence is the acceptance, in three layers.**
+  1. **The existing suites.** Every assertion in the ten database test files that read `api.publication_status` runs against both views.
+  2. **A generated comparison.** A fixture builder makes tenants across the states of architecture §7.4 and their combinations: publish, unpublish, superseded and cancelled requests, omitted and fallback entries, several sites, a site added later (before-site checks in each state), deliveries pending, failed, retrying and exhausted, withdrawals within and past the hour, releases inside and outside the worker's run. The test asserts that the two views return identical rows, by `except` in both directions, as a member and as a non-member.
+  3. **Production, read-only.** After the migration is pushed and before any code reads the new view, both are compared for every tenant as its editor would read them, and again on each of three days. One differing row stops the switch.
+- **Then the switch,** in a second change: the list, the overview and the panel's server read move to the new view. The old view stays, unused, until a later release drops nothing that deployed code reads.
+- **Rehearsal.** The migration is rehearsed as an upgrade of a slot-1 database holding rows, by [operations.md](../operations.md), section 8. That section's text has not been run as written (R17); what the run corrects is reported, not silently fixed.
+- **Risk.** The highest in the initiative: a status that reassures an editor falsely is what reviews here have caught before. The design keeps one definition of each state; if the restructured view can't be shown identical, the package stops and reports instead of narrowing what is compared.
+- **Done when:** all three layers pass, and section 8's thresholds hold.
+
+**P5. The media library's baseline; the outliers.** Investigation, no code.
+
+- **Library.** The script's pathways extended to the library, a file's page, the picker opening in an editor, and the trash, on `demo` and read-only on DLD; the calls of each from the request log; and where `asset_usage` and `asset_summary` spend their time, as section 4.1 did. The result is a short section here and, if it calls for work, a proposal: nothing is built without Einar's word.
+- **Outliers.** (1) After-idle clicks at 5, 30, 120 and 600 s, 10 each, to see whether the first click pays for a new function instance or a new connection. (2) Vercel's function durations and start types for the slow requests, read from its observability. (3) Fifty list clicks an hour across a working day, to see whether the tail follows the database's load. (4) The traced status read of 690 ms against the database's CPU at that minute. Each outcome is "explained, with evidence" or "not explained".
+- **Done when:** both are written up here.
+
+**P6. Acceptance, the records, and what comes next.**
+
+- Section 3 repeated in full after each checkpoint, by section 8's method.
+- `status.md`, `history.md` (the editor changelog and the verification), the architecture where a described flow changed (§10.1's singleton, §4.6 if a function leaves), R11's row.
+- A proposal for the Dublin experiment (C1) with its two measurements, and a recommendation on C3, both from the figures then in hand.
+- This plan is deleted when its outcome is in those documents.
+
+### 9.3 Order
+
+```
+P0 ──► P1 ──► P2 ──► P3 ──────────────┐
+ │                                     ├──► P6
+ ├──► P4: view + tests ──► pushed ──► compared on production ──► switch (after P3)
+ └──► P5 (reads only, alongside)
+```
+
+### 9.4 Checkpoints, and what Einar approves
+
+| | What goes to production | Before it | Accepted when |
+|---|---|---|---|
+| **K1** | P1–P3 (application only) | Reviews passed, CI green, the full browser suite on slot 1, Einar has seen P1 and P2 | Section 8's navigation targets, except what waits for P4, hold on `demo` and DLD; nothing in the editor reads differently; a day without new errors in Vercel's and Supabase's logs |
+| **K2** | P4's migration: the new view, read by nothing | Security review passed, the upgrade rehearsal, layers 1 and 2 | Layer 3: identical rows for every tenant on three days. The applied migrations equal `supabase/migrations/` |
+| **K3** | P4's switch | K2 accepted | Section 8's status thresholds and the list target hold; the publish, unpublish and before-site states of one test entry on `demo` read as before in the list, the overview and the panel |
+
+Each deployment follows [operations.md](../operations.md), section 8, with its way back: K1 and K3 roll back by moving `production` to the previous commit; K2 leaves an unused view, which harms nothing if K3 never comes.
+
+**A package stops and comes back to Einar** when it would change what a Guarantee says, needs a decision outside section 7, misses its estimate by more than a third, or finds the two status views differing.
+
+## 10. Open
+
+**For Einar, with this plan:**
+
+1. **Merging.** Is it right that reviewed packages merge to `main` as they pass, and that his approval is asked at K1, K2 and K3?
+2. **The reading of decision 4** in section 7: `getUser` at most once in the function per request, the proxy's check and every page's and action's own check kept as they are.
+3. **P2's shape:** an existing singleton's editor at the type's address (`/t/<tenant>/<type>`), with the entry's own address still working.
+
+**Not established** (P5 takes the first three):
+
+- **Cold starts and the slow tail.** Three outliers of 1.1–1.6 s are unexplained.
+- **A busy day on Micro.** All of section 3 is one quiet morning, hours after the upgrade.
+- **The media library.** Not measured in the browser.
+- **Other editors' conditions:** their networks, Safari and Firefox. Only this machine was measured.
+- **Where the proxy runs.** Dublin is inferred from where its Auth calls enter Supabase's network; not read from Vercel.
+- **The request log's completeness.** One expected `getUser` was missing from a traced entry.
+- **Every saving in section 6 and target in section 8** is an estimate until the change is measured.
+- **Whether the status view can be restructured to identical results at the target cost.** Section 4.1 says where the time goes; the rewrite itself is untried.
+- **No local experiment has been run yet.** Slot 1 was free and not started during the investigation.
 
 ## Appendix: how to repeat the measurements
 
