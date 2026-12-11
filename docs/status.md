@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference. Deployed since: `29adaa5` (#155) and `efecb27` (#156), neither with a migration. Nothing is waiting to be deployed but documentation.
+Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference. Deployed since: `29adaa5` (#155) and `efecb27` (#156), neither with a migration. **Ahead of `production`:** the migration `20261212100000` (#159, R20) is applied to the database, pushed alone on 2026-12-11 by Einar's word with no application change, so the next advance of `production` finds nothing for `db push` to do. Waiting to be deployed: `agentRules: false` in both apps' `next.config.ts` (`3cd93a7`, which only stops `next dev` writing an `AGENTS.md`), the migration's file and tests, and documentation.
 
 ## Clients
 
@@ -62,7 +62,6 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| R20 | P2 | **An owner's SQL can delete an Auth user who still has a membership, against §8.3's Guarantee.** `cms.memberships.user_id` references `auth.users` `on delete cascade` (`20261102000200_tenancy.sql`), so such a delete removes the membership (audited as `system.membership.removed`, with no actor). Through the Auth admin API, and so the dashboard, the delete already fails, but only because the cascade's audit trigger runs as `supabase_auth_admin` without usage on `cms` (`http-boundary.test.ts`). Only `cms.platform_admins` refuses it by itself | A reference that refuses the delete, `20261212100000_membership_user_no_cascade.sql`, approved by Einar on 2026-12-11. Closes once the production constraint and memberships are verified |
 | R16 | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | Reproduce the four cases on `demo`, then a clearer refusal shown where the fault is. New wording is for Einar's approval |
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
