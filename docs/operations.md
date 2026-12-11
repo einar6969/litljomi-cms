@@ -208,7 +208,7 @@ pnpm install
 
 ### Step 6. Advance `production`
 
-**HOSTED.** Owner: Einar. Follow section 8, with the merged commit of step 5. This deploys the CMS with the new module.
+**HOSTED.** Owner: as in section 8. Follow it with the merged commit of step 5. This deploys the CMS with the new module.
 
 **Verify:** section 8's checks pass, and `vefstjorn` shows a Ready production deployment of a commit that holds the module. Only then go on.
 

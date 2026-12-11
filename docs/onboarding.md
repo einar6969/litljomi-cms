@@ -83,7 +83,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 
 ### 5. The site's integration
 
-- **Who:** an agent in the site's repository, on a branch; a second agent reviews the page comparison; Einar says yes to the merge in step 8.
+- **Who:** an agent in the site's repository, on a branch; a second agent reviews the page comparison; Einar authorizes the merge in step 8.
 - **Before:** the module has a head to generate types from. For the comparison: step 7's local tenant.
 - **Do:** section 2, "The site's code" (Site 1 to Site 9). The site leaves a static export. Do it in two parts: first the CMS as a second source beside the site's own content, chosen by the environment variables, so the default build is unchanged; then, once every page built from the local tenant matches today's pages apart from a written list of expected differences, remove the site's own content files.
 - **Done:** every page and the 404 match; a publish on the local stack shows on the local site and is confirmed live; an unpublished entry's address answers the site's real 404.
@@ -118,7 +118,7 @@ If the site's main branch deploys to a host the client can see, never push it du
   1. The tenant, and an editor for the import with no authenticator (section 2, steps 7 and 8).
   2. The import: the dry run, the first batch, a look, then the rest (step 9b). The report is clean; entries end at "Enginn vefur tengdur".
   3. The site's variables, the site record and its webhook secret, preview (steps 11a to 11d). A trial build of the site branch's preview deployment against the production tenant (11b says how when the project builds only its production branch).
-  4. On Einar's yes, the site branch merges. Tag the site's rollback point first.
+  4. On Einar's authorization, the site branch merges. Tag the site's rollback point first.
   5. Check every page of the site. Einar publishes one small change: it shows on the site and reaches "Birt á vef". Preview works.
 - **Done:** step 5 holds, and the entries imported before the site was connected read "Birt á vef" without anyone publishing again (section 2, step 11, the end).
 - **If it fails:** the site's previous deployment is one click away in Vercel (Einar), and the site's main branch can be reverted with a new commit. Nothing in the CMS needs undoing.

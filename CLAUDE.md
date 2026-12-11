@@ -45,11 +45,11 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - the three destructive Supabase commands (`db reset --linked`, `config push`, `migration repair`), which also prompt by setting;
 - messages to clients or anyone outside the project;
 - copy editors will see (approved in one batch per piece of work);
-- deploying to production: moving the `production` branch, pushing migrations, or merging to the branch a client's site deploys from.
+- deploying to production: moving the `production` branch, pushing migrations, merging to the branch a client's site deploys from, or deploying, promoting, rolling back or changing a production project's settings in Vercel.
 
 **How far an authorization reaches** (Einar, 2026-12-11). It may cover one step, or a whole initiative, plan or sequence of deployments with a clear scope. Within a scope he has approved, implement, review, deploy and verify without asking again for each deployment. Ask again when the work materially exceeds that scope, or brings a consequential decision he hasn't approved.
 
-**A documented procedure says how, not whether.** That a step is written down authorizes nothing. Where a procedure asks for Einar's approval of the exact step (a restore, a deletion, SQL that isn't written down), or gives him the step to run, a wider authorization doesn't replace that.
+**A documented procedure says how, not whether.** That a step is written down authorizes nothing. Deleting production data, a restore, and SQL that isn't written down are approved as the exact step, whatever wider authorization there is. A step that a procedure gives to Einar stays his.
 
 **Kept by setting** (`.claude/settings.json`): agents can't read or write `.env`, `.env.local` or `.env.*.local`; the three Supabase commands above ask first.
 
