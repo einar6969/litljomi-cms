@@ -58,6 +58,13 @@ describe('callRpc: an error that did not come from the database', () => {
     expect(error).toMatchObject({ code: '', failureCode: 'http_401', message: 'worker_fn: http_401 Invalid API key' });
   });
 
+  it.each([
+    ['an object', { message: { a: 1 } }],
+    ['missing', { error: 'x' }],
+  ])('is not confused by a body whose message is %s', async (_label, body) => {
+    expect(await callWith(json(500, body))).toMatchObject({ code: '', dbMessage: '', failureCode: 'http_500', message: 'worker_fn: http_500' });
+  });
+
   it('names a connection that failed', async () => {
     const error = await callWith(async () => Promise.reject(new TypeError('fetch failed')));
     expect(error).toMatchObject({ code: '', failureCode: 'network', message: 'worker_fn: network TypeError: fetch failed' });

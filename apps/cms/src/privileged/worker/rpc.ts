@@ -30,9 +30,11 @@ export class WorkerRpcError extends Error {
 export async function callRpc<T>(db: SupabaseClient, fn: string, args: Record<string, unknown>): Promise<T> {
   const { data, error, status } = await db.rpc(fn, args);
   if (error) {
-    const message = error.message ?? '';
-    if (error.code) throw new WorkerRpcError(fn, error.code, message);
-    throw new WorkerRpcError(fn, '', withoutPage(message), transportCode(status, message));
+    if (error.code) throw new WorkerRpcError(fn, error.code, error.message ?? '');
+    // Not the database's: the body may be anything, also JSON whose message isn't a string.
+    const body: unknown = error.message;
+    const text = typeof body === 'string' ? body : '';
+    throw new WorkerRpcError(fn, '', withoutPage(text), transportCode(status, text));
   }
   return data as T;
 }

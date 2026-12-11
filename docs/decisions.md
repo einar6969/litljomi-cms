@@ -1101,6 +1101,6 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     What this settles:
     1. **After a sweep in which no step failed, production calls an address at Healthchecks.io** (free plan). When the calls stop for about ten minutes, that service emails the platform admin (§8.4).
-    2. **The address is a secret** of the CMS app's server environment (§8.2).
+    2. **The address is a secret** of the CMS app's server environment (§8.2). No log of ours holds it. Vercel's record of a function's outgoing requests, seen by members of the Vercel team only, may.
     3. **`worker.step_failed` carries a short code** of what failed, never a message (S25).
     4. **A failed call to the database isn't retried within a sweep.** The next sweep is the retry. Reopen it if such failures become common.
