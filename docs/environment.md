@@ -48,7 +48,7 @@ How production is configured where no file in this repository holds it: Supabase
 | | |
 |---|---|
 | Address | `claude@litljomi.is`, an alias Einar reads. He holds the password |
-| User id, the actor in the audit log | `@@UID@@` |
+| User id, the actor in the audit log | `d6c60903-9411-4ca0-8d45-333cb84a4b48` |
 | Access | Editor on `demo`, `dld` and `labak`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
 | Shared by | Every session and worktree. The audit log says that an agent did something, not which session: the pull request or the session's report says that. SQL run through the connector isn't this account's and doesn't appear as it |
 | Removing it | `provision remove-editor`, at once ([operations.md](operations.md), section 5) |
