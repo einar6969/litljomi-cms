@@ -465,6 +465,30 @@ describe('session expiry loses no work (M2-17)', () => {
     expect(copies.has(ENTRY)).toBe(false);
   });
 
+  it('edits held for a publish are in the tab at the acknowledged version: a reload restores them, a failed save after the hold keeps them', async () => {
+    const { store, copies } = memoryStore();
+    const c = controllerFor(saveAnswering({ ok: true, version: 4 }, { ok: false, code: 'error' }), { store });
+    c.schedule({ n: 1 });
+    const prepared = await c.prepareToPublish();
+    expect(prepared).toMatchObject({ ok: true, version: 4 });
+    c.schedule({ n: 2 }); // held
+    expect(copies.get(ENTRY)).toEqual({ version: 4, data: { n: 2 } });
+
+    // A reload while held: a new form on the same tab finds the copy and offers it.
+    const reloaded = controllerFor(saveAnswering(), { store, initialVersion: 4 });
+    reloaded.start();
+    expect(reloaded.getSnapshot()).toMatchObject({ version: 4, state: 'restored' });
+    expect(reloaded.pendingData()).toEqual({ n: 2 });
+
+    // The hold ends (decided, or PUBLISH_HOLD_MS) and the network fails: the copy and the data stay.
+    if (!prepared.ok) throw new Error('unreachable');
+    prepared.release();
+    await pause(0);
+    expect(c.getSnapshot().state).toBe('error');
+    expect(c.pendingData()).toEqual({ n: 2 });
+    expect(copies.get(ENTRY)).toEqual({ version: 4, data: { n: 2 } });
+  });
+
   it('after an expired-session answer keeps every later edit in the tab, at the version they were made on', async () => {
     const { store, copies } = memoryStore();
     const c = controllerFor(saveAnswering({ ok: false, code: 'auth' }, { ok: false, code: 'auth' }), { store });
