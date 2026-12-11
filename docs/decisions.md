@@ -95,6 +95,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [83](#83) | Agents have their own CMS account | Active |  |
 | [84](#84) | `demo` is the agents' playground | Active |  |
 | [85](#85) | Navigation performance: remove the waste first; the CMS's functions run in Dublin | Active | C2, B2, D1 and D2 are deferred |
+| [86](#86) | Recovery from a backup: documented and rehearsed locally, with its limits accepted | Active |  |
 
 ## The decisions
 
@@ -1059,3 +1060,20 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     5. **The CMS's functions run in `dub1`** (`apps/cms/vercel.json`), beside the database: each call to Supabase measured 34 ms from there against 65 ms from Frankfurt, and a call to a site's function 52 ms against 36. Architecture §2.2 is amended. **The sites stay in `fra1`:** decision 77.5 stands.
     6. **Deferred:** local session verification (C2), one database call per page (B2, the slug function included), a client cache of visited pages (D1) and a client-side data layer (D2). Streaming (C3) only where a measured slow read remains, with correct status codes and Einar's look.
 
+### 86
+
+*Active.*
+
+86. **Recovery from a backup is documented and rehearsed locally, and its limits are accepted (Einar, 2026-12-11).** On R18. Einar in chat, verbatim, on the proposals:
+
+    > I approve temporary local storage of the recovery ledger, provided it is adequately protected, excluded from backups and deleted after recovery.
+    >
+    > I do not want a daily copy of client data or the recovery ledger maintained outside Supabase. Respect this decision when refining the recovery strategy and document the resulting limitations.
+
+    And: "I've decided to keep this initiative proportionate to the current scale of Litljómi CMS Hub." "Replace direct Storage table modifications with supported API operations and rehearse the revised procedure locally." "We will not create temporary Supabase or Vercel projects, pursue SDK modifications or maintain external recovery copies. Any remaining limitations should be documented rather than becoming new implementation tasks."
+
+    What this settles:
+    1. **No whole-project restore into production** until he ends that rule himself. The procedure is [operations.md](operations.md), section 7, and no part of it has been run on the hosted project.
+    2. **Storage's tables are never written:** the recovery uses Storage's API.
+    3. **During a recovery, and only then,** the ledger and the files added since the backup may lie on his Mac, in an encrypted image of their own that no backup copies, deleted when the recovery is accepted.
+    4. **Accepted, and not work to do:** up to a day can be lost; if the lost database can't be read, what was withdrawn in that day is known only from people and from the sites; and a site by itself follows a release that has rolled back.

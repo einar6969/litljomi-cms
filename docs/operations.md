@@ -901,7 +901,7 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 
 **HOSTED.** Owner: Einar, for every step that changes or reads production, unless it says otherwise. A session prepares the files, writes out each command and reads the results with him. **Nothing here is authorized by being written down:** a restore, and each statement that changes production, needs his approval at the time (`CLAUDE.md`).
 
-**No whole-project restore into production yet.** That is Einar's rule of 2026-12-11, and it stands until he ends it: what he decides it on is R18 in [status.md](status.md). Way 1 below, recovering from a copy, isn't under that rule.
+**No whole-project restore into production.** That is Einar's rule of 2026-12-11, and it stands until he ends it (decision 86). If the database is lost, he decides then, with this text and its limits before him. Way 1 below, recovering from a copy, isn't under that rule.
 
 **What is proven.** The statements and scripts below were run from this text on a local stack on 2026-12-11, for both ways of recovering, with the demo site connected ([history.md](history.md), "What was verified"). **No part of it has been run on the hosted project.** "Measured" below means on that local stack; what the hosted project may do differently is at the end.
 
@@ -940,20 +940,23 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 
 ### The files for both ways
 
-On Einar's Mac, in his own terminal tab, kept open to the end. The folder will hold editors' addresses, file names and published text, **no secret.** Einar decides whether it may be there at all: it is clients' data outside Supabase. It is new each time, so nothing from an earlier recovery is mixed in, and Time Machine leaves it out:
+On Einar's Mac, in his own terminal tab, kept open to the end. The folder will hold clients' data (editors' addresses, published text, and in path A the files added since the backup), **no secret.** He has allowed that for the time of a recovery (decision 86), **on these terms:** it is an encrypted image with a password of its own, open only while it is used; no backup or cloud service copies it; and it is deleted at the end.
 
 ```sh
-cd ~/litljomi-cms && git pull && mkdir -m 700 ~/recovery && cd ~/recovery && tmutil addexclusion ~/recovery && pwd
+cd ~/litljomi-cms && git pull && umask 077 && ls -d ~/hub-recovery*
+diskutil image create blank --encrypt --size 20g --format UDSB --fs APFS --volumeName hub-recovery ~/hub-recovery.sparsebundle && tmutil addexclusion ~/hub-recovery.sparsebundle && diskutil image attach --nobrowse --mountPoint ~/hub-recovery ~/hub-recovery.sparsebundle && cd ~/hub-recovery && tmutil isexcluded ~/hub-recovery.sparsebundle && mount | grep hub-recovery && pwd
 ```
 
-**Verify:** it prints the new folder. **If it doesn't, stop:** a folder from an earlier recovery is there. Then:
+It asks for a new password, twice, and once more to open it. Einar keeps the password in his password manager, not in the Keychain: **without it the recovery can't go on, and with it gone nobody can read what is left.**
+
+**Verify:** the first line finds nothing (one from an earlier recovery is dealt with first). The second prints `[Excluded]`, a line that says `hub-recovery` is mounted, and the folder. **If it doesn't, stop.** Nothing of a recovery is written anywhere else. Then:
 
 ```sh
-cd ~/recovery && export HUB=~/litljomi-cms EXPECT_URL='https://<project-ref>.supabase.co' TARGET='--project-ref <project-ref>'
+cd ~/hub-recovery && export HUB=~/litljomi-cms EXPECT_URL='https://<project-ref>.supabase.co' TARGET='--project-ref <project-ref>'
 awk '/^```/ { if (f) close(f); f = ""; s = ($0 != "```"); next } s && match($0, /^(--|#) [a-z-]+\.(sql|sh|jq): /) { split($2, n, ":"); f = n[1]; printf "" > f } { s = 0 } f { print > f }' "$HUB/docs/operations.md" && ls
 ```
 
-**Verify:** `ls` shows 17 `.sql`, 5 `.sh` and 1 `.jq` file: every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
+**Verify:** `ls` shows 16 `.sql`, 10 `.sh` and 1 `.jq` file: every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
 
 ```sh
 # run.sh: run.sh <file.sql> fills in a statement's values and runs it. Data goes in as base64, never as SQL.
@@ -979,7 +982,41 @@ Set the two values that don't change. `BACKUP` is the backup's time in UTC, as t
 export BACKUP='<yyyy-mm-ddThh:mm:ssZ>' OPERATOR='<user-id>'
 ```
 
-**Delete the folder when the recovery is accepted:** `rm -r ~/recovery`.
+The scripts that use Storage's API read this one. They take the secret key from `.env.production.local` by the rules of [environment.md](environment.md), section 10, and print none of it:
+
+```sh
+# storage.sh: read by the scripts that use Storage's API. The key goes to curl on standard input, never on a command line.
+set -euo pipefail
+ENV_FILE="${ENV_FILE:-$HOME/litljomi-cms/.env.production.local}"
+eval "$(sed -n '/^env_value() {/,/^}/p' "$HUB/docs/operations.md")"
+URL="$(env_value NEXT_PUBLIC_SUPABASE_URL '^https?://[a-z0-9.:]+$')"; SK="$(env_value SUPABASE_SECRET_KEY '^[A-Za-z0-9._-]+$')"
+[ "$URL" = "$EXPECT_URL" ] || { echo "FAILED: the env file points at $URL, not $EXPECT_URL; nothing was sent" >&2; exit 1; }
+api() { # api <method> <path> <output file> < more lines of curl's configuration
+  { printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$SK" "$SK"; cat
+    printf 'request = "%s"\nurl = "%s/storage/v1/%s"\noutput = "%s"\nsilent\nshow-error\nfail\nmax-time = 120\n' "$1" "$URL" "$2" "$3"; } | curl -q --config -
+}
+upload() { # upload <file> <bucket and path, encoded> <type> <cache control> <metadata as base64>
+  printf 'header = "Content-Type: %s"\nheader = "Cache-Control: %s"\nheader = "x-metadata: %s"\nheader = "x-upsert: true"\ndata-binary = "@%s"\n' \
+    "$3" "$4" "$5" "$1" | api POST "object/$2" /dev/null
+}
+hold_pointer() { # hold_pointer <tenant> <number>: a pointer that names no release, so a site refuses it and keeps its pages
+  [[ $1 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && $2 =~ ^[1-9][0-9]{0,8}$ ]] || { echo 'FAILED: not a tenant and a number' >&2; return 1; }
+  printf '{"format":1,"tenant":"%s","release":%s,"bundle":"recovery","generatedAt":"%s"}' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "pointer-$1"
+  upload "pointer-$1" "delivery/$1/current.json" application/json max-age=30 "$(printf '{"recovery":"hold"}' | base64)"
+}
+```
+
+**Verify:** `bash -c '. ./storage.sh && echo ready'` prints `ready`.
+
+When there is a pause in the work: `cd ~ && diskutil eject ~/hub-recovery`. To go on, the `diskutil image attach` command above, `cd ~/hub-recovery`, `umask 077` and the `export` lines again. (Never an image called `recovery`: macOS has a volume of its own by that name.)
+
+**Delete it when the recovery is accepted,** and see that it is gone:
+
+```sh
+cd ~ && diskutil eject ~/hub-recovery && rm -rf ~/hub-recovery.sparsebundle; ls -d ~/hub-recovery ~/hub-recovery.sparsebundle
+```
+
+**Verify:** both are answered with `No such file or directory`.
 
 ### Way 1. From a copy
 
@@ -1080,7 +1117,9 @@ echo "$1: $n pages; $(cut -f1 "$1/pages.tsv" | sort -n | uniq -c | awk '{ printf
 
 **Verify:** it prints how many pages are on which release. The pages needn't agree: one is made again only when somebody visits it after a publish. `pages.tsv` in the folder lists each page.
 
-**Step 3. The ledger (path A).**
+**Then the numbers,** which the hold needs: every tenant in `numbers.json`, as `{"<tenant>": <number>}`, with the highest release in its `<tenant>-before/release.txt` plus 1,000. A tenant with no site gets 100,000. A tenant that is left out isn't held.
+
+**Step 3. The ledger, and the files added since the backup (path A).**
 
 ```sh
 bash run.sh can.sql; bash run.sh capture.sql | jq -r '.[0].ledger' > ledger.json
@@ -1092,7 +1131,7 @@ jq -c '{role, running, migration, tenants: [.tenants[] | [.slug, .status]], entr
 -- empty and `sees_all_rows` true.
 select current_user as role, (select rolbypassrls or rolsuper from pg_roles where rolname = current_user) as sees_all_rows,
   coalesce(string_agg(x.what || ' on ' || x.tbl, ', ') filter (where not has_table_privilege(x.tbl, x.what)), '') as missing
-from (values ('storage.objects', 'insert'), ('storage.objects', 'update'), ('auth.sessions', 'delete'), ('auth.mfa_factors', 'delete'),
+from (values ('storage.objects', 'select'), ('auth.sessions', 'delete'), ('auth.mfa_factors', 'delete'),
   ('auth.one_time_tokens', 'delete'), ('auth.users', 'update'), ('cms.memberships', 'delete'), ('cms.platform_admins', 'delete'),
   ('cms.tenants', 'update'), ('cms.publish_requests', 'update'), ('cms.releases', 'update'), ('cms.audit_log', 'insert')) x (tbl, what);
 ```
@@ -1130,11 +1169,29 @@ select jsonb_build_object(
 from (select timestamptz '<backup-time>' - interval '1 hour' as since) c;
 ```
 
-**Verify:** `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
+A file added since the backup can't be reached after the restore, so it is fetched now:
+
+```sh
+bash fetch-files.sh
+```
+
+```sh
+# fetch-files.sh: path A, before the restore. Every file the ledger names as new since the backup, and every pointer.
+. ./storage.sh; mkdir files || { echo 'FAILED: files is there already' >&2; exit 1; }; n=0
+jq -r '.objects[] | [(if .name | endswith("/current.json") then "pointer" else "file" end), ([.bucket_id] + (.name | split("/")) | map(@uri) | join("/")),
+  (.metadata.mimetype // ""), (.metadata.cacheControl // ""), (.user_metadata // {} | tojson | @base64), (.metadata.size | tostring)] | join("|")' ledger.json > files/list
+while IFS='|' read -r kind path type cache meta size <&3; do n=$((n + 1))
+  api GET "object/authenticated/$path" "files/$n" < /dev/null || { echo "FAILED: can't read $path" >&2; exit 1; }
+  [ "$(wc -c < "files/$n" | tr -d ' ')" = "$size" ] || { echo "FAILED: $path is not $size bytes" >&2; exit 1; }
+done 3< files/list
+echo "PASSED: $n files, $(du -sh files | cut -f1)"
+```
+
+**Verify:** it ends with `PASSED`. `missing` is empty, `sees_all_rows` is true, `role` is `postgres`, `running` is 0, and the counts are what the console last showed.
 
 - **`missing` names something, or `sees_all_rows` is false:** a statement will fail after the restore, when it matters. Stop and ask.
 - **`running` above 0:** a request was waiting, perhaps a withdrawal, or a worker was cut off. `vercel project resume vefstjorn`, wait 10 minutes for the sweep to settle it, and go back to step 1.
-- **It fails, or the content itself can't be trusted:** path B. `can.sql` can't be run then, so know the way out in step 4.
+- **The ledger or the files can't be read, or the content itself can't be trusted:** path B. `can.sql` can't be run then, so know the way out in step 4.
 
 **Step 4. Restore, with the hold waiting.** Note the time, and press Restore in the dashboard (Database, Backups, the chosen backup):
 
@@ -1145,7 +1202,20 @@ export START="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; echo "$START"
 Straight after, in the same tab:
 
 ```sh
-while :; do for f in hold hold-sites hold-auth; do bash run.sh $f.sql > $f.out 2>&1 && echo "HELD $(date -u +%T) $f"; done; grep -ho 'REFUSED.*' hold.out | cut -c1-120; sleep 1; done
+bash hold.sh
+```
+
+```sh
+# hold.sh: waits for the restored database, holds everything, and goes on until it is stopped with Ctrl+C.
+while :; do
+  if bash run.sh hold.sql > hold.out 2>&1; then echo "HELD $(date -u +%T) access and publishing"; on=1
+  elif grep -q 'the hold is already on' hold.out; then on=1; else on=0; grep -ho 'REFUSED.*' hold.out | cut -c1-120; fi
+  if [ $on = 1 ]; then
+    bash hold-sites.sh 2> sites.out || tail -1 sites.out
+    bash run.sh hold-auth.sql > auth.out 2>&1 && echo "HELD $(date -u +%T) sessions, passwords and factors"
+  fi
+  sleep "${PAUSE:-1}"
+done
 ```
 
 ```sql
@@ -1173,24 +1243,19 @@ end
 $hold$;
 ```
 
-```sql
--- hold-sites.sql: a pointer that names no release. A site refuses it and keeps the pages it has.
-do $hold$
-begin
-  if exists (select 1 from cms.audit_log a where a.at > timestamptz '<backup-time>' + interval '10 minutes' and a.at < timestamptz '<restore-time>') then
-    raise exception 'REFUSED: this database holds events from between the backup and the restore: it is not the restored one';
-  end if;
-  if pg_postmaster_start_time() < timestamptz '<server-time>' then
-    raise exception 'REFUSED: this server has run since %, before the restore began', to_char(pg_postmaster_start_time() at time zone 'utc', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
-  end if;
-  if exists (select 1 from cms.audit_log where action = 'system.recovery.hold_sites' and at >= timestamptz '<restore-time>') then
-    raise exception 'REFUSED: the hold is already on';
-  end if;
-  update storage.objects set user_metadata = '{"recovery": "hold"}'
-  where bucket_id = 'delivery' and name like '%/current.json';
-  insert into cms.audit_log (actor_id, action, target_type) values ('<operator-id>', 'system.recovery.hold_sites', 'platform');
-end
-$hold$;
+```sh
+# hold-sites.sh: holds the site of every tenant in numbers.json that isn't held yet, through Storage's API.
+. ./storage.sh; left=0
+for tenant in $(jq -r 'keys[]' numbers.json); do
+  info="$URL/storage/v1/object/info/public/delivery/$tenant/current.json"
+  for try in 1 2; do
+    code="$(curl -s --max-time 10 -o "info-$tenant" -w '%{http_code}' "$info" || true)"
+    case "$code" in 200) ;; 400|404) grep -qi 'not.found' "info-$tenant" && continue 2; left=1; continue 2 ;; *) left=1; continue 2 ;; esac
+    if jq -e '.metadata == {"recovery":"hold"}' "info-$tenant" > /dev/null; then [ $try = 1 ] || echo "HELD $(date -u +%T) the site of $tenant"; continue 2; fi
+    [ $try = 2 ] || hold_pointer "$tenant" "$(jq -r --arg t "$tenant" '.[$t]' numbers.json)" || true
+  done; left=1
+done
+[ $left = 0 ]
 ```
 
 ```sql
@@ -1216,15 +1281,17 @@ end
 $hold$;
 ```
 
-Three statements, so that one that fails doesn't keep the others from working. They refuse the old database, and again once each is on, so the loop may go on running. **When the dashboard says the restore is finished and all three have printed `HELD` since,** stop it with Ctrl+C. (On a quiet night the old database can look like its own backup. If its server is started again before the restore, the hold closes that one first, and `HELD` is printed twice. **If the restore is then given up, production is closed:** `access.sql`, steps 8 and 9 and, for the pointers, `put-back.sql` open it, or Einar asks.)
+Access and publishing are closed first, and that statement recognises the restored database: it refuses the old one, and refuses again once it has run. Only then are the sites held, through Storage's own API, and the sessions, passwords and factors ended.
+
+**When the dashboard says the restore is finished and `HELD` has been printed since for access, for each site and for the sessions,** stop it with Ctrl+C. (On a quiet night the old database can look like its own backup. If its server is started again before the restore, the hold closes that one first, and `HELD` is printed twice. **If the restore is then given up, production is closed:** path A's steps 6, 8 and 9 open it again: `put-files.sh` for the sites, `access.sql` and the tenants' status.)
 
 **Verify:** `bash run.sh held.sql`. `held_at` is a time after the restore, `pointers_held` is the number of tenants that have ever published, and every other number is 0.
 
 ```sql
 -- held.sql: reads only. held_at must be after the restore, pointers_held the number of tenants that have
 -- published, and every other number 0.
-select (select min(at) from (select max(at) as at from cms.audit_log where action in ('system.recovery.hold', 'system.recovery.hold_sites', 'system.recovery.hold_auth')
-          and at >= timestamptz '<restore-time>' group by action having count(*) > 0) x having count(*) = 3) as held_at,
+select (select min(at) from (select max(at) as at from cms.audit_log where action in ('system.recovery.hold', 'system.recovery.hold_auth')
+          and at >= timestamptz '<restore-time>' group by action having count(*) > 0) x having count(*) = 2) as held_at,
        (select count(*) from cms.audit_log where at > timestamptz '<backup-time>' + interval '10 minutes' and at < timestamptz '<restore-time>') as not_restored,
        (select count(*) from storage.objects where bucket_id = 'delivery' and name like '%/current.json'
           and user_metadata is distinct from '{"recovery": "hold"}') as pointers_not_held,
@@ -1244,7 +1311,7 @@ select (select min(at) from (select max(at) as at from cms.audit_log where actio
 **If it isn't so, the hold isn't on. Don't go on, and don't leave it:**
 
 - „this server has run since …“ although the dashboard says the restore is finished: the restore didn't restart the server. `export SERVER=` with the time it names, leave `START` as it is, and start the loop again.
-- `hold-sites` fails for another reason (`cat hold-sites.out`): hold each site through Storage itself, with step 6c's `hold-files.sh` and step 6c's numbers. It needs no right to write the table. `held_at` then stays empty, and `pointers_not_held` at 0 is what counts. **Go on by path B:** path A writes the same table.
+- **The sites aren't held** (`cat sites.out`; `pointers_not_held` above 0): a tenant is missing from `numbers.json`, Storage doesn't answer yet, or the key isn't the project's any more (step 5). Put it right and start `hold.sh` again. **As long as a site isn't held, it goes back to the old release within the hour.**
 - `hold-auth` fails: nobody has access as long as `hold` is on. Go on, but **not past step 8:** Einar asks Supabase how to end the sessions and passwords.
 - `hold` fails: stop everything, read `hold.out`, and ask.
 
@@ -1262,12 +1329,12 @@ Run the sites again, `bash sites.sh <tenant>-held < <tenant>.txt`, now **and onc
 **Step 6. What is published. Path A:**
 
 ```sh
-bash run.sh put-back.sql && bash run.sh compare.sql
+bash run.sh put-back.sql && bash put-files.sh && bash run.sh compare.sql
 ```
 
 ```sql
--- put-back.sql: path A. Puts the ledger's publication state and files' rows into the restored
--- database. All or nothing. Access and tenants stay closed.
+-- put-back.sql: path A. Puts the ledger's publication state into the restored database. All or
+-- nothing. Access, tenants and sites stay closed.
 do $put$
 declare
   v_operator constant uuid := '<operator-id>';
@@ -1285,15 +1352,6 @@ begin
                from jsonb_array_elements(l -> 'releases') x where x ->> 'tenant_id' = r.tenant_id::text)) then
     raise exception 'REFUSED: the ledger is older than this database';
   end if;
-
-  -- The files' rows: the bytes never left, and a row finds them by its version.
-  update storage.objects o set version = x.version, metadata = x.metadata, user_metadata = x.user_metadata
-  from jsonb_populate_recordset(null::storage.objects, l -> 'objects') x
-  where o.bucket_id = x.bucket_id and o.name = x.name;
-  insert into storage.objects (id, bucket_id, name, owner, owner_id, created_at, updated_at, last_accessed_at, version, metadata, user_metadata)
-  select x.id, x.bucket_id, x.name, x.owner, x.owner_id, x.created_at, x.updated_at, x.last_accessed_at, x.version, x.metadata, x.user_metadata
-  from jsonb_populate_recordset(null::storage.objects, l -> 'objects') x
-  where not exists (select 1 from storage.objects o where o.bucket_id = x.bucket_id and o.name = x.name);
 
   insert into cms.tenants (id, slug, name, status)
   select x.id, x.slug, x.name, 'suspended' from jsonb_populate_recordset(null::cms.tenants, l -> 'tenants') x
@@ -1395,6 +1453,19 @@ end
 $put$;
 ```
 
+```sh
+# put-files.sh: path A, after put-back.sql. Puts those files back and reads each one again. The pointers go last: they end the hold.
+. ./storage.sh; safe='^[A-Za-z0-9 .,;=/+_-]*$'
+for round in file pointer; do n=0; done_=0
+  while IFS='|' read -r kind path type cache meta size <&3; do n=$((n + 1)); [ "$kind" = "$round" ] || continue
+    [[ -n "$type" && "$type" =~ $safe ]] || type=application/octet-stream; [[ -n "$cache" && "$cache" =~ $safe ]] || cache=max-age=3600
+    upload "files/$n" "$path" "$type" "$cache" "$meta" && api GET "object/authenticated/$path" files/check < /dev/null && cmp -s files/check "files/$n" \
+      || { echo "FAILED: $path. Run it again; if it fails again, stop" >&2; exit 1; }
+    done_=$((done_ + 1))
+  done 3< files/list; echo "put back and read again: $done_ ${round}s"
+done; echo PASSED
+```
+
 ```sql
 -- compare.sql: reads only. The database against the ledger. Every number must be 0; new_sites is a list.
 with l as (select convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb as j),
@@ -1410,8 +1481,8 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
         where (d.archived_at, d.public_path, d.default_alt, d.caption, d.credit) is distinct from (a.archived_at, a.public_path, a.default_alt, a.caption, a.credit)) as files,
        (select count(*) from g where exists (select 1 from cms.entries d where d.id = g.id) or exists (select 1 from cms.assets d where d.id = g.id)) as deleted_but_back,
        (select count(*) from r left join cms.releases d on d.id = r.id and d.status = r.status and (d.cleaned_at is null) = (r.cleaned_at is null) and d.error is not distinct from r.error where d.id is null) as releases,
-       (select count(*) from o left join storage.objects d on d.bucket_id = o.bucket_id and d.name = o.name and d.version = o.version
-          and d.user_metadata is not distinct from o.user_metadata where d.id is null) as file_rows,
+       (select count(*) from o left join storage.objects d on d.bucket_id = o.bucket_id and d.name = o.name
+          and d.metadata ->> 'size' = o.metadata ->> 'size' and coalesce(d.user_metadata, '{}') = coalesce(o.user_metadata, '{}') where d.id is null) as file_rows,
        (select count(*) from storage.objects d where d.bucket_id = 'delivery' and d.name like '%/current.json' and d.user_metadata ? 'recovery') as still_held,
        (select count(*) from s join cms.sites d on d.id = s.id where (d.base_url, d.revalidate_url, d.preview_url, d.active) is distinct from (s.base_url, s.revalidate_url, s.preview_url, s.active)) as sites,
        (select count(*) from l, jsonb_populate_recordset(null::cms.site_deliveries, l.j -> 'deliveries') x join cms.sites k on k.id = x.site_id
@@ -1420,7 +1491,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
        (select coalesce(jsonb_agg(s.base_url), '[]') from s where not exists (select 1 from cms.sites d where d.id = s.id)) as new_sites;
 ```
 
-**Verify:** every number is 0. `new_sites` lists sites connected since the backup: they are provisioned again in step 7. The sites are now where they were in step 2, with their photos, and each tenant's next release gets the number after its last. **A refusal changed nothing:** stop, and read the message. **A number other than 0: stop.** Don't open any tenant. Then `bash run.sh published.sql` (below) and look for what the clients named in step 1: if something they took off is still there, the withdrawal never reached the database. Write it down, and press „Taka af vef“ as soon as the tenant is open.
+**Verify:** `put-files.sh` ends with `PASSED`, and every number of `compare.sql` is 0. `new_sites` lists sites connected since the backup: they are provisioned again in step 7. The sites are now where they were in step 2, with their photos, and each tenant's next release gets the number after its last. **A refusal changed nothing:** stop, and read the message. **A number other than 0: stop.** Don't open any tenant. Then `bash run.sh published.sql` (below) and look for what the clients named in step 1: if something they took off is still there, the withdrawal never reached the database. Write it down, and press „Taka af vef“ as soon as the tenant is open.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
 
@@ -1456,36 +1527,21 @@ The last command lists the entries that the site's newest pages showed in step 2
 jq -sc add keep-<tenant>.json keep-<tenant>.json > keep.json; cat keep.json
 ```
 
-*c. A number no site has seen.* **For every tenant that is handled now, also one that has never had a release here:** it may have had its first since the backup. The highest release in its `-before/release.txt` plus 1,000, or `last_number` plus 1,000 if it has no site. A tenant created since the backup is made again first (section 2, step 7) and suspended at once (section 5), and gets a number like the others. Write them to `numbers.json`, as `{"<tenant>": <number>}`. Then, for each:
+*c. A number no site has seen.* **For every tenant that is handled now, also one that has never had a release here:** it may have had its first since the backup. It is the number from step 2, if that is above its `last_number` too. A tenant created since the backup is made again first (section 2, step 7) and suspended at once (section 5), and gets a number like the others. `numbers.json` now names only the tenants that are handled now. Then, for each:
 
 ```sh
 bash hold-files.sh <tenant> <number>
 ```
 
 ```sh
-# hold-files.sh: hold-files.sh <tenant> <number>. Path B. Writes the tenant's pointer and an empty bundle for a release
-# number above every one its sites have seen. The pointer names no bundle, so no site follows it.
-# Einar only. Never with `bash -x`. The key goes to curl on standard input, never on a command line.
-set -euo pipefail
-ENV_FILE="${ENV_FILE:-$HOME/litljomi-cms/.env.production.local}"
-eval "$(sed -n '/^env_value() {/,/^}/p' "$HUB/docs/operations.md")"
-[[ $1 =~ ^[a-z0-9]+(-[a-z0-9]+)*$ && $2 =~ ^[1-9][0-9]{0,8}$ ]] || { echo 'FAILED: <tenant> <number>' >&2; exit 1; }
-URL="$(env_value NEXT_PUBLIC_SUPABASE_URL '^https?://[a-z0-9.:]+$')"; SK="$(env_value SUPABASE_SECRET_KEY '^[A-Za-z0-9._-]+$')"
-[ "$URL" = "$EXPECT_URL" ] || { echo "FAILED: the env file points at $URL, not $EXPECT_URL; nothing was sent" >&2; exit 1; }
-DIR="$(mktemp -d)"; trap 'rm -r "$DIR"' EXIT; NOW="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-printf '{"format":1,"tenant":"%s","release":%s,"generatedAt":"%s","entries":{}}' "$1" "$2" "$NOW" > "$DIR/bundle"
-printf '{"format":1,"tenant":"%s","release":%s,"bundle":"recovery","generatedAt":"%s"}' "$1" "$2" "$NOW" > "$DIR/pointer"
-put() { # <file> <path in the bucket>
-  { printf 'header = "apikey: %s"\nheader = "Authorization: Bearer %s"\n' "$SK" "$SK"
-    printf 'header = "Content-Type: application/json"\nheader = "x-upsert: true"\nheader = "Cache-Control: max-age=30"\n'
-    printf 'header = "x-metadata: %s"\n' "$(printf '{"recovery":"hold"}' | base64)"
-    printf 'request = "POST"\nurl = "%s/storage/v1/object/delivery/%s"\ndata-binary = "@%s"\n' "$URL" "$2" "$DIR/$1"
-    printf 'silent\nshow-error\nfail\noutput = "/dev/null"\nmax-time = 30\n'; } | curl -q --config - && echo "written: $2"
-}
-put bundle "$1/releases/$2.json"; put pointer "$1/current.json"
+# hold-files.sh: hold-files.sh <tenant> <number>. Path B. An empty bundle under a number above every one the tenant's
+# sites have seen, which the next build reads first, and the hold's pointer with that number. No site follows either.
+. ./storage.sh; hold_pointer "$1" "$2"
+printf '{"format":1,"tenant":"%s","release":%s,"generatedAt":"%s","entries":{}}' "$1" "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "bundle-$1-$2"
+upload "bundle-$1-$2" "delivery/$1/releases/$2.json" application/json max-age=30 "$(printf '{}' | base64)"; echo "written: $1 $2"
 ```
 
-**Verify:** two `written:` lines for each tenant, and `held.sql` as before. (Once another tenant is open, its members, sessions and passwords are counted, and its pointer is no longer held. `requests_waiting` may be its own too.)
+**Verify:** a `written:` line for each tenant, and `held.sql` as before. (Once another tenant is open, its members, sessions and passwords are counted, and its pointer is no longer held. `requests_waiting` may be its own too.)
 
 *d. Withhold everything else,* for the tenants in `numbers.json`, in one transaction. No other tenant is touched:
 
@@ -1671,7 +1727,7 @@ if [ -z "$older$down$strays" ] && [ "$seen" -gt 0 ]; then echo "PASSED: $seen pa
 
 - **Path B:** what was deleted for good since the backup is back as drafts and files. Einar and the clients delete it again from the trash, which works once the old releases have been cleaned, after one to two hours. **A withdrawn or edited entry's draft is the old text,** with whatever was taken out of it: tell the client before they publish it.
 - Tell each client what was lost. Record in [history.md](history.md) the time of the backup, of the hold, and of each tenant's opening.
-- Delete `~/recovery`.
+- **Delete the image** (above), and record that it is gone.
 
 ### When to stop
 
@@ -1688,17 +1744,22 @@ Stop, leave the hold on and ask Einar, when:
 
 **Hosted behaviour that a local stack can't show:**
 
-- **How long the sites are exposed.** Locally the hold on the sites was on within a second of the database answering. On the hosted project it depends on when Supabase's management API takes statements again, compared with Storage. A site asks only when its last answer is an hour old, so most would miss a gap of minutes. Not all: step 4 looks for one that didn't, and the way out was measured in both paths. (A server that has already read a newer release refuses an older one, but each server knows only what it has read itself.)
+- **How long the sites are exposed.** Locally they were held within about a second of the database answering. On the hosted project it depends on when Supabase's management API takes statements again, compared with Storage. A site asks only when its last answer is an hour old, so most would miss a gap of minutes. Not all: step 4 looks for one that didn't, and the way out was measured in both paths. (A server that has already read a newer release refuses an older one, but each server knows only what it has read itself.)
 - How long a restore takes, whether it restarts the server, and whether it changes the project's API keys, Auth settings or roles. Steps 4 and 5 check each.
-- Whether the hosted `postgres` role may write Storage's and Auth's tables as the local one may (`can.sql` asks, while the database can be read), and how large a statement the management API takes. A ledger of a few hundred entries is about 1 MB.
-- **Supabase asks that Storage's tables be treated as read-only.** `hold-sites.sql` and `put-back.sql` write them all the same: nothing else stops the sites at once, and nothing else reaches files added since the backup. And the statements were run through the CLI's connection to a local database, not through the management API that `--project-ref` uses. That a file is found by its row's version was read in Storage's code (1.82.1) and measured. A later version could change it, so this is checked again before use.
+- Whether the hosted `postgres` role may write Auth's tables as the local one may (`can.sql` asks, while the database can be read), and how large a statement the management API takes. A ledger of a few hundred entries is about 1 MB.
+- **The statements were run through the CLI's connection to a local database,** not through the management API that `--project-ref` uses, and which Supabase calls experimental. Storage was the local stack's (1.82.1), without the CDN.
+- **Nothing here writes Storage's tables:** Supabase asks that they be treated as read-only, and `held.sql` and `compare.sql` only read them.
 - Vercel's cache and several servers at once. Locally it was one server with its cache on disk.
 
-**Limits that stay:**
+**Limits that stay** (decision 86: they are accepted, not work to do):
 
+- **No copy of the ledger or of clients' data is kept outside Supabase.** If the database is lost and can't be read, up to a day is lost, and what was withdrawn or who was removed in that day is known only from people and from what the sites still show.
+- **Nothing on a site refuses a release that has rolled back,** except a server that has read a newer one. The hold is what protects it.
+- Supabase's own restore has never been tried.
+- A file that can't be fetched before the restore, or is added after that, is lost.
 - In path B, **a withdrawal nobody remembers is caught only by the comparison with the site.** A page that wasn't on the list, or a type with no page, rests on a person.
 - The audit log since the backup is lost. Path A records the requests in the operator's name.
-- Files deleted since the backup keep a row that answers 500. It is harmless.
+- Files deleted since the backup keep a row that answers 500. It is harmless. A file put back has a new creation date in Storage, and nobody as its owner; nothing here uses either.
 - Nothing here recovers a lost file.
 
 ## 8. Advance `production`
