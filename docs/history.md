@@ -89,6 +89,18 @@ PRs #94 and #99 changed nothing an editor sees.
 | 2026-11-03 | **35 pull requests merged in a day with no review,** and every merge deployed while the database stayed behind, so the sweep failed for hours. The review that followed found two critical faults: a failed check shown as success, and an older publish undoing a withdrawal (S1, S3). Fixed in #36–#41 | An independent review of what matters, and `main` apart from `production` |
 | 2026-11-03 | **The live check failed on the hosted project** though every local test passed: Supabase's CDN served the old pointer for up to 54 s | Some faults exist only on the real services. Prove publishing there |
 
+## Removed accounts
+
+Auth users deleted from production. The rows they wrote keep their user id (`created_by`, `requested_by`, `updated_by`, the audit log's `actor_id` and `target_id`, Storage's `owner_id`), which no longer names an account. This table says whose it was.
+
+| User id | Account | Was | Removed |
+|---|---|---|---|
+| `12c58d1a-2731-411f-9474-afa21f544c04` | `einsi+import@litljomi.is` | DLD's import editor (16 November): 60 entries, 225 files, 62 publishes, 537 audit rows as actor; its 450 objects in `media-private` | 2026-12-11, by Einar's approval |
+| `c2076bf9-86c2-4995-a72a-84ddfb52122f` | `einsi+labak-import@litljomi.is` | LABAK's import editor (23 November): 97 entries, 124 files, 97 publishes, 598 audit rows as actor; its 248 objects in `media-private` | 2026-12-11, by Einar's approval |
+| `b66e6695-d038-4d99-bea5-d26e60bc7290` | A personal address, not recorded here | An editor of DLD invited 2026-11-17, signed in once, wrote nothing. Its membership was revoked first (`system.membership.removed`, 21:59 UTC) | 2026-12-11, by Einar's approval |
+
+How, at about 22:00 UTC: the two import memberships were already gone; the third was revoked with `provision remove-editor`, then one guarded `delete from auth.users` refused to run while any of the three kept a membership or was a platform admin, or if an id and its address didn't match. It returned the three rows. Deleting a user who owns Storage objects succeeds here, though Supabase's guide says it fails: that came from a foreign key Storage itself dropped (`drop-owner-foreign-key`, applied 2026-11-02); rehearsed on a local stack first by SQL and by Auth's admin API. **Checked afterwards:** no user, identity, session, refresh token or factor left for the three; the 698 objects unchanged (count and a checksum over id, name, owner and ETag); every content and audit count the same; six of their public images answer 200. They remain in the daily backups until 2026-12-18. R20 in [status.md](status.md) came out of this.
+
 ## What was verified, and where
 
 **Hosted** means it ran on the hosted Supabase project, which was called staging until 2026-11-12 and is production since. **Local** means tests on a local stack, in CI or by hand. Detail is in the files named, at `docs-1.0`.
