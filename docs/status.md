@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference, and nothing waiting to be deployed.
+Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference, and nothing waiting to be deployed but documentation.
 
 ## Clients
 
@@ -24,7 +24,7 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-Nothing. The platform readiness initiative ended on 2026-12-11, accepted by Einar ([history.md](history.md)): metadata is out of every public image, and the project is on Supabase Pro. What it prepared and left for later, each on its own:
+Nothing. Three initiatives ended on 2026-12-11, accepted by Einar ([history.md](history.md)): platform readiness, navigation performance (decision 85) and recovery from a backup (R18, decision 86). What is prepared or open, each on its own:
 
 | What | State | Starts when |
 |---|---|---|
@@ -66,7 +66,7 @@ Reasoned from the code unless it says otherwise.
 | R16 | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | Reproduce the four cases on `demo`, then a clearer refusal shown where the fault is. New wording is for Einar's approval |
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
-| R17 | P2 | **The upgrade rehearsal is written down but nobody has run it from the text** ([operations.md](operations.md), section 8). `CLAUDE.md` requires it of every migration, and what is behind it is a backup that can be a day old and takes every client back | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
+| R17 | P2 | **The upgrade rehearsal is written down but nobody has run it in full from the text** ([operations.md](operations.md), section 8). The last two migrations (#151) went to production after a lighter one: applied without a reset, to a local database without content (they replace a view and a function and touch no rows). `CLAUDE.md` requires it of every migration, and what is behind it is a backup that can be a day old and takes every client back | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
