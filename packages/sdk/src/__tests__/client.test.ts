@@ -72,7 +72,7 @@ describe('createCmsClient', () => {
   });
 });
 
-// 0.3.0 (docs/plans/2026-12-03-publish-latency.md §4.3): with a Supabase Storage public base URL, the
+// 0.3.0 (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.3): with a Supabase Storage public base URL, the
 // current release comes from the pointer's object row on the uncached origin route.
 describe('createCmsClient: the origin route (0.3.0)', () => {
   const STORAGE = 'https://ref.supabase.co/storage/v1/object/public/delivery';

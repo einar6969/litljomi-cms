@@ -1,4 +1,4 @@
-// M5-02 over real HTTP (findings 3, 4 and 5 of docs/verification/m5-review.md; spec §4.3, §4.5,
+// M5-02 over real HTTP (findings 3, 4 and 5 of docs-1.0:docs/verification/m5-review.md; spec §4.3, §4.5,
 // §4.6; decision 65): PostgREST can neither list `data` nor filter it across rows, a request sees
 // at most one document, through the by-id functions, and oversized text is refused. Requests go
 // through the gateway with a real session, as an attacker's would. 116_editor_limits.test.sql pins

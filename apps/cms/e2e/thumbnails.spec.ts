@@ -1,4 +1,4 @@
-// Media library L2 (docs/plans/media-library.md sections 5 and 8): an image field and the asset
+// Media library L2 (docs-1.0:docs/plans/media-library.md sections 5 and 8): an image field and the asset
 // detail show the file's thumbnail, and the browser never requests the original after uploading
 // it, as editor_labak against the local CMS and stack.
 import { readFileSync } from 'node:fs';

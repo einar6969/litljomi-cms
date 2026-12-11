@@ -13,7 +13,7 @@ import { isActive, resolveTenant, type MyTenant } from '@/lib/tenant';
 import { triggerWorker } from '@/lib/worker-trigger';
 import { getModule, getType } from '@/modules/registry';
 
-// The trash (H2, docs/plans/2026-12-03-trash.md sections 2, 3 and 7). Every export here is an
+// The trash (H2, docs-1.0:docs/plans/2026-12-03-trash.md sections 2, 3 and 7). Every export here is an
 // endpoint any signed-in user can call with any arguments. Each action validates its arguments and
 // lets RLS and the `api` functions decide, under the editor's own session (`createEditorClient`):
 // the tenant comes only from `api.my_tenants`, and an item only counts if RLS shows it in that

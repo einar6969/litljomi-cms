@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return tenantMetadata((await params).tenant, () => t.trash.title);
 }
 
-// „Ruslakarfa" (H2, docs/plans/2026-12-03-trash.md section 7): the tenant's deleted entries and
+// „Ruslakarfa" (H2, docs-1.0:docs/plans/2026-12-03-trash.md section 7): the tenant's deleted entries and
 // files, newest first, read from api.trash_list under the editor's session (RLS) and filtered to
 // the tenant of the URL, which is resolved through api.my_tenants. Each says when it was deleted,
 // "af þér" when the reader deleted it (editors cannot see each other's addresses), and the days

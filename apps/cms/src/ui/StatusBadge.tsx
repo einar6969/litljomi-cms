@@ -9,7 +9,7 @@ type Props = HTMLAttributes<HTMLElement> & {
   look?: 'pill' | 'state';
   /**
    * A check in the dot's place (the publish panel's "Birt á vef"): `still`, or `draw` to draw it
-   * once, when the panel saw the entry go live (docs/design/editor-craft.md section 3).
+   * once, when the panel saw the entry go live (docs/editor-craft.md section 3).
    */
   check?: 'still' | 'draw';
 };

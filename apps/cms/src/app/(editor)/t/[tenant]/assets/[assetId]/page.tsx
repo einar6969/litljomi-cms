@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // One asset's own page (spec §5.6), linked from the image field: the library's detail panel
-// (docs/plans/media-library.md section 6.1) on a page of its own. The asset is read from
+// (docs-1.0:docs/plans/media-library.md section 6.1) on a page of its own. The asset is read from
 // api.asset_list under the editor's session, filtered to the tenant of the URL: an asset of another
 // tenant, one in the trash, or a malformed id is simply not found. The file is shown by its
 // thumbnail through a short-lived signed URL; for a file without one the page signs nothing and

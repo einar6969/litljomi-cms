@@ -43,7 +43,7 @@
 //      options' clock.
 //   6. Items in the trash past their window (30 days, private.trash_window) are deleted for good,
 //      at most TRASH_PURGE_PER_SWEEP per sweep, oldest first, at the options' clock
-//      (api.worker_purge_expired; H2, docs/plans/2026-12-03-trash.md section 5). The database
+//      (api.worker_purge_expired; H2, docs-1.0:docs/plans/2026-12-03-trash.md section 5). The database
 //      chooses only items it would not refuse (in use, still public, a request in flight), so a
 //      blocked item never holds up the rest. A deleted file's original and thumbnail are then
 //      objects with no assets row, which step 4 removes once they are a day old (as every file 30

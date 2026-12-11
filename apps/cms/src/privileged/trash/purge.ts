@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
 /**
- * The editor's „Eyða endanlega" (docs/plans/2026-12-03-trash.md section 3; spec §4.6): permanent
+ * The editor's „Eyða endanlega" (docs-1.0:docs/plans/2026-12-03-trash.md section 3; spec §4.6): permanent
  * deletion of items in the trash, which only the service role may do (`api.purge_entry`,
  * `api.purge_assets`). The editor reaches them only through this code, as the preview token route
  * reaches the preview secret:

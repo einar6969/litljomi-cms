@@ -6,7 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 
 // `pnpm pack:sdk <folder>`: packs the site SDK and the rich-text renderer for a site that lives in
-// its own repository (spec §9.1; runbook operations.md section 2, step 11). Such a site commits the
+// its own repository (spec §9.1; docs/operations.md section 2, step 11). Such a site commits the
 // two `npm pack` tarballs and depends on them as `file:` paths. Beside the tarballs this writes a
 // manifest naming each package's version, tarball, SHA-256 and the commit they were packed from.
 //

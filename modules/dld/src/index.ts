@@ -15,7 +15,7 @@ import {
   type SiteEntry,
 } from '@litljomi/cms-schema';
 
-// The DLD tenant module, as approved in docs/clients/dld/content-model.md (sections 1 to 3).
+// The DLD tenant module, as approved by Einar; the reasons are in README.md.
 // Type names, field keys, kinds, limits and required flags are final; labels are DRAFT.
 
 /** How many news entries the home page lists (the site shows the three newest). */

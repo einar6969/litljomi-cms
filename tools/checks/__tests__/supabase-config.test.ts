@@ -72,7 +72,7 @@ describe('supabase/config.toml security settings', () => {
   });
 
   // Local only (decision 37.4): magic links land on the local CMS (`next start -p 3100`), and the
-  // e2e runs' sign-ins fit under the email limit. Hosted values are set by the Task 3 runbook.
+  // e2e runs' sign-ins fit under the email limit. Hosted values are in docs/environment.md.
   it.each([
     ['auth.site_url', 'http://localhost:3100'],
     ['auth.rate_limit.email_sent', 60],

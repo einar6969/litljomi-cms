@@ -244,7 +244,7 @@ describe('runSweep', () => {
     ]);
   });
 
-  // H2 (docs/plans/2026-12-03-trash.md section 5): step 6 purges what has been in the trash past
+  // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 5): step 6 purges what has been in the trash past
   // its window, at the sweep's clock; the database chooses what is due and what may go.
   it('purges expired trash last, at its clock, 50 at most', async () => {
     await runSweep(clock);

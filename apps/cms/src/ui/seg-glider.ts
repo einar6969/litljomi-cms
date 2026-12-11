@@ -6,7 +6,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react';
 const checkedIn = (box: HTMLElement | null): HTMLElement | null => box?.querySelector<HTMLInputElement>('input:checked')?.closest('label') ?? null;
 
 /**
- * The glider in a segmented control (`.seg`, docs/design/editor-craft.md section 1): one surface
+ * The glider in a segmented control (`.seg`, docs/editor-craft.md section 1): one surface
  * behind the checked choice, which travels on the snap spring when another is chosen (globals.css,
  * `.seg[data-glide='move']`). It is placed without motion on mount, on a resize, and travels when a
  * choice changes, by the editor's hand (a `change` event) or from outside (`current`). Before it is

@@ -1,4 +1,4 @@
-// The media library's search, filters and sort with real editor sessions (docs/plans/media-library.md
+// The media library's search, filters and sort with real editor sessions (docs-1.0:docs/plans/media-library.md
 // sections 6.1 and 8, slice L4). The query is built by the CMS's own applyLibraryFilter and
 // orderLibrary and sent through PostgREST as each persona, so RLS on the security_invoker view
 // api.asset_list is what keeps the library inside the editor's tenant. Every file name carries a

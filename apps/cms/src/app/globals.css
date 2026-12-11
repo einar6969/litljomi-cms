@@ -1,5 +1,5 @@
 /*
- * The Hub kit (docs/design/ui-level-up, approved canvas). One look for every client; there is no
+ * The Hub kit (docs-1.0:docs/design/ui-level-up, approved canvas). One look for every client; there is no
  * per-client theming and no editor dark mode. The console alone is dark.
  *
  * Accent rule: green means "going out" or "is out". On light it is a fill with ink on it, never
@@ -71,7 +71,7 @@
   --body: 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
-  /* Motion (docs/design/editor-craft.md): how much moves depends on what the action means. Tier 0
+  /* Motion (docs/editor-craft.md): how much moves depends on what the action means. Tier 0
      (hover, press, focus) is colour and opacity in --t-0; tier 1 (menus, dialogs, the status pill,
      the glider) settles on a short spring; tier 2 (saved, published, uploaded) is drawn in line and
      shape, never light. The springs are damped-spring step responses (mass 1) solved once and pasted
@@ -417,7 +417,7 @@
     white-space: nowrap;
     cursor: pointer;
     /* Hover comes in at --t-0 and goes at --t-0-out; a press is at once and lets go on the snap
-       spring; the keyboard's focus ring grows out from the edge (docs/design/editor-craft.md). */
+       spring; the keyboard's focus ring grows out from the edge (docs/editor-craft.md). */
     --tint: var(--t-0-out);
     outline-offset: 0;
     transition:
@@ -1481,7 +1481,7 @@
     font-weight: 500;
   }
 
-  /* ---- Skýið, the save status (EntryForm, docs/design/editor-craft.md section 2) ----
+  /* ---- Skýið, the save status (EntryForm, docs/editor-craft.md section 2) ----
      As the Motion Lab drew it: the mark's outline, 30 px wide, a faint outline under the drawn one.
      The label sits to its left, so the cloud stays where it is when the label shows (the slots are
      right-aligned), and the line keeps its height either way: nothing moves. The drawn outline is a
@@ -2438,7 +2438,7 @@
     color: var(--ink-muted);
   }
 
-  /* ---- media library (docs/plans/media-library.md section 6) ---- */
+  /* ---- media library (docs-1.0:docs/plans/media-library.md section 6) ---- */
   .nav-fixed {
     margin-top: 16px;
     padding-top: 8px;
@@ -2651,7 +2651,7 @@
     box-shadow: var(--sh-3);
   }
 
-  /* The two dialogs (docs/design/editor-craft.md section 1) grow out of the control that opened them
+  /* The two dialogs (docs/editor-craft.md section 1) grow out of the control that opened them
      (ui/dialog-exit.ts showModalFrom sets --ox and --oy) from 94 %, on the glide spring, fading in
      over 150 ms, and go back to it in 140 ms; the dim fades with them, without blur.
      A browser without @starting-style opens them at once. Closing keeps them in the top layer until
@@ -2765,7 +2765,7 @@
     flex: 1 1 140px;
   }
 
-  /* The library picker (docs/plans/media-library.md sections 6.3 to 6.5): a modal over the form. */
+  /* The library picker (docs-1.0:docs/plans/media-library.md sections 6.3 to 6.5): a modal over the form. */
   .picker {
     width: min(960px, calc(100vw - 48px));
     max-height: calc(100dvh - 48px);

@@ -1,4 +1,4 @@
-// The media library's search, filters, sort, view and paging (docs/plans/media-library.md section
+// The media library's search, filters, sort, view and paging (docs-1.0:docs/plans/media-library.md section
 // 6.1, slice L4). The state lives in the URL (`?q=…&filter=…&sort=…&view=…&page=…&file=…`), as the
 // entry list's does, so a filtered view can be reloaded and shared, and the search form works
 // before JavaScript loads. The filter is applied to the api.asset_list query under the editor's own

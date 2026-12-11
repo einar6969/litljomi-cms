@@ -48,7 +48,7 @@ describe('module registry', () => {
     expect(describeFields(getType('labak', 'news')!).find((f) => f.key === 'body')).toEqual({ key: 'body', kind: 'richText', label: 'Meginmál', required: false, images: true });
     expect(richTextFields('labak').map((f) => [f.key, f.images])).toEqual([['body', true]]);
   });
-  // LABAK stage 3: images in rich text are opted into per field. DLD's editor is frozen, so its
+  // LABAK stage 3: images in rich text are opted into per field. DLD's fields don't, so its
   // rich-text fields are described exactly as before the option existed.
   it("describes DLD's rich-text fields without the images option", () => {
     const fields = richTextFields('dld');

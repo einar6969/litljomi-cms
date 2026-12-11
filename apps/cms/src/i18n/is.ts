@@ -462,7 +462,7 @@ export const is = {
     // M2-19: `{width}` and `{height}` are the image's size in pixels.
     dimensions: '{width} × {height} px',
   },
-  // Media library L4 (docs/plans/media-library.md section 10), DRAFT. `{n}`, `{u}`, `{width}`,
+  // Media library L4 (docs-1.0:docs/plans/media-library.md section 10), DRAFT. `{n}`, `{u}`, `{width}`,
   // `{height}` and `{size}` are filled in by the code; which of a pair of words applies is decided
   // in editor/media/library-format.ts (singular when n ends in 1 but not in 11).
   library: {
@@ -527,7 +527,7 @@ export const is = {
       draft: 'Í uppkasti',
     },
   },
-  // H2 (DRAFT): „Eyða" and the trash (docs/plans/2026-12-03-trash.md section 7). `{n}` and `{name}`
+  // H2 (DRAFT): „Eyða" and the trash (docs-1.0:docs/plans/2026-12-03-trash.md section 7). `{n}` and `{name}`
   // are filled in by the code; which of a pair of words applies is decided in editor/trash/words.ts
   // (singular when n ends in 1 but not in 11).
   trash: {

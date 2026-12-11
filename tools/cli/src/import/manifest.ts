@@ -1,5 +1,5 @@
-// The import manifest, format 1 (docs/plans/import.md section 1). `checkFrame` applies the plan's JSON
-// Schema (`MANIFEST_SCHEMA`, kept here word for word) by hand, so the CLI needs no schema library, and
+// The import manifest, format 1 (tools/cli/README.md section 1). `checkFrame` applies its JSON
+// Schema (`MANIFEST_SCHEMA`, the only copy) by hand, so the CLI needs no schema library, and
 // lists every problem rather than the first. The module's validators check each `data` afterwards.
 
 export interface ManifestFile {
@@ -30,7 +30,7 @@ export interface Manifest {
   order?: Record<string, string[]>;
 }
 
-/** The plan's JSON Schema (import.md section 1), for anyone who writes a manifest. */
+/** The manifest's JSON Schema, for anyone who writes one. */
 export const MANIFEST_SCHEMA = {
   $schema: 'https://json-schema.org/draft/2020-12/schema',
   $id: 'urn:litljomi:cms-import:1',
@@ -102,7 +102,7 @@ const show = (key: string) => JSON.stringify(key.length > 60 ? `${key.slice(0, 6
 
 export type FrameResult = { ok: true; manifest: Manifest } | { ok: false; problems: string[] };
 
-/** Checks the manifest against the plan's JSON Schema; every problem, with its JSON path. */
+/** Checks the manifest against its JSON Schema; every problem, with its JSON path. */
 export function checkFrame(raw: unknown): FrameResult {
   const problems: string[] = [];
   const at = (path: string, message: string) => problems.push(`${path || '(root)'}: ${message}`);

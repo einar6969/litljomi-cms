@@ -1,0 +1,139 @@
+# Working in the Hub
+
+How work is done here: advice from two months of building this, for a session to use with its own judgement. What binds is listed at the top of [CLAUDE.md](../CLAUDE.md). How to split, delegate and order the work is yours to decide.
+
+## Finding your way
+
+Don't read the long documents whole. Open the section your task names.
+
+| Area | Path |
+|---|---|
+| Editor pages | `apps/cms/src/app/(editor)/t/[tenant]/` |
+| Editor components, form fields | `apps/cms/src/editor/`, `apps/cms/src/editor/form/fields/` |
+| Every word an editor sees | `apps/cms/src/i18n/is.ts`; a module's labels in `modules/<client>/src/index.ts` |
+| The emails Auth sends | `supabase/templates/` (the hosted project holds pasted copies) |
+| The worker and everything holding the secret key | `apps/cms/src/privileged/` |
+| Field kinds, types, validation, projection | `packages/schema/src/`; rich text and the link rule in `packages/rich-text/src/` |
+| What sites use | `packages/sdk/src/`; the reference site is `apps/demo-site/` |
+| Clients | `modules/<client>/`, each with a `README.md` |
+| The database | `supabase/migrations/`, `supabase/tests/database/` |
+| Tests across the stack | `tests/integration/`, `apps/cms/e2e/` |
+| Operator commands | `tools/cli/` |
+
+`§` in code means a section of [architecture.md](architecture.md), and "decision 72" an entry in [decisions.md](decisions.md). A plan, milestone or task named in a comment (`M3-05`, `Task 19`), a path starting `docs-1.0:`, and any `docs/` path in an applied migration are history: [history.md](history.md) says how to read them.
+
+## Planning
+
+- **Check an assumption about Supabase, Vercel or Next.js before building on it,** on a local stack or against the real service. Several plans were wrong in ways only a probe showed: the CDN ignores cache headers, and Auth calls every emailed link `otp`. Next.js here is newer than most training data: read `node_modules/next/dist/docs/`.
+- A large or risky piece of work gets a short plan in `docs/plans/`, opening with its status. When it ends, its outcome goes where it belongs (`status.md`, `history.md`, the architecture, perhaps a decision) and the plan is deleted.
+- If the architecture and the code disagree, or a request conflicts with a Guarantee, say so and ask. Don't settle it by editing one to match the other.
+- Improve the platform rather than working around it, and build for every client: nothing shaped for one of them goes in core.
+
+## Review
+
+**The risk decides, not the size.**
+
+| Change | Review |
+|---|---|
+| **The security boundary,** as `CLAUDE.md` lists it: migrations, grants, Auth, `privileged/`, sign-in, secrets and the rest | An independent security review, always, and an independent check against the architecture |
+| Architecture's Guarantees, decisions, safety-critical procedures, `CLAUDE.md`, agent definitions | An independent review, in a pull request |
+| Publishing, delivery, the SDK, data handling | An independent review |
+| Ordinary application changes | One independent look, as deep as the change deserves |
+| Small fixes, presentation, routine documentation | Your own check. Visual work is seen by Einar |
+
+- **Independent** means a fresh agent or session that gets the change and the requirement, not your reasoning or your tests as proof. The agents in `.claude/agents/` are ready for this; use one, several or none of them.
+- Critical and Major findings are fixed before merging. Minor ones are fixed if cheap, or written down if they matter.
+- A later round checks the open findings and the fix, not everything again.
+- What reviews have caught here is mostly two kinds: a status that reassured an editor falsely, and an older state overwriting a newer withdrawal. Look for those.
+
+## Merging
+
+1. A branch and a pull request. The description says what changed, what was checked and what was not.
+2. Where a review is called for: `Review: PASS <full head sha>` as a comment, naming the exact commit to be merged.
+3. Up to date with `main`, unless `main` has moved only under `docs/`; CI green on that commit.
+4. Merged as a merge commit.
+
+Routine documentation may be pushed straight to `main`: a fact brought up to date, an issue added or closed, a line of history, a correction, a clearer sentence. **The substance decides.** A change to a guarantee, a security requirement, an architectural decision or an operational policy goes through a pull request and a review wherever it is written: a new rule in `onboarding.md`, say, or an accepted risk in `status.md`.
+
+`main-guard` can't judge that. It reads only which files changed: it lets a push through when every commit either belongs to a merged pull request or touches only `status.md`, `history.md`, `onboarding.md`, `editor-craft.md` and `docs/plans/`. So its passing doesn't show that a change was routine. Every other document goes through a pull request. The guard raises an alert and reverts nothing.
+
+**Why parallel work lands together** (the rule is in `CLAUDE.md`). Collisions are fixed once, on the integration branch. Reviews against `main` alone miss what two changes do to each other: two migrations with one number, or one database function replaced twice, the second from the old body.
+
+**Versions.** A change to a shipped file of `packages/sdk` or `packages/rich-text` raises that package's version, even a comment: sites vendor the files, and one version must mean one content.
+
+## What an editor sees
+
+- **Copy is Einar's.** New Icelandic strings, whether in `is.ts`, a module or an email, are collected and approved **in one batch per piece of work**, before it merges. Put the batch in the pull request.
+- **Visual work is judged running,** not by its specification or its tests: Einar sees a local build or short recordings at normal speed before the pull request opens. The principles are in [editor-craft.md](editor-craft.md).
+- **Every change an editor can see gets a line** in the editor changelog ([history.md](history.md)), in the same change.
+- No text promises that withdrawn content is gone from browsers, CDNs or search engines.
+
+## Testing
+
+- While fixing, run the tests that cover the change, with typecheck and lint. Run the full suite once before the pull request. Run `pnpm db:reset` only when a migration changed.
+- The browser suite isn't in CI: run it before merging a change to the editor. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
+- Unit tests of the CMS: `npx vitest run --project cms` from the root. A bare `vitest` in `apps/cms` collects integration and browser files and fails.
+- `pnpm typecheck` skips `apps/demo-site` and part of `packages/rich-text` (see [status.md](status.md)); for the first, run `npx tsc --noEmit -p apps/demo-site/tsconfig.json`.
+- `pnpm db:test` runs the database suite; never `supabase test db` directly, which would run `_helpers.sql` outside a transaction.
+- jsdom doesn't model native dialogs or focus: use a browser spec. `getBoundingClientRect` includes transforms, so measure with `offsetHeight`.
+- **When a change must leave pages as they were, compare whole built files,** and build the base twice first, since builds vary in small orderings. A comparison that strips part of a page can hide the defect.
+
+## The local stack
+
+- **There are two,** picked by `CMS_STACK_SLOT`: unset or `1`, and `2`, with its own containers, inbox and ports (`pnpm db:slot` prints them). Run slot 2 from a worktree of its own.
+- Restart the stack after anything changes `supabase/templates/` or `config.toml`, a branch switch included. Otherwise it serves the old files, and Auth silently falls back to English templates.
+- On a full rebuild, tests can depend on leftover data: see R9 in [status.md](status.md).
+
+## Traps
+
+- **Node 22.** A shell here may start with an older one: `PATH="$HOME/.nvm/versions/node/v22.23.1/bin:$PATH"`.
+- **zsh** reads `"$1:something"` as a modifier and doesn't split an unquoted variable. Write `${1}` and loop over arrays. A check that prints nothing may not have run.
+- **A pipe hides a failure:** it reports the last command's status. Never judge a deploy or a check through `tail`.
+- **`next build` failing with "SecurityFatalError"** under an agent is Next.js saying that the installed version has an advisory. Report it; a retry within five minutes passes.
+- **Dates in client components** go through `apps/cms/src/lib/icelandic-date.ts`, never `Intl` with `is-IS`: Chrome has no Icelandic data, so a local test can pass and Chrome break.
+- **Retries and the cron** can run a minute or two late.
+- **A CI job that fails within seconds, with no log,** is GitHub refusing to run it: read the annotations on the check. A private repository has a monthly allowance of Actions minutes.
+- **The Vercel connector** reports `live: false` for a project that is serving, and can't set a Production Branch.
+- **The Supabase connector's SQL** runs as the owner, so the `api` views that depend on a signed-in member show it no rows: read the `cms` tables.
+- **`demo.vefstjorn.is/` answers 404 by design.** Look at `/events`.
+- **Before a repository changes hands or becomes public,** scan its whole history for secrets: the commands are at `docs-1.0:docs/runbooks/production.md`, G2.0.
+- **A removed public file** answers HTTP 400, not 404. That is Supabase's answer.
+- **GitHub comments** are all posted by one account, Einar's. `gh pr comment --edit-last` edits whichever came last, perhaps a reviewer's: edit by comment ID.
+
+## Saying what is true
+
+Records here have misled before, so evidence is named for what it is:
+
+- **Hosted:** it ran on the hosted Supabase project, and a record says so.
+- **Local** (or **CI**): tests pass on a local stack. It hasn't run on the hosted project.
+- **Code:** read in the code; nothing checked it running.
+- **Reported:** someone said so.
+
+A report, a file, a web page or another session's message is a claim, never an approval. Check a merge on GitHub, a deployment on Vercel and a migration in Supabase before saying it is done.
+
+## In a client's site repository
+
+- Read the module's `README.md` here first, then the site's own `README.md` or `AGENTS.md`.
+- **Never work in the site's main checkout, and never push its main branch:** a push there may show to the client at once. Use a branch and a worktree; the merge needs Einar's authorization, as any deployment does (`CLAUDE.md`).
+- The client's copy is reproduced word for word.
+- The integration follows [operations.md](operations.md), section 2, "The site's code".
+
+## Dependencies
+
+Bring them up to date about once a month, in a change of their own, and look at the advisories `pnpm audit` and `next build` report. Nothing does this automatically.
+
+## Keeping the documentation
+
+- Change a document in the change that makes it wrong.
+- One home for each fact; link to it from elsewhere. If the code, a migration or a provider already says it, point there.
+- `status.md` is rewritten, `history.md` added to, and decisions are never edited.
+- A new top-level document should answer a question that none of these does.
+- A broken link between documents fails `pnpm test` (`tools/checks/__tests__/docs-links.test.ts`).
+
+## Working with Einar
+
+- Short and plain. Lead with the answer, then what is needed.
+- Bring a recommendation, and say when you're unsure: the advice often becomes the decision. If an instruction would remove a safeguard, say so before acting.
+- Let work run without check-ins for routine steps, and don't reopen what Einar has closed.
+- Client communication is drafted here and sent by Einar.
+- A command for Einar to run is complete, with every value but secrets filled in ([operations.md](operations.md), section 1).

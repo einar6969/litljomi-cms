@@ -4,7 +4,7 @@ import { authOrError } from './entry-context';
 import { MEDIA_PRIVATE_BUCKET } from '../upload';
 import { makeThumbnail, thumbnailPath } from './thumbnail-maker';
 
-// The editor's thumbnail of a file (docs/plans/media-library.md section 5, design A; spec §5.6):
+// The editor's thumbnail of a file (docs-1.0:docs/plans/media-library.md section 5, design A; spec §5.6):
 // made on the CMS server from the original's bytes, stored beside it in `media-private` with the
 // editor's own session, and recorded by `api.set_asset_thumbnail`. Never published; shown to the
 // tenant's editors through short-lived signed URLs, so the editor never loads an original to show

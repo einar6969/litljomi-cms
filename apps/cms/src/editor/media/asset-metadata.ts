@@ -49,7 +49,7 @@ export function mergeAssetChange(stored: StoredAssetMetadata, change: AssetChang
   };
 }
 
-/** The longest caption and credit, as the columns' checks allow (docs/plans/media-library.md section 3.1). */
+/** The longest caption and credit, as the columns' checks allow (docs-1.0:docs/plans/media-library.md section 3.1). */
 export const MAX_CAPTION_LENGTH = 1000;
 export const MAX_CREDIT_LENGTH = 300;
 

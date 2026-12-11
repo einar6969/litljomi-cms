@@ -1,4 +1,4 @@
-// Media library L6 (docs/plans/media-library.md section 6.3): the picker's selection order, a
+// Media library L6 (docs-1.0:docs/plans/media-library.md section 6.3): the picker's selection order, a
 // list's `max`, and the alt text a new use of a file gets.
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';

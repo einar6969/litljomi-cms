@@ -25,7 +25,7 @@ export function exitMs(element: Element): number {
 }
 
 /**
- * Closing a modal `<dialog>` with its exit (docs/design/editor-craft.md section 1). The returned
+ * Closing a modal `<dialog>` with its exit (docs/editor-craft.md section 1). The returned
  * `leave` closes the dialog at once (the page is no longer inert, so `beforeExit` can give focus
  * back), and calls `done` once the exit has run: the caller unmounts the dialog then. Nothing the
  * editor asked for waits for it. Another `leave` once the dialog is closed (its own close event,
@@ -83,7 +83,7 @@ function invokerOf(hint: Element | null | undefined): Element | null {
 }
 
 /**
- * Opens a modal `<dialog>` from the control that opened it (docs/design/editor-craft.md section 1):
+ * Opens a modal `<dialog>` from the control that opened it (docs/editor-craft.md section 1):
  * `--ox` and `--oy` (globals.css, `.help-dialog` and `.picker`) are 40 % of the way from the
  * viewport's centre, where the dialog sits, to the control's centre, so it grows out of that side
  * and goes back there when it closes. Without a control it starts 6 px above its place.

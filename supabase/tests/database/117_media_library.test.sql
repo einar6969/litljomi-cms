@@ -1,5 +1,5 @@
 -- supabase/tests/database/117_media_library.test.sql
--- Media library L1 (20261112200000_media_library.sql; docs/plans/media-library.md sections 3, 4 and
+-- Media library L1 (20261112200000_media_library.sql; docs-1.0:docs/plans/media-library.md sections 3, 4 and
 -- 8; spec §4.3, §4.5, §4.6, §4.7, §5.6; Einar's ruling of 2026-11-12):
 --   1. cms.assets gains caption, credit and thumb_path with their checks, and authenticated may
 --      update exactly those three more columns.

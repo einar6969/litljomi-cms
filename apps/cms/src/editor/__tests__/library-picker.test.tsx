@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Media library L6 (docs/plans/media-library.md sections 6.3 and 6.4): the library in pick mode, a
+// Media library L6 (docs-1.0:docs/plans/media-library.md sections 6.3 and 6.4): the library in pick mode, a
 // native dialog over the form. It lists the tenant's images newest first, searches them, selects
 // one or many in the order chosen, uploads inside the dialog (the uploads arrive selected), and is
 // worked with the keyboard: one tab stop, the arrow keys, Space to select, Enter to confirm.

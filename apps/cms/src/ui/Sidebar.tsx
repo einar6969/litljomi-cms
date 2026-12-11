@@ -20,7 +20,7 @@ type Props = {
 };
 
 /**
- * The glider (docs/design/editor-craft.md section 3): one indicator behind the current item, with
+ * The glider (docs/editor-craft.md section 3): one indicator behind the current item, with
  * today's active surface. It is placed under the `aria-current` link without motion on the first
  * render and when the layout changes, and travels on the glide spring (globals.css,
  * `[data-glide='move']`). It answers the click: when a link starts a navigation (Link's
@@ -147,7 +147,7 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
                 </ul>
               </div>
             ))}
-            {/* The media library: a fixed link under the content types (docs/plans/media-library.md section 6.1). */}
+            {/* The media library: a fixed link under the content types (docs-1.0:docs/plans/media-library.md section 6.1). */}
             <ul className="nav nav-fixed">
               <li>
                 <NavLink href={`${base}/assets`} here={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`)} go={glideTo}>
@@ -155,7 +155,7 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
                   {t.library.title}
                 </NavLink>
               </li>
-              {/* H2: the trash, beside the library (docs/plans/2026-12-03-trash.md section 7). */}
+              {/* H2: the trash, beside the library (docs-1.0:docs/plans/2026-12-03-trash.md section 7). */}
               <li>
                 <NavLink href={`${base}/trash`} here={pathname === `${base}/trash`} go={glideTo}>
                   <Icon name="trash" />

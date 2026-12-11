@@ -290,7 +290,7 @@ const withPreviousRelease = () => {
 };
 
 describe('buildRelease: delivery', () => {
-  // Phase 0 instrumentation (docs/plans/2026-12-03-publish-latency.md): measurement only.
+  // Phase 0 instrumentation (docs-1.0:docs/plans/2026-12-03-publish-latency.md): measurement only.
   it('logs each step’s duration, and says the pointer carries its metadata (Phase 1b)', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     onTestFinished(() => info.mockRestore());
@@ -1306,7 +1306,7 @@ describe('buildRelease: manually ordered types (A12; spec §5.1, §7.2)', () => 
   });
 });
 
-// Phase 5, P2 (docs/plans/2026-12-04-phase5-plan.md §2): independent steps side by side; the same
+// Phase 5, P2 (docs-1.0:docs/plans/2026-12-04-phase5-plan.md §2): independent steps side by side; the same
 // writes, read-backs and checks, in the same order.
 describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
   /** Holds the previous bundle's download until `release()` is called. */

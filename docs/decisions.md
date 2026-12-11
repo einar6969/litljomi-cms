@@ -63,7 +63,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [51](#51) | Hosted acceptance of M2 and M3, and the rulings of 2026-11-04 | Active in part | Item 4, the two-hour withdrawal bound, stands. The rest is acceptance history |
 | [52](#52) | Rulings on C5's four "Decisions for Einar" | Active in part | Items 1 and 3 stand; item 4 was built |
 | [53](#53) | M4's scope and where it runs | Active in part | Item 1 is replaced by 56. Offboarding stays parked; suspend and revoke stand |
-| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Item 5: routine docs may be pushed directly, consequential ones go through a PR (Einar, 2026-12-11) |
+| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11) |
 | [55](#55) | Single-tenant restore dropped | Active |  |
 | [56](#56) | On-demand export dropped | Active |  |
 | [57](#57) | M4 unfrozen, and how GitHub is used | History | How M4 ran; replaced by 75 |
@@ -84,7 +84,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
 | [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75 |
 | [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The rest stands |
-| [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11) |
+| [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11) |
 | [76](#76) | Production plan approved | History | Plan carried out on 2026-11-12 |
 | [77](#77) | Publishing latency: origin-first delivery is the standard; the initiative closes | Active in part | Items 1 to 5 stand. Item 6 was taken up by 78; item 7 is closed by 79 |
 | [78](#78) | Publishing latency, Phase 5: adaptive polling, overlapped build reads, a cheaper sweep claim and the follow-on build; closed | Active in part | Items 1 to 5 stand. Item 7 is closed by 79 |
@@ -696,7 +696,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 54
 
-*Active in part. Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Item 5: routine docs may be pushed directly, consequential ones go through a PR (Einar, 2026-12-11).*
+*Active in part. Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11).*
 
 54. **Rulings of 2026-11-05 on the repo, W1 and docs (Einar).** Einar in chat, verbatim: "i made the repo public so i dont have to pay for extra CI billing."; "github billing is not an issue, since the repo is public. drop it."; "no secrets are in the repo."; "no need for the gated staging advance, W1 was a part of M3 which is completed and verified."; asked whether to defer or drop W1's staging run: "Drop it"; "CI IS ACTIVE AND WORKS. DONT THINK ITS NOT."; "THERE IS NEVER A NEED TO OPEN A PR WHEN THE COMMIT ONLY INTRODUCES DOCUMENTS."; "lets go, youre the new king!"; "one thing that needs attention is the github repo approach, like here youre just gonna update some docs and stuff, that could just be local stuff."
 
@@ -866,7 +866,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 75
 
-*Active in part. GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11).*
+*Active in part. GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11).*
 
 75. **Agent autonomy; the original restrictions removed (Einar, 2026-11-12).** Einar in chat, verbatim: "i am tired of these project settings deny rules that were put there in the beginning. i want to remove all of these constraints and realign the agent workflow for optimal power. that can be split into: A) removing the current restrictions B) optimizing mcp connectors the coding agent should have git autonomy and mcp intelligence where it benefits us. sandbox should be removed." Offered three things to keep (no reading of the secret files, a prompt before `supabase db reset --linked`, `config push` and `migration repair`, and a GitHub ruleset against force-pushing or deleting `main`), and to turn off unused connectors, Einar: "sounds cool. skip turning off connectors for this project. let them be. go ahead." Done: `.claude/settings.json` has no sandbox, allows `git`, `gh`, `vercel`, `supabase` and `pnpm`, denies the `.env`, `.env.local` and `.env.*.local` files, and asks before the three Supabase commands (bypass mode is no longer disabled); GitHub ruleset 27105747 blocks force-pushes and deletion of `main`; `CLAUDE.md` replaces the gates (G0–G7, now history in `gates.json`), the role restrictions and decision 73’s staging rule with a short list of what still needs Einar’s word. Connectors stay as they are. Also noted that day: the old `git push *:staging*` deny rule never matched `origin/main:refs/heads/staging`, the form the controller used for its three approved staging pushes; the rule is now gone. Backups: on hold by Einar’s word ("it shouldnt play any part in the production to start with").
 

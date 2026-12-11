@@ -1,4 +1,4 @@
-// Media library L1 over real HTTP (docs/plans/media-library.md sections 4 and 8;
+// Media library L1 over real HTTP (docs-1.0:docs/plans/media-library.md sections 4 and 8;
 // 20261112200000_media_library.sql; spec §4.5, §4.6, §5.6). Editors act through PostgREST and the
 // Storage API with their own sessions, so RLS on the security_invoker views and the storage
 // policies are what keep a tenant's files, usage, counts and thumbnails to its members. The search

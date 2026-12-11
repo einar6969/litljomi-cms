@@ -1,0 +1,415 @@
+# The hosted environment
+
+How production is configured where no file in this repository holds it: Supabase's dashboard, Vercel, DNS and mail. Also the secrets inventory, the environment variables, and how to verify the configuration. Day-to-day procedures are in [operations.md](operations.md). The dashboards are the evidence of what is set; this is what should be set, and why.
+
+**Sections:** 1 What exists · 2 Auth settings · 3 Email templates · 4 Verifying sign-in · 5 Data API and role limits · 6 Mail · 7 Vercel and DNS · 8 Secrets · 9 Environment variables · 10 Scripts that read the production env file · 11 `boundary-check` · 12 A new hosted project
+
+## 1. What exists
+
+| What | Where |
+|---|---|
+| Supabase, **production** (decision 74) | Project "vefstjorn", `rwpgpfsmhhtimauvpoyt`, organisation "Litljómi", Free plan, `eu-west-1`. **No backups, no staging** |
+| The CMS | Vercel project `vefstjorn` → `https://vefstjorn.is` (`www` redirects to it) |
+| The demo site | Vercel project `vefstjorn-demo` → `https://demo.vefstjorn.is` |
+| Client sites | Their own Vercel projects; each is named in `modules/<client>/README.md` |
+| Mail | SendGrid, Einar's account; `litljomi.is` is authenticated there |
+| DNS | `vefstjorn.is` and `litljomi.is`. Einar makes every change |
+
+**Rules for working here.**
+
+- **Einar does every login and enters every key and password.** An agent works in a dashboard only in a browser session he signed in to. No secret goes into chat, a file, a commit, a log or a command line.
+- **The dashboard can show secrets:** don't open or copy a key on a settings page.
+- **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) needs Einar's authorization (`CLAUDE.md`), and is run only as written in these documents, or after he has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
+- **Never run `supabase config push`:** `supabase/config.toml` describes the local stack and would send its values to production.
+- **A change to an Auth setting, template or hook is followed by section 4.**
+- `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
+
+## 2. Auth settings
+
+Set by hand. The local equivalents are in `supabase/config.toml` and pinned by `tools/checks/__tests__/supabase-config.test.ts`.
+
+| Setting | Hosted value | Local equivalent | Why |
+|---|---|---|---|
+| Self sign-up | **Off** | `[auth] enable_signup = false` | Invitation only (§4.4) |
+| Email provider | **On** | `[auth.email] enable_signup = true` | Turning it off disables email and password sign-in altogether (decision 17). It also keeps magic links and codes available, which the templates and the code length stop (decisions 72.1, 72.3) |
+| Other providers | All off: phone, anonymous, OAuth, SAML, WebAuthn, passkeys | defaults | Enabling any needs the hook's allow-list revisited |
+| Confirm email; secure email change | **On**, both | `enable_confirmations`, `double_confirm_changes` | An email change needs both addresses (decision 19). Without the first, the second has no effect |
+| Minimum password length | **6** | `minimum_password_length = 6` | No rules beyond Auth's minimum (decision 72) |
+| Password requirements; leaked password protection | None; off | `password_requirements = ""` | Decision 72 |
+| Secure password change | **On** | `secure_password_change = true` | Decision 21; the behaviour is below |
+| Email OTP length | **10** | `otp_length = 10` | The longest Auth allows (decision 72.3) |
+| Email OTP expiration | **86400** s, 24 hours | `otp_expiry = 86400` | An invitation survives until it is read (Einar, 2026-11-17). It applies to every link and code, for every tenant. The dashboard's warning about it is expected: don't lower the value to clear it |
+| Token verifications | **30 per 5 minutes per address** | `token_verifications = 30` | The bound on guessing an emailed code or link |
+| TOTP | Enrolment and verification on | `[auth.mfa.totp]` | The console needs `aal2` |
+| JWT expiry | **3600** s | `jwt_expiry = 3600` | Bounds how long a token outlives a revocation |
+| Custom Access Token hook | **Enabled**, Postgres, `private.sign_in_access_token` | `[auth.hook.custom_access_token]` | §4.4. Section 4 |
+| SMTP | SendGrid (section 6) | a local mail catcher | Supabase's own sender delivers only to the team |
+| Emails per hour | 100 | `email_sent = 60` | Auth's default after enabling SMTP is 30 |
+| Site URL; redirect URLs | `https://vefstjorn.is`; exactly `https://vefstjorn.is/auth/confirm` | `http://localhost:3100` | No wildcard, no localhost |
+| Email templates | Section 3 | `supabase/templates/` | |
+
+`GET $NEXT_PUBLIC_SUPABASE_URL/auth/v1/settings` with the publishable key returns the public ones: `disable_signup` true, `mailer_autoconfirm` false, `external.email` true and every other provider false.
+
+**URL check.** Before any request to the hosted project, check that `$NEXT_PUBLIC_SUPABASE_URL` is a hosted project URL and is the hosted project's, and prints the target host (a local address is refused; `<project-ref>` comes from Einar's Supabase dashboard, never from a repository file). It exits 1 on a mismatch, so it runs at the start of the same shell command as the requests it guards, and nothing after it runs:
+
+```sh
+if [ "$NEXT_PUBLIC_SUPABASE_URL" = 'https://<project-ref>.supabase.co' ] \
+  && printf '%s\n' "$NEXT_PUBLIC_SUPABASE_URL" | grep -Eqx 'https://[a-z0-9]{20}\.supabase\.co'
+then printf 'target: %s (ok)\n' "${NEXT_PUBLIC_SUPABASE_URL#https://}"
+else echo 'NEXT_PUBLIC_SUPABASE_URL is not the hosted project: stop'; exit 1; fi
+```
+
+**Sign-up check, safely.** In the same shell command as the URL check above, after it prints `(ok)`. It uses `<signup-test-address>`, a throwaway address Einar controls, never a real editor's, and a random password that is piped, never on a command line, and never used again:
+
+```sh
+openssl rand -hex 16 | jq -Rc '{email: "<signup-test-address>", password: .}' \
+  | curl -s -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/signup" \
+      -H "apikey: $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data @- \
+  | jq -r '.error_code // "no error_code: sign-up may be on"'
+```
+
+Expected: `signup_disabled` (HTTP 422), and `select count(*) from auth.users where email = '<signup-test-address>';` returns `0`. If the call instead succeeds, sign-up is on: an account now exists and a confirmation email may have been sent. Stop, turn sign-up off, have Einar delete that account in the dashboard (Authentication, Users, as in S10 of section 4, with its id from `select id from auth.users where email = '<signup-test-address>';`), record it, and tell Einar.
+
+**How secure password change behaves** (Auth v2.197.0, verified locally on 2026-11-02): a session under 24 hours old changes the password without more; an older one gets `reauthentication_needed` and needs the emailed code; an account with an authenticator needs `aal2`; and every change ends the account's other sessions. The hosted version is Supabase's to update, so check this again if sign-in behaves otherwise. If the dashboard ever stops offering the setting, it can be set through the Management API, which needs a personal access token: Einar's, made for that one step and revoked after it.
+
+## 3. Email templates
+
+**HOSTED.** The **six** files in `supabase/templates/` are pasted unchanged into the hosted project's Auth templates, each with its subject from `supabase/config.toml`. A hosted project doesn't read the local files: without this it sends Supabase's English defaults, whose links sign in on GET. **After a change to a template, paste it again:** first check that the hosted body still equals the file's previous version (a difference means someone edited it there: stop and find out), then paste, save, and compare the saved body with the file after reloading the page: a scripted click on "Save changes" has been seen not to save. The dashboard's editor is Monaco: a script reads and sets its model, not the visible text.
+
+| File | Template | Subject (`config.toml`) | What it carries |
+|---|---|---|---|
+| `magic_link.html` | Magic link (also sent for a sign-in code) | Innskráning í Litljómi vefstjórn | **No link, no token hash, no code**: only `{{ .SiteURL }}`, telling the editor to sign in with email and password there (decisions 72.1 and 72.2) |
+| `confirmation.html` | Confirm sign-up (Auth sends it to a pending invitee on request) | Innskráning í Litljómi vefstjórn | **No link, no token hash, no code**: the same text as `magic_link.html` (decision 72.3) |
+| `invite.html` | Invite | Þér er boðið í Litljómi vefstjórn | A link to `{{ .SiteURL }}/auth/confirm?token_hash=…&type=invite`; the editor then chooses a password |
+| `recovery.html` | Reset password | Nýtt lykilorð í Litljómi vefstjórn | A link to `{{ .SiteURL }}/auth/confirm?token_hash=…&type=recovery` |
+| `email_change.html` | Change email address | Staðfestu breytingu á netfangi | A link, to both addresses, to `{{ .SiteURL }}/auth/confirm?token_hash=…&type=email_change` |
+| `reauthentication.html` | Reauthentication | Staðfestingarkóði | The reauthentication code (`{{ .Token }}`), for a password change from a session over 24 hours old |
+
+`{{ .SiteURL }}` is the Site URL above. The confirm page verifies nothing until the editor presses its "Halda áfram" button (a POST), so a link works in any browser and a mail scanner opening it does not use it up (decision 41.1); it accepts `invite`, `recovery` and `email_change` links and refuses `email` (a magic link). **No hosted template may link to `{{ .ConfirmationURL }}`:** that link is used up on GET. The magic-link and confirmation templates are what stop magic-link and code sign-in (section 4): a copy that regains a link, a token hash or a code brings them back.
+
+Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route them through its tracker.
+
+## 4. Verifying sign-in
+
+**HOSTED.** What keeps sign-in right on the hosted project is three things together, and all three live in the dashboard, where a change can undo them silently: the hook, the six templates and the code length. Auth reports every emailed link as `otp`, so the hook can't refuse a magic link without also refusing invitations.
+
+**When to run it** (decision 20): after any change to hosted Auth settings, templates or hooks, whether in the dashboard, through the Management API or by a configuration push; after enabling the hook on a new project; after a restore; and before a client's launch or any other acceptance.
+
+**Who:** an agent runs the dashboard and SQL checks and the public `curl` requests, in a browser session Einar signed in to; Einar invites and deletes the test account, reads its mailbox and does every sign-in. Record the date, the trigger and each result in [history.md](history.md), without secrets.
+
+**The test account** is `<hook-test-address>`, a throwaway address Einar controls, invited fresh each time (S5) and deleted at the end (S10). It has no membership.
+
+**Checks, in this order, and expected results:**
+
+| # | Check | Owner | Expected |
+|---|---|---|---|
+| S1 | Authentication hooks page | Agent | Custom Access Token hook **enabled**, Postgres, `private.sign_in_access_token` |
+| S2 | Function and grants: section 12, "The hook", step 2, statements 2a–2f, each on its own | Agent | As there: execute only for the owner and `supabase_auth_admin`, which has nothing else in `api`, `cms` or `private`; not `SECURITY DEFINER`; `search_path` empty; the old `private.passwordless_access_token` gone |
+| S3 | Hosted templates and code length: the Auth email templates page and the email provider's settings | Agent | Each of the six hosted templates has the subject and the body of its repository file (section 3), so `magic_link` and `confirmation` hold no `{{ .ConfirmationURL }}`, `{{ .TokenHash }}` or `{{ .Token }}` and no placeholder but `{{ .SiteURL }}`; Email OTP Length **10**; Email OTP Expiration **86400**; Token verifications **30 per 5 minutes** per address |
+| S4 | Sign-up and anonymous sign-in, with the publishable key (commands below), then S4c in the SQL editor | Agent | Both refused with HTTP **422**, no token: sign-up `signup_disabled`; anonymous `signup_disabled` or `anonymous_provider_disabled` (record which); S4c `0` |
+| S5 | Invite: Einar invites the test account from the dashboard (Authentication, Users, "Invite user"), opens the mail in a private browser window and presses "Halda áfram" | Einar | The mail ("Þér er boðið í Litljómi vefstjórn") links to `https://vefstjorn.is/auth/confirm?token_hash=…&type=invite`; opening it shows only the confirm page and its button; the button's POST signs in and opens the set-password page; Einar sets a throwaway password and reaches the CMS |
+| S6 | Password sign-in: Einar signs out, then signs in at `/login` with a wrong password, then with the right one | Einar | Wrong password: "Innskráning tókst ekki. Athugaðu netfang og lykilorð og reyndu aftur." (decision 72.5); right password: signed in |
+| S7 | Reset: Einar signs out, uses "Gleymt lykilorð?" for the test account, opens the mail and presses "Halda áfram", sets a new password; signs out; signs in with the old password, then with the new one, and stays signed in | Einar | The mail ("Nýtt lykilorð í Litljómi vefstjórn") links to the confirm page with `type=recovery`; the button's POST opens the set-password page; the old password gets S6's message; the new one signs in |
+| S8 | Magic-link and code request, with the publishable key (command below), for the test account; Einar reads the mail that arrives | Agent (request), Einar (mailbox) | HTTP **200**; the mail ("Innskráning í Litljómi vefstjórn") says that sign-in is with email and password at `https://vefstjorn.is`, and holds **no link to `/auth/confirm`, no token hash and no code**: no run of digits, and no `token_hash` anywhere in the message source ("show original" or equivalent) |
+| S9 | SQL editor (S9a–S9c), while the test account still exists and Einar is still signed in from S7 | Agent | S9a: one id (`<test-account-id>`); S9b: every method on the project is `password`, `otp` or `totp`; S9c: `password_rows` at least `1` |
+| S10 | Einar deletes the test account in the dashboard (Authentication, Users); then S10a and S10b | Einar (deletion), agent (SQL) | The account is gone: S10a and S10b each **0** |
+
+**S4 and S8 requests.** Each in one shell command that starts with section 2's URL check, so a wrong URL stops it before anything is sent. They print only error codes and HTTP codes.
+
+- **S4a, sign-up:** section 2's sign-up check, as written. Expected `signup_disabled`.
+- **S4b, anonymous sign-in** (a sign-up with no address and no password):
+  ```sh
+  printf '{}' | curl -s -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/signup" \
+      -H "apikey: $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data @- \
+    | jq -r '.error_code // "no error_code: anonymous sign-in may be on"'
+  ```
+  Expected `signup_disabled` or `anonymous_provider_disabled`.
+- **S4c** (SQL editor). Expected `0`:
+  ```sql
+  select count(*) from auth.users where is_anonymous;
+  ```
+- **S8, magic-link and code request,** for the test account only (`create_user: false`, so no account is made):
+  ```sh
+  jq -nc '{email: "<hook-test-address>", create_user: false}' \
+    | curl -s -o /dev/null -w 'otp request: HTTP %{http_code}\n' -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/otp" \
+        -H "apikey: $NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY" -H 'Content-Type: application/json' --data @-
+  ```
+  Auth spaces the emails it sends to one address, so S8 runs at least a minute after S7's reset mail. A `429` there means: wait a minute and repeat once.
+
+**S9 (SQL editor).** Three statements, each run on its own with its result recorded (section 1).
+
+- **S9a.** The test account's id. Expected one row; record it as `<test-account-id>` (not secret).
+  ```sql
+  select id from auth.users where email = '<hook-test-address>';
+  ```
+- **S9b.** Every sign-in method on the project. Expected only `password`, `otp` and `totp` rows; any other method is a token the hook should have refused.
+  ```sql
+  select authentication_method, count(*) from auth.mfa_amr_claims group by authentication_method order by authentication_method;
+  ```
+- **S9c.** The test account's password sign-in from S7. Expected `password_rows` at least `1`.
+  ```sql
+  select count(*) filter (where c.authentication_method = 'password') as password_rows,
+         count(*) as all_rows
+  from auth.mfa_amr_claims c join auth.sessions s on s.id = c.session_id
+  where s.user_id = '<test-account-id>';
+  ```
+
+**S10 (SQL editor), after Einar's deletion.** Two statements, each run on its own.
+
+- **S10a.** Expected `0`.
+  ```sql
+  select count(*) from auth.users where id = '<test-account-id>';
+  ```
+- **S10b.** Expected `0`.
+  ```sql
+  select count(*) from auth.users where email = '<hook-test-address>';
+  ```
+
+**Success:** S1 to S10 each as expected. The S6 and S7 messages are the CMS's own; a sign-in that fails with "Of margar tilraunir í bili." is the rate limit, not a pass or a fail: wait five minutes and repeat the step.
+
+**If any check fails:** stop; do not provision or invite anyone. **Keep the test account**: it is evidence until step 4 below.
+1. **Record the evidence** (no secrets): which checks failed and what was seen, the time, the test account's id, and S9's results. If the run stopped before S9, run S9 now.
+2. **Assess the window** in which the configuration may have been wrong: from the last passing run of this procedure (or the last recorded Auth configuration change, whichever is earlier) until now. With Einar for the dashboard's Auth logs. Each query is run on its own; `<window-start>` is the start of the window.
+   - **S1 or S2 failed** (the hook off or wrong): tokens may have been issued for any method. The sessions started in the window, by method:
+     ```sql
+     select c.authentication_method, count(*) from auth.mfa_amr_claims c join auth.sessions s on s.id = c.session_id where s.created_at >= '<window-start>' group by c.authentication_method;
+     ```
+   - **S3 or S8 failed** (a template with a link or code, or a shorter code): a magic-link or code sign-in looks like an `otp` session. The `otp` sessions started in the window, with their accounts, are compared with the invites, resets and email changes the Auth logs show as sent; any other is listed for Einar:
+     ```sql
+     select s.user_id, s.created_at from auth.mfa_amr_claims c join auth.sessions s on s.id = c.session_id where c.authentication_method = 'otp' and s.created_at >= '<window-start>' order by s.created_at;
+     ```
+   - **S4 failed** (sign-up or anonymous sign-in on): the accounts created in the window:
+     ```sql
+     select id, email, created_at from auth.users where created_at >= '<window-start>' order by created_at;
+     ```
+   - **S5, S6 or S7 failed** (a link or a password doesn't sign in): editors can't sign in, but nothing was let in. There is no window to assess; go to step 3.
+   - Every access token issued in the window is distrusted until `jwt_expiry` (3600 seconds) has passed after the revocation in step 3, and the actions of any account found above are listed for Einar to review.
+3. **Fix:** restore what failed (the hook: section 12, "The hook", step 3; the templates: section 3; the code length and the other settings: section 2), and re-run S1 to S3. After a failed S1, S2, S3, S4 or S8, revoke all sessions (section 12, "The hook", step 4) and record the time.
+4. **Delete the test account** only now (S10).
+5. **Run the procedure again from S1** with a fresh invite; record the failure, the window assessment and the fix, and tell Einar. He decides what happens to any account found in step 2.
+
+## 5. Data API and role limits
+
+- **Exposed schemas: `api` only** (§4.2). With the publishable key, `GET /rest/v1/` with `Accept-Profile: <schema>` answers `406` for `public`, `cms`, `private` and `graphql_public`. `public` stays unexposed; if it ever must be exposed, turn off "Automatically expose new tables" first (decision 44).
+- **Statement timeouts** come from the migrations: `service_role` 10 s, `authenticated` 3 s. Check them with:
+  ```sql
+  select rolname, rolconfig from pg_roles where rolname in ('service_role', 'authenticated', 'authenticator');
+  ```
+  That the 10 s applies to requests over REST is tested locally (`tests/integration/src/service-role-timeout.test.ts`).
+
+## 6. Mail
+
+Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, sender `innskraning@litljomi.is`, name „Litljómi vefstjórn“. The CMS's alerts use SendGrid too, through the `CMS_ALERT_*` variables (section 9).
+
+SendGrid's Sender Authentication must show `litljomi.is` verified, and `dig +short TXT _dmarc.litljomi.is` exactly one DMARC record. Changing an email record is Einar's decision.
+
+## 7. Vercel and DNS
+
+**Both Hub projects** build from this repository: `vefstjorn` from `apps/cms`, `vefstjorn-demo` from `apps/demo-site`. Regions, the `noindex` header and the cron are in each app's `vercel.json`. Node.js 22. The team is on Pro.
+
+**The `production` branch is the deploy switch.** It is both projects' Production Branch, and their Ignored Build Step skips everything else:
+
+```sh
+if [ "$VERCEL_ENV" = "production" ]; then exit 1; else exit 0; fi
+```
+
+(Vercel builds when the command exits 1.) **So merging to `main` deploys nothing,** and its deployment shows as cancelled. Advancing `production` is [operations.md](operations.md), section 8. A redeploy of a production deployment still builds, which is how a changed variable takes effect.
+
+**Deployment protection:** Vercel Authentication with Standard Protection. Production domains stay public, which the live check needs (§7.4); every `*.vercel.app` address is protected.
+
+**The sweep** is the cron in `apps/cms/vercel.json`, every minute. Vercel sends `CRON_SECRET` and the route checks it. Delivery is best effort: a run can be missed or doubled, and the sweep tolerates both. `/api/cron/sweep` and `/api/internal/worker` answer `401` without the right secret.
+
+**Setting a variable.** `vercel env` acts on the project its folder is linked to, so each project has an empty folder of its own outside the repository, `~/vercel-link/<project>`, linked by Einar. Check which project a folder is linked to before using it. On 2026-11-23 `~/vercel-link/vefstjorn` held no link; until it is linked again, name the project or its id instead.
+
+**DNS.** `vefstjorn.is` points at Vercel. Nothing in a client's zone is ever changed for the Hub.
+
+**Not settled:** `vefstjorn-demo` has Vercel's managed `crs` firewall rules in log mode, left from a test in November. Whether they cost anything was never checked.
+
+## 8. Secrets
+
+Every hosted secret is made for this project alone. Rotating one is in [operations.md](operations.md), sections 3 and 4. Who may hold which is a guarantee (§8.2).
+
+| Secret | Made by | Stored in | Read by |
+|---|---|---|---|
+| Supabase secret key | Supabase's API keys page | `vefstjorn` (`SUPABASE_SECRET_KEY`); Einar's `.env.production.local` | The privileged zone; `tools/cli` in Einar's terminal |
+| Internal worker secret | 32 random bytes, piped in by Einar | `vefstjorn` (`CMS_INTERNAL_SECRET`) | The CMS, to call itself |
+| Cron secret | The same | `vefstjorn` (`CRON_SECRET`) | Vercel Cron and the sweep's route |
+| A site's webhook secret | Einar, one per site | Supabase Vault, by `provision site`; the site's `CMS_WEBHOOK_SECRETS` | The worker; the site |
+| A site's preview secret | Einar, one per site | Vault, by `provision preview-secret`; the site's `CMS_PREVIEW_SECRETS` | The token route and the preview endpoint; the site |
+| SendGrid keys (Mail Send only) | Einar | Auth's SMTP settings; `vefstjorn` (`CMS_ALERT_SMTP_PASSWORD`) | Auth; the worker |
+| Database password | Einar | His password manager | Einar, at the CLI's prompt |
+| CLI logins (Supabase, Vercel, GitHub) | Einar | Each CLI's own store on his machine | The CLIs |
+| JWT signing keys | Supabase | Supabase | Nobody exports them: a holder could issue tokens without the hook |
+
+A generated secret goes straight into the CLI that stores it and is never shown:
+
+```sh
+openssl rand -base64 32 | vercel env add CRON_SECRET production --sensitive --cwd ~/vercel-link/<project>
+```
+
+## 9. Environment variables
+
+The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` checks that the first column of this table and the `NAME=` lines of `.env.example` match both ways). Values are set per Vercel project (section 7) and, for local work, in `.env.local` (the local stack's values); the hosted values that `tools/cli` reads are in Einar's `.env.production.local` (section 10).
+
+| Variable | Used by | Secret | Value and where it comes from | Set on |
+|---|---|---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | CMS app; `tools/cli` locally | No (public) | `https://<project-ref>.supabase.co`, the project URL on the API settings page | `vefstjorn`; `.env.production.local` |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | CMS app (browser and server) | No (public by design; RLS and grants protect data) | The project's publishable key (API keys page) | `vefstjorn`; `.env.production.local` |
+| `SUPABASE_SECRET_KEY` | `apps/cms/src/privileged/**`, `tools/cli` | **Yes** | The project's secret key (API keys page); entered by Einar (section 8) | `vefstjorn`; Einar's `.env.production.local` |
+| `CMS_INTERNAL_SECRET` | CMS app (worker trigger, header `x-cms-internal-secret`) | **Yes** | 32 random bytes, generated and piped into the CLI by Einar (section 8) | `vefstjorn` |
+| `CRON_SECRET` | CMS app (`/api/cron/sweep`), Vercel Cron | **Yes** | 32 random bytes, generated and piped into the CLI by Einar (section 8) | `vefstjorn` |
+| `CMS_PUBLIC_URL` | CMS app (worker trigger URL; secure session cookies when the URL is not local) | No | `https://vefstjorn.is` | `vefstjorn` |
+| `CMS_ALERT_SMTP_HOST` | CMS app (`privileged/worker/alert-email.ts`, alert emails) | No | `smtp.sendgrid.net` (SendGrid, decision 50.5). Unset: no alert email (alerts stay in the server log and the audit log) | `vefstjorn` |
+| `CMS_ALERT_SMTP_PORT` | CMS app (alert emails) | No | `587` (STARTTLS, required for any non-loopback host); `465` for implicit TLS. Default `587` | `vefstjorn` |
+| `CMS_ALERT_SMTP_USER` | CMS app (alert emails) | No | `apikey` (SendGrid's SMTP user name) | `vefstjorn` |
+| `CMS_ALERT_SMTP_PASSWORD` | CMS app (alert emails) | **Yes** | A SendGrid API key with Mail Send only; entered by Einar (section 8) | `vefstjorn` |
+| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails) | No | A sender verified in SendGrid for litljomi.is | `vefstjorn` |
+| `CMS_ALERT_EMAIL_TO` | CMS app (alert emails) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
+| `CMS_DELIVERY_BASE_URL` | Sites (SDK release reading) | No | Public URL of the `delivery` bucket, as Storage shows it (expected `https://<project-ref>.supabase.co/storage/v1/object/public/delivery`) | Each site project |
+| `CMS_TENANT` | Sites | No | The site's tenant slug: `demo`, `dld` or `labak` | Each site project |
+| `CMS_WEBHOOK_SECRETS` | Sites (revalidation route) | **Yes** | The site's webhook secret; two, comma-separated, during rotation; entered by Einar | Each site project, its own secret only |
+| `CMS_PREVIEW_SECRETS` | Sites (preview route) | **Yes** | The site's preview secrets, comma-separated; the same value is stored in Vault with `provision preview-secret` (section 8); entered by Einar | Each site project, its own secret only |
+| `CMS_PREVIEW_BASE_URL` | Sites (preview endpoint; read only in draft mode) | No | The CMS origin: `https://vefstjorn.is` | Each site project |
+| `CMS_MEDIA_HOST` | Sites (`next/image` `remotePatterns`) | No | The host of `media-public` public URLs (expected `<project-ref>.supabase.co`) | Each site project |
+
+Sites hold no Supabase credentials and no API URL (§8.1): they read only public Storage files (`delivery`, `media-public`) and receive signed webhooks.
+
+## 10. Scripts that read the production env file
+
+`tools/cli` (`provision`, `boundary-check`, `migrate-drafts`) and the webhook-secret script of [operations.md](operations.md) section 3 need the hosted project's secret key, so they are Einar's to run, and they follow these rules.
+
+**Keeping secrets off command lines.** A command line is visible to every user of the machine (`ps`) and to process auditing; a pipe is not. So in a script curl reads its headers, URL and body as a configuration on standard input (`curl -q --config -`; `-q` first, so `~/.curlrc` is not read), written by `printf`, a shell builtin, so its arguments never become a program's command line; request bodies are built by `jq` from values it reads on standard input; responses stay in shell variables. The values read from `.env.production.local` stay in the script's own shell variables and are never exported, so no process's environment holds them either. The secret key therefore never appears on any command line, and nothing is written to a file (pipes only: no temporary files and no here-documents). Never run a script with `bash -x` or `set -x`. It prints only the target host, HTTP codes (or a curl error number), error codes and results that hold no secret.
+
+**Reading `.env.production.local` without executing it.** A script never sources `.env.production.local` (`. ./.env.production.local` runs every line as shell code in a shell that holds the secret key, and a later duplicate line silently wins, which could send the key to another host). It reads only the names it needs, line by line (the `env_value` function in that script), and refuses to send anything when:
+- a name is assigned zero times or more than once, or not on a plain `NAME=value` line (an `export NAME=…` line or spaces around `=` count as assignments and are refused; comment lines are ignored);
+- a value contains characters that cannot occur in it: `NEXT_PUBLIC_SUPABASE_URL` must be exactly `https://`, 20 lowercase letters or digits (the project reference) and `.supabase.co`, with nothing before or after; the keys may contain only letters, digits, `.`, `_` and `-` (this also keeps quotes, spaces, `$`, `%`, `\` and a stray carriage return out of the curl configuration);
+- the URL is not the hosted project's: Einar passes the project reference as `EXPECT_REF`, taken from his Supabase dashboard (or his own records), never from a repository file, and the URL must be `https://$EXPECT_REF.supabase.co`.
+
+A refusal prints a `FAILED:` line naming the variable, never its value. Before its first request, a script prints the target host (`target: <project-ref>.supabase.co`). A local-stack URL (for example `http://127.0.0.1:54321`, as `.env.local` holds for local work) is refused, so a script can never run against the local stack by mistake; the scripts read the separate file `.env.production.local`, which holds the hosted project's values, and `.env.local` is not swapped. If the hosted URL or a key has another shape, stop and report; do not loosen the check.
+
+## 11. `boundary-check`: A1–A4 on the hosted project
+
+**Einar runs it,** in his own terminal, from the repository root (it reads the secret key). One line:
+
+```sh
+pnpm --silent --filter @litljomi/cli cli boundary-check --labak-tenant-id '<labak-tenant-id>' --demo-tenant-id '<demo-tenant-id>' --expect-ref '<project-ref>'
+```
+
+It is `provision`'s sibling and has the same safety rules (section 10): `.env.production.local` read as text, never executed, with the `env_value` rules, now also for `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (used for the anon and editor requests); `--expect-ref` required; HTTP only, to `https://<project-ref>.supabase.co` only, keys and tokens in headers only, no redirect followed; no database connection and no SQL. It prints no key, token, link or response body, only statuses, error codes and messages, and ids.
+
+**Setup, before any check.** If a setup step fails, the tool prints `FAILED: setup: …`, runs no checks and prints no `RESULT` line.
+1. It confirms, read-only (`api.worker_previous_release` with the secret key), that each tenant id is the tenant its flag names, from the slug in its latest release's bundle path. Swapped ids, or a tenant with no delivered release, are refused before anything is created or changed.
+2. It finds or creates the two test editors, `einsi+a-labak@litljomi.is` and `einsi+a-demo@litljomi.is`, through the Auth admin API: created confirmed (`email_confirm`), with no password and no invitation, so no email is sent. An existing user is reused.
+3. It gives each a session through `generate_link` and the hashed token's verification, with no email: since decision 72 a recovery link, which Auth reports as `otp` and the sign-in hook allows (decision 72.1). The test editors have no password and get none.
+4. It adds the one membership (`api.admin_add_membership`, idempotent). It refuses to go on if a test editor is a member of any other tenant (`api.my_tenants`).
+
+**Checks, one line each:**
+- **A1:** schemas `cms`, `private`, `public` and `graphql_public` refused (406 `PGRST106`) for anon, each editor and the secret key, both as a table read (`Accept-Profile`) and as an RPC (`Content-Profile`). GraphQL is refused for anon and each editor.
+- **A2:** each editor creates, or reuses (found by the title "A1–A4 grensupróf (prófun)"), one draft in its own tenant (`news` in `labak`, `event` in `demo`) and saves it. Creating an entry in, or saving the draft of, the other tenant is refused (`P0001 not_found`). Its `api.entry_list` shows no row of another tenant.
+- **A3:** `api.worker_previous_release` succeeds with the secret key and is refused (`42501`) for anon and each editor. It is read-only, and unlike `worker_sites` it returns no secret.
+- **A4:** each editor uploads, or finds and downloads, its own 14-byte JPEG at `media-private/<tenant-id>/<fixed id>/a.jpg` and reads it back. "Already existed" counts only after a download with the same bytes, and the line says so. Refused: an upload into the other tenant's prefix; reading the other tenant's test object; an upsert or update of its own object (it is then downloaded again, unchanged); a delete of its own object (still there afterwards); any upload to `media-public` or `delivery`. The refused writes use fresh paths each run, so an earlier object can never make a refusal look like a pass. The secret key is never used for a storage write or delete.
+
+**What it leaves on the hosted project:** two users with one membership each, two drafts titled "A1–A4 grensupróf (prófun)", and two 14-byte objects in `media-private`. These drafts show in the CMS lists ("Fréttir" for `labak`, "Events" for `demo`): never publish them. Each run saves the drafts once more, so their version goes up. Nothing is ever deleted; these leftovers cannot be removed without SQL.
+
+**Reading the output:** `target: <project-ref>.supabase.co` first, then one line per check: `PASS <gate> <description> (<observed status and code>)` or `FAIL <gate> <description> (observed …, expected …)`. A transport error fails only its own check. After the checks come the test user ids and the entry and object ids, marked created or reused, and last `RESULT: <n> passed, <m> failed`. **A run passed only if it printed `RESULT: <n> passed, 0 failed`** (71 checks today). As for `provision`, never trust the exit code alone (`0` all passed, `1` refused or any check failed, `2` wrong arguments).
+
+## 12. A new hosted project
+
+**HOSTED.** For a separate staging project, or a move to another organisation. The order matters: sign-up is open on a new project until it is turned off.
+
+1. Einar creates the project in an EU region and keeps the database password.
+2. Auth settings (section 2), except the hook, SMTP and templates. Confirm with the sign-up check.
+3. `alter role service_role set statement_timeout = '10s';` in the SQL editor. If it is refused, stop: the migrations contain the same statement.
+4. Einar runs `supabase link` and `supabase db push`. `supabase migration list` shows nothing missing on either side.
+5. Expose `api` only (section 5).
+6. The hook, below, **before any account exists.**
+7. SMTP and the email limit (section 6), then the Site URL, redirect URL and templates (section 3).
+8. Section 4 in full, then `boundary-check` (section 11), once two tenants have a release.
+
+### The hook
+
+0. **No account exists yet.** Verify in the SQL editor: `select count(*) from auth.users;` returns `0`. If not, stop and report: an account was created before the hook, and Einar decides what happens to it before anything continues.
+1. **Function present.** Applied by `supabase db push`. Verify: `select to_regprocedure('private.sign_in_access_token(jsonb)') is not null;` returns `true`.
+2. **Function and grants (§4.5, "Auth hook grant").** Verify in the SQL editor with the six statements below, each run on its own with its result recorded (section 1). Any result other than the expected one: stop and report; do not change grants on the hosted project by hand.
+   - **2a.** The function: owner, ACL, not `SECURITY DEFINER`, `search_path` pinned to `''`.
+     ```sql
+     select p.proowner::regrole as owner, p.proacl, p.prosecdef,
+            'search_path=""' = any(p.proconfig) as search_path_empty
+     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'private' and p.proname = 'sign_in_access_token';
+     ```
+     Expected: `proacl` grants `EXECUTE` only to the owner and `supabase_auth_admin`; `prosecdef` is `false`; `search_path_empty` is `true`.
+   - **2b.** Who may execute it.
+     ```sql
+     select r as role, has_function_privilege(r, 'private.sign_in_access_token(jsonb)', 'execute') as can_execute
+     from unnest(array['anon', 'authenticated', 'service_role', 'supabase_auth_admin']) r;
+     ```
+     Expected: `can_execute` is `true` for `supabase_auth_admin` only.
+   - **2c.** `supabase_auth_admin` has nothing else in `api`, `cms` or `private`: schema privileges.
+     ```sql
+     select s as schema, has_schema_privilege('supabase_auth_admin', s, 'usage') as usage,
+            has_schema_privilege('supabase_auth_admin', s, 'create') as can_create
+     from unnest(array['api', 'cms', 'private']) s;
+     ```
+     Expected: `usage` is `true` for `private` only; `can_create` is `false` for all three schemas.
+   - **2d.** Functions it may execute.
+     ```sql
+     select p.oid::regprocedure from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('api', 'cms', 'private')
+       and has_function_privilege('supabase_auth_admin', p.oid, 'execute');
+     ```
+     Expected: exactly one row, `private.sign_in_access_token(jsonb)`.
+   - **2e.** Tables, views, their columns and sequences (one statement: three parts joined by `union all`).
+     ```sql
+     select c.oid::regclass, priv
+     from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     cross join unnest(array['select', 'insert', 'update', 'delete', 'truncate', 'references', 'trigger']) priv
+     where n.nspname in ('api', 'cms', 'private') and c.relkind in ('r', 'p', 'v', 'm', 'f')
+       and has_table_privilege('supabase_auth_admin', c.oid, priv)
+     union all
+     -- Column-level grants, which has_table_privilege does not see.
+     select c.oid::regclass, 'column ' || priv
+     from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     cross join unnest(array['select', 'insert', 'update', 'references']) priv
+     where n.nspname in ('api', 'cms', 'private') and c.relkind in ('r', 'p', 'v', 'm', 'f')
+       and has_any_column_privilege('supabase_auth_admin', c.oid, priv)
+     union all
+     select c.oid::regclass, priv
+     from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     cross join unnest(array['usage', 'select', 'update']) priv
+     where n.nspname in ('api', 'cms', 'private') and c.relkind = 'S'
+       and has_sequence_privilege('supabase_auth_admin', c.oid, priv);
+     ```
+     Expected: no rows.
+   - **2f.** The hook it replaces is gone.
+     ```sql
+     select to_regprocedure('private.passwordless_access_token(jsonb)') is null as old_hook_gone;
+     ```
+     Expected: `true`.
+3. **Enable the hook.** Settings: Authentication hooks page: Custom Access Token hook → enabled, type Postgres, schema `private`, function `sign_in_access_token`. If the page cannot select a function in `private`, **stop and report**; do not move the function or change its grants. Verify: the page shows the hook enabled with that schema and function.
+4. **Revoke all sessions** (immediately after step 3, still before any editor exists; and in step 3 of section 4's failure handling). In the SQL editor, the statements below in order, each run on its own with its result recorded (section 1):
+   - **4a.** The role used must be allowed to delete there. Run this on its own first; **4b runs only if it returns `true`**.
+     ```sql
+     select current_user, has_table_privilege(current_user, 'auth.sessions', 'delete') as can_delete;
+     ```
+     Expected: `can_delete` is `true` (record `current_user`). If it is `false`, stop and report; do not run 4b.
+   - **4b.** Only after 4a returned `true`:
+     ```sql
+     delete from auth.sessions;
+     ```
+     Record the number of rows deleted and the time.
+   - **4c.** Expected `0`:
+     ```sql
+     select count(*) from auth.sessions;
+     ```
+   - **4d.** Expected `0` (the delete cascades):
+     ```sql
+     select count(*) from auth.refresh_tokens;
+     ```
+   - **4e.** Expected `0` (the delete cascades):
+     ```sql
+     select count(*) from auth.mfa_amr_claims;
+     ```
+
+   Success: 4a is `true` and 4c, 4d and 4e are each `0`. If 4a is `false` or a count is not `0`, stop and report. Every session is gone, so nothing issued before the revocation can be refreshed. Access tokens already issued stay valid until they expire, at most `jwt_expiry` (3600 seconds). Record the time of the revocation; nothing issued before it is relied on for one hour.
+5. **Verify** with section 4: S1 and S2 straight away, and the whole procedure once mail (section 6) and the templates (section 3) are in place.

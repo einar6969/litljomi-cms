@@ -1,6 +1,6 @@
-// The thumbnail maker of L2 (docs/plans/media-library.md section 5, design A; spec §5.6): the
+// The thumbnail maker of L2 (docs-1.0:docs/plans/media-library.md section 5, design A; spec §5.6): the
 // bytes of a file's thumbnail, and the one path it may have. It imports nothing from the app and is
-// not marked server-only, so the import command (tools/cli, docs/plans/import.md step 1) makes a
+// not marked server-only, so the import command (tools/cli/README.md section 2.3) makes a
 // file's thumbnail with the same code an editor's upload runs (./thumbnail.ts `ensureThumbnail`),
 // rather than a copy that could drift. It loads sharp, a native library: import it from server code
 // (./thumbnail.ts, which is server-only) or from Node, never from a client component.

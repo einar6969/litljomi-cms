@@ -1,6 +1,6 @@
 // Raw Supabase Auth HTTP calls, the local mailbox (Mailpit), TOTP and PKCE for
 // auth-sign-in.test.ts and the other Auth tests. Ported from the N1 probes
-// (docs/verification/n1-probes/*.mjs), which are kept byte-identical as evidence;
+// (docs-1.0:docs/verification/n1-probes/*.mjs), which are kept byte-identical as evidence;
 // this is the code that runs. Local stack only (env.ts refuses anything else).
 import crypto from 'node:crypto';
 import { sleep } from './clients.ts';

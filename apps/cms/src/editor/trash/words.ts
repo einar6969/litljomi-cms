@@ -1,4 +1,4 @@
-// The trash's words with numbers (H2, docs/plans/2026-12-03-trash.md section 7), with no I/O.
+// The trash's words with numbers (H2, docs-1.0:docs/plans/2026-12-03-trash.md section 7), with no I/O.
 // Days are counted in Reykjavík's calendar through `@/lib/icelandic-date`, never with the browser's
 // locale data. The page writes them on the server; the client components get the text.
 import { t } from '@/i18n/is';

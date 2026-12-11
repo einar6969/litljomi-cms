@@ -1,4 +1,4 @@
-// Media library L4 and L5 (docs/plans/media-library.md sections 6 and 8): the library page at 1440,
+// Media library L4 and L5 (docs-1.0:docs/plans/media-library.md sections 6 and 8): the library page at 1440,
 // 768 and 375 px (search, both filters, both views, a file's details, a saved caption, a usage
 // link, a keyboard-only pass) and an upload of several files at once, as editor_labak against the
 // local CMS and stack. The local database keeps earlier runs' files, so every file name carries a

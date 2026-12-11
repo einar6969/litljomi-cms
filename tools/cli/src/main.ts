@@ -50,7 +50,7 @@ const checkSchema: Omit<CheckSchemaDeps, 'loadModule'> = {
   writeSnapshot: (name, text) => writeFile(snapshotFile(name), text),
 };
 
-// `import` (docs/plans/import.md). The terminal's echo is restored if the operator presses Ctrl-C at
+// `import` (tools/cli/README.md). The terminal's echo is restored if the operator presses Ctrl-C at
 // the password prompt.
 let tty: number | null = null;
 const stty = (arg: string) => spawnSync('stty', [arg], { stdio: ['inherit', 'ignore', 'ignore'] }).status === 0;

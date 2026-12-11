@@ -814,7 +814,7 @@ describe('confirmRelease: the public pointer', () => {
     expect(infoLines('live check')).toEqual([{ tenant: 'prufa', release: 2, siteId: 's1', status: 'not_confirmed', failures: 1, notifyMs: expect.any(Number), checkMs: expect.any(Number), msSincePointerWrite: expect.any(Number) }]);
   });
 
-  // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): the origin pointer first.
+  // Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5): the origin pointer first.
   describe('the origin pointer first (Phase 1b)', () => {
     const ORIGIN_URL = 'https://example.supabase.co/storage/v1/object/info/public/delivery/prufa/current.json';
     /** An origin seam whose row carries `metadata`, recording each read. */
@@ -1613,7 +1613,7 @@ describe('withdrawal state (W1)', () => {
   });
 });
 
-// R13 (docs/king/OPEN-ISSUES.md): a worker that delivered a release builds again while committed
+// R13 (docs-1.0:docs/king/OPEN-ISSUES.md): a worker that delivered a release builds again while committed
 // requests remain in no release, at most MAX_FOLLOW_ON_BUILDS times and only while the run has
 // time. The builds go through deliverTenant, so the fake build here is buildRelease's.
 describe('followOnBuilds (R13)', () => {

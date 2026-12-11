@@ -1,5 +1,5 @@
 -- supabase/tests/database/119_trash.test.sql
--- H2: trash and recovery (20261203100000_trash.sql; docs/plans/2026-12-03-trash.md sections 1 to
+-- H2: trash and recovery (20261203100000_trash.sql; docs-1.0:docs/plans/2026-12-03-trash.md sections 1 to
 -- 6; spec §4.3, §4.5, §4.6, §4.7, §5.6):
 --   1. The catalog: trashed_by and its trigger, the window, the tombstone table, the cascades, the
 --      new functions and view with their grants, service_role's DELETE on entries and assets only,

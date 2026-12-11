@@ -1,5 +1,5 @@
 -- supabase/tests/database/118_media_library_delivery.test.sql
--- Media library L3 (20261112210000_media_library_delivery.sql; docs/plans/media-library.md
+-- Media library L3 (20261112210000_media_library_delivery.sql; docs-1.0:docs/plans/media-library.md
 -- sections 3.3 and 8; spec §5.2, §7.1, §7.2): the three worker functions that return asset
 -- metadata as JSON also return the file's caption and credit, so the release build and preview
 -- deliver them with every use of the image.

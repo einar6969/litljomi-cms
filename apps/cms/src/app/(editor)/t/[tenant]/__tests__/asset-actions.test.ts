@@ -548,7 +548,7 @@ describe('updateAssetTextAction', () => {
 });
 
 describe('pickerFilesAction', () => {
-  // Media library L6 (docs/plans/media-library.md section 6.3): the library in pick mode.
+  // Media library L6 (docs-1.0:docs/plans/media-library.md section 6.3): the library in pick mode.
   const listed = (o: Record<string, unknown> = {}) => ({
     id: ASSET,
     filename: 'braud.jpg',

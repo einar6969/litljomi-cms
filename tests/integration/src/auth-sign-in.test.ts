@@ -1,5 +1,5 @@
 // Password sign-in and double-confirmed email changes over Supabase Auth's HTTP API
-// (spec §4.4; plan decisions 19, 21, 22, 72, 72.1 and 72.3; docs/plans/passwords.md PW-01). The
+// (spec §4.4; plan decisions 19, 21, 22, 72, 72.1 and 72.3; docs-1.0:docs/plans/passwords.md PW-01). The
 // sign-in hook, private.sign_in_access_token, issues tokens for a password, `otp` (Auth's
 // method for every link verified by token hash: invitation, recovery, email change), TOTP
 // step-up and refresh. Magic links and email codes are stopped in the email: the mail Auth

@@ -9,7 +9,7 @@ import { usageState } from '../media/usage-state';
 import type { Read, StatusSummary } from '../overview';
 import { loadPublishProof } from './tenant-overview';
 
-// The media library's reads (docs/plans/media-library.md sections 4 and 6.1, slice L4), with the
+// The media library's reads (docs-1.0:docs/plans/media-library.md sections 4 and 6.1, slice L4), with the
 // editor's own session: api.asset_summary, api.asset_list and api.asset_usage are security_invoker
 // or check the membership, so RLS decides what any of them returns, and every query also names the
 // tenant of the URL. Thumbnails are signed in one call per page. A database error is thrown with
@@ -60,7 +60,7 @@ export async function loadLibraryFiles(
 }
 
 /**
- * The images the library picker lists (docs/plans/media-library.md section 6.3, slice L6): the
+ * The images the library picker lists (docs-1.0:docs/plans/media-library.md section 6.3, slice L6): the
  * tenant's images in the library, newest first, narrowed by the search, every page up to `page`,
  * and whether there are more; thumbnails signed as for the library page.
  */

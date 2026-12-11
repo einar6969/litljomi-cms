@@ -1,4 +1,4 @@
-// H2's permanent deletion against the local stack (docs/plans/2026-12-03-trash.md sections 3 and
+// H2's permanent deletion against the local stack (docs-1.0:docs/plans/2026-12-03-trash.md sections 3 and
 // 5): the real server actions with each editor's real session, the real privileged purge with the
 // secret key, on the real database and Storage.
 //   - An editor deletes their own tenant's trashed entry and file for good: the rows go, a tombstone

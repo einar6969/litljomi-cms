@@ -81,7 +81,7 @@ const TOKEN_REFUSED = /jwt|token|\bexp\b/i;
 
 /**
  * Uploads an original as `uploadOriginal` does, with the editor's own session, and reports how much
- * has been sent (docs/plans/media-library.md section 6.2): Storage's client reports no progress, so
+ * has been sent (docs-1.0:docs/plans/media-library.md section 6.2): Storage's client reports no progress, so
  * this is the same request, `POST /storage/v1/object/media-private/{path}` without upsert, sent with
  * `XMLHttpRequest`. It carries the editor's access token from the browser client's session (which
  * refreshes an expired one first), only to the project's own Storage URL (`connect-src` allows no

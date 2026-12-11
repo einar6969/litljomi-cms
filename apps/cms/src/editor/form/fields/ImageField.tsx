@@ -64,7 +64,7 @@ const imageOf = (value: unknown): ImageValue | null => {
  * belongs to this use; the asset's own default alt text and focal point are edited here too
  * (`update_asset`), and on the asset's detail page, linked from here.
  *
- * "Velja úr safni" opens the library in pick mode (docs/plans/media-library.md section 6.3): a
+ * "Velja úr safni" opens the library in pick mode (docs-1.0:docs/plans/media-library.md section 6.3): a
  * chosen file arrives with its default alt text. A file dropped on the empty field's dashed box is
  * uploaded as a chosen one is. Replacing an image, by upload or from the library, keeps the alt
  * text this use already has.

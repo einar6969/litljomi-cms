@@ -39,7 +39,7 @@ import { callRpc } from './rpc';
 export { liveTargets, manualTypes, releaseView, type LiveTarget } from './live-targets';
 
 /**
- * Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.6): on a fresh delivery whose origin pointer
+ * Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.6): on a fresh delivery whose origin pointer
  * named the release, each site gets up to this many resends, RESEND_INTERVAL_MS apart, while a page
  * still misses (a retry keeps decision 48.1's single resend).
  */
@@ -524,7 +524,7 @@ export async function confirmRelease(
     // A retry (decision 48): no pointer wait, as before.
     results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
   } else {
-    // Phase 1b (docs/plans/2026-12-03-publish-latency.md §4.5): when the origin route names the
+    // Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5): when the origin route names the
     // release, every site is notified now and branches on its answer; otherwise every site waits for
     // the public (CDN) pointer first, as before. Phase 4 (§10): that CDN poll runs only when a site
     // needs it (no origin route, or a site that reads the CDN pointer: an older SDK, a site rolled
@@ -691,7 +691,7 @@ export const MAX_FOLLOW_ON_BUILDS = 3;
 export const FOLLOW_ON_MIN_REMAINING_MS = 180_000;
 
 /**
- * The follow-on build (R13; docs/king/OPEN-ISSUES.md, docs/plans/2026-12-04-phase5-plan.md §7.2).
+ * The follow-on build (R13; docs-1.0:docs/king/OPEN-ISSUES.md, docs-1.0:docs/plans/2026-12-04-phase5-plan.md §7.2).
  * A release links only the committed requests its snapshot saw, and a request committed while its
  * tenant's build runs finds the tenant busy, so its own worker ends. So after a delivered build
  * (`first`), the same run asks the database whether the tenant still has committed requests in no

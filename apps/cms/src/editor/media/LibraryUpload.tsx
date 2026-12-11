@@ -46,7 +46,7 @@ function stateText(item: UploadItem): string {
 }
 
 /**
- * The library's upload (docs/plans/media-library.md section 6.2, slice L5): "Hlaða upp" opens the
+ * The library's upload (docs-1.0:docs/plans/media-library.md section 6.2, slice L5): "Hlaða upp" opens the
  * file chooser for several files, and files dropped anywhere on the page are taken the same way.
  * Each file is checked, uploaded straight to storage with the editor's session (three at a time,
  * with its percentage) and registered by the server, which makes its thumbnail (`UploadQueue`).
@@ -213,7 +213,7 @@ export function UploadQueueView({ snapshot, queue }: { snapshot: QueueSnapshot; 
               ) : (
                 <span className="help">{stateText(item)}</span>
               )}
-              {/* The bar moves by transform, never width (docs/design/editor-craft.md section 4); the words say the percentage. */}
+              {/* The bar moves by transform, never width (docs/editor-craft.md section 4); the words say the percentage. */}
               {item.state === 'uploading' ? (
                 <span className="up-bar" aria-hidden="true">
                   <i style={{ transform: `scaleX(${Math.min(100, Math.max(0, item.progress)) / 100})` }} />

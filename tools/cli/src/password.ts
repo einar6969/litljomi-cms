@@ -1,4 +1,4 @@
-// The import's password (docs/plans/import.md section 2): from standard input only, as provision
+// The import's password (tools/cli/README.md section 2): from standard input only, as provision
 // reads secrets: piped, or typed at a prompt on the terminal with echo turned off. Never from an
 // environment variable or an argument, which would put it in the shell history and in the
 // environment of every parent process. It is returned to the caller only: never written to a file,
