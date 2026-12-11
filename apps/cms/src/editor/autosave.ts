@@ -252,6 +252,9 @@ export class AutosaveController {
     this.clearHoldTimer();
     this.holdTimer = setTimeout(() => this.releaseHold(id), PUBLISH_HOLD_MS);
     const clicked = this.seq;
+    // The document as the editor saw it when they pressed Publish. If a save is in flight, edits
+    // typed after the click join the pending document; only this one is saved for the request.
+    const atClick = this.pending;
     try {
       for (;;) {
         if (this.running) {
@@ -265,7 +268,7 @@ export class AutosaveController {
         // one document). A failed save has already left its state.
         if (this.pending !== null && this.savedSeq < clicked) {
           const before = this.savedSeq;
-          await this.flush(true);
+          await this.flush(true, atClick === null ? undefined : { data: atClick.data, seq: clicked });
           if (this.savedSeq === before) break;
           continue;
         }
@@ -319,14 +322,15 @@ export class AutosaveController {
     for (const listener of [...this.listeners]) listener();
   }
 
-  private flush(force = false): Promise<void> {
+  /** `only`: save this document, made at `seq`, instead of the latest pending one (prepareToPublish). */
+  private flush(force = false, only?: { data: unknown; seq: number }): Promise<void> {
     this.timer = null;
     if (this.holdTimer !== null && !force) return Promise.resolve(); // held for a publish
     if (this.inFlight) {
       if (this.pending !== null) this.rerun = true;
       return this.running ?? Promise.resolve();
     }
-    const run = this.save(force);
+    const run = this.save(force, only);
     this.running = run;
     return run.finally(() => {
       if (this.running === run) this.running = null;
@@ -334,10 +338,11 @@ export class AutosaveController {
   }
 
   /** `force`: also after unmount, for the edits `dispose` sends once (directly or after a save in flight). */
-  private async save(force = false): Promise<void> {
+  private async save(force = false, only?: { data: unknown; seq: number }): Promise<void> {
     if (this.closed || (this.disposed && !force) || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
-    const { data } = this.pending;
-    const sent = this.seq;
+    // A later pending document stays pending (`clean` is false): it is held, then saved.
+    const { data } = only ?? this.pending;
+    const sent = only?.seq ?? this.seq;
     this.inFlight = true;
     this.set({ state: 'saving' });
     let next: Partial<AutosaveSnapshot>;

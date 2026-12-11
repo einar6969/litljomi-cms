@@ -194,6 +194,29 @@ describe('saving before a publish request (2026-12-11)', () => {
     expect(await prepared).toMatchObject({ ok: true, version: 5 });
   });
 
+  it('a save in flight with an edit waiting behind it: the click\'s document is saved and published, a later edit is not', async () => {
+    const { save, finish } = deferredSave();
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 }); // before the click, waiting behind the save in flight
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 3 }); // after the click
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+    finish({ ok: true, version: 5 });
+    const result = await prepared;
+    expect(result).toMatchObject({ ok: true, version: 5 });
+    expect(c.pendingData()).toEqual({ n: 3 }); // held, not published
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(2);
+    if (!result.ok) throw new Error('unreachable');
+    result.release();
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(3, ENTRY, 5, { n: 3 });
+  });
+
   it('edits made while it saves, and after it answers, are held until release, then saved', async () => {
     const { save, finish } = deferredSave();
     const c = controllerFor(save);
