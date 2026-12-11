@@ -5,7 +5,8 @@ import { promisify } from 'node:util';
 
 // The `main` guard (decision 50.3), run by .github/workflows/main-guard.yml on every push to `main`.
 // `main` has no branch protection, so this check is the alert: it fails unless each new commit belongs
-// to a pull request merged into `main`, and a force-push or deletion of `main` always fails. There is no
+// to a pull request merged into `main` or changes only routine documentation (Einar, 2026-12-11), and a
+// force-push or deletion of `main` always fails. There is no
 // trusted pusher: every cloud thread acts as einar6969, so a pusher exemption would exempt them all.
 // It reverts nothing.
 // It needs only Node's standard library and the runner's `gh`, so the workflow installs no packages.
@@ -27,6 +28,25 @@ export type PullSummary = { number: number; merged_at: string | null; base: { re
 export type Verdict = { ok: boolean; lines: string[] };
 
 const MAIN = 'refs/heads/main';
+
+/**
+ * The documents that may be pushed straight to `main`. A list of what is allowed, so a new document
+ * needs a pull request until it is named here. Not here on purpose: the architecture, the decisions,
+ * the operating procedures, the hosted configuration, CLAUDE.md and the agent definitions.
+ */
+const ROUTINE_DOCS = /^docs\/(?:(?:status|history|working|onboarding|editor-craft)\.md|plans\/[^/]+\.md)$/;
+/** GitHub lists at most this many files of a commit in one answer; a commit with as many is not judged by them. */
+const MAX_LISTED_FILES = 300;
+
+/** A commit as the guard reads it: how many parents it has, and every path it changed (a rename gives both). */
+export type CommitFiles = { parents: number; files: number; paths: string[] };
+
+/** True for an ordinary commit that changes nothing but routine documentation. */
+export function isRoutineDocs(commit: CommitFiles | undefined): boolean {
+  if (commit === undefined || commit.parents !== 1) return false;
+  if (commit.files === 0 || commit.files >= MAX_LISTED_FILES) return false;
+  return commit.paths.length >= commit.files && commit.paths.every((path) => ROUTINE_DOCS.test(path));
+}
 const ZERO_SHA = /^0{40}$/;
 
 /** True when one of the commit's pull requests was merged into `main`. */
@@ -37,10 +57,16 @@ function mergedIntoMain(pulls: PullSummary[] | undefined): PullSummary | undefin
 /**
  * Judges a push from its event, the new commits and each commit's pull requests. Pure.
  * A force-push or deletion of `main` always fails, whoever made it; a commit missing from `pulls`
- * counts as having no pull request (fails closed).
+ * counts as having no pull request (fails closed). `routineDocs` names the commits that change only
+ * routine documentation, which need none.
  */
-export function evaluatePush(input: { event: PushEvent; shas: string[]; pulls: Record<string, PullSummary[]> }): Verdict {
-  const { event, shas, pulls } = input;
+export function evaluatePush(input: {
+  event: PushEvent;
+  shas: string[];
+  pulls: Record<string, PullSummary[]>;
+  routineDocs?: ReadonlySet<string>;
+}): Verdict {
+  const { event, shas, pulls, routineDocs } = input;
   if (event.ref !== MAIN) return { ok: true, lines: ['not main: nothing to check'] };
 
   const lines: string[] = [];
@@ -48,7 +74,9 @@ export function evaluatePush(input: { event: PushEvent; shas: string[]; pulls: R
   if (event.forced) lines.push(`FAIL: main force-pushed by ${event.sender.login}`);
   for (const sha of shas) {
     const pull = mergedIntoMain(pulls[sha]);
-    lines.push(pull ? `${sha} pull request #${pull.number}` : `${sha} FAIL: no pull request merged into main`);
+    if (pull) lines.push(`${sha} pull request #${pull.number}`);
+    else if (routineDocs?.has(sha)) lines.push(`${sha} routine documentation only`);
+    else lines.push(`${sha} FAIL: no pull request merged into main`);
   }
   return { ok: !lines.some((line) => line.includes('FAIL')), lines };
 }
@@ -68,6 +96,11 @@ async function pullsOf(repo: string, sha: string, gh: Gh): Promise<PullSummary[]
   return JSON.parse(await gh(['api', `repos/${repo}/commits/${sha}/pulls`])) as PullSummary[];
 }
 
+async function filesOf(repo: string, sha: string, gh: Gh): Promise<CommitFiles> {
+  const jq = '{parents: (.parents | length), files: (.files | length), paths: [.files[] | .filename, (.previous_filename // empty)]}';
+  return JSON.parse(await gh(['api', `repos/${repo}/commits/${sha}`, '--jq', jq])) as CommitFiles;
+}
+
 /**
  * Runs the guard against GitHub through `gh`. A commit without a merged pull request is asked about again
  * after each of `retryDelaysMs`, because GitHub can link a merge commit to its pull request a little late.
@@ -84,15 +117,21 @@ export async function runGuard(input: {
   try {
     const shas = event.ref === MAIN ? await newCommitShas(event, gh) : [];
     const pulls: Record<string, PullSummary[]> = {};
+    const routineDocs = new Set<string>();
     for (const sha of shas) {
       pulls[sha] = await pullsOf(repo, sha, gh);
+      if (mergedIntoMain(pulls[sha])) continue;
+      if (isRoutineDocs(await filesOf(repo, sha, gh))) {
+        routineDocs.add(sha);
+        continue;
+      }
       for (const delay of retryDelaysMs) {
         if (mergedIntoMain(pulls[sha])) break;
         await sleep(delay);
         pulls[sha] = await pullsOf(repo, sha, gh);
       }
     }
-    verdict = evaluatePush({ event, shas, pulls });
+    verdict = evaluatePush({ event, shas, pulls, routineDocs });
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     return { exitCode: 1, output: `::error::main guard: GitHub API call failed: ${reason}` };

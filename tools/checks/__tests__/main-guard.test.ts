@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { evaluatePush, runGuard, type PullSummary, type PushEvent } from '../main-guard.ts';
+import { evaluatePush, isRoutineDocs, runGuard, type CommitFiles, type PullSummary, type PushEvent } from '../main-guard.ts';
 
 // The `main` guard (decision 50.3): a push to `main` passes only when every new commit belongs to a
-// pull request merged into `main`, whoever pushed it; a force-push or deletion always fails. A failure
+// pull request merged into `main` or changes only routine documentation, whoever pushed it; a force-push or deletion always fails. A failure
 // is the alert; nothing is reverted. There is no trusted pusher: every cloud thread acts as einar6969.
 const here = dirname(fileURLToPath(import.meta.url));
 const fixture = <T>(name: string): T => JSON.parse(readFileSync(join(here, 'fixtures', 'main-guard', name), 'utf8')) as T;
@@ -69,6 +69,21 @@ describe('evaluatePush', () => {
     );
   });
 
+  it('passes a commit of routine documentation without a pull request, and no other beside it', () => {
+    const pulls = { ...mergedPulls(), [SHA_A]: [], [SHA_B]: [] };
+    const both = evaluatePush({ event: push(), shas: [SHA_A, SHA_B], pulls, routineDocs: new Set([SHA_A, SHA_B]) });
+    expect(both).toEqual({ ok: true, lines: [`${SHA_A} routine documentation only`, `${SHA_B} routine documentation only`] });
+    const one = evaluatePush({ event: push(), shas: [SHA_A, SHA_B], pulls, routineDocs: new Set([SHA_A]) });
+    expect(one.ok).toBe(false);
+    expect(one.lines).toContain(`${SHA_B} FAIL: no pull request merged into main`);
+  });
+
+  it('still fails a force-push or a deletion that holds only routine documentation', () => {
+    const routineDocs = new Set([SHA_A]);
+    expect(evaluatePush({ event: push({ forced: true }), shas: [SHA_A], pulls: {}, routineDocs }).ok).toBe(false);
+    expect(evaluatePush({ event: push({ deleted: true }), shas: [], pulls: {}, routineDocs }).ok).toBe(false);
+  });
+
   it('ignores a push to another branch', () => {
     const verdict = evaluate(push({ ref: 'refs/heads/m2/M2-01-x' }), [SHA_A], {});
     expect(verdict.ok).toBe(true);
@@ -76,9 +91,52 @@ describe('evaluatePush', () => {
   });
 });
 
+describe('isRoutineDocs', () => {
+  const commit = (...paths: string[]): CommitFiles => ({ parents: 1, files: paths.length, paths });
+
+  it.each(['docs/status.md', 'docs/history.md', 'docs/working.md', 'docs/onboarding.md', 'docs/editor-craft.md', 'docs/plans/2027-01-05-x.md'])(
+    'lets %s through',
+    (path) => expect(isRoutineDocs(commit(path))).toBe(true),
+  );
+
+  it.each([
+    'CLAUDE.md',
+    'README.md',
+    '.claude/agents/cms-security-reviewer.md',
+    'docs/architecture.md',
+    'docs/decisions.md',
+    'docs/operations.md',
+    'docs/environment.md',
+    'docs/new.md',
+    'docs/status.md.ts',
+    'docs/plans/x/y.md',
+    'docs/plans/../../CLAUDE.md',
+    'apps/docs/status.md',
+    'apps/cms/src/proxy.ts',
+  ])('holds %s to a pull request, alone or beside a routine document', (path) => {
+    expect(isRoutineDocs(commit(path))).toBe(false);
+    expect(isRoutineDocs(commit('docs/status.md', path))).toBe(false);
+  });
+
+  it('judges both names of a rename', () => {
+    expect(isRoutineDocs({ parents: 1, files: 1, paths: ['docs/status.md', 'docs/architecture.md'] })).toBe(false);
+    expect(isRoutineDocs({ parents: 1, files: 1, paths: ['docs/plans/b.md', 'docs/plans/a.md'] })).toBe(true);
+  });
+
+  it('fails closed on a merge commit, an empty one, a missing answer and a list GitHub may have cut', () => {
+    expect(isRoutineDocs({ ...commit('docs/status.md'), parents: 2 })).toBe(false);
+    expect(isRoutineDocs({ ...commit('docs/status.md'), parents: 0 })).toBe(false);
+    expect(isRoutineDocs(commit())).toBe(false);
+    expect(isRoutineDocs(undefined)).toBe(false);
+    expect(isRoutineDocs({ parents: 1, files: 2, paths: ['docs/status.md'] })).toBe(false);
+    expect(isRoutineDocs(commit(...Array.from({ length: 300 }, (_, i) => `docs/plans/${i}.md`)))).toBe(false);
+  });
+});
+
 describe('runGuard', () => {
   /** A fake `gh api` that answers compare and commit-pulls calls from the fixture, recording each call. */
-  function fakeGh(pulls: Record<string, PullSummary[]>, compare: string[] = [SHA_A, SHA_B]) {
+  const CODE: CommitFiles = { parents: 1, files: 1, paths: ['apps/cms/src/proxy.ts'] };
+  function fakeGh(pulls: Record<string, PullSummary[]>, compare: string[] = [SHA_A, SHA_B], files: Record<string, CommitFiles> = {}) {
     const calls: string[][] = [];
     const gh = async (args: string[]): Promise<string> => {
       calls.push(args);
@@ -86,6 +144,8 @@ describe('runGuard', () => {
       if (path.includes('/compare/')) return compare.join('\n');
       const sha = /\/commits\/([0-9a-f]{40})\/pulls$/.exec(path)?.[1];
       if (sha) return JSON.stringify(pulls[sha] ?? []);
+      const commit = /\/commits\/([0-9a-f]{40})$/.exec(path)?.[1];
+      if (commit) return JSON.stringify(files[commit] ?? CODE);
       throw new Error(`unexpected gh call: ${args.join(' ')}`);
     };
     return { gh, calls };
@@ -122,6 +182,7 @@ describe('runGuard', () => {
     const gh = async (args: string[]): Promise<string> => {
       const path = args.find((arg) => arg.startsWith('repos/')) ?? '';
       if (path.includes('/compare/')) return SHA_A;
+      if (!path.endsWith('/pulls')) return JSON.stringify(CODE);
       asked += 1;
       return asked < 3 ? '[]' : JSON.stringify(mergedPulls()[SHA_A]);
     };
@@ -135,6 +196,21 @@ describe('runGuard', () => {
     const result = await run(push(), gh);
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain(`::error::main guard: ${SHA_B} FAIL: no pull request merged into main`);
+  });
+
+  it('passes a direct push of routine documentation, without waiting for a pull request', async () => {
+    const docs: CommitFiles = { parents: 1, files: 1, paths: ['docs/status.md'] };
+    const { gh, calls } = fakeGh({}, [SHA_A], { [SHA_A]: docs });
+    const result = await run(push(), gh);
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain(`${SHA_A} routine documentation only`);
+    expect(calls.filter((c) => c.some((arg) => arg.endsWith('/pulls')))).toHaveLength(1);
+  });
+
+  it('fails a direct push of a binding document', async () => {
+    const rules: CommitFiles = { parents: 1, files: 2, paths: ['docs/status.md', 'CLAUDE.md'] };
+    const { gh } = fakeGh({}, [SHA_A], { [SHA_A]: rules });
+    expect((await run(push(), gh)).exitCode).toBe(1);
   });
 
   it("looks up einar6969's push like anyone else's and fails a commit with no merged pull request", async () => {

@@ -16,7 +16,6 @@
     "test:integration": "pnpm --filter @litljomi/integration-tests test && pnpm --filter cms test:integration",
     "test:delivery": "pnpm --filter cms test:delivery",
     "test:e2e-local": "pnpm --filter @litljomi/integration-tests test:e2e-local",
-    "harness:test": "node --test \"tools/harness/__tests__/*.test.mjs\"",
     "db:start": "node tools/stack/supabase.ts start",
     "db:stop": "node tools/stack/supabase.ts stop",
     "db:reset": "node tools/stack/supabase.ts db reset",

@@ -538,7 +538,7 @@ describe('preview endpoint route exception', () => {
   });
 });
 
-// H2 (docs/plans/2026-12-03-trash.md section 3): the trash's server actions may import their entry,
+// H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 3): the trash's server actions may import their entry,
 // privileged/trash/purge-route, and nothing else from privileged/; the other rules still apply.
 describe('trash actions exception', () => {
   const ACTIONS = 'apps/cms/src/app/(editor)/t/[tenant]/trash-actions.ts';
