@@ -85,6 +85,8 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 
 Node 22, pnpm 11, and Docker (OrbStack) for the stack.
 
+Next.js here is newer than most training data: read its version-matched docs in `apps/cms/node_modules/next/dist/docs/` before relying on its APIs. (`agentRules: false` in the apps' `next.config.ts` stops `next dev` from writing an `AGENTS.md` with the same pointer.)
+
 | Command | Does |
 |---|---|
 | `pnpm install` | Installs. Also after editing a `package.json` version |

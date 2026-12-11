@@ -6,6 +6,8 @@ if (!mediaHost) throw new Error('CMS_MEDIA_HOST is not set');
 
 const config: NextConfig = {
   transpilePackages: ['@litljomi/cms-sdk', '@litljomi/rich-text'],
+  // No AGENTS.md from `next dev` (see apps/cms/next.config.ts).
+  agentRules: false,
   images: { remotePatterns: [{ protocol: 'https', hostname: mediaHost, pathname: '/storage/v1/object/public/media-public/**', search: '' }] },
 };
 

@@ -24,7 +24,7 @@ Don't read the long documents whole. Open the section your task names.
 
 ## Planning
 
-- **Check an assumption about Supabase, Vercel or Next.js before building on it,** on a local stack or against the real service. Several plans were wrong in ways only a probe showed: the CDN ignores cache headers, and Auth calls every emailed link `otp`. Next.js here is newer than most training data: read `node_modules/next/dist/docs/`.
+- **Check an assumption about Supabase, Vercel or Next.js before building on it,** on a local stack or against the real service. Several plans were wrong in ways only a probe showed: the CDN ignores cache headers, and Auth calls every emailed link `otp`. Next.js here is newer than most training data: read `apps/cms/node_modules/next/dist/docs/`.
 - A large or risky piece of work gets a short plan in `docs/plans/`, opening with its status. When it ends, its outcome goes where it belongs (`status.md`, `history.md`, the architecture, perhaps a decision) and the plan is deleted.
 - If the architecture and the code disagree, or a request conflicts with a Guarantee, say so and ask. Don't settle it by editing one to match the other.
 - Improve the platform rather than working around it, and build for every client: nothing shaped for one of them goes in core.
