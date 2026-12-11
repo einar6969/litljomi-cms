@@ -279,7 +279,7 @@ Every hosted secret is made for this project alone. Rotating one is in [operatio
 | Supabase secret key | Supabase's API keys page | `vefstjorn` (`SUPABASE_SECRET_KEY`); Einar's `.env.production.local` | The privileged zone; `tools/cli` in Einar's terminal |
 | Internal worker secret | 32 random bytes, piped in by Einar | `vefstjorn` (`CMS_INTERNAL_SECRET`) | The CMS, to call itself |
 | Cron secret | The same | `vefstjorn` (`CRON_SECRET`) | Vercel Cron and the sweep's route |
-| The heartbeat's address | Healthchecks.io, when Einar makes the check | `vefstjorn` (`CMS_HEARTBEAT_URL`) | The sweep. Whoever has it can report a healthy sweep, and nothing more. **Our code never logs it, but Vercel may show it:** its Runtime Logs list a function's outgoing requests with their URL, to members of the Vercel team only |
+| The heartbeat's address | Healthchecks.io, when Einar makes the check | `vefstjorn` (`CMS_HEARTBEAT_URL`) | The sweep. Whoever has it can send false signals both ways: a healthy sweep, which would hide an outage, or a failed one, which would raise a false alarm. It opens nothing in the CMS or its data. **Our code never logs it, but Vercel may show it:** its Runtime Logs list a function's outgoing requests with their URL, to members of the Vercel team only |
 | A site's webhook secret | Einar, one per site | Supabase Vault, by `provision site`; the site's `CMS_WEBHOOK_SECRETS` | The worker; the site |
 | A site's preview secret | Einar, one per site | Vault, by `provision preview-secret`; the site's `CMS_PREVIEW_SECRETS` | The token route and the preview endpoint; the site |
 | SendGrid keys (Mail Send only) | Einar | Auth's SMTP settings; `vefstjorn` (`CMS_ALERT_SMTP_PASSWORD`) | Auth; the worker |

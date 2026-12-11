@@ -608,7 +608,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 |---|---|
 | Supabase secret key | The CMS app's server environment; the operator's local environment. Never in a browser, a site or a module |
 | Internal worker secret, cron secret | The CMS app's server environment |
-| The heartbeat's address (§8.4) | The CMS app's server environment; the monitoring service that issued it. Vercel's record of outgoing requests, seen by its team's members only, may show it too |
+| The heartbeat's address (§8.4) | The CMS app's server environment; the monitoring service that issued it. Vercel's record of outgoing requests, seen by its team's members only, may show it too: an accepted risk (decision 88) |
 | A site's webhook and preview secrets | Supabase Vault, read only by the privileged zone; and the site's own environment |
 | Mail credentials | Supabase Auth's settings; the CMS app's server environment, for alerts |
 

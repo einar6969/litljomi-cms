@@ -6,9 +6,9 @@ import 'server-only';
  * service emails the platform admin. So it also speaks up when the worker can't: the cron has
  * stopped, the CMS is down, or the database that alerts are recorded in can't be reached.
  *
- * The address is a secret: whoever has it can report a healthy sweep. It is never logged, nor is
- * an error of the call, whose message or cause can quote it. (Vercel's own record of a function's
- * outgoing requests is outside this code's reach: environment.md, section 8.)
+ * The address is a secret: whoever has it can report a healthy sweep, or a failed one. It is never
+ * logged, nor is an error of the call, whose message or cause can quote it. (Vercel's own record of
+ * a function's outgoing requests is outside this code's reach: accepted in decision 88.)
  */
 export const HEARTBEAT_TIMEOUT_MS = 3_000;
 

@@ -744,7 +744,7 @@ curl -s -o /dev/null -w 'worker, wrong header: %{http_code}\n' -X POST -H 'Conte
 
 ### The sweep's heartbeat
 
-**HOSTED.** Owner: Einar. A call to a secret address at Healthchecks.io after every sweep in which no step failed (§8.4, decision 88). The address is shown by the service, so it is copied from there straight into Vercel, and nowhere else. Members of the Vercel team may see it in the logs' list of outgoing requests; whoever has it can only report a healthy sweep.
+**HOSTED.** Owner: Einar. A call to a secret address at Healthchecks.io after every sweep in which no step failed (§8.4, decision 88). The address is shown by the service, so it is copied from there straight into Vercel, and nowhere else. Members of the Vercel team may see it in the logs' list of outgoing requests; that is an accepted risk (decision 88). Whoever has it can send false signals: a healthy sweep, hiding an outage, or a failed one, raising a false alarm. If either is suspected, replace the address.
 
 **Set up, or replace the address:**
 
@@ -760,6 +760,7 @@ curl -s -o /dev/null -w 'worker, wrong header: %{http_code}\n' -X POST -H 'Conte
 1. The CMS project's logs for `/api/cron/sweep`. No lines: the cron isn't running, or the project is paused. `500`: the lines `[cms-alert] worker.step_failed` name the step and the code.
 2. `http_5xx`, `cloudflare_…` or `network` on every step: Supabase can't be reached. Its dashboard and status page say more. `57014`: a statement's time limit.
 3. Only `heartbeat not sent`, while the sweeps answer `200`: the fault is between Vercel and Healthchecks.io, and the CMS is well.
+4. The sweeps answer `200` and nothing says `heartbeat not sent`: someone else may have reported a failure. The check's log shows each call and where it came from. A call that isn't the sweep's means the address has leaked: replace it.
 
 When the sweep recovers, the service says so by itself. **If the CMS is paused on purpose** (section 7), the email is expected: pause the check too.
 
