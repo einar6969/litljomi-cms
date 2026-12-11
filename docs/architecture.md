@@ -111,7 +111,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 ### 2.2 Hosting
 
 - **CMS app:** Vercel (Pro: commercial use, and a cron every minute, §8.4), functions in Frankfurt, at `vefstjorn.is`. The `production` branch is the deploy switch.
-- **Supabase:** one project, which is production (decision 74), on the Free plan in an EU region. **Accepted risks: no backups, and no separate staging project.** A Pro organisation with production and staging stays the intended later step.
+- **Supabase:** one project, which is production (decision 74), on the Pro plan with Micro compute, in an EU region. **The database is backed up daily; the files in Storage are not** (§8.4). **Accepted risk: no separate staging project.** One stays the intended later step.
 - **Sites:** each in its own Vercel project and repository. New sites vendor SDK 0.3.0 or later and run functions in Frankfurt (decision 77.5).
 
 ---
@@ -412,11 +412,11 @@ There is one draft per entry and no history inside it. History is the published 
 
 - **`media-private` is never public.** A file becomes public only when a release refers to it: the worker then writes a copy of it to `media-public`.
 - **The public copy is the same picture without its metadata** (decision 82). It holds the image data, the colour profile and colour parameters, the pixel density, transparency, animation and the orientation, and nothing else: no EXIF, GPS, XMP, IPTC, comments, embedded thumbnails or second images, and nothing after the end of the image. What isn't on that list is left out, so an unknown kind of metadata is too. (It is no defence against data hidden on purpose in the compressed image or the profile, which are kept as they are.) No pixel is decoded or compressed again. The private original is never changed. A file the worker can't make such a copy of is refused before the commit (§6.2).
-- **A public file never changes;** replacing an image makes a new asset. One exception, once: files published before decision 82 are replaced at their own address by their copy without metadata.
+- **A public file never changes;** replacing an image makes a new asset. This was set aside once, by decision 82: in December 2026 the files published before it were replaced, at their own address, by their copy without metadata.
 - **Uploads are JPEG, PNG or WebP, at most 20 MB.** The server reads the file and derives its type, size and hash; the worker derives them again at publish rather than trusting what was registered.
 - **Media are delivered at `https:` addresses only.** The one exception is a local stack, recognised by the worker's own Supabase address being `http:` on a loopback host, never by a setting.
 
-**How the copy is made.** `apps/cms/src/lib/public-image.ts` follows the file's own structure and copies the parts on its list, in time and memory linear in the file's size. Before a commit, sharp must read the copy as the same picture (`privileged/worker/public-copy.ts`). The operator's `clean-public-media` uses the same code. It isn't a library's because the candidates looked at in December 2026 keep what they don't recognise. A wide-gamut profile is kept; an HDR gain map, which is a second image, is not, so such a photo shows as it does on an ordinary screen. Photographers are credited by the library's credit field, not by the file.
+**How the copy is made.** `apps/cms/src/lib/public-image.ts` follows the file's own structure and copies the parts on its list, in time and memory linear in the file's size. Before a commit, sharp must read the copy as the same picture (`privileged/worker/public-copy.ts`). It isn't a library's because the candidates looked at in December 2026 keep what they don't recognise. A wide-gamut profile is kept; an HDR gain map, which is a second image, is not, so such a photo shows as it does on an ordinary screen. Photographers are credited by the library's credit field, not by the file.
 
 **Thumbnails.** One per file, at most 480 px, WebP, upright and without metadata, made by the CMS server from a file it has already identified, one at a time and within limits on pixels, memory and time (`apps/cms/src/editor/server/thumbnail-maker.ts`). A file registers whether or not its thumbnail can be made. Thumbnails are never published.
 
@@ -624,8 +624,9 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 - **The sweep** runs every minute (Vercel Cron). It finishes publishes the fast path missed, fails builds older than 420 s, retries deliveries, re-checks withdrawals, cleans up releases and orphaned files, and empties the trash.
 - **Alerts** go to the platform admin by email, and are in the audit log and the server log. A failing step of the sweep raises one too.
 - **The console** shows requests, releases, deliveries and the audit log per tenant, read-only.
-- **Backups: none** (accepted, decision 74). So no restore is possible. With Supabase Pro, its daily backups would restore the whole project; restoring one tenant isn't supported (decision 55).
-- **Migrations are additive and forward-only. Guarantee.** With no staging and no backups, a migration is first rehearsed on a local stack as an upgrade of a database that holds rows, with the full suite, then pushed to production **before** the code that needs it.
+- **Backups: the database, daily, kept 7 days** (Supabase Pro, since 2026-12-11). A restore takes the whole project back, every tenant with it, and loses what was written since the backup; restoring one tenant isn't supported (decision 55). [operations.md](operations.md), section 7.
+- **The files in Storage have no backup:** a database backup holds only their names. What protects an original is that deleting it goes through the trash, where it waits 30 days unless an editor deletes it for good (§4.3), and that the worker never changes one (§5.6). An original that is lost can't be brought back.
+- **Migrations are additive and forward-only. Guarantee.** With no staging, and backups that can be a day old and take every tenant back with them, a migration is first rehearsed on a local stack as an upgrade of a database that holds rows, with the full suite, then pushed to production **before** the code that needs it.
 - **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content first, **wait until it has left public storage** (§7.2), and only then suspend); revoke an editor (immediate, apart from what was already handed out: a preview token or a media address signed by the CMS lasts up to 10 minutes, and one an editor signed directly with Storage can last longer); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in [operations.md](operations.md), section 5.
 
 ### 8.5 Testing
@@ -723,7 +724,8 @@ The numbers (A1–A15) are cited by tests and by the `boundary-check` tool.
 | The secret key opens every tenant | Held in two places only, by rule and by lint; rotatable |
 | Sign-in depends on hosted Auth settings that no migration holds | Verified after any change ([environment.md](environment.md), section 4); the hook fails closed |
 | One deployment updates every tenant, regressions included, with no staging | The full suite, the upgrade rehearsal, the demo tenant, a quick rollback of the `production` branch |
-| No backups | Accepted (decision 74) |
+| The database can be lost back to its last daily backup, for every tenant at once | Daily backups, 7 days; migrations rehearsed as upgrades; section 7 of [operations.md](operations.md) |
+| A file lost from Storage can't be restored | The trash's 30 days. No backup of files exists |
 | An agent with repository and CLI access can reach production | Accepted (decisions 65 and 75); what needs Einar's word is in `CLAUDE.md` |
 | Rich text and media cost the most to maintain | A narrow node set, Tiptap's core, images only |
 | Client-specific code creeping into core | §3.1's lint, §3.3's rule, and a fixture tenant unlike the clients |

@@ -1,6 +1,6 @@
 # Litljómi CMS Hub
 
-One Litljómi-owned CMS platform, a Next.js app over one Supabase project, that gives each client site an isolated editing environment. It is **live**: clients' editors publish real content through it, and **the Supabase project `rwpgpfsmhhtimauvpoyt` is production**, with no staging and no backups.
+One Litljómi-owned CMS platform, a Next.js app over one Supabase project, that gives each client site an isolated editing environment. It is **live**: clients' editors publish real content through it, and **the Supabase project `rwpgpfsmhhtimauvpoyt` is production**, with no staging; its daily backups cover the database, not the files.
 
 Use your own judgement. What binds is listed next; everything else here is knowledge to work with.
 

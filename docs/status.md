@@ -7,7 +7,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | | |
 |---|---|
 | The CMS | `https://vefstjorn.is`, from the `production` branch. What is deployed: `git log -1 origin/production`; what is waiting: `git log origin/production..origin/main` |
-| The database | Supabase `rwpgpfsmhhtimauvpoyt`, **production**, Free plan. **No backups and no staging** (decision 74). The applied migrations should equal `supabase/migrations/` (`supabase migration list`) |
+| The database | Supabase `rwpgpfsmhhtimauvpoyt`, **production**, on Supabase Pro with Micro compute ([environment.md](environment.md), section 1). **The database is backed up daily; the files in Storage are not. No staging** (decision 74). The applied migrations should equal `supabase/migrations/` (`supabase migration list`) |
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the place to try publishing on production |
 | Configuration | [environment.md](environment.md) |
 
@@ -24,30 +24,20 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-**Platform readiness** (Einar, 2026-12-11). Nothing of it is deployed.
+Nothing. The platform readiness initiative ended on 2026-12-11 ([history.md](history.md)): metadata is out of every public image, and the project is on Supabase Pro. What it prepared and left for later, each on its own:
 
-| What | State | Needs Einar |
+| What | State | Starts when |
 |---|---|---|
-| **S35,** metadata in published images | The fix and the clean-up are in pull request #145 | The wording of decision 82, the deploy, then the clean-up of live files |
-| **A5,** the CMS's addresses for DLD | Rehearsed: [plans/dld-address.md](plans/dld-address.md) | His approval of the run, once `dld.is` serves the site |
-| **S34,** limits on emailed links | A design: [plans/link-verification.md](plans/link-verification.md). Not before DLD's launch | Approval of the design |
-| **Supabase Pro** | Below | The upgrade, before DLD's launch |
-
-**Media delivery** is a future initiative, gathered in [plans/media-delivery.md](plans/media-delivery.md) and not started. R15, R16 and R17 are future improvements, independent of each other.
+| **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the run |
+| **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
+| **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
+| R11, R15, R16, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
 
-### Supabase Pro
+### Supabase, to finish the upgrade
 
-**The project is over the Free plan's storage:** 1.69 GB in files against 1 GB (read in Storage, 2026-12-11), growing by about half a gigabyte a week. Traffic is probably over too: by the logs, about 1.7 GB of images were sent in the 24 hours to 2026-12-11 05:30 UTC (an estimate, files times requests), against 5 GB cached and 5 GB uncached a month. Supabase's own usage page needs Einar's sign-in and wasn't read. An organisation that stays over can be paused, made read-only or answered with 402 on every request, **images included**. Supabase does do it: it has dropped requests to another organisation of Einar's for this. Einar has decided in principle to upgrade, and does it himself. **The organisation to upgrade is „Litljómi“, the one that holds „vefstjorn“.**
-
-With the upgrade:
-
-1. **Leave the spend cap on.** It covers storage, traffic and image transformations.
-2. **Turn image transformations off** in Storage's settings. Pro turns on a public address that resizes any public image, billed past 100 source images a month; nothing here uses it.
-3. **Compute** stays at its present size, billed as Micro and covered by the included credit, until it is raised to Micro by hand, which restarts the database.
-4. **The CDN changes by itself** (Smart CDN): it drops a changed or deleted file within about a minute. Publish once on `demo` afterwards and see „Birt á vef“.
-5. **Daily backups begin,** kept 7 days: the database only, **not the files in Storage.** Then R2 below, [environment.md](environment.md) section 1, the architecture's §2.2 and §8.4, and [operations.md](operations.md) section 7 are brought up to date.
+In the dashboard, by Einar: turn **image transformations off** (Storage, Settings; on when last read, 2026-12-11), confirm **the spend cap is on**, and see that **the first daily backup** is listed under Database, Backups, from 2026-12-12.
 
 ### DLD's move to `dld.is`
 
@@ -76,12 +66,11 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| S35 | **P1** | **Published images carry their EXIF and GPS data** until the fix (decision 82) is deployed and the files already public are cleaned. Read in the file headers of all 466 on 2026-12-11: a GPS position in 22 (LABAK 18, DLD 4), some metadata in 321 | Einar approves the deploy, then the clean-up ([operations.md](operations.md), section 11) |
 | — | P2 | Nobody is told if the sweep stops, so publishing could fall silent (B11) | An alert from outside the worker |
 | R16 | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | Reproduce the four cases on `demo`, then a clearer refusal shown where the fault is. New wording is for Einar's approval |
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
-| R17 | P2 | **The upgrade rehearsal is written down but nobody has run it from the text** ([operations.md](operations.md), section 8). `CLAUDE.md` requires it of every migration, and there is no backup behind it | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
+| R17 | P2 | **The upgrade rehearsal is written down but nobody has run it from the text** ([operations.md](operations.md), section 8). `CLAUDE.md` requires it of every migration, and what is behind it is a backup that can be a day old and takes every client back | Run it once on a free stack slot, or with the next migration at the latest, and correct the text |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
@@ -96,7 +85,7 @@ Known, and accepted or bounded. Not work unless something changes.
 
 | ID | Limitation | Accepted in |
 |---|---|---|
-| R2 | No backups: a lost database can't be restored (Supabase Pro changes this for the database, not for files: above). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
+| R2 | The files in Storage have no backup: a lost original can't be restored. The database can be, to its last daily backup and for every client at once; no restore has ever been tried ([operations.md](operations.md), section 7). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
 | R5 | One maintainer, and one machine that holds the production keys | — |
 | S24 | GitHub doesn't protect `main`: that needs GitHub Pro for a private repository. `main-guard` raises an alert after the fact | Einar, 2026-12-11 |
 | S26, S28 | No CAPTCHA and no account lockout; guesses spread over many addresses are unlimited; TOTP has only Auth's rate limit, whose hosted value isn't shown | Decisions 62, 72, 72.4 |
@@ -123,10 +112,10 @@ Ideas and deferred work. Each starts only at Einar's word.
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
-| R11 | Cheaper status reads, a retry of the snapshot step, a larger database | Deferred until production shows the need (decision 79). Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
+| R11 | Cheaper status reads (`api.publication_status`), fewer releases in a burst, a retry of the snapshot step | The fourth part, a larger database, came with Micro on 2026-12-11. The day before, on Nano, it had happened again: for two minutes (18:32 UTC) editors' pages took 7–19 s and 15 statements timed out; no release failed. On Micro the typical answer takes about 60 ms, against 110, but no busy day has been seen. **Still deferred. If the Postgres log shows `canceling statement due to statement timeout` again, start with the status reads:** they were most of what failed. The burst is mostly handled by the follow-on build (#139). Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
 | R10 | Browser tests against the hosted project | None exist |
 | R14 | An audit of what to build and what to adopt from open source | An initiative of its own (decision 79) |
-| — | `migrate-drafts --local`; a separate staging project with Pro and backups; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |
+| — | `migrate-drafts --local`; a separate staging project; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |
 
 ### To verify when the occasion comes
 
