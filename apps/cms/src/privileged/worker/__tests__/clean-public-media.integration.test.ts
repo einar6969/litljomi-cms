@@ -51,7 +51,7 @@ beforeAll(async () => {
   await put('media-public', modern, originals[modern]!, 'image/webp', 'max-age=3600');
   await put('media-public', outside, originals[outside]!, 'image/jpeg', 'max-age=3600');
   const url = (path: string) => `${env.apiUrl}/storage/v1/object/public/media-public/${path}`;
-  const entries = { news: [{ data: { image: { url: url(named) }, body: { content: [{ attrs: { src: url(modern) } }] } } }] };
+  const entries = { news: [{ data: { image: { id: named.split('/')[1], url: url(named), mime: 'image/jpeg' }, body: { type: 'doc', content: [{ type: 'image', attrs: { src: url(modern) } }] }, more: { href: url(outside) } } }] };
   await put('delivery', `${SLUG}/releases/3.json`, JSON.stringify({ format: 1, tenant: SLUG, release: 3, entries }), 'application/json', 'max-age=30');
   await put('delivery', `${SLUG}/current.json`, JSON.stringify({ format: 1, tenant: SLUG, release: 3, bundle: 'releases/3.json' }), 'application/json', 'max-age=30');
 });

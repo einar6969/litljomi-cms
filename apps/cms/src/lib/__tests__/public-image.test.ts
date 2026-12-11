@@ -168,7 +168,31 @@ describe('a JPEG', () => {
     expect(await pixels(publicImage(restarts))).toBe(await pixels(body));
   });
 
-  it('ends a picture that stops inside its image data, as a browser shows it', async () => {
+  it('turns the picture as a browser does: whatever the EXIF header’s sixth byte, and only for one value', async () => {
+    const block = (sixth: number, count: number) =>
+      segment(0xe1, Buffer.concat([Buffer.from('Exif\0'), Buffer.from([sixth]), Buffer.from('MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0', 'latin1'), Buffer.from([count, 0, 6, 0, 0, 0, 0, 0, 0])]));
+    const turned = async (exif: Buffer) => (await sharp(publicImage(afterSoi(await plain(), exif))).metadata()).orientation ?? 1;
+    expect(await turned(block(0, 1))).toBe(6);
+    expect(await turned(block(0xff, 1))).toBe(6);
+    expect(await turned(block(0, 2))).toBe(1);
+  });
+
+  it('keeps a number-of-lines segment only as long as one is', async () => {
+    const body = await plain();
+    const at = body.length - 2;
+    const after = publicImage(Buffer.concat([body.subarray(0, at), segment(0xdc, SECRET), body.subarray(at)]));
+    expect(secretIn(after)).toBe(false);
+    expect(Buffer.from(publicImage(Buffer.concat([body.subarray(0, at), segment(0xdc, u16(64)), body.subarray(at)]))).includes(segment(0xdc, u16(64)))).toBe(true);
+  });
+
+  it('ends a picture where it turns to nonsense after its image data, and drops the rest', async () => {
+    const body = await plain();
+    for (const rest of [Buffer.from([0xff, 0x02, 0x41]), Buffer.from([0xff, 0xc4, 0xff, 0xff, 0x41]), Buffer.from([0xff, 0xdb])]) {
+      expect(Buffer.from(publicImage(Buffer.concat([body.subarray(0, body.length - 2), rest, Buffer.from(SECRET)])))).toEqual(body);
+    }
+  });
+
+  it('ends a picture that stops inside its image data', async () => {
     const body = await plain();
     const cut = body.subarray(0, body.length - 200);
     const after = Buffer.from(publicImage(cut));
@@ -197,6 +221,14 @@ describe('a PNG', () => {
     const after = publicImage(before);
     expect(secretIn(after)).toBe(false);
     expect(await pixels(after)).toBe(await pixels(body));
+  });
+
+  it('keeps frames only of an animation', async () => {
+    const body = await noise(16, 16, 3).png().toBuffer();
+    const end = body.length - 12;
+    expect(secretIn(publicImage(Buffer.concat([body.subarray(0, end), chunk('fdAT', SECRET), body.subarray(end)])))).toBe(false);
+    const animated = Buffer.concat([body.subarray(0, 33), chunk('acTL', 'x'.repeat(8)), body.subarray(33, end), chunk('fdAT', SECRET), body.subarray(end)]);
+    expect(secretIn(publicImage(animated))).toBe(true);
   });
 
   it('keeps a palette, its transparency, 16 bits and an interlaced picture', async () => {
@@ -236,6 +268,13 @@ describe('a WebP', () => {
       if (after.includes('VP8X')) expect(after[20]! & 0x0c).toBe(0);
       expect(await pixels(after)).toBe(await pixels(before));
     }
+  });
+
+  it('loses a second picture no reader draws', async () => {
+    const before = await noise(32, 32, 3).webp().toBuffer();
+    const after = publicImage(webpOf(...parts(before), riff('VP8 ', Buffer.from(SECRET))));
+    expect(secretIn(after)).toBe(false);
+    expect(await pixels(after)).toBe(await pixels(before));
   });
 
   it('keeps every frame of an animation, and loses what is hidden inside one', async () => {

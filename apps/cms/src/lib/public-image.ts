@@ -8,8 +8,11 @@
 // block that holds nothing else. Left out: EXIF, GPS, XMP, IPTC, comments, text, times, embedded
 // thumbnails and second images, and whatever follows the end of the image.
 //
+// It removes what cameras, phones and programs write. It is no defence against someone hiding data in
+// the compressed image or the colour profile on purpose: those are kept as they are.
+//
 // It imports nothing from the app: the worker (privileged/worker/public-copy.ts) and the operator's
-// `strip-public-media` run this same code. Work and memory are linear in the file's size: one output
+// `clean-public-media` run this same code. Work and memory are linear in the file's size: one output
 // buffer, a little larger than the file, and nothing kept per segment.
 import { crc32 } from 'node:zlib';
 
@@ -93,7 +96,7 @@ class Output {
     this.view.setUint32(offset, value, true);
   }
   done(): Uint8Array<ArrayBuffer> {
-    return this.buffer.slice(0, this.length);
+    return this.buffer.subarray(0, this.length);
   }
 }
 
@@ -121,7 +124,8 @@ function orientationOf(exif: Input): number {
       const entry = directory + 2 + i * 12;
       if (exif.u16(entry, little) !== ORIENTATION) continue;
       const value = exif.u16(entry + 8, little);
-      return exif.u16(entry + 2, little) === SHORT && value >= 1 && value <= 8 ? value : 1;
+      const one = exif.u16(entry + 2, little) === SHORT && exif.u32(entry + 4, little) === 1;
+      return one && value >= 1 && value <= 8 ? value : 1;
     }
     return 1;
   } catch {
@@ -138,6 +142,8 @@ const orientationBlock = (orientation: number): number[] => [
 ];
 
 const EXIF_PREFIX = 'Exif\0\0';
+/** What marks an EXIF segment. Its sixth byte should be zero; browsers don't look, so neither does this. */
+const EXIF_NAME = 'Exif\0';
 
 // ---------------------------------------------------------------------------------------------
 // JPEG
@@ -150,8 +156,8 @@ const drawsThePicture = (marker: number): boolean =>
   (marker >= 0xc0 && marker <= 0xcf && marker !== M.JPG) || marker === M.DQT || marker === M.DRI || marker === M.DNL || marker === M.DHP || marker === M.EXP;
 
 /**
- * Follows the markers as libjpeg does: bytes that belong to no segment are skipped, and a file that
- * stops inside its image data is ended there (decoders show such a picture, with its rest grey).
+ * Follows the markers as libjpeg does: bytes that belong to no segment are skipped. A file that stops
+ * or turns to nonsense after image data has begun is ended there, as far as a decoder would get.
  * Segments between a progressive image's scans are judged like any other.
  */
 function jpeg(input: Input): Uint8Array<ArrayBuffer> {
@@ -161,38 +167,36 @@ function jpeg(input: Input): Uint8Array<ArrayBuffer> {
   let scans = 0;
   let density = false;
   let exif = false;
+  const end = (why: string) => {
+    if (scans === 0) throw new UnreadableImage(why);
+    out.write([0xff, M.EOI]);
+    return out.done();
+  };
   for (;;) {
     let next = input.bytes.indexOf(0xff, position);
     while (next !== -1 && input.at(next) === 0xff) next++;
-    if (next === -1 || next >= input.length) {
-      if (scans === 0) throw new UnreadableImage('a JPEG without image data');
-      out.write([0xff, M.EOI]);
-      return out.done();
-    }
+    if (next === -1 || next >= input.length) return end('a JPEG without image data');
     const marker = input.at(next);
     position = next + 1;
     if (marker === 0 || marker === M.TEM || isRestart(marker)) continue;
-    if (marker === M.EOI) {
-      if (scans === 0) throw new UnreadableImage('a JPEG without image data');
-      out.write([0xff, M.EOI]);
-      return out.done(); // what follows is another image, a film or a maker's own data
-    }
+    // What follows the end is another image, a film or a maker's own data.
+    if (marker === M.EOI) return end('a JPEG without image data');
     const isApp = marker >= M.APP0 && marker <= M.APP15;
-    if (!isApp && marker !== M.SOS && marker !== M.COM && !drawsThePicture(marker)) throw new UnreadableImage('an unknown JPEG marker');
+    if (!isApp && marker !== M.SOS && marker !== M.COM && !drawsThePicture(marker)) return end('an unknown JPEG marker');
 
-    const size = input.u16(position);
-    if (size < 2) throw new UnreadableImage('a JPEG segment of no size');
+    const size = position + 2 <= input.length ? input.u16(position) : 0;
+    if (size < 2 || position + size > input.length) return end('a JPEG segment that is not whole');
     const body = position + 2;
-    const end = position + size;
-    const segment = input.slice(body, end);
+    const segment = input.slice(body, position + size);
     const header = [0xff, marker, (size >> 8) & 255, size & 255];
-    position = end;
+    position += size;
 
     if (marker === M.SOS) {
       scans++;
       out.write(header, segment);
-      position = endOfScan(input, end);
-      out.write(input.slice(end, position));
+      const data = position;
+      position = endOfScan(input, data);
+      out.write(input.slice(data, position));
     } else if (marker === M.APP0) {
       // JFIF's pixel density, without the thumbnail it may carry. JFXX, only a thumbnail, is left out.
       if (!density && input.is(body, 'JFIF\0') && segment.length >= 14) {
@@ -200,7 +204,7 @@ function jpeg(input: Input): Uint8Array<ArrayBuffer> {
         out.write([0xff, M.APP0, 0, 16], segment.subarray(0, 12), [0, 0]);
       }
     } else if (marker === M.APP1) {
-      if (!exif && input.is(body, EXIF_PREFIX)) {
+      if (!exif && input.is(body, EXIF_NAME) && segment.length >= EXIF_PREFIX.length) {
         exif = true;
         const orientation = orientationOf(new Input(segment.subarray(EXIF_PREFIX.length)));
         if (orientation > 1) {
@@ -213,6 +217,8 @@ function jpeg(input: Input): Uint8Array<ArrayBuffer> {
     } else if (marker === M.APP14) {
       // Adobe's: which colour transform the values went through. Without it the colours are wrong.
       if (input.is(body, 'Adobe') && segment.length >= 12) out.write([0xff, M.APP14, 0, 14], segment.subarray(0, 12));
+    } else if (marker === M.DNL) {
+      if (segment.length === 2) out.write(header, segment); // the number of lines, and nothing more
     } else if (!isApp && marker !== M.COM) {
       out.write(header, segment);
     }
@@ -247,14 +253,17 @@ function png(input: Input): Uint8Array<ArrayBuffer> {
   let position = 8;
   let data = false;
   let exif = false;
+  let animated = false;
   for (;;) {
     const size = input.u32(position);
     const type = input.ascii(position + 4, 4);
     const end = position + 12 + size;
     const chunk = input.slice(position, end);
     if ((position === 8) !== (type === 'IHDR')) throw new UnreadableImage('a PNG that does not start with its header');
-    if (PNG_KEPT.has(type)) out.write(chunk);
-    else if (type === 'eXIf') {
+    if (type === 'acTL') animated = true;
+    if (PNG_KEPT.has(type)) {
+      if (animated || (type !== 'fcTL' && type !== 'fdAT')) out.write(chunk); // frames only of an animation
+    } else if (type === 'eXIf') {
       if (!exif) {
         exif = true;
         const orientation = orientationOf(new Input(chunk.subarray(8, 8 + size)));
@@ -308,7 +317,9 @@ function webp(input: Input): Uint8Array<ArrayBuffer> {
         if (flagsAt !== -1 || chunk.end - chunk.body < 10) throw new UnreadableImage('a WebP with a broken header');
         flagsAt = out.length + 8;
       }
-      if (chunk.type === 'VP8 ' || chunk.type === 'VP8L') picture = true;
+      const isPicture = chunk.type === 'VP8 ' || chunk.type === 'VP8L';
+      if (isPicture && picture) continue; // a second one is never drawn
+      if (isPicture) picture = true;
       writeWebpChunk(out, input, chunk);
     } else if (chunk.type === 'EXIF' && !exif && flagsAt !== -1 && (out.byteAt(flagsAt) & VP8X_EXIF) !== 0) {
       // Only where VP8X announces it: a reader ignores the chunk otherwise, and so does this.

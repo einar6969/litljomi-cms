@@ -137,8 +137,11 @@ const cleanPublicMedia: CleanPublicMediaDeps = {
   readTextFile: (path) => readFile(path, 'utf8'),
   samePixels: async (a, b) => {
     const { default: sharp } = await import('sharp');
-    const decoded = async (bytes: Uint8Array) =>
-      createHash('sha256').update(await sharp(bytes, { animated: true, failOn: 'none' }).raw().toBuffer()).digest('hex');
+    const decoded = async (bytes: Uint8Array) => {
+      const { orientation, icc } = await sharp(bytes).metadata();
+      const pixels = await sharp(bytes, { animated: true, failOn: 'none' }).raw().toBuffer();
+      return createHash('sha256').update(`${orientation ?? 1} ${icc?.toString('base64') ?? ''} `).update(pixels).digest('hex');
+    };
     return (await decoded(a)) === (await decoded(b));
   },
   now: () => Date.now(),

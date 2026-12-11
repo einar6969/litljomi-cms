@@ -411,7 +411,7 @@ There is one draft per entry and no history inside it. History is the published 
 | `delivery` | Everyone | `{tenant_slug}/releases/{N}.json`, `{tenant_slug}/current.json` | The worker only |
 
 - **`media-private` is never public.** A file becomes public only when a release refers to it: the worker then writes a copy of it to `media-public`.
-- **The public copy is the same picture without its metadata** (decision 82). It holds the image data, the colour profile and colour parameters, the pixel density, transparency, animation and the orientation, and nothing else: no EXIF, GPS, XMP, IPTC, comments, embedded thumbnails or second images, and nothing after the end of the image. What isn't on that list is left out, so an unknown kind of metadata is too. No pixel is decoded or compressed again. The private original is never changed. A file the worker can't make such a copy of is refused before the commit (§6.2).
+- **The public copy is the same picture without its metadata** (decision 82). It holds the image data, the colour profile and colour parameters, the pixel density, transparency, animation and the orientation, and nothing else: no EXIF, GPS, XMP, IPTC, comments, embedded thumbnails or second images, and nothing after the end of the image. What isn't on that list is left out, so an unknown kind of metadata is too. (It is no defence against data hidden on purpose in the compressed image or the profile, which are kept as they are.) No pixel is decoded or compressed again. The private original is never changed. A file the worker can't make such a copy of is refused before the commit (§6.2).
 - **A public file never changes;** replacing an image makes a new asset. One exception, once: files published before decision 82 are replaced at their own address by their copy without metadata.
 - **Uploads are JPEG, PNG or WebP, at most 20 MB.** The server reads the file and derives its type, size and hash; the worker derives them again at publish rather than trusting what was registered.
 - **Media are delivered at `https:` addresses only.** The one exception is a local stack, recognised by the worker's own Supabase address being `http:` on a loopback host, never by a setting.
@@ -701,7 +701,7 @@ The numbers (A1–A15) are cited by tests and by the `boundary-check` tool.
 | A2 | Invoker functions write `cms` under RLS and column grants, triggers included | HTTP persona tests; `boundary-check` |
 | A3 | `worker_*` answers the secret key and refuses an editor | HTTP tests; `boundary-check` |
 | A4 | Storage RLS by tenant folder; public buckets refuse editors | Storage tests; `boundary-check` |
-| A5 | Server-side copies work across buckets | Storage test |
+| A5 | *No longer relied on:* server-side copies across buckets. The worker writes its own copy (§5.6) | — |
 | A6 | *Found false:* Supabase's CDN ignores the pointer's `max-age` and keeps the old one for 1.5–53 s after a write. Delivery no longer depends on it (§7.3) | Measured 2026-12-03; recorded whenever a site still reads the CDN |
 | A7 | On Vercel, an expired tag shows the new content within 60 s | Live confirmation, on every publish |
 | A8 | Vercel Cron runs every minute on Pro | Observed |

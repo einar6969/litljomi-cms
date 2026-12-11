@@ -78,7 +78,7 @@ export const RECORD_MEDIA_WAIT_MS = 5_000;
 const DELIVERY = 'delivery';
 const MEDIA_PUBLIC = 'media-public';
 
-/** Files published at the same time, each up to 20 MB in memory twice (the original and its copy). */
+/** Files published at the same time. Each is held whole as it arrives, as bytes and as its copy: up to 60 MB. */
 const MEDIA_COPIES_AT_A_TIME = 4;
 
 /** The storage operations of a build; the default goes through the admin client's Storage API. */

@@ -9,7 +9,8 @@
 // - A file is replaced only if its pixels, decoded before and after, are the same.
 // - It never brings back a file that was withdrawn. Storage's update creates an object that is
 //   gone, so a file deleted between the download and the update would return, with nothing left to
-//   delete it. So only files the tenant's CURRENT release names are replaced. Retention deletes a
+//   delete it. So only files the tenant's CURRENT release shows as an image are replaced: those the
+//   release refers to, not an address an editor typed into a link. Retention deletes a
 //   file no sooner than an hour after the second release that no longer needs it (§7.2), so a file
 //   named by the release read at most RELEASE_AGE_MS ago cannot be deleted while it is replaced.
 //   A file outside the current release is inspected and reported, never written: it belongs to the
@@ -28,7 +29,7 @@ export interface CleanPublicMediaDeps {
   fetch: FetchFn;
   /** The env file's text. */
   readTextFile: (path: string) => Promise<string>;
-  /** Whether two image files decode to the same pixels. */
+  /** Whether two image files decode to the same pixels, turned the same way, in the same colour profile. */
   samePixels: (a: Uint8Array, b: Uint8Array) => Promise<boolean>;
   now: () => number;
 }
@@ -122,7 +123,12 @@ async function listAll(storage: Storage, slug: string): Promise<Item[]> {
   return items;
 }
 
-/** The tenant's current release: its number and the paths of the public files it names. */
+/**
+ * The tenant's current release: its number and the paths of the public files it refers to, which are
+ * the ones retention keeps. Two shapes carry one: a delivered image (its own id beside its address)
+ * and an image node in rich text, whose address the build writes. Any other string, a link's `href`
+ * above all, may hold the address of a file nothing protects.
+ */
 async function currentRelease(storage: Storage, origin: string, slug: string): Promise<{ number: number; names: Set<string> }> {
   const json = async (path: string) => {
     try {
@@ -139,10 +145,22 @@ async function currentRelease(storage: Storage, origin: string, slug: string): P
   if (bundle.tenant !== slug || bundle.release !== number) throw new Failure(`FAILED: release ${number} is not this tenant's bundle`);
   const prefix = `${origin}/storage/v1/object/public/${BUCKET}/`;
   const names = new Set<string>();
+  const add = (url: unknown, id?: unknown): void => {
+    if (typeof url !== 'string' || !url.startsWith(prefix)) return;
+    let path: string[];
+    try {
+      path = url.slice(prefix.length).split('/').map(decodeURIComponent);
+    } catch {
+      return; // not an address the build writes
+    }
+    if (path.length === 3 && path[0] === slug && (id === undefined || id === path[1])) names.add(path.join('/'));
+  };
   const visit = (value: unknown): void => {
-    if (typeof value === 'string') {
-      if (value.startsWith(prefix)) names.add(value.slice(prefix.length).split('/').map(decodeURIComponent).join('/'));
-    } else if (value !== null && typeof value === 'object') for (const inner of Object.values(value)) visit(inner);
+    if (value === null || typeof value !== 'object') return;
+    const { id, mime, url, type, attrs } = value as Record<string, unknown>;
+    if (typeof id === 'string' && typeof mime === 'string') add(url, id);
+    if (type === 'image' && attrs !== null && typeof attrs === 'object') add((attrs as { src?: unknown }).src);
+    for (const inner of Object.values(value)) visit(inner);
   };
   visit(bundle.entries);
   return { number, names };
@@ -213,8 +231,8 @@ async function clean(storage: Storage, target: Target, slug: string, apply: bool
       count.changed += 1;
       io.log(`${apply ? 'cleaned' : 'would clean'} ${item.path}: ${before.length} -> ${after.length} bytes`);
     } catch (e) {
-      if (!(e instanceof Failure)) throw e;
-      leave(e.message);
+      // One file never stops the others. An unexpected error is named by its kind only.
+      leave(e instanceof Failure ? e.message : `could not be compared (${e instanceof Error ? e.name : 'unknown error'})`);
     }
   }
   io.log(`${slug}: ${count.clean} already clean, ${count.changed} ${apply ? 'cleaned' : 'to clean'}, ${count.outside} outside the release, ${count.failed} left alone`);

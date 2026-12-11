@@ -25,7 +25,7 @@ type Stored = { bytes: Uint8Array; type: string; cacheControl: string };
 /** Supabase Storage as the command sees it, and the release the tenant's pointer names. */
 function hub(named: number[], files: Record<string, Uint8Array>) {
   const objects = new Map<string, Stored>(Object.entries(files).map(([path, bytes]) => [path, { bytes, type: 'image/jpeg', cacheControl: 'no-cache' }]));
-  const state = { release: 7, named, clock: 0, writes: [] as Array<{ path: string; headers: Record<string, string> }>, releaseReads: 0, onRead: (_path: string) => {}, refuse: (_path: string) => false };
+  const state = { release: 7, named, extra: [] as string[], clock: 0, writes: [] as Array<{ path: string; headers: Record<string, string> }>, releaseReads: 0, onRead: (_path: string) => {}, refuse: (_path: string) => false };
   const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
   const fetch = async (url: string, init: RequestInit) => {
     const u = new URL(url);
@@ -47,7 +47,10 @@ function hub(named: number[], files: Record<string, Uint8Array>) {
       return json(200, { tenant: 'prufa', release: state.release });
     }
     if (path === `/storage/v1/object/authenticated/delivery/prufa/releases/${state.release}.json`) {
-      const entries = { news: state.named.map((n) => ({ data: { image: { url: `${ORIGIN}/storage/v1/object/public/media-public/${file(n)}` } } })) };
+      const url = (path: string) => `${ORIGIN}/storage/v1/object/public/media-public/${path}`;
+      // Odd ones stand in rich text, even ones in an image field: the two places a build puts an image.
+      const shown = (n: number) => (n % 2 ? { body: { type: 'doc', content: [{ type: 'image', attrs: { src: url(file(n)), alt: '' } }] } } : { image: { id: id(n), url: url(file(n)), mime: 'image/jpeg' } });
+      const entries = { news: [...state.named.map((n) => ({ data: shown(n) })), { data: state.extra.map((path) => ({ href: url(path) })) }] };
       return json(200, { tenant: 'prufa', release: state.release, entries });
     }
     const read = path.match(/^\/storage\/v1\/object\/authenticated\/media-public\/(.+)$/)?.[1];
@@ -146,6 +149,31 @@ describe('clean-public-media', () => {
     expect(h.state.releaseReads).toBe(2);
     expect(h.state.writes.map((w) => w.path)).toEqual([file(0)]);
     expect(r.out).toContain(`outside the release ${file(1)}: holds metadata`);
+  });
+
+  // A link is an address an editor typed. Nothing keeps the file it names, so it could be deleted meanwhile.
+  it('does not take a link to a file for the release’s own use of it, nor stop at an address it can’t read', async () => {
+    const h = hub([0], files(0, 1));
+    h.state.extra = [file(1), '%E0%A4%A/x/y.jpg'];
+    const r = await h.run();
+    expect(r.code).toBe(0);
+    expect(h.state.writes.map((w) => w.path)).toEqual([file(0)]);
+    expect(r.out).toContain(`outside the release ${file(1)}: holds metadata`);
+  });
+
+  it('goes on to the next file when one can’t be compared', async () => {
+    const h = hub([0, 1], files(0, 1));
+    let first = true;
+    const r = await h.run(APPLY, async () => {
+      if (first) {
+        first = false;
+        throw new RangeError('pixels');
+      }
+      return true;
+    });
+    expect(r.code).toBe(1);
+    expect(r.err).toEqual([`LEFT ALONE ${file(0)}: could not be compared (RangeError)`]);
+    expect(h.state.writes.map((w) => w.path)).toEqual([file(1)]);
   });
 
   it('does not write on an answer about the release that has grown old', async () => {

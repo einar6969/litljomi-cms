@@ -1126,11 +1126,11 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 
 - **It can be stopped and run again at any time.** A clean file is recognised and left alone, and nothing is recorded anywhere.
 - **Editors go on publishing.** A build writes only files that aren't public yet. For the same original, the command and the worker write the same bytes.
-- **It can't bring back a withdrawn file.** Storage's update creates an object that is gone. So the command replaces only files that the tenant's current release names, read again every five minutes; retention deletes such a file an hour later at the earliest (§7.2).
-- **It changes no picture.** A file is replaced only if its pixels are the same before and after, and it keeps its type and cache setting. It is read back afterwards.
+- **It can't bring back a withdrawn file.** Storage's update creates an object that is gone. So the command replaces only files that the tenant's current release shows as images (a link to a file doesn't count), read again every five minutes; retention deletes such a file an hour later at the earliest (§7.2).
+- **It changes no picture.** A file is replaced only if its pixels, orientation and colour profile are the same before and after, and it keeps its type and cache setting. It is read back afterwards.
 - It reads no private original and changes no row of `cms`, no address and no release. No site is notified.
 
-**Before.** The worker that publishes without metadata is deployed (section 8), and a photo with a GPS position published on `demo` has come out clean: otherwise new files would keep arriving with theirs. The plan's egress allows it: each run downloads the tenant's public files once, and again what it replaces (DLD about 0.7 GB, LABAK 0.15 GB, in December 2026).
+**Before.** No publish is under way when the worker is deployed (`select count(*) from cms.publish_requests where status in ('pending','validating')` and `select count(*) from cms.releases where status = 'building'` both give 0): a request the old worker accepted wasn't checked for a public copy. The worker that publishes without metadata is deployed (section 8), and a photo with a GPS position published on `demo` has come out clean: otherwise new files would keep arriving with theirs. The plan's egress allows it: each run downloads the tenant's public files once, and again what it replaces (DLD about 0.7 GB, LABAK 0.15 GB, in December 2026).
 
 **1. Dry run,** per tenant (`demo`, then `labak`, then `dld`). It writes nothing:
 
@@ -1144,7 +1144,17 @@ cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli clean-public-media -
 
 **Verify:** the summary says `0 left alone`. If it stopped, or a file was left alone because of a network error, run it again.
 
-**3. Files outside the release.** The command names files in public storage that the current release doesn't, and doesn't write them. They belong to the previous release and leave by themselves within about two hours. Run the dry run again after that. One that is still there is an orphan: report it.
+**3. Files outside the release.** The command names files in public storage that the current release doesn't, and doesn't write them. They belong to the previous release and leave by themselves within about two hours. Run the dry run again after that. One that is still there is an orphan. This lists them, read-only:
+
+```sql
+select o.name, o.created_at from storage.objects o
+where o.bucket_id = 'media-public' and not exists (
+  select 1 from cms.releases r join cms.tenants t on t.id = r.tenant_id
+  where t.slug = split_part(o.name, '/', 1) and r.cleaned_at is null
+    and split_part(o.name, '/', 2) = any (select u::text from unnest(r.public_assets) u));
+```
+
+On 2026-12-11 it gave one row, `labak/.emptyFolderPlaceholder`, an empty file. An image there is in nobody's use: deleting it, with Einar's approval of that file, is the remedy.
 
 **4. Afterwards.**
 

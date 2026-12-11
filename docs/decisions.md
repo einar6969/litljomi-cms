@@ -1011,4 +1011,4 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     >
     > I can confirm that none of the relevant images has specific licensing or attribution requirements that necessitate preserving embedded metadata.
 
-    And: "I approve in principle the one-time exception to the public-file immutability guarantee, allowing existing public images to be replaced at their existing addresses for this remediation." Architecture §5.6, §6.2 and §8.1 are amended. The exception ends when the files published before this decision have been cleaned ([operations.md](operations.md), section 11).
+    And: "I approve in principle the one-time exception to the public-file immutability guarantee, allowing existing public images to be replaced at their existing addresses for this remediation." Architecture §5.6, §6.2, §7.1 and §8.1 are amended. The exception ends when the files published before this decision have been cleaned ([operations.md](operations.md), section 11).
