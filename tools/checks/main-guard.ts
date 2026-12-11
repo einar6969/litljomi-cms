@@ -117,8 +117,10 @@ export async function runGuard(input: {
   let verdict: Verdict;
   try {
     const shas = event.ref === MAIN ? await newCommitShas(event, gh) : [];
-    // A push that only moves `main` forward brings commits. None listed means the answer can't be trusted.
-    if (event.ref === MAIN && !event.deleted && shas.length === 0) throw new Error('no new commits were listed for the push');
+    // A push that moves `main` forward brings commits: none listed means the answer can't be trusted. A
+    // force-push may list none, and `evaluatePush` fails it by name.
+    const movesForward = event.ref === MAIN && !event.deleted && !event.forced;
+    if (movesForward && shas.length === 0) throw new Error('no new commits were listed for the push');
     const pulls: Record<string, PullSummary[]> = {};
     const routineDocs = new Set<string>();
     for (const sha of shas) {

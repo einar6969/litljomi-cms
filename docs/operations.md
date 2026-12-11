@@ -102,6 +102,7 @@ The waits dominate: CI and review in step 5, and the deploys in steps 6 and 11. 
       echo 'FAILED: set T to the slug of the copy to remove; nothing was changed' >&2
       exit 1 ;;
   esac
+  git fetch origin main || exit 1
   if git cat-file -e "origin/main:modules/$T" 2>/dev/null; then
     echo "FAILED: modules/$T is on main, so it is no trial copy; nothing was changed" >&2
     exit 1
@@ -946,7 +947,7 @@ The first line after `git fetch` lists the migrations. The second lists what the
 2. Put rows in it with that code: the seeds (`pnpm seed:local`) and, through the integration or browser tests, a file, a published entry and a delivered release. Note the counts.
 3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
 4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
-5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. The counts of step 2 are unchanged, and the old release still reads.
+5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. Before the tests run, check that every row of step 2 is still there and the old release still reads.
 6. Then `pnpm db:reset` and the full suites on the branch.
 
 Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.

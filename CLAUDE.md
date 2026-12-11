@@ -2,7 +2,7 @@
 
 One Litljómi-owned CMS platform, a Next.js app over one Supabase project, that gives each client site an isolated editing environment. It is **live**: clients' editors publish real content through it, and **the Supabase project `rwpgpfsmhhtimauvpoyt` is production**, with no staging and no backups.
 
-Use your own judgement. This file holds the rules that bind; everything else here is knowledge to work with.
+Use your own judgement. What binds is listed next; everything else here is knowledge to work with.
 
 ## What binds
 
@@ -58,7 +58,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - **Deploy by [docs/operations.md](docs/operations.md), section 8.** Merging to `main` deploys nothing; the `production` branch does.
 - **Work at the security boundary gets an independent security review:** migrations, grants and RLS, the Auth hook and settings, Storage policies, `privileged/`, the CLI's code that uses the secret key, sign-in and sessions, the proxy, `.claude/settings.json` and `main-guard`. Other consequential changes get an independent review. How deep, and by whom, follows the risk ([docs/working.md](docs/working.md)).
 - **Code reaches `main` only through a pull request,** up to date with `main` (unless `main` moved only under `docs/`) and with CI green. Where a review is called for, it also needs `Review: PASS <sha>` naming its exact head.
-- **Pull requests built side by side land through one integration branch** (Einar, 2026-11-13). It gets CI, the full browser suite, an upgrade rehearsal of its migrations, and an independent review of every file at the security boundary that more than one of them changed.
+- **Pull requests built side by side land through one integration branch** (Einar, 2026-11-13). It gets CI, the full browser suite, an upgrade rehearsal of its migrations, and the security boundary's independent reviews on every file that more than one of them changed.
 - **Consequential documentation goes through a pull request and a review:** this file, `.claude/agents/`, decisions, Guarantees, and safety-critical procedures. Routine documentation may be pushed straight to `main`.
 - **Core stays generic:** no client name or slug in `apps/cms/src` or `packages/`. What is a client's lives in `modules/<client>` and in that client's site.
 - **No client's private matters in this repository:** no correspondence, prices, payment terms or personal contact details. Those are in the client's workspace.

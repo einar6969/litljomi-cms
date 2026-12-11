@@ -237,6 +237,13 @@ describe('runGuard', () => {
     expect(result.output).toContain('no new commits were listed');
   });
 
+  it('names a force-push that lists no commit', async () => {
+    const { gh } = fakeGh(mergedPulls(), []);
+    const result = await run(push({ forced: true }), gh);
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('force-pushed');
+  });
+
   it('fails closed when the GitHub API call fails', async () => {
     const gh = async (): Promise<string> => {
       throw new Error('HTTP 502');

@@ -74,7 +74,7 @@ Expected: `signup_disabled` (HTTP 422), and `select count(*) from auth.users whe
 
 ## 3. Email templates
 
-The **six** files in `supabase/templates/` are pasted unchanged into the hosted project's Auth templates, each with its subject from `supabase/config.toml`. A hosted project doesn't read the local files: without this it sends Supabase's English defaults, whose links sign in on GET. **After a change to a template, paste it again:** first check that the hosted body still equals the file's previous version (a difference means someone edited it there: stop and find out), then paste, save, and compare the saved body with the file after reloading the page: a scripted click on "Save changes" has been seen not to save. The dashboard's editor is Monaco: a script reads and sets its model, not the visible text.
+**HOSTED.** The **six** files in `supabase/templates/` are pasted unchanged into the hosted project's Auth templates, each with its subject from `supabase/config.toml`. A hosted project doesn't read the local files: without this it sends Supabase's English defaults, whose links sign in on GET. **After a change to a template, paste it again:** first check that the hosted body still equals the file's previous version (a difference means someone edited it there: stop and find out), then paste, save, and compare the saved body with the file after reloading the page: a scripted click on "Save changes" has been seen not to save. The dashboard's editor is Monaco: a script reads and sets its model, not the visible text.
 
 | File | Template | Subject (`config.toml`) | What it carries |
 |---|---|---|---|
@@ -91,7 +91,7 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 
 ## 4. Verifying sign-in
 
-What keeps sign-in right on the hosted project is three things together, and all three live in the dashboard, where a change can undo them silently: the hook, the six templates and the code length. Auth reports every emailed link as `otp`, so the hook can't refuse a magic link without also refusing invitations.
+**HOSTED.** What keeps sign-in right on the hosted project is three things together, and all three live in the dashboard, where a change can undo them silently: the hook, the six templates and the code length. Auth reports every emailed link as `otp`, so the hook can't refuse a magic link without also refusing invitations.
 
 **When to run it** (decision 20): after any change to hosted Auth settings, templates or hooks, whether in the dashboard, through the Management API or by a configuration push; after enabling the hook on a new project; after a restore; and before a client's launch or any other acceptance.
 
@@ -315,7 +315,7 @@ It is `provision`'s sibling and has the same safety rules (section 10): `.env.pr
 
 ## 12. A new hosted project
 
-For a separate staging project, or a move to another organisation. The order matters: sign-up is open on a new project until it is turned off.
+**HOSTED.** For a separate staging project, or a move to another organisation. The order matters: sign-up is open on a new project until it is turned off.
 
 1. Einar creates the project in an EU region and keeps the database password.
 2. Auth settings (section 2), except the hook, SMTP and templates. Confirm with the sign-up check.
