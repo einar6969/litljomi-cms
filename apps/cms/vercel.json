@@ -1,5 +1,5 @@
 {
-  "regions": ["fra1"],
+  "regions": ["dub1"],
   "headers": [{ "source": "/(.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }] }],
   "crons": [{ "path": "/api/cron/sweep", "schedule": "* * * * *" }]
 }
