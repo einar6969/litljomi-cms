@@ -7,7 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FieldDescriptor } from '../form/descriptors';
 
-vi.mock('@/app/(editor)/t/[tenant]/reference-actions', () => ({ referenceOptionsAction: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
+vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
 
 const { FieldInput } = await import('../form/FieldInput');
 const { EditorTenantProvider } = await import('../form/tenant-context');

@@ -103,12 +103,12 @@ function checkStructure(m: ModuleManifest): void {
 }
 
 /**
- * Names no content type may have: the editor's own pages beside the type lists under
+ * Names no content type may have: the editor's own pages and routes beside the type lists under
  * `/t/<tenant>/` (apps/cms/src/app/(editor)/t/[tenant]/). A type's list is `/t/<tenant>/<type>`, so
  * a type named after one of them could never be opened. The CMS app's tests hold this list to the
  * folders there.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options']);
 
 /**
  * The shape of a type name: lower-case kebab. Type names become delivered interface names

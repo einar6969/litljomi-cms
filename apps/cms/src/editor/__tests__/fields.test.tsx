@@ -6,12 +6,14 @@ import { t } from '@/i18n/is';
 
 const actions = vi.hoisted(() => ({
   registerAssetAction: vi.fn(),
-  assetPreviewAction: vi.fn(),
   updateAssetAction: vi.fn(),
   pickerFilesAction: vi.fn(),
   ensureThumbnailAction: vi.fn(),
 }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
+// Previews come from the tenant's previews route, through the loader (never a server action).
+const loader = vi.hoisted(() => ({ loadAssetPreview: vi.fn() }));
+vi.mock('@/editor/media/preview-loader', () => loader);
 // The browser client is only passed to uploadOriginal, which is replaced below.
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
@@ -241,11 +243,11 @@ describe('ImageField', () => {
   });
 
   it('previews the stored asset through a signed URL, and edits the alt text of this use', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/storage/v1/object/sign/media-private/p?token=t', defaultAlt: null, focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/storage/v1/object/sign/media-private/p?token=t', defaultAlt: null, focalX: null, focalY: null });
     const onChange = vi.fn();
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={onChange} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
-    expect(actions.assetPreviewAction).toHaveBeenCalledWith(ASSET);
+    expect(loader.loadAssetPreview).toHaveBeenCalledWith('acme', ASSET);
     const img = $<HTMLImageElement>('[data-testid="field-x-preview"]')!;
     expect(img.src).toContain('/object/sign/media-private/');
     expect(img.alt).toBe('Brauð');
@@ -254,7 +256,7 @@ describe('ImageField', () => {
   });
 
   it('saves this alt text as the asset default through updateAssetAction, leaving the focal point as stored', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: 0.2, focalY: 0.3 });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: 0.2, focalY: 0.3 });
     actions.updateAssetAction.mockResolvedValue({ ok: true });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
@@ -265,19 +267,19 @@ describe('ImageField', () => {
   });
 
   it(`signs the preview again when it fails to load, at most ${3} times, then says so instead of stopping silently`, async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: '' }} onChange={vi.fn()} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
     for (let attempt = 1; attempt <= 3; attempt++) {
       await act(async () => $('[data-testid="field-x-preview"]')!.dispatchEvent(new Event('error')));
-      await until(() => expect(actions.assetPreviewAction).toHaveBeenCalledTimes(1 + attempt));
+      await until(() => expect(loader.loadAssetPreview).toHaveBeenCalledTimes(1 + attempt));
       await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
       expect($('[data-testid="field-x-notice"]')).toBeNull();
     }
     await act(async () => $('[data-testid="field-x-preview"]')!.dispatchEvent(new Event('error')));
     expect($('[data-testid="field-x-notice"]')?.textContent).toBe(t.editor.image.previewError);
     expect($('[data-testid="field-x-notice"]')?.getAttribute('role')).toBe('alert');
-    expect(actions.assetPreviewAction).toHaveBeenCalledTimes(4);
+    expect(loader.loadAssetPreview).toHaveBeenCalledTimes(4);
   });
 
   it.each([
@@ -285,7 +287,7 @@ describe('ImageField', () => {
     ['error', t.editor.image.updateError],
     ['invalid', t.editor.image.updateError],
   ])('shows the message for an update refusal %s', async (code, text) => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
     actions.updateAssetAction.mockResolvedValue({ ok: false, code });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
@@ -296,7 +298,7 @@ describe('ImageField', () => {
   });
 
   it('announces a saved change politely, as a success', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
     actions.updateAssetAction.mockResolvedValue({ ok: true });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
@@ -308,7 +310,7 @@ describe('ImageField', () => {
   });
 
   it('saves a clicked focal point, and removes it, as changes of the focal point only', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: 'Brauð', focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: 'Brauð', focalX: null, focalY: null });
     actions.updateAssetAction.mockResolvedValue({ ok: true });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
@@ -325,7 +327,7 @@ describe('ImageField', () => {
   });
 
   it("links to the asset's detail page in a new tab", async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: '' }} onChange={vi.fn()} />);
     const link = [...container.querySelectorAll('a')].find((a) => a.textContent === t.editor.image.details)!;
     expect(link.getAttribute('href')).toBe(`/t/${TENANT.slug}/assets/${ASSET}`);
@@ -334,7 +336,7 @@ describe('ImageField', () => {
   });
 
   it('names its upload button apart from the library button: "Hlaða upp mynd" when empty, "Skipta um mynd" when set', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: false, code: 'error' });
+    loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
     await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
     expect($('label[for="field-x"]')?.textContent).toBe(t.editor.image.choose);
     expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toContain(t.editor.image.fromLibrary);
@@ -344,14 +346,14 @@ describe('ImageField', () => {
   });
 
   it('takes no focus when it renders, only when a picker it opened has closed', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: false, code: 'error' });
+    loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
     (document.activeElement as HTMLElement | null)?.blur();
     await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
     expect(document.activeElement).toBe(document.body);
   });
 
   it('keeps the alt text of this use when the image is replaced by an upload (probe section 14, item 5)', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+    loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
     uploadOriginal.mockResolvedValue(true);
     actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
     const onChange = vi.fn();
@@ -369,7 +371,7 @@ describe('ImageField', () => {
       files: [{ id: OTHER, filename: 'kaka.jpg', defaultAlt: 'Kaka á diski', width: 10, height: 10, bytes: 10, thumbUrl: null }],
     });
     actions.ensureThumbnailAction.mockResolvedValue({ ok: false, code: 'error' });
-    actions.assetPreviewAction.mockResolvedValue({ ok: false, code: 'error' });
+    loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
     const choose = async () => {
       const opener = [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.image.fromLibrary)!;
       await act(async () => opener.click());
@@ -427,7 +429,7 @@ describe('ImageField', () => {
   });
 
   it('removes the image', async () => {
-    actions.assetPreviewAction.mockResolvedValue({ ok: false, code: 'error' });
+    loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
     const onChange = vi.fn();
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: '' }} onChange={onChange} />);
     await until(() => expect($('[data-testid="field-x-notice"]')).not.toBeNull());

@@ -14,16 +14,18 @@ import type { FieldDescriptor } from '../form/descriptors';
 const saveDraftAction = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction, loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/reference-actions', () => ({ referenceOptionsAction: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
+vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
 const assetActions = vi.hoisted(() => ({
   registerAssetAction: vi.fn(),
-  assetPreviewAction: vi.fn(),
   updateAssetAction: vi.fn(),
   pickerFilesAction: vi.fn(),
   ensureThumbnailAction: vi.fn(),
 }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => assetActions);
+// Previews come from the tenant's previews route, through the loader (never a server action).
+const loader = vi.hoisted(() => ({ loadAssetPreview: vi.fn() }));
+vi.mock('@/editor/media/preview-loader', () => loader);
 
 const { ListField, listHelp, moveItem } = await import('../form/fields/ListField');
 const { GroupField } = await import('../form/fields/GroupField');
@@ -296,7 +298,7 @@ describe('a list of images (media library L6)', () => {
   const dialog = () => document.querySelector<HTMLDialogElement>('dialog');
 
   beforeEach(() => {
-    assetActions.assetPreviewAction.mockResolvedValue({ ok: false, code: 'error' });
+    loader.loadAssetPreview.mockResolvedValue({ ok: false, code: 'error' });
     assetActions.ensureThumbnailAction.mockResolvedValue({ ok: false, code: 'error' });
     assetActions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [1, 2, 3, 4].map(libraryFile) });
   });

@@ -14,13 +14,15 @@ import type { FieldDescriptor } from '../form/descriptors';
 
 const actions = vi.hoisted(() => ({
   registerAssetAction: vi.fn(),
-  assetPreviewAction: vi.fn(),
   updateAssetAction: vi.fn(),
 }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
+// Previews come from the tenant's previews route, through the loader (never a server action).
+const loader = vi.hoisted(() => ({ loadAssetPreview: vi.fn() }));
+vi.mock('@/editor/media/preview-loader', () => loader);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/reference-actions', () => ({ referenceOptionsAction: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
+vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
 const uploadOriginal = vi.hoisted(() => vi.fn());
 vi.mock('../upload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../upload')>()), uploadOriginal }));
@@ -49,7 +51,7 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   vi.clearAllMocks();
-  actions.assetPreviewAction.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/storage/v1/object/sign/media-private/p?token=t', defaultAlt: null, focalX: null, focalY: null });
+  loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/storage/v1/object/sign/media-private/p?token=t', defaultAlt: null, focalX: null, focalY: null });
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -196,7 +198,7 @@ describe('VideoField', () => {
     expect($('fieldset#field-clip > legend')?.textContent).toBe('Myndband');
     expect(container.querySelector('#field-clip fieldset legend')?.textContent).toBe(v.still);
     await until(() => expect($('[data-testid="field-clip-still-preview"]')).not.toBeNull());
-    expect(actions.assetPreviewAction).toHaveBeenCalledWith(ASSET);
+    expect(loader.loadAssetPreview).toHaveBeenCalledWith('acme', ASSET);
     await type($<HTMLInputElement>('#field-clip-still-alt')!, 'Dansarar á sviði');
     expect(changes.at(-1)).toEqual({ ...stored, still: { ...stored.still, alt: 'Dansarar á sviði' } });
     const remove = [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.image.remove)!;
