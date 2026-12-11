@@ -93,6 +93,7 @@ Routine documentation may be pushed straight to `main`: a fact brought up to dat
 - **Dates in client components** go through `apps/cms/src/lib/icelandic-date.ts`, never `Intl` with `is-IS`: Chrome has no Icelandic data, so a local test can pass and Chrome break.
 - **Retries and the cron** can run a minute or two late.
 - **A CI job that fails within seconds, with no log,** is GitHub refusing to run it: read the annotations on the check. A private repository has a monthly allowance of Actions minutes.
+- **The local stack applies none of Auth's per-address limits:** it passes Auth no caller address. Measure one on a disposable Auth server with `GOTRUE_RATE_LIMIT_HEADER` set ([plans/link-verification.md](plans/link-verification.md)).
 - **The Vercel connector** reports `live: false` for a project that is serving, and can't set a Production Branch.
 - **The Supabase connector's SQL** runs as the owner, so the `api` views that depend on a signed-in member show it no rows: read the `cms` tables.
 - **`demo.vefstjorn.is/` answers 404 by design.** Look at `/events`.
