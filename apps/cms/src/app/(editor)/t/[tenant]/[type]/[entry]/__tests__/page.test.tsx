@@ -42,6 +42,13 @@ const state = vi.hoisted(() => ({
   detail: null as unknown,
   detailError: null as { code: string } | null,
   slugRows: {} as Record<string, { id: string } | null>,
+  /** What the early lookup (by type and slug, in every tenant of the editor's) answers; unset: the slugRows row, in TENANT. */
+  earlyRows: null as { id: string; tenant_id: string }[] | null,
+  earlyError: null as { code: string } | null,
+  /** The filters the early lookup was sent with. */
+  earlyFilters: [] as unknown[][],
+  /** The row the lookup of a trashed entry by slug finds. */
+  trashedRow: null as { id: string } | null,
   revisions: [] as unknown[],
   revisionsError: null as { code: string } | null,
   status: null as unknown,
@@ -74,13 +81,26 @@ vi.mock('@/lib/supabase/server', () => ({
         is: (...a: unknown[]) => (filters.push(['is', ...a]), chain),
         not: (...a: unknown[]) => (filters.push(['not', ...a]), chain),
         order: () => chain,
-        limit: (n: number) => (table === 'revision_list' ? Promise.resolve({ data: state.revisionsError ? null : state.revisions, error: state.revisionsError }) : (filters.push(['limit', n]), chain)),
+        limit: (n: number) => {
+          if (table === 'revision_list') return Promise.resolve({ data: state.revisionsError ? null : state.revisions, error: state.revisionsError });
+          filters.push(['limit', n]);
+          // entry_list by type and slug with no tenant named: the early lookup, answered at once.
+          if (table === 'entry_list' && !filters.some((f) => f[0] === 'eq' && f[1] === 'tenant_id')) {
+            state.log.push('early-slug');
+            state.earlyFilters = filters;
+            const slug = filters.find((f) => f[0] === 'eq' && f[1] === 'slug')?.[2] as string;
+            const own = state.slugRows[slug];
+            const rows = state.earlyRows ?? (own ? [{ id: own.id, tenant_id: '00000000-0000-4000-8000-0000000000f1' }] : []);
+            return Promise.resolve({ data: state.earlyError ? null : rows, error: state.earlyError }) as never;
+          }
+          return chain;
+        },
         maybeSingle: async () => {
           if (table === 'publication_status') return { data: state.status, error: null };
           // entry_list, by slug: the live row, then the trashed one.
           const slug = filters.find((f) => f[0] === 'eq' && f[1] === 'slug')?.[2] as string;
           const trashed = filters.some((f) => f[0] === 'not' && f[1] === 'archived_at');
-          return { data: trashed ? null : (state.slugRows[slug] ?? null), error: null };
+          return { data: trashed ? state.trashedRow : (state.slugRows[slug] ?? null), error: null };
         },
       };
       return chain;
@@ -113,7 +133,7 @@ const render = async (entry = ENTRY_ID, searchParams: Record<string, string> = {
 beforeEach(() => {
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
-    slugRows: {}, revisions: [], revisionsError: null, status: null, singleton: false, typeKnown: true, log: [],
+    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, revisions: [], revisionsError: null, status: null, singleton: false, typeKnown: true, log: [],
   });
 });
 
@@ -159,17 +179,77 @@ describe('the entry page', () => {
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toHaveLength(1);
   });
 
-  it('looks a slug up only once the tenant and the type are known, then reads that entry', async () => {
+  it('starts a slug\'s lookup beside the tenant lookup, and reads the entry once the tenant is known', async () => {
     state.slugRows = { 'jolabakstur': { id: ENTRY_ID } };
     let release = () => {};
     state.tenantGate = new Promise<void>((resolve) => (release = resolve));
     const page = render('jolabakstur');
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect([...new Set(state.log)].sort()).toEqual(['getUser', 'tenant']);
+    // Asked already, but nothing of the entry is read before the tenant has answered.
+    expect(state.log).toContain('early-slug');
+    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([]);
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     expect(state.log).toContain(`rpc:entry_detail_by_id:${ENTRY_ID}`);
+    // One lookup in all: the lookup by tenant is not made when the early one found the entry.
+    expect(state.log.filter((l) => l === 'from:entry_list')).toHaveLength(1);
     expect(state.getUser).toBe(1);
+  });
+
+  it('asks early only for live, published entries of the type with that slug', async () => {
+    state.slugRows = { 'jolabakstur': { id: ENTRY_ID } };
+    await render('jolabakstur');
+    expect(state.earlyFilters).toEqual([
+      ['eq', 'type', 'news'],
+      ['eq', 'slug', 'jolabakstur'],
+      ['not', 'first_published_at', 'is', null],
+      ['is', 'archived_at', null],
+      ['limit', 20],
+    ]);
+  });
+
+  it('an old link to an entry now in the trash still finds it, by the lookup by tenant', async () => {
+    state.trashedRow = { id: ENTRY_ID };
+    state.detail = detail({ status: 'archived' });
+    await render('jolabakstur');
+    expect(state.log).toContain(`rpc:entry_detail_by_id:${ENTRY_ID}`);
+  });
+
+  it('asks nothing early for a key or a type name of another form', async () => {
+    await expect(render('Not A Slug')).rejects.toThrow('NOT_FOUND');
+    await expect(render('jolabakstur', {}, 'Not A Type')).rejects.toThrow('NOT_FOUND');
+    expect(state.log).not.toContain('early-slug');
+  });
+
+  it('for an inactive tenant, a slug found early is not read further', async () => {
+    state.slugRows = { 'jolabakstur': { id: ENTRY_ID } };
+    state.tenant = { ...TENANT, status: 'suspended' };
+    expect(await render('jolabakstur')).toBeNull();
+    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([]);
+  });
+
+  it('uses only the row of the tenant in the address when other tenants of the editor hold the slug too', async () => {
+    const OTHER_ENTRY = '00000000-0000-4000-8000-0000000000e9';
+    state.earlyRows = [{ id: OTHER_ENTRY, tenant_id: '00000000-0000-4000-8000-0000000000f2' }, { id: ENTRY_ID, tenant_id: TENANT.id }];
+    expect(await render('jolabakstur')).toContain(`data-form="${ENTRY_ID}"`);
+    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`]);
+  });
+
+  it('never opens another tenant\'s entry of the same slug: the lookup by tenant decides, and finds none', async () => {
+    state.earlyRows = [{ id: '00000000-0000-4000-8000-0000000000e9', tenant_id: '00000000-0000-4000-8000-0000000000f2' }];
+    await expect(render('jolabakstur')).rejects.toThrow('NOT_FOUND');
+    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([]);
+    // Asked again by tenant (live, then trashed), as before the early lookup existed.
+    expect(state.log.filter((l) => l === 'from:entry_list').length).toBeGreaterThan(1);
+  });
+
+  it('an early lookup that fails is an error only where the lookup was due: not for an unknown tenant or type', async () => {
+    state.earlyError = { code: '57014' };
+    await expect(render('jolabakstur')).rejects.toThrow('entry_list: 57014');
+    state.tenant = null;
+    await expect(render('jolabakstur')).rejects.toThrow('NOT_FOUND');
+    state.tenant = { ...TENANT };
+    await expect(render('jolabakstur', {}, 'other')).rejects.toThrow('NOT_FOUND');
   });
 
   it('passes the publishing state and the restored marker to the form', async () => {

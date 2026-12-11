@@ -17,7 +17,7 @@ import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { TopBar, type Crumb } from '@/ui/TopBar';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
-import { resolveEntryKey } from './entry-ref';
+import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 import { loadRevisionHistory } from './restore-revision';
 
 // An entry's editor, for the two addresses that show it: the entry's own
@@ -45,21 +45,30 @@ export const previewTitle = (type: ContentType, stored: Record<string, unknown>)
  * an id, `api.entry_detail_by_id` starts at once, beside the tenant lookup, and RLS alone decides
  * what it returns. The result is then held to the URL: it is the entry only if the tenant is one
  * the editor is a member of and active, the type is in its module, and the row's `tenant_id` and
- * `type` are those. Anything else is null, the row discarded unread. A slug is looked up only once
- * the tenant and type are known. `id` is the entry's own id, which everything past the URL uses.
+ * `type` are those. Anything else is null, the row discarded unread. A slug's lookup starts at once
+ * as well, across the editor's tenants, and only the row of the URL's tenant is used. `id` is the entry's own id, which everything past the URL uses.
  * A database error is thrown, never read as "not found"; an error of the early read is thrown only
  * where the read would have been made anyway.
  */
 export const loadEntry = cache(async (tenantSlug: string, typeName: string, key: string): Promise<LoadedEntry | null> => {
   const client = await createEditorClient();
   const early = isEntryId(key) ? readEntryRow(client, key) : null;
+  // A slug: its lookup starts beside the tenant's too, by type and slug under RLS (findLiveBySlug).
+  const earlySlug = early ? null : findLiveBySlug(client, typeName, key);
   // Awaited only below: until then a failure must not count as unhandled.
   early?.catch(() => undefined);
+  earlySlug?.catch(() => undefined);
   const tenant = await currentTenant(tenantSlug);
   if (!tenant || !isActive(tenant)) return null;
   const type = getType(tenant.slug, typeName);
   if (!type) return null;
-  const id = early ? key : await resolveEntryKey(client, tenant.id, type.name, key);
+  let id: string | null = early ? key : null;
+  if (earlySlug) {
+    // Only the row of the URL's tenant counts. With none (an old link to an entry now in the trash,
+    // or an answer cut short), the lookup by tenant decides, as it always has.
+    const found = (await earlySlug)?.filter((row) => row.tenant_id === tenant.id) ?? [];
+    id = found.length === 1 ? found[0]!.id : await resolveEntryKey(client, tenant.id, type.name, key);
+  }
   if (id === null) return null;
   const { data: entry, error } = await (early ?? readEntryRow(client, id));
   if (error) throw new Error(`entry_detail_by_id: ${error.code}`);

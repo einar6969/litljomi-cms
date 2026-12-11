@@ -1,6 +1,6 @@
 # Navigation performance: investigation and execution plan
 
-**Status: live on production since 2026-12-11 (`29b356d`, PR #151). Lists, singletons and the overview meet their targets; entries and image previews don't yet (section 9). The region experiment is done and recommends Dublin (section 10): waiting for Einar's decision.**
+**Status: live on production since 2026-12-11 (`29b356d`, PR #151). Lists, singletons and the overview meet their targets; entries and image previews don't yet (section 9). Einar approved the move to Dublin and the slug change S1 the same day (decision 85, PR #153): to be deployed and measured.**
 
 Evidence is labelled as [working.md](../working.md) asks: **Hosted** (measured on production), **Code** (read in the code or in Next.js's bundled documentation, not measured), **Estimate** (derived from measured parts; not measured as a whole).
 
@@ -369,7 +369,7 @@ The tenants now cost the same: the difference between them was the status read.
 
 ## 11. Open
 
-- **Einar's decision on Dublin** (section 10), and on S1.
+- **Dublin and S1** are approved (decision 85); the measurements after the deployment are outstanding.
 - **R17:** the upgrade rehearsal of [operations.md](../operations.md), section 8, has still not been run in full from its text. #151's migrations were applied without a reset to a database holding identities, not content. It stays an open issue in [status.md](../status.md), to be run with the next migration at the latest.
 - **Four preview deployments of the experiment** remain on the `vefstjorn` project (protected, idle): the Vercel CLI deletes only on a person's approval.
 - **The slow first click** after a deployment or an idle spell, and three earlier outliers of 1.1–1.6 s: Vercel's function timings were not examined.

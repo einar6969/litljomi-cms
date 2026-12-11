@@ -195,12 +195,12 @@ describe('maxDuration and the worker’s run bound', () => {
 });
 
 describe('vercel.json', () => {
-  // The whole file is pinned: the sweep every minute (A8), functions in Frankfurt and noindex on
-  // every path (decision 43.7). The demo site's file is pinned in tools/checks.
-  it('schedules the sweep every minute, runs functions in fra1 and sends noindex on every path', () => {
+  // The whole file is pinned: the sweep every minute (A8), functions in Dublin (decision 85) and
+  // noindex on every path (decision 43.7). The demo site's file is pinned in tools/checks.
+  it('schedules the sweep every minute, runs functions in dub1 (decision 85) and sends noindex on every path', () => {
     const config = JSON.parse(readFileSync(new URL('../../../../vercel.json', import.meta.url), 'utf8'));
     expect(config).toEqual({
-      regions: ['fra1'],
+      regions: ['dub1'],
       headers: [{ source: '/(.*)', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }],
       crons: [{ path: '/api/cron/sweep', schedule: '* * * * *' }],
     });
