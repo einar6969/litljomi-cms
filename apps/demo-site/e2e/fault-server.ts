@@ -5,6 +5,7 @@ import type { Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, normalize, sep } from 'node:path';
 import { FIXTURES_ROOT } from './fixture-server.ts';
+import { DELIVERY_BASE_PATH, objectRow, storageRoute } from './storage-paths.ts';
 
 /**
  * How the server answers a read: `ok` serves the file; `503` answers at once with an error page;
@@ -16,6 +17,8 @@ export type Fault = 'ok' | '503' | 'hang' | 'slow-body';
 /** One request the server saw: what it was for, how it was answered, and when the client let go. */
 export interface Seen {
   kind: 'pointer' | 'bundle';
+  /** Storage's uncached origin route, or the public one the CDN serves. */
+  route: 'origin' | 'public';
   path: string;
   fault: Fault;
   at: number;
@@ -48,14 +51,15 @@ export async function startFaultServer(tenant = 'demo'): Promise<FaultServer> {
 
   const server: Server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
     const path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
-    const file = normalize(join(root, path));
-    if (req.method !== 'GET' || !file.startsWith(join(root, 'delivery') + sep) || !file.endsWith('.json')) {
+    const target = storageRoute(path);
+    const file = normalize(join(root, target?.file ?? ''));
+    if (target === null || req.method !== 'GET' || !file.startsWith(join(root, 'delivery') + sep) || !file.endsWith('.json')) {
       res.writeHead(404).end();
       return;
     }
     const kind = path.endsWith('/current.json') ? 'pointer' : 'bundle';
     const fault = faults[kind];
-    const record: Seen = { kind, path, fault, at: Date.now(), abandonedAt: null };
+    const record: Seen = { kind, route: target.route, path, fault, at: Date.now(), abandonedAt: null };
     seen.push(record);
     res.on('close', () => {
       if (!res.writableFinished) record.abandonedAt = Date.now();
@@ -68,6 +72,7 @@ export async function startFaultServer(tenant = 'demo'): Promise<FaultServer> {
     let body: Buffer;
     try {
       body = await readFile(file);
+      if (target.route === 'origin') body = objectRow(target.file, body);
     } catch {
       res.writeHead(404).end();
       return;
@@ -90,7 +95,7 @@ export async function startFaultServer(tenant = 'demo'): Promise<FaultServer> {
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('fault server has no port');
   return {
-    deliveryBaseUrl: `http://127.0.0.1:${address.port}/delivery`,
+    deliveryBaseUrl: `http://127.0.0.1:${address.port}${DELIVERY_BASE_PATH}`,
     set(o) {
       Object.assign(faults, o);
     },

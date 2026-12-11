@@ -717,7 +717,7 @@ printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter ./tools/cli cli provision
 unset PREVIEW_SECRET
 ```
 
-**Verify:** it prints `site <site-id>: preview secret set`. "Forskoða" on a draft opens the site's preview. Only the demo site reads `CMS_PREVIEW_SECRETS` today. A first setup is in section 2, step 11d.
+**Verify:** it prints `site <site-id>: preview secret set`. "Forskoða" on a draft opens the site's preview. The demo site and both clients' sites read `CMS_PREVIEW_SECRETS`. A first setup is in section 2, step 11d.
 
 ### Internal and cron secrets
 
@@ -1834,7 +1834,7 @@ vercel ls vefstjorn --prod
 vercel ls vefstjorn-demo --prod
 ```
 
-Both show a new Ready deployment, of the commit you pushed (the deployment's `meta.githubCommitSha`, or the Vercel connector's deployment list, names it). Name the project: `~/vercel-link/vefstjorn` was not linked when last checked, and a `--cwd` there then lists the team's latest deployment of any project.
+`vefstjorn` shows a new Ready deployment of the commit you pushed (the deployment's `meta.githubCommitSha`, or the Vercel connector's deployment list, names it). So does `vefstjorn-demo`, unless nothing it is built from changed: then Vercel may skip it, and its last Ready deployment stays in place. Name the project: `~/vercel-link/vefstjorn` was not linked when last checked, and a `--cwd` there then lists the team's latest deployment of any project.
 
 The editor timeout took effect. In the SQL editor, `rolconfig` must contain `statement_timeout=3s`:
 
@@ -1851,7 +1851,19 @@ notify pgrst, 'reload config';
 
 The CMS project's logs show `/api/cron/sweep` answering `200` each minute. If it fails for more than a minute or two, or at all after both are Ready, stop and report.
 
-Then publish on `demo` and run the check in section 1.
+`https://vefstjorn.is/login`, `https://demo.vefstjorn.is/events` and the clients' sites answer `200`.
+
+**Then check what the deploy changed.** More than one row can apply. When in doubt, publish:
+
+| What changed | Check, signed in as the agents' account |
+|---|---|
+| Migrations, the worker or anything else on the way from "Birta" to the site, the schema or rich-text packages, regions, Next.js, secrets | Publish **and** unpublish an entry on `demo`, and run the check in section 1 for both |
+| The SDK or the demo site | The same, and "Forskoða" on a `demo` draft |
+| The editor's interface, sign-in or sessions | Open the changed screens on `demo` |
+| A client's module | Open the pages of that client it touches. Never publish there as a test ([environment.md](environment.md), section 1) |
+| Only documentation, tests or tools | Nothing more |
+
+When deploys follow each other within minutes, one check after the last covers them all. Name what was checked in the report or the pull request; there is no log to fill in.
 
 A client site in its own repository (DLD's, LABAK's) isn't affected: it deploys from its own repository's main branch.
 
@@ -1876,7 +1888,7 @@ pnpm db:slot
 
 A local bundle delivers images at the stack's own `http` address. A hosted project only ever delivers `https` addresses (§5.6).
 
-**L1. The module.** Section 2, steps 1 to 4, on a branch, without the PR: the CMS started in L4 runs from this checkout, so the module only has to be registered here. Any registered module can be rehearsed. `m4-probe`, for one, has no local tenant.
+**L1. The module.** Section 2, steps 1 to 4, on a branch, without the PR: the CMS started in L4 runs from this checkout, so the module only has to be registered here. Any registered module can be rehearsed.
 
 **L2. The stack and its env file.**
 

@@ -12,7 +12,6 @@
     "@litljomi/module-demo": "workspace:*",
     "@litljomi/module-dld": "workspace:*",
     "@litljomi/module-labak": "workspace:*",
-    "@litljomi/module-m4-probe": "workspace:*",
     "@litljomi/rich-text": "workspace:*",
     "sharp": "0.35.5"
   },

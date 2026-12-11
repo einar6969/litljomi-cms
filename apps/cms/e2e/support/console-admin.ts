@@ -37,12 +37,8 @@ export const arrangePages = () => run<{ arranged: true }>('arrange-pages');
 /** Removes them again. */
 export const cleanPages = () => run<{ cleaned: true }>('clean-pages');
 
-/** The tenant overview's states: a fixture tenant of the m4-probe module, with editor_demo a member. */
-export type OverviewState = 'proven' | 'no-site' | 'nothing-proven' | 'withdrawn';
-export const arrangeOverview = (state: OverviewState) => run<{ arranged: string }>('arrange-overview', state);
-
-/** Removes the fixture tenant and its membership. */
-export const cleanOverview = () => run<{ cleaned: true }>('clean-overview');
+/** Turns the demo tenant's seeded site off or on again, for the overview without an active site. */
+export const setDemoSiteActive = (active: boolean) => run<{ active: boolean }>('set-demo-site', active ? 'on' : 'off');
 
 /** Withdraws the demo tenant's live singleton entry of a type and moves it to the trash, so the type's next open is a first open. */
 export const retireSingleton = (type: string) => run<{ retired: number }>('retire-singleton', type);
