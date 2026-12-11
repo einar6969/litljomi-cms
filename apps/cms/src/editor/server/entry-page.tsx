@@ -1,0 +1,162 @@
+import 'server-only';
+import { isSingleton, type ContentType } from '@litljomi/cms-schema';
+import Link from 'next/link';
+import { cache, type ReactElement } from 'react';
+import { entryRowId, isEntryId } from '@/editor/entry-url';
+import { describeFields } from '@/editor/form/descriptors';
+import { EntryForm } from '@/editor/form/EntryForm';
+import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
+import { TrashedEntry } from '@/editor/form/TrashedEntry';
+import { structureLabel } from '@/editor/structure';
+import { t } from '@/i18n/is';
+import { createEditorClient } from '@/lib/supabase/server';
+import type { SupabaseClient } from '@/lib/supabase/types';
+import { currentTenant, isActive, type MyTenant } from '@/lib/tenant';
+import { getModule, getType } from '@/modules/registry';
+import { Icon } from '@/ui/Icon';
+import { LinkPending } from '@/ui/LinkPending';
+import { TopBar, type Crumb } from '@/ui/TopBar';
+import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
+import { resolveEntryKey } from './entry-ref';
+import { loadRevisionHistory } from './restore-revision';
+
+// An entry's editor, for the two addresses that show it: the entry's own
+// (`/t/<tenant>/<type>/<key>`) and, for a singleton type, the type's (`/t/<tenant>/<type>`). Both
+// pages read the entry with `loadEntry` and render it with `entryEditor`, so there is one
+// implementation of each.
+
+export type LoadedEntry = { id: string; entry: EntryDetail };
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** An entry's stored draft data as an object: anything else reads as empty. */
+export const storedData = (entry: EntryDetail): Record<string, unknown> => (isObject(entry.data) ? entry.data : {});
+
+/** An entry's name in the editor: its preview title, or "Án titils". */
+export const previewTitle = (type: ContentType, stored: Record<string, unknown>): string => {
+  const value = stored[type.preview.title];
+  return typeof value === 'string' && value !== '' ? value : t.entries.untitled;
+};
+
+/**
+ * The entry a URL names and its draft, read once per request for the page and its title, under the
+ * editor's session. The arguments are the URL's own segments (the tenant's slug, the type's name,
+ * and the entry's slug or id), so the read can start before the tenant is known: when the key is
+ * an id, `api.entry_detail_by_id` starts at once, beside the tenant lookup, and RLS alone decides
+ * what it returns. The result is then held to the URL: it is the entry only if the tenant is one
+ * the editor is a member of and active, the type is in its module, and the row's `tenant_id` and
+ * `type` are those. Anything else is null, the row discarded unread. A slug is looked up only once
+ * the tenant and type are known. `id` is the entry's own id, which everything past the URL uses.
+ * A database error is thrown, never read as "not found"; an error of the early read is thrown only
+ * where the read would have been made anyway.
+ */
+export const loadEntry = cache(async (tenantSlug: string, typeName: string, key: string): Promise<LoadedEntry | null> => {
+  const client = await createEditorClient();
+  const early = isEntryId(key) ? readEntryRow(client, key) : null;
+  // Awaited only below: until then a failure must not count as unhandled.
+  early?.catch(() => undefined);
+  const tenant = await currentTenant(tenantSlug);
+  if (!tenant || !isActive(tenant)) return null;
+  const type = getType(tenant.slug, typeName);
+  if (!type) return null;
+  const id = early ? key : await resolveEntryKey(client, tenant.id, type.name, key);
+  if (id === null) return null;
+  const { data: entry, error } = await (early ?? readEntryRow(client, id));
+  if (error) throw new Error(`entry_detail_by_id: ${error.code}`);
+  return entry?.tenant_id === tenant.id && entry.type === type.name ? { id, entry } : null;
+});
+
+type EditorProps = {
+  /** The tenant the page resolved (`currentTenant`), active. */
+  tenant: MyTenant;
+  /** The type the page found in the tenant's module. */
+  type: ContentType;
+  /** The editor's own client, for the entry's history and publishing state. */
+  client: SupabaseClient;
+  /** The signed-in editor, as Supabase Auth verified them for this request (`requireUserId`). */
+  userId: string;
+  /** The entry, from `loadEntry` for this tenant and type. */
+  loaded: LoadedEntry;
+  /** Whether the page was opened again after a restore from the history (`RESTORED_PARAM`). */
+  restored: boolean;
+};
+
+/**
+ * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older
+ * version, what is shown instead. Nothing here depends on the address it is shown at.
+ */
+export async function entryEditor({ tenant, type, client, userId, loaded, restored }: EditorProps): Promise<ReactElement> {
+  const { id: entryId, entry } = loaded;
+  // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
+  const trashed = entry.status === 'archived';
+  // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
+  // which shows no form until it is updated, nor for one in the trash.
+  const outdated = entry.schema_version < type.version;
+  const [revisions, initialStatus] = outdated || trashed
+    ? [[], undefined]
+    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId, userId), readPublicationStatus(client, tenant.id, entryId)]);
+  const published = entry.status === 'published' || entry.status === 'changed';
+  const fields = describeFields(type);
+  const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
+  // A singleton has no list to go back to: its type's page shows this entry.
+  const manifest = getModule(tenant.slug)!;
+  const singleton = isSingleton(manifest, type.name);
+  const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
+  const listLabel = structureLabel(manifest.structure, type.name) ?? type.label;
+  const stored = storedData(entry);
+  const title = previewTitle(type, stored);
+  // Back to the list at this entry's row (#e-<id>, ReturnMark); a singleton goes home.
+  const backTo = singleton ? tenantPath : `${tenantPath}/${encodeURIComponent(type.name)}#${entryRowId(entryId)}`;
+  const backName = singleton ? t.entries.backHome : t.entries.back;
+  const crumbs: Crumb[] = singleton
+    ? [{ label: tenant.name, href: tenantPath, name: backName }, { label: listLabel }]
+    : [{ label: tenant.name, href: tenantPath }, { label: listLabel, href: backTo, name: backName }, { label: title }];
+  const back = (
+    <Link href={backTo} className="back">
+      <Icon name="chevronLeft" />
+      {backName}
+      <LinkPending />
+    </Link>
+  );
+  return (
+    <>
+      <TopBar title={tenant.name} crumbs={crumbs} saves={!outdated && !trashed} />
+      {/* data-entry: which entry this address shows; a singleton's type address does not carry the id. */}
+      <main className="page" data-entry={entryId}>
+        {outdated || trashed ? (
+          <div className="ed-head">
+            {back}
+            {trashed ? <p className="ed-kicker">{type.label}</p> : null}
+            <h1>{trashed ? title : type.label}</h1>
+          </div>
+        ) : null}
+        {trashed ? (
+          <TrashedEntry entryId={entryId} />
+        ) : outdated ? (
+          // §5.3, M2-14: a draft written at an older version is updated before it can be edited.
+          <OutdatedDraft entryId={entryId} version={entry.draft_version} published={published} fieldLabels={fieldLabels} />
+        ) : (
+          <EntryForm
+            // One form per entry: an address that comes to show another entry starts a new form.
+            key={entryId}
+            tenant={{ id: tenant.id, slug: tenant.slug }}
+            userId={userId}
+            entryId={entryId}
+            fields={fields}
+            titleKey={type.preview.title}
+            initialData={stored}
+            initialVersion={entry.draft_version}
+            published={published}
+            publishedVersion={entry.published_draft_version ?? null}
+            sameAsPublished={entry.status === 'published' && entry.draft_version !== entry.published_draft_version}
+            trashable={!singleton}
+            revisions={revisions}
+            restored={restored}
+            initialStatus={initialStatus}
+            heading={singleton ? { back, fixed: type.label } : { back, kicker: type.label }}
+          />
+        )}
+      </main>
+    </>
+  );
+}

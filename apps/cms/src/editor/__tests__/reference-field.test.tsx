@@ -4,11 +4,11 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 
-const referenceOptionsAction = vi.hoisted(() => vi.fn());
-vi.mock('@/app/(editor)/t/[tenant]/reference-actions', () => ({ referenceOptionsAction }));
+const loadReferenceOptions = vi.hoisted(() => vi.fn());
+vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions }));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), assetPreviewAction: vi.fn(), updateAssetAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
 
 const { ReferenceField } = await import('../form/fields/ReferenceField');
@@ -40,7 +40,7 @@ beforeEach(() => {
   document.body.append(container);
   root = createRoot(container);
   vi.clearAllMocks();
-  referenceOptionsAction.mockResolvedValue({ ok: true, options: OPTIONS, truncated: false });
+  loadReferenceOptions.mockResolvedValue({ ok: true, options: OPTIONS, truncated: false });
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -71,14 +71,14 @@ describe('ReferenceField', () => {
   it("lists the allowed types' entries of the form's tenant with their title and status", async () => {
     await render(<ReferenceField {...field} value={undefined} onChange={vi.fn()} />);
     await until(() => expect(select().disabled).toBe(false));
-    expect(referenceOptionsAction).toHaveBeenCalledWith('acme', ['event']);
+    expect(loadReferenceOptions).toHaveBeenCalledWith('acme', ['event']);
     expect(optionTexts()).toEqual([t.editor.reference.none, 'Tónleikar (Birt)', `${t.entries.untitled} (Uppkast)`]);
     expect(select().value).toBe('');
     expect($('label[for="field-x"]')?.textContent).toContain('Tengdur viðburður');
   });
 
   it('is disabled and says so while the list loads', async () => {
-    referenceOptionsAction.mockReturnValue(new Promise(() => {}));
+    loadReferenceOptions.mockReturnValue(new Promise(() => {}));
     await render(<ReferenceField {...field} value={undefined} onChange={vi.fn()} />);
     expect(select().disabled).toBe(true);
     expect(describedText()).toEqual([t.editor.reference.loading]);
@@ -118,7 +118,7 @@ describe('ReferenceField', () => {
   });
 
   it('says when the list is cut short, and keeps a stored reference past the limit as chosen', async () => {
-    referenceOptionsAction.mockResolvedValue({ ok: true, options: OPTIONS, truncated: true });
+    loadReferenceOptions.mockResolvedValue({ ok: true, options: OPTIONS, truncated: true });
     await render(<ReferenceField {...field} value={{ _ref: GONE, _kind: 'entry' }} onChange={vi.fn()} />);
     await until(() => expect(select().disabled).toBe(false));
     expect(describedText()).toEqual([t.editor.reference.truncated]);
@@ -127,7 +127,7 @@ describe('ReferenceField', () => {
   });
 
   it('shows a failed load as an alert with a retry that loads again', async () => {
-    referenceOptionsAction.mockResolvedValueOnce({ ok: false, code: 'error' });
+    loadReferenceOptions.mockResolvedValueOnce({ ok: false, code: 'error' });
     await render(<ReferenceField {...field} value={undefined} onChange={vi.fn()} />);
     await until(() => expect($('[role="alert"]')?.textContent).toBe(t.editor.reference.loadError));
     expect(select().disabled).toBe(true);
@@ -135,17 +135,17 @@ describe('ReferenceField', () => {
     const retry = [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.retry)!;
     await act(async () => retry.click());
     await until(() => expect(select().disabled).toBe(false));
-    expect(referenceOptionsAction).toHaveBeenCalledTimes(2);
+    expect(loadReferenceOptions).toHaveBeenCalledTimes(2);
     expect($('[role="alert"]')).toBeNull();
   });
 
-  it('says the session expired when the action answers auth, and when it throws, the generic error', async () => {
-    referenceOptionsAction.mockResolvedValueOnce({ ok: false, code: 'auth' });
+  it('says the session expired when the load answers auth, and when it throws, the generic error', async () => {
+    loadReferenceOptions.mockResolvedValueOnce({ ok: false, code: 'auth' });
     await render(<ReferenceField {...field} value={undefined} onChange={vi.fn()} />);
     await until(() => expect($('[role="alert"]')?.textContent).toBe(t.editor.signedOut));
     await act(async () => root.unmount());
     root = createRoot(container);
-    referenceOptionsAction.mockRejectedValueOnce(new Error('network'));
+    loadReferenceOptions.mockRejectedValueOnce(new Error('network'));
     await render(<ReferenceField {...field} value={undefined} onChange={vi.fn()} />);
     await until(() => expect($('[role="alert"]')?.textContent).toBe(t.editor.reference.loadError));
   });
@@ -180,7 +180,7 @@ describe('EntryForm with a reference field', () => {
       />,
     );
     await until(() => expect($<HTMLSelectElement>('#field-related')?.disabled).toBe(false));
-    expect(referenceOptionsAction).toHaveBeenCalledWith('acme', ['event']);
+    expect(loadReferenceOptions).toHaveBeenCalledWith('acme', ['event']);
     expect($<HTMLSelectElement>('#field-related')?.value).toBe(A);
   });
 

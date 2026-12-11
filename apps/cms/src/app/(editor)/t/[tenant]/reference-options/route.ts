@@ -1,0 +1,30 @@
+import { z } from 'zod';
+import { answering, badRequest, readAnswer, readRouteAccess } from '@/editor/server/read-route';
+import { listReferenceOptions } from '@/editor/server/reference-options';
+
+// The reference picker's list (spec §5.2): `?types=` holds 1 to 20 content type names, separated by
+// commas, and the answer is the entries of those types in the tenant of the address that a
+// reference may point to. A GET, so a form's reference fields stay out of the queue Next.js keeps
+// for server actions. Like an action, any signed-in user can call it with any address: the query is
+// validated (400), the session verified (401), the tenant taken from the address through
+// `api.my_tenants` and required to be active (404), and the entries read with the editor's own
+// session, so RLS decides which are visible. The types are only a filter over rows the editor may
+// read anyway; a target of a type the field does not allow is refused at publish by the field's
+// projection (M2-04). The folder's name is one no content type can have (RESERVED_TYPE_NAMES).
+// Never cached; no error text.
+export const dynamic = 'force-dynamic';
+
+// Content type names (packages/schema: lower-case kebab).
+const typeName = z.string().max(100).regex(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/);
+const typesShape = z.array(typeName).min(1).max(20);
+
+export async function GET(req: Request, ctx: { params: Promise<{ tenant: string }> }): Promise<Response> {
+  const types = typesShape.safeParse(new URL(req.url).searchParams.get('types')?.split(',') ?? []);
+  if (!types.success) return badRequest();
+  return answering(async () => {
+    const access = await readRouteAccess(req, (await ctx.params).tenant);
+    if (access instanceof Response) return access;
+    const { options, truncated } = await listReferenceOptions(access.client, access.tenant.id, types.data);
+    return readAnswer({ options, truncated });
+  });
+}

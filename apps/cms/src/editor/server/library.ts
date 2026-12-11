@@ -80,11 +80,18 @@ export async function loadPickerFiles(
 }
 
 /** One call signs every listed thumbnail, valid 600 seconds like every editor preview (§5.6). */
-async function signThumbnails(client: SupabaseClient, files: readonly ListedFile[]): Promise<Map<string, string>> {
-  const paths = files.flatMap((f) => (f.thumb_path === null ? [] : [f.thumb_path]));
+const signThumbnails = (client: SupabaseClient, files: readonly ListedFile[]): Promise<Map<string, string>> =>
+  signPaths(client, files.flatMap((f) => (f.thumb_path === null ? [] : [f.thumb_path])));
+
+/**
+ * Signed URLs of objects in `media-private`, by path, from one call to Storage with the editor's
+ * session (Storage RLS), valid 600 seconds like every editor preview (§5.6). A path that cannot be
+ * signed is absent, and so is every path when the call fails: no error leaves here.
+ */
+export async function signPaths(client: SupabaseClient, paths: readonly string[]): Promise<Map<string, string>> {
   const urls = new Map<string, string>();
   if (paths.length === 0) return urls;
-  const { data, error } = await client.storage.from(MEDIA_PRIVATE_BUCKET).createSignedUrls(paths, PREVIEW_SECONDS);
+  const { data, error } = await client.storage.from(MEDIA_PRIVATE_BUCKET).createSignedUrls([...paths], PREVIEW_SECONDS);
   // A thumbnail that cannot be signed is asked for again from the browser, which signs or remakes it.
   if (error || !data) return urls;
   for (const signed of data) if (signed.path && signed.signedUrl && !signed.error) urls.set(signed.path, signed.signedUrl);

@@ -213,7 +213,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
                 </td>
                 <td role="cell" className="c-title">
                   <div className="row-title">
-                    <Link id={`${entryRowId(row.id)}-t`} href={row.href} className={row.title ? 't' : 't text-muted'}>
+                    <Link id={`${entryRowId(row.id)}-t`} href={row.href} prefetch={false} className={row.title ? 't' : 't text-muted'}>
                       {titleOf(row)}
                       <LinkPending />
                     </Link>

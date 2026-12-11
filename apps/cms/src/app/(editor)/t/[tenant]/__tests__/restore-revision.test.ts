@@ -9,6 +9,7 @@ type Answer = { data?: unknown; error?: { code?: string; message?: string } | nu
 
 const state = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
+  getUser: 0,
   tables: {} as Record<string, Answer>,
   rpc: {} as Record<string, Answer>,
   calls: [] as { name: string; args: unknown }[],
@@ -17,13 +18,20 @@ const state = vi.hoisted(() => ({
 }));
 
 const fake = {
-  auth: { getUser: async () => ({ data: { user: state.user }, error: state.user ? null : { name: 'AuthSessionMissingError' } }) },
+  auth: {
+    getUser: async () => {
+      state.getUser += 1;
+      return { data: { user: state.user }, error: state.user ? null : { name: 'AuthSessionMissingError' } };
+    },
+  },
   from(table: string) {
     const query = { table, filters: [] as [string, unknown][] };
     state.queries.push(query);
     const chain = {
       select: () => chain,
       eq: (column: string, value: unknown) => (query.filters.push([column, value]), chain),
+      order: () => chain,
+      limit: async () => ({ data: [], error: null, ...state.tables[table] }),
       maybeSingle: async () => ({ data: null, error: null, ...state.tables[table] }),
     };
     return chain;
@@ -75,6 +83,7 @@ vi.mock('@/modules/registry', () => ({
 }));
 
 const { restoreRevisionAction } = await import('../actions');
+const { loadRevisionHistory } = await import('@/editor/server/restore-revision');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REVISION = '00000000-0000-4000-8000-0000000000d1';
@@ -82,6 +91,7 @@ const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
 
 beforeEach(() => {
   state.user = { id: 'u1' };
+  state.getUser = 0;
   state.calls = [];
   state.reads = [];
   state.queries = [];
@@ -180,5 +190,30 @@ describe('restoreRevisionAction', () => {
     expect(result).toEqual({ ok: false, code: 'error' });
     expect(JSON.stringify(result)).not.toContain('boom');
     expect(state.calls).toEqual([]);
+  });
+});
+
+describe('loadRevisionHistory', () => {
+  const client = fake as unknown as Parameters<typeof loadRevisionHistory>[0];
+  const ROWS = [
+    { id: 'r2', committed_at: '2026-11-04T12:00:00Z', requested_by: 'u1', is_published: true },
+    { id: 'r1', committed_at: '2026-11-03T12:00:00Z', requested_by: 'u2', is_published: false },
+  ];
+
+  it("lists the entry's revisions in the tenant, and \"mine\" is the user the page verified: Auth is not asked again", async () => {
+    state.tables.revision_list = { data: ROWS };
+    await expect(loadRevisionHistory(client, TENANT_ID, ENTRY, 'u1')).resolves.toEqual([
+      { id: 'r2', committedAt: '2026-11-04T12:00:00Z', mine: true, current: true },
+      { id: 'r1', committedAt: '2026-11-03T12:00:00Z', mine: false, current: false },
+    ]);
+    expect(state.queries).toEqual([{ table: 'revision_list', filters: [['entry_id', ENTRY], ['tenant_id', TENANT_ID]] }]);
+    expect(state.getUser).toBe(0);
+    // Whoever the cookie's session would name, only the given user's are "mine".
+    expect((await loadRevisionHistory(client, TENANT_ID, ENTRY, 'u2')).map((r) => r.mine)).toEqual([false, true]);
+  });
+
+  it('throws a database error with its code only', async () => {
+    state.tables.revision_list = { data: null, error: { code: '57014', message: 'boom' } };
+    await expect(loadRevisionHistory(client, TENANT_ID, ENTRY, 'u1')).rejects.toThrow(/^revision_list: 57014$/);
   });
 });

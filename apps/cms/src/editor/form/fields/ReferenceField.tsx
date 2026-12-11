@@ -1,12 +1,12 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { referenceOptionsAction } from '@/app/(editor)/t/[tenant]/reference-actions';
 import type { ReferenceOption } from '@/editor/server/reference-options';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Field, fieldErrorId, fieldHelpId } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
+import { loadReferenceOptions } from '../reference-loader';
 import { useEditorTenant } from '../tenant-context';
 
 /** The stored value of a reference field: the standard entry reference (§4.3). */
@@ -26,7 +26,7 @@ const optionText = (option: ReferenceOption): string =>
 
 /**
  * A reference to another entry (§5.2): a picker over the entries of the field's allowed types in
- * the editor's own tenant, read with the editor's session (`referenceOptionsAction`, §4.5), each
+ * the editor's own tenant, read with the editor's session (`loadReferenceOptions`: the tenant's reference-options route, §4.5), each
  * shown with its title and status. Choosing one stores `{ _ref, _kind: 'entry' }`; choosing none
  * clears the field. A chosen entry that is not published gets a hint: publishing refuses a
  * reference to an unpublished entry (§6.2 step 5). A stored reference the list does not hold
@@ -45,7 +45,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
   useEffect(() => {
     let live = true;
     setFailure(null);
-    referenceOptionsAction(tenant.slug, types === '' ? [] : types.split(','))
+    loadReferenceOptions(tenant.slug, types === '' ? [] : types.split(','))
       .then((result) => {
         if (!live) return;
         if (result.ok) setLoaded({ options: result.options, truncated: result.truncated });
