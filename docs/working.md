@@ -82,6 +82,7 @@ Use whichever does the job with the least access and the least effort; none is a
 
 - While fixing, run the tests that cover the change, with typecheck and lint. Run the full suite once before the pull request. Run `pnpm db:reset` only when a migration changed.
 - The browser suite isn't in CI: run it before merging a change to the editor. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
+- The demo site's own tests build and serve it for real, with storage failing under it: `pnpm --filter demo-site test:e2e`, no database needed. CI runs them.
 - Unit tests of the CMS: `npx vitest run --project cms` from the root. A bare `vitest` in `apps/cms` collects integration and browser files and fails.
 - `pnpm typecheck` skips `apps/demo-site` and part of `packages/rich-text` (see [status.md](status.md)); for the first, run `npx tsc --noEmit -p apps/demo-site/tsconfig.json`.
 - `pnpm db:test` runs the database suite; never `supabase test db` directly, which would run `_helpers.sql` outside a transaction.

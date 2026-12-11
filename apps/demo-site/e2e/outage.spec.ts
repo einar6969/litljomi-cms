@@ -177,7 +177,9 @@ describe.each(SITE_BUILDS)('demo site (%s) with storage failing right after a pu
       const entry = JSON.parse(readFileSync(join(dir, f), 'utf8')) as { kind: string; data: { status: number; body: string; url: string } };
       expect(entry.kind, f).toBe('FETCH');
       expect(entry.data.status, `${f} ${entry.data.url}`).toBe(200);
-      const value = JSON.parse(Buffer.from(entry.data.body, 'base64').toString('utf8')) as Partial<Bundle & Pointer>;
+      const body = JSON.parse(Buffer.from(entry.data.body, 'base64').toString('utf8')) as Partial<Bundle & Pointer> & { metadata?: Pointer };
+      // The origin route answers the pointer's object row, whose metadata is the pointer.
+      const value: Partial<Bundle & Pointer> = entry.data.url.includes('/object/info/public/') ? (body.metadata ?? {}) : body;
       expect(value.format, entry.data.url).toBe(1);
       expect(value.tenant, entry.data.url).toBe('demo');
       if (entry.data.url.includes('/releases/')) {
@@ -187,5 +189,11 @@ describe.each(SITE_BUILDS)('demo site (%s) with storage failing right after a pu
       }
     }
     expect(bundles).toBeGreaterThanOrEqual(4);
+  });
+
+  it('read every release from the origin route, as live sites do, and never the pointer file the CDN serves', () => {
+    const routes = (kind: Seen['kind']) => new Set(fault.seen.filter((s) => s.kind === kind).map((s) => s.route));
+    expect([...routes('pointer')]).toEqual(['origin']);
+    expect([...routes('bundle')]).toEqual(['public']);
   });
 }, 60_000);

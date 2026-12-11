@@ -44,9 +44,6 @@ importers:
       '@litljomi/module-labak':
         specifier: workspace:*
         version: link:../../modules/labak
-      '@litljomi/module-m4-probe':
-        specifier: workspace:*
-        version: link:../../modules/m4-probe
       '@litljomi/rich-text':
         specifier: workspace:*
         version: link:../../packages/rich-text
@@ -150,12 +147,6 @@ importers:
         version: link:../../packages/schema
 
   modules/labak:
-    dependencies:
-      '@litljomi/cms-schema':
-        specifier: workspace:*
-        version: link:../../packages/schema
-
-  modules/m4-probe:
     dependencies:
       '@litljomi/cms-schema':
         specifier: workspace:*
@@ -269,9 +260,6 @@ importers:
       '@litljomi/module-labak':
         specifier: workspace:*
         version: link:../../modules/labak
-      '@litljomi/module-m4-probe':
-        specifier: workspace:*
-        version: link:../../modules/m4-probe
       '@litljomi/rich-text':
         specifier: workspace:*
         version: link:../../packages/rich-text

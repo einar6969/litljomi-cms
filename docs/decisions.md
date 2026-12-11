@@ -96,6 +96,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [84](#84) | `demo` is the agents' playground | Active |  |
 | [85](#85) | Navigation performance: remove the waste first; the CMS's functions run in Dublin | Active | C2, B2, D1 and D2 are deferred |
 | [86](#86) | Recovery from a backup: documented and rehearsed locally, with its limits accepted | Active |  |
+| [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active |  |
 
 ## The decisions
 
@@ -1077,3 +1078,16 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     2. **Storage's tables are never written:** the recovery uses Storage's API.
     3. **During a recovery, and only then,** the ledger and the files added since the backup may lie on his Mac, in an encrypted image of their own that no backup copies, deleted when the recovery is accepted.
     4. **Accepted, and not work to do:** up to a day can be lost; if the lost database can't be read, what was withdrawn in that day is known only from people and from the sites; and a site by itself follows a release that has rolled back.
+
+### 87
+
+*Active.*
+
+87. **The check after a deploy follows what the deploy changed (Einar, 2026-12-11).** On an audit of the demo environment. Einar in chat, verbatim: "I agree with retaining all three demo assets." "Adopt the change-dependent policy and integrate it into existing agent workflows without introducing unnecessary tooling or bureaucracy." And on the plan: "Approved, including the production deployment and all three proposed defaults."
+
+    What this settles:
+    1. **The table in [operations.md](operations.md), section 8, says what to check after a deploy,** in place of a publish on `demo` after every one.
+    2. **The `demo` tenant, `apps/demo-site` and `demo.vefstjorn.is` stay.** Nothing else shows the whole way from "Birta" to a live page without touching a client.
+    3. **The demo site's own tests run in CI.**
+    4. **The `m4-probe` module is retired.** The overview of a tenant with nothing waiting is tested without a browser.
+    5. **Vercel creates deployments from Git only for `production`;** pull requests carry no Vercel status.

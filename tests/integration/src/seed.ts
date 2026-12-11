@@ -74,6 +74,8 @@ export async function seedIntegration(): Promise<void> {
     [TENANT.demo, DEMO_SITE.baseUrl],
   );
   const site = sites[0];
+  // A run killed while design.spec.ts had the demo site turned off is healed here.
+  if (site) await ownerQuery('update cms.sites set active = true where id = $1 and not active', [site.id]);
   if (!site) {
     await rpc('admin_create_site', {
       p_tenant_id: TENANT.demo,

@@ -60,6 +60,8 @@ How production is configured where no file in this repository holds it: Supabase
 - **The database, the worker, the mail and the plan's storage and traffic are every client's.** No load tests or bulk uploads there: use a local stack.
 - **The site is public.** Made-up content only, nothing of a client's and no personal data.
 
+**What `demo` holds between tests,** so that the next session knows what it's looking at: three published events („test“, a plain one; one with an image and formatted text; one that links to another), the published events page, the site info page, the boundary check's draft (section 11, never published), and four old `notice` entries the editor doesn't list. A test makes its own entries and puts them in the trash afterwards. „test“ is the one to publish again unchanged.
+
 **In a client's tenant:**
 
 - An agent may open and read it when its task concerns that client.
@@ -255,7 +257,7 @@ SendGrid's Sender Authentication must show `litljomi.is` verified, and `dig +sho
 if [ "$VERCEL_ENV" = "production" ]; then exit 1; else exit 0; fi
 ```
 
-(Vercel builds when the command exits 1.) **So merging to `main` deploys nothing,** and its deployment shows as cancelled. Advancing `production` is [operations.md](operations.md), section 8. A redeploy of a production deployment still builds, which is how a changed variable takes effect.
+(Vercel builds when the command exits 1.) **So merging to `main` deploys nothing.** Each app's `vercel.json` also turns Git deployments off for every other branch (`git.deploymentEnabled`), so a push there creates no deployment at all, and pull requests carry no Vercel status; the Ignored Build Step stays as the second lock. A branch cut before 2026-12-11 still shows cancelled ones. Advancing `production` is [operations.md](operations.md), section 8. A redeploy of a production deployment still builds, which is how a changed variable takes effect.
 
 **Deployment protection:** Vercel Authentication with Standard Protection. Production domains stay public, which the live check needs (§7.4); every `*.vercel.app` address is protected.
 
@@ -265,7 +267,7 @@ if [ "$VERCEL_ENV" = "production" ]; then exit 1; else exit 0; fi
 
 **DNS.** `vefstjorn.is` points at Vercel. Nothing in a client's zone is ever changed for the Hub.
 
-**Not settled:** `vefstjorn-demo` has Vercel's managed `crs` firewall rules in log mode, left from a test in November. Whether they cost anything was never checked.
+**`vefstjorn-demo`'s firewall** still lists some of Vercel's OWASP rule groups in log mode, left from a test in November. The ruleset itself is off, and nothing was charged for it between 2026-11-27 and 2026-12-10.
 
 ## 8. Secrets
 

@@ -71,7 +71,7 @@ export async function startSite(o: { deliveryBaseUrl?: string; build?: SiteBuild
     ...process.env,
     NODE_ENV: 'production',
     NEXT_TELEMETRY_DISABLED: '1',
-    CMS_DELIVERY_BASE_URL: o.deliveryBaseUrl ?? `${fixtures!.origin}/delivery`,
+    CMS_DELIVERY_BASE_URL: o.deliveryBaseUrl ?? fixtures!.deliveryBaseUrl,
     CMS_TENANT: 'demo',
     CMS_WEBHOOK_SECRETS: WEBHOOK_SECRETS.join(','),
     CMS_MEDIA_HOST: MEDIA_HOST,

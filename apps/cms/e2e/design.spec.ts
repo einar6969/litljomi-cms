@@ -25,7 +25,7 @@ import type { Page, Route } from '@playwright/test';
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
 import { t } from '../src/i18n/is';
 import { deriveBand, summarizeStatus, type OverviewStatusRow } from '../src/editor/overview';
-import { arrangeOverview, arrangePages, cleanOverview, cleanPages, grantStatusRead, resetAdmin, retireSingleton, revokeStatusRead } from './support/console-admin';
+import { arrangePages, cleanPages, grantStatusRead, resetAdmin, retireSingleton, revokeStatusRead, setDemoSiteActive } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { createEvent, createNews } from './support/editor';
 import { DEMO_SITE_URL } from './support/demo-site';
@@ -675,66 +675,42 @@ test.describe('the tenant overview', () => {
     await expect(clear(page)).toHaveCount(0);
   });
 
-  test('nothing waiting, a failed read, no site, nothing proven, all withdrawn', async ({ page }) => {
-    test.setTimeout(5 * 60_000);
+  // The states of a tenant with nothing waiting ("up to date", nothing published, nothing on the site)
+  // can't be arranged on the demo tenant, which keeps every run's entries: overview.test.ts,
+  // tenant-overview.test.ts and tenant-overview-view.test.tsx hold them.
+  test('a failed status read, and no active site', async ({ page }) => {
+    test.setTimeout(10 * 60_000);
+    await ensureDemoSite(page); // so the tenant has a published entry
+    await revokeStatusRead();
     try {
-      await arrangeOverview('proven');
-      await page.goto('/t/m4-probe');
-      await expect(heading(page)).toHaveText(t.overview.upToDate);
-      await expect(tag(page)).toHaveCount(1);
-      await expect(tag(page)).toHaveCSS('background-color', 'rgb(142, 212, 98)');
-      await expect(lastPublished(page)).toBeVisible();
-      await expect(viewSite(page)).toBeVisible();
+      await page.goto('/t/demo');
+      await expect(heading(page)).toHaveText(t.publish.statusUnavailable);
+      await expect(tag(page)).toHaveCount(0);
+      await expect(lastPublished(page)).toHaveCount(0);
       await expect(viewChanges(page)).toHaveCount(0);
-      await expect(page.locator('.tc-data .meta-l')).toHaveText('2 færslur, 1 uppkast');
-      await expect(page.locator('main .pill-ok')).toHaveCount(1);
+      await expect(viewSite(page)).toBeVisible();
+      // Nothing proves it, so "Birt" is not green.
+      await expect(recentRows(page).first()).toBeVisible();
+      await expect(page.locator('main .pill-ok')).toHaveCount(0);
       await expectTapTargets(page);
-      await shoot(page, 'home-overview-proven');
+      await shoot(page, 'home-overview-failed');
+    } finally {
+      await grantStatusRead();
+    }
 
-      await revokeStatusRead();
-      try {
-        await page.reload();
-        await expect(heading(page)).toHaveText(t.publish.statusUnavailable);
-        await expect(tag(page)).toHaveCount(0);
-        await expect(lastPublished(page)).toHaveCount(0);
-        await expect(viewChanges(page)).toHaveCount(0);
-        await expect(viewSite(page)).toBeVisible();
-        // Nothing proves it, so "Birt" is not green.
-        await expect(recentRows(page).first()).toBeVisible();
-        await expect(page.locator('main .pill-ok')).toHaveCount(0);
-        await shoot(page, 'home-overview-failed');
-      } finally {
-        await grantStatusRead();
-      }
-
-      await arrangeOverview('no-site');
-      await page.goto('/t/m4-probe');
+    await setDemoSiteActive(false);
+    try {
+      await page.goto('/t/demo');
       await expect(heading(page)).toHaveText(t.publish.noSite);
       await expect(tag(page)).toHaveCount(0);
       await expect(lastPublished(page)).toHaveCount(0);
       await expect(viewSite(page)).toHaveCount(0);
+      await expect(recentRows(page).first()).toBeVisible();
       await expect(page.locator('main .pill-ok')).toHaveCount(0);
+      await expectTapTargets(page);
       await shoot(page, 'home-overview-no-site');
-
-      await arrangeOverview('nothing-proven');
-      await page.goto('/t/m4-probe');
-      await expect(heading(page)).toHaveText(t.overview.nothingPublished);
-      await expect(tag(page)).toHaveCount(0);
-      await expect(lastPublished(page)).toHaveCount(0);
-      await expect(viewChanges(page)).toHaveCount(0);
-      await expect(viewSite(page)).toBeVisible();
-      await shoot(page, 'home-overview-nothing-proven');
-
-      await arrangeOverview('withdrawn');
-      await page.goto('/t/m4-probe');
-      await expect(heading(page)).toHaveText(t.overview.nothingOnSite);
-      await expect(tag(page)).toHaveCount(0);
-      await expect(lastPublished(page)).toHaveCount(0);
-      await expect(viewChanges(page)).toHaveCount(0);
-      await expect(viewSite(page)).toBeVisible();
-      await shoot(page, 'home-overview-withdrawn');
     } finally {
-      await cleanOverview();
+      await setDemoSiteActive(true);
     }
   });
 });

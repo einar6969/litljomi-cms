@@ -1,12 +1,12 @@
 import type { NextConfig } from 'next';
 
-// The only remote image host is the public media bucket's host (spec §7.3, step 4).
+// Remote images come from the public media bucket and nowhere else (docs/operations.md, section 2, Site 2).
 const mediaHost = process.env['CMS_MEDIA_HOST'];
 if (!mediaHost) throw new Error('CMS_MEDIA_HOST is not set');
 
 const config: NextConfig = {
   transpilePackages: ['@litljomi/cms-sdk', '@litljomi/rich-text'],
-  images: { remotePatterns: [{ protocol: 'https', hostname: mediaHost }] },
+  images: { remotePatterns: [{ protocol: 'https', hostname: mediaHost, pathname: '/storage/v1/object/public/media-public/**', search: '' }] },
 };
 
 export default config;

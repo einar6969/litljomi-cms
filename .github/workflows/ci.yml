@@ -37,9 +37,10 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test
+      # The demo site built and served for real, with storage failing under it. Needs no database.
+      - run: pnpm --filter demo-site test:e2e
 
   database:
-    # Becomes meaningful after Task 2 adds the db:test and test:integration scripts.
     runs-on: ubuntu-latest
     env:
       # M3-01: the Supabase CLI's own registry setting (2.121.0, internal/utils/docker.go

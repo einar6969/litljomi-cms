@@ -11,7 +11,7 @@ const richTextFields = (tenant: string): FieldDescriptor[] => {
 
 describe('module registry', () => {
   it('registers labak, demo and dld, once each', () => {
-    expect(modules.map((m) => m.tenant).sort()).toEqual(['demo', 'dld', 'labak', 'm4-probe']);
+    expect(modules.map((m) => m.tenant).sort()).toEqual(['demo', 'dld', 'labak']);
   });
   it('finds a module by its tenant slug', () => {
     expect(getModule('labak')?.tenant).toBe('labak');

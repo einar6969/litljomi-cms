@@ -658,7 +658,7 @@ A test reads the Delivery row above and requires a test for each of its cases, w
 
 **Each client's site has a repository of its own.** It holds the SDK and the renderer as vendored package files with real versions, packed by `pnpm pack:sdk`, and delivery types generated from its module. There is no package registry (decision 42; Einar, 2026-11-12).
 
-Two tenants in the repository are fixtures, not clients: `demo`, deliberately unlike the real ones, and `m4-probe`.
+One tenant in the repository is a fixture, not a client: `demo`, deliberately unlike the real ones.
 
 ### 9.2 Onboarding a client
 
