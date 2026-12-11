@@ -220,17 +220,14 @@ describe('A3: worker and admin functions are for the secret key only', () => {
   });
 });
 
-// Deferred Minor (Task 10): deleting an auth user who holds memberships through
-// the Auth admin API. Supabase Auth deletes as supabase_auth_admin; the foreign
-// key cascades to cms.memberships, but the memberships AFTER DELETE audit
-// trigger is SECURITY INVOKER and runs as supabase_auth_admin, which has no
-// USAGE on cms (spec §4.5), so its insert into cms.audit_log fails with 42501
-// and the whole deletion rolls back (observed 2026-11-02: Auth 500 "Database
-// error deleting user"; database log "permission denied for schema cms" on the
-// membership.removed insert). It fails closed: nothing is deleted and nothing
-// goes unaudited. Removing the memberships first, then the user, works. Pinned
-// as observed; the triggers are not changed here (reported to the controller).
-describe('Auth admin user deletion with memberships (Task 10 deferred Minor)', () => {
+// Architecture §8.3 (R20): deleting an auth user who holds memberships through
+// the Auth admin API fails. Since 20261212100000 the foreign key itself refuses
+// it (23503, no action). Before, it cascaded, and the delete failed only because
+// the memberships audit trigger ran as supabase_auth_admin without USAGE on cms
+// (observed 2026-11-02, Task 10 deferred Minor); an owner's SQL delete went
+// through. The owner's path is in supabase/tests/database/123_membership_user_fk.
+// Removing the memberships first, then the user, works.
+describe('Auth admin user deletion with memberships (§8.3, R20)', () => {
   it('deleting a user who holds a membership fails closed; after the membership is removed it succeeds', async () => {
     const s = secretClient();
     const email = `delete-${randomUUID()}@test.local`;
