@@ -357,7 +357,14 @@ export function PublishPanel({
     releaseRef.current?.();
     releaseRef.current = null;
   }, []);
-  useEffect(() => releaseHold, [releaseHold]);
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      releaseHold();
+    };
+  }, [releaseHold]);
   // One click at a time, also before React has re-rendered the button disabled.
   const sendingRef = useRef(false);
   const send = useCallback(
@@ -402,6 +409,10 @@ export function PublishPanel({
         prepared = await prepare();
       } catch {
         prepared = { ok: false };
+      }
+      if (prepared.ok && !mountedRef.current) {
+        prepared.release(); // the page was left while it saved: nothing is requested
+        return;
       }
       if (!prepared.ok) {
         // The form's save notice says why (a failed save, a conflict, a lost session).

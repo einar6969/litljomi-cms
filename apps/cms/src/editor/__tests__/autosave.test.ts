@@ -245,7 +245,7 @@ describe('saving before a publish request (2026-12-11)', () => {
     }
   });
 
-  it('refuses at once in a conflict, a lost session or with a restored copy, saving nothing', async () => {
+  it('refuses at once in a conflict, saving nothing', async () => {
     const save = saveAnswering({ ok: false, code: 'version_conflict' });
     const c = controllerFor(save);
     c.schedule({ n: 1 });
@@ -268,6 +268,49 @@ describe('saving before a publish request (2026-12-11)', () => {
     second.release();
     await pause(0);
     expect(save).toHaveBeenCalledOnce();
+  });
+
+  it('sign-out while it saves refuses, and nothing is held or saved afterwards', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => (finish = resolve)));
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.close();
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toEqual({ ok: false });
+    c.schedule({ n: 2 });
+    await pause(PUBLISH_HOLD_MS);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('if the hold ends during its own slow save, it refuses, and edits typed meanwhile are saved after that save', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    const prepared = c.prepareToPublish();
+    c.schedule({ n: 2 }); // held
+    await pause(PUBLISH_HOLD_MS); // the hold ends while the save is in flight
+    finish({ ok: true, version: 4 });
+    expect(await prepared).toEqual({ ok: false });
+    await pause(0);
+    expect(save).toHaveBeenNthCalledWith(2, ENTRY, 4, { n: 2 });
+  });
+
+  it('a save in flight at the click that fails is tried once more; a second failure refuses', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: false, code: 'error' });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    const prepared = c.prepareToPublish();
+    finish({ ok: false, code: 'error' });
+    expect(await prepared).toEqual({ ok: false });
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(c.getSnapshot().state).toBe('error');
   });
 
   it('held edits are sent when the form unmounts', async () => {

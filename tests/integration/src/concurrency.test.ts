@@ -237,6 +237,31 @@ describe('exactness under concurrency (consideration 1)', () => {
     expect((await requestStatus(requestId))?.status).toBe('committed');
   });
 
+  // Security review r1 (Minor): with the entry FOR NO KEY UPDATE, an unpublish request's insert no
+  // longer waits for a publish commit. The commit does not see it, and it is decided after the
+  // commit, under the entry lock: the withdrawal still wins (§6.2, Unpublish).
+  it('an unpublish requested during a publish commit is not held back, and withdraws what the commit published', async () => {
+    const { id: entryId, version } = await entryWithDraft([{ title: 'withdraw after' }]);
+    const p1 = await claimedRequest(entryId, 'publish', version);
+
+    const w = await pgAs('service');
+    let u1: string;
+    try {
+      expect(await one(w, `select api.worker_commit_publish($1, $2, 1, 'T', now())`, [p1, version])).toBe('committed'); // tx open
+      // Not blocked: under FOR UPDATE this insert's foreign key check waited for w.
+      u1 = await withTx('editor_labak', (e) => one<string>(e, 'select api.request_unpublish($1)', [entryId]));
+      await w.query('commit');
+    } finally {
+      await closeClient(w);
+    }
+    expect((await requestStatus(p1))?.status).toBe('committed');
+    expect(await publishedRev(entryId)).not.toBeNull();
+
+    await withTx('service', (c) => c.query('select api.worker_claim_requests(1000)'));
+    expect(await withTx('service', (c) => one<string>(c, 'select api.worker_commit_unpublish($1)', [u1]))).toBe('committed');
+    expect(await publishedRev(entryId)).toBeNull();
+  });
+
   it('two worker_begin_release calls for one tenant: one row, one null', async () => {
     // A building release left by an earlier run would make both calls null.
     const leftovers = await ownerQuery<{ id: string }>(`select id from cms.releases where tenant_id = $1 and status = 'building'`, [TENANT.labak]);

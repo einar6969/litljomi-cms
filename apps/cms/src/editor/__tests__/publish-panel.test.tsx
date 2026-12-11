@@ -488,8 +488,6 @@ describe('PublishPanel', () => {
   });
 });
 
-// docs/editor-craft.md section 3: "Birt á vef" has a check in the dot's place, which draws
-// only when the panel itself saw the entry go live during this visit, never on load.
 describe('saving before publishing (2026-12-11)', () => {
   type Prepared = Awaited<ReturnType<NonNullable<PanelProps['prepare']>>>;
 
@@ -559,6 +557,8 @@ describe('saving before publishing (2026-12-11)', () => {
   });
 });
 
+// docs/editor-craft.md section 3: "Birt á vef" has a check in the dot's place, which draws
+// only when the panel itself saw the entry go live during this visit, never on load.
 describe('the live check', () => {
   const check = () => container.querySelector('[data-testid="publish-state"] .dot-check');
 

@@ -400,7 +400,7 @@ Inserting images in the editor is opted into per field (`richText({ images: true
 
 There is one draft per entry and no history inside it. History is the published revisions.
 
-**Publishing while the autosave has work to do** (2026-12-11). „Birta“ first saves what is waiting or being saved, and the request carries the version that save got back, never one older than the screen. If that save fails (an error, a conflict, a lost session), nothing is requested and the save's own notice says why. Edits made after the click are kept, on the screen and in the tab's copy, but not sent until the worker has decided the request, or for 30 s at most: a save during the commit would make it end `superseded` (§6.2). The button sends one request however often it is pressed (`editor/autosave.ts`, `prepareToPublish`).
+**Publishing while the autosave has work to do** (2026-12-11). „Birta“ first saves what is waiting or being saved, and the request carries the version that save got back, never one older than the screen. If that save fails (an error, a conflict, a lost session), nothing is requested and the save's own notice says why. Edits made after the click are kept, on the screen and in the tab's copy, but not sent until the worker has decided the request, or for 30 s at most: a save during the commit would make it end `superseded` (§6.2). Leaving the page sends them at once, so nothing is lost, and the request may then end `superseded`. The button sends one request however often it is pressed (`editor/autosave.ts`, `prepareToPublish`).
 
 ### 5.6 Media
 

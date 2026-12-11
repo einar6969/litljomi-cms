@@ -227,6 +227,8 @@ export class AutosaveController {
     if (this.closed) return;
     this.closed = true;
     this.clearTimer();
+    this.clearHoldTimer();
+    this.holdId += 1;
     this.pending = null;
     this.seq += 1;
     this.rerun = false;
@@ -239,7 +241,9 @@ export class AutosaveController {
    * the version the server acknowledged. Refuses (and holds nothing) if the state is a conflict, a
    * lost session, a restored copy or sign-out, or if that save does not succeed: the form's own
    * notice says why. Edits made while this saves are held, as are those after it answers, until
-   * `release()` or PUBLISH_HOLD_MS.
+   * `release()` or PUBLISH_HOLD_MS. A save in flight at the click that fails is tried once more
+   * with the data pending, as a debounced edit is; a second failure refuses. If the hold ends
+   * before the save does (sign-out, unmount, PUBLISH_HOLD_MS), it refuses too.
    */
   async prepareToPublish(): Promise<PublishPreparation> {
     if (this.closed || this.blockedState()) return { ok: false };
@@ -248,22 +252,28 @@ export class AutosaveController {
     this.clearHoldTimer();
     this.holdTimer = setTimeout(() => this.releaseHold(id), PUBLISH_HOLD_MS);
     const clicked = this.seq;
-    for (;;) {
-      if (this.running) {
-        await this.running;
-        continue;
+    try {
+      for (;;) {
+        if (this.running) {
+          await this.running;
+          continue;
+        }
+        // A later prepare, or the hold ended meanwhile: later edits are no longer held back.
+        if (id !== this.holdId || this.holdTimer === null) return { ok: false };
+        if (this.closed || this.blockedState()) break;
+        // Data from before the click not yet saved: save it now (with any edits since, as it is
+        // one document). A failed save has already left its state.
+        if (this.pending !== null && this.savedSeq < clicked) {
+          const before = this.savedSeq;
+          await this.flush(true);
+          if (this.savedSeq === before) break;
+          continue;
+        }
+        return { ok: true, version: this.snapshot.version, release: () => this.releaseHold(id) };
       }
-      if (id !== this.holdId) return { ok: false }; // a later prepare, or released meanwhile
-      if (this.closed || this.blockedState()) break;
-      // Data from before the click not yet saved: save it now (with any edits since, as it is one
-      // document). A failed save has already left its state.
-      if (this.pending !== null && this.savedSeq < clicked) {
-        const before = this.savedSeq;
-        await this.flush(true);
-        if (this.savedSeq === before) break;
-        continue;
-      }
-      return { ok: true, version: this.snapshot.version, release: () => this.releaseHold(id) };
+    } catch (error) {
+      this.releaseHold(id);
+      throw error;
     }
     this.releaseHold(id);
     return { ok: false };
@@ -274,6 +284,7 @@ export class AutosaveController {
     const waiting = this.timer !== null || (this.holdTimer !== null && this.pending !== null);
     this.clearTimer();
     this.clearHoldTimer();
+    this.holdId += 1; // a prepare still waiting refuses
     if (waiting) void this.flush(true);
     this.disposed = true;
   }
@@ -288,7 +299,9 @@ export class AutosaveController {
     this.clearHoldTimer();
     // Held edits go now; after a failed save they wait for the next edit or retry, as they would have.
     const s = this.snapshot.state;
-    if (this.pending !== null && !this.closed && !this.disposed && (s === 'idle' || s === 'saved')) void this.flush();
+    if (this.pending === null || this.closed || this.disposed) return;
+    if (s === 'saving') this.rerun = true; // sent after the save in flight, as an edit during it is
+    else if (s === 'idle' || s === 'saved') void this.flush();
   }
 
   private clearHoldTimer(): void {
