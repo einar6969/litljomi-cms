@@ -410,9 +410,13 @@ There is one draft per entry and no history inside it. History is the published 
 | `media-public` | Everyone | `{tenant_slug}/{asset_id}/{filename}` | The worker only |
 | `delivery` | Everyone | `{tenant_slug}/releases/{N}.json`, `{tenant_slug}/current.json` | The worker only |
 
-- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`, **byte for byte, with any EXIF and GPS data it holds** (a known weakness, S35 in [status.md](status.md)). A public file never changes; replacing an image makes a new asset.
+- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker then writes a copy of it to `media-public`.
+- **The public copy is the same picture without its metadata** (decision 82). It holds the image data, the colour profile and colour parameters, the pixel density, transparency, animation and the orientation, and nothing else: no EXIF, GPS, XMP, IPTC, comments, embedded thumbnails or second images, and nothing after the end of the image. What isn't on that list is left out, so an unknown kind of metadata is too. No pixel is decoded or compressed again. The private original is never changed. A file the worker can't make such a copy of is refused before the commit (§6.2).
+- **A public file never changes;** replacing an image makes a new asset. One exception, once: files published before decision 82 are replaced at their own address by their copy without metadata.
 - **Uploads are JPEG, PNG or WebP, at most 20 MB.** The server reads the file and derives its type, size and hash; the worker derives them again at publish rather than trusting what was registered.
 - **Media are delivered at `https:` addresses only.** The one exception is a local stack, recognised by the worker's own Supabase address being `http:` on a loopback host, never by a setting.
+
+**How the copy is made.** `apps/cms/src/lib/public-image.ts` follows the file's own structure and copies the parts on its list, in time and memory linear in the file's size. Before a commit, sharp must read the copy as the same picture (`privileged/worker/public-copy.ts`). The operator's `clean-public-media` uses the same code. It isn't a library's because the candidates looked at in December 2026 keep what they don't recognise. A wide-gamut profile is kept; an HDR gain map, which is a second image, is not, so such a photo shows as it does on an ordinary screen. Photographers are credited by the library's credit field, not by the file.
 
 **Thumbnails.** One per file, at most 480 px, WebP, upright and without metadata, made by the CMS server from a file it has already identified, one at a time and within limits on pixels, memory and time (`apps/cms/src/editor/server/thumbnail-maker.ts`). A file registers whether or not its thumbnail can be made. Thumbnails are never published.
 
@@ -456,7 +460,7 @@ Editor           CMS app (editor route)       Worker (privileged)               
 7. Moves the entry's publication pointer, and sets `first_published_at` if it is null, which locks the slug.
 8. Marks the request `committed`, with its audit event.
 
-**Before the commit** the worker validates strictly, checks the files the entry needs, and projects the draft as the build would. A draft that can't be projected is never committed, so what is committed is known to be deliverable. A type with a page of its own also needs a slug.
+**Before the commit** the worker validates strictly, checks the files the entry needs (each exists, is what was registered, and has a public copy, §5.6), and projects the draft as the build would. A draft that can't be projected is never committed, so what is committed is known to be deliverable. A type with a page of its own also needs a slug.
 
 **Unpublish.** **Guarantee.** The same locks and checks. It is **never refused because other entries refer to the entry: withdrawal takes precedence,** and in releases such a reference becomes `null`. (Publishing new content that refers to an unpublished entry is still refused.) A repeat unpublish with nothing to withdraw ends `superseded`. An older publish can never overwrite a newer withdrawal.
 
@@ -479,7 +483,7 @@ Editor           CMS app (editor route)       Worker (privileged)               
 - **Withdrawal always wins.** An entry is in a release if and only if it is published and not in the trash, in the database, when the release is built. No fallback can add one.
 - **One failing entry doesn't block the tenant, and the fallback fails closed.** If an entry can't be projected, its projection from the previous release is reused only if it came from the **same revision** and everything it refers to is still allowed. Otherwise the entry is left out and its page answers 404. Either way the platform admin is alerted and the editor sees „delivery failed“, never „live“.
 
-**The build:** published revisions → upcast → validate → project (references to addresses and summaries, internal fields removed) → copy new media → write and verify the bundle → write the pointer → mark delivered → notify.
+**The build:** published revisions → upcast → validate → project (references to addresses and summaries, internal fields removed) → publish new media without its metadata (§5.6) → write and verify the bundle → write the pointer → mark delivered → notify.
 
 ### 7.2 The bundle and the pointer
 
@@ -590,7 +594,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 1. **Editors → database:** only `api.*` invoker functions and views; `cms` isn't exposed; narrow grants; RLS on every table; history immutable by privilege.
 2. **Privileged code → database:** the secret key is held only by the privileged zone (worker, preview, permanent deletion) and the operator's CLI, and lint enforces it. Functions for `service_role` are executable by nobody else.
 3. **Sites** hold no Supabase credentials. They receive public files and signed webhooks, and hold a webhook secret and a preview secret of their own.
-4. **Public data:** only published projections and published media are ever public.
+4. **Public data:** only published projections and published media, without the media's metadata (§5.6), are ever public.
 5. **Platform admins:** MFA for the console; content only through explicit, audited memberships.
 6. **The CMS's pages** send a content security policy with a nonce per response (no inline script, no framing), `nosniff`, HSTS and a same-origin referrer policy. Session cookies are readable by the page's own script, as the Supabase browser client needs, so that policy is what protects them. A redirect after sign-in or into preview goes only to a validated path on the same site.
 
