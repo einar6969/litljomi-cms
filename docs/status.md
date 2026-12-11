@@ -76,7 +76,7 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| S35 | **P1** | **Images are published with their EXIF and GPS data.** The worker copies the original byte for byte to public storage | Strip the metadata, or build the web-sized copy (B3) |
+| S35 | **P1** | **Published images carry their EXIF and GPS data** until the fix (decision 82) is deployed and the files already public are cleaned. Read in the file headers of all 466 on 2026-12-11: a GPS position in 22 (LABAK 18, DLD 4), some metadata in 321 | Einar approves the deploy, then the clean-up ([operations.md](operations.md), section 11) |
 | — | P2 | Nobody is told if the sweep stops, so publishing could fall silent (B11) | An alert from outside the worker |
 | R16 | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | Reproduce the four cases on `demo`, then a clearer refusal shown where the fault is. New wording is for Einar's approval |
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |

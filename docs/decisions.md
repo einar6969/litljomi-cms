@@ -91,6 +91,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [79](#79) | Publishing latency: the initiative accepted; R12 closed; the remaining items deferred | Active | The deferred items are tracked as open issues |
 | [80](#80) | One tenant per client | Active |  |
 | [81](#81) | Slugs are never part of the editor | Active |  |
+| [82](#82) | Public images carry no metadata | Active |  |
 
 ## The decisions
 
@@ -995,3 +996,19 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 81. **Slugs are never part of the editor (Einar, approved 2026-12-11; first ruled 2026-11-05).**
 
     > Editors never set, edit or manage a slug, and the editor has no slug field. The system derives the slug from the title until the entry is first published. From then on it is permanent: changing the title, unpublishing or republishing never changes it. An import may set a slug explicitly to preserve an existing address. Addresses that contain the slug may be shown and copied.
+
+### 82
+
+*Active.*
+
+82. **Public images carry no metadata (Einar, 2026-12-11).** On the assessment of S35, which found GPS positions in 22 published photos and other metadata in most. Einar in chat, verbatim:
+
+    > - Preserve private original images unchanged.
+    > - Remove unnecessary metadata from publicly delivered images, including GPS coordinates, camera identifiers, embedded thumbnails, photographer names and copyright metadata.
+    > - Preserve image data, visual quality, orientation, colour profiles and other information genuinely necessary for correct rendering.
+    > - Retain the existing CMS photographer credit field.
+    > - Prevent future metadata exposure and remediate existing publicly accessible images.
+    >
+    > I can confirm that none of the relevant images has specific licensing or attribution requirements that necessitate preserving embedded metadata.
+
+    And: "I approve in principle the one-time exception to the public-file immutability guarantee, allowing existing public images to be replaced at their existing addresses for this remediation." Architecture §5.6, §6.2, §7.1 and §8.1 are amended. The rule covers what cameras, phones and programs write; it is no defence against someone hiding data on purpose in the compressed image or its colour profile, which are kept as they are. The exception ends when the files published before this decision have been cleaned ([operations.md](operations.md), section 11).

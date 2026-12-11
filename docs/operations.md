@@ -14,6 +14,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 8. Advance `production`
 9. Rehearsing a tenant locally
 10. Changing stored values: a new schema version
+11. Cleaning public images published before decision 82
 
 ## 1. Rules and limits
 
@@ -1116,3 +1117,50 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 5. **Publish the migrated entries,** so their published revisions are stored at the new version and the editor's status settles. A few at a time: twelve within a few minutes failed one release on the snapshot's statement timeout ([history.md](history.md), 2026-11-23). The failed release's requests went out in the next one by themselves.
 6. **Check the site** shows the new values and none of the old. A site whose own types name the old value (generated types, Site 4) needs them regenerated and deployed too.
 7. **An export written before the change** can no longer be imported as it is (section 2, step 9b).
+
+## 11. Cleaning public images published before decision 82
+
+**HOSTED, once.** Takes the metadata out of the files in `media-public` that were published before the worker did it (S35; §5.6). Einar runs the command, which uses the secret key, after approving the run. When every tenant is clean, this section and the command are removed.
+
+**What makes it safe.**
+
+- **It can be stopped and run again at any time.** A clean file is recognised and left alone, and nothing is recorded anywhere.
+- **Editors go on publishing.** A build writes only files that aren't public yet. For the same original, the command and the worker write the same bytes.
+- **It can't bring back a withdrawn file.** Storage's update creates an object that is gone. So the command replaces only files that the tenant's current release shows as images (a link to a file doesn't count), read again every five minutes; retention deletes such a file an hour later at the earliest (§7.2).
+- **It changes no picture.** A file is replaced only if its pixels, orientation and colour profile are the same before and after, and it keeps its type and cache setting. It is read back afterwards.
+- It reads no private original and changes no row of `cms`, no address and no release. No site is notified.
+
+**Before.** No publish is under way when the worker is deployed (`select count(*) from cms.publish_requests where status in ('pending','validating') or (status = 'committed' and release_id is null)` and `select count(*) from cms.releases where status = 'building'` both give 0): a request the old worker accepted wasn't checked for a public copy. The worker that publishes without metadata is deployed (section 8), and a photo with a GPS position published on `demo` has come out clean: otherwise new files would keep arriving with theirs. The plan's egress allows it: each run downloads the tenant's public files once, and again what it replaces (DLD about 0.7 GB, LABAK 0.15 GB, in December 2026).
+
+**1. Dry run,** per tenant (`demo`, then `labak`, then `dld`). It writes nothing:
+
+```sh
+cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli clean-public-media --tenant '<tenant>' --expect-ref '<project-ref>'
+```
+
+**Verify:** `target: <project-ref>.supabase.co (dry run)`, and `0 left alone` on the summary line. A file left alone is named with the reason: **stop and report**.
+
+**2. The run.** The same command with `--apply yes`.
+
+**Verify:** the summary says `0 left alone`. If it stopped, or a file was left alone because of a network error, run it again.
+
+**3. Files outside the release.** The command names files in public storage that the current release doesn't, and doesn't write them. They belong to the previous release and leave by themselves within about two hours. Run the dry run again after that. One that is still there is an orphan. This lists them, read-only:
+
+```sql
+select o.name, o.created_at from storage.objects o
+where o.bucket_id = 'media-public' and not exists (
+  select 1 from cms.releases r join cms.tenants t on t.id = r.tenant_id
+  where t.slug = split_part(o.name, '/', 1) and r.cleaned_at is null
+    and split_part(o.name, '/', 2) = any (select u::text from unnest(r.public_assets) u));
+```
+
+On 2026-12-11 it gave one row, `labak/.emptyFolderPlaceholder`, an empty file. An image there is in nobody's use: deleting it, with Einar's approval of that file, is the remedy.
+
+**4. Afterwards.**
+
+- The dry run again, per tenant: `0 to clean`.
+- **Caches.** On the Free plan Supabase's CDN can serve the old copy for up to an hour, and so can a browser that already has it. On Pro the CDN drops a replaced file within about a minute. LABAK's resized copies (`/_next/image`) never held metadata; DLD's site serves the files themselves. So check a formerly tagged file by its public address an hour later.
+- Copies already taken by others, search engines among them, can't be recalled.
+- Record the result in [history.md](history.md).
+
+**If something is wrong.** Never copy originals back into `media-public`: that publishes the metadata again. If one picture is wrong, its private original is intact: fix the code and run the command, or replace the image in the editor. If the deploy must be rolled back, files already cleaned stay clean, but **the old worker publishes metadata again**: roll forward soon, and run the command afterwards.

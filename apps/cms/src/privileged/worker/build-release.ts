@@ -36,12 +36,14 @@ import {
 } from '@litljomi/cms-schema';
 import type { Bundle, BundleEntry, Pointer } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
+import { publicImage } from '../../lib/public-image';
 import { supabaseUrl } from '../../lib/supabase/env';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import { liveTargets } from './live-targets';
 import { buildProjectionContext, localStackOrigin, publicMediaUrl, type ContextAsset, type ContextEntry } from './projection-context';
+import { MEDIA_CACHE_CONTROL } from './public-copy';
 import { callRpc, isApiError } from './rpc';
 import {
   deliveryBundlePath,
@@ -76,6 +78,9 @@ export const RECORD_MEDIA_WAIT_MS = 5_000;
 const DELIVERY = 'delivery';
 const MEDIA_PUBLIC = 'media-public';
 
+/** Files published at the same time. Each is held whole as it arrives, as bytes and as its copy: up to 60 MB. */
+const MEDIA_COPIES_AT_A_TIME = 4;
+
 /** The storage operations of a build; the default goes through the admin client's Storage API. */
 export interface ReleaseStorage {
   /**
@@ -91,8 +96,6 @@ export interface ReleaseStorage {
   ): Promise<void>;
   /** The object's bytes; throws when it cannot be read. */
   download(bucket: string, path: string): Promise<Uint8Array>;
-  /** Server-side copy (no download). An existing destination is `exists`, not an error (decision 35). */
-  copy(from: { bucket: string; path: string }, to: { bucket: string; path: string }): Promise<'copied' | 'exists'>;
 }
 
 /** An entry left out of a release, as recorded in `releases.error.omitted` (decision 35). */
@@ -305,10 +308,16 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
     const toCopy = await at('record_media', () => recordMedia(db, releaseId, projected.referencedAssets, options.sleep ?? sleep));
     const publicAssets = await at('copy_media', async () => {
       const copied: Array<{ id: string; public_path: string }> = [];
-      for (const a of toCopy) {
+      const publish = async (a: SnapshotAsset) => {
         const to = publicMediaPath(slug, a.id, a.filename);
-        await storage.copy({ bucket: MEDIA_PRIVATE, path: a.original_path }, { bucket: MEDIA_PUBLIC, path: to });
-        copied.push({ id: a.id, public_path: to });
+        // S35: never the original's own bytes. A build that stopped here earlier may have left the
+        // object; writing it again writes the same bytes.
+        const copy = publicImage(await storage.download(MEDIA_PRIVATE, a.original_path));
+        await storage.upload(MEDIA_PUBLIC, to, copy, { cacheControl: MEDIA_CACHE_CONTROL, contentType: a.mime, upsert: true });
+        return { id: a.id, public_path: to };
+      };
+      for (let i = 0; i < toCopy.length; i += MEDIA_COPIES_AT_A_TIME) {
+        copied.push(...(await Promise.all(toCopy.slice(i, i + MEDIA_COPIES_AT_A_TIME).map(publish))));
       }
       return copied;
     });
@@ -815,16 +824,6 @@ export function supabaseReleaseStorage(db: Pick<SupabaseClient, 'storage'>): Rel
       if (error || !data) throw error ?? new Error(`no data for ${bucket}/${path}`);
       return new Uint8Array(await data.arrayBuffer());
     },
-    async copy(from, to) {
-      const { error } = await db.storage.from(from.bucket).copy(from.path, to.path, { destinationBucket: to.bucket });
-      if (!error) return 'copied';
-      if (isAlreadyExists(error)) return 'exists';
-      throw error;
-    },
   };
 }
 
-function isAlreadyExists(error: unknown): boolean {
-  const e = error as { statusCode?: unknown; status?: unknown; message?: unknown };
-  return String(e.statusCode) === '409' || e.status === 409;
-}

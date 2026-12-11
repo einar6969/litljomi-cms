@@ -7,7 +7,8 @@
 // on its own loopback address, which the projection delivers on a local stack only (enhancement A4),
 // so the bundle's image fields hold them here; https URLs are covered by build-release.test.ts, and
 // by the caption test below, which gives its builds https media URLs.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
+import sharp from 'sharp';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { contentHash } from '@litljomi/cms-schema';
@@ -178,6 +179,44 @@ describe('buildRelease (labak)', () => {
       status: 'delivered',
       bundle_path: `labak/releases/${second.number}.json`,
     });
+  });
+
+  // S35: the original keeps everything; what anyone can fetch is the picture alone.
+  it('publishes a photo without its metadata, and leaves the private original as it was', async () => {
+    const photo = new Uint8Array(
+      await sharp({ create: { width: 40, height: 30, channels: 3, background: '#336699' } })
+        .withMetadata({ orientation: 6, exif: { IFD0: { Artist: 'leyndarmál' }, IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '64/1 8/1 48/1' } } })
+        .jpeg()
+        .toBuffer(),
+    );
+    const image = randomUUID();
+    const original = `${TENANT.labak}/${image}/mynd.jpg`;
+    const { error } = await editor.storage.from('media-private').upload(original, photo, { contentType: 'image/jpeg' });
+    if (error) throw error;
+    await rpc('register_asset', {
+      p_asset_id: image,
+      p_tenant_id: TENANT.labak,
+      p_original_path: original,
+      p_filename: 'mynd.jpg',
+      p_mime: 'image/jpeg',
+      p_bytes: photo.byteLength,
+      p_width: 30, // as it is shown: the orientation turns it
+      p_height: 40,
+      p_sha256: createHash('sha256').update(photo).digest('hex'),
+    });
+    const { id } = await published(news(image));
+    const { bundle } = await delivered();
+
+    const res = await fetch(publicUrl('media-public', `labak/${image}/mynd.jpg`), { cache: 'no-store' });
+    expect([res.status, res.headers.get('content-type')]).toEqual([200, 'image/jpeg']);
+    const open = new Uint8Array(await res.arrayBuffer());
+    expect(Buffer.from(open).includes('leyndarm')).toBe(false);
+    const meta = await sharp(open).metadata();
+    expect([meta.orientation, meta.autoOrient.width, meta.autoOrient.height]).toEqual([6, 30, 40]);
+    expect(await sharp(open).raw().toBuffer()).toEqual(await sharp(photo).raw().toBuffer());
+    expect(entriesOf(bundle).find((e) => e.id === id)!.data).toMatchObject({ image: { width: 30, height: 40, mime: 'image/jpeg' } });
+    const kept = await secret.storage.from('media-private').download(original);
+    expect(new Uint8Array(await kept.data!.arrayBuffer())).toEqual(photo);
   });
 
   it('publishes the media of included entries: the object is in media-public and public_path is set', async () => {

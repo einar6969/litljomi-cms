@@ -4,6 +4,7 @@
 // https; the local stack's are http, so the integration tests prove media at the storage level).
 // The database's side runs against the local stack in build-release.integration.test.ts.
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import sharp from 'sharp';
 import { z } from 'zod';
 import {
   ProjectionError,
@@ -17,6 +18,7 @@ import {
   type FieldKind,
 } from '@litljomi/cms-schema';
 import type { Bundle, Pointer } from '@litljomi/cms-sdk';
+import { publicImage } from '../../../lib/public-image';
 
 type Call = { fn: string; args: Record<string, unknown> };
 type Reply = { data?: unknown; error?: { code: string; message: string } };
@@ -192,10 +194,15 @@ let snapshot: { entries: SnapEntry[]; assets: ReturnType<typeof asset>[]; reques
 let previous: Record<string, unknown>;
 
 /** An in-memory storage stub; `fail` makes one operation throw. */
+/** An original with metadata, and the two lines a build logs when it publishes one (S35). */
+const ORIGINAL = new Uint8Array(await sharp({ create: { width: 8, height: 6, channels: 3, background: '#c87828' } }).withExif({ IFD0: { Artist: 'leyndarmál' } }).jpeg().toBuffer());
+const published = (id: string) => [`download media-private/${TENANT}/${id}/a.jpg`, `upload media-public/prufa/${id}/a.jpg`];
+const mediaOps = () => mem.ops.filter((o) => o.includes('media-p'));
+
 function memoryStorage() {
   const objects = new Map<string, { body: Uint8Array; cacheControl?: string; contentType?: string; metadata?: Record<string, unknown> }>();
   const ops: string[] = [];
-  const fail: { upload?: (path: string) => boolean; download?: (path: string) => boolean; copy?: (path: string) => boolean } = {};
+  const fail: { upload?: (path: string) => boolean; download?: (path: string) => boolean } = {};
   const tamper: { download?: (path: string, body: Uint8Array) => Uint8Array } = {};
   const storage: ReleaseStorage = {
     async upload(bucket, path, body, o) {
@@ -211,16 +218,6 @@ function memoryStorage() {
       const o = objects.get(`${bucket}/${path}`);
       if (!o) throw new Error(`not found: ${bucket}/${path}`);
       return tamper.download ? tamper.download(path, o.body) : o.body;
-    },
-    async copy(from, to) {
-      ops.push(`copy ${from.bucket}/${from.path} -> ${to.bucket}/${to.path}`);
-      if (fail.copy?.(to.path)) throw new Error(`copy failed: ${to.path}`);
-      const key = `${to.bucket}/${to.path}`;
-      if (objects.has(key)) return 'exists';
-      const src = objects.get(`${from.bucket}/${from.path}`);
-      if (!src) throw new Error(`not found: ${from.bucket}/${from.path}`);
-      objects.set(key, src);
-      return 'copied';
     },
   };
   const put = (key: string, value: unknown) => objects.set(key, { body: new TextEncoder().encode(JSON.stringify(value)) });
@@ -242,8 +239,8 @@ beforeEach(() => {
   clockAt = 1_000;
   clockReads = 0;
   mem = memoryStorage();
-  mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: new Uint8Array([1]) });
-  mem.objects.set(`media-private/${TENANT}/${A2}/a.jpg`, { body: new Uint8Array([2]) });
+  mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: ORIGINAL });
+  mem.objects.set(`media-private/${TENANT}/${A2}/a.jpg`, { body: ORIGINAL });
   snapshot = {
     entries: [
       entry(E1, { title: 'Eitt', pic: { _ref: A1, _kind: 'asset', alt: 'mynd' }, related: { entry: { _ref: E2, _kind: 'entry' } } }, {
@@ -343,7 +340,7 @@ describe('buildRelease: delivery', () => {
       { id: 'r3', entryId: E3, action: 'unpublish' },
     ]);
     expect(mem.ops).toEqual([
-      `copy media-private/${TENANT}/${A1}/a.jpg -> media-public/prufa/${A1}/a.jpg`,
+      ...published(A1),
       'upload delivery/prufa/releases/3.json',
       'download delivery/prufa/releases/3.json',
       // The current pointer is read before it is replaced (decision 37.1 (c)); none yet here.
@@ -351,6 +348,12 @@ describe('buildRelease: delivery', () => {
       'upload delivery/prufa/current.json',
       'download delivery/prufa/current.json',
     ]);
+    // S35: what is public is the picture without its metadata, never the original's own bytes.
+    const media = mem.objects.get(`media-public/prufa/${A1}/a.jpg`)!;
+    expect(media.body).toEqual(publicImage(ORIGINAL));
+    expect([ORIGINAL, media.body].map((b) => Buffer.from(b).includes('leyndarm'))).toEqual([true, false]);
+    expect([media.cacheControl, media.contentType]).toEqual(['max-age=3600', 'image/jpeg']);
+    expect(mem.objects.get(`media-private/${TENANT}/${A1}/a.jpg`)!.body).toBe(ORIGINAL);
     const bundleObject = mem.objects.get('delivery/prufa/releases/3.json')!;
     expect(bundleObject.cacheControl).toBe(BUNDLE_CACHE_CONTROL);
     expect(bundleObject.contentType).toBe('application/json');
@@ -457,13 +460,14 @@ describe('buildRelease: delivery', () => {
     expect(calls.map((c) => c.fn).slice(0, 3)).toEqual(['worker_begin_release', 'worker_previous_release', 'worker_release_snapshot']);
   });
 
-  it('a media copy whose destination already exists counts as success', async () => {
-    mem.objects.set(`media-public/prufa/${A1}/a.jpg`, { body: new Uint8Array([1]) });
+  it('writes over an object an earlier build left there, so nothing from before S35 stays', async () => {
+    mem.objects.set(`media-public/prufa/${A1}/a.jpg`, { body: ORIGINAL });
 
     const result = await build();
 
     expect(result.status).toBe('delivered');
     expect(finishCalls()[0]!.p_public_assets).toEqual([{ id: A1, public_path: `prufa/${A1}/a.jpg` }]);
+    expect(mem.objects.get(`media-public/prufa/${A1}/a.jpg`)!.body).toEqual(publicImage(ORIGINAL));
   });
 
   it('does not copy an asset that is already public, and resolves it from its public path', async () => {
@@ -471,7 +475,7 @@ describe('buildRelease: delivery', () => {
 
     const result = await build();
 
-    expect(mem.ops.some((o) => o.startsWith('copy'))).toBe(false);
+    expect(mediaOps()).toEqual([]);
     expect(finishCalls()[0]!.p_public_assets).toEqual([]);
     expect((result.bundle!.entries['article']![0]!.data as { pic: { url: string } }).pic.url).toBe(`https://media.test/prufa/${A1}/a.jpg`);
   });
@@ -500,7 +504,7 @@ describe('buildRelease: delivery', () => {
     const result = await build();
 
     expect(result.status).toBe('delivered');
-    expect(mem.ops.some((o) => o.startsWith('copy'))).toBe(false);
+    expect(mediaOps()).toEqual([]);
     expect((result.bundle!.entries['article']![0]!.data as { pic: unknown }).pic).toBeNull();
   });
 
@@ -552,8 +556,8 @@ describe('buildRelease: entries left out (fail closed, §7.1)', () => {
       { entryId: E2, requestIds: ['r2'], error: { code: 'projection_failed', issues: [expect.objectContaining({ path: ['title'] })] } },
     ]);
     // Only assets of included entries are copied.
-    expect(mem.ops.filter((o) => o.startsWith('copy'))).toEqual([
-      `copy media-private/${TENANT}/${A1}/a.jpg -> media-public/prufa/${A1}/a.jpg`,
+    expect(mediaOps()).toEqual([
+      ...published(A1),
     ]);
     const finish = finishCalls()[0]!;
     expect(finish.p_status).toBe('delivered');
@@ -632,7 +636,7 @@ describe('buildRelease: entries left out (fail closed, §7.1)', () => {
 
     expect(result.status).toBe('delivered');
     expect(result.omitted).toEqual([{ entryId: E1, requestIds: ['r1'], error: { code: 'asset_path_invalid', assetId: A1 } }]);
-    expect(mem.ops.some((x) => x.startsWith('copy'))).toBe(false);
+    expect(mediaOps()).toEqual([]);
   });
 });
 
@@ -843,7 +847,7 @@ describe('buildRelease: public objects are recorded before they are written (pla
     expect(recordCalls()).toEqual([{ p_release_id: RELEASE, p_asset_ids: [A1, A2] }]);
     expect(opsAtRecord).toEqual([]);
     // Only the asset without a public object is copied.
-    expect(mem.ops.filter((o) => o.startsWith('copy'))).toEqual([`copy media-private/${TENANT}/${A1}/a.jpg -> media-public/prufa/${A1}/a.jpg`]);
+    expect(mediaOps()).toEqual(published(A1));
   });
 
   it('records an empty list for a release without media, and an archived asset is not recorded', async () => {
@@ -861,7 +865,7 @@ describe('buildRelease: public objects are recorded before they are written (pla
     const result = await buildWithSleep();
 
     expect(result.status).toBe('delivered');
-    expect(mem.ops.filter((o) => o.startsWith('copy'))).toEqual([`copy media-private/${TENANT}/${A1}/a.jpg -> media-public/prufa/${A1}/a.jpg`]);
+    expect(mediaOps()).toEqual(published(A1));
     expect(finishCalls()[0]!.p_public_assets).toEqual([{ id: A1, public_path: `prufa/${A1}/a.jpg` }]);
   });
 
@@ -874,7 +878,7 @@ describe('buildRelease: public objects are recorded before they are written (pla
     expect(result.status).toBe('delivered');
     expect(recordCalls()).toHaveLength(3);
     expect(waits).toEqual([RECORD_MEDIA_WAIT_MS, RECORD_MEDIA_WAIT_MS]);
-    expect(mem.ops[0]).toBe(`copy media-private/${TENANT}/${A1}/a.jpg -> media-public/prufa/${A1}/a.jpg`);
+    expect(mem.ops.slice(0, 2)).toEqual(published(A1));
   });
 
   it('fails the release, writing nothing, when the media is still being deleted after the last attempt', async () => {
@@ -995,10 +999,15 @@ describe('buildRelease: busy and failures', () => {
     await expectFailed('pointer_verify', true);
   });
 
-  it('a failed media copy fails the release', async () => {
-    mem.fail.copy = () => true;
+  it.each([
+    ['cannot be read', () => (mem.fail.download = (p: string) => p.endsWith('a.jpg'))],
+    ['cannot be written', () => (mem.fail.upload = (p: string) => p.endsWith('a.jpg'))],
+    ['has no public copy (S35)', () => mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: new Uint8Array([1]) })],
+  ])('a file that %s fails the release, and nothing of it is public', async (_name, arrange) => {
+    arrange();
     await expectFailed('copy_media', false);
     expect(mem.ops.some((o) => o.includes('delivery/'))).toBe(false);
+    expect(mem.objects.has(`media-public/prufa/${A1}/a.jpg`)).toBe(false);
   });
 
   it('a bundle upload failure fails the release', async () => {
@@ -1138,7 +1147,7 @@ describe('buildRelease: the pointer only moves forward', () => {
   });
 
   it('when the failed marking is refused as well (the release was failed as stale), the build logs it and is not retried', async () => {
-    mem.fail.copy = () => true;
+    mem.fail.download = (p) => p.endsWith('a.jpg');
     handlers.worker_finish_release = () => ({ error: { code: 'P0001', message: 'forbidden' } });
     const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
     onTestFinished(() => logged.mockRestore()); // also when an assertion below fails
@@ -1185,7 +1194,7 @@ describe('buildRelease: what is stored', () => {
 });
 
 describe('supabaseReleaseStorage', () => {
-  const fakeStorage = (o: { copyError?: unknown; uploadError?: unknown; download?: Uint8Array }) => {
+  const fakeStorage = (o: { uploadError?: unknown; download?: Uint8Array }) => {
     const seen: unknown[] = [];
     const from = (bucket: string) => ({
       upload: async (path: string, body: unknown, options: unknown) => {
@@ -1195,10 +1204,6 @@ describe('supabaseReleaseStorage', () => {
       download: async (path: string) => {
         seen.push(['download', bucket, path]);
         return { data: o.download ? new Blob([new Uint8Array(o.download)]) : null, error: o.download ? null : { message: 'Object not found' } };
-      },
-      copy: async (src: string, dest: string, options: unknown) => {
-        seen.push(['copy', bucket, src, dest, options]);
-        return { data: o.copyError ? null : { path: dest }, error: o.copyError ?? null };
       },
     });
     return { seen, client: { storage: { from } } as unknown as Parameters<typeof supabaseReleaseStorage>[0] };
@@ -1215,18 +1220,6 @@ describe('supabaseReleaseStorage', () => {
     expect(seen).toEqual([
       ['upload', 'delivery', 'p/current.json', body, { contentType: 'application/json', upsert: true, headers: { 'cache-control': 'public, max-age=30' } }],
     ]);
-  });
-
-  it('copies across buckets; an existing destination (409) is "exists", other errors throw', async () => {
-    const ok = fakeStorage({});
-    expect(await supabaseReleaseStorage(ok.client).copy({ bucket: 'media-private', path: 'a' }, { bucket: 'media-public', path: 'b' })).toBe('copied');
-    expect(ok.seen).toEqual([['copy', 'media-private', 'a', 'b', { destinationBucket: 'media-public' }]]);
-    const dup = fakeStorage({ copyError: Object.assign(new Error('The resource already exists'), { statusCode: '409', status: 400 }) });
-    expect(await supabaseReleaseStorage(dup.client).copy({ bucket: 'media-private', path: 'a' }, { bucket: 'media-public', path: 'b' })).toBe('exists');
-    const other = fakeStorage({ copyError: Object.assign(new Error('Object not found'), { statusCode: '404', status: 400 }) });
-    await expect(supabaseReleaseStorage(other.client).copy({ bucket: 'media-private', path: 'a' }, { bucket: 'media-public', path: 'b' })).rejects.toThrow(
-      /Object not found/,
-    );
   });
 
   it('downloads bytes; a missing object throws', async () => {

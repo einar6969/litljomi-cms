@@ -1,10 +1,12 @@
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { constants, openSync, readSync } from 'node:fs';
 import { lstat, open, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { isatty } from 'node:tty';
 import { fileURLToPath } from 'node:url';
 import type { CheckSchemaDeps } from './check-schema.ts';
+import type { CleanPublicMediaDeps } from './clean-public-media.ts';
 import type { ImportDeps } from './import.ts';
 import { imageInspector } from './import/media.ts';
 import { readPassword } from './password.ts';
@@ -130,6 +132,21 @@ const importDeps: Omit<ImportDeps, 'loadModule'> = {
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
 };
 
+const cleanPublicMedia: CleanPublicMediaDeps = {
+  fetch: (url, init) => fetch(url, init),
+  readTextFile: (path) => readFile(path, 'utf8'),
+  samePixels: async (a, b) => {
+    const { default: sharp } = await import('sharp');
+    const decoded = async (bytes: Uint8Array) => {
+      const { orientation, icc } = await sharp(bytes).metadata();
+      const pixels = await sharp(bytes, { animated: true, failOn: 'none' }).raw().toBuffer();
+      return createHash('sha256').update(`${orientation ?? 1} ${icc?.toString('base64') ?? ''} `).update(pixels).digest('hex');
+    };
+    return (await decoded(a)) === (await decoded(b));
+  },
+  now: () => Date.now(),
+};
+
 // Failing until runCli returns: if the runtime ends the process early, it never reports success.
 process.exitCode = 1;
-process.exitCode = await runCli(process.argv.slice(2), { log: console.log, error: console.error, provision, boundaryCheck, migrateDrafts, checkSchema, import: importDeps });
+process.exitCode = await runCli(process.argv.slice(2), { log: console.log, error: console.error, provision, boundaryCheck, migrateDrafts, checkSchema, import: importDeps, cleanPublicMedia });

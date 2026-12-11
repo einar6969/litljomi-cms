@@ -11,6 +11,7 @@ pnpm --silent --filter ./tools/cli cli <command>
 | `provision …` | Tenants, sites, editors; secrets and preview addresses; suspension and revocation | The secret key: Einar runs it. `--local` for a local stack |
 | `import` | Writes a client's existing content into a tenant, as an editor. Described below | An editor's password |
 | `migrate-drafts` | Applies a type's transforms to its drafts (architecture §5.3) | The secret key |
+| `clean-public-media` | Takes the metadata out of files published before decision 82 ([operations.md](../../docs/operations.md), section 11). Writes only with `--apply yes` | The secret key |
 | `boundary-check` | Proves the tenant boundary on the hosted project ([environment.md](../../docs/environment.md), section 11) | The secret key |
 | `gen-types` | Writes a module's delivery types, for its site | Nothing |
 | `check-schema` | Fails on a breaking change to a module without a version bump (`pnpm check:schema`) | Nothing |
