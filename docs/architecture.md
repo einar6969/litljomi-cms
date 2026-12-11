@@ -252,8 +252,8 @@ Supabase Auth, with one pool of users for editors and platform admins.
 - **The templates for a magic link and for sign-up confirmation carry no link, no token hash and no code,** because no hook can tell a magic link from an invitation. Auth still makes a code for such a request and accepts it, and every link is built from one, so **codes are 10 digits,** the longest Auth allows. Links and codes live 24 hours (Einar, 2026-11-17).
 - **Password sign-in, the reset request and session refresh count against the visitor's own address.** They run in the browser, straight to Auth with the publishable key (decision 72.4), so one visitor can't use up the limit for everyone, and the password never passes through the CMS server. The CMS server never refreshes a session.
 - **An email change needs confirmation from both the old and the new address.** The editor doesn't offer one.
-- **A password change needs a recent sign-in:** `secure_password_change` is on (decision 21), so Auth refuses one from a session more than 24 hours old, and wants `aal2` where the account has an authenticator.
-- **A link never swaps accounts silently.** A visitor who is already signed in is told so and keeps that session until they choose to replace it. No email address goes in a URL.
+- **A password change needs a recent sign-in:** `secure_password_change` is on (decision 21), so from a session more than 24 hours old Auth refuses one without a code emailed to the account, and it wants `aal2` where the account has an authenticator.
+- **A link never swaps accounts silently.** A visitor who is already signed in is told so and keeps that session until they choose to replace it. No email address goes in a URL. (One narrow gap is open, S31: a session whose access has just expired is replaced without the question.)
 - **The console requires `aal2`:** platform admins enrol TOTP.
 - **A failed sign-in gives the same answer whether or not the account exists.**
 - **An expired session loses no work.** Drafts autosave, and a save that fails keeps the local copy until the editor has signed in again. The copy is kept per user, and signing out clears it.
@@ -262,7 +262,7 @@ Supabase Auth, with one pool of users for editors and platform admins.
 
 **Changing a password when signed in.** The account page asks for the current password and proves it by signing in with it from the browser, then sets the new one, after the TOTP code where the account has one. That check belongs to the form, not to the server: Auth itself accepts a change from any session under 24 hours old (`aal2` where there is an authenticator). `update_password_require_current_password` stays off because it would break „Gleymt lykilorð?“, whose session Auth reports as `otp`. Changing a password ends the account's other sessions.
 
-**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limit on those attempts counts the CMS server's address and is shared by everyone (an open issue).
+**A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limit on those attempts counts the CMS server's address and is shared by everyone (open issue S34).
 
 Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. The hosted settings are verified against the runbook.
 
@@ -319,7 +319,7 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 
 ### 4.6 Functions and views in `api`
 
-Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft and setting a slug are not refused by the database; the editor's pages are closed.
+Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft, setting a slug and uploading into the tenant's private folder are not refused by the database; the editor's pages are closed.
 
 | Editor function | What holds |
 |---|---|
@@ -410,7 +410,7 @@ There is one draft per entry and no history inside it. History is the published 
 | `media-public` | Everyone | `{tenant_slug}/{asset_id}/{filename}` | The worker only |
 | `delivery` | Everyone | `{tenant_slug}/releases/{N}.json`, `{tenant_slug}/current.json` | The worker only |
 
-- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`, **byte for byte, with any EXIF and GPS data it holds** (a known weakness, and an open issue). A public file never changes; replacing an image makes a new asset.
+- **`media-private` is never public.** A file becomes public only when a release refers to it: the worker copies it to `media-public`, **byte for byte, with any EXIF and GPS data it holds** (a known weakness, open issue S35). A public file never changes; replacing an image makes a new asset.
 - **Uploads are JPEG, PNG or WebP, at most 20 MB.** The server reads the file and derives its type, size and hash; the worker derives them again at publish rather than trusting what was registered.
 - **Media are delivered at `https:` addresses only.** The one exception is a local stack, recognised by the worker's own Supabase address being `http:` on a loopback host, never by a setting.
 
@@ -622,7 +622,7 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 - **The console** shows requests, releases, deliveries and the audit log per tenant, read-only.
 - **Backups: none** (accepted, decision 74). So no restore is possible. With Supabase Pro, its daily backups would restore the whole project; restoring one tenant isn't supported (decision 55).
 - **Migrations are additive and forward-only. Guarantee.** With no staging and no backups, a migration is first rehearsed on a local stack as an upgrade of a database that holds rows, with the full suite, then pushed to production **before** the code that needs it.
-- **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content first, **wait until it has left public storage** (§7.2), and only then suspend); revoke an editor (immediate, apart from a preview token or signed media address already handed out, which lasts up to 10 minutes); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in the operations runbook.
+- **In an incident:** suspend a tenant (stops its publishing and closes its editor pages; its site keeps serving the last release, and the sweep skips it, so withdraw content first, **wait until it has left public storage** (§7.2), and only then suspend); revoke an editor (immediate, apart from what was already handed out: a preview token or a media address signed by the CMS lasts up to 10 minutes, and one an editor signed directly with Storage can last longer); restore an older revision and publish it; unpublish, which also removes the content from public storage (§7.2); rotate a secret. The steps are in the operations runbook.
 
 ### 8.5 Testing
 

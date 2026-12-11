@@ -31,7 +31,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [19](#19) | Email changes need both addresses to confirm | Active |  |
 | [20](#20) | Verifying that the passwordless hook stays active | Active in part | Still checked after every Auth change; what is checked is inverted by 72 |
 | [21](#21) | `secure_password_change` enabled as additional protection | Active | Additional protection; a password now signs in (72) |
-| [22](#22) | The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP | Active in part | Still how execution is proven; since 72 a password signs in and the other methods are refused |
+| [22](#22) | The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP | Active in part | Still how execution is proven; since 72 a password signs in, and what the hook refuses is listed in §4.4 |
 | [23](#23) | Rich-text dependencies and the editor entry point | Active |  |
 | [24](#24) | `packages/schema` may depend on `@litljomi/rich-text`'s main entry point | Active |  |
 | [25](#25) | Reference extraction by a recursive walk; canonical UUIDs | Active |  |
@@ -222,7 +222,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 22
 
-*Active in part. Still how execution is proven; since 72 a password signs in and the other methods are refused.*
+*Active in part. Still how execution is proven; since 72 a password signs in, and what the hook refuses is listed in §4.4.*
 
 22. **The hook's execution as `supabase_auth_admin` is proven over HTTP, not by a role switch in pgTAP (correction to Task 4 Step 4b; Einar, 2026-11-02).** The pgTAP role `postgres` is not a superuser and cannot `set role supabase_auth_admin` (permission denied), and supautils reserves that membership, so it cannot be granted (verified on the local stack, 2026-11-02). Einar chose, in chat, "Static grants + HTTP (Recommended)": the allowed and refused cases run in pgTAP as the test role; pgTAP proves exactly what `supabase_auth_admin` may do (execute on the hook, the `aclexplode` grantees, `usage` on `private`, nothing else in `api`, `cms` or `private`); execution as that role is proven by Supabase Auth itself, which connects as `supabase_auth_admin` and whose hook fails closed: Step 4b's HTTP spot check (magic link succeeds, password sign-in 403) and Task 12's HTTP regression. No harness change.
 
