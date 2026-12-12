@@ -8,7 +8,7 @@ import { isSafeHref } from './safe-url.ts';
 // Editor configuration for the v1 node set. Anything the schema does not allow is switched off,
 // so pasted tables, colours, strike-through and the like are dropped by the parser (§5.4).
 
-/** A link mark's target: an external `href` or an `entry` reference (§5.4). */
+/** A link mark's target: an external `href`, an `entry` reference or a file (`asset`) (§5.4). */
 /**
  * Tiptap Link's `isAllowedUri`: asked for every href it parses, sets or renders. An entry link has
  * no href, and Tiptap's renderHTML still asks about it, so `undefined` is allowed (no href attribute
@@ -18,11 +18,12 @@ import { isSafeHref } from './safe-url.ts';
 export const isAllowedUri = (url: unknown): boolean => url === undefined || (typeof url === 'string' && isSafeHref(url));
 
 const hasTarget = (attrs: unknown): boolean => {
-  const { href, entry } = (attrs ?? {}) as { href?: unknown; entry?: unknown };
-  return (typeof href === 'string' && href !== '') || (typeof entry === 'object' && entry !== null);
+  const { href, entry, asset } = (attrs ?? {}) as { href?: unknown; entry?: unknown; asset?: unknown };
+  return (typeof href === 'string' && href !== '') || (typeof entry === 'object' && entry !== null) || (typeof asset === 'object' && asset !== null);
 };
 
-// `entry` is set by the editor's link dialog, never parsed from pasted HTML. `setLink` and
+// `entry` and `asset` (a file of the library) are set by the editor's link dialog, never parsed
+// from pasted HTML. `setLink` and
 // `toggleLink` refuse a new link with neither target: the schema would reject it on save
 // (Task 14 security r2). `toggleLink` without one still removes an existing link.
 const HubLink = Link.extend({
@@ -30,6 +31,7 @@ const HubLink = Link.extend({
     return {
       href: { default: undefined },
       entry: { default: undefined, parseHTML: () => undefined, renderHTML: () => ({}) },
+      asset: { default: undefined, parseHTML: () => undefined, renderHTML: () => ({}) },
     };
   },
   addCommands() {

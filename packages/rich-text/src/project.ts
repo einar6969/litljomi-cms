@@ -5,6 +5,11 @@ export interface RichTextResolver {
   asset(id: string): { url: string; width: number; height: number } | null;
   entryPath(id: string): string | null;
   /**
+   * A file a link points to (a PDF of the library): its delivery URL, or null when it is unknown or
+   * not a document. Absent: every file link is unresolved, and its mark removed.
+   */
+  file?(id: string): { url: string } | null;
+  /**
    * The local stack's own loopback http origin, given only when the media are served by a local
    * stack (enhancement A4): asset URLs on exactly that origin are then kept too. Absent or null:
    * `https:` only.
@@ -51,6 +56,11 @@ function projectInline(n: RichTextInline, r: RichTextResolver): ProjectedInline 
       marks.push(m);
     } else if (m.attrs.href !== undefined) {
       marks.push({ type: 'link', attrs: { href: m.attrs.href } });
+    } else if (m.attrs.asset !== undefined) {
+      // Checked as an image's URL is: https, or http on exactly the local stack's origin.
+      const file = r.file?.(m.attrs.asset._ref) ?? null;
+      const url = file === null ? null : canonicalMediaUrl(file.url, r.localMediaOrigin ?? null);
+      if (url !== null) marks.push({ type: 'link', attrs: { href: url } });
     } else {
       const path = r.entryPath(m.attrs.entry._ref);
       if (path !== null && isRootRelativePath(path)) marks.push({ type: 'link', attrs: { href: path } });
@@ -105,7 +115,8 @@ const projectItems = (items: RichTextListItem[], r: RichTextResolver): Projected
   });
 
 /**
- * Resolves references: images get their delivery URL and size; entry links become path links.
+ * Resolves references: images get their delivery URL and size; entry links become path links;
+ * file links become links to the file's delivery URL.
  *
  * Resolver output is checked, not trusted: an entry path must be root-relative (`/x`, not `//x`
  * or `/\x`) and an asset URL must be `https:`, or `http:` on exactly the resolver's

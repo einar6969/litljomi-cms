@@ -17,8 +17,9 @@ export interface ContextAsset {
   id: string;
   filename: string;
   mime: string;
-  width: number;
-  height: number;
+  /** Null for a PDF (LB-32), which has no size. */
+  width: number | null;
+  height: number | null;
   focal_x: number | null;
   focal_y: number | null;
   default_alt: string | null;
@@ -68,8 +69,9 @@ export function buildProjectionContext(o: {
       return {
         id: a.id,
         url: o.mediaUrl(a.public_path),
-        width: a.width,
-        height: a.height,
+        // A PDF has no size; `resolveAsset` never delivers one as an image, only `resolveFile` as a link.
+        width: a.width ?? 0,
+        height: a.height ?? 0,
         mime: a.mime,
         alt: a.default_alt ?? '',
         focal: a.focal_x !== null && a.focal_y !== null ? { x: a.focal_x, y: a.focal_y } : null,

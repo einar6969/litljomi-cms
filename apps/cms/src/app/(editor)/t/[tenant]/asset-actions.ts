@@ -1,5 +1,6 @@
 'use server';
 
+import { supportsDocuments } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { MAX_LIBRARY_PAGE } from '@/editor/media/library-filter';
@@ -8,6 +9,8 @@ import { loadPickerFiles } from '@/editor/server/library';
 import { inspectImage } from '@/editor/server/image-metadata';
 import { ensureThumbnail } from '@/editor/server/thumbnail';
 import { EXTENSION_BY_MIME, MEDIA_PRIVATE_BUCKET, previewUrl, SAFE_FILENAME } from '@/editor/upload';
+import { inspectPdf, looksLikePdf } from '@/lib/public-pdf';
+import { getModule } from '@/modules/registry';
 import {
   assetChangeShape,
   assetIdShape,
@@ -35,7 +38,7 @@ const MAX_PATH_LENGTH = 200;
 
 type Failure = 'invalid' | 'auth' | 'error';
 
-export type RegisterAssetResult = { ok: true; assetId: string } | { ok: false; code: Failure | 'type' | 'size' };
+export type RegisterAssetResult = { ok: true; assetId: string } | { ok: false; code: Failure | 'type' | 'size' | 'locked' };
 export type AssetPreviewResult =
   | { ok: true; url: string; thumbnail: boolean; defaultAlt: string | null; focalX: number | null; focalY: number | null }
   | { ok: false; code: Failure };
@@ -56,9 +59,10 @@ const registerArgs = z.object({
  * Registers an original the editor has just uploaded to `media-private` (§5.6). The tenant comes
  * only from `api.my_tenants` and must be active; the path must be exactly
  * `${tenant.id}/${assetId}/${filename}`. The object is read back with the editor's session (Storage
- * RLS), and its type, size, dimensions and SHA-256 come from its bytes (`inspectImage`): an object
- * that is not really a JPEG, PNG or WebP of at most 20 MB, or not of the type its name says, is
- * refused and never registered. `register_asset` checks the membership and the path again. Once
+ * RLS), and its type, size, dimensions and SHA-256 come from its bytes (`inspectImage`, or
+ * `inspectPdf` for a PDF): an object that is not really a JPEG, PNG or WebP of at most 20 MB, or a
+ * PDF of at most 50 MB that both readers open and that has a public copy, in a tenant whose module
+ * takes documents, or that is not of the type its name says, is refused and never registered. `register_asset` checks the membership and the path again. Once
  * registered, the thumbnail is made from the bytes already read, stored and recorded
  * (`ensureThumbnail`); the registration stands whether or not that succeeds.
  */
@@ -75,7 +79,11 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
     const object = await client.storage.from(MEDIA_PRIVATE_BUCKET).download(args.data.path);
     if (object.error || !object.data) return { ok: false, code: 'error' };
     const bytes = new Uint8Array(await object.data.arrayBuffer());
-    const image = await inspectImage(bytes);
+    // A PDF only where the tenant's module takes documents (LB-32): enforced here, whatever the
+    // browser offered. The database and the bucket allow PDFs for every tenant.
+    const pdf = looksLikePdf(bytes);
+    if (pdf && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return { ok: false, code: 'type' };
+    const image = pdf ? await inspectPdf(bytes) : await inspectImage(bytes);
     if (!image.ok) return { ok: false, code: image.reason };
     if (!args.data.filename.endsWith(`.${EXTENSION_BY_MIME[image.mime]}`)) return { ok: false, code: 'type' };
 
@@ -91,8 +99,11 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
       p_sha256: image.sha256,
     });
     if (result.error) return { ok: false, code: authOrError(result) };
-    const asset = { id: args.data.assetId, tenant_id: tenant.id, original_path: args.data.path, thumb_path: null };
-    await ensureThumbnail(client, asset, bytes).catch(() => null);
+    // A PDF has no thumbnail (no page is drawn); the library shows a document's own symbol.
+    if (!pdf) {
+      const asset = { id: args.data.assetId, tenant_id: tenant.id, original_path: args.data.path, thumb_path: null };
+      await ensureThumbnail(client, asset, bytes).catch(() => null);
+    }
     return { ok: true, assetId: args.data.assetId };
   } catch {
     return { ok: false, code: 'error' };
@@ -227,24 +238,27 @@ const pickerArgs = z.object({
   tenantSlug: z.string(),
   q: z.string().max(MAX_QUERY_LENGTH),
   page: z.number().int().min(1).max(MAX_LIBRARY_PAGE),
+  kind: z.enum(['image', 'document']),
 });
 
 /**
  * The library in pick mode, for an image field or a list of images (docs-1.0:docs/plans/media-library.md
- * section 6.3, slice L6): the tenant's images, newest first, narrowed by the search (trimmed), every
+ * section 6.3, slice L6), or for a rich-text link to a PDF (`kind: 'document'`, LB-32): the tenant's images (or PDFs), newest first, narrowed by the search (trimmed), every
  * page of 60 up to `page`, with their thumbnails signed (`loadPickerFiles`). The tenant comes only
  * from `api.my_tenants` and must be active; RLS decides what `api.asset_list` returns. A database
  * error answers the generic error, never an empty list.
  */
-export async function pickerFilesAction(tenantSlug: string, q: string, page: number): Promise<PickerFilesResult> {
-  const args = pickerArgs.safeParse({ tenantSlug, q, page });
+export async function pickerFilesAction(tenantSlug: string, q: string, page: number, kind: 'image' | 'document' = 'image'): Promise<PickerFilesResult> {
+  const args = pickerArgs.safeParse({ tenantSlug, q, page, kind });
   if (!args.success) return { ok: false, code: 'invalid' };
   try {
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { ok: false, code: 'auth' };
     const tenant = await resolveTenant(client, args.data.tenantSlug);
     if (!tenant || !isActive(tenant)) return { ok: false, code: 'invalid' };
-    const listed = await loadPickerFiles(client, tenant.id, args.data.q.trim(), args.data.page);
+    // PDFs only where the module takes documents (LB-32).
+    if (args.data.kind === 'document' && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return { ok: false, code: 'invalid' };
+    const listed = await loadPickerFiles(client, tenant.id, args.data.q.trim(), args.data.page, args.data.kind);
     return {
       ok: true,
       hasMore: listed.hasMore,

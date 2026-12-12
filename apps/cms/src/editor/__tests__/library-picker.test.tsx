@@ -86,7 +86,7 @@ describe('LibraryPicker', () => {
     const [titleId, fieldId] = dialog().getAttribute('aria-labelledby')!.split(' ');
     expect(document.getElementById(titleId!)!.textContent).toBe(t.picker.titleMany);
     expect(document.getElementById(fieldId!)!.textContent).toBe('Myndir');
-    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1);
+    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image');
     // Each file is an option named by its file name and alt text; its thumbnail is decorative.
     expect(options().map((o) => o.getAttribute('aria-label'))).toEqual(['mynd-1.jpg', 'mynd-2.jpg, Önnur mynd', 'mynd-3.jpg']);
     expect(options()[0]!.querySelector('img')!.getAttribute('alt')).toBe('');
@@ -166,11 +166,11 @@ describe('LibraryPicker', () => {
     await type(search, 'brauð');
     await act(async () => search.form!.requestSubmit());
     await until(() => expect(dialog().textContent).toContain(t.library.none));
-    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, 'brauð', 1);
+    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, 'brauð', 1, 'image');
     mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1)], hasMore: false });
     await act(async () => button(t.entries.filter.clear)!.click());
     await until(() => expect(options()).toHaveLength(1));
-    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 1);
+    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 1, 'image');
   });
 
   it('shows the empty library with its sentence', async () => {
@@ -186,7 +186,7 @@ describe('LibraryPicker', () => {
     mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1), file(2), file(3), file(4)], hasMore: false });
     await act(async () => button(t.library.more)!.click());
     await until(() => expect(options()).toHaveLength(4));
-    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 2);
+    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 2, 'image');
     expect(options()[1]!.getAttribute('aria-selected')).toBe('true');
     expect(button(t.library.more)).toBeUndefined();
   });
@@ -225,7 +225,7 @@ describe('LibraryPicker', () => {
     await until(() => expect(mocks.registerAssetAction).toHaveBeenCalledTimes(2));
     mocks.pickerFilesAction.mockClear();
     await act(async () => releaseFirst());
-    await until(() => expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1));
+    await until(() => expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image'));
     expect(dialog().querySelector('[data-testid="upload-summary"]')!.textContent).toBe(t.upload.resultMany.replace('{n}', '2'));
     const [first, second] = mocks.registerAssetAction.mock.calls.map((c) => c[1] as string);
     await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());

@@ -26,3 +26,24 @@ function blocks(bs: RichTextBlock[], sep: string): string {
 export function toPlainText(doc: RichTextDoc): string {
   return blocks(doc.content, '\n\n');
 }
+
+/** The files the document's links point to (`asset` link targets), in document order, repeats included. */
+export function fileLinkRefs(doc: RichTextDoc): string[] {
+  const out: string[] = [];
+  const walk = (bs: RichTextBlock[]): void => {
+    for (const b of bs) {
+      if (b.type === 'paragraph' || b.type === 'heading') {
+        for (const n of b.content ?? []) {
+          if (n.type !== 'text') continue;
+          for (const m of n.marks ?? []) if (m.type === 'link' && m.attrs.asset !== undefined) out.push(m.attrs.asset._ref);
+        }
+      } else if (b.type === 'bulletList' || b.type === 'orderedList') {
+        for (const item of b.content) walk(item.content);
+      } else if (b.type === 'blockquote') {
+        walk(b.content);
+      }
+    }
+  };
+  walk(doc.content);
+  return out;
+}

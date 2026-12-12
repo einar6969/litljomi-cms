@@ -13,7 +13,8 @@ import { Wordmark } from './Wordmark';
 import { LinkPending } from './LinkPending';
 
 type Props = {
-  tenant?: { slug: string; name: string };
+  /** `documents`: the module takes PDFs (`supportsDocuments`), so the library is „Myndir og skjöl“. */
+  tenant?: { slug: string; name: string; documents?: boolean };
   sections?: NavSection[];
   /** The signed-in account: its address, shown in the account entry, and where that entry leads. */
   account: { email: string; href: string };
@@ -152,7 +153,7 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
               <li>
                 <NavLink href={`${base}/assets`} here={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`)} go={glideTo}>
                   <Icon name="image" />
-                  {t.library.title}
+                  {tenant.documents ? t.library.titleDocuments : t.library.title}
                 </NavLink>
               </li>
               {/* H2: the trash, beside the library (docs-1.0:docs/plans/2026-12-03-trash.md section 7). */}

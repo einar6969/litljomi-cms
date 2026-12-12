@@ -203,7 +203,13 @@ export function FileThumb({ file }: { file: Pick<LibraryFile, 'id' | 'kind' | 't
 
   return (
     <span className="lib-thumb">
-      {src !== null ? (
+      {file.kind === 'document' ? (
+        // A PDF has no thumbnail (LB-32): its symbol, and what it is.
+        <span className="lib-doc">
+          <Icon name="file" size={20} />
+          <span>{t.library.pdf}</span>
+        </span>
+      ) : src !== null ? (
         <img
           src={src}
           alt=""

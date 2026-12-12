@@ -45,7 +45,7 @@ const projectType = defineType({
     categories: list(select({ label: 'Flokkur', options: CATEGORIES }), { label: 'Flokkar', max: 7 }),
     heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     images: list(image({ label: 'Mynd' }), { label: 'Myndir (sú fyrsta er aðalmynd)', required: true, min: 1, max: 40 }),
-    body: richText({ label: 'Texti' }),
+    body: richText({ label: 'Texti', documents: true }),
     facts: group({
       label: 'Staðreyndir',
       fields: {
@@ -89,7 +89,7 @@ const newsType = defineType({
     image: image({ label: 'Aðalmynd', required: true }),
     heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     gallery: list(image({ label: 'Mynd' }), { label: 'Fleiri myndir', max: 20 }),
-    body: richText({ label: 'Texti' }),
+    body: richText({ label: 'Texti', documents: true }),
     relatedProject: reference({ label: 'Tengt verk', to: ['project'] }),
     videos: list(video({ label: 'Myndband', still: 'required' }), { label: 'Myndbönd', max: 6 }),
   },

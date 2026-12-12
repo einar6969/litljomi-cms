@@ -9,8 +9,11 @@
 // This file imports nothing from the app, so the integration tests run the same query builder.
 import { MAX_QUERY_LENGTH, titlePattern } from '../entry-list-filter';
 
-/** The quick filters: images whose default alt text is empty, and files nothing uses (plan section 4.1). */
-export const LIBRARY_FILTERS = ['missing-alt', 'unused'] as const;
+/**
+ * The quick filters: images whose default alt text is empty, and files nothing uses (plan section
+ * 4.1); and, offered only where the module takes documents (LB-32), images or PDFs alone.
+ */
+export const LIBRARY_FILTERS = ['missing-alt', 'unused', 'images', 'documents'] as const;
 export type LibraryFilter = (typeof LIBRARY_FILTERS)[number];
 
 /** The sort choices, in the order the menu offers them. The first is the default. */
@@ -80,6 +83,12 @@ export function applyLibraryFilter<Q extends LibraryQuery<Q>>(query: Q, state: P
       return searched.is('missing_alt', true);
     case 'unused':
       return searched.is('in_use', false);
+    // `kind` is 'image' or 'document' (api.asset_list); a pattern with no wildcard matches exactly,
+    // which keeps the query to the methods above (a further method makes the client's types too deep).
+    case 'images':
+      return searched.ilike('kind', 'image');
+    case 'documents':
+      return searched.ilike('kind', 'document');
     default:
       return searched;
   }

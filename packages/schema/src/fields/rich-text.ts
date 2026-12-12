@@ -1,6 +1,6 @@
-import { projectRichText, richTextDocSchema, type ProjectedRichTextDoc, type RichTextDoc } from '@litljomi/rich-text';
+import { fileLinkRefs, projectRichText, richTextDocSchema, type ProjectedRichTextDoc, type RichTextDoc } from '@litljomi/rich-text';
 import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
-import { resolveAsset, resolveEntry } from '../projection.ts';
+import { resolveAsset, resolveEntry, resolveFile } from '../projection.ts';
 
 export interface RichTextOptions {
   label: string;
@@ -11,10 +11,19 @@ export interface RichTextOptions {
    * images already in a document are kept either way, and the schema snapshot does not record it.
    */
   images?: boolean;
+  /**
+   * The text may link to PDF documents of the media library (off by default; LB-32). Unlike
+   * `images`, it is enforced: a field without it refuses a file link on publish, and a module whose
+   * fields never have it can't upload a PDF (`supportsDocuments`). Not in the schema snapshot.
+   */
+  documents?: boolean;
 }
 
-/** A rich-text field; `images` is present, and true, only when the option is on. */
-export type RichTextField = FieldKind<RichTextDoc, ProjectedRichTextDoc> & { images?: true };
+/** A rich-text field; `images` and `documents` are present, and true, only when the option is on. */
+export type RichTextField = FieldKind<RichTextDoc, ProjectedRichTextDoc> & { images?: true; documents?: true };
+
+const FILE_LINKS_MESSAGE = 'this text may not link to files (the field has no documents option)';
+const noFileLinks = richTextDocSchema.refine((doc) => fileLinkRefs(doc).length === 0, { message: FILE_LINKS_MESSAGE });
 
 export function richText(o: RichTextOptions): RichTextField {
   const required = o.required ?? false;
@@ -24,14 +33,16 @@ export function richText(o: RichTextOptions): RichTextField {
     required,
     // Only when on, so a field without the option is exactly what it was before the option existed.
     ...(o.images === true ? { images: true as const } : {}),
+    ...(o.documents === true ? { documents: true as const } : {}),
     draftSchema: () => draftOf(richTextDocSchema),
-    publishSchema: () => publishOf(richTextDocSchema, required),
+    publishSchema: () => publishOf(o.documents === true ? richTextDocSchema : noFileLinks, required),
     project: (v, ctx) =>
       v == null
         ? null
         : projectRichText(v, {
             asset: (id) => resolveAsset(ctx, id),
             entryPath: (id) => resolveEntry(ctx, id)?.path ?? null,
+            file: (id) => (o.documents === true ? resolveFile(ctx, id) : null),
             localMediaOrigin: ctx.localMediaOrigin ?? null,
           }),
     tsType: () => 'ProjectedRichTextDoc | null',

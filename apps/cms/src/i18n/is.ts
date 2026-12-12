@@ -354,6 +354,11 @@ export const is = {
       linkUrl: 'Vefslóð',
       setLink: 'Setja tengil',
       removeLink: 'Fjarlægja tengil',
+      // LB-32, approved by Einar 2026-12-12: a link to a PDF of the library, in a field with `documents`.
+      linkFile: 'Tengja við skjal',
+      pickFile: 'Velja skjal',
+      fileLinked: 'Tengill á skjalið {heiti}',
+      noFiles: 'Engin PDF-skjöl eru í safninu. Hladdu upp PDF-skjölum í safnið.',
       // LABAK stage 3 (DRAFT): the toolbar's button that inserts an image from the library, in a
       // field that allows images.
       image: 'Mynd',
@@ -467,6 +472,10 @@ export const is = {
   // in editor/media/library-format.ts (singular when n ends in 1 but not in 11).
   library: {
     title: 'Myndasafn',
+    // LB-32, approved by Einar 2026-12-12: the library's name, and its type filters, in a module
+    // whose fields take PDF documents (`supportsDocuments`); other modules keep „Myndasafn“.
+    titleDocuments: 'Myndir og skjöl',
+    pdf: 'PDF-skjal',
     filesOne: '{n} skrá',
     filesMany: '{n} skrár',
     unusedOne: '{u} ónotuð',
@@ -486,6 +495,8 @@ export const is = {
       list: 'Sýna sem lista',
     },
     filter: {
+      images: 'Myndir',
+      documents: 'PDF-skjöl',
       missingAlt: 'Vantar alt-texta',
       unused: 'Ónotaðar',
     },
@@ -606,6 +617,10 @@ export const is = {
     processing: 'Vinn úr skránni…',
     done: 'Lokið',
     failed: 'Ekki tókst að hlaða skránni upp.',
+    // LB-32, approved by Einar 2026-12-12: in a module that takes PDF documents.
+    typeDocuments: 'Aðeins er hægt að hlaða upp JPEG-, PNG- eða WebP-myndum og PDF-skjölum.',
+    pdfSize: 'PDF-skjal má ekki vera stærra en 50 MB.',
+    pdfUnreadable: 'Ekki er hægt að opna þetta PDF-skjal. Það getur verið læst með lykilorði eða skemmt. Vistaðu það aftur sem PDF og reyndu á ný.',
     remove: 'Fjarlægja af lista',
     progress: 'Búið að hlaða upp {done} af {total} skrám.',
     resultOne: '{n} skrá er komin í safnið.',

@@ -9,7 +9,8 @@ import { t } from '@/i18n/is';
 export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
 
 /** A file as the picker hands it to a form: its id and its default alt text. */
-export type PickedFile = { id: string; defaultAlt: string | null };
+/** A chosen file; `filename` when the picker listed it (a document link names it, LB-32). */
+export type PickedFile = { id: string; defaultAlt: string | null; filename?: string };
 
 /** One file for an image field, or several for a list of images. */
 export type PickMode = 'one' | 'many';

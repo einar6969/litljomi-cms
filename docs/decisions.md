@@ -99,6 +99,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active |  |
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
+| [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
 
 ## The decisions
 
@@ -1115,4 +1116,16 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     What this settles (migration `20261212110000_move_release`, architecture §4.5 and §5.1):
     1. **The sweep builds a release for a tenant whose published entries were moved** since its latest building or delivered release began, less 15 s, once the last move is 30 s old. A failed release counts for nothing; a move after it lets the tenant build at once, as a publish does.
     2. **`service_role` reads four columns of `cms.audit_log`:** `tenant_id`, `action`, `target_id`, `at`. Not `actor_id` or `details`, and still no `UPDATE` or `DELETE`. Until then it read none, which `070_audit` asserted. This follows from reading the moves from the audit log, which the approved proposal named; Einar is told of it in the report.
+
+### 90
+
+*Active.*
+
+90. **PDF documents in the library, linked from text (Einar, 2026-12-12).** On DLD's request to put several-page PDFs on their pages (LB-32). Einar in chat, verbatim: "I agree with the proposed scope: PDF assets within the existing media library, incorporated into content through native file references in rich-text links. No viewer, page extraction, thumbnails or unnecessary SDK changes." "D1: Approve PDF support only." "D2: I agree in principle with the proposed metadata-handling policy, including the documented limitation regarding embedded-image metadata. Establish a reliable and proportionate PDF validation and rewriting approach. A file signature check alone is insufficient. Avoid developing custom PDF processing infrastructure." "D3: Recommend a sensible PDF-specific file size limit based on actual storage and processing constraints. Do not automatically inherit the existing 20 MB image limit." And on the proposal: "Approve the proposed libraries, processing approach, metadata policy and 50 MB PDF limit. Verify the production storage configuration and resource consumption near that limit. Retain the existing 20 MB image limit." "PDF support should, however, be an opt-in module capability, following the existing conventions for rich-text images." "Enforce these capabilities server-side, not merely through conditional UI controls." "Keep this generic and lightweight, without tenant-specific logic or a broader capability-management framework."
+
+    What this settles (migration `20261212120000_pdf_documents`, architecture §5.4, §5.6 and §10.2):
+    1. **PDF is the one document type.** Other documents stay out (§10.2).
+    2. **Opt-in per rich-text field** (`documents: true`); a module takes PDFs when one of its fields has it. Enforced by the CMS server (upload, picker) and the worker (publish), not by the interface alone. The database and the bucket allow PDFs for every tenant, since the database knows no modules (§4.1).
+    3. **The public copy** as §5.6 describes it, with pdf-lib and pdfjs; the limitation on metadata inside non-JPEG images and fonts is accepted.
+    4. **50 MB for a PDF,** the project's upload limit; 20 MB for an image, as before. Measured on a 48.9 MB PDF of ten photographs (2026-12-12, local): the upload's check 0.3 s, the check before the commit 0.1 s, the build's copy 0.1 s, at most about 230 MB more memory.
 

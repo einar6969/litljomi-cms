@@ -40,6 +40,8 @@ export type FieldProps = {
   still?: 'required' | 'optional';
   /** A rich-text field's editor can insert images from the library. */
   images?: boolean;
+  /** A rich-text field's text may link to PDFs of the library (LB-32). */
+  documents?: boolean;
 };
 
 /**

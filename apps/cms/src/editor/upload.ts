@@ -2,10 +2,11 @@ import { slugify } from '@litljomi/cms-schema/src/slugify.ts';
 import { supabasePublicEnv } from '@/lib/supabase/env';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
-// Image upload rules shared by the browser (checked before upload) and the server (checked again on
-// the real object, editor/server/image-metadata.ts). Accepted: JPEG, PNG, WebP; at most 20 MB
-// (spec §5.6). The `media-private` bucket enforces the same limits, and the asset row's constraints
-// are the database's own check. (A deep import of slugify: the schema package's barrel loads
+// Upload rules shared by the browser (checked before upload) and the server (checked again on the
+// real object, editor/server/image-metadata.ts and lib/public-pdf.ts). Accepted: JPEG, PNG, WebP at
+// most 20 MB (spec §5.6), and, for a module whose fields take documents, PDF at most 50 MB (LB-32).
+// The `media-private` bucket takes all four up to 50 MB, and the asset row's constraints are the
+// database's own check of each type's limit. (A deep import of slugify: the schema package's barrel loads
 // node:crypto, which a browser cannot.)
 
 export const MEDIA_PRIVATE_BUCKET = 'media-private';
@@ -13,18 +14,31 @@ export const MAX_UPLOAD_BYTES = 20_971_520;
 /** Editor previews (thumbnails, and an original only where a file has none) are signed for 10 minutes (spec §5.6). */
 export const PREVIEW_SECONDS = 600;
 
-export const EXTENSION_BY_MIME = {
+/** The largest PDF (decision D3, 2026-12-12); lib/public-pdf.ts has the same number, and a test holds them equal. */
+export const MAX_PDF_BYTES = 52_428_800;
+export const PDF_MIME = 'application/pdf';
+
+const IMAGE_EXTENSIONS = {
   'image/jpeg': 'jpg',
   'image/png': 'png',
   'image/webp': 'webp',
 } as const;
 
-export type AcceptedMime = keyof typeof EXTENSION_BY_MIME;
+export const EXTENSION_BY_MIME = { ...IMAGE_EXTENSIONS, [PDF_MIME]: 'pdf' } as const;
 
-export const isAcceptedMime = (mime: unknown): mime is AcceptedMime => typeof mime === 'string' && Object.hasOwn(EXTENSION_BY_MIME, mime);
+/** An image type of the library. */
+export type AcceptedMime = keyof typeof IMAGE_EXTENSIONS;
+/** Any file type of the library: an image, or a PDF where the module takes documents. */
+export type FileMime = keyof typeof EXTENSION_BY_MIME;
+
+export const isAcceptedMime = (mime: unknown): mime is AcceptedMime => typeof mime === 'string' && Object.hasOwn(IMAGE_EXTENSIONS, mime);
+export const isPdfMime = (mime: unknown): mime is typeof PDF_MIME => mime === PDF_MIME;
+
+/** What a file chooser may offer: images, or images and PDFs (`documents`). */
+export const acceptFor = (documents: boolean): string => (documents ? 'image/jpeg,image/png,image/webp,application/pdf' : 'image/jpeg,image/png,image/webp');
 
 /** What safeFilename produces: one lowercase ASCII segment and the extension of an accepted type. */
-export const SAFE_FILENAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp)$/;
+export const SAFE_FILENAME = /^[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp|pdf)$/;
 
 const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MAX_STEM_LENGTH = 80;
@@ -34,28 +48,29 @@ const MAX_STEM_LENGTH = 80;
  * extension, transliterated like slugs (decision 2), at most 80 characters, then the extension of
  * its type. Never empty, never `.` or `..`, never a path.
  */
-export function safeFilename(name: string, mime: AcceptedMime): string {
+export function safeFilename(name: string, mime: FileMime): string {
   const base = name.split(/[/\\]/).pop() ?? '';
   const dot = base.lastIndexOf('.');
   const stem = slugify(dot === -1 ? base : base.slice(0, dot))
     .slice(0, MAX_STEM_LENGTH)
     .replace(/-+$/, '');
-  return `${stem === '' ? 'mynd' : stem}.${EXTENSION_BY_MIME[mime]}`;
+  return `${stem === '' ? (isPdfMime(mime) ? 'skjal' : 'mynd') : stem}.${EXTENSION_BY_MIME[mime]}`;
 }
 
 export type PreparedUpload = { ok: true; assetId: string; filename: string; path: string } | { ok: false; reason: 'type' | 'size' };
 
 /**
- * Checks a chosen file before it is uploaded (unsupported or oversized images are refused before
- * upload) and names it: a fresh asset id (`crypto.randomUUID()`, spec §4.3), its storage file name
+ * Checks a chosen file before it is uploaded (unsupported or oversized files are refused before
+ * upload; a PDF only with `documents`, where the module takes them) and names it: a fresh asset id (`crypto.randomUUID()`, spec §4.3), its storage file name
  * (`safeFilename`) and the path `${tenantId}/${assetId}/${filename}` in `media-private` (§5.6). The
  * type is the browser's (from the file name); the server checks the real bytes after upload.
  * `tenantId` is the tenant the page resolved through `api.my_tenants`.
  */
-export function prepareUpload(file: File, tenantId: string): PreparedUpload {
+export function prepareUpload(file: File, tenantId: string, documents = false): PreparedUpload {
   if (!CANONICAL_UUID.test(tenantId)) throw new Error('prepareUpload: tenant id is not a canonical UUID');
-  if (!isAcceptedMime(file.type)) return { ok: false, reason: 'type' };
-  if (file.size <= 0 || file.size > MAX_UPLOAD_BYTES) return { ok: false, reason: 'size' };
+  const pdf = documents && isPdfMime(file.type);
+  if (!pdf && !isAcceptedMime(file.type)) return { ok: false, reason: 'type' };
+  if (file.size <= 0 || file.size > (pdf ? MAX_PDF_BYTES : MAX_UPLOAD_BYTES)) return { ok: false, reason: 'size' };
   const assetId = crypto.randomUUID();
   const filename = safeFilename(file.name, file.type);
   return { ok: true, assetId, filename, path: `${tenantId}/${assetId}/${filename}` };
@@ -74,7 +89,7 @@ export async function uploadOriginal(client: SupabaseClient, path: string, file:
 export type UploadRequest = Pick<XMLHttpRequest, 'open' | 'setRequestHeader' | 'send' | 'status' | 'responseText' | 'upload' | 'onload' | 'onerror' | 'onabort' | 'ontimeout'>;
 
 /** The only paths `uploadWithProgress` sends to: an original's, as `prepareUpload` makes it. */
-const UPLOAD_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp)$/;
+const UPLOAD_PATH = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/[a-z0-9]+(?:-[a-z0-9]+)*\.(?:jpg|png|webp|pdf)$/;
 
 /** Storage's refusal of the token itself (expired, malformed), as against a refusal by its policies. */
 const TOKEN_REFUSED = /jwt|token|\bexp\b/i;

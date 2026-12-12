@@ -89,11 +89,13 @@ describe('A4: media-private by tenant prefix and membership', () => {
     expect(await objectExists('media-private', moved)).toBe(false);
   });
 
-  it('A4: media-private refuses types other than JPEG, PNG and WebP', async () => {
-    const path = `${TENANT.labak}/${randomUUID()}/a.pdf`;
-    const { error } = await upload(await editorClient('editor_labak'), 'media-private', path, { contentType: 'application/pdf' });
-    expect(error).not.toBeNull();
-    expect(await objectExists('media-private', path)).toBe(false);
+  it('A4: media-private refuses types other than JPEG, PNG, WebP and PDF (PDF since LB-32)', async () => {
+    for (const [name, contentType] of [['a.html', 'text/html'], ['a.svg', 'image/svg+xml'], ['a.gif', 'image/gif']] as const) {
+      const path = `${TENANT.labak}/${randomUUID()}/${name}`;
+      const { error } = await upload(await editorClient('editor_labak'), 'media-private', path, { contentType });
+      expect(error, contentType).not.toBeNull();
+      expect(await objectExists('media-private', path)).toBe(false);
+    }
   });
 
   it('A4: editor cannot write media-public or delivery', async () => {

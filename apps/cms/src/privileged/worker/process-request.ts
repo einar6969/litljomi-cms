@@ -25,7 +25,8 @@ import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import { contextFromRead, localStackOrigin, publicMediaUrl, type ReadRef } from './projection-context';
-import { hasPublicCopy } from './public-copy';
+import { hasPublicCopy, hasPublicPdfCopy } from './public-copy';
+import { inspectPdf, looksLikePdf, PDF_MIME } from '../../lib/public-pdf';
 import { callRpc, isApiError } from './rpc';
 import { depthGuarded, issuesOf, validate, type Failure } from './validate';
 import { MEDIA_PRIVATE, privateMediaPath } from './storage-paths';
@@ -317,6 +318,10 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
   const ctx = contextFromRead(read.refs, module, (path) => publicMediaUrl(base, path), localStackOrigin(base));
   const unprojectable = project(type, draft.data, ctx);
   if (unprojectable) return reject(unprojectable);
+  // LB-32: a link's file must be a PDF, and every other use of a file an image. Checked here, on the
+  // stored type, because before the commit a new file has no public address to project.
+  const misused = misusedAssets(read.refs);
+  if (misused.length > 0) return reject({ code: 'asset_kind', assetIds: misused });
 
   // Decision 36.4: the originals the release build will copy must exist, or the request fails here.
   const pending = pendingOriginals(read);
@@ -338,6 +343,23 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
 
   const { title, sortAt } = type.queryColumns(draft.data);
   return { status: await commit(draft.version, title, sortAt) };
+}
+
+/** A reference at this path is a rich-text link's target (`…"marks"[n]."attrs"."asset"`), not an image. */
+const FILE_LINK_PATH = /\."marks"\[\d+\]\."attrs"\."asset"$/;
+const IMAGE_MIMES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** The assets referenced as what they are not: a link to anything but a PDF, an image use of anything but an image. */
+export function misusedAssets(refs: readonly ReadRef[]): string[] {
+  const out = new Set<string>();
+  for (const r of refs) {
+    // An asset the read gives no type for (another tenant's, an unknown id) is refused by the
+    // commit as an invalid reference, or here as a missing original; nothing to judge.
+    if (r.kind !== 'asset' || r.archived || r.mime === null) continue;
+    const ok = FILE_LINK_PATH.test(r.path) ? r.mime === PDF_MIME : IMAGE_MIMES.has(r.mime);
+    if (!ok) out.add(r.id);
+  }
+  return [...out];
 }
 
 /** A referenced asset whose original the release build will copy; `path` is null when it cannot be built. */
@@ -381,19 +403,20 @@ async function missingOriginals(assets: PendingOriginal[], originalExists: Origi
 }
 
 /** The metadata api.worker_asset_metadata returns for an asset. */
-type StoredMetadata = { id: string; original_path: string; mime: string; bytes: number; width: number; height: number; sha256: string };
+type StoredMetadata = { id: string; original_path: string; mime: string; bytes: number; width: number | null; height: number | null; sha256: string };
 
 /** The metadata fields compared with the original's bytes. */
 const METADATA_FIELDS = ['mime', 'bytes', 'width', 'height', 'sha256'] as const;
 
 /** An asset whose stored metadata is not what its original says: the differing fields, or why the original was refused. */
-export type MetadataMismatch = { id: string; fields: string[] } | { id: string; original: 'type' | 'size' | 'public_copy' };
+export type MetadataMismatch = { id: string; fields: string[] } | { id: string; original: 'type' | 'size' | 'locked' | 'public_copy' };
 
 /**
  * The pending assets (every one has an original in media-private, checked just before) whose
  * stored metadata differs from what their original's bytes say (`inspectImage`, the same
  * derivation the upload's server action uses), in reference order. An original that is not an
- * accepted image of at most 20 MB is a mismatch too, and so is one with no public copy (S35). The stored row is read through
+ * accepted image of at most 20 MB, or a PDF of at most 50 MB both readers open, is a mismatch too,
+ * and so is one with no public copy (S35, LB-32). The stored row is read through
  * api.worker_asset_metadata; an asset without one, or whose stored path is not the one checked,
  * counts as a mismatch of the path.
  */
@@ -411,13 +434,15 @@ async function mismatchedOriginals(
     // missingOriginals counted a null path as missing, so every path here is set.
     if (!row || asset.path === null || row.original_path !== asset.path) return { id: asset.id, fields: ['original_path'] };
     const bytes = await readOriginal(asset.path);
-    const derived = await inspectImage(bytes);
+    // A PDF (LB-32) is derived and checked as the upload checked it; its copy as the build makes it.
+    const pdf = looksLikePdf(bytes);
+    const derived = pdf ? await inspectPdf(bytes) : await inspectImage(bytes);
     if (!derived.ok) return { id: asset.id, original: derived.reason };
-    // bigint columns may arrive as numbers or strings; compare their text.
+    // bigint columns may arrive as numbers or strings; compare their text (a PDF's sizes are null).
     const fields = METADATA_FIELDS.filter((f) => String(row[f]) !== String(derived[f]));
     if (fields.length > 0) return { id: asset.id, fields };
     // S35: the build publishes the original without its metadata; a file that can't be is refused now.
-    return (await hasPublicCopy(bytes)) ? null : { id: asset.id, original: 'public_copy' };
+    return (await (pdf ? hasPublicPdfCopy(bytes) : hasPublicCopy(bytes))) ? null : { id: asset.id, original: 'public_copy' };
   };
   const results: Array<MetadataMismatch | null> = [];
   for (let i = 0; i < assets.length; i += ORIGINAL_READS_AT_A_TIME) {

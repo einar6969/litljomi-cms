@@ -8,14 +8,14 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
-import { prepareUpload, uploadWithProgress } from '../upload';
+import type { UploadReason } from './upload-queue';
+import { acceptFor, prepareUpload, uploadWithProgress } from '../upload';
 import { uploadResult } from './library-format';
 import { MAX_BATCH, UploadQueue, type QueueSnapshot, type UploadItem } from './upload-queue';
 
 /** The id of the file input, so the empty library's own button can open it (`UploadTrigger`). */
 export const UPLOAD_INPUT_ID = 'library-upload';
 
-const ACCEPT = 'image/jpeg,image/png,image/webp';
 
 type Props = {
   tenantId: string;
@@ -24,13 +24,29 @@ type Props = {
   newestHref: string;
   /** False while the library is empty: its empty state carries the button instead. */
   showButton: boolean;
+  /** The module takes PDFs (LB-32): the chooser offers them and the check before upload takes them. */
+  documents?: boolean;
 };
 
 const EMPTY: QueueSnapshot = { items: [], signedOut: false, dropped: 0, progress: { done: 0, total: 0 }, result: null };
 
-const REASONS = { type: t.editor.image.type, size: t.editor.image.size, error: t.upload.failed } as const;
+/** A failed file's reason, in words; where the module takes PDFs, the type line names them too. */
+export function reasonText(reason: UploadReason, documents: boolean): string {
+  switch (reason) {
+    case 'type':
+      return documents ? t.upload.typeDocuments : t.editor.image.type;
+    case 'size':
+      return t.editor.image.size;
+    case 'pdfSize':
+      return t.upload.pdfSize;
+    case 'pdf':
+      return t.upload.pdfUnreadable;
+    case 'error':
+      return t.upload.failed;
+  }
+}
 
-function stateText(item: UploadItem): string {
+function stateText(item: UploadItem, documents: boolean): string {
   switch (item.state) {
     case 'waiting':
       return t.upload.waiting;
@@ -41,7 +57,7 @@ function stateText(item: UploadItem): string {
     case 'done':
       return t.upload.done;
     case 'failed':
-      return REASONS[item.reason ?? 'error'];
+      return reasonText(item.reason ?? 'error', documents);
   }
 }
 
@@ -54,7 +70,7 @@ function stateText(item: UploadItem): string {
  * region; a failure is an alert. When a batch has brought files, the library loads again, newest
  * first, and one sentence says how many arrived and how many failed.
  */
-export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton }: Props) {
+export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton, documents = false }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [snapshot, setSnapshot] = useState(EMPTY);
@@ -71,7 +87,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton }: 
     if (queue.current === null) {
       const client = createBrowserEditorClient();
       queue.current = new UploadQueue({
-        prepare: (file) => prepareUpload(file, tenantId),
+        prepare: (file) => prepareUpload(file, tenantId, documents),
         upload: (path, file, onProgress) => uploadWithProgress(client, path, file, onProgress),
         register: (prepared) => registerAssetAction(tenantSlug, prepared.assetId, prepared.path, prepared.filename),
         onChange: setSnapshot,
@@ -119,7 +135,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton }: 
         ref={input}
         id={UPLOAD_INPUT_ID}
         type="file"
-        accept={ACCEPT}
+        accept={acceptFor(documents)}
         multiple
         hidden
         onChange={(e) => {
@@ -145,7 +161,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton }: 
       {shown ? (
         <section className="card sub lib-queue" aria-labelledby="upload-title" data-testid="upload-queue">
           <h2 id="upload-title">{t.upload.title}</h2>
-          <UploadQueueView snapshot={snapshot} queue={getQueue} />
+          <UploadQueueView snapshot={snapshot} queue={getQueue} documents={documents} />
         </section>
       ) : null}
     </>
@@ -167,7 +183,7 @@ export function UploadTrigger() {
  * files left out of a batch, the lost session with its way back, and a row per file with its state,
  * or its reason and "Reyna aftur". The library's upload and the picker's show the same.
  */
-export function UploadQueueView({ snapshot, queue }: { snapshot: QueueSnapshot; queue: () => UploadQueue }) {
+export function UploadQueueView({ snapshot, queue, documents = false }: { snapshot: QueueSnapshot; queue: () => UploadQueue; documents?: boolean }) {
   const { items, signedOut, dropped, progress, result } = snapshot;
   const running = progress.total > 0 && result === null;
   return (
@@ -208,10 +224,10 @@ export function UploadQueueView({ snapshot, queue }: { snapshot: QueueSnapshot; 
               <span className="lib-up-name">{item.name}</span>
               {item.state === 'failed' ? (
                 <span role="alert" className="err">
-                  {stateText(item)}
+                  {stateText(item, documents)}
                 </span>
               ) : (
-                <span className="help">{stateText(item)}</span>
+                <span className="help">{stateText(item, documents)}</span>
               )}
               {/* The bar moves by transform, never width (docs/editor-craft.md section 4); the words say the percentage. */}
               {item.state === 'uploading' ? (

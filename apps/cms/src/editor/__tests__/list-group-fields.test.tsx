@@ -335,7 +335,7 @@ describe('a list of images (media library L6)', () => {
       { _ref: id(1), _kind: 'asset', alt: '' },
     ]);
     expect(new Set(list.map((i) => i._key)).size).toBe(4);
-    expect(assetActions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1);
+    expect(assetActions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image');
     // The dialog was a list's, for several files.
     expect($('[data-testid="list-no-room"]')).toBeNull();
   });

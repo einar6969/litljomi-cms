@@ -1,3 +1,4 @@
+import { supportsDocuments } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -14,7 +15,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getType } from '@/modules/registry';
+import { getModule, getType } from '@/modules/registry';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
@@ -27,10 +28,20 @@ type Props = {
 };
 
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
-  return tenantMetadata((await params).tenant, () => t.library.title);
+  const { tenant } = await params;
+  return tenantMetadata(tenant, () => libraryTitle(tenant));
 }
 
-const FILTER_LABELS: Record<LibraryFilter, string> = { 'missing-alt': t.library.filter.missingAlt, unused: t.library.filter.unused };
+const FILTER_LABELS: Record<LibraryFilter, string> = {
+  'missing-alt': t.library.filter.missingAlt,
+  unused: t.library.filter.unused,
+  images: t.library.filter.images,
+  documents: t.library.filter.documents,
+};
+
+/** Whether the tenant's module takes PDFs (LB-32): the library's name, filters and upload follow it. */
+const takesDocuments = (slug: string) => supportsDocuments(getModule(slug) ?? { types: [] });
+const libraryTitle = (slug: string) => (takesDocuments(slug) ? t.library.titleDocuments : t.library.title);
 
 // The media library (docs-1.0:docs/plans/media-library.md section 6, slices L4 and L5): all of a tenant's
 // files, newest first, in a grid or a table, with a search, two quick filters, a sort and a page
@@ -51,6 +62,8 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const base = `${tenantPath}/assets`;
   const href = (change: Partial<LibraryState>) => libraryHref(base, state, change);
+  const documents = takesDocuments(tenant.slug);
+  const title = documents ? t.library.titleDocuments : t.library.title;
 
   const [summary, listed, detail] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
@@ -81,12 +94,12 @@ export default async function LibraryPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: t.library.title }]} />
+      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: title }]} />
       <main className={detail ? 'page page-lib has-file' : 'page page-lib'}>
         <SearchShortcut inputId="library-search" />
         <div className="head">
           <div className="lib-h">
-            <h1>{t.library.title}</h1>
+            <h1>{title}</h1>
             {empty ? null : (
               <p className="help" data-testid="library-summary">
                 {filesLine(summary.files)} · {formatBytes(summary.bytes)}
@@ -99,7 +112,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               </p>
             )}
           </div>
-          <LibraryUpload tenantId={tenant.id} tenantSlug={tenant.slug} newestHref={libraryHref(base, { ...state, q: '', filter: null, sort: 'newest', page: 1, file: null })} showButton={!empty} />
+          <LibraryUpload tenantId={tenant.id} tenantSlug={tenant.slug} documents={documents} newestHref={libraryHref(base, { ...state, q: '', filter: null, sort: 'newest', page: 1, file: null })} showButton={!empty} />
         </div>
         {empty ? null : (
           <div className="lib-tools">
@@ -129,7 +142,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               <Button type="submit">{t.entries.filter.submit}</Button>
             </form>
             <div className="lib-chips">
-              {(['missing-alt', 'unused'] as const).map((filter) => (
+              {(documents ? (['images', 'documents', 'missing-alt', 'unused'] as const) : (['missing-alt', 'unused'] as const)).map((filter) => (
                 <Link
                   key={filter}
                   href={href({ filter: state.filter === filter ? null : filter, page: 1, file: null })}
