@@ -45,7 +45,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - the three destructive Supabase commands (`db reset --linked`, `config push`, `migration repair`), which also prompt by setting;
 - messages to clients or anyone outside the project;
 - copy editors will see (approved in one batch per piece of work);
-- deploying to production: moving the `production` branch, pushing migrations, merging to the branch a client's site deploys from, or deploying, promoting, rolling back or changing a production project's settings in Vercel.
+- deploying to production: moving the `production` branch, pushing migrations, merging to the branch a client's site deploys from, or deploying, promoting, rolling back or changing a production project's settings in Vercel. Einar's approval of a presentation-lane change's look also authorizes deploying it, but only when every commit between `production` and `main` is in the lane (decision 91); otherwise the deploy needs his authorization as before.
 
 **How far an authorization reaches** (Einar, 2026-12-11). It may cover one step, or a whole initiative, plan or sequence of deployments with a clear scope. Within a scope he has approved, implement, review, deploy and verify without asking again for each deployment. Ask again when the work materially exceeds that scope, or brings a consequential decision he hasn't approved.
 
@@ -72,7 +72,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 
 ## Einar sees it first
 
-- **Visual work** is seen running by Einar before its PR opens: a local build and short recordings at normal speed. His look is the acceptance; passing tests and matching a spec are not.
+- **Visual work** is seen by Einar before it merges: screenshots, and a short recording at normal speed when motion changes ([docs/working.md](docs/working.md), "The presentation lane"). His look is the acceptance; passing tests and matching a spec are not.
 - **Every change an editor can see** gets a line in the editor changelog in [docs/history.md](docs/history.md), in the same change.
 
 ## The local stack

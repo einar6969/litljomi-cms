@@ -40,7 +40,33 @@ jobs:
       # The demo site built and served for real, with storage failing under it. Needs no database.
       - run: pnpm --filter demo-site test:e2e
 
+  # The presentation lane (decision 91): a pull request that changes nothing but stylesheets, the
+  # CMS's fonts and Markdown can't reach the database, so the database job is skipped for it. Any
+  # other file, a .tsx included, runs it. Pushes to main and production always run it.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      database: ${{ steps.classify.outputs.database }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: classify
+        run: |
+          database=true
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+            # HEAD is the merge commit; its first parent is the base.
+            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
+            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^(.+\.md|.+\.css|apps/cms/public/fonts/.+)$'; then
+              database=false
+            fi
+          fi
+          echo "database=$database" >> "$GITHUB_OUTPUT"
+
   database:
+    needs: changes
+    if: needs.changes.outputs.database == 'true'
     runs-on: ubuntu-latest
     env:
       # M3-01: the Supabase CLI's own registry setting (2.121.0, internal/utils/docker.go

@@ -140,7 +140,7 @@ On SDK 0.3.0 a publish usually reaches the site in a few seconds, sometimes long
 ### 10. Changes to the editor along the way
 
 - **Who:** Einar names each change, or a session proposes it.
-- **Do:** visual work is seen running by Einar before its pull request opens: a local build and short recordings at normal speed. Each change an editor can see gets its line in the editor changelog.
+- **Do:** visual work is seen by Einar before it merges ([working.md](working.md), "The presentation lane"). Each change an editor can see gets its line in the editor changelog.
 - **The editor isn't frozen for a client's sake.** It serves every client and keeps improving. What a change does to a handbook or a planned walkthrough is found in the changelog and handled there (steps 11 and 14).
 - **Trap:** passing tests and matching a specification don't make a motion change visible; one shipped working and too faint to see.
 
