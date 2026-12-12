@@ -380,7 +380,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
           {many && selected.length > 0 ? selectedLine(selected.length) : ''}
         </p>
         <Button variant="ink" data-testid="picker-confirm" disabled={selected.length === 0} onClick={() => pick(selected)}>
-          {confirmLabel(Math.max(1, selected.length), mode)}
+          {documents ? t.editor.richText.pickFile : confirmLabel(Math.max(1, selected.length), mode)}
         </Button>
       </div>
     </dialog>,
