@@ -175,7 +175,7 @@ export const is = {
     // A12: the list of a manually ordered type, in the order the site shows it. DRAFT, for Einar's batch.
     order: {
       column: 'Röð',
-      help: 'Færslurnar birtast á vefnum í þessari röð. Dragðu færslu á nýjan stað eða notaðu örvarnar. Ný röð birtist á vefnum næst þegar færsla er birt.',
+      help: 'Færslurnar birtast á vefnum í þessari röð. Dragðu færslu á nýjan stað eða notaðu örvarnar. Ný röð birtist á vefnum innan fárra mínútna.',
       filtered: 'Aðeins færslur sem passa við leitina eru sýndar. Hinar halda sínum stað.',
       handle: 'Færa „{title}“: dragðu, eða notaðu örvalyklana upp og niður',
       moveUp: 'Færa „{title}“ upp',
