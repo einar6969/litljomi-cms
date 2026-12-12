@@ -1,0 +1,301 @@
+@font-face {
+  font-family: 'Albert Sans';
+  src: url('/fonts/AlbertSans-VariableFont_wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/BricolageGrotesque-VariableFont_opsz.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Only for slugs, times, IDs and key hints. */
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'JetBrains Mono';
+  src: url('/fonts/JetBrainsMono-Medium.woff2') format('woff2');
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --canvas: #fbfaf7;
+  --surface: #ffffff;
+  --sidebar: #f6f5f0;
+  --muted: #f1f0eb;
+  --border: #e7e5de;
+  /* 3.5:1 on white, the 3:1 a control's border needs (WCAG 1.4.11). */
+  --control: #8a887f;
+  --ink: #171714;
+  --ink-muted: #64635b;
+  --accent: #8ed462;
+  --accent-subtle: #eef7e6;
+  --accent-line: #cfe8bb;
+  --accent-text: #4d6c37;
+  --warn: #85520a;
+  --warn-bg: #fcf3e2;
+  --warn-line: #f0ddb6;
+  --danger: #c8352a;
+  --danger-text: #a82a20;
+  --danger-bg: #fcefed;
+  --danger-line: #f5d2cd;
+  --sh-1: 0 1px 2px rgba(64, 54, 30, 0.05);
+  --sh-3: 0 2px 4px rgba(64, 54, 30, 0.05), 0 24px 48px -18px rgba(64, 54, 30, 0.24);
+  --display: 'Bricolage Grotesque', 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
+  --body: 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Motion (docs/editor-craft.md): how much moves depends on what the action means. Tier 0
+     (hover, press, focus) is colour and opacity in --t-0; tier 1 (menus, dialogs, the status pill,
+     the glider) settles on a short spring; tier 2 (saved, published, uploaded) is drawn in line and
+     shape, never light. The springs are damped-spring step responses (mass 1) solved once and pasted
+     as linear() easings, each played over the time it takes to come within 0.1 % of rest, so it ends
+     without a snap; --dur-* is that time. snap is stiffness 700, damping 52 (within 5 % at ~175 ms),
+     glide 380 / 39 (~245 ms). Neither overshoots. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --spring-snap: linear(0, 0.035, 0.117, 0.219, 0.327, 0.431, 0.526, 0.61, 0.683, 0.744, 0.795, 0.837, 0.871, 0.898, 0.92, 0.938, 0.952, 0.963, 0.971, 0.978, 0.983, 0.987, 0.99, 0.993, 0.994, 0.996, 0.997, 0.998, 0.998, 0.999, 1);
+  --dur-snap: 330ms;
+  --spring-glide: linear(0, 0.025, 0.086, 0.167, 0.255, 0.344, 0.429, 0.508, 0.58, 0.644, 0.699, 0.748, 0.789, 0.824, 0.854, 0.879, 0.901, 0.918, 0.933, 0.945, 0.955, 0.963, 0.97, 0.976, 0.98, 0.984, 0.987, 0.989, 0.991, 0.993, 0.994, 0.995, 0.996, 0.997, 0.998, 0.998, 0.998, 0.999, 1);
+  --dur-glide: 475ms;
+  --t-0: 90ms;
+  --t-0-out: 160ms;
+  --t-1: 180ms;
+  --t-2: 250ms;
+}
+
+/* Where linear() is missing, the springs fall back to the ease-out curve, over their settle times. */
+@supports not (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-snap: var(--ease-out);
+    --dur-snap: 180ms;
+    --spring-glide: var(--ease-out);
+    --dur-glide: 260ms;
+  }
+}
+
+/* The console: the one dark surface. Green may be text here. */
+.console {
+  --canvas: #121210;
+  --surface: #1b1b18;
+  --sidebar: #161614;
+  --muted: #242420;
+  --border: #2a2a26;
+  --control: #6f6e66;
+  --ink: #f3f2ee;
+  --ink-muted: #a3a199;
+  --accent-subtle: #1f2a18;
+  --accent-line: #35482a;
+  --accent-text: #a5e07f;
+  --warn: #eab765;
+  --warn-bg: #2b2112;
+  --warn-line: #4d3a1b;
+  --danger: #e8604e;
+  --danger-text: #f4a196;
+  --danger-bg: #2c1714;
+  --danger-line: #582822;
+  --sh-1: none;
+  --sh-3: 0 24px 48px -18px rgba(0, 0, 0, 0.7);
+}
+
+@theme {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-ink: var(--ink);
+  --color-recessed: var(--muted);
+  --color-muted: var(--ink-muted);
+  --color-hairline: var(--border);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-warning: var(--warn);
+
+  --font-sans: 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Bricolage Grotesque', 'Albert Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Fixed pixels: one spacing step is 4 px, type sizes and radii are px. */
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13.5px;
+  --text-sm--line-height: 20px;
+  --text-base: 15px;
+  --text-base--line-height: 22px;
+  --text-lg: 17px;
+  --text-lg--line-height: 24px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font: 400 15px/22px var(--body);
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    font: 600 26px/32px var(--display);
+    letter-spacing: -0.022em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  h2 {
+    font: 600 17px/24px var(--display);
+    letter-spacing: -0.008em;
+    color: var(--ink);
+  }
+
+  h3 {
+    font: 600 15px/22px var(--display);
+    letter-spacing: -0.005em;
+    color: var(--ink);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--control);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  /* A visible ring on everything that takes focus by keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 2px;
+  }
+
+  /* Form controls. Raw elements get the kit's look; the components only add variants. */
+  input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden'])),
+  textarea,
+  select {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--control);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 15px/22px var(--body);
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline-offset: 1px;
+    border-color: var(--accent-text);
+  }
+
+  textarea {
+    min-height: 92px;
+    resize: vertical;
+  }
+
+  select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364635b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+  }
+
+  input[type='date'],
+  input[type='datetime-local'],
+  input[inputmode='numeric'],
+  input[inputmode='decimal'] {
+    max-width: 220px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+  }
+
+  input:where([aria-invalid='true']),
+  select:where([aria-invalid='true']) {
+    border-color: var(--danger);
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    border-color: var(--border);
+    background-color: var(--muted);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+
+  /* Raw buttons get the outline look; the Button component sets its own classes. */
+  button {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 600 14.5px/20px var(--body);
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 767px) {
+    h1 {
+      font-size: 24px;
+      line-height: 30px;
+    }
+
+    input[type='date'],
+    input[type='datetime-local'],
+    input[inputmode='numeric'],
+    input[inputmode='decimal'] {
+      max-width: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

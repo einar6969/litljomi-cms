@@ -1,0 +1,153 @@
+@layer components {
+  /* ---- sign-in ---- */
+  .auth {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    min-height: 100vh;
+  }
+
+  .auth-l {
+    display: flex;
+    flex-direction: column;
+    padding: 32px 96px;
+  }
+
+  .auth-f {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+    max-width: 408px;
+    margin: auto 0;
+    padding: 40px 0;
+  }
+
+  .auth-f h1 {
+    font-size: 38px;
+    line-height: 42px;
+    letter-spacing: -0.028em;
+  }
+
+  .auth-f strong {
+    font-weight: 600;
+  }
+
+  .auth-f .lede {
+    color: var(--ink-muted);
+    font-size: 16px;
+    line-height: 24px;
+  }
+
+  .auth-r {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    margin: 16px 16px 16px 0;
+    padding: 64px;
+    border-radius: 12px;
+    background: #171714;
+    color: #ffffff;
+  }
+
+  .auth-r .big {
+    position: absolute;
+    right: -128px;
+    top: 148px;
+    width: 640px;
+    height: 394px;
+  }
+
+  .auth-r .say {
+    position: relative;
+    font: 600 54px/58px var(--display);
+    letter-spacing: -0.03em;
+    text-wrap: balance;
+  }
+
+  .auth-r .say em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  .auth-r .wm {
+    display: none;
+  }
+
+  /* ---- message pages ---- */
+  .msg {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    padding: 20px 28px;
+  }
+
+  .msg-b {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 14px;
+    width: 100%;
+    max-width: 480px;
+    margin: auto;
+    padding-bottom: 80px;
+  }
+
+  /* ---- account page (account/AccountView.tsx) ---- */
+  .page-acct {
+    max-width: 624px;
+  }
+
+  .page-acct .sub {
+    gap: 16px;
+    padding: 20px;
+  }
+
+  .acct-meta {
+    gap: 8px 24px;
+    font-size: 14.5px;
+    line-height: 22px;
+  }
+
+  .acct-meta dd {
+    overflow-wrap: anywhere;
+  }
+
+  .acct-form {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .acct-form .code {
+    max-width: 220px;
+  }
+
+  .acct-act,
+  .acct-out {
+    display: flex;
+  }
+
+  .acct-form [role='status']:empty {
+    display: none;
+  }
+
+  .acct-out .ic {
+    color: var(--ink-muted);
+  }
+
+  /* ---- image detail ---- */
+  .meta {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 16px;
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .meta dt {
+    color: var(--ink-muted);
+  }
+
+}

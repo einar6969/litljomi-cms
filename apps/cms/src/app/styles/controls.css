@@ -1,0 +1,857 @@
+@layer components {
+  /* ---- small things ---- */
+  .mono {
+    font-family: var(--mono);
+    font-size: 12.5px;
+    line-height: 18px;
+    letter-spacing: -0.01em;
+    font-weight: 400;
+  }
+
+  /* Counts and times keep their width as they change: tabular figures. */
+  time,
+  .mono,
+  .picker-mark,
+  .lib-up-list .help {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .ic {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .ic-20 {
+    width: 20px;
+    height: 20px;
+  }
+
+  .cloud {
+    flex: none;
+    display: block;
+    width: 26px;
+    height: 16px;
+    overflow: visible;
+  }
+
+  .cloud path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 91;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .spin {
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--ink);
+    border-radius: 50%;
+    animation: hub-spin 0.8s linear infinite;
+  }
+
+  @keyframes hub-spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--ink-muted);
+  }
+
+  .kbd {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--surface);
+    color: var(--ink-muted);
+    font: 500 11.5px/1 var(--mono);
+  }
+
+  /* ---- buttons ---- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    font: 600 14.5px/20px var(--body);
+    letter-spacing: -0.003em;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+    /* Hover comes in at --t-0 and goes at --t-0-out; a press is at once and lets go on the snap
+       spring; the keyboard's focus ring grows out from the edge (docs/editor-craft.md). */
+    --tint: var(--t-0-out);
+    outline-offset: 0;
+    transition:
+      background-color var(--tint) var(--ease-out),
+      border-color var(--tint) var(--ease-out),
+      color var(--tint) var(--ease-out),
+      filter var(--tint) var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap),
+      outline-offset 140ms var(--ease-out);
+  }
+
+  .btn:hover {
+    --tint: var(--t-0);
+  }
+
+  .btn:focus-visible {
+    outline-offset: 2px;
+  }
+
+  .btn-go {
+    background: var(--accent);
+    color: #171714;
+    box-shadow:
+      inset 0 0 0 1px rgba(23, 23, 20, 0.1),
+      var(--sh-1);
+  }
+
+  .btn-go:hover {
+    filter: brightness(0.95);
+  }
+
+  .btn-ink {
+    background: #171714;
+    color: #ffffff;
+    box-shadow: var(--sh-1);
+  }
+
+  .btn-ink:hover {
+    background: #2c2c27;
+  }
+
+  .btn-line {
+    border-color: var(--border);
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: var(--sh-1);
+  }
+
+  .btn-line:hover {
+    border-color: var(--control);
+    background: var(--muted);
+  }
+
+  .btn-quiet {
+    background: var(--muted);
+    color: var(--ink);
+  }
+
+  .btn-quiet:hover {
+    background: var(--border);
+  }
+
+  .btn-off {
+    border-color: var(--danger-line);
+    background: var(--surface);
+    color: var(--danger-text);
+    box-shadow: var(--sh-1);
+  }
+
+  .btn-off:hover {
+    background: var(--danger-bg);
+  }
+
+  /* Pressed (the Motion Lab's values, Einar, 2026-11-16): a step past hover, half a pixel down and
+     97.5 %, at once, on pointerdown; never on a disabled button. Letting go springs back (the
+     transition above). */
+  .btn:not(:disabled, [aria-disabled='true']):active {
+    transform: translateY(0.5px) scale(0.975);
+    transition-duration: 0s;
+  }
+
+  .btn-go:not(:disabled, [aria-disabled='true']):active {
+    filter: brightness(0.9);
+  }
+
+  .btn-ink:not(:disabled, [aria-disabled='true']):active {
+    background: #3a3a34;
+  }
+
+  .btn-line:not(:disabled, [aria-disabled='true']):active,
+  .btn-quiet:not(:disabled, [aria-disabled='true']):active {
+    background: var(--border);
+  }
+
+  .btn-off:not(:disabled, [aria-disabled='true']):active {
+    background: var(--danger-line);
+  }
+
+  .btn:disabled,
+  .btn[aria-disabled='true'] {
+    border-color: var(--border);
+    background: var(--muted);
+    color: #7a786f;
+    box-shadow: none;
+    filter: none;
+    cursor: not-allowed;
+  }
+
+  .btn-sm {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13.5px;
+  }
+
+  .btn-wide {
+    width: 100%;
+  }
+
+  .icbtn {
+    display: inline-grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    --tint: var(--t-0-out);
+    transition:
+      background-color var(--tint) var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap);
+  }
+
+  .icbtn:hover {
+    --tint: var(--t-0);
+    background: var(--muted);
+  }
+
+  /* Pressed: a step darker and 92 %, at once; letting go springs back. */
+  .icbtn:not(:disabled):active {
+    background: var(--border);
+    transform: scale(0.92);
+    transition-duration: 0s;
+  }
+
+  /* ---- fields ---- */
+  .fld {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .lab {
+    font: 500 14px/20px var(--body);
+  }
+
+  /* A control at the end of the field's own (Field's `trailing`; the password field's eye): over the
+     control's end, which is the wrapper's bottom, with room kept for it in the control. */
+  .fld-trail {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .fld-trail input {
+    padding-right: 46px;
+  }
+
+  .pw-eye {
+    position: absolute;
+    right: 4px;
+    bottom: 4px;
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 6px;
+    color: var(--ink-muted);
+  }
+
+  .pw-eye[aria-pressed='true'] {
+    color: var(--ink);
+  }
+
+  .req {
+    margin-left: 3px;
+    color: var(--danger);
+  }
+
+  .help {
+    font-size: 13.5px;
+    line-height: 19px;
+    font-weight: 400;
+    color: var(--ink-muted);
+  }
+
+  .err {
+    font-size: 13.5px;
+    line-height: 19px;
+    font-weight: 500;
+    color: var(--danger-text);
+  }
+
+  [data-title-field] input {
+    min-height: 52px;
+    padding: 11px 12px;
+    font: 600 20px/28px var(--display);
+    letter-spacing: -0.012em;
+  }
+
+  .seg {
+    position: relative;
+    isolation: isolate;
+    display: inline-grid;
+    grid-auto-flow: column;
+    gap: 2px;
+    width: fit-content;
+    padding: 3px;
+    border-radius: 8px;
+    background: var(--muted);
+  }
+
+  /* The glider (ui/seg-glider.ts): once placed it is the checked choice's surface, behind it, and
+     travels on the snap spring to a new choice; the choice's own surface goes. Reduced motion makes
+     it jump. */
+  .seg > .glider {
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    border-radius: 6px;
+    background: var(--surface);
+    box-shadow:
+      var(--sh-1),
+      0 0 0 1px var(--border);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .seg[data-glide] > .glider {
+    opacity: 1;
+  }
+
+  .seg[data-glide='move'] > .glider {
+    transition:
+      transform var(--dur-snap) var(--spring-snap),
+      width var(--dur-snap) var(--spring-snap),
+      height var(--dur-snap) var(--spring-snap);
+  }
+
+  .seg[data-glide] label:has(input:checked) {
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* A choice is as wide as its checked (600) weight, so choosing one moves none of the others. */
+  .seg-text {
+    display: inline-grid;
+  }
+
+  .seg-text::after {
+    content: attr(data-text) / '';
+    height: 0;
+    overflow: hidden;
+    font-weight: 600;
+    visibility: hidden;
+  }
+
+  /* The list's status filter (editor/StatusFilterControl.tsx): a segmented control in the search form; on a
+     narrow screen it scrolls sideways rather than wrap. */
+  fieldset.seg {
+    min-inline-size: 0;
+    margin: 0;
+    border: 0;
+  }
+
+  .seg-filter {
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .seg-filter label {
+    white-space: nowrap;
+  }
+
+  .seg label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-size: 14.5px;
+    font-weight: 500;
+    cursor: pointer;
+    outline-offset: 0;
+    transition:
+      background-color var(--t-0-out) var(--ease-out),
+      transform var(--dur-snap) var(--spring-snap),
+      outline-offset 140ms var(--ease-out);
+  }
+
+  /* The same press as a button's: a step darker, half a pixel down and 97.5 %, at once. */
+  .seg label:active {
+    transform: translateY(0.5px) scale(0.975);
+    transition-duration: 0s;
+  }
+
+  .seg label:not(:has(input:checked)):active {
+    background: var(--border);
+  }
+
+  .seg label:has(input:checked) {
+    background: var(--surface);
+    box-shadow:
+      var(--sh-1),
+      0 0 0 1px var(--border);
+    font-weight: 600;
+  }
+
+  .seg label:has(input:focus-visible) {
+    outline: 2px solid var(--accent-text);
+    outline-offset: 1px;
+  }
+
+  /* A checkbox or radio of its own: the focus ring grows out like a button's. */
+  input:is([type='checkbox'], [type='radio']) {
+    outline-offset: 0;
+    transition: outline-offset 140ms var(--ease-out);
+  }
+
+  input:is([type='checkbox'], [type='radio']):focus-visible {
+    outline-offset: 2px;
+  }
+
+  .seg input {
+    position: absolute;
+    opacity: 0;
+  }
+
+  .li {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .li-head {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .li-head .icbtn {
+    color: var(--ink-muted);
+  }
+
+  .li-body {
+    padding: 0 8px 8px;
+  }
+
+  .grp {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--sidebar);
+  }
+
+  .drop {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 22px 16px;
+    border: 1px dashed var(--control);
+    border-radius: 8px;
+    background: var(--canvas);
+    text-align: center;
+    transition:
+      border-color var(--t-0) var(--ease-out),
+      background-color var(--t-0) var(--ease-out);
+  }
+
+  /* A file dragged over the empty image field: the box takes it (media library L6). A border and
+     a background, in --t-0. */
+  .drop[data-over] {
+    border-style: solid;
+    border-color: var(--ink);
+    background: var(--muted);
+  }
+
+  /* Images added in this visit settle where they land (ImageField, ListField): from 98 % and
+     transparent, on the snap spring, 30 ms apart. The class comes after mount, so a page load, and
+     whatever was there already, stays still. */
+  .imgf.settle > :first-child,
+  .settle > li {
+    transition:
+      opacity var(--dur-snap) var(--spring-snap),
+      transform var(--dur-snap) var(--spring-snap);
+    transition-delay: calc(var(--settle, 0) * 30ms);
+  }
+
+  @starting-style {
+    .imgf.settle > :first-child,
+    .settle > li {
+      opacity: 0;
+      transform: scale(0.98);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .imgf.settle > :first-child,
+    .settle > li {
+      transition-delay: 0s;
+    }
+  }
+
+  .imgf {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+  }
+
+  .thumb {
+    aspect-ratio: 16 / 10;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--muted);
+  }
+
+  .acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  /* ---- status ---- */
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    max-width: 100%;
+    min-height: 24px;
+    padding: 2px 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--ink);
+    font: 500 13px/18px var(--body);
+  }
+
+  .pill .dot {
+    width: 7px;
+    height: 7px;
+  }
+
+  .pill-ok {
+    border-color: var(--accent-line);
+    background: var(--accent-subtle);
+    color: #2f4620;
+  }
+
+  .pill-ok .dot {
+    background: var(--accent);
+    box-shadow: 0 0 0 1px rgba(23, 23, 20, 0.28);
+  }
+
+  .pill-warning {
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+
+  .pill-warning .dot {
+    background: var(--warn);
+  }
+
+  .pill-error {
+    border-color: var(--danger-line);
+    background: var(--danger-bg);
+    color: var(--danger-text);
+  }
+
+  .pill-error .dot {
+    background: var(--danger);
+  }
+
+  .pill-hollow {
+    background: transparent;
+    color: var(--ink-muted);
+  }
+
+  .pill-hollow .dot {
+    background: transparent;
+    box-shadow: inset 0 0 0 1.5px var(--ink-muted);
+  }
+
+  .console .pill-ok {
+    color: var(--accent-text);
+  }
+
+  .console .pill-ok .dot {
+    box-shadow: none;
+  }
+
+  /* The publish panel's state. A new state's colours settle in --t-1; its width follows the label
+     (PublishPanel) where interpolate-size lets a length run to auto, at once elsewhere. The label
+     itself changes at once. */
+  .state {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--muted);
+    color: var(--ink);
+    font: 600 14.5px/20px var(--body);
+    interpolate-size: allow-keywords;
+    transition:
+      background-color var(--t-1) var(--ease-out),
+      border-color var(--t-1) var(--ease-out),
+      color var(--t-1) var(--ease-out),
+      box-shadow var(--t-1) var(--ease-out),
+      width var(--dur-snap) var(--spring-snap);
+  }
+
+  .state .dot {
+    transition: background-color var(--t-1) var(--ease-out);
+  }
+
+  /* While its width follows a new label, the label keeps to one line. */
+  .state[data-morph] {
+    overflow: hidden;
+    white-space: nowrap;
+  }
+
+  .state-ok {
+    border-color: transparent;
+    background: var(--accent);
+    color: #171714;
+    box-shadow: inset 0 0 0 1px rgba(23, 23, 20, 0.1);
+  }
+
+  .state-ok .dot {
+    background: #171714;
+  }
+
+  .state-warning {
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
+    color: var(--warn);
+  }
+
+  .state-warning .dot {
+    background: var(--warn);
+  }
+
+  .state-error {
+    border-color: var(--danger-line);
+    background: var(--danger-bg);
+    color: var(--danger-text);
+  }
+
+  .state-error .dot {
+    background: var(--danger);
+  }
+
+  /* "Birt á vef": a check in the dot's place, in the dot's box. It draws (250 ms) only when the
+     panel saw the entry go live (PublishPanel); on load it is simply there. */
+  .dot-check {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .dot-check path {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+
+  .dot-check[data-draw] path {
+    animation: sky-draw var(--t-2) var(--ease-out) both;
+  }
+
+  /* The way to the site: each step fills from the left in --t-1, the next 60 ms after it. */
+  .track {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+
+  .track i {
+    position: relative;
+    display: block;
+    height: 4px;
+    overflow: hidden;
+    border-radius: 2px;
+    background: var(--border);
+  }
+
+  .track i::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: var(--ink-muted);
+    transform: scaleX(0);
+    transform-origin: left center;
+    transition:
+      transform var(--t-1) var(--ease-out),
+      background-color var(--t-1) var(--ease-out);
+  }
+
+  .track i:nth-child(2)::after {
+    transition-delay: 60ms;
+  }
+
+  .track i:nth-child(3)::after {
+    transition-delay: 120ms;
+  }
+
+  .track i.on::after,
+  .track i.now::after,
+  .track i.go::after {
+    transform: none;
+  }
+
+  .track i.on::after {
+    background: var(--ink);
+  }
+
+  .track i.go::after {
+    background: var(--accent);
+    box-shadow: inset 0 0 0 1px rgba(23, 23, 20, 0.18);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .track i::after {
+      transition-delay: 0s;
+    }
+  }
+
+  /* ---- notices: a tone is a fill, an icon and words, never a coloured edge ---- */
+  .note {
+    display: flex;
+    gap: 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--muted);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .note > .ic {
+    margin-top: 2px;
+    color: var(--ink-muted);
+  }
+
+  .note-body {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .note-body strong {
+    font-weight: 600;
+  }
+
+  .note-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .note-success {
+    border-color: var(--accent-line);
+    background: var(--accent-subtle);
+  }
+
+  .note-success > .ic {
+    color: var(--accent-text);
+  }
+
+  .note-warning {
+    border-color: var(--warn-line);
+    background: var(--warn-bg);
+  }
+
+  .note-warning > .ic {
+    color: var(--warn);
+  }
+
+  .note-error {
+    border-color: var(--danger-line);
+    background: var(--danger-bg);
+  }
+
+  .note-error > .ic {
+    color: var(--danger-text);
+  }
+
+  /* ---- surfaces ---- */
+  .card {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--sh-1);
+  }
+
+  .sub {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 16px;
+  }
+
+  /* H2: the page of an entry in the trash, in place of its form. */
+  .trashed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    max-width: 720px;
+  }
+
+}
