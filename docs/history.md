@@ -12,7 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | PR | What an editor sees |
 |---|---|---|
-| 2026-12-12 | #PICK (document picker) | **DLD only:** the document picker's button reads „Velja skjal“ instead of „Velja mynd“. Image pickers keep „Velja mynd“. |
+| 2026-12-12 | #165 (document picker) | **DLD only:** the document picker's button reads „Velja skjal“ instead of „Velja mynd“. Image pickers keep „Velja mynd“. |
 | 2026-12-12 | #164 (re-linking) | **Every tenant, a fix:** an existing link in a text can be pointed at another kind of target (an address to a file, a file to an address) and saves; before, it kept both targets, the text showed „Textinn inniheldur eitthvað sem ekki er hægt að vista“ and was not saved. No text changes. |
 | 2026-12-12 | #161 (PDF documents) | **DLD only:** the library is called „Myndir og skjöl“ and takes PDFs up to 50 MB beside images, with filters „Myndir“ and „PDF-skjöl“; a PDF's card and details show „PDF-skjal“ and no image settings. In a project's or news post's „Texti“, the link controls have „Tengja við skjal“, which opens „Velja skjal“; a selected link to a file reads „Tengill á skjalið …“. A PDF that can't be opened (damaged or password protected) is refused at upload with its reason. **LABAK and demo:** nothing changes („Myndasafn“, images only). |
 | 2026-12-12 | #160 (a move needs no publish) | **Every tenant with a hand-ordered list (DLD's projects and people):** a new order reaches the site by itself, typically within 30–90 s of the last move, without publishing anything. The list's help line now ends „Ný röð birtist á vefnum innan fárra mínútna.“ instead of „…næst þegar færsla er birt.“ |
