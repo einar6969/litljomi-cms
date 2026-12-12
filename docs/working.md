@@ -88,7 +88,7 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 2. **Use it in a browser when it could change how a control is reached, used or announced:** what can be clicked or focused, focus and keyboard order, visibility and stacking (`display`, `overflow`, `z-index`, `pointer-events`, sticky or fixed parts), dialogs, forms, labels and roles, or what fits at 375 px. Then try the screen with the keyboard and the pointer, and run the browser specs of that screen. A change of colour, type or spacing alone needs neither. When in doubt, do both.
 3. **Einar's look:** screenshots at 1440 and 375 px, in the pull request or the chat, and a short recording at normal speed when motion changes. Several changes may share one look.
 4. **Merge** through a pull request with CI green. CI skips its database job when a pull request changes nothing but stylesheets, the CMS's fonts and Markdown; any other file, a `.tsx` included, runs it.
-5. **Deploy:** Einar's approval of the look authorizes deploying it, when everything else between `production` and `main` is in the lane or approved for deploy too. The check after it is in [operations.md](operations.md), section 8.
+5. **Deploy:** Einar's approval of the look authorizes deploying it, but only when every commit between `production` and `main` is in the lane: each belongs to a merged lane pull request whose look he approved, or touches only documentation. Otherwise the deploy needs his authorization as any other. The check after it is in [operations.md](operations.md), section 8.
 6. **A line in the editor changelog,** as for every change an editor sees.
 
 ## Testing
