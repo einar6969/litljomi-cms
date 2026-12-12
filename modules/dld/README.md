@@ -27,7 +27,7 @@ Approved by Einar on 2026-11-12, with additions on 2026-12-03.
 - **`news`** is a type of the tenant's own, not the shared one: the shared type's `excerpt` and `source` show nowhere on this site, and a field that does nothing misleads an editor. The fields they share are identical, so adopting it later only adds.
 - A **Christmas card** is a news post whose full date is stored and whose year alone is shown. The label on a post („Frétt“, „Verkefnapistill“, „Jólakveðja“) is derived by the site.
 - **`contact`** isn't called `settings`: a type shouldn't take a name the editor's own pages may want.
-- **`services`** holds up to three featured projects for each of eight services. A field's key is the service's slug on the site.
+- **`services`** holds up to three featured projects for each of eight services. A field's key is the service's slug on the site. **It is the site's only source of „Tengd verk“** (Einar, 2026-12-12): the 22 selections that were a fallback in the site's code were entered here in the same order (release 296), and the fallback was removed (`dld-is` PR #2). An empty list shows none.
 - **`site-images`** are optional: an empty one falls back to the site's own file.
 - **PDF documents** (LB-32, Hub decision 90): the project's and the news post's `body` have `documents: true`, so editors upload PDFs to the library and link to them from the text. The site needs no change: it receives a plain link to the public copy.
 
