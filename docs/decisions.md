@@ -1106,7 +1106,10 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     3. **`worker.step_failed` carries a short code** of what failed, never a message (S25).
     4. **A failed call to the database isn't retried within a sweep.** The next sweep is the retry. Reopen it if such failures become common.
 
-<a id="89"></a>
+### 89
+
+*Active.*
+
 89. **A move reaches the site without a publish (Einar, 2026-12-12).** On DLD's report that the order set in the CMS wasn't what `/verk` showed (ED-32). Einar in chat, verbatim: "I would also like ordering changes to reach the website without requiring an unrelated entry publication. Investigate the simplest reliable way to achieve this using the existing release infrastructure, avoiding unnecessary releases during consecutive moves. Do not redesign the existing ordering mechanism." On the proposal (the per-minute sweep lists a tenant whose published entries were moved, read from the audit log, once the moves have stopped for 30 s): "Proceed with the proposed sweep-based approach and the 30-second quiet period. Ensure that moves occurring concurrently with release generation cannot be permanently missed and that failed releases remain recoverable." "You are authorized to implement, merge and deploy all approved changes once the relevant checks and reviews pass."
 
     What this settles (migration `20261212110000_move_release`, architecture §4.5 and §5.1):
