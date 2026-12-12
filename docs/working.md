@@ -39,7 +39,7 @@ Don't read the long documents whole. Open the section your task names.
 | Architecture's Guarantees, decisions, safety-critical procedures, `CLAUDE.md`, agent definitions | An independent review, in a pull request |
 | Publishing, delivery, the SDK, data handling | An independent review |
 | Ordinary application changes | One independent look, as deep as the change deserves |
-| Small fixes, presentation, routine documentation | Your own check. Visual work is seen by Einar |
+| Small fixes, presentation, routine documentation | Your own check. Visual work is seen by Einar ([the presentation lane](#the-presentation-lane)) |
 
 - **Independent** means a fresh agent or session that gets the change and the requirement, not your reasoning or your tests as proof. The agents in `.claude/agents/` are ready for this; use one, several or none of them.
 - Critical and Major findings are fixed before merging. Minor ones are fixed if cheap, or written down if they matter.
@@ -74,14 +74,27 @@ Use whichever does the job with the least access and the least effort; none is a
 ## What an editor sees
 
 - **Copy is Einar's.** New Icelandic strings, whether in `is.ts`, a module or an email, are collected and approved **in one batch per piece of work**, before it merges. Put the batch in the pull request.
-- **Visual work is judged running,** not by its specification or its tests: Einar sees a local build or short recordings at normal speed before the pull request opens. The principles are in [editor-craft.md](editor-craft.md).
+- **Visual work is judged by Einar's eye,** not by its specification or its tests ([the presentation lane](#the-presentation-lane)). The principles are in [editor-craft.md](editor-craft.md).
 - **Every change an editor can see gets a line** in the editor changelog ([history.md](history.md)), in the same change.
 - No text promises that withdrawn content is gone from browsers, CDNs or search engines.
+
+## The presentation lane
+
+For a change to how existing screens look: styles, markup, layout, icons and fonts (decision 91).
+
+**Not in the lane,** so the ordinary rules apply: anything that changes what the CMS does or reads. That is data loading or a query (in a `page.tsx` too), server actions and server-only code, event handlers, state, saving and publishing, `packages/`, `modules/`, `supabase/` and the security boundary as `CLAUDE.md` lists it. When in doubt, it isn't in the lane. New copy may ride in it, with its batch approved as always.
+
+1. **Check:** lint, typecheck and the unit tests of what changed.
+2. **Use it in a browser when it could change how a control is reached, used or announced:** what can be clicked or focused, focus and keyboard order, visibility and stacking (`display`, `overflow`, `z-index`, `pointer-events`, sticky or fixed parts), dialogs, forms, labels and roles, or what fits at 375 px. Then try the screen with the keyboard and the pointer, and run the browser specs of that screen. A change of colour, type or spacing alone needs neither. When in doubt, do both.
+3. **Einar's look:** screenshots at 1440 and 375 px, in the pull request or the chat, and a short recording at normal speed when motion changes. Several changes may share one look.
+4. **Merge** through a pull request with CI green. CI skips its database job when a pull request changes nothing but stylesheets, the CMS's fonts and Markdown; any other file, a `.tsx` included, runs it.
+5. **Deploy:** Einar's approval of the look authorizes deploying it, when everything else between `production` and `main` is in the lane or approved for deploy too. The check after it is in [operations.md](operations.md), section 8.
+6. **A line in the editor changelog,** as for every change an editor sees.
 
 ## Testing
 
 - While fixing, run the tests that cover the change, with typecheck and lint. Run the full suite once before the pull request. Run `pnpm db:reset` only when a migration changed.
-- The browser suite isn't in CI: run it before merging a change to the editor. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
+- The browser suite isn't in CI: run it before merging a change to what the editor does; for one in [the presentation lane](#the-presentation-lane), step 2 says when. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
 - The demo site's own tests build and serve it for real, with storage failing under it: `pnpm --filter demo-site test:e2e`, no database needed. CI runs them.
 - Unit tests of the CMS: `npx vitest run --project cms` from the root. A bare `vitest` in `apps/cms` collects integration and browser files and fails.
 - `pnpm typecheck` skips `apps/demo-site` and part of `packages/rich-text` (see [status.md](status.md)); for the first, run `npx tsc --noEmit -p apps/demo-site/tsconfig.json`.

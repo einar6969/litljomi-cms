@@ -100,6 +100,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
+| [91](#91) | The presentation lane: verification follows the risk of a visual change | Active |  |
 
 ## The decisions
 
@@ -1130,3 +1131,14 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     4. **Hostile files are bounded** (after the security review of #161): a first reading in a worker thread, ended after 8 s or 512 MB more memory, and at most 2,000 pages; pdfjs reads only the copy, never the original. Measured: small files that inflate to 1 and 3 GB and a 20,000-page file are refused in under a second, and a 1 GB stream only pdfjs would inflate costs nothing.
     5. **50 MB for a PDF,** the project's upload limit; 20 MB for an image, as before. Measured on a 48.9 MB PDF of ten photographs (2026-12-12, local): the upload's check 0.3 s, the check before the commit 0.1 s, the build's copy 0.1 s, at most about 230 MB more memory.
 
+### 91
+
+*Active.*
+
+91. **The presentation lane (Einar, 2026-12-12).** On a proposal to replace the UI rules of November with one that fits the CMS today. Einar in chat, verbatim: "make routine visual improvements significantly faster and easier, with verification proportional to the actual risk of a change." "Preserve all functional and security guarantees. Propose the simplest practical workflow, not another elaborate governance framework." On the proposal: "I approve the presentation-lane proposal in principle, with two refinements: Ensure CI classification is conservative and does not rely solely on file extensions, particularly given that TSX files can contain consequential server-side logic. Targeted browser verification should depend on the potential impact on interactions and accessibility, not merely whether existing test locators change." "Keep the implementation of this workflow exceptionally simple."
+
+    What this settles ([working.md](working.md), "The presentation lane"; [operations.md](operations.md), section 8):
+    1. **A change to how existing screens look** is checked with lint, typecheck and its unit tests, and judged by Einar from screenshots, with a recording when motion changes. Anything that changes what the CMS does or reads is outside the lane.
+    2. **The browser is used when a change could alter how a control is reached, used or announced,** whatever the specs' locators; a change of colour, type or spacing alone doesn't need it.
+    3. **CI skips its database job only for a pull request that changes nothing but stylesheets, the CMS's fonts and Markdown.** A `.tsx` always runs it.
+    4. **Einar's approval of the look authorizes the deploy,** and a deploy that holds only the lane's changes is checked by its Ready deployment and the changed screens on `demo`.

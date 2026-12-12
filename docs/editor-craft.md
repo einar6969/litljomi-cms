@@ -112,7 +112,7 @@ The cloud is the brand mark's outline (`ui/Wordmark.tsx`): an inline SVG, 30 × 
 
 ## Judged at normal speed
 
-The acceptance for every effect here is that a person sees it, at normal speed and normal viewing size, in the real CMS, and that it feels calm. Tests and a matching specification don't show that. Before a visual change opens its pull request, Einar sees it running: a local build, or short recordings at normal speed. The interactions worth trying, at 1440, 768, 375 and 320 px and with reduced motion:
+The acceptance for every effect here is that a person sees it, at normal speed and normal viewing size, in the real CMS, and that it feels calm. Tests and a matching specification don't show that. Einar sees a visual change before it merges, as [working.md](working.md) says ("The presentation lane"); a change to motion is shown as a short recording at normal speed. The interactions worth trying, at 1440, 768, 375 and 320 px and with reduced motion:
 
 - **Skýið:** open an entry, type, pause: the outline opens, then closes with the check and "Vistað", which stays until the next edit. Stop the network for "Ekki vistað".
 - **The sidebar:** click another type; the glider moves at once and the page follows. Try it on a slow page, and press back while one loads.

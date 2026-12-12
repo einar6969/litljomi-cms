@@ -1851,6 +1851,8 @@ Never force the push to `production`. It must be a fast-forward.
 
 **Never roll the CMS back to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, roll forward soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
 
+**A deploy in the presentation lane** ([working.md](working.md)): when every commit between `origin/production` and `origin/main` is in the lane, and so no migration goes out, the check is only this: `vefstjorn` shows a new Ready deployment of the commit you pushed, and the changed screens open and look right on `demo`. Every other deploy has the checks below.
+
 **Verify:**
 
 ```sh
