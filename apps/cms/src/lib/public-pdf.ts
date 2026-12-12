@@ -20,10 +20,15 @@
 // What it does not remove (documented, decision of 2026-12-12): metadata inside images that are not
 // JPEG and inside fonts, the colour profiles, and data hidden on purpose in what a page draws.
 //
-// The same input always gives the same output. Work and memory grow with the file: about 15 times
-// its size at the peak, measured on 10.9 MB (64 ms, ~165 MB) and on the 50 MB limit (see the tests).
+// The same input always gives the same output. Hostile input is bounded before it is read here
+// (`boundedFirstRead`: time, heap, pages). A real file's cost grows with its size: measured on 10.9 MB
+// (64 ms, ~165 MB) and on 48.9 MB of photographs (0.3 s, +230 MB), decision 90.
 import { createHash } from 'node:crypto';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFString, PDFHexString, type PDFObject } from '@cantoo/pdf-lib';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { Worker } from 'node:worker_threads';
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, PDFRef, PDFString, PDFHexString, type PDFObject } from '@cantoo/pdf-lib';
 import { canonicalHref } from '@litljomi/rich-text';
 import { publicImage } from './public-image';
 
@@ -44,9 +49,33 @@ export const looksLikePdf = (bytes: Uint8Array): boolean =>
 /** The file is password protected, or otherwise encrypted: it can't be rewritten. */
 export class LockedPdf extends Error {}
 
-const META_KEYS = [PDFName.of('Metadata'), PDFName.of('PieceInfo')];
-const PAGE_KEYS = [PDFName.of('AA'), PDFName.of('Thumb')];
-const LINK_ANNOT_KEYS_KEPT = new Set(['/Type', '/Subtype', '/Rect', '/Border', '/BS', '/C', '/QuadPoints', '/H', '/A']);
+/** Removed from every dictionary, nested ones included: XMP, application data, associated files. */
+const META_KEYS = new Set(['/Metadata', '/PieceInfo', '/AF']);
+/** What a page keeps (its own keys; inherited ones come from the page tree): what it draws, and its links. */
+const PAGE_KEYS_KEPT = new Set(['/Type', '/Resources', '/MediaBox', '/CropBox', '/BleedBox', '/TrimBox', '/ArtBox', '/Rotate', '/Contents', '/Annots', '/Group', '/UserUnit']);
+/** What an image or form XObject keeps: how it is drawn, nothing beside it. */
+const XOBJECT_KEYS_KEPT = new Set([
+  '/Type', '/Subtype', '/Length', '/Filter', '/DecodeParms',
+  '/Width', '/Height', '/ColorSpace', '/BitsPerComponent', '/Intent', '/ImageMask', '/Mask', '/SMask', '/SMaskInData', '/Decode', '/Interpolate',
+  '/FormType', '/BBox', '/Matrix', '/Resources', '/Group',
+]);
+/** A kept link's keys, each only as a direct value (a reference could carry anything). */
+const LINK_ANNOT_KEYS_KEPT = new Set(['/Type', '/Subtype', '/Rect', '/Border', '/C', '/QuadPoints', '/H']);
+
+/** The most pages a PDF may have (LB-32): far above a brochure, far below what slows the readers. */
+export const MAX_PDF_PAGES = 2000;
+/**
+ * How long the bounded first reading may take. pdf-lib inflates every object stream when it reads a
+ * file, with no limit of its own; a small file can inflate to gigabytes (about 10 s a gigabyte), or
+ * hold tens of thousands of pages. A real PDF of 50 MB is read in well under a second.
+ */
+const FIRST_READ_MS = 8_000;
+/**
+ * How much more memory the process may hold during the first reading. The worker's heap limit
+ * doesn't count the inflated streams' buffers, so the process's resident memory is watched and the
+ * reading ended past this. A real 50 MB PDF stays well under it (about 230 MB, decision 90).
+ */
+const FIRST_READ_BYTES = 512 * 1024 * 1024;
 
 const dictOf = (o: PDFObject | undefined): PDFDict | undefined =>
   o instanceof PDFDict ? o : o instanceof PDFRawStream ? o.dict : undefined;
@@ -68,9 +97,103 @@ function safeLink(doc: PDFDocument, annot: PDFObject): PDFDict | null {
   const href = uri === undefined ? null : canonicalHref(uri);
   if (href === null || href.startsWith('/')) return null;
   const kept = doc.context.obj({});
-  for (const [key, value] of a.entries()) if (LINK_ANNOT_KEYS_KEPT.has(key.toString()) && key.toString() !== '/A') kept.set(key, value);
+  for (const [key, value] of a.entries()) if (LINK_ANNOT_KEYS_KEPT.has(key.toString()) && !holdsRef(value)) kept.set(key, value);
   kept.set(PDFName.of('A'), doc.context.obj({ Type: 'Action', S: 'URI', URI: PDFString.of(href) }));
   return kept;
+}
+
+/** Whether a direct value is, or holds, a reference to another object. */
+function holdsRef(o: PDFObject): boolean {
+  if (o instanceof PDFRef) return true;
+  if (o instanceof PDFArray) return o.asArray().some(holdsRef);
+  if (o instanceof PDFDict) return [...o.values()].some(holdsRef);
+  return false;
+}
+
+/** Removes the metadata keys from a dictionary and every direct dictionary or array inside it. */
+function stripMeta(o: PDFObject | undefined): void {
+  if (o instanceof PDFArray) for (const item of o.asArray()) stripMeta(item);
+  const dict = dictOf(o);
+  if (!dict) return;
+  for (const key of [...dict.keys()]) if (META_KEYS.has(key.toString())) dict.delete(key);
+  for (const value of dict.values()) if (!(value instanceof PDFRef)) stripMeta(value);
+}
+
+/** Keeps only the listed keys of a dictionary. */
+function keepOnly(dict: PDFDict, keys: ReadonlySet<string>): void {
+  for (const key of [...dict.keys()]) if (!keys.has(key.toString())) dict.delete(key);
+}
+
+/**
+ * pdf-lib's ES module entry, as a file URL, for the worker thread: the build the server imports, so
+ * the one in the function's files. The server runs from the app's folder (`next start`, and Vercel
+ * with the app as the project's root); the repository's root is tried after it.
+ */
+function resolvePdfLib(): string {
+  for (const base of [process.cwd(), join(process.cwd(), 'apps', 'cms')]) {
+    try {
+      const cjs = createRequire(join(base, 'package.json')).resolve('@cantoo/pdf-lib');
+      return pathToFileURL(join(dirname(dirname(cjs)), 'es', 'index.js')).href;
+    } catch {
+      // the next base
+    }
+  }
+  throw new Error('pdf-lib not found');
+}
+
+/** Thrown when the bounded first reading runs out of time, or finds too many pages. */
+export class PdfOverBudget extends Error {}
+
+/**
+ * The first reading, bounded: pdf-lib reads the file in a worker thread of its own, which is ended
+ * after FIRST_READ_MS or once the process holds FIRST_READ_BYTES more memory (and has a heap limit
+ * of its own); a file with more than MAX_PDF_PAGES pages is refused.
+ * Only a file that passes is read in this thread. The thread loads pdf-lib from node_modules (a
+ * server external package, next.config.ts); if it can't start, the PDF is refused (fail closed).
+ */
+async function boundedFirstRead(bytes: Uint8Array): Promise<void> {
+  const pdfLib = resolvePdfLib();
+  const code = `
+    const { parentPort, workerData } = require('node:worker_threads');
+    import(workerData.pdfLib).then(({ PDFDocument }) => PDFDocument.load(workerData.bytes, { updateMetadata: false, throwOnInvalidObject: false })).then(
+      (doc) => parentPort.postMessage({ ok: true, pages: doc.getPageCount(), encrypted: doc.isEncrypted }),
+      (error) => parentPort.postMessage({ ok: false, name: error && error.constructor && error.constructor.name }),
+    );`;
+  const result = await new Promise<{ ok: boolean; pages?: number; encrypted?: boolean; name?: string }>((resolve, reject) => {
+    const worker = new Worker(code, { eval: true, workerData: { pdfLib, bytes }, resourceLimits: { maxOldGenerationSizeMb: 512, maxYoungGenerationSizeMb: 64 } });
+    // The process's resident memory: a worker's buffers count in it (not in this thread's figures).
+    const baseline = process.memoryUsage.rss();
+    const stop = (why: string) => {
+      clearTimeout(timer);
+      clearInterval(watch);
+      void worker.terminate();
+      reject(new PdfOverBudget(why));
+    };
+    const timer = setTimeout(() => stop('time'), FIRST_READ_MS);
+    const watch = setInterval(() => {
+      if (process.memoryUsage.rss() - baseline > FIRST_READ_BYTES) stop('memory');
+    }, 20);
+    worker.once('message', (m) => {
+      clearInterval(watch);
+      clearTimeout(timer);
+      void worker.terminate();
+      resolve(m);
+    });
+    worker.once('error', (e) => {
+      clearInterval(watch);
+      clearTimeout(timer);
+      reject(e);
+    });
+    worker.once('exit', () => {
+      clearInterval(watch);
+      clearTimeout(timer);
+      reject(new PdfOverBudget('exit'));
+    });
+  });
+  if (!result.ok && result.name === 'EncryptedPDFError') throw new LockedPdf('encrypted');
+  if (!result.ok) throw new Error('unreadable');
+  if (result.encrypted) throw new LockedPdf('encrypted');
+  if ((result.pages ?? 0) > MAX_PDF_PAGES) throw new PdfOverBudget('pages');
 }
 
 /**
@@ -81,6 +204,7 @@ function safeLink(doc: PDFDocument, annot: PDFObject): PDFDict | null {
  */
 export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[]): Promise<Uint8Array> {
   if (!looksLikePdf(bytes)) throw new Error('not a PDF');
+  await boundedFirstRead(bytes);
   let input: PDFDocument;
   try {
     input = await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false });
@@ -90,20 +214,25 @@ export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[]): Promis
   }
   if (input.isEncrypted) throw new LockedPdf('encrypted');
 
-  // 1. Metadata on every object; JPEG images through publicImage.
+  // 1. Metadata on every object and every dictionary inside it; images and forms keep only how they
+  //    are drawn; JPEG images through publicImage.
   for (const [ref, object] of input.context.enumerateIndirectObjects()) {
     const dict = dictOf(object);
     if (!dict) continue;
-    for (const key of META_KEYS) dict.delete(key);
+    stripMeta(object);
+    if (dict.get(PDFName.of('Type'))?.toString() === '/XObject' || ['/Image', '/Form'].includes(dict.get(PDFName.of('Subtype'))?.toString() ?? '')) {
+      if (object instanceof PDFRawStream) keepOnly(dict, XOBJECT_KEYS_KEPT);
+    }
     if (object instanceof PDFRawStream && dict.get(PDFName.of('Filter'))?.toString() === '/DCTDecode') {
       jpegs?.push(object.contents);
       input.context.assign(ref, PDFRawStream.of(dict, publicImage(object.contents)));
     }
   }
 
-  // 2. Each page: no actions or thumbnail; safe address links only.
+  // 2. Each page keeps only what it draws (no actions, thumbnail, associated files or keys of its
+  //    own) and safe address links.
   for (const page of input.getPages()) {
-    for (const key of PAGE_KEYS) page.node.delete(key);
+    keepOnly(page.node, PAGE_KEYS_KEPT);
     const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
     if (!annots) continue;
     const links = annots.asArray().flatMap((a) => safeLink(input, a) ?? []);
@@ -146,23 +275,25 @@ export async function pdfjsPages(bytes: Uint8Array): Promise<number | 'locked' |
 
 /**
  * A PDF upload's metadata, derived from its own bytes on the server (spec §5.6), or why it is
- * refused: the size first, then the header, then both readers: pdfjs must open the original, the
- * public copy must be made, and pdfjs must open the copy with the same number of pages. So a PDF
+ * refused: the size first, then the header, then the public copy (after the bounded first
+ * reading: time, heap and pages), then pdfjs, which must open the original and the copy with the
+ * same number of pages. So a PDF
  * that is taken can be published.
  */
 export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRejection> {
   if (bytes.byteLength === 0 || bytes.byteLength > MAX_PDF_BYTES) return { ok: false, reason: 'size' };
   if (!looksLikePdf(bytes)) return { ok: false, reason: 'type' };
-  const pages = await pdfjsPages(bytes);
-  if (pages === 'locked') return { ok: false, reason: 'locked' };
-  if (pages === null || pages < 1) return { ok: false, reason: 'type' };
+  // The copy first: its bounded first reading is the only unbounded-input step, and pdfjs reads only
+  // a file that passed it.
   let copy: Uint8Array;
   try {
     copy = await publicPdf(bytes);
   } catch (error) {
     return { ok: false, reason: error instanceof LockedPdf ? 'locked' : 'type' };
   }
-  if ((await pdfjsPages(copy)) !== pages) return { ok: false, reason: 'type' };
+  const pages = await pdfjsPages(bytes);
+  if (pages === 'locked') return { ok: false, reason: 'locked' };
+  if (pages === null || pages < 1 || (await pdfjsPages(copy)) !== pages) return { ok: false, reason: 'type' };
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return { ok: true, mime: PDF_MIME, bytes: bytes.byteLength, width: null, height: null, sha256, pages };
 }

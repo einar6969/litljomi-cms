@@ -17,7 +17,7 @@
 // request (`asset_mismatch`) with an alert, and the entry is not committed. Originals are
 // immutable for editors (media-private has no update or delete policy), and the metadata columns
 // for every writer but the owner, so what is checked here is what the release build copies.
-import { DRAFT_OUTDATED, DRAFT_SCHEMA_AHEAD, ProjectionError, projectEntry, type ContentType, type ProjectionContext } from '@litljomi/cms-schema';
+import { DRAFT_OUTDATED, DRAFT_SCHEMA_AHEAD, ProjectionError, projectEntry, supportsDocuments, type ContentType, type ProjectionContext } from '@litljomi/cms-schema';
 import { inspectImage } from '@/editor/server/image-metadata';
 import { getModule, getType } from '@/modules/registry';
 import { supabaseUrl } from '../../lib/supabase/env';
@@ -143,8 +143,11 @@ export async function processPendingRequests(limit = 10, options: ProcessOptions
 
 /** Concurrent Storage `exists` requests while checking a request's private originals. */
 const ORIGINAL_CHECKS_AT_A_TIME = 8;
-/** Concurrent downloads while re-deriving originals' metadata (each up to 20 MB in memory). */
-const ORIGINAL_READS_AT_A_TIME = 4;
+/**
+ * Concurrent downloads while re-deriving originals' metadata: each up to 20 MB in memory, a PDF up to
+ * 50 MB with its bounded reading beside it (LB-32), so two at a time.
+ */
+const ORIGINAL_READS_AT_A_TIME = 2;
 
 /** Access to the private originals: whether one exists, and its bytes. */
 type Originals = { exists: (path: string) => Promise<boolean>; read: (path: string) => Promise<Uint8Array> };
@@ -333,7 +336,7 @@ async function publish(db: SupabaseClient, read: WorkerRead, originals: Original
   }
 
   // M3-07: the stored metadata must be what the originals' bytes say.
-  const mismatched = await mismatchedOriginals(db, tenant.id, pending, originals.read);
+  const mismatched = await mismatchedOriginals(db, tenant.id, pending, originals.read, supportsDocuments(module));
   if (mismatched.length > 0) {
     const assetIds = mismatched.map((m) => m.id);
     const result = await reject({ code: 'asset_mismatch', assetIds });
@@ -425,6 +428,7 @@ async function mismatchedOriginals(
   tenantId: string,
   assets: PendingOriginal[],
   readOriginal: Originals['read'],
+  documents: boolean,
 ): Promise<MetadataMismatch[]> {
   if (assets.length === 0) return [];
   const rows = (await callRpc<StoredMetadata[] | null>(db, 'worker_asset_metadata', { p_tenant_id: tenantId, p_asset_ids: assets.map((a) => a.id) })) ?? [];
@@ -434,8 +438,11 @@ async function mismatchedOriginals(
     // missingOriginals counted a null path as missing, so every path here is set.
     if (!row || asset.path === null || row.original_path !== asset.path) return { id: asset.id, fields: ['original_path'] };
     const bytes = await readOriginal(asset.path);
-    // A PDF (LB-32) is derived and checked as the upload checked it; its copy as the build makes it.
-    const pdf = looksLikePdf(bytes);
+    // A PDF (LB-32) is parsed only when it was registered as one, in a module that takes documents.
+    // PDF bytes registered as anything else, or a PDF where documents aren't taken, are refused
+    // without parsing: the parse of a hostile file is bounded, but nobody else gets to start one.
+    const pdf = row.mime === PDF_MIME;
+    if (pdf !== looksLikePdf(bytes) || (pdf && !documents)) return { id: asset.id, original: 'type' };
     const derived = pdf ? await inspectPdf(bytes) : await inspectImage(bytes);
     if (!derived.ok) return { id: asset.id, original: derived.reason };
     // bigint columns may arrive as numbers or strings; compare their text (a PDF's sizes are null).

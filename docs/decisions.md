@@ -1127,5 +1127,6 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     1. **PDF is the one document type.** Other documents stay out (§10.2).
     2. **Opt-in per rich-text field** (`documents: true`); a module takes PDFs when one of its fields has it. Enforced by the CMS server (upload, picker) and the worker (publish), not by the interface alone. The database and the bucket allow PDFs for every tenant, since the database knows no modules (§4.1).
     3. **The public copy** as §5.6 describes it, with pdf-lib and pdfjs; the limitation on metadata inside non-JPEG images and fonts is accepted.
-    4. **50 MB for a PDF,** the project's upload limit; 20 MB for an image, as before. Measured on a 48.9 MB PDF of ten photographs (2026-12-12, local): the upload's check 0.3 s, the check before the commit 0.1 s, the build's copy 0.1 s, at most about 230 MB more memory.
+    4. **Hostile files are bounded** (after the security review of #161): a first reading in a worker thread, ended after 8 s or 512 MB more memory, and at most 2,000 pages; measured, small files that inflate to 1 and 3 GB and a 20,000-page file are refused in under a second.
+    5. **50 MB for a PDF,** the project's upload limit; 20 MB for an image, as before. Measured on a 48.9 MB PDF of ten photographs (2026-12-12, local): the upload's check 0.3 s, the check before the commit 0.1 s, the build's copy 0.1 s, at most about 230 MB more memory.
 

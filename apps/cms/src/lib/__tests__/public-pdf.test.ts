@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import sharp from 'sharp';
 import { PDFDocument, PDFName, PDFString, StandardFonts } from '@cantoo/pdf-lib';
-import { inspectPdf, looksLikePdf, MAX_PDF_BYTES, pdfjsPages, publicPdf } from '../public-pdf';
+import { inspectPdf, looksLikePdf, MAX_PDF_BYTES, MAX_PDF_PAGES, pdfjsPages, publicPdf } from '../public-pdf';
 
 const latin1 = (b: Uint8Array) => Buffer.from(b).toString('latin1');
 
@@ -108,5 +108,74 @@ describe('inspectPdf', () => {
 
   it('refuses a file with a PDF header that neither reader can open', async () => {
     await expect(inspectPdf(new TextEncoder().encode('%PDF-1.7\nnot really\n%%EOF'))).resolves.toEqual({ ok: false, reason: 'type' });
+  });
+});
+
+/** A PDF whose one object stream inflates to `mb` megabytes (the security review's probe). */
+async function bomb(mb: number): Promise<Uint8Array> {
+  const { createDeflate } = await import('node:zlib');
+  const d = createDeflate({ level: 1 });
+  const chunks: Buffer[] = [];
+  d.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise((r) => d.on('end', r));
+  d.write(Buffer.from('7 0 << /X 1 >>'));
+  const block = Buffer.alloc(1024 * 1024, 0x20);
+  for (let i = 0; i < mb; i++) if (!d.write(block)) await new Promise((r) => d.once('drain', r));
+  d.end();
+  await done;
+  const comp = Buffer.concat(chunks);
+  let buf = Buffer.from('%PDF-1.7\n');
+  const offs: number[] = [];
+  const add = (n: number, s: Buffer) => {
+    offs[n] = buf.length;
+    buf = Buffer.concat([buf, s]);
+  };
+  add(1, Buffer.from('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n'));
+  add(2, Buffer.from('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n'));
+  add(3, Buffer.from('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>\nendobj\n'));
+  add(4, Buffer.concat([Buffer.from(`4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ${comp.length} >>\nstream\n`), comp, Buffer.from('\nendstream\nendobj\n')]));
+  const xref = buf.length;
+  let x = 'xref\n0 5\n0000000000 65535 f \n';
+  for (let n = 1; n <= 4; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  x += `trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Uint8Array(Buffer.concat([buf, Buffer.from(x)]));
+}
+
+describe('bounds on hostile input (security review of #161)', () => {
+  it('refuses a small file that inflates to gigabytes, within the first reading\'s time, before this thread reads it', { timeout: 60_000 }, async () => {
+    const input = await bomb(2048);
+    expect(input.byteLength).toBeLessThan(10_000_000);
+    const started = performance.now();
+    await expect(inspectPdf(input)).resolves.toEqual({ ok: false, reason: 'type' });
+    expect(performance.now() - started).toBeLessThan(12_000);
+  });
+
+  it('refuses more than 2,000 pages', { timeout: 60_000 }, async () => {
+    const doc = await PDFDocument.create();
+    for (let i = 0; i < MAX_PDF_PAGES + 1; i++) doc.addPage([10, 10]);
+    await expect(inspectPdf(await doc.save())).resolves.toEqual({ ok: false, reason: 'type' });
+  });
+
+  it('leaves out associated files, nested XMP, an XObject\'s own keys, references from kept links and custom page keys', async () => {
+    const doc = await PDFDocument.create();
+    doc.setTitle('SECRET-TITLE');
+    const page = doc.addPage([200, 200]);
+    const ctx = doc.context;
+    const ef = ctx.register(ctx.stream('SECRET-EMBEDDED-FILE-BODY', { Type: 'EmbeddedFile' }));
+    const fs = ctx.register(ctx.obj({ Type: 'Filespec', F: PDFString.of('secret.txt'), EF: { F: ef } }));
+    page.node.set(PDFName.of('AF'), ctx.obj([fs]));
+    page.node.set(PDFName.of('Zref'), ctx.getObjectRef(doc.catalog)!);
+    doc.catalog.set(PDFName.of('OpenAction'), ctx.obj({ S: 'JavaScript', JS: PDFString.of('SECRET-OPEN-JS') }));
+    const bsRef = ctx.register(ctx.obj({ W: 1, Secret: PDFString.of('SECRET-IN-BS') }));
+    const link = ctx.register(ctx.obj({ Type: 'Annot', Subtype: 'Link', Rect: [0, 0, 10, 10], BS: bsRef, A: { S: 'URI', URI: PDFString.of('https://example.com/') } }));
+    page.node.set(PDFName.of('Annots'), ctx.obj([link]));
+    const xmp = ctx.register(ctx.stream('SECRET-NESTED-XMP', { Type: 'Metadata', Subtype: 'XML' }));
+    const form = ctx.register(ctx.stream('q Q', { Type: 'XObject', Subtype: 'Form', BBox: [0, 0, 1, 1], Info: { Author: PDFString.of('SECRET-FORM-INFO') }, Group: { S: 'Transparency', Nested: { Metadata: xmp } } }));
+    page.node.set(PDFName.of('Resources'), ctx.obj({ XObject: { Fx: form } }));
+    const copy = await publicPdf(await doc.save({ useObjectStreams: false }));
+    const after = await allText(copy);
+    for (const s of ['SECRET', 'OpenAction', 'JavaScript', '/EmbeddedFile', '/AF', '/Zref']) expect(after, s).not.toContain(s);
+    expect(after).toContain('https://example.com/');
+    expect(await pdfjsPages(copy)).toBe(1);
   });
 });

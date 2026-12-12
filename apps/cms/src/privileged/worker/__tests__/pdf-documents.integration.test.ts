@@ -152,8 +152,26 @@ describe('PDF documents (LB-32)', () => {
 
   it('refuses a file link in a field without the documents option', async () => {
     const fileId = await uploaded(demo, TENANT.demo, await secretPdf(), 'pdf');
-    const { requestId } = await requestPublish(demo, TENANT.demo, 'event', { title: 'Viðburður', description: fileLinkDoc(fileId) });
-    expect((await processRequestById(requestId)).status).toBe('failed_validation');
+    const { requestId } = await requestPublish(demo, TENANT.demo, 'event', { title: 'Viðburður', startDate: '2026-12-12', description: fileLinkDoc(fileId) });
+    // The field's publish schema refuses the link (no documents option), as invalid data.
+    expect(await processRequestById(requestId)).toMatchObject({ status: 'failed_validation', errors: { code: 'invalid_data' } });
+  });
+
+  it('refuses PDF bytes registered as an image without parsing them, in a module without documents', async () => {
+    const pdf = await secretPdf();
+    const id = randomUUID();
+    const path = `${TENANT.demo}/${id}/mynd.jpg`;
+    await demo.storage.from('media-private').upload(path, pdf, { contentType: 'image/jpeg' }).then(({ error }) => {
+      // The bucket checks the declared type only; the server and the worker check the bytes.
+      if (error) throw error;
+    });
+    const { createHash } = await import('node:crypto');
+    await rpcAs(demo, 'register_asset', {
+      p_asset_id: id, p_tenant_id: TENANT.demo, p_original_path: path, p_filename: 'mynd.jpg',
+      p_mime: 'image/jpeg', p_bytes: pdf.byteLength, p_width: 8, p_height: 6, p_sha256: createHash('sha256').update(pdf).digest('hex'),
+    });
+    const { requestId } = await requestPublish(demo, TENANT.demo, 'event', { title: 'Viðburður', startDate: '2026-12-12', program: { gallery: [{ _key: 'g1', value: { _ref: id, _kind: 'asset', alt: 'Mynd' } }] } });
+    expect(await processRequestById(requestId)).toMatchObject({ status: 'failed_validation', errors: { code: 'asset_mismatch', assetIds: [id] } });
   });
 
   it('refuses a PDF in an image field', async () => {
