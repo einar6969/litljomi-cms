@@ -210,3 +210,19 @@ it('a pasted <ol start="abc"> between paragraphs keeps the rest of the document'
   const text = JSON.stringify(json);
   for (const kept of ['Fyrirsögn', 'Á undan', '"a"', '"b"', 'Á eftir']) expect(text).toContain(kept);
 });
+
+it('turns an address link into a file link and back, keeping one target (LB-32)', () => {
+  const F = '33333333-3333-4333-8333-333333333333';
+  const doc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'skjal', marks: [{ type: 'link', attrs: { href: 'https://dld.is/files/a.pdf' } }] }] }] };
+  const editor = new Editor({ extensions: richTextExtensions(), content: doc, element: document.createElement('div') });
+  editor.chain().setTextSelection(2).extendMarkRange('link').setLink({ asset: { _ref: F, _kind: 'asset' } } as unknown as { href: string }).run();
+  const asFile = richTextDocSchema.safeParse(editor.getJSON());
+  expect(asFile.success).toBe(true);
+  expect(JSON.stringify(asFile.data)).toContain(F);
+  expect(JSON.stringify(asFile.data)).not.toContain('dld.is');
+  editor.chain().setTextSelection(2).extendMarkRange('link').setLink({ href: 'https://example.com/' }).run();
+  const asAddress = richTextDocSchema.safeParse(editor.getJSON());
+  editor.destroy();
+  expect(asAddress.success).toBe(true);
+  expect(JSON.stringify(asAddress.data)).not.toContain(F);
+});
