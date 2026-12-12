@@ -121,3 +121,4 @@ Ideas and deferred work. Each starts only at Einar's word.
 - **B6, before a launch:** an email change confirmed by both addresses on the hosted project; an image answering 404 before publication and 200 after; the DMARC record.
 - **The verification of [environment.md](environment.md) section 4:** no full run is recorded since the link lifetime changed on 2026-11-17.
 - **The editor's motion, and preview in a new tab,** haven't been tried by hand in Safari or Firefox.
+
