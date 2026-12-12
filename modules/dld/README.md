@@ -29,6 +29,7 @@ Approved by Einar on 2026-11-12, with additions on 2026-12-03.
 - **`contact`** isn't called `settings`: a type shouldn't take a name the editor's own pages may want.
 - **`services`** holds up to three featured projects for each of eight services. A field's key is the service's slug on the site.
 - **`site-images`** are optional: an empty one falls back to the site's own file.
+- **PDF documents** (LB-32, Hub decision 90): the project's and the news post's `body` have `documents: true`, so editors upload PDFs to the library and link to them from the text. The site needs no change: it receives a plain link to the public copy.
 
 **What stays in the site's code,** and the client has been told is fixed: the services and their texts, page texts and headings, navigation, the logo (an SVG, which the Hub doesn't take), the categories' labels and order (mirrored here: a new one is a change in both), and the redirects from the old WordPress addresses.
 

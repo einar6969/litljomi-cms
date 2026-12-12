@@ -9,7 +9,10 @@ export type RichTextMark =
   | { type: 'italic' }
   | {
       type: 'link';
-      attrs: { href: string; entry?: undefined } | { entry: { _ref: string; _kind: 'entry' }; href?: undefined };
+      attrs:
+        | { href: string; entry?: undefined; asset?: undefined }
+        | { entry: { _ref: string; _kind: 'entry' }; href?: undefined; asset?: undefined }
+        | { asset: { _ref: string; _kind: 'asset' }; href?: undefined; entry?: undefined };
     };
 
 export type RichTextInline =
@@ -68,8 +71,11 @@ const markSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.literal('link'),
     attrs: z.union([
-      z.strictObject({ href: hrefSchema, entry: unset }),
-      z.strictObject({ entry: ref('entry'), href: unset }),
+      z.strictObject({ href: hrefSchema, entry: unset, asset: unset }),
+      z.strictObject({ entry: ref('entry'), href: unset, asset: unset }),
+      // A link to a file of the library (a PDF): only in a field whose `documents` option is on,
+      // which the schema package's rich-text field checks on publish.
+      z.strictObject({ asset: ref('asset'), href: unset, entry: unset }),
     ]),
   }),
 ]);

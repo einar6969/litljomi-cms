@@ -15,8 +15,12 @@ export const MAX_BATCH = 50;
 export const PARALLEL_UPLOADS = 3;
 
 export type UploadState = 'waiting' | 'uploading' | 'processing' | 'done' | 'failed';
-/** Why a file failed: its type or size (from the check before upload, or the server's own), or anything else. */
-export type UploadReason = 'type' | 'size' | 'error';
+/**
+ * Why a file failed: its type or size (from the check before upload, or the server's own), or
+ * anything else; for a PDF (LB-32), its size, or the server could not open it (`pdf`: damaged or
+ * password protected).
+ */
+export type UploadReason = 'type' | 'size' | 'pdfSize' | 'pdf' | 'error';
 
 export type UploadItem = {
   readonly key: number;
@@ -56,7 +60,13 @@ export type UploadDeps = {
 
 type Entry = { key: number; file: File; state: UploadState; progress: number; reason: UploadReason | null; prepared: Prepared | null };
 
-const reasonOf = (code: string): UploadReason => (code === 'type' || code === 'size' ? code : 'error');
+const isPdfFile = (file: File) => file.type === 'application/pdf';
+
+/** The server's refusal of a file the check before upload took (so a PDF only where the module takes them). */
+const reasonOf = (code: string, file: File): UploadReason => {
+  if (isPdfFile(file)) return code === 'size' ? 'pdfSize' : code === 'type' || code === 'locked' ? 'pdf' : 'error';
+  return code === 'type' || code === 'size' ? code : 'error';
+};
 
 /** The call's answer, or `fallback` when it throws or rejects. */
 function settled<T>(call: () => Promise<T>, fallback: T): Promise<T> {
@@ -145,7 +155,7 @@ export class UploadQueue {
     if (prepared.ok) entry.prepared = prepared;
     else {
       entry.state = 'failed';
-      entry.reason = prepared.reason;
+      entry.reason = prepared.reason === 'size' && isPdfFile(entry.file) ? 'pdfSize' : prepared.reason;
     }
   }
 
@@ -195,7 +205,7 @@ export class UploadQueue {
       this.signedOut = true;
     } else {
       entry.state = 'failed';
-      entry.reason = reasonOf(code);
+      entry.reason = reasonOf(code, entry.file);
     }
     this.changed();
   }

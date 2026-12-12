@@ -20,8 +20,9 @@ export type AssetFile = {
   id: string;
   filename: string;
   mime: string;
-  width: number;
-  height: number;
+  /** Null for a PDF (LB-32). */
+  width: number | null;
+  height: number | null;
   bytes: number;
   createdAt: string;
   /** The upload date in Icelandic, formatted on the server (a browser may lack Icelandic locale data). */
@@ -96,6 +97,7 @@ const inTextField = (target: EventTarget | null) =>
  */
 export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash }: Props) {
   const [url, setUrl] = useState(initialUrl);
+  const isDocument = file.mime === 'application/pdf';
   const [resigns, setResigns] = useState(0);
   const [focal, setFocal] = useState(file.focal);
   const [saved, setSaved] = useState(() => textsOf(file));
@@ -193,7 +195,12 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           </Link>
         ) : null}
       </div>
-      {url !== null ? (
+      {isDocument ? (
+        <div className="thumb lib-doc" data-testid="asset-document">
+          <Icon name="file" size={20} />
+          <span>{t.library.pdf}</span>
+        </div>
+      ) : url !== null ? (
         <FocalPointPicker id={ID} url={url} alt={saved.alt} focal={focal} onSave={(point) => void saveFocal(point)} onImageError={() => void previewFailed()} />
       ) : (
         <div className="thumb" />
@@ -207,8 +214,12 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         <dd data-testid="asset-type">{kindLabel(file.mime)}</dd>
         <dt>{t.library.col.size}</dt>
         <dd data-testid="asset-size">{formatBytes(file.bytes)}</dd>
-        <dt>{t.library.col.dimensions}</dt>
-        <dd data-testid="asset-dimensions">{t.asset.dimensions.replace('{width}', String(file.width)).replace('{height}', String(file.height))}</dd>
+        {isDocument ? null : (
+          <>
+            <dt>{t.library.col.dimensions}</dt>
+            <dd data-testid="asset-dimensions">{t.asset.dimensions.replace('{width}', String(file.width)).replace('{height}', String(file.height))}</dd>
+          </>
+        )}
         <dt>{t.library.col.uploaded}</dt>
         <dd data-testid="asset-uploaded">
           <time dateTime={file.createdAt}>{file.uploaded}</time>
@@ -218,6 +229,8 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         {t.library.detail.original}
         <Icon name="arrowUpRight" />
       </a>
+      {/* A PDF is only linked to (LB-32): alt text, caption and credit are an image's. */}
+      {isDocument ? null : (
       <form
         className="lib-texts"
         onSubmit={(e) => {
@@ -238,6 +251,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           {t.library.detail.save}
         </Button>
       </form>
+      )}
       {live ? <NoticeBox tone="info">{t.library.detail.nextPublish}</NoticeBox> : null}
       {notice === 'auth' ? (
         <NoticeBox as="div" tone="error" role="alert" data-testid={`${ID}-notice`}>

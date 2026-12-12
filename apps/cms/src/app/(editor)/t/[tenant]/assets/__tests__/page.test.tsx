@@ -63,7 +63,11 @@ vi.mock('@/lib/supabase/server', () => ({
   })),
 }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => TENANT) }));
-vi.mock('@/modules/registry', () => ({ getType: (_slug: string, type: string) => (type === 'news' ? { name: 'news', label: 'Frétt' } : undefined) }));
+vi.mock('@/modules/registry', () => ({
+  getType: (_slug: string, type: string) => (type === 'news' ? { name: 'news', label: 'Frétt' } : undefined),
+  // A module without documents (LB-32): the library is „Myndasafn“, as before.
+  getModule: () => undefined,
+}));
 
 const { default: LibraryPage } = await import('../page');
 

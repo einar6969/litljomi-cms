@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { MAX_UPLOAD_BYTES, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
+import { MAX_PDF_BYTES, MAX_UPLOAD_BYTES, acceptFor, prepareUpload, previewUrl, safeFilename, uploadOriginal } from '../upload';
+import { MAX_PDF_BYTES as LIB_MAX_PDF_BYTES } from '@/lib/public-pdf';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
 const TENANT = '00000000-0000-4000-8000-0000000000f1';
@@ -46,6 +47,26 @@ describe('prepareUpload: unsupported or oversized images are refused before uplo
     for (const tenant of ['', 'labak', TENANT.toUpperCase(), `${TENANT}/x`]) {
       expect(() => prepareUpload(fileOf(10, 'a.png', 'image/png'), tenant)).toThrow();
     }
+  });
+});
+
+describe('prepareUpload: PDFs where the module takes documents (LB-32)', () => {
+  it('takes a PDF up to exactly 50 MB only with documents, named .pdf', () => {
+    const ok = prepareUpload(fileOf(MAX_PDF_BYTES, 'Leiðbeiningar 2018.PDF', 'application/pdf'), TENANT, true);
+    expect(ok.ok && ok.filename).toBe('leidbeiningar-2018.pdf');
+    expect(prepareUpload(fileOf(MAX_PDF_BYTES + 1, 'a.pdf', 'application/pdf'), TENANT, true)).toEqual({ ok: false, reason: 'size' });
+    expect(prepareUpload(fileOf(1024, 'a.pdf', 'application/pdf'), TENANT, false)).toEqual({ ok: false, reason: 'type' });
+  });
+  it('keeps the 20 MB limit for images with documents too', () => {
+    expect(prepareUpload(fileOf(MAX_UPLOAD_BYTES + 1, 'a.jpg', 'image/jpeg'), TENANT, true)).toEqual({ ok: false, reason: 'size' });
+  });
+  it('names an unnamed PDF „skjal“, and offers PDFs in the chooser only with documents', () => {
+    expect(safeFilename('.pdf', 'application/pdf')).toBe('skjal.pdf');
+    expect(acceptFor(false)).not.toContain('pdf');
+    expect(acceptFor(true)).toContain('application/pdf');
+  });
+  it('has the same limit as the server check', () => {
+    expect(MAX_PDF_BYTES).toBe(LIB_MAX_PDF_BYTES);
   });
 });
 

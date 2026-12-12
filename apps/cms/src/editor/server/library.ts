@@ -69,9 +69,10 @@ export async function loadPickerFiles(
   tenantId: string,
   q: string,
   page: number,
+  kind: 'image' | 'document' = 'image',
 ): Promise<{ files: ListedFile[]; hasMore: boolean; thumbUrls: Map<string, string> }> {
   const { from, to } = libraryRange(page);
-  const query = applyLibraryFilter(client.from('asset_list').select(LIST_COLUMNS).eq('tenant_id', tenantId).eq('kind', 'image'), { q, filter: null });
+  const query = applyLibraryFilter(client.from('asset_list').select(LIST_COLUMNS).eq('tenant_id', tenantId).eq('kind', kind), { q, filter: null });
   const { data, error } = await orderLibrary(query, 'newest').range(from, to);
   if (error) throw new Error(`asset_list: ${error.code}`);
   const rows = (data ?? []) as ListedFile[];

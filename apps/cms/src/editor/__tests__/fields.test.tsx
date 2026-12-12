@@ -385,7 +385,7 @@ describe('ImageField', () => {
     const onChange = vi.fn();
     await render(<ImageField {...field} value={undefined} onChange={onChange} />);
     await choose();
-    expect(actions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1);
+    expect(actions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image');
     expect(onChange).toHaveBeenLastCalledWith({ _ref: OTHER, _kind: 'asset', alt: 'Kaka á diski' });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Minn texti' }} onChange={onChange} />);
     await choose();

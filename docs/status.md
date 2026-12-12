@@ -105,7 +105,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 |---|---|---|
 | B3 | **Media delivery:** image sizes, caching, traffic and indexing, with a web-sized public copy of each image | A future initiative of its own: [plans/media-delivery.md](plans/media-delivery.md) |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
-| B4, B5, B6 | Documents (PDF), tags and folders in the library | The same design, §7 |
+| B5, B6 | Tags and folders in the library | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
 | A5 | Moving a site to another address, or retiring it, without SQL | Not needed for DLD's move to `dld.is`, which uses SQL once: [plans/dld-address.md](plans/dld-address.md) |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |

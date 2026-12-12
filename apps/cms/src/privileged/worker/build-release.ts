@@ -37,6 +37,7 @@ import {
 import type { Bundle, BundleEntry, Pointer } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import { publicImage } from '../../lib/public-image';
+import { PDF_MIME, publicPdf } from '../../lib/public-pdf';
 import { supabaseUrl } from '../../lib/supabase/env';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
@@ -312,7 +313,9 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
         const to = publicMediaPath(slug, a.id, a.filename);
         // S35: never the original's own bytes. A build that stopped here earlier may have left the
         // object; writing it again writes the same bytes.
-        const copy = publicImage(await storage.download(MEDIA_PRIVATE, a.original_path));
+        const original = await storage.download(MEDIA_PRIVATE, a.original_path);
+        // A PDF (LB-32): its public copy, as the pre-commit check made and verified it.
+        const copy = a.mime === PDF_MIME ? await publicPdf(original) : publicImage(original);
         await storage.upload(MEDIA_PUBLIC, to, copy, { cacheControl: MEDIA_CACHE_CONTROL, contentType: a.mime, upsert: true });
         return { id: a.id, public_path: to };
       };

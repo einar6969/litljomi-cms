@@ -6,6 +6,8 @@ export interface FieldOptionOverrides {
   required?: boolean;
   /** Rich text only: the editor can insert images from the library (`richText`'s `images`). */
   images?: boolean;
+  /** Rich text only: the text may link to PDFs of the library (`richText`'s `documents`). */
+  documents?: boolean;
   /** Help text the editor shows with the field (`FieldKind.help`). */
   help?: string;
 }

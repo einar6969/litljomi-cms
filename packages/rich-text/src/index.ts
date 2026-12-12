@@ -16,7 +16,7 @@ export type {
   RichTextListItem,
   RichTextMark,
 } from './doc-schema.ts';
-export { toPlainText } from './plain-text.ts';
+export { fileLinkRefs, toPlainText } from './plain-text.ts';
 export { projectRichText } from './project.ts';
 export type { ProjectedRichTextDoc, RichTextResolver } from './project.ts';
 export { RichText } from './render.tsx';

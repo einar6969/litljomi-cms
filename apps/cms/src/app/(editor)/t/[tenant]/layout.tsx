@@ -1,5 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
+import { supportsDocuments } from '@litljomi/cms-schema';
 import { navSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { requireUser } from '@/lib/auth/session';
@@ -26,7 +27,8 @@ export default async function TenantLayout({ children, params }: Props) {
   const sections = active ? navSections(getModule(tenant.slug)?.structure ?? []) : [];
   // A suspended tenant's pages are not shown, its account page included: the entry leads outside it.
   const account = { email, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
-  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name }} sections={sections} account={account} />;
+  const documents = supportsDocuments(getModule(tenant.slug) ?? { types: [] });
+  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents }} sections={sections} account={account} />;
   return (
     <Shell sidebar={sidebar}>
       {active ? (

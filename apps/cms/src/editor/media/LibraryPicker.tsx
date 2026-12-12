@@ -11,7 +11,7 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
 import { useEditorTenant } from '../form/tenant-context';
-import { prepareUpload, uploadWithProgress } from '../upload';
+import { isPdfMime, prepareUpload, uploadWithProgress } from '../upload';
 import { FileThumb } from './LibraryFiles';
 import { MAX_LIBRARY_PAGE } from './library-filter';
 import { fileMeta } from './library-format';
@@ -19,7 +19,7 @@ import { UploadQueueView } from './LibraryUpload';
 import { confirmLabel, selectedLine, selectUploaded, toggleSelection, type PickedFile, type PickMode } from './picker-selection';
 import { UploadQueue, type QueueSnapshot } from './upload-queue';
 
-const ACCEPT = 'image/jpeg,image/png,image/webp';
+const ACCEPT = { image: 'image/jpeg,image/png,image/webp', document: 'application/pdf' } as const;
 const EMPTY: QueueSnapshot = { items: [], signedOut: false, dropped: 0, progress: { done: 0, total: 0 }, result: null };
 
 type Props = {
@@ -31,6 +31,11 @@ type Props = {
   onPick: (files: PickedFile[]) => void;
   /** Called once the dialog has closed and its exit has run, whether or not anything was chosen. */
   onClose: () => void;
+  /**
+   * What is listed and taken: images (the default), or PDFs, for a link in a rich-text field with
+   * `documents` (LB-32; the server refuses `document` for a module without documents).
+   */
+  kind?: 'image' | 'document';
 };
 
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
@@ -46,7 +51,8 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  * the close button close it; focus goes back to the control that opened it as it closes, and
  * `onClose` is called once its exit has run (ui/dialog-exit.ts). Chosen files reach `onPick` at once.
  */
-export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
+export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image' }: Props) {
+  const documents = kind === 'document';
   const tenant = useEditorTenant();
   const uid = useId();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -94,14 +100,14 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
   useEffect(() => {
     let live = true;
     setFailure(null);
-    pickerFilesAction(tenant.slug, query, page)
+    pickerFilesAction(tenant.slug, query, page, kind)
       .then((result) => {
         if (!live) return;
         if (!result.ok) {
           setFailure(result.code === 'auth' ? 'auth' : 'error');
           return;
         }
-        for (const f of result.files) known.current.set(f.id, { id: f.id, defaultAlt: f.defaultAlt });
+        for (const f of result.files) known.current.set(f.id, { id: f.id, defaultAlt: f.defaultAlt, ...(documents ? { filename: f.filename } : {}) });
         setFiles(result.files);
         setHasMore(result.hasMore);
       })
@@ -109,7 +115,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
     return () => {
       live = false;
     };
-  }, [tenant.slug, query, page, reload]);
+  }, [tenant.slug, query, page, reload, kind]);
 
   // Uploads inside the dialog (plan section 6.2's queue). Each registered file is remembered by the
   // File it came from, so the batch's files can be selected in the order they were chosen.
@@ -136,7 +142,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
       const client = createBrowserEditorClient();
       queue.current = new UploadQueue({
         prepare: (file) => {
-          const prepared = prepareUpload(file, tenant.id);
+          // A document picker takes PDFs only; an image picker, images only.
+          const prepared = documents && !isPdfMime(file.type) ? ({ ok: false, reason: 'type' } as const) : prepareUpload(file, tenant.id, documents);
           if (prepared.ok) fileOfPath.current.set(prepared.path, file);
           return prepared;
         },
@@ -259,7 +266,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
       </div>
     ) : (
       <div className="card empty">
-        <p>{t.picker.empty}</p>
+        <p>{documents ? t.editor.richText.noFiles : t.picker.empty}</p>
       </div>
     );
   } else {
@@ -283,7 +290,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
                 onClick={() => setSelected((s) => toggleSelection(s, f.id, mode))}
                 onDoubleClick={() => mode === 'one' && pick([f.id])}
               >
-                <FileThumb file={{ id: f.id, kind: 'image', thumbUrl: f.thumbUrl }} />
+                <FileThumb file={{ id: f.id, kind, thumbUrl: f.thumbUrl }} />
                 <span className="lib-name">{f.filename}</span>
                 <span className="lib-meta mono">{fileMeta(f)}</span>
                 {position !== -1 ? (
@@ -328,7 +335,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
     >
       <div className="picker-head">
         <div className="lib-h">
-          <h2 id={titleId}>{many ? t.picker.titleMany : t.picker.titleOne}</h2>
+          <h2 id={titleId}>{documents ? t.editor.richText.pickFile : many ? t.picker.titleMany : t.picker.titleOne}</h2>
           <p id={fieldId} className="help">
             {fieldLabel}
           </p>
@@ -348,7 +355,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
         <input
           ref={uploadInput}
           type="file"
-          accept={ACCEPT}
+          accept={ACCEPT[kind]}
           multiple={many}
           hidden
           onChange={(e) => {
@@ -363,7 +370,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose }: Props) {
       </div>
       {showQueue ? (
         <div className="picker-queue">
-          <UploadQueueView snapshot={snapshot} queue={getQueue} />
+          <UploadQueueView snapshot={snapshot} queue={getQueue} documents={documents} />
         </div>
       ) : null}
       <div className="picker-body">{body}</div>

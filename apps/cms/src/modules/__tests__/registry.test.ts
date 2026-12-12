@@ -1,4 +1,4 @@
-import { defineType, list, richText, text } from '@litljomi/cms-schema';
+import { defineType, list, richText, supportsDocuments, text } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { describeFields, type FieldDescriptor } from '@/editor/form/descriptors';
 import { getModule, getType, modules } from '../registry';
@@ -50,10 +50,13 @@ describe('module registry', () => {
   });
   // LABAK stage 3: images in rich text are opted into per field. DLD's fields don't, so its
   // rich-text fields are described exactly as before the option existed.
-  it("describes DLD's rich-text fields without the images option", () => {
+  it("describes DLD's rich-text fields without the images option, and with the documents option (LB-32)", () => {
     const fields = richTextFields('dld');
     expect(fields.length).toBeGreaterThan(0);
-    for (const f of fields) expect(f, f.key).toEqual({ key: f.key, kind: 'richText', label: f.label, required: f.required });
+    for (const f of fields) expect(f, f.key).toEqual({ key: f.key, kind: 'richText', label: f.label, required: f.required, documents: true });
+  });
+  it('takes documents for DLD only (supportsDocuments)', () => {
+    expect(['dld', 'labak', 'demo'].map((slug) => supportsDocuments(getModule(slug)!))).toEqual([true, false, false]);
   });
   it("gives the demo event's description the images option", () => {
     expect(richTextFields('demo').map((f) => [f.key, f.images])).toEqual([['description', true]]);

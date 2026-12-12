@@ -53,6 +53,24 @@ export interface ProjectionContext {
 
 const textOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 
+/** The library's image types (§5.6); an image field or node resolves only to one of them. */
+const IMAGE_MIMES: ReadonlySet<string> = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+/** The library's document type (LB-32): what a rich-text file link resolves to. */
+export const DOCUMENT_MIME = 'application/pdf';
+
+/**
+ * A file link's target, checked as `resolveAsset` checks an image: only a document (a PDF), at an
+ * `https:` URL without credentials (or `http:` on exactly the local stack's origin); anything else
+ * is unresolved (null), and the link's mark is removed.
+ */
+export function resolveFile(ctx: ProjectionContext, id: string): { url: string } | null {
+  const a = ctx.asset(id);
+  if (a === null || a.mime !== DOCUMENT_MIME) return null;
+  const url = canonicalMediaUrl(a.url, ctx.localMediaOrigin ?? null);
+  return url === null ? null : { url };
+}
+
 /**
  * Asset lookup with the result checked: only `https:` URLs without credentials are accepted, and
  * on a local stack `http:` URLs on exactly its own loopback origin (`ctx.localMediaOrigin`);
@@ -62,8 +80,10 @@ const textOrNull = (v: unknown): string | null => (typeof v === 'string' ? v : n
  */
 export function resolveAsset(ctx: ProjectionContext, id: string): PublicAsset | null {
   const a = ctx.asset(id);
-  const url = a === null ? null : canonicalMediaUrl(a.url, ctx.localMediaOrigin ?? null);
-  if (a === null || url === null) return null;
+  // An image use: a document (a PDF) is never delivered as an image.
+  if (a === null || !IMAGE_MIMES.has(a.mime)) return null;
+  const url = canonicalMediaUrl(a.url, ctx.localMediaOrigin ?? null);
+  if (url === null) return null;
   return {
     id: a.id,
     url,

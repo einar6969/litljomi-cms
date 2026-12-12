@@ -33,6 +33,8 @@ export type FieldDescriptor = {
   still?: 'required' | 'optional';
   /** A rich-text field whose editor can insert images from the library; present only when on. */
   images?: true;
+  /** A rich-text field whose text may link to PDFs of the library (LB-32); present only when on. */
+  documents?: true;
 };
 
 const isChoice = (x: unknown): x is SelectChoice =>
@@ -46,7 +48,7 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
   // Kind-specific options: `max` on text, number and list fields, `multiline` on text, `min` on
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
   // `fields` on group, `still` on video, `images` on rich text. Each is passed only when the field has it.
-  const { max, multiline, min, integer, options, to, of, fields, still, images } = field as {
+  const { max, multiline, min, integer, options, to, of, fields, still, images, documents } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -57,6 +59,7 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     fields?: unknown;
     still?: unknown;
     images?: unknown;
+    documents?: unknown;
   };
   return {
     key,
@@ -79,6 +82,7 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     ...(field.kind === 'video' ? { still: still === 'required' ? ('required' as const) : ('optional' as const) } : {}),
     // Only when on: a rich-text field without the option is described exactly as before it existed.
     ...(field.kind === 'richText' && images === true ? { images: true as const } : {}),
+    ...(field.kind === 'richText' && documents === true ? { documents: true as const } : {}),
   };
 }
 

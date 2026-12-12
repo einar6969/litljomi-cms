@@ -77,6 +77,24 @@ export function isSingleton(m: Pick<ModuleManifest, 'structure'>, type: string):
   return structureItems(m).some((item) => item.type === type && item.singleton === true);
 }
 
+/** Whether a field, or a field inside it (a list's items, a group's fields), is rich text with `documents` on. */
+function hasDocuments(field: unknown): boolean {
+  const f = field as { kind?: string; documents?: unknown; of?: unknown; fields?: Record<string, unknown> };
+  if (f?.kind === 'richText') return f.documents === true;
+  if (f?.kind === 'list') return hasDocuments(f.of);
+  if (f?.kind === 'group') return Object.values(f.fields ?? {}).some(hasDocuments);
+  return false;
+}
+
+/**
+ * True when the module takes PDF documents (LB-32): some field of one of its types is rich text with
+ * the `documents` option. The library then says „Myndir og skjöl“ and takes PDFs; otherwise the CMS
+ * server refuses a PDF upload. Derived from the types, never declared on its own.
+ */
+export function supportsDocuments(m: Pick<ModuleManifest, 'types'>): boolean {
+  return m.types.some((t) => Object.values(t.fields).some(hasDocuments));
+}
+
 const blank = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
 
 /**

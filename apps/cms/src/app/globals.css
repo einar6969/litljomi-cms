@@ -2929,6 +2929,17 @@
     color: var(--ink-muted);
   }
 
+  /* A PDF's card and details (LB-32): its symbol over „PDF-skjal“, where an image has its thumbnail. */
+  .lib-doc {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    color: var(--ink-muted);
+    font-size: 0.8125rem;
+  }
+
   .lib-thumb img {
     width: 100%;
     height: 100%;
