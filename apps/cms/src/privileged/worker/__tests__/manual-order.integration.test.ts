@@ -135,6 +135,30 @@ describe('manual ordering of the demo partners (A12)', () => {
     expect(inBundle(await delivered(), PARTNER, [a.id, b.id, fresh.id])).toEqual([fresh.id, a.id, b.id]);
   });
 
+  it('a move alone lists the tenant for a release once the moves have stopped for 30 s (ED-32)', async () => {
+    const listedAt = async (seconds: number) =>
+      withTx('service', async (w) => {
+        const { rows } = await w.query<{ tenant_id: string }>('select tenant_id from api.worker_tenants_to_release($1)', [
+          new Date(Date.now() + seconds * 1000),
+        ]);
+        return rows.some((r) => r.tenant_id === TENANT.demo);
+      });
+    const a = await partner('Iota');
+    const b = await partner('Kappa');
+    for (const e of [a, b]) await publish(e);
+    expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([b.id, a.id]);
+    // (Not asserted here: that nothing is listed before the move. The earlier tests' moves were
+    // seconds before this release began, so the 15 s margin rightly still counts them; the
+    // database suite, 124_move_release, checks the margin with a fixed clock.)
+
+    // The editor's move, over PostgREST: recorded as entry.moved, read by the worker's selection.
+    await move(a.id, b.id, 'before');
+    expect(await listedAt(0)).toBe(false); // the moves may go on
+    expect(await listedAt(31)).toBe(true);
+    // The release then built (as the sweep's build step builds it) has the new order, with nothing published.
+    expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([a.id, b.id]);
+  });
+
   it('leaves a type ordered by a field as it was: the bundle lists events by entry id, the view by sortAt', async () => {
     const bundle = await delivered();
     const events = (bundle.entries['event'] ?? []).map((e) => e.id);

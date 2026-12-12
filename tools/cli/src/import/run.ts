@@ -9,8 +9,9 @@
 // release is built (spec §5.1, §7.2), so the run's first release, and every one after it, already
 // has the manifest's order. Only when this run delivers no release (every entry was already
 // published, by an earlier run) while the public bundle still lists a type in another order does
-// the order wait for the tenant's next release: the run then files one publish of an entry of its
-// own, its data unchanged, so that release is built now (`releaseOrder`).
+// the order wait for a release: the run then files one publish of an entry of its own, its data
+// unchanged, so that release is built now (`releaseOrder`). Since 20261212110000_move_release the
+// sweep also builds one by itself, 30 s after the last move; the publish only makes it sooner.
 import { contentHash } from '@litljomi/cms-schema';
 import { Failure, UUID_RE, clean } from '../hosted.ts';
 import type { LedgerFile, Pass } from './ledger.ts';
@@ -428,8 +429,9 @@ export class Importer {
   /**
    * After the waves: when this run delivered no release, the public bundle may still list a
    * manually ordered type in an older order (moves made by this run, or by an earlier one that
-   * stopped, while every entry was already published). A new order reaches the site only with the
-   * tenant's next release (§5.1), so the run files one publish of an entry of that type that is
+   * stopped, while every entry was already published). A new order reaches the site with the
+   * tenant's next release, which the sweep builds about 30 s after the last move (§5.1); to have
+   * it built and confirmed within the run, the run files one publish of an entry of that type that is
    * already published with the importer's own data, unchanged, and waits for its release. Nothing is
    * filed when the delivered order is already the manifest's, or when no such entry exists (the
    * report then shows the difference).

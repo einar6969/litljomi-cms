@@ -309,7 +309,7 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 **The other roles.** **Guarantee.**
 
 - `anon` has nothing on `cms`.
-- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), and `memberships` and `platform_admins` (the CLI). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
+- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. Of `audit_log` it reads only `tenant_id`, `action`, `target_id` and `at`, for the moves (§5.1). It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), and `memberships` and `platform_admins` (the CLI). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
 - `EXECUTE` is revoked from `PUBLIC` by default privileges and granted per function. `worker_*`, `admin_*` and `purge_*` are executable by `service_role` only. The secret key bypasses RLS, so `worker_*` and `purge_*` check authorization themselves; `admin_*` rest on the operator holding the key.
 - Removing history (offboarding, §8.3) needs an owner-run procedure, never the API.
 
@@ -361,7 +361,7 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 - The order is `entries.order_key`: not in the document, not versioned, changed only by `move_entry`. A move writes one row, a number strictly between its new neighbours, so nothing is ever renumbered. Moves of a type are serialized.
 - An entry nobody has moved takes its place from its creation time, newest first. A type that becomes manually ordered therefore starts newest first with nothing written.
-- The editor moves an entry by dragging, by keyboard or with buttons. The bundle carries the order (§7.2), so a move reaches the site with the tenant's next release.
+- The editor moves an entry by dragging, by keyboard or with buttons. The bundle carries the order (§7.2). **A move needs no publish:** the per-minute sweep builds a release once a tenant's published entries were moved and the moves have stopped for 30 s, so a run of moves gives one release, typically 30–90 s after the last. Moves are read from the audit log (`entry.moved`, or `system.entry.moved` from the CLI). A move counts until a building or delivered release began more than 15 s after it, longer than any move made through the API can take to commit (the 3 s and 10 s statement timeouts), so such a move made while a release is built is never lost (a move by owner SQL, which has no timeout, waits at worst for the tenant's next release); a failed release counts for nothing, and the move is built on its retry schedule (migration `20261212110000_move_release`).
 
 ### 5.2 Field kinds
 
