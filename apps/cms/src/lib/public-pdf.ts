@@ -24,7 +24,7 @@
 // (`boundedFirstRead`: time, heap, pages). A real file's cost grows with its size: measured on 10.9 MB
 // (64 ms, ~165 MB) and on 48.9 MB of photographs (0.3 s, +230 MB), decision 90.
 import { createHash } from 'node:crypto';
-import { createRequire } from 'node:module';
+import { existsSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
@@ -162,17 +162,24 @@ function keptKeysOf(dict: PDFDict): ReadonlySet<string> | null {
 
 /**
  * pdf-lib's ES module entry, as a file URL, for the worker thread: the build the server imports, so
- * the one in the function's files. The server runs from the app's folder (`next start`, and Vercel
- * with the app as the project's root); the repository's root is tried after it.
+ * the one in the function's files (Vercel's file trace keeps the ES build only: a `require.resolve`,
+ * which looks for the CommonJS entry, fails there). Looked for under `node_modules` in the working
+ * directory and each folder above it, as a package folder or in pnpm's store, where the trace puts it.
  */
 function resolvePdfLib(): string {
-  for (const base of [process.cwd(), join(process.cwd(), 'apps', 'cms')]) {
-    try {
-      const cjs = createRequire(join(base, 'package.json')).resolve('@cantoo/pdf-lib');
-      return pathToFileURL(join(dirname(dirname(cjs)), 'es', 'index.js')).href;
-    } catch {
-      // the next base
+  const entry = join('@cantoo', 'pdf-lib', 'es', 'index.js');
+  for (let dir = process.cwd(); ; dir = dirname(dir)) {
+    const direct = join(dir, 'node_modules', entry);
+    if (existsSync(direct)) return pathToFileURL(realpathSync(direct)).href;
+    const store = join(dir, 'node_modules', '.pnpm');
+    if (existsSync(store)) {
+      for (const name of readdirSync(store)) {
+        if (!name.startsWith('@cantoo+pdf-lib@')) continue;
+        const stored = join(store, name, 'node_modules', entry);
+        if (existsSync(stored)) return pathToFileURL(stored).href;
+      }
     }
+    if (dirname(dir) === dir) break;
   }
   throw new Error('pdf-lib not found');
 }
@@ -329,6 +336,11 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRe
   try {
     copy = await publicPdf(bytes, undefined, read);
   } catch (error) {
+    // A refusal for the file's own sake is silent; anything else (the reading could not start) is
+    // logged with its name only, so a refusal of every PDF can't go unseen.
+    if (!(error instanceof LockedPdf) && !(error instanceof PdfOverBudget) && (error as Error)?.message !== 'unreadable') {
+      console.error('pdf: first reading failed', (error as Error)?.name, (error as Error)?.message);
+    }
     return { ok: false, reason: error instanceof LockedPdf ? 'locked' : 'type' };
   }
   // pdfjs reads only the copy, which pdf-lib wrote after the bounded reading: the original is never
