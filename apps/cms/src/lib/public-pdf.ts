@@ -337,7 +337,7 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRe
     copy = await publicPdf(bytes, undefined, read);
   } catch (error) {
     // A refusal for the file's own sake is silent; anything else (the reading could not start) is
-    // logged with its name only, so a refusal of every PDF can't go unseen.
+    // logged with its name and message (no content of the file), so a refusal of every PDF is seen.
     if (!(error instanceof LockedPdf) && !(error instanceof PdfOverBudget) && (error as Error)?.message !== 'unreadable') {
       console.error('pdf: first reading failed', (error as Error)?.name, (error as Error)?.message);
     }
