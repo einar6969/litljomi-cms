@@ -59,6 +59,24 @@ const XOBJECT_KEYS_KEPT = new Set([
   '/Width', '/Height', '/ColorSpace', '/BitsPerComponent', '/Intent', '/ImageMask', '/Mask', '/SMask', '/SMaskInData', '/Decode', '/Interpolate',
   '/FormType', '/BBox', '/Matrix', '/Resources', '/Group',
 ]);
+/** What a resources dictionary keeps: the kinds of resource a page draws with. */
+const RESOURCE_KEYS_KEPT = new Set(['/ExtGState', '/ColorSpace', '/Pattern', '/Shading', '/XObject', '/Font', '/ProcSet', '/Properties']);
+/** What a font keeps: how its glyphs are drawn. */
+const FONT_KEYS_KEPT = new Set([
+  '/Type', '/Subtype', '/BaseFont', '/Name', '/FirstChar', '/LastChar', '/Widths', '/FontDescriptor', '/Encoding', '/ToUnicode',
+  '/DescendantFonts', '/CIDSystemInfo', '/DW', '/W', '/DW2', '/W2', '/CIDToGIDMap', '/FontBBox', '/FontMatrix', '/CharProcs', '/Resources',
+]);
+const FONT_DESCRIPTOR_KEYS_KEPT = new Set([
+  '/Type', '/FontName', '/FontFamily', '/FontStretch', '/FontWeight', '/Flags', '/FontBBox', '/ItalicAngle', '/Ascent', '/Descent', '/Leading',
+  '/CapHeight', '/XHeight', '/StemV', '/StemH', '/AvgWidth', '/MaxWidth', '/MissingWidth', '/FontFile', '/FontFile2', '/FontFile3', '/CharSet',
+  '/CIDSet', '/Style', '/Lang', '/FD',
+]);
+const EXT_G_STATE_KEYS_KEPT = new Set([
+  '/Type', '/LW', '/LC', '/LJ', '/ML', '/D', '/RI', '/OP', '/op', '/OPM', '/Font', '/BG', '/BG2', '/UCR', '/UCR2', '/TR', '/TR2', '/HT', '/FL', '/SM',
+  '/SA', '/BM', '/SMask', '/CA', '/ca', '/AIS', '/TK', '/UseBlackPtComp',
+]);
+/** What an optional-content group keeps: its name only (no creator or usage information). */
+const OCG_KEYS_KEPT = new Set(['/Type', '/Name', '/Intent']);
 /** A kept link's keys, each only as a direct value (a reference could carry anything). */
 const LINK_ANNOT_KEYS_KEPT = new Set(['/Type', '/Subtype', '/Rect', '/Border', '/C', '/QuadPoints', '/H']);
 
@@ -124,6 +142,24 @@ function keepOnly(dict: PDFDict, keys: ReadonlySet<string>): void {
   for (const key of [...dict.keys()]) if (!keys.has(key.toString())) dict.delete(key);
 }
 
+/** A resources dictionary, direct or referenced, reduced to the kinds of resource. */
+function keepResources(doc: PDFDocument, resources: PDFObject | undefined): void {
+  const dict = dictOf(resources instanceof PDFRef ? doc.context.lookup(resources) : resources);
+  if (dict) keepOnly(dict, RESOURCE_KEYS_KEPT);
+}
+
+/** The keys a dictionary keeps by what it is, or null when it is none of those. */
+function keptKeysOf(dict: PDFDict): ReadonlySet<string> | null {
+  const type = dict.get(PDFName.of('Type'))?.toString();
+  const subtype = dict.get(PDFName.of('Subtype'))?.toString();
+  if (type === '/XObject' || subtype === '/Image' || subtype === '/Form') return XOBJECT_KEYS_KEPT;
+  if (type === '/Font') return FONT_KEYS_KEPT;
+  if (type === '/FontDescriptor') return FONT_DESCRIPTOR_KEYS_KEPT;
+  if (type === '/ExtGState') return EXT_G_STATE_KEYS_KEPT;
+  if (type === '/OCG') return OCG_KEYS_KEPT;
+  return null;
+}
+
 /**
  * pdf-lib's ES module entry, as a file URL, for the worker thread: the build the server imports, so
  * the one in the function's files. The server runs from the app's folder (`next start`, and Vercel
@@ -151,7 +187,7 @@ export class PdfOverBudget extends Error {}
  * Only a file that passes is read in this thread. The thread loads pdf-lib from node_modules (a
  * server external package, next.config.ts); if it can't start, the PDF is refused (fail closed).
  */
-async function boundedFirstRead(bytes: Uint8Array): Promise<void> {
+async function boundedFirstRead(bytes: Uint8Array): Promise<number> {
   const pdfLib = resolvePdfLib();
   const code = `
     const { parentPort, workerData } = require('node:worker_threads');
@@ -194,6 +230,7 @@ async function boundedFirstRead(bytes: Uint8Array): Promise<void> {
   if (!result.ok) throw new Error('unreadable');
   if (result.encrypted) throw new LockedPdf('encrypted');
   if ((result.pages ?? 0) > MAX_PDF_PAGES) throw new PdfOverBudget('pages');
+  return result.pages ?? 0;
 }
 
 /**
@@ -202,9 +239,10 @@ async function boundedFirstRead(bytes: Uint8Array): Promise<void> {
  * `jpegs` is given, each embedded JPEG's original bytes are pushed to it, for the worker's check that
  * its copy is the same picture.
  */
-export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[]): Promise<Uint8Array> {
+export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[], read?: { pages?: number }): Promise<Uint8Array> {
   if (!looksLikePdf(bytes)) throw new Error('not a PDF');
-  await boundedFirstRead(bytes);
+  const pages = await boundedFirstRead(bytes);
+  if (read) read.pages = pages;
   let input: PDFDocument;
   try {
     input = await PDFDocument.load(bytes, { updateMetadata: false, throwOnInvalidObject: false });
@@ -220,9 +258,9 @@ export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[]): Promis
     const dict = dictOf(object);
     if (!dict) continue;
     stripMeta(object);
-    if (dict.get(PDFName.of('Type'))?.toString() === '/XObject' || ['/Image', '/Form'].includes(dict.get(PDFName.of('Subtype'))?.toString() ?? '')) {
-      if (object instanceof PDFRawStream) keepOnly(dict, XOBJECT_KEYS_KEPT);
-    }
+    const kept = keptKeysOf(dict);
+    if (kept !== null && (kept !== XOBJECT_KEYS_KEPT || object instanceof PDFRawStream)) keepOnly(dict, kept);
+    if (kept === XOBJECT_KEYS_KEPT || kept === FONT_KEYS_KEPT) keepResources(input, dict.get(PDFName.of('Resources')));
     if (object instanceof PDFRawStream && dict.get(PDFName.of('Filter'))?.toString() === '/DCTDecode') {
       jpegs?.push(object.contents);
       input.context.assign(ref, PDFRawStream.of(dict, publicImage(object.contents)));
@@ -233,6 +271,7 @@ export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[]): Promis
   //    own) and safe address links.
   for (const page of input.getPages()) {
     keepOnly(page.node, PAGE_KEYS_KEPT);
+    keepResources(input, page.node.Resources());
     const annots = page.node.lookupMaybe(PDFName.of('Annots'), PDFArray);
     if (!annots) continue;
     const links = annots.asArray().flatMap((a) => safeLink(input, a) ?? []);
@@ -276,8 +315,8 @@ export async function pdfjsPages(bytes: Uint8Array): Promise<number | 'locked' |
 /**
  * A PDF upload's metadata, derived from its own bytes on the server (spec §5.6), or why it is
  * refused: the size first, then the header, then the public copy (after the bounded first
- * reading: time, heap and pages), then pdfjs, which must open the original and the copy with the
- * same number of pages. So a PDF
+ * reading: time, memory and pages), then pdfjs, which must open the copy with the number of pages
+ * pdf-lib read in the original. So a PDF
  * that is taken can be published.
  */
 export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRejection> {
@@ -286,14 +325,16 @@ export async function inspectPdf(bytes: Uint8Array): Promise<PdfMetadata | PdfRe
   // The copy first: its bounded first reading is the only unbounded-input step, and pdfjs reads only
   // a file that passed it.
   let copy: Uint8Array;
+  const read: { pages?: number } = {};
   try {
-    copy = await publicPdf(bytes);
+    copy = await publicPdf(bytes, undefined, read);
   } catch (error) {
     return { ok: false, reason: error instanceof LockedPdf ? 'locked' : 'type' };
   }
-  const pages = await pdfjsPages(bytes);
-  if (pages === 'locked') return { ok: false, reason: 'locked' };
-  if (pages === null || pages < 1 || (await pdfjsPages(copy)) !== pages) return { ok: false, reason: 'type' };
+  // pdfjs reads only the copy, which pdf-lib wrote after the bounded reading: the original is never
+  // read outside that bound (pdfjs follows cross-reference streams pdf-lib's reading never meets).
+  const pages = read.pages ?? 0;
+  if (pages < 1 || (await pdfjsPages(copy)) !== pages) return { ok: false, reason: 'type' };
   const sha256 = createHash('sha256').update(bytes).digest('hex');
   return { ok: true, mime: PDF_MIME, bytes: bytes.byteLength, width: null, height: null, sha256, pages };
 }

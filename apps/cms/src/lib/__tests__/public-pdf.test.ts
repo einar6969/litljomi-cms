@@ -179,3 +179,75 @@ describe('bounds on hostile input (security review of #161)', () => {
     expect(await pdfjsPages(copy)).toBe(1);
   });
 });
+
+/** The review's second probe: a stream pdf-lib never inflates (no /Type), reached by pdfjs through an xref stream. */
+async function hiddenBomb(mb: number): Promise<Uint8Array> {
+  const { createDeflate } = await import('node:zlib');
+  const realCat = '<< /Type /Catalog /Pages 2 0 R >>';
+  const head = `1 ${mb * 1024 * 1024} `;
+  const d = createDeflate({ level: 1 });
+  const chunks: Buffer[] = [];
+  d.on('data', (c: Buffer) => chunks.push(c));
+  const done = new Promise((r) => d.on('end', r));
+  d.write(Buffer.from(head));
+  const block = Buffer.alloc(1024 * 1024, 0x20);
+  for (let i = 0; i < mb; i++) if (!d.write(block)) await new Promise((r) => d.once('drain', r));
+  d.write(Buffer.from(realCat));
+  d.end();
+  await done;
+  const comp = Buffer.concat(chunks);
+  let buf = Buffer.from('%PDF-1.7\n');
+  const offs: number[] = [];
+  const add = (n: number, s: Buffer | string) => {
+    offs[n] = buf.length;
+    buf = Buffer.concat([buf, Buffer.isBuffer(s) ? s : Buffer.from(s)]);
+  };
+  add(1, `1 0 obj\n${realCat}\nendobj\n`);
+  add(2, '2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  add(3, '3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 100 100] >>\nendobj\n');
+  add(4, Buffer.concat([Buffer.from(`4 0 obj\n<< /N 1 /First ${head.length} /Filter /FlateDecode /Length ${comp.length} >>\nstream\n`), comp, Buffer.from('\nendstream\nendobj\n')]));
+  const xrefOff = buf.length;
+  const rows: Buffer[] = [];
+  const row = (t: number, a: number, b: number) => {
+    const r = Buffer.alloc(7);
+    r[0] = t;
+    r.writeUInt32BE(a, 1);
+    r.writeUInt16BE(b, 5);
+    rows.push(r);
+  };
+  row(0, 0, 65535);
+  row(2, 4, 0);
+  row(1, offs[2]!, 0);
+  row(1, offs[3]!, 0);
+  row(1, offs[4]!, 0);
+  row(1, xrefOff, 0);
+  const data = Buffer.concat(rows);
+  add(5, Buffer.concat([Buffer.from(`5 0 obj\n<< /Type /XRef /Size 6 /W [1 4 2] /Root 1 0 R /Length ${data.length} >>\nstream\n`), data, Buffer.from('\nendstream\nendobj\n')]));
+  return new Uint8Array(Buffer.concat([buf, Buffer.from(`startxref\n${xrefOff}\n%%EOF\n`)]));
+}
+
+describe('bounds and copy, second round of the review', () => {
+  it('never lets pdfjs read the original: a stream only pdfjs would inflate costs nothing', { timeout: 60_000 }, async () => {
+    const input = await hiddenBomb(1024);
+    const started = performance.now();
+    const before = process.memoryUsage.rss();
+    await inspectPdf(input);
+    expect(performance.now() - started).toBeLessThan(3_000);
+    expect(process.memoryUsage.rss() - before).toBeLessThan(400 * 1024 * 1024);
+  });
+
+  it('leaves out what resource dictionaries carry beside what is drawn', async () => {
+    const doc = await PDFDocument.create();
+    const page = doc.addPage([200, 200]);
+    const ctx = doc.context;
+    doc.catalog.set(PDFName.of('OpenAction'), ctx.obj({ S: 'JavaScript', JS: PDFString.of('SECRET-OPEN-JS') }));
+    const ef = ctx.register(ctx.stream('SECRET-EF-IN-RESOURCES', { Type: 'EmbeddedFile' }));
+    const font = ctx.register(ctx.obj({ Type: 'Font', Subtype: 'Type1', BaseFont: 'Helvetica', Zx: ef }));
+    const gs = ctx.register(ctx.obj({ Type: 'ExtGState', CA: 1, Zcat: ctx.getObjectRef(doc.catalog)! }));
+    const ocg = ctx.register(ctx.obj({ Type: 'OCG', Name: PDFString.of('Layer'), Usage: { CreatorInfo: { Creator: PDFString.of('SECRET-CREATOR'), Subtype: 'Artwork' } } }));
+    page.node.set(PDFName.of('Resources'), ctx.obj({ Font: { F1: font }, ExtGState: { G1: gs }, Properties: { P1: ocg }, Zsecret: ctx.register(ctx.stream('SECRET-CUSTOM-RES', {})) }));
+    const after = await allText(await publicPdf(await doc.save({ useObjectStreams: false })));
+    for (const s of ['SECRET', 'OpenAction', 'JavaScript', '/EmbeddedFile']) expect(after, s).not.toContain(s);
+    expect(after).toContain('/Helvetica');
+  });
+});
