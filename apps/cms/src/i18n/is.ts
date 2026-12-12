@@ -356,7 +356,7 @@ export const is = {
       removeLink: 'Fjarlægja tengil',
       // LB-32, approved by Einar 2026-12-12: a link to a PDF of the library, in a field with `documents`.
       linkFile: 'Tengja við skjal',
-      pickFile: 'Velja skjal',
+      pickFile: 'Velja skjal', // the document picker's title and its confirm button (Einar, 2026-12-12)
       fileLinked: 'Tengill á skjalið {heiti}',
       noFiles: 'Engin PDF-skjöl eru í safninu. Hladdu upp PDF-skjölum í safnið.',
       // LABAK stage 3 (DRAFT): the toolbar's button that inserts an image from the library, in a

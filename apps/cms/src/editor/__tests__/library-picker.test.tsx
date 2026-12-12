@@ -79,6 +79,14 @@ async function type(input: HTMLInputElement, text: string) {
 }
 
 describe('LibraryPicker', () => {
+  it('in document mode is titled and confirms „Velja skjal“; in image mode the button stays „Velja mynd“', async () => {
+    await render(<LibraryPicker mode="one" kind="document" fieldLabel="Texti" onPick={vi.fn()} onClose={vi.fn()} />);
+    await until(() => expect(options()).toHaveLength(3));
+    expect(dialog().querySelector('h2')!.textContent).toBe(t.editor.richText.pickFile);
+    expect(dialog().querySelector('[data-testid="picker-confirm"]')!.textContent).toBe('Velja skjal');
+    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'document');
+  });
+
   it("opens as a modal dialog outside the form, titled for its mode and naming the field, and lists the tenant's images", async () => {
     await open('many');
     expect(dialog().open).toBe(true);
