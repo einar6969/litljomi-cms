@@ -22,6 +22,19 @@ const hasTarget = (attrs: unknown): boolean => {
   return (typeof href === 'string' && href !== '') || (typeof entry === 'object' && entry !== null) || (typeof asset === 'object' && asset !== null);
 };
 
+/**
+ * The attributes with the other two targets cleared. Tiptap merges new attributes into a link's old
+ * ones, so turning an address link into a file link would otherwise keep both, which the schema
+ * refuses (and the text would no longer save).
+ */
+function oneTarget<T>(attrs: T): T {
+  const a = (attrs ?? {}) as { href?: unknown; entry?: unknown; asset?: unknown };
+  if (typeof a.asset === 'object' && a.asset !== null) return { ...attrs, href: undefined, entry: undefined };
+  if (typeof a.entry === 'object' && a.entry !== null) return { ...attrs, href: undefined, asset: undefined };
+  if (typeof a.href === 'string' && a.href !== '') return { ...attrs, entry: undefined, asset: undefined };
+  return attrs;
+}
+
 // `entry` and `asset` (a file of the library) are set by the editor's link dialog, never parsed
 // from pasted HTML. `setLink` and
 // `toggleLink` refuse a new link with neither target: the schema would reject it on save
@@ -40,8 +53,8 @@ const HubLink = Link.extend({
     if (!setLink || !toggleLink) throw new Error('HubLink: the Link extension has no setLink/toggleLink');
     return {
       ...parent,
-      setLink: (attrs) => (props) => hasTarget(attrs) && setLink(attrs)(props),
-      toggleLink: (attrs) => (props) => (hasTarget(attrs) || props.editor.isActive(this.name)) && toggleLink(attrs)(props),
+      setLink: (attrs) => (props) => hasTarget(attrs) && setLink(oneTarget(attrs))(props),
+      toggleLink: (attrs) => (props) => (hasTarget(attrs) || props.editor.isActive(this.name)) && toggleLink(oneTarget(attrs))(props),
     };
   },
 });
