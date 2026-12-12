@@ -294,7 +294,13 @@ export async function publicPdf(bytes: Uint8Array, jpegs?: Uint8Array[], read?: 
 
 type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
 let pdfjs: Promise<PdfJs> | null = null;
-const loadPdfJs = () => (pdfjs ??= import('pdfjs-dist/legacy/build/pdf.mjs'));
+/**
+ * pdfjs, with its worker module loaded first: in Node pdfjs reads in this thread with the module's
+ * handler (`globalThis.pdfjsWorker`), and would otherwise import the module itself at run time, which
+ * Vercel's file trace doesn't see and so doesn't ship. Imported by name here, it is traced.
+ */
+const loadPdfJs = () =>
+  (pdfjs ??= import('pdfjs-dist/legacy/build/pdf.worker.mjs').then(() => import('pdfjs-dist/legacy/build/pdf.mjs')));
 
 /**
  * The page count pdfjs reads, the second reader: null when it can't open the file; `locked` when
@@ -313,7 +319,10 @@ export async function pdfjsPages(bytes: Uint8Array): Promise<number | 'locked' |
     const doc = await task.promise;
     return doc.numPages;
   } catch (error) {
-    return error instanceof PasswordException ? 'locked' : null;
+    if (error instanceof PasswordException) return 'locked';
+    // Name and message only, no content of the file: a reader that can't start shows here.
+    console.error('pdf: pdfjs could not open the file', (error as Error)?.name, (error as Error)?.message);
+    return null;
   } finally {
     await task.destroy();
   }
