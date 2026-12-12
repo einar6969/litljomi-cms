@@ -430,8 +430,8 @@ export class Importer {
    * After the waves: when this run delivered no release, the public bundle may still list a
    * manually ordered type in an older order (moves made by this run, or by an earlier one that
    * stopped, while every entry was already published). A new order reaches the site with the
-   * tenant's next release, which the sweep builds about 30 s after the last move (§5.1); the run
-   * files one publish, so that the release is built and confirmed within the run, of of an entry of that type that is
+   * tenant's next release, which the sweep builds about 30 s after the last move (§5.1); to have
+   * it built and confirmed within the run, the run files one publish of an entry of that type that is
    * already published with the importer's own data, unchanged, and waits for its release. Nothing is
    * filed when the delivered order is already the manifest's, or when no such entry exists (the
    * report then shows the difference).
