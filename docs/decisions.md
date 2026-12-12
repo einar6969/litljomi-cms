@@ -98,6 +98,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [86](#86) | Recovery from a backup: documented and rehearsed locally, with its limits accepted | Active |  |
 | [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active |  |
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
+| [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
 
 ## The decisions
 
@@ -1104,3 +1105,11 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     2. **The address is a secret** of the CMS app's server environment (§8.2). No log of ours holds it. Vercel's record of a function's outgoing requests, seen by members of the Vercel team only, may show it. **That risk is accepted for this address alone.** Whoever has it can send false signals both ways, a healthy sweep or a failed one, and reaches nothing else.
     3. **`worker.step_failed` carries a short code** of what failed, never a message (S25).
     4. **A failed call to the database isn't retried within a sweep.** The next sweep is the retry. Reopen it if such failures become common.
+
+<a id="89"></a>
+89. **A move reaches the site without a publish (Einar, 2026-12-12).** On DLD's report that the order set in the CMS wasn't what `/verk` showed (ED-32). Einar in chat, verbatim: "I would also like ordering changes to reach the website without requiring an unrelated entry publication. Investigate the simplest reliable way to achieve this using the existing release infrastructure, avoiding unnecessary releases during consecutive moves. Do not redesign the existing ordering mechanism." On the proposal (the per-minute sweep lists a tenant whose published entries were moved, read from the audit log, once the moves have stopped for 30 s): "Proceed with the proposed sweep-based approach and the 30-second quiet period. Ensure that moves occurring concurrently with release generation cannot be permanently missed and that failed releases remain recoverable." "You are authorized to implement, merge and deploy all approved changes once the relevant checks and reviews pass."
+
+    What this settles (migration `20261212110000_move_release`, architecture §4.5 and §5.1):
+    1. **The sweep builds a release for a tenant whose published entries were moved** since its latest building or delivered release began, less 15 s, once the last move is 30 s old. A failed release counts for nothing; a move after it lets the tenant build at once, as a publish does.
+    2. **`service_role` reads four columns of `cms.audit_log`:** `tenant_id`, `action`, `target_id`, `at`. Not `actor_id` or `details`, and still no `UPDATE` or `DELETE`. Until then it read none, which `070_audit` asserted. This follows from reading the moves from the audit log, which the approved proposal named; Einar is told of it in the report.
+

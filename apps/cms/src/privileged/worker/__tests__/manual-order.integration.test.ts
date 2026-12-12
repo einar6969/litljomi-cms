@@ -155,7 +155,7 @@ describe('manual ordering of the demo partners (A12)', () => {
     await move(a.id, b.id, 'before');
     expect(await listedAt(0)).toBe(false); // the moves may go on
     expect(await listedAt(31)).toBe(true);
-    // The release the sweep then builds has the new order, with nothing published.
+    // The release then built (as the sweep's build step builds it) has the new order, with nothing published.
     expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([a.id, b.id]);
   });
 
