@@ -148,12 +148,43 @@
   }
 
   .tbl .w-date {
-    width: 150px;
+    width: 12%;
   }
 
 
   .c-date {
     white-space: nowrap;
+  }
+
+  /* The type's contextual column (preview.detail): secondary, beside the title. */
+  .tbl .w-detail {
+    width: 20%;
+  }
+
+  .c-detail {
+    color: var(--ink-muted);
+  }
+
+  /* The same fact as a line under the title, below 1024 px (EntryCells); only one of the two shows. */
+  .row-detail {
+    display: none;
+    grid-column: 1;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  @media (max-width: 1023px) {
+    .row-detail {
+      display: block;
+      margin-top: -6px;
+      padding-bottom: 6px;
+    }
+
+    .tbl .w-detail,
+    .tbl td.c-detail {
+      display: none;
+    }
   }
 
   .tbl-w {
@@ -218,12 +249,13 @@
     }
   }
 
+  /* A2's proportions: the title takes what the others leave. */
   .tbl .w-status {
-    width: 236px;
+    width: 16%;
   }
 
   .tbl .w-time {
-    width: 190px;
+    width: 13%;
   }
 
   /* A12: the order column of a manually ordered type's list: a handle and two move buttons. */
@@ -243,6 +275,10 @@
 
     .tbl .w-time {
       width: 124px;
+    }
+
+    .entry-table td.c-time {
+      white-space: nowrap;
     }
   }
 

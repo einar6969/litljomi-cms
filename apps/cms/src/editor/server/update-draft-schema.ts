@@ -57,7 +57,7 @@ export async function upcastAndSave(
   }
   const parsed = type.draftValidator().safeParse(upcast);
   if (!parsed.success) return { ok: false, code: 'invalid' };
-  const { title, sortAt } = type.queryColumns(parsed.data);
+  const { title, sortAt, detail } = type.queryColumns(parsed.data);
   const result = await client.rpc('save_draft', {
     p_entry_id: context.entryId,
     p_expected_version: expectedVersion,
@@ -65,6 +65,7 @@ export async function upcastAndSave(
     p_schema_version: type.version,
     p_title: title,
     p_sort_at: sortAt,
+    p_preview_detail: detail,
   });
   if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
   return typeof result.data === 'number' ? { ok: true, version: result.data } : { ok: false, code: 'error' };

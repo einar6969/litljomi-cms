@@ -889,7 +889,7 @@ describe('boundary-check: the test drafts', () => {
     const parsed = type!.draftValidator().safeParse({ title: BOUNDARY_TITLE });
     expect(parsed.success).toBe(true);
     expect(parsed.data).toEqual({ title: BOUNDARY_TITLE });
-    expect(type!.queryColumns(parsed.data)).toEqual({ title: BOUNDARY_TITLE, sortAt: null });
+    expect(type!.queryColumns(parsed.data)).toEqual({ title: BOUNDARY_TITLE, sortAt: null, detail: null });
   });
 
   it('saves exactly that draft', async () => {

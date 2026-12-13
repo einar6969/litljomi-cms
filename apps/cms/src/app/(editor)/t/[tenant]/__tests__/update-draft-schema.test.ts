@@ -109,6 +109,7 @@ describe('updateDraftSchemaAction', () => {
           p_title: 'Lokað á morgun',
           // Ordered by a text field: no sort_at (a timestamp column).
           p_sort_at: null,
+          p_preview_detail: null,
         },
       },
     ]);

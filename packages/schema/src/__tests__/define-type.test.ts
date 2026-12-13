@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { date, datetime, defineType, extendType, image, isManuallyOrdered, link, list, MANUAL_ORDER, previewMediaPath, text } from '../index.ts';
+import { date, datetime, defineType, extendType, image, isManuallyOrdered, link, list, MANUAL_ORDER, previewMediaPath, select, text } from '../index.ts';
 
 const t = defineType({
   name: 't',
@@ -37,9 +37,9 @@ describe('defineType', () => {
       preview: { title: 'title' },
       orderBy: 'when',
     });
-    expect(n.queryColumns({ title: 'Hæ', when: '2025-01-02' })).toEqual({ title: 'Hæ', sortAt: '2025-01-02' });
-    expect(n.queryColumns({})).toEqual({ title: null, sortAt: null });
-    expect(n.queryColumns(null)).toEqual({ title: null, sortAt: null });
+    expect(n.queryColumns({ title: 'Hæ', when: '2025-01-02' })).toEqual({ title: 'Hæ', sortAt: '2025-01-02', detail: null });
+    expect(n.queryColumns({})).toEqual({ title: null, sortAt: null, detail: null });
+    expect(n.queryColumns(null)).toEqual({ title: null, sortAt: null, detail: null });
   });
 
   it("cuts a title at the column's 500 characters, so a long heading is not refused on every save", () => {
@@ -52,7 +52,7 @@ describe('defineType', () => {
 
   it('promotes sort_at (a timestamp column) only from a date or datetime field: a type ordered by a text field saves none', () => {
     const byTitle = defineType({ name: 'n', version: 1, label: 'N', fields: { title: text({ label: 'T' }) }, preview: { title: 'title' }, orderBy: 'title' });
-    expect(byTitle.queryColumns({ title: 'Lokað á morgun' })).toEqual({ title: 'Lokað á morgun', sortAt: null });
+    expect(byTitle.queryColumns({ title: 'Lokað á morgun' })).toEqual({ title: 'Lokað á morgun', sortAt: null, detail: null });
     const byDateTime = defineType({ name: 'n', version: 1, label: 'N', fields: { title: text({ label: 'T' }), at: datetime({ label: 'D' }) }, preview: { title: 'title' }, orderBy: 'at' });
     expect(byDateTime.queryColumns({ at: '2025-01-02T10:00:00Z' }).sortAt).toBe('2025-01-02T10:00:00Z');
   });
@@ -77,7 +77,7 @@ describe("defineType with orderBy: 'manual'", () => {
   });
 
   it('promotes the title and no sort_at, even with a date field in the document', () => {
-    expect(manual.queryColumns({ title: 'Samstarf', since: '2025-01-02' })).toEqual({ title: 'Samstarf', sortAt: null });
+    expect(manual.queryColumns({ title: 'Samstarf', since: '2025-01-02' })).toEqual({ title: 'Samstarf', sortAt: null, detail: null });
   });
 
   it('keeps its validators: the order is not a field', () => {
@@ -214,5 +214,44 @@ describe('preview media (the list\'s thumbnail)', () => {
   it('refuses a field that holds no image', () => {
     expect(() => typeWith('title')).toThrow(/preview media "title" is not an image field or a list of images/);
     expect(() => typeWith('names')).toThrow(/preview media "names"/);
+  });
+});
+
+describe('preview detail (the list\'s contextual column)', () => {
+  const options = [{ value: 'a', label: 'Almenningsrými' }, { value: 'l', label: 'Leiksvæði' }];
+  const typeWith = (detail?: string) =>
+    defineType({
+      name: 'd',
+      version: 1,
+      label: 'D',
+      fields: { title: text({ label: 'T' }), job: text({ label: 'J' }), kind: select({ label: 'K', options }), cats: list(select({ label: 'C', options }), { label: 'Cs' }), when: date({ label: 'W' }) },
+      preview: { title: 'title', ...(detail ? { detail } : {}) },
+      orderBy: 'title',
+    } as never);
+
+  it('is a text field\'s value, a select\'s label, or a list of selects\' labels', () => {
+    expect(typeWith('job').queryColumns({ title: 'x', job: '  Landslagsarkitekt ' }).detail).toBe('Landslagsarkitekt');
+    expect(typeWith('kind').queryColumns({ kind: 'l' }).detail).toBe('Leiksvæði');
+    expect(typeWith('cats').queryColumns({ cats: [{ _key: 'k1', value: 'a' }, { _key: 'k2', value: 'l' }] }).detail).toBe('Almenningsrými, Leiksvæði');
+  });
+
+  it('is null for nothing, an unknown value, or a type without one; unknown items are left out', () => {
+    expect(typeWith('job').queryColumns({ job: '   ' }).detail).toBeNull();
+    expect(typeWith('kind').queryColumns({ kind: 'nope' }).detail).toBeNull();
+    expect(typeWith('cats').queryColumns({ cats: [] }).detail).toBeNull();
+    expect(typeWith('cats').queryColumns({ cats: [{ _key: 'k', value: 'nope' }, { _key: 'm', value: 'a' }] }).detail).toBe('Almenningsrými');
+    expect(typeWith().queryColumns({ job: 'x' }).detail).toBeNull();
+  });
+
+  it('is cut to 300 characters, the column\'s limit', () => {
+    expect(typeWith('job').queryColumns({ job: 'x'.repeat(400) }).detail).toHaveLength(300);
+    // Code points, as the database's char_length counts them: no emoji is split in two.
+    const cut = typeWith('job').queryColumns({ job: '😀'.repeat(400) }).detail!;
+    expect(Array.from(cut)).toHaveLength(300);
+    expect(cut).toBe('😀'.repeat(300));
+  });
+
+  it('refuses a field that cannot give one', () => {
+    expect(() => typeWith('when')).toThrow(/preview detail "when" is not a text field, a select or a list of selects/);
   });
 });

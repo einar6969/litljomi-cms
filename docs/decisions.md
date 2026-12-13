@@ -101,6 +101,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active |  |
+| [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
 
 ## The decisions
 
@@ -1142,3 +1143,15 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     2. **The browser is used when a change could alter how a control is reached, used or announced,** whatever the specs' locators; a change of colour, type or spacing alone doesn't need it.
     3. **CI skips its database job only for a pull request that changes nothing but stylesheets, the CMS's fonts and Markdown.** A `.tsx` always runs it.
     4. **Einar's approval of the look authorizes the deploy, but only when every commit between `production` and `main` is in the lane:** each belongs to a merged lane pull request whose look he approved, or touches only documentation. Otherwise the deploy needs his authorization as any other. Such a lane-only deploy is checked by its Ready deployment and the changed screens on `demo`.
+
+### 92
+
+*Active.*
+
+92. **The list's contextual column (Einar, 2026-12-13).** On PR B of the content list's data, which needs a derived column that editors' own saves write. Einar in chat, verbatim: "I also approve the narrowly scoped addition of preview_detail to the authenticated and service_role update grants, with the corresponding §4.5 amendment." "Preserve the existing security guarantees, ensure the derived values remain synchronized, and keep the migration and backfill approach as simple as possible." "Present the completed implementation and exact production backfill procedure for approval before deployment."
+
+    What this settles (migration `20261213020000_preview_detail`, architecture §4.3 and §4.5):
+    1. **`cms.drafts.preview_detail`,** at most 300 characters, is derived from the draft's own data by its writer, as `title` and `sort_at` are: a type's `preview.detail` (a text field, a select's label, a list of selects' labels).
+    2. **`authenticated` and `service_role` may update that column,** and nothing else changes in their grants. The §4.5 Guarantee's `drafts` row names it.
+    3. **The deployed `save_draft` and `admin_migrate_draft` clear it;** their overloads with `p_preview_detail` write it. A draft saved by older code never keeps a detail from before the save.
+    4. **The backfill writes it once,** through `api.admin_set_preview_detail` (`service_role` only), at the version read and only when it differs. Each write raises the draft's version by one, as any draft update does (§4.3).

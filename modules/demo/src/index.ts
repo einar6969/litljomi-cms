@@ -36,7 +36,7 @@ const eventType = defineType({
       },
     }),
   },
-  preview: { title: 'title' },
+  preview: { title: 'title', detail: 'location' },
   orderBy: 'startDate',
 });
 

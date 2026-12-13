@@ -110,9 +110,9 @@ vi.mock('@/lib/supabase/server', () => ({
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as 'active' | 'suspended' };
 const tenancy = vi.hoisted(() => ({ tenant: null as unknown }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => tenancy.tenant) }));
-const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true, dated: false, media: false }));
+const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true, dated: false, media: false, detail: false }));
 vi.mock('@/modules/registry', () => ({
-  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title', ...(structure.media ? { media: 'image' } : {}) }, fields: { title: { label: 'Titill' }, image: { label: 'Mynd', kind: 'image' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
+  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title', ...(structure.media ? { media: 'image' } : {}), ...(structure.detail ? { detail: 'job' } : {}) }, fields: { title: { label: 'Titill' }, image: { label: 'Mynd', kind: 'image' }, job: { label: 'Starfsheiti', kind: 'text' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
   getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
 }));
 
@@ -135,6 +135,7 @@ beforeEach(() => {
   structure.known = true;
   structure.dated = false;
   structure.media = false;
+  structure.detail = false;
   rows.counts = { draft: 0, published: 0, changed: 0, unpublished: 0 };
   rows.countCalls = [];
   rows.media = [];
@@ -482,5 +483,24 @@ describe('the list picture (preview.media)', () => {
     const html = await render();
     expect(rows.tables).not.toContain('draft_asset_refs');
     expect(html).not.toContain('row-thumb');
+  });
+});
+
+describe('the contextual column (preview.detail)', () => {
+  it('reads preview_detail and shows it under the field\'s label, as a column and as the line under the title', async () => {
+    structure.detail = true;
+    rows.data = [{ id: '00000000-0000-4000-8000-0000000000e1', slug: null, title: 'Anna', status: 'draft', updated_at: '2026-11-03T12:00:00Z', preview_detail: 'Landslagsarkitekt' }];
+    const html = await render();
+    expect(rows.calls.find((c) => c[0] === 'select')?.[1]).toContain('preview_detail');
+    expect(html).toMatch(/<th role="columnheader" class="w-detail">Starfsheiti<\/th>/);
+    expect(html).toContain('<td role="cell" class="c-detail">Landslagsarkitekt</td>');
+    expect(html).toContain('<span class="row-detail">Landslagsarkitekt</span>');
+  });
+
+  it('has no column for a type without one', async () => {
+    rows.data = [{ id: '00000000-0000-4000-8000-0000000000e1', slug: null, title: 'Anna', status: 'draft', updated_at: '2026-11-03T12:00:00Z', preview_detail: 'x' }];
+    const html = await render();
+    expect(html).not.toContain('w-detail');
+    expect(html).not.toContain('row-detail');
   });
 });

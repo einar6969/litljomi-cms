@@ -53,8 +53,8 @@ select set_eq($$ select * from tests.column_privs('authenticated', 'cms.drafts')
   $$ values ('entry_id', 'INSERT'), ('tenant_id', 'INSERT'), ('schema_version', 'INSERT'), ('data', 'INSERT'),
             ('title', 'INSERT'), ('sort_at', 'INSERT'), ('updated_by', 'INSERT'),
             ('data', 'UPDATE'), ('schema_version', 'UPDATE'), ('title', 'UPDATE'), ('sort_at', 'UPDATE'),
-            ('updated_at', 'UPDATE'), ('updated_by', 'UPDATE') $$,
-  'authenticated: insert and update columns on drafts exactly §4.5 (never version)');
+            ('updated_at', 'UPDATE'), ('updated_by', 'UPDATE'), ('preview_detail', 'UPDATE') $$,
+  'authenticated: insert and update columns on drafts exactly §4.5 (never version; preview_detail by decision 92)');
 select is_empty($$ select * from tests.column_privs('authenticated', 'cms.revisions') $$,
   'authenticated: no insert, update or references on any revisions column');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.entries') $$,
@@ -67,8 +67,8 @@ select set_eq($$ select * from tests.column_privs('service_role', 'cms.entries')
 -- CLI's draft migration (§5.3); the worker never updates drafts. Never version.
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.drafts') $$,
   $$ values ('updated_at', 'UPDATE'), ('data', 'UPDATE'), ('schema_version', 'UPDATE'), ('title', 'UPDATE'),
-            ('sort_at', 'UPDATE'), ('updated_by', 'UPDATE') $$,
-  'service_role: update (updated_at, decision 31; data, schema_version, title, sort_at, updated_by, M2-13) on drafts; no insert or references');
+            ('sort_at', 'UPDATE'), ('updated_by', 'UPDATE'), ('preview_detail', 'UPDATE') $$,
+  'service_role: update (updated_at, decision 31; data, schema_version, title, sort_at, updated_by, M2-13; preview_detail, decision 92) on drafts; no insert or references');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.revisions') $$,
   $$ select a.attname::text, 'INSERT' from pg_catalog.pg_attribute a
      where a.attrelid = 'cms.revisions'::regclass and a.attnum > 0 and not a.attisdropped $$,

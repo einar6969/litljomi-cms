@@ -21,6 +21,8 @@ export type ListRow = {
   date?: { iso: string; text: string } | null;
   /** The file id of the entry's list picture; null when it has none; absent when the type shows none. */
   media?: string | null;
+  /** The type's contextual fact (`preview.detail`, cms.drafts.preview_detail); null when the entry has none. */
+  detail?: string | null;
 };
 
 /** Icelandic: 1, 21, 31 … take the singular, 11 the plural. */
@@ -41,7 +43,19 @@ export function entrySummary(shown: number, total: number, limit: number): strin
  * A row's cells, the same in the plain and the manually ordered list: its title with the quiet
  * actions, its date when the type has one (`withDate`), its status and when it was last changed.
  */
-export function EntryCells({ row, withDate = false, fieldLabels, tenantSlug }: { row: ListRow; withDate?: boolean; fieldLabels: Readonly<Record<string, string>>; tenantSlug: string }) {
+export function EntryCells({
+  row,
+  withDate = false,
+  withDetail = false,
+  fieldLabels,
+  tenantSlug,
+}: {
+  row: ListRow;
+  withDate?: boolean;
+  withDetail?: boolean;
+  fieldLabels: Readonly<Record<string, string>>;
+  tenantSlug: string;
+}) {
   const titleId = `${entryRowId(row.id)}-t`;
   return (
     <>
@@ -54,8 +68,15 @@ export function EntryCells({ row, withDate = false, fieldLabels, tenantSlug }: {
             <LinkPending />
           </Link>
           <RowActions entryId={row.id} titleId={titleId} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />
+          {/* Below 1024 px the contextual fact is this line under the title, in place of its column. */}
+          {withDetail && row.detail ? <span className="row-detail">{row.detail}</span> : null}
         </div>
       </td>
+      {withDetail ? (
+        <td role="cell" className="c-detail">
+          {row.detail ?? null}
+        </td>
+      ) : null}
       {withDate ? (
         <td role="cell" className="c-date">
           {row.date ? (

@@ -145,7 +145,7 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_record_entry_check', 'TABLE(status text, attempts integer, alert boolean)'),
             -- M2-13 (104_draft_migration).
             ('admin_outdated_drafts', 'TABLE(entry_id uuid, version integer, schema_version integer, data jsonb)'),
-            ('admin_migrate_draft', 'integer'),
+            ('admin_migrate_draft', 'integer'), ('admin_set_preview_detail', 'integer'),
             -- M3-04 (105_alert_email).
             ('worker_claim_alert_email', 'boolean'),
             -- M4-01 (113_m4_admin).

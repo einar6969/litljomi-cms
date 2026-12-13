@@ -118,6 +118,7 @@ describe('restoreRevisionAction', () => {
           p_schema_version: 3,
           p_title: 'Lokað á morgun',
           p_sort_at: null,
+          p_preview_detail: null,
         },
       },
     ]);

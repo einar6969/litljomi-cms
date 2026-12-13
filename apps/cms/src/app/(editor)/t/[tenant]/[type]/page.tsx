@@ -40,6 +40,7 @@ type Row = {
   archived_at: string | null;
   title: string | null;
   sort_at: string | null;
+  preview_detail?: string | null;
   status: keyof typeof t.entries.statuses;
   updated_at: string;
 };
@@ -130,7 +131,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const client = await createEditorClient();
   const list = client
     .from('entry_list')
-    .select('id, slug, first_published_at, archived_at, title, sort_at, status, updated_at')
+    .select('id, slug, first_published_at, archived_at, title, sort_at, status, updated_at, preview_detail')
     .eq('tenant_id', tenant.id)
     .eq('type', type.name);
   // A manually ordered type: by api.entry_list's order_position, then id, as api.move_entry and
@@ -197,7 +198,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     updatedText: formatOverviewTime(row.updated_at, now),
     date: dateOf(row),
     media: mediaPath ? (mediaOf.get(row.id) ?? null) : undefined,
+    detail: row.preview_detail ?? null,
   }));
+  // The type's contextual column (preview.detail), headed by its field's label.
+  const detailKey = type.preview.detail;
+  const detailLabel = detailKey ? ((type.fields as Record<string, { label?: string }>)[detailKey]?.label ?? detailKey) : null;
   const statusOptions = [
     { value: '', label: t.entries.filter.all, count: all },
     ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status], count: counts.get(status) ?? null })),
@@ -244,7 +249,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             {filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
           </div>
         ) : manual ? (
-          <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} tenantSlug={tenant.slug} />
+          <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} tenantSlug={tenant.slug} detailLabel={detailLabel} />
         ) : (
           <div className="card tbl-w">
             {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
@@ -253,6 +258,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
               <thead role="rowgroup">
                 <tr role="row">
                   <th role="columnheader">{t.entries.title}</th>
+                  {detailLabel ? (
+                    <th role="columnheader" className="w-detail">
+                      {detailLabel}
+                    </th>
+                  ) : null}
                   {dated ? (
                     <th role="columnheader" className="w-date">
                       {dateField.label ?? type.orderBy}
@@ -269,7 +279,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
               <tbody role="rowgroup">
                 {listRows.map((row) => (
                   <tr key={row.id} id={entryRowId(row.id)} role="row">
-                    <EntryCells row={row} withDate={dated} fieldLabels={fieldLabels} tenantSlug={tenant.slug} />
+                    <EntryCells row={row} withDate={dated} withDetail={detailLabel !== null} fieldLabels={fieldLabels} tenantSlug={tenant.slug} />
                   </tr>
                 ))}
               </tbody>

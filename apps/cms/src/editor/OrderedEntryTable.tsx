@@ -13,7 +13,14 @@ import { EntryCells, type ListRow } from './EntryCells';
 /** One row of the list (EntryCells). */
 export type OrderedRow = ListRow;
 
-type Props = { rows: OrderedRow[]; filtered: boolean; fieldLabels: Readonly<Record<string, string>>; tenantSlug: string };
+type Props = {
+  rows: OrderedRow[];
+  filtered: boolean;
+  fieldLabels: Readonly<Record<string, string>>;
+  tenantSlug: string;
+  /** The heading of the type's contextual column (`preview.detail`'s label), or null for none. */
+  detailLabel?: string | null;
+};
 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'moved'; text: string } | { kind: 'failed' };
 
@@ -32,7 +39,7 @@ const SCROLL_PX = 24;
  * a move asked for while one is being saved is ignored, and the controls are disabled until the
  * page is hydrated. In a filtered list, a move is relative to the rows shown (`entry-order.ts`).
  */
-export function OrderedEntryTable({ rows, filtered, fieldLabels, tenantSlug }: Props) {
+export function OrderedEntryTable({ rows, filtered, fieldLabels, tenantSlug, detailLabel = null }: Props) {
   const o = t.entries.order;
   const hydrated = useHydrated();
   const [source, setSource] = useState(rows);
@@ -148,6 +155,11 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels, tenantSlug }: P
                 {o.column}
               </th>
               <th role="columnheader">{t.entries.title}</th>
+              {detailLabel ? (
+                <th role="columnheader" className="w-detail">
+                  {detailLabel}
+                </th>
+              ) : null}
               <th role="columnheader" className="w-status">
                 {t.entries.status}
               </th>
@@ -198,7 +210,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels, tenantSlug }: P
                     )}
                   </span>
                 </td>
-                <EntryCells row={row} fieldLabels={fieldLabels} tenantSlug={tenantSlug} />
+                <EntryCells row={row} fieldLabels={fieldLabels} tenantSlug={tenantSlug} withDetail={detailLabel !== null} />
               </tr>
             ))}
           </tbody>

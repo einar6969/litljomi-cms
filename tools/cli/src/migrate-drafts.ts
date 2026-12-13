@@ -48,8 +48,11 @@ export interface MigrateDraftsIo {
 
 export const MIGRATE_DRAFTS_USAGE =
   'usage: migrate-drafts --tenant <slug> --type <name> --expect-ref <ref> [--env-file=<absolute path>]';
+export const BACKFILL_LIST_DETAILS_USAGE =
+  'usage: backfill-list-details --tenant <slug> --type <name> --expect-ref <ref> [--env-file=<absolute path>]';
 
-const SPEC: ArgSpec = { positionals: 0, flags: ['--tenant', '--type'] };
+// `--local` (a local stack only, ./local.ts) for rehearsals, as `provision --local`.
+const SPEC: ArgSpec = { positionals: 0, flags: ['--tenant', '--type'], local: true };
 // cms.tenants' slug constraint, which is also the module package's name.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TYPE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,99}$/;
@@ -113,11 +116,11 @@ interface Context {
   error: (line: string) => void;
 }
 
-async function outdated(ctx: Context, after: string | null, entryId: string | null = null): Promise<OutdatedDraft[]> {
+async function outdated(ctx: Context, after: string | null, entryId: string | null = null, below = ctx.type.version): Promise<OutdatedDraft[]> {
   const result = await ctx.api.rpc('admin_outdated_drafts', {
     p_tenant_slug: ctx.tenant,
     p_type: ctx.type.name,
-    p_current_version: ctx.type.version,
+    p_current_version: below,
     p_after: after,
     p_limit: PAGE_SIZE,
     p_entry_id: entryId,
@@ -158,7 +161,7 @@ async function migrateOne(ctx: Context, first: OutdatedDraft): Promise<Outcome> 
       ctx.error(`REPORTED ${draft.entry_id}: ${prepared.reason}; draft left at schema version ${draft.schema_version}`);
       return 'reported';
     }
-    const { title, sortAt } = ctx.type.queryColumns(prepared.data);
+    const { title, sortAt, detail } = ctx.type.queryColumns(prepared.data);
     const saved = await ctx.api.rpc('admin_migrate_draft', {
       p_entry_id: draft.entry_id,
       p_expected_version: draft.version,
@@ -167,6 +170,7 @@ async function migrateOne(ctx: Context, first: OutdatedDraft): Promise<Outcome> 
       p_schema_version: ctx.type.version,
       p_title: title,
       p_sort_at: sortAt,
+      p_preview_detail: detail,
     });
     if (saved.ok) {
       if (!Number.isSafeInteger(saved.body)) throw new Failure('FAILED: unexpected response from admin_migrate_draft');
@@ -211,8 +215,82 @@ async function migrate(ctx: Context): Promise<number> {
   return counts.reported === 0 ? 0 : 1;
 }
 
+// ---------------------------------------------------------------------------
+// `backfill-list-details` (decision 92): writes each current draft's list detail
+// (cms.drafts.preview_detail) from its own data, as a save would (`queryColumns`), through
+// api.admin_set_preview_detail at the version that was read. Only a detail that differs is
+// written, and each such write raises the draft's version by one, as any draft update does
+// (§4.3); a second run writes nothing. A draft below the current schema version is reported and
+// left for `migrate-drafts`, which writes the detail as it migrates. Data is never written.
+// Output is entry ids, versions and counts, never draft data or the detail.
+
+type BackfillOutcome = 'written' | 'unchanged' | 'reported';
+
+/** Every draft of the type at or below the current schema version, a page at a time. */
+const allDrafts = (ctx: Context, after: string | null, entryId: string | null = null) => outdated(ctx, after, entryId, ctx.type.version + 1);
+
+async function backfillOne(ctx: Context, first: OutdatedDraft): Promise<BackfillOutcome> {
+  let draft = first;
+  for (let attempt = 1; ; attempt++) {
+    if (draft.schema_version !== ctx.type.version) {
+      ctx.error(`REPORTED ${draft.entry_id}: written at schema version ${draft.schema_version}, below ${ctx.type.version}; run migrate-drafts first`);
+      return 'reported';
+    }
+    const { detail } = ctx.type.queryColumns(draft.data);
+    const saved = await ctx.api.rpc('admin_set_preview_detail', { p_entry_id: draft.entry_id, p_expected_version: draft.version, p_preview_detail: detail });
+    if (saved.ok) {
+      if (!Number.isSafeInteger(saved.body)) throw new Failure('FAILED: unexpected response from admin_set_preview_detail');
+      if (saved.body === draft.version) return 'unchanged';
+      ctx.log(`written ${draft.entry_id}: draft version ${draft.version} -> ${String(saved.body)}`);
+      return 'written';
+    }
+    if (saved.message === 'not_found') {
+      ctx.error(`REPORTED ${draft.entry_id}: the draft no longer exists (not_found)`);
+      return 'reported';
+    }
+    if (saved.message !== 'version_conflict') throw new Failure(`FAILED: writing the detail of ${draft.entry_id}: ${saved.detail}`);
+    if (attempt === 2) {
+      ctx.error(`REPORTED ${draft.entry_id}: changed during the backfill twice (version_conflict); left as it is`);
+      return 'reported';
+    }
+    // Saved meanwhile: that save wrote its own detail, but read it again and make sure.
+    const [again] = await allDrafts(ctx, null, draft.entry_id);
+    if (again === undefined) {
+      ctx.error(`REPORTED ${draft.entry_id}: no longer found`);
+      return 'reported';
+    }
+    draft = again;
+  }
+}
+
+async function backfill(ctx: Context): Promise<number> {
+  if (ctx.type.preview.detail === undefined) {
+    throw new Failure(`FAILED: type ${ctx.type.name} has no preview detail; nothing was sent`);
+  }
+  const counts: Record<BackfillOutcome, number> = { written: 0, unchanged: 0, reported: 0 };
+  let after: string | null = null;
+  for (;;) {
+    const page = await allDrafts(ctx, after);
+    for (const draft of page) counts[await backfillOne(ctx, draft)] += 1;
+    if (page.length < PAGE_SIZE) break;
+    after = page[page.length - 1]!.entry_id;
+  }
+  ctx.log(`${ctx.tenant}/${ctx.type.name}: ${counts.written} written, ${counts.unchanged} already right, ${counts.reported} reported`);
+  return counts.reported === 0 ? 0 : 1;
+}
+
+/** Runs `backfill-list-details ...`: as `migrate-drafts`, with the backfill in place of the migration. */
+export function runBackfillListDetails(args: string[], io: MigrateDraftsIo, deps: MigrateDraftsDeps): Promise<number> {
+  return runMigrateDrafts(args, io, deps, 'backfill-list-details');
+}
+
 /** Runs `migrate-drafts ...`; returns the exit code (0 ok, 1 refused, failed or a draft reported, 2 usage). */
-export async function runMigrateDrafts(args: string[], io: MigrateDraftsIo, deps: MigrateDraftsDeps): Promise<number> {
+export async function runMigrateDrafts(
+  args: string[],
+  io: MigrateDraftsIo,
+  deps: MigrateDraftsDeps,
+  command: 'migrate-drafts' | 'backfill-list-details' = 'migrate-drafts',
+): Promise<number> {
   const secrets: string[] = [];
   const log = (line: string) => io.log(redactAll(line, secrets));
   const error = (line: string) => io.error(redactAll(line, secrets));
@@ -226,8 +304,8 @@ export async function runMigrateDrafts(args: string[], io: MigrateDraftsIo, deps
     typeName = required(parsed, '--type', TYPE_RE);
   } catch (e) {
     if (!(e instanceof UsageError)) throw e;
-    error(`migrate-drafts: ${e.message}`);
-    error(MIGRATE_DRAFTS_USAGE);
+    error(`${command}: ${e.message}`);
+    error(command === 'migrate-drafts' ? MIGRATE_DRAFTS_USAGE : BACKFILL_LIST_DETAILS_USAGE);
     return 2;
   }
 
@@ -244,8 +322,9 @@ export async function runMigrateDrafts(args: string[], io: MigrateDraftsIo, deps
 
     const target = await readTarget(parsed, deps.readTextFile);
     secrets.push(target.key);
-    log(`target: ${target.origin.slice('https://'.length)}`);
-    return await migrate({ api: new Api(target, deps.fetch, secrets), tenant, type, log, error });
+    log(`target: ${target.origin.replace(/^https?:\/\//, '')}`);
+    const ctx = { api: new Api(target, deps.fetch, secrets), tenant, type, log, error };
+    return await (command === 'migrate-drafts' ? migrate(ctx) : backfill(ctx));
   } catch (e) {
     // Our own refusals are printed; anything else only by its kind, never its text.
     error(e instanceof Failure ? e.message : `FAILED: unexpected error (${e instanceof Error ? e.name : 'unknown'})`);

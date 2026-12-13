@@ -78,6 +78,8 @@ create temporary table editor_functions (sig text primary key) on commit drop;
 insert into editor_functions values
   ('api.create_entry(uuid,text,text,integer)'),
   ('api.save_draft(uuid,integer,jsonb,integer,text,timestamp with time zone)'),
+  -- The list's contextual column added an overload with p_preview_detail (20261213020000_preview_detail; 125).
+  ('api.save_draft(uuid,integer,jsonb,integer,text,timestamp with time zone,text)'),
   ('api.set_slug(uuid,text)'),
   ('api.register_asset(uuid,uuid,text,text,text,bigint,integer,integer,text)'),
   ('api.update_asset(uuid,real,real,text)'),
@@ -85,7 +87,7 @@ insert into editor_functions values
   ('api.request_unpublish(uuid)');
 
 select is_empty($$ select sig from editor_functions where to_regprocedure(sig) is null $$,
-  'all seven editor functions exist with the Interfaces'' signatures');
+  'all eight editor functions exist with the Interfaces'' signatures');
 select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid) from pg_catalog.pg_proc p
      where p.oid in (select to_regprocedure(sig) from editor_functions) $$,
   $$ values ('create_entry', 'uuid'), ('save_draft', 'integer'), ('set_slug', 'void'),
@@ -122,7 +124,7 @@ create temporary table editor_views (name text primary key, cols text[]) on comm
 insert into editor_views values
   ('my_tenants', array['id', 'slug', 'name', 'status']),
   ('entry_list', array['id', 'tenant_id', 'type', 'slug', 'title', 'sort_at', 'draft_version', 'published_draft_version',
-                       'status', 'archived_at', 'updated_at', 'first_published_at', 'order_position']), -- M2-10 appended first_published_at, A12 order_position
+                       'status', 'archived_at', 'updated_at', 'first_published_at', 'order_position', 'preview_detail']), -- M2-10 appended first_published_at, A12 order_position, the list's contextual column preview_detail
   -- M5-02 removed data (20261105140100_view_data_removal.sql; 116_editor_limits).
   ('entry_detail', array['id', 'tenant_id', 'type', 'slug', 'schema_version', 'draft_version',
                          'published_draft_version', 'first_published_at', 'status']),
