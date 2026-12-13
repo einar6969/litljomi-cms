@@ -23,7 +23,7 @@ const COPIED_MS = 1600;
  * A list row's quiet actions (the Motion Lab's, Einar, 2026-11-16): "Forskoða", the entry page's
  * preview of the saved draft in a new tab (`usePreview`), and "Afrita slóð", the entry's address on
  * the site to the clipboard, for an entry that is on the site. They appear when the row is hovered
- * or holds the focus, without moving anything (globals.css, `.row-acts`). A copied address shows a
+ * or holds the focus, without moving anything (app/styles, `.row-acts`). A copied address shows a
  * check that draws, and says "Slóð afrituð" to a screen reader; a preview that cannot open says why
  * under the title, as the entry's own button does.
  */

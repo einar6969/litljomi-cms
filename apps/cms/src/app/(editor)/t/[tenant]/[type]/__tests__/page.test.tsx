@@ -77,9 +77,9 @@ vi.mock('@/lib/supabase/server', () => ({
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as 'active' | 'suspended' };
 const tenancy = vi.hoisted(() => ({ tenant: null as unknown }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => tenancy.tenant) }));
-const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true }));
+const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true, dated: false }));
 vi.mock('@/modules/registry', () => ({
-  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title' }, fields: { title: { label: 'Titill' } } } : undefined),
+  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title' }, fields: { title: { label: 'Titill' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
   getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
 }));
 
@@ -97,6 +97,7 @@ beforeEach(() => {
   structure.singleton = false;
   structure.orderBy = 'date';
   structure.known = true;
+  structure.dated = false;
   tenancy.tenant = { ...TENANT };
   Object.assign(rows, { error: null, tables: [], rpcs: [], detail: detail(), user: { id: 'u1' }, getUser: 0 });
   rows.calls = [];
@@ -104,7 +105,7 @@ beforeEach(() => {
 });
 
 describe('the entry list', () => {
-  // Task 31 spec-quality r1: below 768 px the table is restyled as stacked blocks (globals.css),
+  // Task 31 spec-quality r1: below 768 px the table is restyled as stacked blocks (app/styles),
   // which makes some screen readers (Safari/VoiceOver) drop the table semantics. Explicit roles
   // keep them at every width.
   it('states its table roles explicitly, so stacked rows at phone width stay a table', async () => {
@@ -277,18 +278,19 @@ describe('the entry list search and status filter (M2-10)', () => {
     expect(html).toMatch(/<label for="entry-search"[^>]*>Leita í titlum<\/label>/);
     const input = html.match(/<input id="entry-search"[^>]*>/)?.[0] ?? '';
     for (const attr of ['name="q"', 'type="search"', 'value="Brauð &quot;ársins&quot;"']) expect(input).toContain(attr);
-    // The status is a radio group (a segmented control, StatusFilterControl), named by its legend.
-    expect(html).toMatch(/<fieldset[^>]*class="seg seg-filter"[^>]*><legend class="sr-only">Staða<\/legend>/);
-    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="changed")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Óbirtar breytingar">Óbirtar breytingar<\/span><\/label>/);
-    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="unpublished")(?![^>]*checked)[^>]*\/><span class="seg-text" data-text="Tekið af vef">Tekið af vef<\/span><\/label>/);
-    expect(html).toMatch(/<button type="submit"[^>]*>Sía<\/button>/);
+    // The status in force goes with a new search.
+    expect(html).toMatch(/<input type="hidden" name="status" value="changed"\/>/);
+    // The statuses are links (StatusTabs), named by their nav; the one in force is aria-current, and each keeps the search.
+    expect(html).toMatch(/<nav aria-label="Staða" class="tabs">/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=changed")(?=[^>]*aria-current="true")[^>]*>Óbirtar breytingar<\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=unpublished")(?![^>]*aria-current)[^>]*>Tekið af vef<\/a>/);
   });
 
   it('offers every status in the filter, and "all" first; the trash is not one of them (H2)', async () => {
     const html = await render();
-    const options = [...html.matchAll(/<input(?=[^>]*type="radio")(?=[^>]*name="status")[^>]*value="([^"]*)"/g)].map((m) => m[1]);
-    expect(options).toEqual(['', 'draft', 'published', 'changed', 'unpublished']);
-    expect(html).toMatch(/<input(?=[^>]*name="status")(?=[^>]*value="")(?=[^>]*checked="")[^>]*\/><span class="seg-text" data-text="Allar">Allar<\/span><\/label>/);
+    const tabs = [...html.matchAll(/<a(?=[^>]*class="tab")[^>]*href="([^"]*)"/g)].map((m) => m[1]);
+    expect(tabs).toEqual(['/t/acme/news', '/t/acme/news?status=draft', '/t/acme/news?status=published', '/t/acme/news?status=changed', '/t/acme/news?status=unpublished']);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news")(?=[^>]*aria-current="true")[^>]*>Allar<\/a>/);
   });
 
   it('offers to clear the filter only while one is applied', async () => {
@@ -356,5 +358,27 @@ describe('a manually ordered type (A12; spec §5.1)', () => {
     const html = await render();
     expect(rows.calls.filter(([m]) => m === 'order')).toEqual([['order', 'updated_at', { ascending: false }]]);
     expect(html).not.toContain('data-handle');
+  });
+});
+
+describe('the date column of a type ordered by a date', () => {
+  it('shows the date field\'s label and each entry\'s date, and nothing for an entry without one', async () => {
+    structure.dated = true;
+    rows.data = [
+      { id: '00000000-0000-4000-8000-0000000000d1', slug: null, title: 'Með dagsetningu', status: 'draft', sort_at: '2026-12-11T00:00:00+00:00', updated_at: '2026-11-03T12:00:00Z' },
+      { id: '00000000-0000-4000-8000-0000000000d2', slug: null, title: 'Án dagsetningar', status: 'draft', sort_at: null, updated_at: '2026-11-03T12:00:00Z' },
+    ];
+    const html = await render();
+    expect(html).toMatch(/<th role="columnheader" class="w-date">Dagsetning<\/th>/);
+    expect(html).toMatch(/<time class="num" dateTime="2026-12-11T00:00:00\+00:00">11\. des\. 2026<\/time>/);
+    expect(html.match(/<td role="cell" class="c-date">/g)).toHaveLength(2);
+  });
+
+  it('has no date column for a type not ordered by a date, a manual one included', async () => {
+    structure.dated = false;
+    expect(await render()).not.toContain('w-date');
+    structure.dated = true;
+    structure.orderBy = 'manual';
+    expect(await render()).not.toContain('w-date');
   });
 });

@@ -553,6 +553,24 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
   });
 });
 
+// A manually ordered list (demo's partners): the order column and the moves, no date column.
+test.describe('the ordered list', () => {
+  test.use({ storageState: sessionState('editor_demo') });
+
+  test('two partners, in the site\'s order', async ({ page }) => {
+    for (const name of ['Alfa', 'Beta']) {
+      await page.goto('/t/demo/partner');
+      await page.getByRole('button', { name: t.entries.new }).first().click();
+      await page.waitForURL(/\/t\/demo\/partner\/[0-9a-f-]{36}$/);
+      await page.getByLabel('Name').fill(`${name} ${Date.now()}`);
+      await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    }
+    await page.goto('/t/demo/partner');
+    await expect(page.locator('table.entry-table.ordered tbody tr').first()).toBeVisible();
+    await shoot(page, 'list-ordered');
+  });
+});
+
 test.describe('the tenant overview', () => {
   test.use({ storageState: sessionState('editor_demo') });
 

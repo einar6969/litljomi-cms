@@ -214,7 +214,7 @@ export function UploadQueueView({ snapshot, queue, documents = false }: { snapsh
           {items.map((item) => (
             <li key={item.key} data-state={item.state}>
               {item.state === 'done' ? (
-                // Arrived: a check draws in the image's place (globals.css, .up-check).
+                // Arrived: a check draws in the image's place (app/styles, .up-check).
                 <svg className="ic up-check" viewBox="0 0 24 24" aria-hidden="true">
                   <path pathLength={1} d="M4 12.5 9 17.5 20 6.5" />
                 </svg>

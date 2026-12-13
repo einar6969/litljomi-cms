@@ -16,7 +16,7 @@ export const useShell = () => useContext(ShellContext);
  */
 export function Shell({ sidebar, children }: { sidebar: ReactNode; children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
-  // True for the drawer's closing slide only (globals.css): crossing 1024 px changes it at once.
+  // True for the drawer's closing slide only (app/styles): crossing 1024 px changes it at once.
   const [isClosing, setIsClosing] = useState(false);
   const pathname = usePathname();
   const menuButton = useRef<HTMLButtonElement>(null);

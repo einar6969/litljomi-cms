@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 
-/** How long the row an editor came back from stays marked (globals.css, `hub-return`). */
+/** How long the row an editor came back from stays marked (app/styles, `hub-return`). */
 const MARK_MS = 1400;
 
 /**

@@ -1,30 +1,17 @@
 'use client';
 
-import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { moveEntryAction } from '@/app/(editor)/t/[tenant]/order-actions';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
-import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { useHydrated } from '@/ui/useHydrated';
 import { applyMove, dropPlace, isNoMove, stepMove, type Move, type Place } from './entry-order';
 import { entryRowId } from './entry-url';
-import { LinkPending } from '@/ui/LinkPending';
-import { RowActions } from './RowActions';
+import { EntryCells, type ListRow } from './EntryCells';
 
-/** One row of the list, prepared by the page (no data from the database beyond what it shows). */
-export type OrderedRow = {
-  id: string;
-  href: string;
-  /** The entry's address on the site, for "Afrita slóð" (RowActions). */
-  siteUrl: string | null;
-  title: string | null;
-  statusLabel: string;
-  tone: BadgeTone;
-  updatedAt: string;
-  updatedText: string;
-};
+/** One row of the list (EntryCells). */
+export type OrderedRow = ListRow;
 
 type Props = { rows: OrderedRow[]; filtered: boolean; fieldLabels: Readonly<Record<string, string>> };
 
@@ -152,7 +139,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
         {filtered ? ` ${o.filtered}` : null}
       </p>
       <div className="card tbl-w">
-        {/* Below 768 px the table is restyled as stacked rows (globals.css). Some screen readers
+        {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
             drop a table's semantics once it is no longer display:table, so the roles are stated. */}
         <table ref={tableRef} role="table" className="tbl entry-table ordered" aria-describedby="entry-order-help">
           <thead role="rowgroup">
@@ -211,23 +198,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
                     )}
                   </span>
                 </td>
-                <td role="cell" className="c-title">
-                  <div className="row-title">
-                    <Link id={`${entryRowId(row.id)}-t`} href={row.href} prefetch={false} className={row.title ? 't' : 't text-muted'}>
-                      {titleOf(row)}
-                      <LinkPending />
-                    </Link>
-                    <RowActions entryId={row.id} titleId={`${entryRowId(row.id)}-t`} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />
-                  </div>
-                </td>
-                <td role="cell" className="c-status">
-                  <StatusBadge tone={row.tone}>{row.statusLabel}</StatusBadge>
-                </td>
-                <td role="cell" className="c-time">
-                  <time className="num text-muted" dateTime={row.updatedAt}>
-                    {row.updatedText}
-                  </time>
-                </td>
+                <EntryCells row={row} fieldLabels={fieldLabels} />
               </tr>
             ))}
           </tbody>

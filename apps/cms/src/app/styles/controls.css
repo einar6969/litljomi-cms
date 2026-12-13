@@ -281,36 +281,6 @@
     background: var(--muted);
   }
 
-  .seg-text {
-    display: inline-grid;
-  }
-
-  .seg-text::after {
-    content: attr(data-text) / '';
-    height: 0;
-    overflow: hidden;
-    font-weight: 500;
-    visibility: hidden;
-  }
-
-  /* The list's status filter (editor/StatusFilterControl.tsx): a segmented control in the search form; on a
-     narrow screen it scrolls sideways rather than wrap. */
-  fieldset.seg {
-    min-inline-size: 0;
-    margin: 0;
-    border: 0;
-  }
-
-  .seg-filter {
-    max-width: 100%;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .seg-filter label {
-    white-space: nowrap;
-  }
-
   .seg label {
     position: relative;
     display: flex;

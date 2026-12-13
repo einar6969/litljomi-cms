@@ -92,7 +92,7 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
   if (view === 'list') {
     return (
       <div className="card tbl-w">
-        {/* Below 768 px the table is restyled as stacked rows (globals.css), as the entry list is. */}
+        {/* Below 768 px the table is restyled as stacked rows (app/styles), as the entry list is. */}
         <table role="table" className="tbl lib-table" ref={(el) => void (list.current = el)}>
           <thead role="rowgroup">
             <tr role="row">
