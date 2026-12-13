@@ -339,7 +339,7 @@ For `service_role` only: `purge_entry` and `purge_assets` (the acting editor is 
 
 A site's preview address must be `https:`, or `http:` only to a loopback host.
 
-The editor's other reads are `security_invoker` views, `SELECT` for `authenticated` only. The console reads through `console_*` views, which return rows only to a platform admin at `aal2`.
+The editor's other reads are `security_invoker` views, `SELECT` for `authenticated` only. One of them, `draft_asset_refs`, gives the content list each draft's file references with their place in the document (from `cms.draft_refs`): reference ids, never the document, so a document's data is still read one row at a time. The console reads through `console_*` views, which return rows only to a platform admin at `aal2`.
 
 ### 4.7 Audit
 
