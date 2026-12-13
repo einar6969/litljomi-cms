@@ -242,6 +242,21 @@ describe('backfill-list-details', () => {
     expect(r.out.at(-1)).toBe('demo/event: 1 written, 0 already right, 0 reported');
   });
 
+  it('pages through the drafts by entry id', async () => {
+    const full = Array.from({ length: PAGE_SIZE }, (_, i) => event(i + 1, 2));
+    const r = await run(backfillServer([full, [event(PAGE_SIZE + 1, 2, 'Hof')]], (c) => json(200, c.body.p_expected_version as number)), { args: BACKFILL });
+    expect(r.code, r.text).toBe(0);
+    const reads = r.calls.filter((c) => c.fn === 'admin_outdated_drafts');
+    expect(reads.map((c) => c.body.p_after)).toEqual([null, id(PAGE_SIZE)]);
+    expect(r.out.at(-1)).toBe(`demo/event: 0 written, ${PAGE_SIZE + 1} already right, 0 reported`);
+  });
+
+  it('reports a draft that changes again during the retry, and exits 1', async () => {
+    const r = await run(backfillServer([[event(1, 4, 'Harpa')]], () => conflict(), () => [event(1, 5, 'Hof')]), { args: BACKFILL });
+    expect(r.code).toBe(1);
+    expect(r.err).toContain(`REPORTED ${id(1)}: changed during the backfill twice (version_conflict); left as it is`);
+  });
+
   it('refuses a type without a preview detail before sending anything', async () => {
     const r = await run(undefined, { args: ['backfill-list-details', '--tenant', 'demo', '--type', 'notice', '--expect-ref', REF, `--env-file=${ENV_FILE}`] });
     expect(r.code).toBe(1);

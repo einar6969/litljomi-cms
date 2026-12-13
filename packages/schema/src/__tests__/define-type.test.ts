@@ -245,6 +245,10 @@ describe('preview detail (the list\'s contextual column)', () => {
 
   it('is cut to 300 characters, the column\'s limit', () => {
     expect(typeWith('job').queryColumns({ job: 'x'.repeat(400) }).detail).toHaveLength(300);
+    // Code points, as the database's char_length counts them: no emoji is split in two.
+    const cut = typeWith('job').queryColumns({ job: '😀'.repeat(400) }).detail!;
+    expect(Array.from(cut)).toHaveLength(300);
+    expect(cut).toBe('😀'.repeat(300));
   });
 
   it('refuses a field that cannot give one', () => {
