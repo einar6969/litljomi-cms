@@ -253,6 +253,10 @@
     .tbl .w-time {
       width: 124px;
     }
+
+    .entry-table td.c-time {
+      white-space: nowrap;
+    }
   }
 
   .entry-table.ordered td.c-order {

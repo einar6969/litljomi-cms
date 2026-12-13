@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | PR | What an editor sees |
 |---|---|---|
+| 2026-12-13 | (list data B) | **DLD's Verk and Starfsfólk, demo's events:** the lists show one more fact beside the title: a project's categories, a person's job title (demo: an event's location). It is written when the entry is saved, and filled in once for existing entries. |
 | 2026-12-13 | #171 (list layout fix) | **Every tenant, the lists of entries:** a long title wraps beside its picture instead of pushing the picture onto a line of its own, and the picture opens the entry like the title. On tablets the title column has more room. |
 | 2026-12-13 | #170 (list data A) | **Every tenant, the lists of entries:** each status tab shows its count, and a line under the heading says how many entries the list holds („14 færslur“, or „Sýni 200 af 243 færslum“ when it shows only the first 200). **DLD's Verk, Fréttir and Starfsfólk, and LABAK's news,** show each entry's picture beside its title. |
 | 2026-12-13 | #169 (A2 content list) | **Every tenant, the lists of entries:** the statuses are a row of tabs above the list, with the title search at its end; Enter searches and keeps the status (the „Sía“ button is gone). A type ordered by a date, such as news, shows that date in its own column. The table has the new look; ordering works as before. |

@@ -202,7 +202,7 @@ All in `cms`. Columns are in `supabase/migrations/`; this table holds what each 
 | `memberships` | Who may edit which tenant | One role, `editor` |
 | `platform_admins` | Who may open the console | — |
 | `entries` | Identity, slug, publication pointer, trash time, manual order | The slug is unique among a type's live entries in a tenant. **It is immutable once the entry has been published** (decision 81), and `first_published_at` is written once. The published revision belongs to the same entry and tenant. `trashed_by` is set by trigger only. `type` is at most 100 characters, `slug` 200, `order_key` 1,000 decimal places |
-| `drafts` | The one working copy | `data` is a JSON object of at most 1 MB; `title` at most 500 characters. `version` rises by exactly 1 on every update, and `data` can't change without it. `same_as_published` is set by trigger only |
+| `drafts` | The one working copy | `data` is a JSON object of at most 1 MB; `title` at most 500 characters; `preview_detail`, the list's contextual fact derived from `data` by the writer, at most 300. `version` rises by exactly 1 on every update, and `data` can't change without it. `same_as_published` is set by trigger only |
 | `revisions` | What was published | **Append-only:** no API role may update or delete. They go only with their entry's permanent deletion. `title` is at most 500 characters |
 | `draft_refs`, `revision_refs` | Every reference in a document | Written by trigger from the document; same-tenant targets only |
 | `assets` | A file: storage path, metadata, texts, trash time | `filename` at most 255 characters, `original_path` 400, `default_alt` and `caption` 1,000, `credit` 300. A thumbnail's path can only be in the file's own folder |
@@ -294,7 +294,7 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 | Table | Grant |
 |---|---|
 | `entries` | `SELECT`; `INSERT (tenant_id, type, slug, singleton, created_by)`; `UPDATE (slug, archived_at, order_key)` |
-| `drafts` | `SELECT`; `INSERT (entry_id, tenant_id, schema_version, data, title, sort_at, updated_by)`; `UPDATE (data, schema_version, title, sort_at, updated_at, updated_by)` |
+| `drafts` | `SELECT`; `INSERT (entry_id, tenant_id, schema_version, data, title, sort_at, updated_by)`; `UPDATE (data, schema_version, title, sort_at, updated_at, updated_by, preview_detail)` (`preview_detail` by decision 92) |
 | `draft_refs` | `SELECT`, `INSERT`, `DELETE`, under the drafts' policies: the reference trigger runs as the editor |
 | `revisions`, `revision_refs` | `SELECT` |
 | `assets` | `SELECT`; `INSERT (id, tenant_id, original_path, filename, mime, bytes, width, height, sha256, default_alt, created_by)`; `UPDATE (focal_x, focal_y, default_alt, archived_at, caption, credit, thumb_path)` |
