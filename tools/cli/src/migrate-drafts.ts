@@ -51,7 +51,8 @@ export const MIGRATE_DRAFTS_USAGE =
 export const BACKFILL_LIST_DETAILS_USAGE =
   'usage: backfill-list-details --tenant <slug> --type <name> --expect-ref <ref> [--env-file=<absolute path>]';
 
-const SPEC: ArgSpec = { positionals: 0, flags: ['--tenant', '--type'] };
+// `--local` (a local stack only, ./local.ts) for rehearsals, as `provision --local`.
+const SPEC: ArgSpec = { positionals: 0, flags: ['--tenant', '--type'], local: true };
 // cms.tenants' slug constraint, which is also the module package's name.
 const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TYPE_RE = /^[A-Za-z][A-Za-z0-9_-]{0,99}$/;
