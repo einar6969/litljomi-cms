@@ -13,7 +13,7 @@ import { EntryCells, type ListRow } from './EntryCells';
 /** One row of the list (EntryCells). */
 export type OrderedRow = ListRow;
 
-type Props = { rows: OrderedRow[]; filtered: boolean; fieldLabels: Readonly<Record<string, string>> };
+type Props = { rows: OrderedRow[]; filtered: boolean; fieldLabels: Readonly<Record<string, string>>; tenantSlug: string };
 
 type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'moved'; text: string } | { kind: 'failed' };
 
@@ -32,7 +32,7 @@ const SCROLL_PX = 24;
  * a move asked for while one is being saved is ignored, and the controls are disabled until the
  * page is hydrated. In a filtered list, a move is relative to the rows shown (`entry-order.ts`).
  */
-export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
+export function OrderedEntryTable({ rows, filtered, fieldLabels, tenantSlug }: Props) {
   const o = t.entries.order;
   const hydrated = useHydrated();
   const [source, setSource] = useState(rows);
@@ -198,7 +198,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
                     )}
                   </span>
                 </td>
-                <EntryCells row={row} fieldLabels={fieldLabels} />
+                <EntryCells row={row} fieldLabels={fieldLabels} tenantSlug={tenantSlug} />
               </tr>
             ))}
           </tbody>

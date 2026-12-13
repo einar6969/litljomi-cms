@@ -52,16 +52,18 @@ test('the entry list searches titles and filters by status, kept in the URL', as
   // A draft is found under "Uppkast", not under "Birt"; a status is a link that keeps the search,
   // and a reload keeps the search and the filter.
   const status = page.getByRole('navigation', { name: t.entries.filter.status });
-  await status.getByRole('link', { name: t.entries.statuses.published, exact: true }).click();
+  // A tab is named by its status and its count ("Birt 3").
+  const tab = (label: string) => status.getByRole('link', { name: new RegExp(`^${label}( \\d+)?$`) });
+  await tab(t.entries.statuses.published).click();
   await expect(page).toHaveURL(/[?&]status=published(&|$)/);
   await expect(page.getByText(t.entries.filter.none)).toBeVisible();
   await page.reload();
   await expect(search.getByLabel(t.entries.filter.search)).toHaveValue(word.toLowerCase());
-  await expect(status.getByRole('link', { name: t.entries.statuses.published, exact: true })).toHaveAttribute('aria-current', 'true');
+  await expect(tab(t.entries.statuses.published)).toHaveAttribute('aria-current', 'true');
   // A new search keeps the status in force.
   await search.getByLabel(t.entries.filter.search).press('Enter');
   await expect(page).toHaveURL(/[?&]status=published(&|$)/);
-  await status.getByRole('link', { name: t.entries.statuses.draft, exact: true }).click();
+  await tab(t.entries.statuses.draft).click();
   await expect(page).toHaveURL(/[?&]status=draft(&|$)/);
   await expect(page.getByRole('link', { name: `Kleinur ${word}` })).toBeVisible();
 

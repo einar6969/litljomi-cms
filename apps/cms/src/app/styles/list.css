@@ -102,6 +102,51 @@
     white-space: nowrap;
   }
 
+  /* The list's summary line under its heading (EntryCells.entrySummary). */
+  .head-t {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .head-t .lede {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  /* A status tab's count. */
+  .tab-n {
+    margin-left: 6px;
+    color: var(--ink-subtle);
+    font: 400 12px/16px var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .tab[aria-current] .tab-n {
+    color: var(--ink);
+  }
+
+  /* A row's picture (EntryThumb): the same box whether or not a picture comes, so nothing moves. */
+  .row-thumb {
+    flex: none;
+    width: 44px;
+    height: 33px;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--muted);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
+  }
+
+  .row-thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
   .tbl .w-date {
     width: 160px;
   }
@@ -237,7 +282,7 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0 8px;
+    gap: 0 12px;
   }
 
   .row-title > a.t {

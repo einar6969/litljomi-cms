@@ -172,6 +172,14 @@ export const is = {
       clear: 'Hreinsa síu',
       none: 'Engar færslur passa við leitina.',
     },
+    // The list's summary line under its heading (Einar, 2026-12-13): how many entries the list holds
+    // under the search and status in force, and how many it shows when MAX_ROWS cuts it.
+    summary: {
+      one: '{n} færsla',
+      many: '{n} færslur',
+      cappedOne: 'Sýni {shown} af {total} færslu',
+      cappedMany: 'Sýni {shown} af {total} færslum',
+    },
     // A12: the list of a manually ordered type, in the order the site shows it. DRAFT, for Einar's batch.
     order: {
       column: 'Röð',

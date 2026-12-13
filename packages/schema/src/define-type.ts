@@ -10,6 +10,10 @@ export interface TypeDefinition<F extends Record<string, AnyFieldKind>> {
   version: number;
   label: string;
   fields: F;
+  /**
+   * How an entry is shown in lists: its title, and optionally its picture, `media`, an image field
+   * or a list of images (the first one is shown).
+   */
   preview: { title: keyof F & string; media?: keyof F & string };
   /**
    * How the type's entries are listed: by a field (a date or datetime field also fills `sort_at`,
@@ -59,6 +63,9 @@ const cutTitle = (title: string | null): string | null =>
 export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefinition<F>): ContentType<F> {
   assertFields('defineType', d.fields);
   assertVersioning(d);
+  if (d.preview.media !== undefined && mediaPathOf(d.fields, d.preview.media) === null) {
+    throw new Error(`defineType: type "${d.name}"'s preview media "${d.preview.media}" is not an image field or a list of images`);
+  }
   if (d.orderBy === MANUAL_ORDER && Object.hasOwn(d.fields, MANUAL_ORDER)) {
     throw new Error(`defineType: type "${d.name}" is ordered manually and has a field named "${MANUAL_ORDER}"`);
   }
@@ -80,4 +87,22 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
     queryColumns: (data) => ({ title: cutTitle(column(data, d.preview.title)), sortAt: datedOrderBy ? column(data, d.orderBy) : null }),
     upcast: (data, fromVersion) => upcast(d, data, fromVersion),
   };
+}
+
+/**
+ * Where a field's picture is in a document, as the database's reference paths write it
+ * (cms.draft_refs.path, private.extract_refs): `$."image"` for an image field, `$."images"[0]."value"`
+ * for the first item of a list of images. Null for any other field. Keys are [A-Za-z0-9_-] only, so
+ * quoting them needs no escapes.
+ */
+function mediaPathOf(fields: Record<string, AnyFieldKind>, key: string): string | null {
+  const field = fields[key] as { kind?: string; of?: { kind?: string } } | undefined;
+  if (field?.kind === 'image') return `$."${key}"`;
+  if (field?.kind === 'list' && field.of?.kind === 'image') return `$."${key}"[0]."value"`;
+  return null;
+}
+
+/** The reference path of a type's list picture (`preview.media`), or null when it has none. */
+export function previewMediaPath(type: Pick<TypeDefinition<Record<string, AnyFieldKind>>, 'fields' | 'preview'>): string | null {
+  return type.preview.media === undefined ? null : mediaPathOf(type.fields, type.preview.media);
 }

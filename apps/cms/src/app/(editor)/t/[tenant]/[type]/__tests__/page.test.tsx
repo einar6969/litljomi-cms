@@ -37,6 +37,13 @@ const rows = vi.hoisted(() => ({
   detail: null as unknown,
   user: { id: 'u1' } as { id: string } | null,
   getUser: 0,
+  /** Each status filter's count, for the head-only counts (null: the count fails). */
+  counts: { draft: 0, published: 0, changed: 0, unpublished: 0 } as Record<string, number | null>,
+  /** The count queries' filters, one list per count. */
+  countCalls: [] as unknown[][][],
+  /** api.draft_asset_refs: its rows, and the filters asked. */
+  media: [] as { entry_id: string; asset_id: string }[],
+  mediaCalls: [] as unknown[][],
 }));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => {
@@ -45,8 +52,26 @@ vi.mock('@/lib/supabase/server', () => ({
       rows.calls.push([method, ...args]);
       return query;
     };
+    // A head-only count (the status tabs): its own filters, answered from rows.counts by the status they name.
+    const countQuery = () => {
+      const filters: unknown[][] = [];
+      rows.countCalls.push(filters);
+      const keep = (method: string) => (...args: unknown[]) => {
+        filters.push([method, ...args]);
+        return builder;
+      };
+      const status = () => {
+        const eq = filters.find((f) => f[0] === 'eq' && f[1] === 'status')?.[2] as string;
+        return eq === 'draft' ? (filters.some((f) => f[0] === 'not') ? 'unpublished' : 'draft') : eq;
+      };
+      const builder = {
+        eq: keep('eq'), is: keep('is'), ilike: keep('ilike'), not: keep('not'),
+        then: (resolve: (v: unknown) => void) => resolve({ count: rows.counts[status()] ?? null, error: rows.counts[status()] === null ? { code: 'x' } : null }),
+      };
+      return builder;
+    };
     const query = {
-      select: record('select'), eq: record('eq'), is: record('is'), ilike: record('ilike'), not: record('not'), order: record('order'),
+      select: (...args: unknown[]) => ((args[1] as { head?: boolean } | undefined)?.head ? countQuery() : record('select')(...args)), eq: record('eq'), is: record('is'), ilike: record('ilike'), not: record('not'), order: record('order'),
       limit: async (...args: unknown[]) => {
         rows.calls.push(['limit', ...args]);
         return { data: rows.error ? null : rows.data, error: rows.error };
@@ -69,6 +94,14 @@ vi.mock('@/lib/supabase/server', () => ({
       },
       from: (table: string) => {
         rows.tables.push(table);
+        if (table === 'draft_asset_refs') {
+          const refs = {
+            select: (...args: unknown[]) => (rows.mediaCalls.push(['select', ...args]), refs),
+            eq: (...args: unknown[]) => (rows.mediaCalls.push(['eq', ...args]), refs),
+            limit: async () => ({ data: rows.media, error: null }),
+          };
+          return refs;
+        }
         return table === 'tenant_sites' ? sites : table === 'entry_list' ? query : none;
       },
     };
@@ -77,9 +110,9 @@ vi.mock('@/lib/supabase/server', () => ({
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as 'active' | 'suspended' };
 const tenancy = vi.hoisted(() => ({ tenant: null as unknown }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => tenancy.tenant) }));
-const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true, dated: false }));
+const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true, dated: false, media: false }));
 vi.mock('@/modules/registry', () => ({
-  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title' }, fields: { title: { label: 'Titill' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
+  getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title', ...(structure.media ? { media: 'image' } : {}) }, fields: { title: { label: 'Titill' }, image: { label: 'Mynd', kind: 'image' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
   getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
 }));
 
@@ -98,6 +131,11 @@ beforeEach(() => {
   structure.orderBy = 'date';
   structure.known = true;
   structure.dated = false;
+  structure.media = false;
+  rows.counts = { draft: 0, published: 0, changed: 0, unpublished: 0 };
+  rows.countCalls = [];
+  rows.media = [];
+  rows.mediaCalls = [];
   tenancy.tenant = { ...TENANT };
   Object.assign(rows, { error: null, tables: [], rpcs: [], detail: detail(), user: { id: 'u1' }, getUser: 0 });
   rows.calls = [];
@@ -282,15 +320,15 @@ describe('the entry list search and status filter (M2-10)', () => {
     expect(html).toMatch(/<input type="hidden" name="status" value="changed"\/>/);
     // The statuses are links (StatusTabs), named by their nav; the one in force is aria-current, and each keeps the search.
     expect(html).toMatch(/<nav aria-label="Staða" class="tabs">/);
-    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=changed")(?=[^>]*aria-current="true")[^>]*>Óbirtar breytingar<\/a>/);
-    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=unpublished")(?![^>]*aria-current)[^>]*>Tekið af vef<\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=changed")(?=[^>]*aria-current="true")[^>]*>Óbirtar breytingar<span class="tab-n">\d+<\/span><\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=unpublished")(?![^>]*aria-current)[^>]*>Tekið af vef<span class="tab-n">\d+<\/span><\/a>/);
   });
 
   it('offers every status in the filter, and "all" first; the trash is not one of them (H2)', async () => {
     const html = await render();
     const tabs = [...html.matchAll(/<a(?=[^>]*class="tab")[^>]*href="([^"]*)"/g)].map((m) => m[1]);
     expect(tabs).toEqual(['/t/acme/news', '/t/acme/news?status=draft', '/t/acme/news?status=published', '/t/acme/news?status=changed', '/t/acme/news?status=unpublished']);
-    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news")(?=[^>]*aria-current="true")[^>]*>Allar<\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news")(?=[^>]*aria-current="true")[^>]*>Allar<span class="tab-n">\d+<\/span><\/a>/);
   });
 
   it('offers to clear the filter only while one is applied', async () => {
@@ -380,5 +418,66 @@ describe('the date column of a type ordered by a date', () => {
     structure.dated = true;
     structure.orderBy = 'manual';
     expect(await render()).not.toContain('w-date');
+  });
+});
+
+describe('the status tabs\' counts and the summary line', () => {
+  it('counts each status under the search in force, by the list\'s own filter, and "Allar" is their sum', async () => {
+    rows.counts = { draft: 3, published: 7, changed: 2, unpublished: 1 };
+    const html = await render({ q: 'kaka' });
+    expect(rows.countCalls).toHaveLength(4);
+    for (const filters of rows.countCalls) {
+      expect(filters).toContainEqual(['eq', 'tenant_id', TENANT.id]);
+      expect(filters).toContainEqual(['eq', 'type', 'news']);
+      expect(filters).toContainEqual(['ilike', 'title', '%kaka%']);
+    }
+    expect(html).toMatch(/>Allar<span class="tab-n">13<\/span><\/a>/);
+    expect(html).toMatch(/>Uppkast<span class="tab-n">3<\/span><\/a>/);
+    expect(html).toMatch(/>Tekið af vef<span class="tab-n">1<\/span><\/a>/);
+  });
+
+  it('says how many entries the list holds, in the singular for 1, 21 …, and how many it shows when cut', async () => {
+    rows.counts = { draft: 1, published: 0, changed: 0, unpublished: 0 };
+    expect(await render()).toContain('<p class="lede">1 færsla</p>');
+    rows.counts = { draft: 0, published: 14, changed: 0, unpublished: 0 };
+    expect(await render()).toContain('<p class="lede">14 færslur</p>');
+    // A count a moment apart from the rows is not a cut list.
+    rows.counts = { draft: 0, published: 2, changed: 0, unpublished: 0 };
+    expect(await render()).toContain('<p class="lede">2 færslur</p>');
+    // Under a status, the summary is that status's count.
+    rows.counts = { draft: 5, published: 14, changed: 0, unpublished: 0 };
+    expect(await render({ status: 'draft' })).toContain('<p class="lede">5 færslur</p>');
+    // The list's 200 rows, of more.
+    rows.data = Array.from({ length: 200 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, slug: null, title: `F${i}`, status: 'published', updated_at: '2026-11-03T12:00:00Z' }));
+    rows.counts = { draft: 3, published: 240, changed: 0, unpublished: 0 };
+    expect(await render()).toContain('<p class="lede">Sýni 200 af 243 færslum</p>');
+    rows.counts = { draft: 1, published: 240, changed: 0, unpublished: 0 };
+    expect(await render()).toContain('<p class="lede">Sýni 200 af 241 færslu</p>');
+  });
+
+  it('shows no count and no summary when a count fails', async () => {
+    rows.counts = { draft: null, published: 1, changed: 0, unpublished: 0 };
+    const html = await render();
+    expect(html).not.toContain('class="lede"');
+    expect(html).toMatch(/>Allar<\/a>/);
+    expect(html).toMatch(/>Birt<span class="tab-n">1<\/span><\/a>/);
+  });
+});
+
+describe('the list picture (preview.media)', () => {
+  it('reads each draft\'s file reference at the field\'s path and gives every row a picture box', async () => {
+    structure.media = true;
+    rows.media = [{ entry_id: '00000000-0000-4000-8000-0000000000e1', asset_id: '00000000-0000-4000-8000-0000000000a1' }];
+    const html = await render();
+    expect(rows.mediaCalls).toContainEqual(['eq', 'tenant_id', TENANT.id]);
+    expect(rows.mediaCalls).toContainEqual(['eq', 'type', 'news']);
+    expect(rows.mediaCalls).toContainEqual(['eq', 'path', '$."image"']);
+    expect(html).toContain('<span class="row-thumb" aria-hidden="true"></span>');
+  });
+
+  it('reads nothing and draws no box for a type without one', async () => {
+    const html = await render();
+    expect(rows.tables).not.toContain('draft_asset_refs');
+    expect(html).not.toContain('row-thumb');
   });
 });
