@@ -366,6 +366,10 @@
       font-size: 13px;
     }
 
+    .tabs ul {
+      gap: 16px;
+    }
+
     /* The search above the tabs, the full width. */
     .list-search {
       order: -1;

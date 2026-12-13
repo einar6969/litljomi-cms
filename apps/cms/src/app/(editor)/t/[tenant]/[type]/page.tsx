@@ -188,7 +188,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                 {t.entries.filter.search}
               </label>
               <Icon name="search" />
-              <input id="entry-search" name="q" type="search" placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} />
+              <input id="entry-search" name="q" type="search" enterKeyHint="search" placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} />
               {filter.status ? <input type="hidden" name="status" value={filter.status} /> : null}
               <span className="kbd" aria-hidden="true">
                 /
