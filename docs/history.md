@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | PR | What an editor sees |
 |---|---|---|
+| 2026-12-13 | (A2 content list) | **Every tenant, the lists of entries:** the statuses are a row of tabs above the list, with the title search at its end; Enter searches and keeps the status (the „Sía“ button is gone). A type ordered by a date, such as news, shows that date in its own column. The table has the new look; ordering works as before. |
 | 2026-12-13 | #168 (A2 foundation) | **Every tenant:** a new look throughout: the Geist typeface, neutral greys, finer lines and smaller controls (larger on touch screens); status shows as a small pill with a coloured dot; the publish button is a darker green and is now the only green button (sign-in buttons are black). Decorative motion is gone (the sliding highlight in the menu and in yes/no choices, the pressed-button shrink, dialogs growing from their button); dialogs simply fade. Nothing works differently. |
 | 2026-12-12 | #165 (document picker) | **DLD only:** the document picker's button reads „Velja skjal“ instead of „Velja mynd“. Image pickers keep „Velja mynd“. |
 | 2026-12-12 | #164 (re-linking) | **Every tenant, a fix:** an existing link in a text can be pointed at another kind of target (an address to a file, a file to an address) and saves; before, it kept both targets, the text showed „Textinn inniheldur eitthvað sem ekki er hægt að vista“ and was not saved. No text changes. |

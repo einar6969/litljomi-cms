@@ -44,21 +44,24 @@ test('the entry list searches titles and filters by status, kept in the URL', as
   // Case-insensitive substring: the lower-case word finds the entry, and only it.
   const search = page.getByRole('search', { name: t.entries.filter.label });
   await search.getByLabel(t.entries.filter.search).fill(word.toLowerCase());
-  await search.getByRole('button', { name: t.entries.filter.submit }).click();
+  await search.getByLabel(t.entries.filter.search).press('Enter');
   await expect(page).toHaveURL(new RegExp(`[?&]q=${encodeURIComponent(word.toLowerCase())}(&|$)`));
   await expect(page.getByRole('link', { name: `Kleinur ${word}` })).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(1);
 
-  // A draft is found under "Uppkast", not under "Birt"; one click on a status applies it, and a
-  // reload keeps the search and the filter.
-  const status = search.getByRole('group', { name: t.entries.filter.status });
-  await status.getByRole('radio', { name: t.entries.statuses.published, exact: true }).click();
+  // A draft is found under "Uppkast", not under "Birt"; a status is a link that keeps the search,
+  // and a reload keeps the search and the filter.
+  const status = page.getByRole('navigation', { name: t.entries.filter.status });
+  await status.getByRole('link', { name: t.entries.statuses.published, exact: true }).click();
   await expect(page).toHaveURL(/[?&]status=published(&|$)/);
   await expect(page.getByText(t.entries.filter.none)).toBeVisible();
   await page.reload();
   await expect(search.getByLabel(t.entries.filter.search)).toHaveValue(word.toLowerCase());
-  await expect(status.getByRole('radio', { name: t.entries.statuses.published, exact: true })).toBeChecked();
-  await status.getByRole('radio', { name: t.entries.statuses.draft, exact: true }).click();
+  await expect(status.getByRole('link', { name: t.entries.statuses.published, exact: true })).toHaveAttribute('aria-current', 'true');
+  // A new search keeps the status in force.
+  await search.getByLabel(t.entries.filter.search).press('Enter');
+  await expect(page).toHaveURL(/[?&]status=published(&|$)/);
+  await status.getByRole('link', { name: t.entries.statuses.draft, exact: true }).click();
   await expect(page).toHaveURL(/[?&]status=draft(&|$)/);
   await expect(page.getByRole('link', { name: `Kleinur ${word}` })).toBeVisible();
 

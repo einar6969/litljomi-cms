@@ -5,30 +5,28 @@ import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
 import { entryHref, entryRowId, entrySiteUrl } from '@/editor/entry-url';
-import { OrderedEntryTable, type OrderedRow } from '@/editor/OrderedEntryTable';
+import { EntryCells, type ListRow } from '@/editor/EntryCells';
+import { OrderedEntryTable } from '@/editor/OrderedEntryTable';
 import { ReturnMark } from '@/editor/ReturnMark';
 import { RESTORED_PARAM } from '@/editor/revisions';
-import { RowActions } from '@/editor/RowActions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
 import { entryEditor, loadEntry } from '@/editor/server/entry-page';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
-import { StatusFilterControl } from '@/editor/StatusFilterControl';
+import { StatusTabs } from '@/editor/StatusTabs';
 import { structureLabel } from '@/editor/structure';
 import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type StatusFilter } from '@/editor/entry-list-filter';
 import { t } from '@/i18n/is';
-import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { StatusBadge } from '@/ui/StatusBadge';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
 import { requireUserId } from '@/lib/auth/session';
+import { formatDate, formatTime } from '@/lib/icelandic-date';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
-import { LinkPending } from '@/ui/LinkPending';
 
 type Props = {
   params: Promise<{ tenant: string; type: string }>;
@@ -151,9 +149,15 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const now = new Date();
   const base = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   const filtered = isFiltered(filter);
-  // Entries in the trash are never listed here (H2), so every listed row of a manual type moves.
-  const movable = manual;
-  const orderedRows: OrderedRow[] = !movable ? [] : rows.map((row) => ({
+  // A type ordered by a date shows that date, `sort_at`, under the date field's own label.
+  const dateField = manual ? null : ((type.fields as Record<string, { kind?: string; label?: string }>)[type.orderBy] ?? null);
+  const dated = dateField !== null && (dateField.kind === 'date' || dateField.kind === 'datetime');
+  const dateOf = (row: Row): ListRow['date'] => {
+    if (!dated || !row.sort_at) return null;
+    const at = new Date(row.sort_at);
+    return { iso: row.sort_at, text: dateField.kind === 'datetime' ? `${formatDate(at)}, ${formatTime(at)}` : formatDate(at) };
+  };
+  const listRows: ListRow[] = rows.map((row) => ({
     id: row.id,
     href: entryHref(tenant.slug, type.name, row),
     siteUrl: siteUrlOf(row),
@@ -162,7 +166,9 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     tone: entryPill(row, proof).tone,
     updatedAt: row.updated_at,
     updatedText: formatOverviewTime(row.updated_at, now),
+    date: dateOf(row),
   }));
+  const statusOptions = [{ value: '', label: t.entries.filter.all }, ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status] }))];
   return (
     <>
       {bar}
@@ -175,29 +181,25 @@ export default async function EntryListPage({ params, searchParams }: Props) {
           {rows.length === 0 && !filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
         </div>
         {rows.length === 0 && !filtered ? null : (
-          <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="tools">
-            <div className="search">
+          <div className="list-bar">
+            <StatusTabs label={t.entries.filter.status} base={base} q={filter.q} current={filter.status ?? ''} options={statusOptions} />
+            <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="search list-search">
               <label htmlFor="entry-search" className="sr-only">
                 {t.entries.filter.search}
               </label>
               <Icon name="search" />
               <input id="entry-search" name="q" type="search" placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} />
+              {filter.status ? <input type="hidden" name="status" value={filter.status} /> : null}
               <span className="kbd" aria-hidden="true">
                 /
               </span>
-            </div>
-            <StatusFilterControl
-              legend={t.entries.filter.status}
-              options={[{ value: '', label: t.entries.filter.all }, ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status] }))]}
-              current={filter.status ?? ''}
-            />
-            <Button type="submit">{t.entries.filter.submit}</Button>
+            </form>
             {filtered ? (
-              <Link href={base} className="inline-flex min-h-[44px] items-center px-2 text-sm">
+              <Link href={base} className="list-clear">
                 {t.entries.filter.clear}
               </Link>
             ) : null}
-          </form>
+          </div>
         )}
         {rows.length === 0 ? (
           <div className="card empty">
@@ -205,8 +207,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             <p>{filtered ? t.entries.filter.none : t.entries.empty}</p>
             {filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
           </div>
-        ) : movable ? (
-          <OrderedEntryTable rows={orderedRows} filtered={filtered} fieldLabels={fieldLabels} />
+        ) : manual ? (
+          <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} />
         ) : (
           <div className="card tbl-w">
             {/* Below 768 px the table is restyled as stacked rows (globals.css). Some screen readers
@@ -215,6 +217,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
               <thead role="rowgroup">
                 <tr role="row">
                   <th role="columnheader">{t.entries.title}</th>
+                  {dated ? (
+                    <th role="columnheader" className="w-date">
+                      {dateField.label}
+                    </th>
+                  ) : null}
                   <th role="columnheader" className="w-status">
                     {t.entries.status}
                   </th>
@@ -224,25 +231,9 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                 </tr>
               </thead>
               <tbody role="rowgroup">
-                {rows.map((row) => (
+                {listRows.map((row) => (
                   <tr key={row.id} id={entryRowId(row.id)} role="row">
-                    <td role="cell">
-                      <div className="row-title">
-                        <Link id={`${entryRowId(row.id)}-t`} href={entryHref(tenant.slug, type.name, row)} prefetch={false} className={row.title ? 't' : 't text-muted'}>
-                          {row.title ?? t.entries.untitled}
-                          <LinkPending />
-                        </Link>
-                        <RowActions entryId={row.id} titleId={`${entryRowId(row.id)}-t`} siteUrl={siteUrlOf(row)} fieldLabels={fieldLabels} />
-                      </div>
-                    </td>
-                    <td role="cell">
-                      <StatusBadge tone={entryPill(row, proof).tone}>{entryPill(row, proof).label}</StatusBadge>
-                    </td>
-                    <td role="cell">
-                      <time className="num text-muted" dateTime={row.updated_at}>
-                        {formatOverviewTime(row.updated_at, now)}
-                      </time>
-                    </td>
+                    <EntryCells row={row} withDate={dated} fieldLabels={fieldLabels} />
                   </tr>
                 ))}
               </tbody>
