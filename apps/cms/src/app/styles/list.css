@@ -148,8 +148,9 @@
   }
 
   .tbl .w-date {
-    width: 160px;
+    width: 150px;
   }
+
 
   .c-date {
     white-space: nowrap;
@@ -239,6 +240,21 @@
     width: 164px;
   }
 
+  /* Below 1024 px the fixed columns give the title its room. */
+  @media (max-width: 1023px) {
+    .tbl .w-date {
+      width: 112px;
+    }
+
+    .tbl .w-status {
+      width: 160px;
+    }
+
+    .tbl .w-time {
+      width: 124px;
+    }
+  }
+
   .entry-table.ordered td.c-order {
     padding: 4px 8px;
   }
@@ -274,6 +290,7 @@
   .tbl a.t {
     display: flex;
     align-items: center;
+    gap: 12px;
     min-height: 44px;
     font-weight: 500;
     text-decoration: none;
@@ -287,11 +304,14 @@
      the cell's end and appear when the row is hovered or holds the focus, in --t-0, moving nothing.
      A preview that cannot open says why on a line of its own. Touch screens, which cannot hover,
      keep them on the entry's page. */
+  /* Two columns: the title link (picture and words) takes the room and wraps within it; the quiet
+     actions keep their own column, so they never fall under the title. A preview's notice spans
+     both. */
   .row-title {
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0 12px;
+    column-gap: 8px;
   }
 
   .row-title > a.t {
@@ -300,7 +320,7 @@
   }
 
   .row-title > .note {
-    flex-basis: 100%;
+    grid-column: 1 / -1;
     margin-bottom: 8px;
   }
 

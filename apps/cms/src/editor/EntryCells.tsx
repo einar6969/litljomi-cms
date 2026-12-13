@@ -61,9 +61,10 @@ export function EntryCells({
     <>
       <td role="cell" className="c-title">
         <div className="row-title">
-          {row.media !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={row.media} /> : null}
+          {/* The picture is inside the link, so it never parts from the title when the title wraps. */}
           <Link id={titleId} href={row.href} prefetch={false} className={row.title ? 't' : 't text-muted'}>
-            {row.title ?? t.entries.untitled}
+            {row.media !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={row.media} /> : null}
+            <span>{row.title ?? t.entries.untitled}</span>
             <LinkPending />
           </Link>
           <RowActions entryId={row.id} titleId={titleId} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />
