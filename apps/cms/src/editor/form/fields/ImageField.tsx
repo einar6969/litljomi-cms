@@ -81,9 +81,6 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
   const [busy, setBusy] = useState(false);
   const [picking, setPicking] = useState(false);
   const [over, setOver] = useState(false);
-  // An image added here in this visit settles in place (globals.css, .imgf.settle); one the page
-  // loaded with stays still.
-  const [added, setAdded] = useState(false);
   // This use's alt text as it is now, for an upload that finishes after the editor typed more.
   const alt = useRef(image?.alt ?? '');
   alt.current = image?.alt ?? '';
@@ -144,7 +141,6 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
         return;
       }
       setNotice(null);
-      setAdded(true);
       onChange({ _ref: result.assetId, _kind: 'asset', alt: alt.current } satisfies ImageValue);
     } catch {
       setNotice('uploadError');
@@ -240,7 +236,7 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
         </span>
       ) : null}
       {image ? (
-        <div className={added ? 'imgf settle' : 'imgf'}>
+        <div className="imgf">
           {preview ? (
             <FocalPointPicker
               id={id}
@@ -308,7 +304,6 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
           onPick={([file]) => {
             if (!file) return;
             setNotice(null);
-            setAdded(true);
             onChange(imageValueOf(file, alt.current));
           }}
           onClose={() => setPicking(false)}

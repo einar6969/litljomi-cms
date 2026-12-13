@@ -68,7 +68,7 @@ export function SignInForm({ next }: Props) {
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
       </Field>
       <PasswordField id="password" name="password" label={t.login.passwordLabel} autoComplete="current-password" />
-      <Button type="submit" variant="primary" className="btn-wide" disabled={!hydrated || pending}>
+      <Button type="submit" variant="ink" className="btn-wide" disabled={!hydrated || pending}>
         {t.login.submit}
       </Button>
       {failure !== null ? (

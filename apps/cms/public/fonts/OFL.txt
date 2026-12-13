@@ -1,14 +1,11 @@
 Fonts bundled with the Litljómi CMS Hub editor
 ==============================================
 
-Albert Sans (AlbertSans-VariableFont_wght.woff2)
-  Copyright 2021 The Albert Sans Project Authors (https://github.com/usted/Albert-Sans)
+Geist 1.9.2 (Geist-VariableFont_wght.woff2) and Geist Mono 1.9.2 (GeistMono-VariableFont_wght.woff2)
+  Copyright 2026 The Geist Project Authors (https://github.com/vercel/geist-font)
 
 Bricolage Grotesque (BricolageGrotesque-VariableFont_opsz.woff2)
   Copyright 2022 The Bricolage Grotesque Project Authors (https://github.com/ateliertriay/bricolage)
-
-JetBrains Mono 2.304 (JetBrainsMono-Regular.woff2, JetBrainsMono-Medium.woff2)
-  Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
 All three are licensed under the SIL Open Font License, Version 1.1, reproduced below.
 They are served from this repository (/fonts/...); no font is loaded from the network.

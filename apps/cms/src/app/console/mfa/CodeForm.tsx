@@ -29,7 +29,7 @@ export function CodeForm() {
           className="code"
         />
       </Field>
-      <Button type="submit" variant="primary" className="btn-wide" disabled={pending}>
+      <Button type="submit" variant="ink" className="btn-wide" disabled={pending}>
         Verify
       </Button>
     </form>

@@ -1,0 +1,143 @@
+@layer components {
+  /* ---- console ---- */
+  .console {
+    isolation: isolate;
+    min-height: 100vh;
+    background: var(--canvas);
+    color: var(--ink);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .console input {
+    background: var(--canvas);
+  }
+
+  .console input:focus-visible {
+    outline-color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .console :focus-visible {
+    outline-color: var(--accent);
+  }
+
+  .console .btn-line {
+    background: var(--surface);
+  }
+
+  .console .btn:disabled {
+    color: var(--control);
+  }
+
+  .console .nav a {
+    min-height: 38px;
+  }
+
+  .csl-side .wm {
+    padding: 0 6px;
+  }
+
+  .csl-menu {
+    display: none;
+    position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .csl-menu summary {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 56px;
+    padding: 0 12px 0 4px;
+    font: 500 14px/20px var(--display);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .csl-menu summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .csl-menu-body {
+    position: absolute;
+    z-index: 9;
+    left: 0;
+    right: 0;
+    top: 100%;
+    padding: 8px 12px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--sidebar);
+    box-shadow: var(--sh-3);
+  }
+
+  .console .subnav a {
+    min-height: 34px;
+    padding-left: 12px;
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+
+  .console .tbl th {
+    padding: 8px 14px;
+    background: transparent;
+    font-size: 12px;
+  }
+
+  .console .tbl td {
+    height: 46px;
+    padding: 6px 14px;
+    font-size: 14px;
+  }
+
+  .console .tbl a {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  .tbl-s {
+    overflow-x: auto;
+  }
+
+  .tbl-s .tbl {
+    min-width: 640px;
+  }
+
+  .sect {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    scroll-margin-top: 16px;
+  }
+
+  .stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+  }
+
+  .mfa {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 40px 16px;
+  }
+
+  .mfa-c {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+    max-width: 420px;
+    padding: 28px;
+  }
+
+  .code {
+    font: 500 22px/30px var(--mono);
+    letter-spacing: 0.32em;
+    text-align: center;
+  }
+
+}

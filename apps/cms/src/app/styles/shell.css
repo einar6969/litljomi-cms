@@ -1,0 +1,438 @@
+@layer components {
+  /* ---- wordmark ---- */
+  .wm {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    color: inherit;
+    font: 800 16px/1 'Bricolage Grotesque', var(--body);
+    letter-spacing: -0.03em;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+
+  .wm-sub {
+    margin-left: -3px;
+    font: 400 14px/1 var(--body);
+    letter-spacing: -0.005em;
+    opacity: 0.68;
+  }
+
+  .wm-tag {
+    padding: 2px 6px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--ink-muted);
+    font: 500 12px/16px var(--mono);
+    letter-spacing: 0;
+  }
+
+  /* ---- app shell ---- */
+  .app {
+    display: flex;
+    min-height: 100vh;
+  }
+
+  .side {
+    position: sticky;
+    top: 0;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    width: 240px;
+    height: 100vh;
+    overflow-y: auto;
+    padding: 12px 12px 12px;
+    border-right: 1px solid var(--border);
+    background: var(--sidebar);
+  }
+
+  .side > .wm {
+    padding: 0 8px;
+  }
+
+  .side-close {
+    display: none;
+  }
+
+  .ten {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font: 500 14px/20px var(--body);
+    text-decoration: none;
+    transition: border-color var(--t-0-out) var(--ease-out);
+  }
+
+  .ten:hover {
+    border-color: var(--border-strong);
+  }
+
+  .tile {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--surface);
+    font: 600 12px/1 var(--display);
+  }
+
+  .navh {
+    margin: 20px 8px 6px;
+    color: var(--ink-subtle);
+    font: 500 12px/16px var(--mono);
+  }
+
+  .nav {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .nav a,
+  .side-foot button {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 34px;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-muted);
+    font: 500 14px/20px var(--body);
+    text-align: left;
+    text-decoration: none;
+    box-shadow: none;
+    transition:
+      background-color var(--t-0-out) var(--ease-out),
+      color var(--t-0-out) var(--ease-out);
+  }
+
+  .nav a:hover,
+  .side-foot button:hover {
+    background: var(--hover);
+    color: var(--ink);
+    transition-duration: var(--t-0);
+  }
+
+  .nav a[aria-current='page'] {
+    background: var(--border);
+    color: var(--ink);
+  }
+
+  @media (pointer: coarse), (max-width: 1023px) {
+    .nav a,
+    .side-foot button {
+      min-height: 44px;
+    }
+  }
+
+  .side-foot {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .side-foot .ic {
+    color: var(--ink-muted);
+  }
+
+  /* The account entry (Sidebar.tsx): the word over the signed-in address, which is cut with an
+     ellipsis when it is longer than the sidebar. On its own page it has the current item's surface. */
+  .side-foot .acct {
+    min-height: 52px;
+    padding-block: 7px;
+  }
+
+  .acct-t {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .acct-mail {
+    overflow: hidden;
+    color: var(--ink-muted);
+    font: 400 12px/16px var(--body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .scrim {
+    display: none;
+  }
+
+  .work {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-height: 48px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .top-menu,
+  .top-name {
+    display: none;
+  }
+
+  .top-save {
+    margin-left: auto;
+  }
+
+  .top-home {
+    display: none;
+  }
+
+  .crumbs ol {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .crumbs li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .crumbs a {
+    text-decoration: none;
+  }
+
+  .crumbs a:hover,
+  .crumbs a:active {
+    color: var(--ink);
+    text-decoration: underline;
+  }
+
+  .crumbs .sep {
+    color: var(--control);
+  }
+
+  .crumbs [aria-current='page'] {
+    display: block;
+    max-width: 440px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .save {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 20px;
+    white-space: nowrap;
+  }
+
+  .save-bad {
+    color: var(--danger-text);
+    font-weight: 500;
+  }
+
+  /* ---- Skýið, the save status (EntryForm, docs/editor-craft.md, "Motion") ----
+     As the Motion Lab drew it: the mark's outline, 30 px wide, a faint outline under the drawn one.
+     The label sits to its left, so the cloud stays where it is when the label shows (the slots are
+     right-aligned), and the line keeps its height either way: nothing moves. The drawn outline is a
+     dash of the path's whole length (pathLength 1); its offset opens it at the path's end (the right
+     shoulder), and while a save lasts EntryForm draws it round (Web Animations). */
+  .sky {
+    flex-direction: row-reverse;
+    gap: 8px;
+    min-height: 20px;
+  }
+
+  /* At rest the line says "Vistað": generated content from data-rest, with empty alternative text,
+     so it is seen and never announced (the status text stays as it was). */
+  .sky[data-sky='rest']::after {
+    content: attr(data-rest) / '';
+  }
+
+  .sky-mark {
+    display: flex;
+    flex: none;
+  }
+
+  .sky-svg {
+    display: block;
+    width: 30px;
+    height: 18.5px;
+    overflow: visible;
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .sky-base,
+  .sky-line {
+    stroke-width: 91;
+  }
+
+  .sky-base {
+    stroke: var(--border);
+    transition: stroke var(--t-1) var(--ease-out);
+  }
+
+  .sky-line {
+    stroke: var(--ink-muted);
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+    transition:
+      stroke-dashoffset var(--t-1) var(--ease-out),
+      stroke var(--t-1) var(--ease-out);
+  }
+
+  .sky-check {
+    stroke: var(--accent-text);
+    stroke-width: 34;
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+    transition: opacity 120ms var(--ease-out);
+  }
+
+  /* The label is the status text itself, clipped when the cloud says enough; hovering shows it. */
+  .sky-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .sky[data-label] .sky-label,
+  .sky:hover .sky-label {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    overflow: visible;
+    clip-path: none;
+    animation: hub-appear var(--t-1) var(--ease-out);
+  }
+
+  /* Hovering at rest shows the rest word only, not an empty label beside it. */
+  .sky[data-sky='rest']:hover .sky-label:empty {
+    display: none;
+  }
+
+  /* An edit not yet saved: the outline opens at the right shoulder in 180 ms and the check goes;
+     nothing moves while typing. */
+  .sky[data-sky='pending'] .sky-line {
+    stroke-dashoffset: 0.14;
+  }
+
+  .sky:is([data-sky='pending'], [data-sky='saving'], [data-sky='problem'], [data-sky='restored']) .sky-check {
+    opacity: 0;
+  }
+
+  /* A save that has lasted 300 ms: the outline draws round over the faint one (EntryForm); without
+     the animation (reduced motion) half of it stands drawn. */
+  .sky[data-sky='saving'] .sky-line {
+    stroke-dashoffset: 0.5;
+  }
+
+  /* Saved: the outline closes (from the pending gap here, from the lap in EntryForm), and the check
+     draws inside after it, 260 ms from 160 ms. */
+  .sky[data-sky='saved'] .sky-check {
+    animation: sky-draw 260ms var(--ease-out) 160ms both;
+  }
+
+  /* Not saved: the outline broken, in the danger tone, over a danger-tinted faint one; it stays. */
+  .sky[data-sky='problem'] .sky-line {
+    stroke: var(--danger-text);
+    stroke-dasharray: 0.8 0.2;
+    stroke-dashoffset: -0.08;
+  }
+
+  .sky[data-sky='problem'] .sky-base {
+    stroke: var(--danger-line);
+  }
+
+  /* The tab's copy of unsaved changes: the outline open, until the editor chooses. */
+  .sky[data-sky='restored'] .sky-line {
+    stroke-dashoffset: 0.22;
+  }
+
+  @keyframes sky-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+  }
+
+  /* Reduced motion keeps the meaning: the shapes swap at once and nothing draws. */
+  @media (prefers-reduced-motion: reduce) {
+    .sky .sky-line,
+    .sky .sky-check {
+      transition: none;
+    }
+
+    .sky[data-sky='saved'] .sky-check {
+      animation: none;
+    }
+  }
+
+  .back {
+    display: none;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    min-height: 44px;
+    margin-left: -4px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    text-decoration: none;
+  }
+
+  .back:hover,
+  .back:active {
+    color: var(--ink);
+  }
+
+  .page {
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 36px 40px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+  }
+
+}

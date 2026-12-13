@@ -1,0 +1,189 @@
+@layer components {
+  /* ---- entry form ---- */
+  .ed {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    align-items: start;
+    gap: 24px;
+  }
+
+  .sheet {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+    padding: 28px;
+  }
+
+  .rail {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .pub {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+  }
+
+  .pub-save,
+  .unpub-out {
+    display: none;
+  }
+
+  /* An entry's heading: its type above, its title as typed (EntryForm). */
+  .ed-kicker {
+    margin-bottom: 2px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--display);
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }
+
+  .ed-head h1 {
+    overflow-wrap: anywhere;
+  }
+
+  /* A link's page being read (LinkPending, useLinkStatus): a small spinner beside it, after 150 ms,
+     so a quick navigation shows nothing. */
+  .link-pending {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    margin-left: 8px;
+    vertical-align: -1px;
+    animation:
+      hub-spin 0.8s linear infinite,
+      hub-appear 0.18s ease-out 0.15s both;
+  }
+
+  @keyframes hub-appear {
+    from {
+      opacity: 0;
+    }
+  }
+
+  .pub-acts {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  /* "Taka af vef" is the second cell of the panel's buttons; its question takes the whole row. */
+  .unpub-in {
+    display: contents;
+  }
+
+  .unpub-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .unpub-in.unpub-ask {
+    grid-column: 1 / -1;
+  }
+
+  .slot-hist {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* The conflict notice is scrolled to when it appears (EntryForm); it clears the sticky bar. */
+  .conflict-note {
+    scroll-margin-top: 72px;
+  }
+
+  /* A10: on a long form, the save status (in the bar) and the publish panel stay in view. Below
+     1024 px the panel is pinned to the bottom instead (further down). */
+  @media (min-width: 1024px) {
+    .top-saves {
+      position: sticky;
+      z-index: 5;
+      top: 0;
+      background: var(--canvas);
+    }
+
+    .rail {
+      position: sticky;
+      top: 69px;
+      max-height: calc(100vh - 85px);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      /* Room for the cards' borders and focus rings inside the scrolling box. */
+      margin: -4px;
+      padding: 4px;
+    }
+  }
+
+  .btns {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .btns.one {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rev {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .rev:last-child {
+    padding-bottom: 0;
+  }
+
+  .compare {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    width: 100%;
+    margin-top: 6px;
+  }
+
+  .cmp {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 6px;
+  }
+
+  .cmp > div {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--danger-line);
+    border-radius: 6px;
+    background: var(--surface);
+  }
+
+  .cmp dt {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .way {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    width: 100%;
+    margin-top: 8px;
+  }
+
+  .way > div {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+}

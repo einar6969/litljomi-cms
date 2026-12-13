@@ -1,7 +1,6 @@
 'use client';
 
 import { useRef } from 'react';
-import { useSegGlider } from '@/ui/seg-glider';
 
 type Props = {
   legend: string;
@@ -19,7 +18,6 @@ type Props = {
 export function StatusFilterControl({ legend, options, current }: Props) {
   const seg = useRef<HTMLFieldSetElement>(null);
   const pressed = useRef(false);
-  useSegGlider(seg);
   return (
     <fieldset
       ref={seg}
@@ -38,7 +36,6 @@ export function StatusFilterControl({ legend, options, current }: Props) {
       }}
     >
       <legend className="sr-only">{legend}</legend>
-      <span className="glider" aria-hidden="true" />
       {options.map((option) => (
         <label key={option.value}>
           <input type="radio" name="status" value={option.value} defaultChecked={option.value === current} />

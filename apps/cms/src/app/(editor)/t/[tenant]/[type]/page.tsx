@@ -239,7 +239,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                       <StatusBadge tone={entryPill(row, proof).tone}>{entryPill(row, proof).label}</StatusBadge>
                     </td>
                     <td role="cell">
-                      <time className="mono text-muted" dateTime={row.updated_at}>
+                      <time className="num text-muted" dateTime={row.updated_at}>
                         {formatOverviewTime(row.updated_at, now)}
                       </time>
                     </td>

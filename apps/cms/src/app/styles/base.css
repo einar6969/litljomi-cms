@@ -1,0 +1,315 @@
+@font-face {
+  font-family: 'Geist';
+  src: url('/fonts/Geist-VariableFont_wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Slugs, IDs, codes and key hints only. */
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('/fonts/GeistMono-VariableFont_wght.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* The „Litljómi“ wordmark only. */
+@font-face {
+  font-family: 'Bricolage Grotesque';
+  src: url('/fonts/BricolageGrotesque-VariableFont_opsz.woff2') format('woff2');
+  font-weight: 200 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* Surfaces, by role. */
+  --canvas: #ffffff;
+  --surface: #ffffff;
+  --sidebar: #fafafa;
+  --subtle: #fafafa;
+  --muted: #f2f2f2;
+  --hover: #f2f2f2;
+  /* Lines: hairlines, and the 3:1 a control's edge needs (WCAG 1.4.11). */
+  --border: #ebebeb;
+  --border-strong: #d4d4d4;
+  --control: #8f8f8f;
+  /* Text: default, secondary, tertiary. */
+  --ink: #0a0a0a;
+  --ink-muted: #666666;
+  --ink-subtle: #737373;
+  /* Green says "going out" or "is out", and nothing else. */
+  --accent: #29773a;
+  --accent-dot: #3e9d4f;
+  --accent-subtle: #eef7f0;
+  --accent-line: #c9e6cf;
+  --accent-text: #256b33;
+  --warn: #8a5300;
+  --warn-dot: #f5a524;
+  --warn-bg: #fff7e6;
+  --warn-line: #f5dcae;
+  --danger: #d93036;
+  --danger-text: #b4232a;
+  --danger-bg: #fff5f5;
+  --danger-line: #fbd5d2;
+  --focus: #0a0a0a;
+  --sh-1: 0 1px 2px rgba(0, 0, 0, 0.04);
+  --sh-3: 0 1px 2px rgba(0, 0, 0, 0.06), 0 16px 40px -12px rgba(0, 0, 0, 0.18);
+  --display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --body: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  /* Controls: 40 px with a pointer, 44 px on a touch screen or at phone width. */
+  --control-h: 40px;
+  --control-h-sm: 32px;
+  --icon-btn: 36px;
+
+  /* Motion (docs/editor-craft.md): colour and opacity for hover and focus; a short ease-out for
+     what opens, closes or changes state. Nothing bounces or travels for decoration. */
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --t-0: 90ms;
+  --t-0-out: 150ms;
+  --t-1: 160ms;
+  --t-2: 220ms;
+}
+
+@media (pointer: coarse), (max-width: 767px) {
+  :root {
+    --control-h: 44px;
+    --control-h-sm: 40px;
+    --icon-btn: 44px;
+  }
+}
+
+/* The console: the one dark surface. Green may be text here. */
+.console {
+  --canvas: #0a0a0a;
+  --surface: #111111;
+  --sidebar: #0a0a0a;
+  --subtle: #161616;
+  --muted: #1c1c1c;
+  --hover: #1c1c1c;
+  --border: #262626;
+  --border-strong: #333333;
+  --control: #6f6f6f;
+  --ink: #ededed;
+  --ink-muted: #a1a1a1;
+  --ink-subtle: #a1a1a1;
+  --accent-subtle: #13261a;
+  --accent-line: #24452f;
+  --accent-text: #7ccf8e;
+  --warn: #f2b85b;
+  --warn-bg: #2a200f;
+  --warn-line: #4a3816;
+  --danger: #ef5a5f;
+  --danger-text: #f59a9d;
+  --danger-bg: #2a1213;
+  --danger-line: #55202a;
+  --focus: #ededed;
+  --sh-1: none;
+  --sh-3: 0 16px 40px -12px rgba(0, 0, 0, 0.7);
+}
+
+@theme {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sidebar: var(--sidebar);
+  --color-ink: var(--ink);
+  --color-recessed: var(--muted);
+  --color-muted: var(--ink-muted);
+  --color-subtle: var(--ink-subtle);
+  --color-hairline: var(--border);
+  --color-control: var(--control);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-danger: var(--danger);
+  --color-warning: var(--warn);
+
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Fixed pixels. One spacing step is 4 px; six type sizes; radii 6, 8 and 12. */
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-xs--line-height: 16px;
+  --text-sm: 13px;
+  --text-sm--line-height: 18px;
+  --text-base: 14px;
+  --text-base--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 28px;
+  --text-2xl--line-height: 34px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font: 400 14px/20px var(--body);
+    -webkit-font-smoothing: antialiased;
+    overflow-wrap: anywhere;
+  }
+
+  h1 {
+    font: 600 28px/34px var(--display);
+    letter-spacing: -0.03em;
+    color: var(--ink);
+    text-wrap: balance;
+  }
+
+  h2 {
+    font: 600 16px/24px var(--display);
+    letter-spacing: -0.01em;
+    color: var(--ink);
+  }
+
+  h3 {
+    font: 600 14px/20px var(--display);
+    letter-spacing: -0.005em;
+    color: var(--ink);
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  a:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  /* A visible ring on everything that takes focus by keyboard. */
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  /* Form controls. Raw elements get the kit's look; the components only add variants. */
+  input:where(:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden'])),
+  textarea,
+  select {
+    display: block;
+    width: 100%;
+    min-height: var(--control-h);
+    padding: 9px 12px;
+    border: 1px solid var(--control);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 400 14px/20px var(--body);
+    transition: border-color var(--t-0-out) var(--ease-out);
+  }
+
+  input:hover:not(:disabled),
+  textarea:hover:not(:disabled),
+  select:hover:not(:disabled) {
+    border-color: var(--ink-muted);
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline-offset: 1px;
+    border-color: var(--ink);
+  }
+
+  textarea {
+    min-height: 92px;
+    resize: vertical;
+  }
+
+  select {
+    appearance: none;
+    padding-right: 36px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364635b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-position: right 12px center;
+    background-repeat: no-repeat;
+    background-size: 16px;
+  }
+
+  input[type='date'],
+  input[type='datetime-local'],
+  input[inputmode='numeric'],
+  input[inputmode='decimal'] {
+    max-width: 220px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-muted);
+    opacity: 1;
+  }
+
+  input:where([aria-invalid='true']),
+  select:where([aria-invalid='true']) {
+    border-color: var(--danger);
+  }
+
+  input:disabled,
+  textarea:disabled,
+  select:disabled {
+    border-color: var(--border);
+    background-color: var(--muted);
+    color: var(--ink-muted);
+    cursor: not-allowed;
+  }
+
+  /* Raw buttons get the outline look; the Button component sets its own classes. */
+  button {
+    min-height: var(--control-h);
+    padding: 0 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    font: 500 14px/20px var(--body);
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 767px) {
+    h1 {
+      font-size: 24px;
+      line-height: 30px;
+    }
+
+    input[type='date'],
+    input[type='datetime-local'],
+    input[inputmode='numeric'],
+    input[inputmode='decimal'] {
+      max-width: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

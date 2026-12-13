@@ -29,7 +29,7 @@ const Pill = ({ entry, status }: { entry: Pick<OverviewEntry, 'id' | 'status'>; 
 
 function Time({ iso, now, className = '' }: { iso: string; now: Date; className?: string }) {
   return (
-    <time dateTime={iso} className={`mono ${className}`.trim()}>
+    <time dateTime={iso} className={`num ${className}`.trim()}>
       {formatOverviewTime(iso, now)}
     </time>
   );

@@ -70,7 +70,7 @@ export function TotpCodeForm({ onVerified }: Props) {
           className="code"
         />
       </Field>
-      <Button type="submit" variant="primary" className="btn-wide" disabled={!hydrated || pending}>
+      <Button type="submit" variant="ink" className="btn-wide" disabled={!hydrated || pending}>
         {t.password.codeSubmit}
       </Button>
       {failure !== null ? (

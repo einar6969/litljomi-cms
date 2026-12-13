@@ -25,7 +25,7 @@ export function exitMs(element: Element): number {
 }
 
 /**
- * Closing a modal `<dialog>` with its exit (docs/editor-craft.md section 1). The returned
+ * Closing a modal `<dialog>` with its exit (docs/editor-craft.md, "Motion"). The returned
  * `leave` closes the dialog at once (the page is no longer inert, so `beforeExit` can give focus
  * back), and calls `done` once the exit has run: the caller unmounts the dialog then. Nothing the
  * editor asked for waits for it. Another `leave` once the dialog is closed (its own close event,
@@ -61,42 +61,4 @@ export function useDialogExit(dialog: RefObject<HTMLDialogElement | null>, done:
     },
     [dialog],
   );
-}
-
-/** The element last pressed, and when: Safari does not focus a button it clicks, so the focused
- *  element alone cannot name the control that opened a dialog. */
-let lastPress: { element: Element; at: number } | null = null;
-if (typeof document !== 'undefined') {
-  document.addEventListener(
-    'pointerdown',
-    (event) => {
-      if (event.target instanceof Element) lastPress = { element: event.target, at: Date.now() };
-    },
-    { capture: true, passive: true },
-  );
-}
-
-/** The control that opened a dialog: `hint` when it is one, else the element pressed in the last second. */
-function invokerOf(hint: Element | null | undefined): Element | null {
-  if (hint && hint !== document.body && hint.isConnected) return hint;
-  return lastPress && Date.now() - lastPress.at < 1000 && lastPress.element.isConnected ? lastPress.element : null;
-}
-
-/**
- * Opens a modal `<dialog>` from the control that opened it (docs/editor-craft.md section 1):
- * `--ox` and `--oy` (globals.css, `.help-dialog` and `.picker`) are 40 % of the way from the
- * viewport's centre, where the dialog sits, to the control's centre, so it grows out of that side
- * and goes back there when it closes. Without a control it starts 6 px above its place.
- */
-export function showModalFrom(element: HTMLDialogElement, invoker?: Element | null): void {
-  const from = invokerOf(invoker);
-  if (from) {
-    const box = from.getBoundingClientRect();
-    element.style.setProperty('--ox', `${Math.round((box.left + box.width / 2 - window.innerWidth / 2) * 0.4)}px`);
-    element.style.setProperty('--oy', `${Math.round((box.top + box.height / 2 - window.innerHeight / 2) * 0.4)}px`);
-  } else {
-    element.style.setProperty('--ox', '0px');
-    element.style.setProperty('--oy', '-6px');
-  }
-  element.showModal();
 }

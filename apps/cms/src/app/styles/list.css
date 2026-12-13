@@ -1,0 +1,235 @@
+@layer components {
+  /* ---- entry list ---- */
+  .tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .search {
+    position: relative;
+    flex: 1 1 280px;
+    min-width: 0;
+  }
+
+  .search .ic {
+    position: absolute;
+    left: 12px;
+    top: calc(var(--control-h) / 2 - 8px);
+    color: var(--ink-muted);
+  }
+
+  .search input {
+    padding-left: 36px;
+    padding-right: 42px;
+  }
+
+  .search .kbd {
+    position: absolute;
+    right: 9px;
+    top: calc(var(--control-h) / 2 - 11px);
+  }
+
+
+  .tools select {
+    width: 236px;
+  }
+
+  .tbl-w {
+    overflow: hidden;
+  }
+
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .tbl th {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    background: var(--subtle);
+    color: var(--ink-muted);
+    font: 500 12px/16px var(--body);
+    text-align: left;
+    white-space: nowrap;
+  }
+
+  .tbl td {
+    height: 52px;
+    padding: 4px 16px;
+    border-bottom: 1px solid var(--muted);
+    vertical-align: middle;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .tbl tbody tr:last-child td {
+    border-bottom: 0;
+  }
+
+  .tbl tbody tr:hover td {
+    background: var(--subtle);
+    transition-duration: var(--t-0);
+  }
+
+
+  /* An entry's row is the target of its editor's way back (#e-<id>), clear of a sticky bar. The
+     row an editor came back from is marked a step past hover, held for 0.4 s and then fading out,
+     1.4 s in all (ReturnMark). */
+  .entry-table tr[id] {
+    scroll-margin-top: 72px;
+  }
+
+  .entry-table tr[data-return] td {
+    animation: hub-return 1400ms var(--ease-out);
+  }
+
+  @keyframes hub-return {
+    0%,
+    30% {
+      background-color: var(--border);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .entry-table tr[data-return] td {
+      animation: none;
+      background-color: var(--border);
+    }
+  }
+
+  .tbl .w-status {
+    width: 236px;
+  }
+
+  .tbl .w-time {
+    width: 190px;
+  }
+
+  /* A12: the order column of a manually ordered type's list: a handle and two move buttons. */
+  .tbl .w-order {
+    width: 164px;
+  }
+
+  .entry-table.ordered td.c-order {
+    padding: 4px 8px;
+  }
+
+  .order-tools {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  /* The handle and move buttons stay 44 px at every width (A12). */
+  .order-tools .icbtn {
+    width: 44px;
+    height: 44px;
+    color: var(--ink-muted);
+  }
+
+  /* Pointer drags start on the handle; touch-action keeps a finger's drag from scrolling instead. */
+  .drag-handle {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  /* Where a dragged row will land: a line above or below the row under the pointer. */
+  .entry-table.ordered tr[data-drop='before'] td {
+    box-shadow: inset 0 3px 0 var(--ink);
+  }
+
+  .entry-table.ordered tr[data-drop='after'] td {
+    box-shadow: inset 0 -3px 0 var(--ink);
+  }
+
+  .tbl a.t {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .tbl a.t:hover {
+    text-decoration: underline;
+  }
+
+  /* A row's title and its quiet actions (editor/RowActions.tsx, the Motion Lab's): the actions sit at
+     the cell's end and appear when the row is hovered or holds the focus, in --t-0, moving nothing.
+     A preview that cannot open says why on a line of its own. Touch screens, which cannot hover,
+     keep them on the entry's page. */
+  .row-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 8px;
+  }
+
+  .row-title > a.t {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .row-title > .note {
+    flex-basis: 100%;
+    margin-bottom: 8px;
+  }
+
+  .row-acts {
+    display: flex;
+    gap: 2px;
+    margin-left: auto;
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .tbl tbody tr:is(:hover, :focus-within) .row-acts,
+  .row-acts[data-active] {
+    opacity: 1;
+    transition-duration: var(--t-0);
+  }
+
+  .row-acts .icbtn {
+    width: 36px;
+    height: 36px;
+    color: var(--ink-muted);
+  }
+
+  .row-acts .icbtn:hover {
+    color: var(--ink);
+  }
+
+  /* "Slóð afrituð": the link's icon gives way to a check that draws. */
+  .row-acts .ic-drawn {
+    color: var(--accent-text);
+  }
+
+  .ic-drawn path {
+    stroke-dasharray: 1 1;
+    animation: sky-draw 220ms var(--ease-out) both;
+  }
+
+  @media (hover: none) {
+    .row-acts {
+      display: none;
+    }
+  }
+
+  .empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+    padding: 76px 24px;
+    text-align: center;
+  }
+
+  .empty .cloud {
+    width: 58px;
+    height: 36px;
+    margin-bottom: 4px;
+    color: var(--control);
+  }
+
+}

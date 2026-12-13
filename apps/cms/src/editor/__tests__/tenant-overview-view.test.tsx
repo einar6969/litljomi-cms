@@ -59,7 +59,7 @@ describe('the tenant overview', () => {
     const html = render();
     expect(html).toContain(`<span class="tag-go">${t.overview.live}</span>`);
     expect(html).toContain(t.overview.lastPublished);
-    expect(html).toContain('<time dateTime="2026-11-05T14:32:00Z" class="mono');
+    expect(html).toContain('<time dateTime="2026-11-05T14:32:00Z" class="num');
     expect(html).toContain('í dag, 14:32');
     expect(html).toContain(`<a href="https://example.test" target="_blank" rel="noopener noreferrer" class="btn btn-line"><span>${t.overview.viewSite}</span>`);
   });

@@ -224,7 +224,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
                   <StatusBadge tone={row.tone}>{row.statusLabel}</StatusBadge>
                 </td>
                 <td role="cell" className="c-time">
-                  <time className="mono text-muted" dateTime={row.updatedAt}>
+                  <time className="num text-muted" dateTime={row.updatedAt}>
                     {row.updatedText}
                   </time>
                 </td>

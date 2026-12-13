@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +6,9 @@ vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default
 
 const { TopBar, SAVE_SLOT_ID } = await import('../TopBar');
 
-const CSS = readFileSync(new URL('../../app/globals.css', import.meta.url), 'utf8');
+// The stylesheet: every file under app/styles, which globals.css imports.
+const STYLES = new URL('../../app/styles/', import.meta.url);
+const CSS = readdirSync(STYLES).filter((f) => f.endsWith('.css')).map((f) => readFileSync(new URL(f, STYLES), 'utf8')).join('\n');
 
 /** The body of the first `selector { … }` rule inside the stylesheet's `@media (min-width: 1024px)` blocks. */
 function desktopRule(selector: string): string | undefined {
