@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 const MARK_MS = 1400;
 
 /**
- * The return mark (docs/editor-craft.md section 3): an entry's way back to its list links to
+ * The return mark (docs/editor-craft.md, "Motion"): an entry's way back to its list links to
  * `#e-<id>`, the id its row carries, so the list opens scrolled to it. On mount this reads the hash
  * once and marks that row, a neutral background that fades out; nothing is stored.
  */

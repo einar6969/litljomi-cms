@@ -85,10 +85,10 @@ test.describe('sign-in', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.login.title);
     // The self-hosted fonts must load before there is a session (the proxy must not redirect them).
     await page.evaluate(() => document.fonts.ready);
-    const fontsLoaded = await page.evaluate(() => [document.fonts.check('16px "Albert Sans"'), document.fonts.check('700 28px "Bricolage Grotesque"')]);
-    expect(fontsLoaded, 'Albert Sans and Bricolage Grotesque loaded signed out').toEqual([true, true]);
+    const fontsLoaded = await page.evaluate(() => [document.fonts.check('16px "Geist"'), document.fonts.check('800 16px "Bricolage Grotesque"')]);
+    expect(fontsLoaded, 'Geist and the wordmark\'s Bricolage Grotesque loaded signed out').toEqual([true, true]);
     // A face loads when something uses it, and the sign-in page has no monospace text.
-    const faces = await page.evaluate(() => [...document.fonts].filter((f) => f.family.replaceAll('"', '') !== 'JetBrains Mono').map((f) => f.status));
+    const faces = await page.evaluate(() => [...document.fonts].filter((f) => f.family.replaceAll('"', '') !== 'Geist Mono').map((f) => f.status));
     expect(faces.length).toBeGreaterThan(0);
     expect(faces.every((s) => s === 'loaded'), `font faces: ${faces.join(',')}`).toBe(true);
     await shoot(page, 'login');
@@ -185,9 +185,12 @@ test.describe('labak: shell, list and news form', () => {
     await page.goto('/t/labak/news');
     await expect(page.getByRole('table')).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
-    const mono = await page.evaluate(() => [document.fonts.check('400 12.5px "JetBrains Mono"'), getComputedStyle(document.querySelector('time.mono')!).fontFamily]);
-    expect(mono[0], 'JetBrains Mono loaded for the list\'s times').toBe(true);
-    expect(mono[1]).toContain('JetBrains Mono');
+    const time = await page.evaluate(() => {
+      const style = getComputedStyle(document.querySelector('time.num')!);
+      return [style.fontFamily, style.fontVariantNumeric];
+    });
+    expect(time[0], 'the list\'s times are in Geist').toContain('Geist');
+    expect(time[1]).toBe('tabular-nums');
     await shoot(page, 'list');
 
     // `/` jumps to the search box; Esc leaves it.
@@ -341,10 +344,10 @@ test.describe('labak: shell, list and news form', () => {
     // Publish in a tenant with no active site: nothing can confirm it, so it ends at "Enginn vefur tengdur".
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(t.publish.noSite, CONFIRMED);
-    // The kit's warning: #85520a on #fcf3e2.
+    // The kit's warning: #8a5300 on #fff7e6.
     await expect(state(page)).toHaveAttribute('data-tone', 'warning');
-    await expect(state(page)).toHaveCSS('background-color', 'rgb(252, 243, 226)');
-    await expect(state(page)).toHaveCSS('color', 'rgb(133, 82, 10)');
+    await expect(state(page)).toHaveCSS('background-color', 'rgb(255, 247, 230)');
+    await expect(state(page)).toHaveCSS('color', 'rgb(138, 83, 0)');
     await shoot(page, 'publish-no-site');
   });
 });
@@ -564,8 +567,7 @@ test.describe('the tenant overview', () => {
   /** Every link of the overview and its "Ný færsla" buttons at phone width: 44 px or taller. */
   async function expectTapTargets(page: Page): Promise<void> {
     await page.setViewportSize({ width: 375, height: 900 });
-    // The layout height (offsetHeight): a button just pressed is still springing back from 97.5 %
-    // (globals.css, `.btn:active`), and a transform is not the target's size.
+    // The layout height (offsetHeight), not a transformed box.
     const short = await page.locator('main a, main button').evaluateAll((els) =>
       els.filter((el) => (el as HTMLElement).offsetHeight < 44).map((el) => el.textContent),
     );

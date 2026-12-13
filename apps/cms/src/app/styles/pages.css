@@ -23,7 +23,7 @@
   }
 
   .auth-f h1 {
-    font-size: 38px;
+    font-size: 28px;
     line-height: 42px;
     letter-spacing: -0.028em;
   }
@@ -47,7 +47,7 @@
     margin: 16px 16px 16px 0;
     padding: 64px;
     border-radius: 12px;
-    background: #171714;
+    background: var(--ink);
     color: #ffffff;
   }
 
@@ -61,14 +61,14 @@
 
   .auth-r .say {
     position: relative;
-    font: 600 54px/58px var(--display);
+    font: 600 32px/38px var(--display);
     letter-spacing: -0.03em;
     text-wrap: balance;
   }
 
   .auth-r .say em {
     font-style: normal;
-    color: var(--accent);
+    color: #8ed462;
   }
 
   .auth-r .wm {
@@ -106,7 +106,7 @@
 
   .acct-meta {
     gap: 8px 24px;
-    font-size: 14.5px;
+    font-size: 14px;
     line-height: 22px;
   }
 

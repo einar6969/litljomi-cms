@@ -89,7 +89,7 @@ export function RevisionHistory({ entryId, revisions, version, disabled = false,
             <li key={r.id} data-testid="revision" className="rev">
               <p className="text-sm">
                 {h.publishedAt}{' '}
-                <time className="mono" dateTime={r.committedAt}>
+                <time className="num" dateTime={r.committedAt}>
                   {formatDateTime(r.committedAt)}
                 </time>{' '}
                 {r.mine ? h.byMe : h.byOther}

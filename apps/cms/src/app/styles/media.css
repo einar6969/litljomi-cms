@@ -89,7 +89,7 @@
     height: 100%;
     background: var(--ink);
     transform-origin: left center;
-    transition: transform var(--dur-glide) var(--spring-glide);
+    transition: transform var(--t-2) var(--ease-out);
   }
 
   .lib-dropping {
@@ -103,7 +103,7 @@
     border: 2px dashed var(--control);
     border-radius: 12px;
     background: rgba(251, 250, 247, 0.92);
-    font: 600 18px/24px var(--display);
+    font: 600 16px/24px var(--display);
     pointer-events: none;
     transition: opacity var(--t-0) var(--ease-out);
   }
@@ -212,26 +212,18 @@
     box-shadow: var(--sh-3);
   }
 
-  /* The two dialogs (docs/editor-craft.md section 1) grow out of the control that opened them
-     (ui/dialog-exit.ts showModalFrom sets --ox and --oy) from 94 %, on the glide spring, fading in
-     over 150 ms, and go back to it in 140 ms; the dim fades with them, without blur.
-     A browser without @starting-style opens them at once. Closing keeps them in the top layer until
-     the exit has run (display and overlay, allow-discrete; ui/dialog-exit.ts waits for it), only
-     where `overlay` can be transitioned: elsewhere a closing dialog would drop out of the top layer
-     and show in the page, so it closes at once. */
+  /* The two dialogs fade in and out with their dim; no movement. Closing keeps them in the top
+     layer until the fade has run (display and overlay, allow-discrete; ui/dialog-exit.ts waits for
+     it), only where `overlay` can be transitioned: elsewhere a closing dialog closes at once. */
   .help-dialog,
   .picker {
     opacity: 0;
-    transform: translate(var(--ox, 0), var(--oy, 0)) scale(0.94);
   }
 
   .help-dialog[open],
   .picker[open] {
     opacity: 1;
-    transform: none;
-    transition:
-      opacity 150ms var(--ease-out),
-      transform var(--dur-glide) var(--spring-glide);
+    transition: opacity var(--t-1) var(--ease-out);
   }
 
   .help-dialog::backdrop,
@@ -241,15 +233,14 @@
 
   .help-dialog[open]::backdrop,
   .picker[open]::backdrop {
-    background-color: rgba(32, 28, 20, 0.45);
-    transition: background-color var(--dur-snap) var(--ease-out);
+    background-color: rgba(0, 0, 0, 0.4);
+    transition: background-color var(--t-1) var(--ease-out);
   }
 
   @starting-style {
     .help-dialog[open],
     .picker[open] {
       opacity: 0;
-      transform: translate(var(--ox, 0), var(--oy, 0)) scale(0.94);
     }
 
     .help-dialog[open]::backdrop,
@@ -271,7 +262,6 @@
     .picker {
       transition:
         opacity 140ms var(--ease-in),
-        transform 140ms var(--ease-in),
         overlay 140ms var(--ease-in) allow-discrete,
         display 140ms var(--ease-in) allow-discrete;
     }
@@ -311,7 +301,7 @@
     border: 1px solid var(--border);
     border-radius: 8px;
     background: var(--surface);
-    font: 600 15px/22px var(--mono);
+    font: 500 14px/20px var(--mono);
     overflow-wrap: anywhere;
     user-select: all;
   }
@@ -387,7 +377,7 @@
   }
 
   .picker-card:focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -406,13 +396,13 @@
     height: 28px;
     padding: 0 6px;
     overflow: hidden;
-    border-radius: 14px;
+    border-radius: 12px;
     background: var(--ink);
     color: var(--canvas);
-    font: 600 13px/1 var(--body);
+    font: 500 12px/1 var(--body);
     transition:
       opacity 120ms var(--ease-out),
-      transform var(--dur-snap) var(--spring-snap);
+      transform var(--t-1) var(--ease-out);
   }
 
   /* A choice's badge arrives from 60 % on the snap spring; when an earlier choice is let go, the
@@ -420,7 +410,7 @@
   .picker-n-moved {
     transition:
       opacity 120ms var(--ease-out),
-      transform var(--dur-snap) var(--spring-snap);
+      transform var(--t-1) var(--ease-out);
   }
 
   @starting-style {
@@ -432,22 +422,6 @@
     .picker-n-moved {
       opacity: 0;
       transform: translateY(-70%);
-    }
-  }
-
-  /* The picker's first files arrive in a stagger: 18 ms apart, at most eight steps, opacity and a
-     4 px rise on the snap spring (LibraryPicker, `.stagger` for its first 600 ms). */
-  .picker-grid.stagger > li {
-    transition:
-      opacity 180ms var(--ease-out),
-      transform var(--dur-snap) var(--spring-snap);
-    transition-delay: calc(var(--i, 0) * 18ms);
-  }
-
-  @starting-style {
-    .picker-grid.stagger > li {
-      opacity: 0;
-      transform: translateY(4px);
     }
   }
 
@@ -565,7 +539,7 @@
   }
 
   .lib-panel h2:focus-visible {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 

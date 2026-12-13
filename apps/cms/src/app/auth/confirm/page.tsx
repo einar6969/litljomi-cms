@@ -59,7 +59,7 @@ export default async function ConfirmPage({ searchParams }: Props) {
         <input type="hidden" name="token_hash" value={first(token_hash)} />
         <input type="hidden" name="type" value={first(type)} />
         <input type="hidden" name="next" value={first(next)} />
-        <Button type="submit" variant="primary" className="btn-wide">
+        <Button type="submit" variant="ink" className="btn-wide">
           {t.confirm.submit}
         </Button>
       </form>

@@ -229,7 +229,7 @@ export function UploadQueueView({ snapshot, queue, documents = false }: { snapsh
               ) : (
                 <span className="help">{stateText(item, documents)}</span>
               )}
-              {/* The bar moves by transform, never width (docs/editor-craft.md section 4); the words say the percentage. */}
+              {/* The bar moves by transform, never width (docs/editor-craft.md, "Motion"); the words say the percentage. */}
               {item.state === 'uploading' ? (
                 <span className="up-bar" aria-hidden="true">
                   <i style={{ transform: `scaleX(${Math.min(100, Math.max(0, item.progress)) / 100})` }} />

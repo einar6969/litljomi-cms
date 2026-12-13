@@ -52,7 +52,7 @@
       position: fixed;
       z-index: 8;
       inset: 0;
-      background: rgba(23, 23, 20, 0.42);
+      background: rgba(0, 0, 0, 0.42);
     }
 
     .top,
@@ -72,7 +72,7 @@
       flex: 1;
       min-width: 0;
       overflow: hidden;
-      font: 600 15px/20px var(--display);
+      font: 500 14px/20px var(--display);
       letter-spacing: -0.008em;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -122,7 +122,7 @@
       padding: 12px 24px;
       border-width: 1px 0 0;
       border-radius: 0;
-      box-shadow: 0 -10px 24px -18px rgba(64, 54, 30, 0.3);
+      box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, 0.3);
     }
 
     /* The pinned bar (Einar, 2026-11-16): one row with the publication state and the save status,
@@ -280,7 +280,7 @@
     }
 
     .hello p {
-      font-size: 36px;
+      font-size: 28px;
       line-height: 40px;
     }
 
@@ -437,7 +437,7 @@
       padding: 10px 14px;
       border-bottom: 1px solid var(--border);
       color: var(--ink-muted);
-      font-size: 13.5px;
+      font-size: 13px;
     }
 
     .lib-table tbody tr:last-child {
@@ -538,7 +538,7 @@
     }
 
     .auth-f h1 {
-      font-size: 30px;
+      font-size: 28px;
       line-height: 34px;
     }
 

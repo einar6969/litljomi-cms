@@ -16,7 +16,7 @@
   .search .ic {
     position: absolute;
     left: 12px;
-    top: 14px;
+    top: calc(var(--control-h) / 2 - 8px);
     color: var(--ink-muted);
   }
 
@@ -27,8 +27,8 @@
 
   .search .kbd {
     position: absolute;
-    right: 11px;
-    top: 11px;
+    right: 9px;
+    top: calc(var(--control-h) / 2 - 11px);
   }
 
 
@@ -46,19 +46,19 @@
   }
 
   .tbl th {
-    padding: 9px 16px;
+    padding: 10px 16px;
     border-bottom: 1px solid var(--border);
-    background: var(--sidebar);
+    background: var(--subtle);
     color: var(--ink-muted);
-    font: 500 13px/18px var(--body);
+    font: 500 12px/16px var(--body);
     text-align: left;
     white-space: nowrap;
   }
 
   .tbl td {
-    height: 54px;
+    height: 52px;
     padding: 4px 16px;
-    border-bottom: 1px solid var(--border);
+    border-bottom: 1px solid var(--muted);
     vertical-align: middle;
     transition: background-color var(--t-0-out) var(--ease-out);
   }
@@ -68,15 +68,10 @@
   }
 
   .tbl tbody tr:hover td {
-    background: var(--canvas);
+    background: var(--subtle);
     transition-duration: var(--t-0);
   }
 
-  /* A row's link pressed: the row a step darker at once (tier 0). */
-  .tbl tbody tr:has(a.t:active) td {
-    background: var(--muted);
-    transition-duration: 0s;
-  }
 
   /* An entry's row is the target of its editor's way back (#e-<id>), clear of a sticky bar. The
      row an editor came back from is marked a step past hover, held for 0.4 s and then fading out,
@@ -126,7 +121,10 @@
     gap: 2px;
   }
 
+  /* The handle and move buttons stay 44 px at every width (A12). */
   .order-tools .icbtn {
+    width: 44px;
+    height: 44px;
     color: var(--ink-muted);
   }
 

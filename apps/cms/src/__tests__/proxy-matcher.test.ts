@@ -7,7 +7,7 @@ const url = (path: string) => matches({ config, url: `http://localhost:3100${pat
 
 describe('proxy matcher', () => {
   it('leaves the self-hosted fonts and other static assets alone', () => {
-    expect(url('/fonts/AlbertSans-VariableFont_wght.woff2')).toBe(false);
+    expect(url('/fonts/Geist-VariableFont_wght.woff2')).toBe(false);
     expect(url('/_next/static/chunk.js')).toBe(false);
     expect(url('/favicon.ico')).toBe(false);
     // The app router's icon (src/app/icon.svg), with or without its cache-busting query.

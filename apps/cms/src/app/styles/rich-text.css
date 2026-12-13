@@ -8,7 +8,7 @@
   }
 
   .rt-box:focus-within {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--focus);
     outline-offset: 1px;
   }
 
@@ -60,13 +60,13 @@
   }
 
   .rt-content .tiptap h2 {
-    font-size: 22px;
+    font-size: 20px;
     line-height: 28px;
     font-weight: 600;
   }
 
   .rt-content .tiptap h3 {
-    font-size: 18px;
+    font-size: 16px;
     line-height: 24px;
     font-weight: 600;
   }
@@ -102,7 +102,7 @@
 
   .rt-content .tiptap .rt-img[data-selected] img,
   .rt-content .tiptap .rt-img[data-selected] .thumb {
-    outline: 2px solid var(--accent-text);
+    outline: 2px solid var(--focus);
     outline-offset: 2px;
   }
 
@@ -125,7 +125,7 @@
       left: 0;
       top: 0;
       bottom: 0;
-      width: 248px;
+      width: 240px;
       border-right: 1px solid var(--border);
       background: var(--sidebar);
     }
@@ -148,6 +148,6 @@
 }
 
 .rt-box [role='toolbar'] .rt-group button[aria-pressed='true'] {
-  background: #171714;
+  background: var(--ink);
   color: #ffffff;
 }
