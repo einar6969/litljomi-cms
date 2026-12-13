@@ -151,7 +151,9 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     return countError || typeof count !== 'number' ? null : count;
   };
   // The type's list picture (preview.media): its file reference in each draft, by the field's
-  // reference path (api.draft_asset_refs); the thumbnails themselves load in the browser.
+  // reference path (api.draft_asset_refs); the thumbnails themselves load in the browser. Read for
+  // the whole type beside the other reads rather than for the rows shown after them; a type with
+  // more than 1000 entries (PostgREST's max_rows) may show some rows without their picture.
   const mediaPath = previewMediaPath(type);
   const media = mediaPath
     ? client.from('draft_asset_refs').select('entry_id, asset_id').eq('tenant_id', tenant.id).eq('type', type.name).eq('path', mediaPath).limit(1000)

@@ -116,6 +116,9 @@ vi.mock('@/modules/registry', () => ({
   getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
 }));
 
+// The row picture loads in the browser; here it shows which file it was given.
+vi.mock('@/editor/EntryThumb', () => ({ EntryThumb: ({ assetId }: { assetId: string | null }) => <i data-thumb={assetId ?? ''} /> }));
+
 const { default: EntryListPage, generateMetadata } = await import('../page');
 
 const page = (searchParams: Record<string, string | string[]> = {}) => EntryListPage({ params: Promise.resolve({ tenant: 'acme', type: 'news' }), searchParams: Promise.resolve(searchParams) });
@@ -320,15 +323,15 @@ describe('the entry list search and status filter (M2-10)', () => {
     expect(html).toMatch(/<input type="hidden" name="status" value="changed"\/>/);
     // The statuses are links (StatusTabs), named by their nav; the one in force is aria-current, and each keeps the search.
     expect(html).toMatch(/<nav aria-label="Staða" class="tabs">/);
-    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=changed")(?=[^>]*aria-current="true")[^>]*>Óbirtar breytingar<span class="tab-n">\d+<\/span><\/a>/);
-    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=unpublished")(?![^>]*aria-current)[^>]*>Tekið af vef<span class="tab-n">\d+<\/span><\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=changed")(?=[^>]*aria-current="true")[^>]*>Óbirtar breytingar <span class="tab-n">\d+<\/span><\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news\?q=Brau%C3%B0\+%22%C3%A1rsins%22&amp;status=unpublished")(?![^>]*aria-current)[^>]*>Tekið af vef <span class="tab-n">\d+<\/span><\/a>/);
   });
 
   it('offers every status in the filter, and "all" first; the trash is not one of them (H2)', async () => {
     const html = await render();
     const tabs = [...html.matchAll(/<a(?=[^>]*class="tab")[^>]*href="([^"]*)"/g)].map((m) => m[1]);
     expect(tabs).toEqual(['/t/acme/news', '/t/acme/news?status=draft', '/t/acme/news?status=published', '/t/acme/news?status=changed', '/t/acme/news?status=unpublished']);
-    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news")(?=[^>]*aria-current="true")[^>]*>Allar<span class="tab-n">\d+<\/span><\/a>/);
+    expect(html).toMatch(/<a(?=[^>]*class="tab")(?=[^>]*href="\/t\/acme\/news")(?=[^>]*aria-current="true")[^>]*>Allar <span class="tab-n">\d+<\/span><\/a>/);
   });
 
   it('offers to clear the filter only while one is applied', async () => {
@@ -431,9 +434,9 @@ describe('the status tabs\' counts and the summary line', () => {
       expect(filters).toContainEqual(['eq', 'type', 'news']);
       expect(filters).toContainEqual(['ilike', 'title', '%kaka%']);
     }
-    expect(html).toMatch(/>Allar<span class="tab-n">13<\/span><\/a>/);
-    expect(html).toMatch(/>Uppkast<span class="tab-n">3<\/span><\/a>/);
-    expect(html).toMatch(/>Tekið af vef<span class="tab-n">1<\/span><\/a>/);
+    expect(html).toMatch(/>Allar <span class="tab-n">13<\/span><\/a>/);
+    expect(html).toMatch(/>Uppkast <span class="tab-n">3<\/span><\/a>/);
+    expect(html).toMatch(/>Tekið af vef <span class="tab-n">1<\/span><\/a>/);
   });
 
   it('says how many entries the list holds, in the singular for 1, 21 …, and how many it shows when cut', async () => {
@@ -460,7 +463,7 @@ describe('the status tabs\' counts and the summary line', () => {
     const html = await render();
     expect(html).not.toContain('class="lede"');
     expect(html).toMatch(/>Allar<\/a>/);
-    expect(html).toMatch(/>Birt<span class="tab-n">1<\/span><\/a>/);
+    expect(html).toMatch(/>Birt <span class="tab-n">1<\/span><\/a>/);
   });
 });
 
@@ -472,7 +475,7 @@ describe('the list picture (preview.media)', () => {
     expect(rows.mediaCalls).toContainEqual(['eq', 'tenant_id', TENANT.id]);
     expect(rows.mediaCalls).toContainEqual(['eq', 'type', 'news']);
     expect(rows.mediaCalls).toContainEqual(['eq', 'path', '$."image"']);
-    expect(html).toContain('<span class="row-thumb" aria-hidden="true"></span>');
+    expect(html).toContain('<i data-thumb="00000000-0000-4000-8000-0000000000a1"></i>');
   });
 
   it('reads nothing and draws no box for a type without one', async () => {

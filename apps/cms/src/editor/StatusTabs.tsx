@@ -46,7 +46,13 @@ export function StatusTabs({ label, base, q, current, options }: Props) {
           <li key={option.value}>
             <Link href={statusTabHref(base, q, option.value)} prefetch={false} className="tab" aria-current={option.value === current ? 'true' : undefined}>
               {option.label}
-              {typeof option.count === 'number' ? <span className="tab-n">{option.count}</span> : null}
+              {/* The space makes the tab's name "Birt 7", not "Birt7". */}
+              {typeof option.count === 'number' ? (
+                <>
+                  {' '}
+                  <span className="tab-n">{option.count}</span>
+                </>
+              ) : null}
             </Link>
           </li>
         ))}

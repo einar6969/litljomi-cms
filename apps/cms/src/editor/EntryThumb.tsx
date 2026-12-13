@@ -12,6 +12,7 @@ import { loadAssetPreview } from './media/preview-loader';
 export function EntryThumb({ tenantSlug, assetId }: { tenantSlug: string; assetId: string | null }) {
   const [src, setSrc] = useState<{ url: string; position: string } | null>(null);
   useEffect(() => {
+    setSrc(null);
     if (!assetId) return;
     let live = true;
     void loadAssetPreview(tenantSlug, assetId).then((result) => {
