@@ -6,10 +6,11 @@
 --   3. api.admin_migrate_draft likewise (service_role).
 --   4. api.admin_set_preview_detail: at the version read, only when it differs (a second call is a
 --      no-op and keeps the version); version_conflict, not_found; service_role only.
---   5. Grants: who may call what.
+--   5. Grants: who may call what; the overload's personas (§8.5): another tenant's editor, a revoked
+--      member and a user with no membership reach nothing, and the draft is unchanged.
 begin;
 \ir _helpers.sql
-select plan(19);
+select plan(23);
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, slug, created_by)
@@ -61,6 +62,18 @@ select throws_ok($$ select api.admin_set_preview_detail(tests.entry('c251'), 8, 
 select tests.act_as_service();
 select throws_ok($$ select api.save_draft(tests.entry('c251'), 8, '{}', 3, null, null, 'x') $$, '42501', null,
   'service_role cannot call save_draft with a detail');
+select tests.act_as(tests.persona('editor_demo'));
+select throws_ok($$ select api.save_draft(tests.entry('c251'), 8, '{"x": 1}', 3, null, null, 'x') $$, 'P0001', 'not_found',
+  'the demo editor''s save_draft with a detail on a labak entry: not_found');
+select tests.act_as(tests.persona('revoked'));
+select throws_ok($$ select api.save_draft(tests.entry('c251'), 8, '{"x": 1}', 3, null, null, 'x') $$, 'P0001', 'not_found',
+  'a revoked member''s save_draft with a detail: not_found');
+select tests.act_as(tests.persona('outsider'));
+select throws_ok($$ select api.save_draft(tests.entry('c251'), 8, '{"x": 1}', 3, null, null, 'x') $$, 'P0001', 'not_found',
+  'save_draft with a detail by a user with no membership: not_found');
+select tests.act_as_owner();
+select results_eq($$ select version, preview_detail from cms.drafts where entry_id = tests.entry('c251') $$,
+  $$ values (8, 'Verkefnastjóri') $$, 'none of them changed the draft');
 
 select * from finish();
 rollback;

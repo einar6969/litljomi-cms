@@ -257,6 +257,16 @@ describe('backfill-list-details', () => {
     expect(r.err).toContain(`REPORTED ${id(1)}: changed during the backfill twice (version_conflict); left as it is`);
   });
 
+  it('with --local, refuses an env file that names a hosted project, and needs an explicit --env-file', async () => {
+    const hosted = await run(undefined, { args: ['backfill-list-details', '--tenant', 'demo', '--type', 'event', '--local', `--env-file=${ENV_FILE}`] });
+    expect(hosted.code).not.toBe(0);
+    expect(hosted.calls).toHaveLength(0);
+    expect(hosted.text).not.toContain(KEY);
+    const noFile = await run(undefined, { args: ['backfill-list-details', '--tenant', 'demo', '--type', 'event', '--local'] });
+    expect(noFile.code).not.toBe(0);
+    expect(noFile.calls).toHaveLength(0);
+  });
+
   it('refuses a type without a preview detail before sending anything', async () => {
     const r = await run(undefined, { args: ['backfill-list-details', '--tenant', 'demo', '--type', 'notice', '--expect-ref', REF, `--env-file=${ENV_FILE}`] });
     expect(r.code).toBe(1);
