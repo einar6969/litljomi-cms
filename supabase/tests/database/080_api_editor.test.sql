@@ -117,7 +117,7 @@ select is_empty($$ select sig from editor_functions
         or not has_function_privilege('authenticated', to_regprocedure(sig), 'execute') $$,
   'authenticated executes every editor function; anon and service_role none');
 
--- The seven views: security_invoker, select for authenticated only.
+-- The eight views: security_invoker, select for authenticated only.
 create temporary table editor_views (name text primary key, cols text[]) on commit drop;
 insert into editor_views values
   ('my_tenants', array['id', 'slug', 'name', 'status']),
@@ -140,12 +140,14 @@ insert into editor_views values
   ('tenant_sites', array['id', 'tenant_id', 'base_url', 'preview_url', 'active']),
   -- M2-16 added revision_list (20261103210500_revision_list.sql; 107_revision_list).
   ('revision_list', array['id', 'tenant_id', 'entry_id', 'draft_version', 'schema_version', 'title',
-                          'requested_by', 'committed_at', 'is_published']);
+                          'requested_by', 'committed_at', 'is_published']),
+  -- The content list's thumbnails (20261213010000_draft_asset_refs.sql; 121_draft_asset_refs).
+  ('draft_asset_refs', array['tenant_id', 'entry_id', 'type', 'path', 'asset_id']);
 
 select is_empty($$ select v.name from editor_views v
      where not exists (select 1 from pg_catalog.pg_class c join pg_catalog.pg_namespace n on n.oid = c.relnamespace
                        where n.nspname = 'api' and c.relname = v.name and c.relkind = 'v') $$,
-  'all seven editor views exist in api');
+  'all eight editor views exist in api');
 select is_empty($$ select v.name from editor_views v
      where v.cols is distinct from (select array_agg(a.attname::text order by a.attnum) from pg_catalog.pg_attribute a
                                    where a.attrelid = to_regclass('api.' || v.name) and a.attnum > 0 and not a.attisdropped) $$,
