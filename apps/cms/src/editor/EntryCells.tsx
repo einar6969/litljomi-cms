@@ -68,6 +68,8 @@ export function EntryCells({
             <LinkPending />
           </Link>
           <RowActions entryId={row.id} titleId={titleId} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />
+          {/* Below 1024 px the contextual fact is this line under the title, in place of its column. */}
+          {withDetail && row.detail ? <span className="row-detail">{row.detail}</span> : null}
         </div>
       </td>
       {withDetail ? (

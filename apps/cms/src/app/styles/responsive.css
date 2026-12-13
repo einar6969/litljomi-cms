@@ -370,17 +370,6 @@
       display: none;
     }
 
-    /* The contextual fact: a line under the title, as the date is. */
-    .entry-table td.c-detail {
-      grid-column: 1 / -1;
-      margin: -2px 0 6px;
-      font-size: 13px;
-    }
-
-    .entry-table td.c-detail:empty {
-      display: none;
-    }
-
     .tabs ul {
       gap: 16px;
     }
@@ -498,18 +487,13 @@
       padding: 12px;
     }
 
-    /* The ordered list at phone width: title and the move controls on the first line, the
-       contextual fact under them when the type has one, status and time on the last. */
+    /* The ordered list at phone width: title and the move controls on the first line, status and
+       time on the second. */
     .entry-table.ordered tr {
       grid-template-columns: 1fr auto;
       grid-template-areas:
         'title order'
-        'detail detail'
         'status time';
-    }
-
-    .entry-table.ordered td.c-detail {
-      grid-area: detail;
     }
 
     .entry-table.ordered td.c-order {
