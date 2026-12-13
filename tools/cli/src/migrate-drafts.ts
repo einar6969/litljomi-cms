@@ -322,7 +322,7 @@ export async function runMigrateDrafts(
 
     const target = await readTarget(parsed, deps.readTextFile);
     secrets.push(target.key);
-    log(`target: ${target.origin.slice('https://'.length)}`);
+    log(`target: ${target.origin.replace(/^https?:\/\//, '')}`);
     const ctx = { api: new Api(target, deps.fetch, secrets), tenant, type, log, error };
     return await (command === 'migrate-drafts' ? migrate(ctx) : backfill(ctx));
   } catch (e) {
