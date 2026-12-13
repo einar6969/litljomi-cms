@@ -73,7 +73,7 @@ test.describe('entries', () => {
     // The list's filter has no archive any more: "Allar" and the four states.
     const filter = page.getByRole('navigation', { name: t.entries.filter.status });
     await expect(filter.getByRole('link')).toHaveCount(5);
-    await expect(filter.getByText(t.entries.filter.all, { exact: true })).toBeVisible();
+    await expect(filter.getByRole('link', { name: new RegExp(`^${t.entries.filter.all}( \\d+)?$`) })).toBeVisible();
 
     // An old link (its slug) opens a page that says it is in the trash, with no form.
     await page.goto(`/t/demo/event/${slug}`);

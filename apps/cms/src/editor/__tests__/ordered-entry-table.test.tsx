@@ -54,7 +54,7 @@ afterEach(async () => {
   container.remove();
 });
 
-const render = async (rows = ROWS, filtered = false) => act(async () => root.render(<OrderedEntryTable rows={rows} filtered={filtered} fieldLabels={{}} />));
+const render = async (rows = ROWS, filtered = false) => act(async () => root.render(<OrderedEntryTable rows={rows} filtered={filtered} fieldLabels={{}} tenantSlug="acme" />));
 const titles = () => [...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('a')!.textContent);
 const button = (name: string) => [...container.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.getAttribute('aria-label') === name);
 const statusText = () => container.querySelector('[role="status"]')!.textContent;

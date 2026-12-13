@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { date, datetime, defineType, extendType, image, isManuallyOrdered, link, MANUAL_ORDER, text } from '../index.ts';
+import { date, datetime, defineType, extendType, image, isManuallyOrdered, link, list, MANUAL_ORDER, previewMediaPath, text } from '../index.ts';
 
 const t = defineType({
   name: 't',
@@ -190,5 +190,29 @@ describe('defineType field keys', () => {
   it('accepts a null-prototype fields object', () => {
     const fields = Object.assign(Object.create(null), { title: text({ label: 'T' }) });
     expect(() => defineType({ name: 'p', version: 1, label: 'P', fields, preview: { title: 'title' }, orderBy: 'title' })).not.toThrow();
+  });
+});
+
+describe('preview media (the list\'s thumbnail)', () => {
+  const typeWith = (media?: string) =>
+    defineType({
+      name: 'm',
+      version: 1,
+      label: 'M',
+      fields: { title: text({ label: 'T' }), portrait: image({ label: 'P' }), images: list(image({ label: 'I' }), { label: 'Is' }), names: list(text({ label: 'N' }), { label: 'Ns' }) },
+      preview: { title: 'title', ...(media ? { media } : {}) },
+      orderBy: 'title',
+    } as never);
+
+  // The paths are cms.draft_refs.path's (121_draft_asset_refs asserts the same strings in the database).
+  it('is an image field\'s path, or the first item\'s of a list of images', () => {
+    expect(previewMediaPath(typeWith('portrait'))).toBe('$."portrait"');
+    expect(previewMediaPath(typeWith('images'))).toBe('$."images"[0]."value"');
+    expect(previewMediaPath(typeWith())).toBeNull();
+  });
+
+  it('refuses a field that holds no image', () => {
+    expect(() => typeWith('title')).toThrow(/preview media "title" is not an image field or a list of images/);
+    expect(() => typeWith('names')).toThrow(/preview media "names"/);
   });
 });

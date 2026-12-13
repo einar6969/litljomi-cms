@@ -65,11 +65,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- (purge_entry, purge_assets: service-only like worker_* and admin_*, so the checks below treat
 -- purge_* as theirs) and the editor view trash_list.
 -- R13 (20261208120000_worker_unreleased_commits, 121) added worker_has_unreleased_commits.
+-- The content list's thumbnails (20261213010000_draft_asset_refs, 121) added the editor view draft_asset_refs.
 -- A task that adds an api function or view updates these counts (and 010's 45).
 select is((select count(*)::int from tests.api_functions()), 67, 'api holds 67 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 45,
   '45 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 17, 'api holds 17 views');
+select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

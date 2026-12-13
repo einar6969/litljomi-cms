@@ -1,11 +1,11 @@
-import { isManuallyOrdered, isSingleton } from '@litljomi/cms-schema';
+import { isManuallyOrdered, isSingleton, previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
 import { entryHref, entryRowId, entrySiteUrl } from '@/editor/entry-url';
-import { EntryCells, type ListRow } from '@/editor/EntryCells';
+import { EntryCells, entrySummary, type ListRow } from '@/editor/EntryCells';
 import { OrderedEntryTable } from '@/editor/OrderedEntryTable';
 import { ReturnMark } from '@/editor/ReturnMark';
 import { RESTORED_PARAM } from '@/editor/revisions';
@@ -16,7 +16,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
 import { StatusTabs } from '@/editor/StatusTabs';
 import { structureLabel } from '@/editor/structure';
-import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type StatusFilter } from '@/editor/entry-list-filter';
+import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type FilterableQuery, type StatusFilter } from '@/editor/entry-list-filter';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import { TopBar } from '@/ui/TopBar';
@@ -45,6 +45,9 @@ type Row = {
 };
 
 const MAX_ROWS = 200;
+
+/** A head-only count of api.entry_list that the list's filter can narrow (entry-list-filter.ts). */
+type CountQuery = FilterableQuery<CountQuery> & PromiseLike<{ count: number | null; error: unknown }>;
 
 
 const FILTER_LABELS: Record<StatusFilter, string> = { ...t.entries.statuses, unpublished: t.entries.filter.unpublished };
@@ -139,9 +142,35 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   // site has not confirmed is never shown as plainly live.
   // The site's address, for a row's "Afrita slóð" (RowActions): none when it cannot be read.
   const site = client.from('tenant_sites').select('base_url').eq('tenant_id', tenant.id).eq('active', true).order('base_url').limit(1);
-  const [{ data, error }, proof, { data: sites }] = await Promise.all([ordered.limit(MAX_ROWS), loadPublishProof(client, tenant.id), site]);
+  // Each status tab's count, under the same search: exact whatever the list's MAX_ROWS, by the
+  // list's own filter (entry-list-filter.ts), as head-only counts beside the other reads. Every
+  // entry outside the trash has one of the four statuses, so "Allar" is their sum.
+  const countOf = async (status: StatusFilter): Promise<number | null> => {
+    const base = client.from('entry_list').select('id', { count: 'exact', head: true }).eq('tenant_id', tenant.id).eq('type', type.name) as unknown as CountQuery;
+    const { count, error: countError } = await applyEntryListFilter(base, { q: filter.q, status });
+    return countError || typeof count !== 'number' ? null : count;
+  };
+  // The type's list picture (preview.media): its file reference in each draft, by the field's
+  // reference path (api.draft_asset_refs); the thumbnails themselves load in the browser. Read for
+  // the whole type beside the other reads rather than for the rows shown after them; a type with
+  // more than 1000 entries (PostgREST's max_rows) may show some rows without their picture.
+  const mediaPath = previewMediaPath(type);
+  const media = mediaPath
+    ? client.from('draft_asset_refs').select('entry_id, asset_id').eq('tenant_id', tenant.id).eq('type', type.name).eq('path', mediaPath).limit(1000)
+    : Promise.resolve({ data: [] as { entry_id: string; asset_id: string }[], error: null });
+  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }] = await Promise.all([
+    ordered.limit(MAX_ROWS),
+    loadPublishProof(client, tenant.id),
+    site,
+    Promise.all(STATUS_FILTERS.map(countOf)),
+    media,
+  ]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const rows = (data ?? []) as Row[];
+  const counts = new Map(STATUS_FILTERS.map((status, i) => [status, counted[i]] as const));
+  const all = counted.every((n) => n !== null) ? counted.reduce<number>((sum, n) => sum + (n ?? 0), 0) : null;
+  const shownTotal = filter.status ? (counts.get(filter.status) ?? null) : all;
+  const mediaOf = new Map(((mediaRows ?? []) as { entry_id: string; asset_id: string }[]).map((m) => [m.entry_id, m.asset_id]));
   const siteBase = usableSiteUrl(((sites ?? []) as { base_url: string }[])[0]?.base_url ?? '');
   const sitePath = manifest.site[type.name]?.path;
   const siteUrlOf = (row: Row) => entrySiteUrl(siteBase, sitePath, { ...row, type: type.name });
@@ -167,8 +196,12 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     updatedAt: row.updated_at,
     updatedText: formatOverviewTime(row.updated_at, now),
     date: dateOf(row),
+    media: mediaPath ? (mediaOf.get(row.id) ?? null) : undefined,
   }));
-  const statusOptions = [{ value: '', label: t.entries.filter.all }, ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status] }))];
+  const statusOptions = [
+    { value: '', label: t.entries.filter.all, count: all },
+    ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status], count: counts.get(status) ?? null })),
+  ];
   return (
     <>
       {bar}
@@ -176,7 +209,10 @@ export default async function EntryListPage({ params, searchParams }: Props) {
         <SearchShortcut inputId="entry-search" />
         <ReturnMark />
         <div className="head">
-          <h1>{heading}</h1>
+          <div className="head-t">
+            <h1>{heading}</h1>
+            {shownTotal !== null && (rows.length > 0 || filtered) ? <p className="lede">{entrySummary(rows.length, shownTotal, MAX_ROWS)}</p> : null}
+          </div>
           {/* An empty list has its one action in the empty state. */}
           {rows.length === 0 && !filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
         </div>
@@ -208,7 +244,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             {filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
           </div>
         ) : manual ? (
-          <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} />
+          <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} tenantSlug={tenant.slug} />
         ) : (
           <div className="card tbl-w">
             {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
@@ -233,7 +269,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
               <tbody role="rowgroup">
                 {listRows.map((row) => (
                   <tr key={row.id} id={entryRowId(row.id)} role="row">
-                    <EntryCells row={row} withDate={dated} fieldLabels={fieldLabels} />
+                    <EntryCells row={row} withDate={dated} fieldLabels={fieldLabels} tenantSlug={tenant.slug} />
                   </tr>
                 ))}
               </tbody>

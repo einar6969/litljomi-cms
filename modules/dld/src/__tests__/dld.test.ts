@@ -53,7 +53,7 @@ describe('dld module', () => {
     expect(ok('project', { ...project, facts: { client: 'x'.repeat(300) } })).toBe(true);
     expect(ok('project', { ...project, facts: { client: 'x'.repeat(301) } })).toBe(false);
     expect(Object.values(field('project', 'facts').fields!).every((f) => !f.required && f.max === 300)).toBe(true);
-    expect(type('project').preview).toEqual({ title: 'title' });
+    expect(type('project').preview).toEqual({ title: 'title', media: 'images' });
   });
 
   it('project: the seven categories, at most seven chosen, unknown value refused', () => {
@@ -155,7 +155,7 @@ describe('dld module', () => {
       expect({ kind: a.kind, required: a.required, max: a.max }).toEqual({ kind: b.kind, required: b.required, max: b.max });
     }
     expect(n.orderBy).toBe('date');
-    expect(n.preview).toEqual({ title: 'title' });
+    expect(n.preview).toEqual({ title: 'title', media: 'image' });
     expect(n.queryColumns(news)).toEqual({ title: 'Dæmi um frétt', sortAt: '2026-10-15' });
     expect(field('news', 'relatedProject')).toMatchObject({ kind: 'reference', to: ['project'] });
     expect(field('news', 'gallery').max).toBe(20);
@@ -193,7 +193,7 @@ describe('dld module', () => {
     const seven = Array.from({ length: 7 }, (_, i) => ({ _key: `b${i}`, value: { heading: 'H', items: [] } }));
     expect(ok('person', { ...person, bio: seven })).toBe(false);
     expect(ok('person', { ...person, bio: seven.slice(0, 6) })).toBe(true);
-    expect(type('person').preview).toEqual({ title: 'name' });
+    expect(type('person').preview).toEqual({ title: 'name', media: 'portrait' });
   });
 
   it('home: slides 1 to 8, featured at most 6 references to project, slogans at most 12 of 120', () => {

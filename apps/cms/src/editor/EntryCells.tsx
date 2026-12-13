@@ -3,6 +3,7 @@ import { LinkPending } from '@/ui/LinkPending';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { t } from '@/i18n/is';
 import { entryRowId } from './entry-url';
+import { EntryThumb } from './EntryThumb';
 import { RowActions } from './RowActions';
 
 /** One row of an entry list, prepared by the page (no data from the database beyond what it shows). */
@@ -18,18 +19,35 @@ export type ListRow = {
   updatedText: string;
   /** The type's own date (`sort_at`), for a type ordered by a date; null when the entry has none. */
   date?: { iso: string; text: string } | null;
+  /** The file id of the entry's list picture; null when it has none; absent when the type shows none. */
+  media?: string | null;
 };
+
+/** Icelandic: 1, 21, 31 … take the singular, 11 the plural. */
+const singular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
+
+/**
+ * The list's summary line: „14 færslur“, „1 færsla“, or „Sýni 200 af 243 færslum“ when the list
+ * reached its limit (`limit`) and there are more. A count read a moment apart from the rows never
+ * reads as a cut list.
+ */
+export function entrySummary(shown: number, total: number, limit: number): string {
+  const s = t.entries.summary;
+  if (shown >= limit && total > shown) return (singular(total) ? s.cappedOne : s.cappedMany).replace('{shown}', String(shown)).replace('{total}', String(total));
+  return (singular(total) ? s.one : s.many).replace('{n}', String(total));
+}
 
 /**
  * A row's cells, the same in the plain and the manually ordered list: its title with the quiet
  * actions, its date when the type has one (`withDate`), its status and when it was last changed.
  */
-export function EntryCells({ row, withDate = false, fieldLabels }: { row: ListRow; withDate?: boolean; fieldLabels: Readonly<Record<string, string>> }) {
+export function EntryCells({ row, withDate = false, fieldLabels, tenantSlug }: { row: ListRow; withDate?: boolean; fieldLabels: Readonly<Record<string, string>>; tenantSlug: string }) {
   const titleId = `${entryRowId(row.id)}-t`;
   return (
     <>
       <td role="cell" className="c-title">
         <div className="row-title">
+          {row.media !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={row.media} /> : null}
           <Link id={titleId} href={row.href} prefetch={false} className={row.title ? 't' : 't text-muted'}>
             {row.title ?? t.entries.untitled}
             <LinkPending />
