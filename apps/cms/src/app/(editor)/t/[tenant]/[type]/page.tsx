@@ -22,7 +22,7 @@ import { Icon } from '@/ui/Icon';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
 import { requireUserId } from '@/lib/auth/session';
-import { formatDate, formatTime } from '@/lib/icelandic-date';
+import { formatDate, formatDateTime } from '@/lib/icelandic-date';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { currentTenant, isActive } from '@/lib/tenant';
@@ -155,7 +155,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const dateOf = (row: Row): ListRow['date'] => {
     if (!dated || !row.sort_at) return null;
     const at = new Date(row.sort_at);
-    return { iso: row.sort_at, text: dateField.kind === 'datetime' ? `${formatDate(at)}, ${formatTime(at)}` : formatDate(at) };
+    return { iso: row.sort_at, text: dateField.kind === 'datetime' ? formatDateTime(at) : formatDate(at) };
   };
   const listRows: ListRow[] = rows.map((row) => ({
     id: row.id,
@@ -211,7 +211,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
           <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} />
         ) : (
           <div className="card tbl-w">
-            {/* Below 768 px the table is restyled as stacked rows (globals.css). Some screen readers
+            {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
                 drop a table's semantics once it is no longer display:table, so the roles are stated. */}
             <table role="table" className="tbl entry-table">
               <thead role="rowgroup">
@@ -219,7 +219,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
                   <th role="columnheader">{t.entries.title}</th>
                   {dated ? (
                     <th role="columnheader" className="w-date">
-                      {dateField.label}
+                      {dateField.label ?? type.orderBy}
                     </th>
                   ) : null}
                   <th role="columnheader" className="w-status">

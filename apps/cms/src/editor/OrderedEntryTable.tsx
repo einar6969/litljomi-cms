@@ -139,7 +139,7 @@ export function OrderedEntryTable({ rows, filtered, fieldLabels }: Props) {
         {filtered ? ` ${o.filtered}` : null}
       </p>
       <div className="card tbl-w">
-        {/* Below 768 px the table is restyled as stacked rows (globals.css). Some screen readers
+        {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
             drop a table's semantics once it is no longer display:table, so the roles are stated. */}
         <table ref={tableRef} role="table" className="tbl entry-table ordered" aria-describedby="entry-order-help">
           <thead role="rowgroup">

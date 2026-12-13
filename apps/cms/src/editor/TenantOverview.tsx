@@ -38,7 +38,7 @@ function Time({ iso, now, className = '' }: { iso: string; now: Date; className?
 function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { rows: OverviewEntry[]; tenantSlug: string; structure: StructureNode[]; typeLabel: Props['typeLabel']; status: Read<StatusSummary>; now: Date }) {
   const singletons = new Set(overviewTypes(structure).singletons.map((item) => item.type));
   return (
-    // Below 768 px the table is stacked (globals.css), so its roles are stated, as in the entry list.
+    // Below 768 px the table is stacked (app/styles), so its roles are stated, as in the entry list.
     <table role="table" className="tbl entry-table">
       <thead role="rowgroup">
         <tr role="row">

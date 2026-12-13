@@ -10,7 +10,7 @@ const msOf = (time: string): number => {
 };
 
 /**
- * How long a closed dialog's exit runs (globals.css, `.help-dialog` and `.picker`), in ms: its
+ * How long a closed dialog's exit runs (app/styles, `.help-dialog` and `.picker`), in ms: its
  * longest transition with its delay. 0 where it does not run: a browser that cannot keep a closing
  * dialog in the top layer (no transition of `overlay`), reduced motion (the durations are then
  * 0.01 ms) or no stylesheet at all (jsdom).

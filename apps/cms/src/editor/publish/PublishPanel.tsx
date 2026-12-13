@@ -124,7 +124,7 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
 /**
  * The state's width follows its label (docs/editor-craft.md, "Motion"): below 1024 px the
  * state is as wide as its label, and a new label's width is reached by a transition from the width
- * it had, where `interpolate-size: allow-keywords` lets a length run to `auto` (globals.css,
+ * it had, where `interpolate-size: allow-keywords` lets a length run to `auto` (app/styles,
  * `.state`). Elsewhere, on the first render and from 1024 px up (full width), it changes at once.
  * The width it has is followed with a ResizeObserver, so a resize in between is no jump.
  */
@@ -151,7 +151,7 @@ function useStateWidth(head: RefObject<HTMLElement | null>, label: string) {
     if (!element || from === null || typeof CSS === 'undefined' || !CSS.supports?.('interpolate-size', 'allow-keywords')) return;
     const to = element.getBoundingClientRect().width;
     if (Math.abs(to - from) < 1) return;
-    // Back to the width it had without a transition of its own (globals.css's list without width,
+    // Back to the width it had without a transition of its own (app/styles's list without width,
     // so the new state's colours still settle), then on to the new label's.
     element.dataset.morph = '';
     element.style.transitionProperty = 'background-color, border-color, color, box-shadow';

@@ -366,6 +366,10 @@
       font-size: 13px;
     }
 
+    .entry-table td.c-date:empty {
+      display: none;
+    }
+
     .tabs ul {
       gap: 16px;
     }

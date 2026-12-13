@@ -69,7 +69,7 @@ describe('FocalPointPicker', () => {
     const help = document.getElementById(picker.getAttribute('aria-describedby')!)!;
     expect(help.textContent).toContain('20 % frá vinstri, 75 % ofan frá');
     expect(help.textContent).toContain(t.editor.image.focalHelp);
-    // No class turns the global :focus-visible ring off (globals.css; Task 31 r3 Minor). The e2e
+    // No class turns the global :focus-visible ring off (app/styles; Task 31 r3 Minor). The e2e
     // spec checks the ring is drawn.
     expect(picker.className).not.toMatch(/outline-none|outline-0|focus(-visible)?:outline-none/);
   });
