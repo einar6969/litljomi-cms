@@ -509,7 +509,7 @@ export class Importer {
       this.notice(item.key, 'it is published, and the manifest differs from what was published; not republished (import decision 6)');
       return false;
     }
-    const { title, sortAt } = item.contentType.queryColumns(data);
+    const { title, sortAt, detail: previewDetail } = item.contentType.queryColumns(data);
     const saved = await this.s.rpc('save_draft', {
       p_entry_id: id,
       p_expected_version: detail.draft_version,
@@ -517,6 +517,7 @@ export class Importer {
       p_schema_version: item.contentType.version,
       p_title: title,
       p_sort_at: sortAt,
+      p_preview_detail: previewDetail,
     });
     if (!saved.ok && saved.message === 'version_conflict') {
       this.notice(item.key, 'its draft changed while the importer was saving it: someone else\'s edit');

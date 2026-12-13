@@ -41,7 +41,7 @@ describe('demo module', () => {
     expect(demo.site.partner).toBeUndefined();
     expect(partner.publishValidator().safeParse({ title: 'Samstarfsaðili' }).success).toBe(true);
     expect(partner.publishValidator().safeParse({}).success).toBe(false);
-    expect(partner.queryColumns({ title: 'Samstarfsaðili' })).toEqual({ title: 'Samstarfsaðili', sortAt: null });
+    expect(partner.queryColumns({ title: 'Samstarfsaðili' })).toEqual({ title: 'Samstarfsaðili', sortAt: null, detail: null });
   });
   it('has an optional reference to another event (plan M2-04)', () => {
     const related = event.fields.related as AnyFieldKind & { to: readonly string[] };
@@ -131,7 +131,7 @@ describe('demo events-page singleton', () => {
   });
 
   it('has no text title, so it never gets a slug, and requires only its introduction', () => {
-    expect(type.queryColumns({ intro: 'Velkomin', featured: [] })).toEqual({ title: null, sortAt: null });
+    expect(type.queryColumns({ intro: 'Velkomin', featured: [] })).toEqual({ title: null, sortAt: null, detail: null });
     const r = type.publishValidator().safeParse({});
     expect(r.success ? [] : r.error.issues.map((i) => i.path[0])).toEqual(['intro']);
   });
@@ -155,7 +155,7 @@ describe('demo notice type (schema evolution, M2-05)', () => {
 
   it('orders by its date field, so sort_at (a timestamp) is never the title (M2-13)', () => {
     expect(notice.orderBy).toBe('date');
-    expect(notice.queryColumns({ title: 'Lokað', date: '2026-11-04' })).toEqual({ title: 'Lokað', sortAt: '2026-11-04' });
+    expect(notice.queryColumns({ title: 'Lokað', date: '2026-11-04' })).toEqual({ title: 'Lokað', sortAt: '2026-11-04', detail: null });
   });
 
   it('version 1 data is not valid at version 2 without the upcast', () => {

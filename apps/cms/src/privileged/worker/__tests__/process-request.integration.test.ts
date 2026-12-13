@@ -125,7 +125,8 @@ describe('processRequestById (publish)', () => {
     expect(rev!.draft_version).toBe(entry.version);
     expect(rev!.schema_version).toBe(draft!.schema_version);
     // title and sort_at come from the type's queryColumns (spec §4.3).
-    expect({ title: rev!.title, sortAt: rev!.sort_at }).toEqual(getType('labak', 'news')!.queryColumns(data));
+    const { title, sortAt } = getType('labak', 'news')!.queryColumns(data);
+    expect({ title: rev!.title, sortAt: rev!.sort_at }).toEqual({ title, sortAt });
     const refs = (table: string, key: string, id: string) =>
       ownerQuery(`select path, target_entry_id, target_asset_id from cms.${table} where ${key} = $1 order by path`, [id]);
     const revisionRefs = await refs('revision_refs', 'revision_id', rev!.id);

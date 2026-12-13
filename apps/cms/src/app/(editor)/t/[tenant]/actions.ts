@@ -94,7 +94,7 @@ export async function saveDraftAction(id: string, expectedVersion: number, data:
       const issues = parsed.error.issues.map((i) => ({ path: i.path.map((p) => (typeof p === 'number' ? p : String(p))), message: i.message }));
       return { ok: false, code: 'invalid', issues };
     }
-    const { title, sortAt } = context.type.queryColumns(parsed.data);
+    const { title, sortAt, detail } = context.type.queryColumns(parsed.data);
     const result = await client.rpc('save_draft', {
       p_entry_id: context.entryId,
       p_expected_version: args.data.expectedVersion,
@@ -102,6 +102,7 @@ export async function saveDraftAction(id: string, expectedVersion: number, data:
       p_schema_version: context.type.version,
       p_title: title,
       p_sort_at: sortAt,
+      p_preview_detail: detail,
     });
     if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
     if (typeof result.data !== 'number') return { ok: false, code: 'error' };

@@ -261,7 +261,7 @@ describe('scalar kinds in a type', () => {
     expect(contentHash(projectEntry(t, { ...data, doors: '2026-12-01T19:00:00+01:00' }, fakeCtx({})))).not.toBe(h);
   });
   it('the sort column takes a datetime orderBy value', () => {
-    expect(t.queryColumns(data)).toEqual({ title: 'Jól', sortAt: '2026-12-01T19:00:00Z' });
+    expect(t.queryColumns(data)).toEqual({ title: 'Jól', sortAt: '2026-12-01T19:00:00Z', detail: null });
   });
   it('extendType overrides work on the scalar kinds', () => {
     const ext = extendType(t, { fieldOverrides: { size: { required: false }, doors: { label: 'Opnun', required: false } } });

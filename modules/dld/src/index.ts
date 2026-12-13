@@ -60,7 +60,7 @@ const projectType = defineType({
     }),
     videos: list(video({ label: 'Myndband', still: 'required' }), { label: 'Myndbönd', max: 6 }),
   },
-  preview: { title: 'title', media: 'images' },
+  preview: { title: 'title', media: 'images', detail: 'categories' },
   // No sort date: editors set the order by dragging in the list; a new project lands first (A12).
   orderBy: 'manual',
 });
@@ -118,7 +118,7 @@ const personType = defineType({
       { label: 'Menntun og ferill', max: 6 },
     ),
   },
-  preview: { title: 'name', media: 'portrait' },
+  preview: { title: 'name', media: 'portrait', detail: 'jobTitle' },
   // Editors set the order by dragging in the list (A12).
   orderBy: 'manual',
 });

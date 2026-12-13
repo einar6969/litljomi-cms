@@ -75,6 +75,8 @@ describe('migrate-drafts', () => {
       p_title: 'Fyrirsögn 1',
       // notice is ordered by its date field, which the draft has none of.
       p_sort_at: null,
+      // notice has no list detail.
+      p_preview_detail: null,
     });
     expect(r.calls[2]!.body).toMatchObject({ p_entry_id: id(2), p_expected_version: 7 });
     expect(r.calls[1]!.headers).toMatchObject({ apikey: KEY, Authorization: `Bearer ${KEY}`, 'Content-Profile': 'api' });
@@ -180,5 +182,70 @@ describe('migrate-drafts', () => {
     const err: string[] = [];
     expect(await runCli(ARGS, { log: () => {}, error: (l) => err.push(l) })).toBe(1);
     expect(err[0]).toContain('migrate-drafts: no network or file access was given');
+  });
+});
+
+// backfill-list-details (decision 92): the demo module's `event` (version 1) shows its location.
+describe('backfill-list-details', () => {
+  const BACKFILL = ['backfill-list-details', '--tenant', 'demo', '--type', 'event', '--expect-ref', REF, `--env-file=${ENV_FILE}`];
+  const event = (n: number, version: number, location?: string, schema = 1) => ({
+    entry_id: id(n),
+    version,
+    schema_version: schema,
+    data: { title: `Viðburður ${n}`, ...(location === undefined ? {} : { location }) },
+  });
+  /** admin_outdated_drafts pages, then admin_set_preview_detail answered by `set`. */
+  function backfillServer(pages: unknown[][], set: (call: Call, attempt: number) => Response, reread: (call: Call) => unknown[] = () => []): Handler {
+    let page = 0;
+    const attempts = new Map<string, number>();
+    return (call) => {
+      if (call.fn === 'admin_outdated_drafts') return json(200, call.body.p_entry_id === null ? (pages[page++] ?? []) : reread(call));
+      if (call.fn === 'admin_set_preview_detail') {
+        const n = (attempts.get(call.body.p_entry_id as string) ?? 0) + 1;
+        attempts.set(call.body.p_entry_id as string, n);
+        return set(call, n);
+      }
+      throw new Error(`unexpected ${call.fn}`);
+    };
+  }
+
+  it('writes each current draft\'s detail from its own data, at the version read; a detail already right is unchanged', async () => {
+    const r = await run(
+      backfillServer([[event(1, 4, 'Harpa'), event(2, 9)]], (c) => json(200, c.body.p_entry_id === id(1) ? 5 : 9)),
+      { args: BACKFILL },
+    );
+    expect(r.code, r.text).toBe(0);
+    // Every draft at or below the current version (1) is read: p_current_version is one above it.
+    expect(r.calls[0]!.body).toEqual({ p_tenant_slug: 'demo', p_type: 'event', p_current_version: 2, p_after: null, p_limit: PAGE_SIZE, p_entry_id: null });
+    expect(r.calls[1]!.body).toEqual({ p_entry_id: id(1), p_expected_version: 4, p_preview_detail: 'Harpa' });
+    expect(r.calls[2]!.body).toEqual({ p_entry_id: id(2), p_expected_version: 9, p_preview_detail: null });
+    expect(r.out).toContain(`written ${id(1)}: draft version 4 -> 5`);
+    expect(r.out.at(-1)).toBe('demo/event: 1 written, 1 already right, 0 reported');
+    expect(r.text).not.toContain('Harpa');
+    expect(r.text).not.toContain(KEY);
+  });
+
+  it('reports a draft below the current schema version without writing it, and exits 1', async () => {
+    const r = await run(backfillServer([[event(1, 4, 'Harpa', 0)]], () => json(500, {})), { args: BACKFILL });
+    expect(r.code).toBe(1);
+    expect(r.calls.map((c) => c.fn)).toEqual(['admin_outdated_drafts']);
+    expect(r.err).toContain(`REPORTED ${id(1)}: written at schema version 0, below 1; run migrate-drafts first`);
+  });
+
+  it('re-reads a draft saved meanwhile and tries once more', async () => {
+    const r = await run(
+      backfillServer([[event(1, 4, 'Harpa')]], (_c, attempt) => (attempt === 1 ? conflict() : json(200, 6)), () => [event(1, 5, 'Hof')]),
+      { args: BACKFILL },
+    );
+    expect(r.code, r.text).toBe(0);
+    expect(r.calls.at(-1)!.body).toEqual({ p_entry_id: id(1), p_expected_version: 5, p_preview_detail: 'Hof' });
+    expect(r.out.at(-1)).toBe('demo/event: 1 written, 0 already right, 0 reported');
+  });
+
+  it('refuses a type without a preview detail before sending anything', async () => {
+    const r = await run(undefined, { args: ['backfill-list-details', '--tenant', 'demo', '--type', 'notice', '--expect-ref', REF, `--env-file=${ENV_FILE}`] });
+    expect(r.code).toBe(1);
+    expect(r.calls).toHaveLength(0);
+    expect(r.err).toContain('FAILED: type notice has no preview detail; nothing was sent');
   });
 });

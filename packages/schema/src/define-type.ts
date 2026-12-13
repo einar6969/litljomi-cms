@@ -12,9 +12,10 @@ export interface TypeDefinition<F extends Record<string, AnyFieldKind>> {
   fields: F;
   /**
    * How an entry is shown in lists: its title, and optionally its picture, `media`, an image field
-   * or a list of images (the first one is shown).
+   * or a list of images (the first one is shown), and its `detail`, one short fact beside the
+   * title: a text field, a select (its label) or a list of selects (their labels).
    */
-  preview: { title: keyof F & string; media?: keyof F & string };
+  preview: { title: keyof F & string; media?: keyof F & string; detail?: keyof F & string };
   /**
    * How the type's entries are listed: by a field (a date or datetime field also fills `sort_at`,
    * §4.3), or `'manual'`, in the order editors give them in the entry list (§5.1; A12). A manually
@@ -38,7 +39,7 @@ export interface ContentType<F extends Record<string, AnyFieldKind> = any> exten
    * string and null otherwise, so a non-string field (a number, an image) yields null. `title` is
    * cut to the column's limit (§4.3).
    */
-  queryColumns(data: unknown): { title: string | null; sortAt: string | null };
+  queryColumns(data: unknown): { title: string | null; sortAt: string | null; detail: string | null };
   /**
    * Data written at `fromVersion`, brought to `version` through the transforms in order (§5.3).
    * The given data is never modified. Throws `UpcastError` on a gap, a newer version or a failing
@@ -66,6 +67,9 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
   if (d.preview.media !== undefined && mediaPathOf(d.fields, d.preview.media) === null) {
     throw new Error(`defineType: type "${d.name}"'s preview media "${d.preview.media}" is not an image field or a list of images`);
   }
+  if (d.preview.detail !== undefined && !isDetailField(d.fields[d.preview.detail])) {
+    throw new Error(`defineType: type "${d.name}"'s preview detail "${d.preview.detail}" is not a text field, a select or a list of selects`);
+  }
   if (d.orderBy === MANUAL_ORDER && Object.hasOwn(d.fields, MANUAL_ORDER)) {
     throw new Error(`defineType: type "${d.name}" is ordered manually and has a field named "${MANUAL_ORDER}"`);
   }
@@ -84,9 +88,43 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
     // `sort_at` is a timestamp column (§4.3): only a date or datetime field can fill it. A type
     // ordered by another kind (the demo `site-info`, by title) saves none, rather than a text value
     // the database refuses, and so does a manually ordered type, whose order is not in the document.
-    queryColumns: (data) => ({ title: cutTitle(column(data, d.preview.title)), sortAt: datedOrderBy ? column(data, d.orderBy) : null }),
+    queryColumns: (data) => ({
+      title: cutTitle(column(data, d.preview.title)),
+      sortAt: datedOrderBy ? column(data, d.orderBy) : null,
+      detail: d.preview.detail === undefined ? null : detailOf(d.fields[d.preview.detail], data, d.preview.detail),
+    }),
     upcast: (data, fromVersion) => upcast(d, data, fromVersion),
   };
+}
+
+/** The most characters of cms.drafts.preview_detail (20261213020000_preview_detail). */
+export const MAX_DETAIL_LENGTH = 300;
+
+type DetailField = { kind?: string; options?: readonly { value: string; label: string }[]; of?: DetailField };
+
+function isDetailField(field: unknown): boolean {
+  const f = field as DetailField | undefined;
+  return f?.kind === 'text' || f?.kind === 'select' || (f?.kind === 'list' && f.of?.kind === 'select');
+}
+
+/**
+ * A draft's list detail (`preview.detail`), as cms.drafts.preview_detail stores it: a text field's
+ * value, trimmed; a select's label; a list of selects' labels, joined by „, “. An unknown value
+ * is left out, and nothing at all is null. Cut to MAX_DETAIL_LENGTH characters.
+ */
+function detailOf(field: unknown, data: unknown, key: string): string | null {
+  const f = field as DetailField;
+  const value = typeof data === 'object' && data !== null ? (data as Record<string, unknown>)[key] : undefined;
+  const label = (v: unknown): string | null => (typeof v === 'string' ? (f.options ?? f.of?.options ?? []).find((o) => o.value === v)?.label ?? null : null);
+  let text: string | null = null;
+  if (f.kind === 'text') text = typeof value === 'string' ? value.trim() : null;
+  else if (f.kind === 'select') text = label(value);
+  else if (Array.isArray(value)) {
+    const labels = value.map((item) => label((item as { value?: unknown } | null)?.value)).filter((l): l is string => l !== null);
+    text = labels.join(', ');
+  }
+  if (!text) return null;
+  return text.length > MAX_DETAIL_LENGTH ? Array.from(text).slice(0, MAX_DETAIL_LENGTH).join('') : text;
 }
 
 /**

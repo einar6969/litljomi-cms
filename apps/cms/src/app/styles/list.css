@@ -155,6 +155,15 @@
     white-space: nowrap;
   }
 
+  /* The type's contextual column (preview.detail): secondary, beside the title. */
+  .tbl .w-detail {
+    width: 26%;
+  }
+
+  .c-detail {
+    color: var(--ink-muted);
+  }
+
   .tbl-w {
     overflow: hidden;
   }
