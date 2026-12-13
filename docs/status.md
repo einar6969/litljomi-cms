@@ -35,10 +35,6 @@ Nothing. Three initiatives ended on 2026-12-11, accepted by Einar ([history.md](
 
 ## Coming up
 
-### The content list's data: the next initiative
-
-The next initiative, named by Einar on 2026-12-13 when the A2 modernization closed and kept out of #168 and #169: **thumbnails** (the type's `preview.media`), **type-specific columns** (Verk's categories, Starfsfólk's job title), and **counts** on the status tabs and in the sidebar. Thumbnails and columns need field data in `api.entry_list` (an additive view migration, with its security review); the counts need new queries. The approved A2 artifact shows the intended result.
-
 ### DLD's move to `dld.is`
 
 Planned for 14–18 December 2026, and run from DLD's workspace (`docs/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect. **Not on Tuesday 15 December between 14:15 and 15:15 UTC:** Supabase has announced maintenance, and its dashboard, where the statement is run, may not open. Running projects aren't affected.
