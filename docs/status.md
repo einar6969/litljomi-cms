@@ -35,9 +35,9 @@ Nothing. Three initiatives ended on 2026-12-11, accepted by Einar ([history.md](
 
 ## Coming up
 
-### The content list's data (after the A2 modernization)
+### The content list's data: the next initiative
 
-A follow-up initiative of its own, approved in principle by Einar on 2026-12-13 and kept out of #168 and #169: **thumbnails** (the type's `preview.media`), **type-specific columns** (Verk's categories, Starfsfólk's job title), and **counts** on the status tabs and in the sidebar. Thumbnails and columns need field data in `api.entry_list` (an additive view migration, with its security review); the counts need new queries. The approved A2 artifact shows the intended result.
+The next initiative, named by Einar on 2026-12-13 when the A2 modernization closed and kept out of #168 and #169: **thumbnails** (the type's `preview.media`), **type-specific columns** (Verk's categories, Starfsfólk's job title), and **counts** on the status tabs and in the sidebar. Thumbnails and columns need field data in `api.entry_list` (an additive view migration, with its security review); the counts need new queries. The approved A2 artifact shows the intended result.
 
 ### DLD's move to `dld.is`
 
