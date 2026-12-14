@@ -8,11 +8,11 @@ Sections: Design philosophy · Visual foundations · Interaction principles · I
 
 The editor is a working tool for people who publish a site's content a few times a week, in Icelandic. It should feel calm, precise and trustworthy: dense enough to see the work, never cramped, and quiet until something needs attention. The look is Litljómi's own. Geist's type and neutral restraint, and conventions chosen from the Supabase design system, informed it; neither is adopted as a component library.
 
-These principles guide new work. Where a principle names what the editor does, it is built; where it is guidance for new screens, it says so.
+These principles guide new work and its review. They say what to aim for, not what every screen has been audited against; what is built is described in the sections after them.
 
 - **Neutral, role-based colour and a restrained hierarchy.** Colour is chosen by role (surface, line, text, state), not by taste per screen. Most of the interface is black, white and grey; hierarchy comes from type weight, size and spacing before colour.
 - **Green means the site.** The publishing colour hierarchy is Litljómi's: green is reserved for publishing and for what is live, black for everyday primary actions, red for errors and destruction, amber for what needs a look.
-- **One clear primary action per view.** Each screen has at most one filled button. Secondary actions are outlined or quiet.
+- **One clear primary action per view.** A screen should have at most one filled button; secondary actions are outlined or quiet.
 - **Quiet, meaningful status.** Status is a small pill with a word; the word carries the meaning and the colour only supports it. Only an error is tinted. Skýið, the brand's cloud, reports saving.
 - **Motion that reports, never decorates.** Something moves only to say that a state changed ([Motion](#motion)).
 - **Errors in context, and actionable.** An error is said where it happened, in a sentence that says what to do: a refused publish names each field and what to fix there. No toasts.
@@ -21,7 +21,7 @@ These principles guide new work. Where a principle names what the editor does, i
 - **Progressive disclosure.** The everyday actions are in view; the rest is one step away, in „Meira“ or on a row's hover and focus.
 - **Concise, action-oriented copy.** Buttons say what they do („Birta“, „Taka af vef“, „Eyða endanlega“); sentences are short and in plain Icelandic. All copy is Einar's, approved in one batch per piece of work ([working.md](working.md), "What an editor sees").
 - **Density for the content and the audience.** Lists and tables are compact; forms give each field room and keep one readable column.
-- **Accessible controls, comfortable touch.** Every control is reachable and operable by keyboard, has a visible focus ring and a name a screen reader announces, and meets 3:1 at its edge; touch targets are at least 44 px.
+- **Accessible controls, comfortable touch.** Every control should be reachable and operable by keyboard, with a visible focus ring and a name a screen reader announces. The tokens provide the rest: `--control` gives a control's edge 3:1, and `--control-h` makes controls 44 px on touch screens.
 
 ## Visual foundations
 

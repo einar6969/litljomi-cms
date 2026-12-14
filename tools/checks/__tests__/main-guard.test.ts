@@ -109,6 +109,7 @@ describe('isRoutineDocs', () => {
     'docs/environment.md',
     'docs/working.md',
     'docs/new.md',
+    'docs/editor-craft.md',
     'docs/status.md.ts',
     'docs/plans/x/y.md',
     'docs/plans/../../CLAUDE.md',
