@@ -258,7 +258,7 @@
     font-weight: 500;
   }
 
-  /* ---- Skýið, the save status (EntryForm, docs/editor-craft.md, "Motion") ----
+  /* ---- Skýið, the save status (EntryForm, docs/design-system.md, "Motion") ----
      As the Motion Lab drew it: the mark's outline, 30 px wide, a faint outline under the drawn one.
      The label sits to its left, so the cloud stays where it is when the label shows (the slots are
      right-aligned), and the line keeps its height either way: nothing moves. The drawn outline is a

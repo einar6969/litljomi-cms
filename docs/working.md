@@ -55,7 +55,7 @@ Don't read the long documents whole. Open the section your task names.
 
 Routine documentation may be pushed straight to `main`: a fact brought up to date, an issue added or closed, a line of history, a correction, a clearer sentence. **The substance decides.** A change to a guarantee, a security requirement, an architectural decision or an operational policy goes through a pull request and a review wherever it is written: a new rule in `onboarding.md`, say, or an accepted risk in `status.md`.
 
-`main-guard` can't judge that. It reads only which files changed: it lets a push through when every commit either belongs to a merged pull request or touches only `status.md`, `history.md`, `onboarding.md`, `editor-craft.md` and `docs/plans/`. So its passing doesn't show that a change was routine. Every other document goes through a pull request. The guard raises an alert and reverts nothing.
+`main-guard` can't judge that. It reads only which files changed: it lets a push through when every commit either belongs to a merged pull request or touches only `status.md`, `history.md`, `onboarding.md`, `design-system.md` and `docs/plans/`. So its passing doesn't show that a change was routine. Every other document goes through a pull request. The guard raises an alert and reverts nothing.
 
 **Why parallel work lands together** (the rule is in `CLAUDE.md`). Collisions are fixed once, on the integration branch. Reviews against `main` alone miss what two changes do to each other: two migrations with one number, or one database function replaced twice, the second from the old body.
 
@@ -74,7 +74,7 @@ Use whichever does the job with the least access and the least effort; none is a
 ## What an editor sees
 
 - **Copy is Einar's.** New Icelandic strings, whether in `is.ts`, a module or an email, are collected and approved **in one batch per piece of work**, before it merges. Put the batch in the pull request.
-- **Visual work is judged by Einar's eye,** not by its specification or its tests ([the presentation lane](#the-presentation-lane)). The principles are in [editor-craft.md](editor-craft.md).
+- **Visual work is judged by Einar's eye,** not by its specification or its tests ([the presentation lane](#the-presentation-lane)). The principles and conventions are in [design-system.md](design-system.md).
 - **Every change an editor can see gets a line** in the editor changelog ([history.md](history.md)), in the same change.
 - No text promises that withdrawn content is gone from browsers, CDNs or search engines.
 

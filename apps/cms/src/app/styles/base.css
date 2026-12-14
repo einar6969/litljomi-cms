@@ -65,7 +65,7 @@
   --control-h-sm: 32px;
   --icon-btn: 36px;
 
-  /* Motion (docs/editor-craft.md): colour and opacity for hover and focus; a short ease-out for
+  /* Motion (docs/design-system.md): colour and opacity for hover and focus; a short ease-out for
      what opens, closes or changes state. Nothing bounces or travels for decoration. */
   --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);

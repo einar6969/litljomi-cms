@@ -94,7 +94,7 @@ describe('evaluatePush', () => {
 describe('isRoutineDocs', () => {
   const commit = (...paths: string[]): CommitFiles => ({ parents: 1, files: paths.length, paths });
 
-  it.each(['docs/status.md', 'docs/history.md', 'docs/onboarding.md', 'docs/editor-craft.md', 'docs/plans/2027-01-05-x.md'])(
+  it.each(['docs/status.md', 'docs/history.md', 'docs/onboarding.md', 'docs/design-system.md', 'docs/plans/2027-01-05-x.md'])(
     'lets %s through',
     (path) => expect(isRoutineDocs(commit(path))).toBe(true),
   );
@@ -109,6 +109,7 @@ describe('isRoutineDocs', () => {
     'docs/environment.md',
     'docs/working.md',
     'docs/new.md',
+    'docs/editor-craft.md',
     'docs/status.md.ts',
     'docs/plans/x/y.md',
     'docs/plans/../../CLAUDE.md',

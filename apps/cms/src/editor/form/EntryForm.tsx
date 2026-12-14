@@ -536,7 +536,7 @@ const SKY_WORDS: Record<SkyState, string> = {
 const CHECK_PATH = 'M192 266 L236 306 L322 222';
 
 /**
- * Skýið, the save status (docs/editor-craft.md, "Motion"), drawn as the Motion Lab drew it.
+ * Skýið, the save status (docs/design-system.md, "Motion"), drawn as the Motion Lab drew it.
  * The line's text is exactly the autosave state's, one text node, as before: "Vistar…", "Vistað",
  * "Ekki vistað" or nothing; it is `role="status"` except when a save did not land, where the notice
  * above is the alert. That text is also the visible label, visually hidden (clipped) while the

@@ -49,7 +49,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [37](#37) | Rulings on the Phase 4 pre-check | Active in part | Items 1 (the pointer only moves forward) and 6 (editor actions resolve the tenant only through `api.my_tenants` and refuse a type outside its module) stand. The rest is build history |
 | [38](#38) | Rulings on Task 22's security review | Active in part | Item 2's accepted limitation stands: Auth's own `/otp` endpoint reveals whether an address has an account; the CMS's forms don't. Item 3's form is replaced by 72 |
 | [39](#39) | Phase 4 rulings | History | Carried out |
-| [40](#40) | Editor design | History | The first editor design, built; the current look is in the editor-craft document |
+| [40](#40) | Editor design | History | The first editor design, built; the current look is in the design-system document |
 | [41](#41) | The finish line to C3 | Active in part | Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72 |
 | [42](#42) | Rulings at checkpoint C3 | Active in part | Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74 |
 | [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, the CMS's region by 85, link lifetime is 24 hours |
@@ -374,7 +374,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 40
 
-*History. The first editor design, built; the current look is in the editor-craft document.*
+*History. The first editor design, built; the current look is in the design-system document.*
 
 40. **Editor design (Einar, 2026-11-02).** Einar in chat: "Editor design (Einar, 2026-11-02). Authorisation, under G0 and G1 only: add Task 31, editor design, to the plan and `plan-index.json` (after Task 25, before Task 29, low tier; it doesn’t block Task 27), and run it. Record it as a G0 extension quoting these words." and "Goal. The CMS has no styling. Give it Litljómi’s look, so it is pleasant and obvious for a non-technical editor. Desktop first, fully usable on a phone. The look is the same for every client; the tenant’s name shows in the header." and "Two steps, with a stop between" and "Reviews: one combined review per round. The reviewer also looks at the screenshots for layout breaks, contrast and the accent rule. Run your boundary check as usual; a security review only if the diff touches the security boundary. A round with only Minors passes." and "Stop when Task 31 is done and merged. `main` stays where it is. Don’t start Task 27." So:
     1. **Task 31** (Phase 4, Lane A, low tier, dependsOn 25; Task 29 also depends on it; Task 27 does not) carries the full brief: tokens, the accent rule, the two self-hosted fonts with the SIL OFL notice, Tailwind 4 at an exact version at least two weeks old, the CMS's own components, the specific needs, and the two steps with Einar's screenshot approval between them.

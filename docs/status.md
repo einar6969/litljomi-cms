@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-14, after the deployment of `35b33df` (Phase C's last): no difference. Both Vercel projects serve `35b33df` from `production`, and the 63 applied migrations equal `supabase/migrations/`. Ahead of `production`: documentation, and two code comments that cite `editor-craft.md` instead of a deleted plan. Nothing waits to be deployed.
+Last compared with the live systems on 2026-12-14, after the deployment of `35b33df`: no difference. Both Vercel projects serve `35b33df` from `production`, and the 63 applied migrations equal `supabase/migrations/`. Ahead of `production`: documentation, code comments, and `main-guard`'s allowlist (which runs on GitHub from `main`, not from a deployment). Nothing waits to be deployed.
 
 ## Clients
 
@@ -24,7 +24,7 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-Nothing. The UI modernization (A2 and Phase C) ended on 2026-12-14, and three initiatives on 2026-12-11: platform readiness, navigation performance (decision 85) and recovery from a backup (R18, decision 86), each accepted by Einar ([history.md](history.md)). What is prepared or open, each on its own:
+Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](history.md). What is prepared or open, each on its own:
 
 | What | State | Starts when |
 |---|---|---|
@@ -118,4 +118,4 @@ Ideas and deferred work. Each starts only at Einar's word.
 - **B4, the sites with the CMS down:** proven on the hosted project once, in November. Repeat before a client's launch.
 - **B6, before a launch:** an email change confirmed by both addresses on the hosted project; an image answering 404 before publication and 200 after; the DMARC record.
 - **The verification of [environment.md](environment.md) section 4:** no full run is recorded since the link lifetime changed on 2026-11-17.
-- **The editor in Firefox,** and preview in a new tab in Safari and Firefox, haven't been tried. The Phase C editor passed keyboard, pointer, a refusal, a publish and a withdrawal at 1440 and 375 px in WebKit (Playwright's, 2026-12-14), and so did the library and the picker (workstream 2: the picker, the detail sheet, selection, the delete dialogs and focus, touch included) and workstream 3's dialogs, account and sign-in; Playwright's Firefox build still would not start on this Mac (2026-12-14), so none of it has run in Firefox.
+- **The editor in Firefox,** and preview in a new tab in Safari and Firefox, haven't been tried. The current editor passed keyboard, pointer, a refusal, a publish and a withdrawal at 1440 and 375 px in WebKit (Playwright's, 2026-12-14), and so did the library and the picker (the detail sheet, selection, the delete dialogs and focus, touch included), the dialogs, account and sign-in. Playwright's Firefox build still would not start on this Mac (2026-12-14), so none of it has run in Firefox.
