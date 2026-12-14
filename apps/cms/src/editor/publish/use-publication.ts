@@ -137,6 +137,8 @@ export type Publication = {
   check: 'draw' | 'still' | undefined;
   /** The request this page's state answers (its row), for what a refusal names; null before one. */
   answering: PublicationStatusRow | null;
+  /** Titles of the entries a refused publish referred to, by id, as read for it. */
+  titles: Readonly<Record<string, string | null>>;
   /** The status could not be read the last time. */
   loadFailed: boolean;
   /** Why the last request could not be sent, or null. */
@@ -439,5 +441,5 @@ export function usePublication({
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
   const unpublishNow = useCallback(() => send(() => unpublish(entryId), null), [send, unpublish, entryId]);
-  return { state, label, track, check, answering, loadFailed, notice, published, inFlight, publishNow, unpublishNow };
+  return { state, label, track, check, answering, titles, loadFailed, notice, published, inFlight, publishNow, unpublishNow };
 }

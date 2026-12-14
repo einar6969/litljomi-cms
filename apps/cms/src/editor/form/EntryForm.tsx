@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -14,13 +14,15 @@ import { StatusBadge } from '@/ui/StatusBadge';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
-import type { PublicationStatusRow } from '../publish/status';
+import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
+import { referenceLine, type PublicationStatusRow } from '../publish/status';
 import { usePublication, type Publication } from '../publish/use-publication';
 import type { RevisionSummary } from '../revisions';
 import { onSignOut, unsavedStore } from '../unsaved';
 import { changedFields } from './conflict';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
+import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
 import { RevisionHistory } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
@@ -177,13 +179,65 @@ export function EntryForm({
     initialStatus,
   });
   const heading = useRef<HTMLDivElement>(null);
+  // R16: the fields a refused publish names, in the form's order, until another request answers.
+  const order = useMemo(() => [...(titleField ? [titleField.key] : []), ...sections.flatMap((p) => p.keys)], [titleField, sections]);
+  const { answering, titles } = publication;
+  const named = useMemo(
+    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles)),
+    [answering, fields, order, fieldLabels, titles],
+  );
+  // A list item is named by its position in the version refused. The first time the form shows a
+  // refusal it takes the key (`_key`) of the item at that position, so the mark, the link and the
+  // item's number follow the item when the editor moves or removes items; a removed item is no
+  // longer named. (Later edits are held while a publish is decided, so the form then holds that version.)
+  const placedFor = useRef<{ request: string; keys: Map<string, string | null> } | null>(null);
+  const refused = useMemo(() => {
+    if (!named || !answering) return named;
+    if (placedFor.current?.request !== answering.request_id) {
+      const keys = new Map<string, string | null>();
+      for (const f of named) {
+        if (f.item === undefined) continue;
+        const list = latest.current[f.key];
+        const item = Array.isArray(list) ? (list[f.item] as { _key?: unknown } | undefined) : undefined;
+        keys.set(`${f.key}:${f.item}`, typeof item?._key === 'string' ? item._key : null);
+      }
+      placedFor.current = { request: answering.request_id, keys };
+    }
+    const placed: RefusedField[] = [];
+    for (const f of named) {
+      if (f.item === undefined) {
+        placed.push(f);
+        continue;
+      }
+      const itemKey = placedFor.current.keys.get(`${f.key}:${f.item}`) ?? null;
+      const list = data[f.key];
+      const position = itemKey !== null && Array.isArray(list) ? list.findIndex((item) => (item as { _key?: unknown } | null)?._key === itemKey) : -1;
+      if (position !== -1) placed.push({ ...renumbered(f, fieldLabels[f.key] ?? f.key, position), itemKey: itemKey! });
+    }
+    return placed.length > 0 ? placed : null;
+  }, [named, answering, data, fieldLabels]);
+  const refusedByKey = useMemo(() => {
+    const byKey = new Map<string, RefusedField[]>();
+    for (const r of refused ?? []) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
+    return byKey;
+  }, [refused]);
   const field = (key: string) => {
     const f = fieldsByKey.get(key);
-    return f ? (
-      <div key={`${f.key}:${generation}`} data-title-field={f.key === titleKey ? '' : undefined}>
-        <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} onChange={(value) => change(f.key, value)} />
+    if (!f) return null;
+    const problems = refusedByKey.get(f.key);
+    return (
+      <div key={`${f.key}:${generation}`} data-field={f.key} data-refused={problems ? '' : undefined} data-title-field={f.key === titleKey ? '' : undefined}>
+        <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
+          <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} onChange={(value) => change(f.key, value)} />
+        </RefusedItems.Provider>
+        {problems?.map((p, i) => (
+          <p key={i} className="err refusal-line" data-testid={`refusal-${f.key}`}>
+            <Icon name="alert" />
+            {p.line}
+          </p>
+        ))}
       </div>
-    ) : null;
+    );
   };
 
   return (
@@ -209,7 +263,7 @@ export function EntryForm({
         trashQuestion={
           trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
         }
-        notes={<PublicationNotes publication={publication} />}
+        notes={<PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
       />
       <div className="ed-page">
         {restored ? (
@@ -225,10 +279,18 @@ export function EntryForm({
           <SaveProblem state={autosave.state} retry={autosave.retry} />
         )}
         <form onSubmit={(e) => e.preventDefault()} className="ed-form">
-          <div ref={heading} className="ed-head">
+          <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={titleField && refusedByKey.has(titleField.key) ? '' : undefined}>
             <p className="ed-kicker">{kicker}</p>
             {titleField ? (
-              <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+              <>
+                <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+                {refusedByKey.get(titleField.key)?.map((p, i) => (
+                  <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
+                    <Icon name="alert" />
+                    {p.line}
+                  </p>
+                ))}
+              </>
             ) : (
               <h1>{fixedHeading ?? title}</h1>
             )}
@@ -320,16 +382,64 @@ function PublicationSummary({ publication }: { publication: Publication }) {
 }
 
 /**
+ * R16: the strip under the bar for a refused publish that names its fields: how many need fixing,
+ * and one link to each (a list item by its label and number). A link brings its field into view
+ * under the bar and puts the focus in it; a list item's link opens that item.
+ */
+function RefusalStrip({ fields }: { fields: RefusedField[] }) {
+  return (
+    <div className="bar-strip refusal" data-testid="publish-refusal">
+      <strong>{t.publish.invalid}</strong>
+      <span>{refusalCount(fields.length)}</span>
+      <span className="refusal-gap" />
+      <span className="refusal-links">
+        {fields.map((f) => (
+          <a key={`${f.key}:${f.item ?? ''}`} href={`#field-${f.key}`} className="refusal-link" onClick={(e) => (e.preventDefault(), goToField(f))}>
+            {f.name}
+            <Icon name="arrowRight" />
+          </a>
+        ))}
+      </span>
+    </div>
+  );
+}
+
+const FOCUSABLE = 'input:not([type="hidden"]), textarea, select, [contenteditable="true"], button, [tabindex]:not([tabindex="-1"])';
+
+/** Brings a named field (or one of its list's items) into view, opens the item and focuses it. */
+function goToField(f: RefusedField) {
+  const wrap = document.querySelector<HTMLElement>(`[data-field="${CSS.escape(f.key)}"]`);
+  if (!wrap) return;
+  let target: HTMLElement = wrap;
+  if (f.itemKey !== undefined) {
+    const item = wrap.querySelector(`[data-item-key="${CSS.escape(f.itemKey)}"]`);
+    if (item instanceof HTMLElement) {
+      // A list that closes its items opens this one (it listens for the event).
+      item.dispatchEvent(new CustomEvent(OPEN_ITEM_EVENT, { bubbles: true }));
+      target = item;
+    }
+  }
+  const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  target.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
+  // The field's own control first (`#field-<key>`), else the first that takes focus; a file input
+  // is visually hidden but reached through its label.
+  const own = f.item === undefined ? document.getElementById(`field-${f.key}`) : null;
+  const control = own?.matches(FOCUSABLE) ? own : (target.querySelector<HTMLElement>(`[data-item-body] ${FOCUSABLE}`) ?? target.querySelector<HTMLElement>(FOCUSABLE));
+  control?.focus({ preventScroll: true });
+}
+
+/**
  * What the publication has to say under the bar: a request that could not be sent, a status that
  * could not be read, and a state that went wrong, with its detail and what it names.
  */
-function PublicationNotes({ publication }: { publication: Publication }) {
+function PublicationNotes({ publication, refusal }: { publication: Publication; refusal: ReactNode }) {
   const { state, loadFailed, notice } = publication;
   const failed = state?.tone === 'error';
   if (!failed && !loadFailed && !notice) return null;
   return (
     <>
-      {failed ? (
+      {/* A refusal that names its fields says so with links (R16); any other failure in words. */}
+      {refusal ?? (failed ? (
         <div className="bar-strip" data-testid="publish-refusal">
           <strong>{state.label}</strong>
           {state.lines ? (
@@ -339,9 +449,13 @@ function PublicationNotes({ publication }: { publication: Publication }) {
               ))}
             </ul>
           ) : null}
-          {state.detail ? <p data-testid="publish-detail">{state.detail}</p> : null}
+          {state.detail ? (
+            <p data-testid="publish-detail">
+              {state.label === t.publish.deliveryFailed ? `${state.detail} ${t.publish.refusal.draftUnchanged}` : state.detail}
+            </p>
+          ) : null}
         </div>
-      ) : null}
+      ) : null)}
       {loadFailed ? <Notice role="note">{t.publish.statusUnavailable}</Notice> : null}
       {notice ? (
         <Notice tone="error" role="alert">

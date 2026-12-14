@@ -346,6 +346,76 @@
     letter-spacing: -0.01em;
   }
 
+  /* R16: a refusal's strip links to the fields it names; each field gets the error look and a line. */
+  .bar-strip.refusal {
+    align-items: center;
+  }
+
+  .refusal-gap {
+    flex: 1;
+  }
+
+  .refusal-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .refusal-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--canvas);
+    box-shadow: inset 0 0 0 1px var(--danger-line);
+    color: var(--danger-text);
+    font-weight: 500;
+    text-decoration: none;
+    transition: box-shadow var(--t-0-out) var(--ease-out);
+  }
+
+  .refusal-link:hover {
+    box-shadow: inset 0 0 0 1px var(--danger-text);
+    transition-duration: var(--t-0);
+  }
+
+  .refusal-link .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  [data-field] {
+    scroll-margin-top: 120px;
+  }
+
+  .refusal-line {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .refusal-line .ic {
+    margin-top: 2px;
+    width: 14px;
+    height: 14px;
+  }
+
+  [data-refused] > .fld :is(input:not([type='file'], [type='checkbox'], [type='radio']), textarea, select),
+  [data-refused] > .fld .drop,
+  [data-refused] > .fld .seg {
+    border-color: var(--danger);
+    background-color: var(--danger-bg);
+  }
+
+  .li[data-refused] {
+    scroll-margin-top: 120px;
+    outline: 2px solid var(--danger);
+    outline-offset: 2px;
+  }
+
   /* The history panel's top: the state and what it means. */
   .hist-state {
     display: flex;

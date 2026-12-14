@@ -454,6 +454,25 @@ export const is = {
     changedDetail: 'Á vefnum er síðasta birta útgáfan. Birtu til að setja breytingarnar þangað.',
     // A10 (draft): a publish refused for a reference, one line per reference:
     // "{field}: {target} {reason}", e.g. "Tengd verk 2: „Vorhátíð“ er ekki birt."
+    // Phase C copy batch (R16): a refusal that says what to fix. The strip under the bar, then one
+    // line under each field it names, from the problem's code, never its message (S25).
+    refusal: {
+      countOne: '{n} reitur þarfnast lagfæringar',
+      countMany: '{n} reitir þarfnast lagfæringar',
+      required: 'Fylltu út þennan reit til að geta birt.',
+      emptyItem: 'Atriði {n} er tómt. Fylltu það út eða fjarlægðu það.',
+      listMinOne: 'Bættu við að minnsta kosti einu atriði til að geta birt.',
+      listMinMany: 'Hér þurfa að vera að minnsta kosti {n} atriði til að geta birt.',
+      tooMany: 'Of mörg atriði. Fjarlægðu einhver og birtu aftur.',
+      tooLong: 'Textinn er of langur. Styttu hann og birtu aftur.',
+      notAnOption: 'Veldu einn af kostunum.',
+      videoTitle: 'Myndbandið þarf titil til að geta birt.',
+      videoStill: 'Myndbandið þarf kyrrmynd til að geta birt.',
+      invalidLink: 'Slóðin er ekki gild. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /.',
+      generic: 'Athugaðu þennan reit og birtu aftur.',
+      // After „Kerfisstjóra hefur verið gert viðvart.“ when the delivery failed.
+      draftUnchanged: 'Uppkastið er óbreytt.',
+    },
     reference: {
       line: '{field}: {target} {reason}',
       unpublished: 'er ekki birt.',

@@ -234,7 +234,7 @@ function fieldKeysOf(error: Record<string, unknown>): string[] {
 }
 
 /** "Tengd verk 3: „Vorhátíð“ er ekki birt." */
-function referenceLine(ref: RefusedReference, labels: Readonly<Record<string, string>>, titles: Readonly<Record<string, string | null>>): string | null {
+export function referenceLine(ref: RefusedReference, labels: Readonly<Record<string, string>>, titles: Readonly<Record<string, string | null>>): string | null {
   const match = REF_FIELD.exec(ref.path);
   if (!match) return null;
   const key = match[1]!;
