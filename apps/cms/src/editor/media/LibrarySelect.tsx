@@ -109,7 +109,7 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
             setAsking(false);
             if (focusAfter.current) {
               focusAfter.current = false;
-              document.querySelector<HTMLElement>('[data-testid="library-grid"] a[tabindex="0"], [data-testid="library-grid"] a')?.focus();
+              document.querySelector<HTMLElement>('a[data-file-id][tabindex="0"], a[data-file-id]')?.focus();
             }
           }}
           returnFocus={deleteButton}
