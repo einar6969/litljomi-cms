@@ -200,47 +200,53 @@ describe('NumberField', () => {
 describe('BooleanField', () => {
   const radios = () => [...container.querySelectorAll<HTMLInputElement>('input[type="radio"]')];
   const labelled = (text: string) => radios().find((r) => r.closest('label')?.textContent === text)!;
+  const toggle = () => $<HTMLButtonElement>('button[role="switch"]')!;
 
-  it('shows the stored answer and saves Já, Nei and "not specified"', async () => {
+  it('an optional field is a switch named by its label: on is Já, off is Nei', async () => {
     const onChange = vi.fn();
     await render(<BooleanField {...field} value={true} onChange={onChange} />);
-    expect(labelled(t.editor.boolean.yes).checked).toBe(true);
-    await act(async () => labelled(t.editor.boolean.no).click());
-    await act(async () => labelled(t.editor.boolean.unset).click());
-    expect(onChange.mock.calls).toEqual([[false], [undefined]]);
+    expect(toggle().getAttribute('aria-checked')).toBe('true');
+    expect(document.getElementById(toggle().getAttribute('aria-labelledby')!)?.textContent).toBe('Reitur');
+    await act(async () => toggle().click());
+    expect(onChange).toHaveBeenLastCalledWith(false);
+    await render(<BooleanField {...field} value={undefined} onChange={onChange} />);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    await act(async () => toggle().click());
+    expect(onChange).toHaveBeenLastCalledWith(true);
   });
 
-  it('shows false as Nei, and an empty optional field as "not specified"', async () => {
-    await render(<BooleanField {...field} value={false} onChange={vi.fn()} />);
-    expect(labelled(t.editor.boolean.no).checked).toBe(true);
-    await render(<BooleanField {...field} value={undefined} onChange={vi.fn()} />);
-    expect(labelled(t.editor.boolean.unset).checked).toBe(true);
+  it('toggles from its label too', async () => {
+    const onChange = vi.fn();
+    await render(<BooleanField {...field} value={false} onChange={onChange} />);
+    await act(async () => container.querySelector<HTMLLabelElement>('label')!.click());
+    expect(onChange).toHaveBeenLastCalledWith(true);
   });
 
-  it('is one radio group named by the field label, so the arrow keys move between its choices', async () => {
-    await render(<BooleanField {...field} value={undefined} onChange={vi.fn()} />);
-    const group = $<HTMLFieldSetElement>('fieldset#field-x')!;
-    expect(group.querySelector('legend')?.textContent).toBe('Reitur');
-    expect(new Set(radios().map((r) => r.name))).toEqual(new Set(['field-x']));
-    expect(radios().every((r) => r.tabIndex === 0 && !r.disabled)).toBe(true);
+  it("describes the switch with the field's help", async () => {
+    await render(<BooleanField {...field} help="Sést á forsíðu." value={false} onChange={vi.fn()} />);
+    expect(document.getElementById(toggle().getAttribute('aria-describedby')!)?.textContent).toBe('Sést á forsíðu.');
   });
 
-  it('marks a required field: no "not specified" choice, nothing chosen until answered', async () => {
+  it('a required field stays a radio group, Já and Nei, nothing chosen until answered', async () => {
     const onChange = vi.fn();
     await render(<BooleanField {...field} required value={undefined} onChange={onChange} />);
     expectMarker(true);
+    const group = $<HTMLFieldSetElement>('fieldset#field-x')!;
+    expect(group.querySelector('legend')?.textContent).toContain('Reitur');
     expect(radios().map((r) => r.closest('label')?.textContent)).toEqual([t.editor.boolean.yes, t.editor.boolean.no]);
-    expect(radios().every((r) => r.required && !r.checked)).toBe(true);
+    expect(radios().every((r) => r.required && !r.checked && r.name === 'field-x')).toBe(true);
     await act(async () => labelled(t.editor.boolean.no).click());
     expect(onChange).toHaveBeenCalledWith(false);
   });
 
-  it('names a stored value that is not a boolean in an error and chooses nothing', async () => {
+  it('names a stored value that is not a boolean in an error', async () => {
     await render(<BooleanField {...field} value="já" onChange={vi.fn()} />);
     expect(alertText()).toBe(t.editor.invalidStored);
+    expect(toggle().getAttribute('aria-checked')).toBe('false');
+    expect(toggle().getAttribute('aria-describedby')).toBe(fieldErrorId('field-x'));
+    await render(<BooleanField {...field} required value="já" onChange={vi.fn()} />);
     expect(radios().some((r) => r.checked)).toBe(false);
     expect($('fieldset')?.getAttribute('aria-describedby')).toBe(fieldErrorId('field-x'));
-    expect($('legend')?.textContent).not.toContain(t.editor.invalidStored);
   });
 });
 
@@ -378,7 +384,9 @@ describe('EntryForm with the scalar kinds', () => {
       />,
     );
     await type($<HTMLInputElement>('#field-capacity')!, '120');
-    await act(async () => [...container.querySelectorAll<HTMLInputElement>('input[name="field-freeEntry"]')].find((r) => r.value === 'no')!.click());
+    // The switch: on, then off, which is Nei (false).
+    await act(async () => $<HTMLButtonElement>('#field-freeEntry')!.click());
+    await act(async () => $<HTMLButtonElement>('#field-freeEntry')!.click());
     await choose($<HTMLSelectElement>('#field-category')!, 'workshop');
     await type($<HTMLInputElement>('#field-doorsOpen')!, '2026-11-14T19:30');
     await act(async () => vi.advanceTimersByTime(1500));

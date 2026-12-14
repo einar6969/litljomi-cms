@@ -31,14 +31,14 @@ test('number, boolean, select and datetime inputs are keyboard-operable and auto
     await expect(page.getByRole('alert').filter({ hasText: t.editor.number.invalid })).toHaveCount(0);
   });
 
-  await test.step('boolean: a radio group named by its label, answered with the keyboard', async () => {
-    const group = page.getByRole('group', { name: 'Free entry' });
-    await expect(group.getByRole('radio', { name: t.editor.boolean.unset })).toBeChecked();
-    await group.getByRole('radio', { name: t.editor.boolean.yes }).focus();
+  await test.step('boolean: an optional yes/no is a switch named by its label, used with the keyboard', async () => {
+    const toggle = page.getByRole('switch', { name: 'Free entry' });
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
+    await toggle.focus();
     await page.keyboard.press('Space');
-    await expect(group.getByRole('radio', { name: t.editor.boolean.yes })).toBeChecked();
-    await page.keyboard.press('ArrowRight');
-    await expect(group.getByRole('radio', { name: t.editor.boolean.no })).toBeChecked();
+    await expect(toggle).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Enter');
+    await expect(toggle).toHaveAttribute('aria-checked', 'false');
   });
 
   await test.step('select: the empty choice first, then the options, chosen with the keyboard', async () => {
@@ -62,22 +62,23 @@ test('number, boolean, select and datetime inputs are keyboard-operable and auto
   // The saved draft holds the typed values: they come back after a reload.
   await page.reload();
   await expect(page.getByLabel('Capacity')).toHaveValue('120');
-  await expect(page.getByRole('group', { name: 'Free entry' }).getByRole('radio', { name: t.editor.boolean.no })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Free entry' })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByLabel('Category')).toHaveValue('workshop');
   await expect(page.getByLabel('Doors open')).toHaveValue('2026-11-14T19:30');
 });
 
-test('clearing the inputs saves an event without the values', async ({ page }) => {
+test('clearing the inputs saves an event without the values, and an optional yes/no as Nei', async ({ page }) => {
   await createEvent(page);
   await page.getByLabel('Title').fill('Fyrirlestur');
   await page.getByLabel('Capacity').fill('30');
-  await page.getByRole('group', { name: 'Free entry' }).getByRole('radio', { name: t.editor.boolean.yes }).check();
+  await page.getByRole('switch', { name: 'Free entry' }).click();
   await page.getByLabel('Category').selectOption('talk');
   await page.getByLabel('Doors open').fill('2026-12-01T18:00');
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
 
   await page.getByLabel('Capacity').fill('');
-  await page.getByRole('group', { name: 'Free entry' }).getByRole('radio', { name: t.editor.boolean.unset }).check();
+  // An optional yes/no is a switch (Phase C): off is Nei, and there is no „Ekki tilgreint“ any more.
+  await page.getByRole('switch', { name: 'Free entry' }).click();
   await page.getByLabel('Category').selectOption('');
   await page.getByLabel('Doors open').fill('');
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
@@ -85,7 +86,7 @@ test('clearing the inputs saves an event without the values', async ({ page }) =
   await page.reload();
   await expect(page.getByLabel('Title')).toHaveValue('Fyrirlestur');
   await expect(page.getByLabel('Capacity')).toHaveValue('');
-  await expect(page.getByRole('group', { name: 'Free entry' }).getByRole('radio', { name: t.editor.boolean.unset })).toBeChecked();
+  await expect(page.getByRole('switch', { name: 'Free entry' })).toHaveAttribute('aria-checked', 'false');
   await expect(page.getByLabel('Category')).toHaveValue('');
   await expect(page.getByLabel('Doors open')).toHaveValue('');
 });

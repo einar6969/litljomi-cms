@@ -1,25 +1,69 @@
 'use client';
 
 import { t } from '@/i18n/is';
-import { describedByOf, FieldGroup } from '@/ui/Field';
+import { describedByOf, FieldGroup, fieldErrorId, fieldHelpId } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 
 type Choice = { key: string; label: string; value: boolean | undefined };
 
 /**
- * Yes or no, as radio buttons in a group named by the field's label. A required field must be
- * answered and `false` (Nei) is an answer, which a single checkbox could not tell apart from
- * unanswered (M2-03). An optional field also offers "not specified", which clears it. The arrow
- * keys move between the choices, as in any radio group.
+ * Yes or no (Phase C, Reitir). An optional field is a switch, `role="switch"`, named by the field's
+ * label and described by its help: on is yes, off is no. A required field must be answered and
+ * `false` (Nei) is an answer, which a switch could not tell apart from unanswered (M2-03): it stays a
+ * radio group, Já and Nei, the arrow keys moving between them.
  */
-export function BooleanField({ id, label, required, value, onChange }: FieldProps) {
+export function BooleanField(props: FieldProps) {
+  return props.required ? <YesNo {...props} /> : <Switch {...props} />;
+}
+
+function Switch({ id, label, help, value, onChange }: FieldProps) {
+  // A stored value that is not a boolean is off, and named in an error until the switch is used.
+  const error = value !== undefined && value !== null && typeof value !== 'boolean' ? t.editor.invalidStored : null;
+  const on = value === true;
+  const labelId = `${id}-label`;
+  return (
+    <div className="fld">
+      <div className="switch-row">
+        <span className="switch-text">
+          {/* A label for the switch: clicking it toggles the switch too. */}
+          <label id={labelId} htmlFor={id} className="lab">
+            {label}
+          </label>
+          {help ? (
+            <span id={fieldHelpId(id)} className="help">
+              {help}
+            </span>
+          ) : null}
+        </span>
+        <button
+          type="button"
+          role="switch"
+          id={id}
+          className="switch"
+          aria-checked={on}
+          aria-labelledby={labelId}
+          aria-describedby={describedByOf(id, { help, error })}
+          onClick={() => onChange(!on)}
+        >
+          <span aria-hidden="true" />
+        </button>
+      </div>
+      {error ? (
+        <span id={fieldErrorId(id)} role="alert" className="err">
+          {error}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function YesNo({ id, label, required, value, onChange }: FieldProps) {
   const current = typeof value === 'boolean' ? value : undefined;
   // A stored value that is not a boolean selects no choice and is named in an error.
   const error = value !== undefined && value !== null && typeof value !== 'boolean' ? t.editor.invalidStored : null;
   const choices: Choice[] = [
     { key: 'yes', label: t.editor.boolean.yes, value: true },
     { key: 'no', label: t.editor.boolean.no, value: false },
-    ...(required ? [] : [{ key: 'unset', label: t.editor.boolean.unset, value: undefined }]),
   ];
   return (
     <FieldGroup id={id} label={label} required={required} error={error} describedBy={describedByOf(id, { error })}>

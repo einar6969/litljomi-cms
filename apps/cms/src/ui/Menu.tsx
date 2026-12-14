@@ -1,7 +1,7 @@
 'use client';
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
-import type { ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { Icon } from './Icon';
 
 type MenuProps = {
@@ -20,13 +20,25 @@ type MenuProps = {
  * typeahead, Escape and focus back to the trigger.
  */
 export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn' }: MenuProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger className={triggerClassName} aria-label={label} title={label}>
+      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} aria-label={label} title={label}>
         <Icon name="more" size={20} />
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="menu" align="end" sideOffset={6} collisionPadding={12}>
+        <DropdownMenu.Content
+          className="menu"
+          align="end"
+          sideOffset={6}
+          collisionPadding={12}
+          // Focus back to the trigger as the menu closes, said outright: WebKit lost it otherwise.
+          // While an item's dialog is open the trigger is inert, so the dialog keeps the focus.
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            trigger.current?.focus();
+          }}
+        >
           {children}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

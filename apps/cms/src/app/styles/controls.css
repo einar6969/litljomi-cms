@@ -878,4 +878,137 @@
       min-height: 44px;
     }
   }
+
+  /* ---- Phase C field refinements (Reitir) ---- */
+  /* An optional yes/no: the label and its help, and the switch at the end. */
+  .switch-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .switch-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .switch {
+    flex: none;
+    display: flex;
+    justify-content: flex-start;
+    width: 40px;
+    height: 24px;
+    min-height: 0;
+    padding: 2px;
+    border: 0;
+    border-radius: 999px;
+    background: var(--control);
+    cursor: pointer;
+    transition: background-color var(--t-1) var(--ease-out);
+  }
+
+  .switch[aria-checked='true'] {
+    justify-content: flex-end;
+    background: var(--ink);
+  }
+
+  .switch > span {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: var(--sh-1);
+  }
+
+  /* The alt-text warning: a nudge, in the warning's colours. */
+  .alt-missing {
+    display: inline-flex;
+    align-self: flex-start;
+    align-items: center;
+    gap: 6px;
+    min-height: 22px;
+    padding: 1px 8px;
+    border: 1px solid var(--warn-line);
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    font: 500 12px/18px var(--body);
+  }
+
+  .alt-missing .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* A video address, recognised: a card. */
+  .vcard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 2px;
+    padding: 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--ink);
+  }
+
+  .vcard-play {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 64px;
+    height: 36px;
+    border-radius: 4px;
+    background: #262626;
+    color: #fff;
+  }
+
+  .vcard-play .ic {
+    fill: currentColor;
+  }
+
+  /* A list of groups: each item closes to its summary. */
+  .li-all {
+    align-self: flex-end;
+    margin-bottom: -4px;
+  }
+
+  .li-sum {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    min-height: var(--icon-btn);
+    padding: 0 8px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    font: 500 14px/20px var(--body);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .li-sum:hover {
+    background: var(--hover);
+  }
+
+  .li-num {
+    color: var(--ink-subtle);
+    font: 500 12px/16px var(--mono);
+  }
+
+  .li-title {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }

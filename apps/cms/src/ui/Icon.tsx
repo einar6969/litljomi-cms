@@ -78,6 +78,7 @@ const PATHS: Record<string, ReactNode> = {
     </>
   ),
   orderedList: <path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />,
+  play: <path d="M8 5v14l11-7z" />,
   plus: <path d="M12 5v14M5 12h14" />,
   quote: <path d="M10 7H5v6h4c0 2-1 3-3 4M20 7h-5v6h4c0 2-1 3-3 4" />,
   search: (
