@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   purgeAssetsAction,
   purgeEntryAction,
@@ -98,6 +98,12 @@ function TrashItem({ tenantSlug, row, actions }: { tenantSlug: string; row: Tras
   const [state, setState] = useState<RowState>({ step: 'idle' });
   const [ask, setAsk] = useState<AskState | null>(null);
   const purgeButton = useRef<HTMLButtonElement>(null);
+  const refusalClose = useRef<HTMLButtonElement>(null);
+  // The question's buttons give way to the refusal: its „Loka“ takes the focus, as „Hætta við“ had it.
+  const refused = ask?.step === 'refused';
+  useEffect(() => {
+    if (refused) refusalClose.current?.focus();
+  }, [refused]);
 
   const restore = async () => {
     setState({ step: 'busy' });
@@ -174,11 +180,13 @@ function TrashItem({ tenantSlug, row, actions }: { tenantSlug: string; row: Tras
         >
           {(close, lock) =>
             ask.step === 'refused' ? (
-              <div className="dlg-ask" role="alert">
-                <p>{ask.message}</p>
-                {ask.uses && ask.uses.length > 0 ? <UsesList uses={ask.uses} /> : null}
+              <div className="dlg-ask">
+                <div role="alert" className="dlg-ask">
+                  <p>{ask.message}</p>
+                  {ask.uses && ask.uses.length > 0 ? <UsesList uses={ask.uses} /> : null}
+                </div>
                 <div className="dlg-acts">
-                  <Button onClick={close} data-autofocus="">
+                  <Button ref={refusalClose} onClick={close} data-autofocus="">
                     {t.app.helpDialog.close}
                   </Button>
                 </div>

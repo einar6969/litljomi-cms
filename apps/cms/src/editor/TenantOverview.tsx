@@ -162,7 +162,7 @@ export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, o
               <Link href={base} className="dash-more">
                 {t.entries.filter.clear}
               </Link>
-            ) : waitingTotal > listed.length && listed.length > 0 ? (
+            ) : waitingTotal > listed.length ? (
               <Link href={`${base}?breytingar=1#site-state`} className="dash-more">
                 {t.overview.showAll}
               </Link>

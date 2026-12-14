@@ -281,10 +281,29 @@ describe('TrashList', () => {
     await click(button(d.purgeConfirmButton, dialog()!));
     expect(dialog()?.querySelector('h2')?.textContent).toBe(d.page.purgeRefusedTitle);
     expect(dialog()?.querySelector('[role="alert"] p')?.textContent).toBe(text);
-    await click(button(t.app.helpDialog.close, dialog()!));
+    expect(document.activeElement).toBe(button(t.app.helpDialog.close, dialog()!.querySelector('.dlg-acts')!));
+    await click(button(t.app.helpDialog.close, dialog()!.querySelector('.dlg-acts')!));
     await vi.waitFor(() => expect(dialog()).toBeNull());
     expect(button(d.restore, row(ENTRY))).toBeDefined();
     expect(row(ENTRY).querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('stays open and locked while the purge runs: Escape and „Hætta við" do nothing', async () => {
+    const actions = fakeActions();
+    let answer: (value: unknown) => void = () => undefined;
+    actions.purgeEntry.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+    await show(actions);
+    await click(button(d.purge, row(ENTRY)));
+    await click(button(d.purgeConfirmButton, dialog()!));
+    expect(button(d.cancel, dialog()!)?.disabled).toBe(true);
+    expect(button(d.deleting, dialog()!)?.disabled).toBe(true);
+    await act(async () => {
+      dialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(dialog()).not.toBeNull();
+    await act(async () => answer({ ok: true, result: 'deleted', uses: [] }));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(row(ENTRY).textContent).toContain(d.page.purged);
   });
 
   it('a file in use is refused with where it is used, with links, in the same dialog', async () => {

@@ -172,8 +172,13 @@
 
   /* One line a row from 768 px: the title, then its type after a dot. */
   .dash .tbl td {
+    height: auto;
     padding-top: 10px;
     padding-bottom: 10px;
+  }
+
+  .dash .tbl td:last-child {
+    white-space: nowrap;
   }
 
   .dash .tbl a.t {

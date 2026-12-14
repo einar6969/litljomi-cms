@@ -202,7 +202,7 @@ export async function loadTenantOverview(
       : rows<OverviewEntry>(entries().select(ENTRY_COLUMNS).eq('tenant_id', tenantId).in('id', listed)),
     listed.length === 0 || withMedia.size === 0
       ? ({ ok: true, value: [] } satisfies Read<MediaRef[]>)
-      : rows<MediaRef>(client.from('draft_asset_refs').select('entry_id, asset_id, type, path').eq('tenant_id', tenantId).in('entry_id', listed)),
+      : rows<MediaRef>(client.from('draft_asset_refs').select('entry_id, asset_id, type, path').eq('tenant_id', tenantId).in('entry_id', listed).order('asset_id')),
     needsCounts
       ? count(entries().select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).not('first_published_at', 'is', null).is('archived_at', null))
       : null,
@@ -212,7 +212,9 @@ export async function loadTenantOverview(
   // In `waitingIds`' order: a request gone wrong before what is merely changed.
   const position = new Map(listed.map((id, i) => [id, i]));
   const waitingSorted = mapRead(waitingRows, (found) => [...found].sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0)));
-  // A picture is decoration: a failed read leaves the rows without one. The first file at the type's path.
+  // A picture is decoration: a failed read leaves the rows without one. The first file at the type's
+  // path, by id, so a gallery shows the same one each time. The view leaves archived entries out, so
+  // an archived entry that waits keeps an empty box.
   const thumbs = new Map<string, string | null>();
   for (const row of waitingSorted.ok ? waitingSorted.value : []) if (withMedia.has(row.type)) thumbs.set(row.id, null);
   for (const ref of refs.ok ? refs.value : []) {

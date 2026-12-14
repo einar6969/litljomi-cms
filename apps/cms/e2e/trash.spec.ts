@@ -106,7 +106,10 @@ test.describe('entries', () => {
     const refused = page.getByRole('dialog', { name: d.page.purgeRefusedTitle });
     await expect(refused.getByRole('alert')).toHaveText(new RegExp(`^(${escape(d.page.stillPublic)}|${escape(d.page.inFlight)})$`));
     await shots(page, 'trash-refusal', refused);
-    await refused.getByRole('button', { name: t.app.helpDialog.close }).click();
+    // Its „Loka“ (the footer's, beside the corner's close) has the focus, as „Hætta við“ had.
+    const closeRefusal = refused.locator('.dlg-acts').getByRole('button', { name: t.app.helpDialog.close });
+    await expect(closeRefusal).toBeFocused();
+    await closeRefusal.click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(row.getByRole('button', { name: d.purge })).toBeFocused();
 

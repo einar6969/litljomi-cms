@@ -492,6 +492,10 @@
       border-color: var(--muted);
     }
 
+    .dash .entry-table td {
+      padding: 0;
+    }
+
     .dash .tbl a.t {
       display: flex;
       align-items: flex-end;
