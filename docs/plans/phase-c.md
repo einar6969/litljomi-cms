@@ -1,13 +1,13 @@
 # Phase C: interface refinement, the master plan
 
-**Status: approved by Einar on 2026-12-14, with every decision (below). Workstream 1 released on 2026-12-14; workstream 2 is next.** The pull requests in each plan are a guide, not a contract. Split, merge or reorder them where the code shows a better cut, as long as the safeguards for each kind of change still apply.
+**Status: approved by Einar on 2026-12-14, with every decision (below). Workstreams 1 and 2 released on 2026-12-14; workstream 3 is next.** The pull requests in each plan are a guide, not a contract. Split, merge or reorder them where the code shows a better cut, as long as the safeguards for each kind of change still apply.
 
 Phase C brings the screens Phase B didn't reach up to the A2 standard. A2 is the Geist look of the content list, approved on 2026-12-13 ([editor-craft.md](../editor-craft.md)). Phase C keeps every functional and security guarantee, and it reopens no design decision.
 
 | Workstream | Plan | What ships |
 |---|---|---|
 | 1. The entry editor, fields and publishing | **Released 2026-12-14** ([history.md](../history.md)) | The editor bar, the centred form with sections, the history panel, Meira, field-level refusals (R16), the field refinements |
-| 2. The media library and picker | [phase-c-media.md](phase-c-media.md) | One library toolbar with counted tabs, selection by checkbox, the detail panel, the picker's preview pane |
+| 2. The media library and picker | **Released 2026-12-14** ([history.md](../history.md)) | One library toolbar with counted tabs, selection by checkbox, the detail panel, the picker's preview pane |
 | 3. The dashboard, account and the rest | [phase-c-secondary.md](phase-c-secondary.md) | D1, account rows, the sign-in pages refined, trash, help, the tenant chooser and error pages |
 
 ## The design reference
@@ -90,7 +90,7 @@ The mock tenant „Teiknistofan“ and its entries never enter code. Real words 
 ## Sequence
 
 1. **WS1, five pull requests:** sections, the publication hook, the editor frame, R16, the fields. Then one release after Einar's look, already authorized.
-2. **WS2, three pull requests:** library toolbar, selection and detail, the picker. Then a release after his look.
+2. **WS2:** released as one pull request (#179) after his look.
 3. **WS3, four pull requests:** dashboard, account, sign-in, the remaining pages. Then a release after his look.
 
 The workstreams run one after another, not side by side. That way each one builds on the shared pieces as they landed, and no integration branch is needed (CLAUDE.md). Inside a workstream, pull requests land in order, each on its own branch off `main`.
