@@ -30,7 +30,7 @@ type Steps = { at: number; labels: readonly [string, string, string] };
  * live check's retry names itself as the third step, never „Birt á vef“; and „Birt á vef“ itself only
  * for a moment after this page saw it happen (`done`). Every other state is the pill's.
  */
-function stepsOf(label: string | null, done: boolean): Steps | null {
+export function stepsOf(label: string | null, done: boolean): Steps | null {
   if (label === t.publish.inProgress) return { at: 0, labels: STEPS };
   if (label === t.publish.revalidated) return { at: 1, labels: STEPS };
   if (label === t.publish.notConfirmedRetrying) return { at: 2, labels: [STEPS[0], STEPS[1], label] };
@@ -47,10 +47,18 @@ export function PublicationState({ publication }: { publication: Publication }) 
   const { state, label, check } = publication;
   // "Birt á vef" seen to happen on this page: the steps stay, all done, for a moment.
   const [done, setDone] = useState(false);
+  // Once the steps have shown it done, the pill's check is still: it is not drawn a second time.
+  const [shownDone, setShownDone] = useState(false);
   useEffect(() => {
-    if (check !== 'draw') return;
+    if (check !== 'draw') {
+      setShownDone(false);
+      return;
+    }
     setDone(true);
-    const rest = setTimeout(() => setDone(false), DONE_MS);
+    const rest = setTimeout(() => {
+      setDone(false);
+      setShownDone(true);
+    }, DONE_MS);
     return () => clearTimeout(rest);
   }, [check]);
   const steps = stepsOf(state?.label ?? null, done);
@@ -72,7 +80,8 @@ export function PublicationState({ publication }: { publication: Publication }) 
             ))}
           </ol>
           <span className="steps-short" aria-hidden="true">
-            <span className="num">{Math.min(steps.at + 1, 3)}/3</span>
+            {/* The count while the request is on its way; the retry names itself without one. */}
+            {steps.at < 2 ? <span className="num">{steps.at + 1}/3</span> : null}
             {steps.labels[Math.min(steps.at, 2)]}
           </span>
           <span className="sr-only" data-testid="publish-state" data-tone={tone}>
@@ -80,7 +89,7 @@ export function PublicationState({ publication }: { publication: Publication }) 
           </span>
         </>
       ) : (
-        <StatusBadge tone={state?.tone ?? 'neutral'} check={check} data-testid="publish-state" data-tone={tone} title={label}>
+        <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} title={label}>
           {label}
         </StatusBadge>
       )}
@@ -102,14 +111,14 @@ type BarProps = {
   /** True while the form cannot publish or preview what is on the screen. */
   blocked: boolean;
   preview: PreviewOptions;
-  /** The history panel's content (the state's detail and the revisions). */
-  history: ReactNode;
+  /** The history panel's content (the state's detail and the revisions), given its `lock`. */
+  history: (lock: (locked: boolean) => void) => ReactNode;
   /** The entry's address on the site, for „Afrita slóð“ while it is published; null when it has none. */
   siteUrl: string | null;
   /** The question „Taka af vef…“ asks, given its close. */
-  unpublishQuestion: (close: () => void) => ReactNode;
+  unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   /** The question „Eyða færslu…“ asks, given its close; null for a single page. */
-  trashQuestion: ((close: () => void) => ReactNode) | null;
+  trashQuestion: ((close: () => void, lock: (locked: boolean) => void) => ReactNode) | null;
   /** What the bar's actions have to say (a refusal, a notice), under it. */
   notes: ReactNode;
 };
@@ -243,7 +252,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       ) : null}
       {open === 'history' ? (
         <Dialog title={t.publish.heading} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">
-          {() => history}
+          {(_close, lock) => history(lock)}
         </Dialog>
       ) : null}
       {open === 'unpublish' ? (

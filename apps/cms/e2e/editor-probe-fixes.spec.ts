@@ -99,8 +99,44 @@ test.describe('A10: editor fixes from the probe', () => {
     await saved(page);
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(`${t.publish.invalid} ${RELATED}`, CONFIRMED);
-    await expect(page.getByTestId('publish-lines')).toHaveText(`${RELATED}: „${target}“ ${t.publish.reference.unpublished}`);
-    await expect(page.getByTestId('publish-detail')).toHaveText(t.publish.reference.detail);
+    // R16: the strip names the field with a link to it, and the field says what is wrong.
+    const strip = page.getByTestId('publish-refusal');
+    await expect(strip).toContainText(t.publish.refusal.countOne.replace('{n}', '1'));
+    await expect(page.getByTestId('refusal-related')).toHaveText(`${RELATED}: „${target}“ ${t.publish.reference.unpublished}`);
+    await strip.getByRole('link', { name: RELATED }).click();
+    await expect(picker).toBeFocused();
+  });
+
+  test('R16: a refused publish names each field to fix, and a link takes the editor there', async ({ page }) => {
+    await createEvent(page);
+    await page.getByLabel(TITLE).fill(`Hafnað ${run()}`);
+    // A video from another host, in the program's list of videos.
+    const videos = page.getByRole('group', { name: 'Program' }).getByRole('group', { name: 'Videos' });
+    await videos.getByRole('button', { name: t.editor.list.add }).click();
+    await videos.getByRole('textbox', { name: t.editor.video.url, exact: true }).fill('example.com/myndband');
+    await videos.getByRole('textbox', { name: t.editor.video.title, exact: true }).fill('Myndband');
+    await saved(page);
+    // And no start date, which the type requires.
+    await page.getByRole('button', { name: t.publish.publish }).click();
+    const strip = page.getByTestId('publish-refusal');
+    await expect(strip).toContainText(t.publish.refusal.countMany.replace('{n}', '2'), CONFIRMED);
+    await expect(strip.getByRole('link')).toHaveText(['Start date', 'Program']);
+    await expect(page.getByTestId('refusal-startDate')).toHaveText(t.publish.refusal.required);
+    await expect(page.getByTestId('refusal-program')).toHaveText(t.editor.video.unknown);
+    // Nothing of the worker's own message reaches the editor (S25).
+    await expect(strip).not.toContainText('url must be');
+    await strip.getByRole('link', { name: 'Start date' }).click();
+    await expect(page.getByLabel('Start date')).toBeFocused();
+    // Fixed and published again: the strip goes once a new request answers.
+    await page.getByLabel('Start date').fill('2026-12-01');
+    await videos.getByRole('button', { name: t.editor.list.remove.replace('{item}', 'Video 1') }).click();
+    await saved(page);
+    await page.getByRole('button', { name: t.publish.publish }).click();
+    await expect(strip).toHaveCount(0, CONFIRMED);
+    // Taken down, so later specs do not see it.
+    await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+    await unpublishFromBar(page);
+    await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   });
 
   test('pasted Word lists stay lists, a level-1 heading becomes level 2, and a left-out table is said in one line', async ({ page }) => {

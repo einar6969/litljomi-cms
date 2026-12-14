@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { restoreRevisionAction, type RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
 import { t } from '@/i18n/is';
 import { formatDateTime } from '@/lib/icelandic-date';
@@ -22,6 +22,8 @@ type Props = {
   restore?: (entryId: string, revisionId: string, version: number) => Promise<RestoreRevisionResult>;
   /** After a restore the page is read again, so the form shows the restored draft. */
   onRestored?: () => void;
+  /** Told while a restore is on its way, so its panel stays open for the answer. */
+  onBusyChange?: (busy: boolean) => void;
 };
 
 type State =
@@ -45,10 +47,11 @@ function reopenRestored() {
  * asks first, because it replaces the draft. Shown in the history panel (EntryChrome), under the
  * publication's state.
  */
-export function RevisionHistory({ entryId, revisions, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored }: Props) {
+export function RevisionHistory({ entryId, revisions, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored, onBusyChange }: Props) {
   const h = t.editor.history;
   const [state, setState] = useState<State>({ kind: 'idle' });
   const busy = state.kind === 'restoring' || state.kind === 'done';
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
 
   const ask = (id: string) => setState(hasUnsaved() ? { kind: 'unsaved' } : { kind: 'confirm', id });
 
