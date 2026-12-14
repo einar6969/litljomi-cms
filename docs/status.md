@@ -30,6 +30,7 @@ Nothing. Three initiatives ended on 2026-12-11, accepted by Einar ([history.md](
 |---|---|---|
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
+| **Phase C,** the interface refinement | Approved with its three workstream plans; not started: [plans/phase-c.md](plans/phase-c.md) | Workstream 1 next, in a session of its own |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R16, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
