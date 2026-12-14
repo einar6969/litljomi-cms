@@ -312,6 +312,7 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
           mode="one"
           fieldLabel={label}
           currentAlt={alt.current}
+          returnFocus={libraryButton}
           onPick={([file]) => {
             if (!file) return;
             setNotice(null);

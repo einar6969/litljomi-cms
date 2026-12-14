@@ -214,6 +214,23 @@ describe('RichTextField with the images option', () => {
     await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Kaka á bláum diski')));
   });
 
+  it('replaces an image kept as decoration: an alt text emptied in the pane stays empty', async () => {
+    actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, ''), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await act(async () => button(t.editor.image.replace)!.click());
+    const dialog = document.querySelector('dialog')!;
+    await until(() => expect(dialog.querySelector('[role="option"]')).not.toBeNull());
+    await act(async () => dialog.querySelector<HTMLElement>('[role="option"]')!.click());
+    const alt = dialog.querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!;
+    expect(alt.value).toBe('Kaka á diski');
+    await type(alt, '');
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    await until(() => expect(saved(onChange)[1]).toEqual(img(B, '')));
+  });
+
   it('replaces the image: an alt text the editor wrote is kept', async () => {
     actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
     const onChange = vi.fn();

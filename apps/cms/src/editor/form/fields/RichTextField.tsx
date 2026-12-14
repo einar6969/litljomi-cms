@@ -6,7 +6,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MAX_ALT_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
-import type { PickedFile } from '@/editor/media/picker-selection';
+import { startingAlt, type PickedFile } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
@@ -237,11 +237,12 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       insertImage(editor, file);
       return;
     }
-    // An alt text the pane changed is this use's, taken as it is. One the pane left as this use's
-    // text was (perhaps before the previous file's default was known) follows the usual rule: kept
+    // An alt text the pane changed is this use's, taken as it is. One the pane left as it started (perhaps before the previous file's default was known) follows the usual rule: kept
     // only if the editor changed it from the previous file's default, which is awaited here, so a
     // confirm before the preview has loaded never carries the old default onto the new file.
-    const chosen = file.alt !== undefined && file.alt !== target.alt ? file.alt : null;
+    // The pane started from `startingAlt(file, keptAlt)`: anything else is the editor's, '' included
+    // (an image kept as decoration).
+    const chosen = file.alt !== undefined && file.alt !== startingAlt(file, keptAlt) ? file.alt : null;
     void previews?.get(target.ref).then((previous) => {
       // The position was read when the picker opened. If the text changed while the previous file's
       // preview was still loading (usually it is cached, and this runs at once) and that position no
