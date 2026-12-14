@@ -38,6 +38,12 @@ const eventType = defineType({
   },
   preview: { title: 'title', detail: 'location' },
   orderBy: 'startDate',
+  // The editor's headings; Program, a group with its own heading, follows them.
+  sections: [
+    { label: 'Basics', fields: ['startDate', 'endDate', 'doorsOpen', 'location', 'category'] },
+    { label: 'Description', fields: ['description'] },
+    { label: 'Details', fields: ['registration', 'capacity', 'freeEntry', 'related'] },
+  ],
 });
 
 /**

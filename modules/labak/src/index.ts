@@ -58,6 +58,11 @@ const memberType = defineType({
     logo: image({ label: 'Merki', required: true }),
   },
   preview: { title: 'name' },
+  sections: [
+    { label: 'Grunnupplýsingar', fields: ['location', 'address', 'logo'] },
+    { label: 'Stjórnandi', fields: ['manager', 'managerTitle'] },
+    { label: 'Samskipti', fields: ['phone', 'fax', 'email', 'website', 'facebook', 'instagram'] },
+  ],
   // Editors set the order by dragging in the list; a new member lands first.
   orderBy: 'manual',
   transforms: {
@@ -246,6 +251,12 @@ export default defineModule({
         sourceLabel: text({ label: 'Texti á heimildahnappi', max: 80 }),
         gallery: list(image({ label: 'Mynd' }), { label: 'Fleiri myndir', max: 20 }),
       },
+      sections: [
+        { label: 'Grunnupplýsingar', fields: ['date', 'excerpt'] },
+        { label: 'Myndir', fields: ['image', 'secondaryImage', 'gallery'] },
+        { label: 'Texti', fields: ['body'] },
+        { label: 'Heimild', fields: ['source', 'sourceLabel'] },
+      ],
     }),
     memberType,
     cakeType,

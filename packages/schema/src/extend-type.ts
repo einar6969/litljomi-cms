@@ -1,4 +1,4 @@
-import { defineType, type AnyFieldKind, type ContentType } from './define-type.ts';
+import { defineType, type AnyFieldKind, type ContentType, type TypeSection } from './define-type.ts';
 import type { FieldOptionOverrides } from './field-kind.ts';
 
 export interface ExtendOptions {
@@ -6,6 +6,8 @@ export interface ExtendOptions {
   /** A field's label and required flag; a rich-text field's `images` and `documents` too. */
   fieldOverrides?: Partial<Record<string, FieldOptionOverrides>>;
   extraFields?: Record<string, AnyFieldKind>;
+  /** The editor's sections for the new type (`TypeDefinition.sections`); without it, the base's. */
+  sections?: readonly TypeSection[];
 }
 
 /** A new type derived from `base`; `base` itself is never modified. */
@@ -37,5 +39,6 @@ export function extendType<F extends Record<string, AnyFieldKind>>(base: Content
     preview: base.preview,
     orderBy: base.orderBy,
     transforms: base.transforms,
+    ...(o.sections ?? base.sections ? { sections: o.sections ?? base.sections } : {}),
   });
 }
