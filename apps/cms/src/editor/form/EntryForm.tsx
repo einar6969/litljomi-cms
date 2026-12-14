@@ -15,13 +15,14 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
-import { referenceLine, type PublicationStatusRow } from '../publish/status';
+import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
 import { usePublication, type Publication } from '../publish/use-publication';
 import type { RevisionSummary } from '../revisions';
 import { onSignOut, unsavedStore } from '../unsaved';
 import { changedFields } from './conflict';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
+import { loadRevisions } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
 import { RevisionHistory } from './RevisionHistory';
@@ -67,6 +68,8 @@ type Props = {
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
   siteUrl?: string | null;
+  /** Reads the history again after a request this page saw settle (`loadRevisions`). */
+  loadHistory?: typeof loadRevisions;
 };
 
 /**
@@ -101,7 +104,8 @@ export function EntryForm({
   publishedVersion = null,
   sameAsPublished = false,
   trashable = false,
-  revisions = [],
+  revisions: initialRevisions = [],
+  loadHistory = loadRevisions,
   restored = false,
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
@@ -179,6 +183,26 @@ export function EntryForm({
     initialStatus,
   });
   const heading = useRef<HTMLDivElement>(null);
+  // The history as the page read it, and again each time this page sees a publish or an unpublish
+  // settle: a new revision, or another one on the site, shows without a reload. The request the page
+  // loaded with, already settled, is in what the page read. A failed read keeps what is shown.
+  const [revisions, setRevisions] = useState(initialRevisions);
+  const settled = publication.answering?.status === 'committed' && publication.state !== null && isFinal(publication.state) ? publication.answering.request_id : null;
+  const historyFor = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (historyFor.current === undefined || settled === null || settled === historyFor.current) {
+      historyFor.current = settled ?? historyFor.current ?? null;
+      return;
+    }
+    historyFor.current = settled;
+    let live = true;
+    loadHistory(tenant.id, entryId, userId)
+      .then((read) => live && setRevisions(read))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [settled, loadHistory, tenant.id, entryId, userId]);
   // R16: the fields a refused publish names, in the form's order, until another request answers.
   const order = useMemo(() => [...(titleField ? [titleField.key] : []), ...sections.flatMap((p) => p.keys)], [titleField, sections]);
   const { answering, titles } = publication;

@@ -54,6 +54,11 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await page.getByRole('button', { name: t.publish.publish }).click();
   await expect(state(page)).toHaveText(ON_THE_WAY);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+  // The history, read again once the publish settled, lists it as the one on the site (no reload).
+  const firstHistory = await openHistory(page);
+  await expect(firstHistory.getByTestId('revision')).toHaveCount(1);
+  await expect(firstHistory.getByTestId('revision')).toContainText(t.editor.history.current);
+  await closeHistory(page);
   const firstHash = await currentHash(entryId);
   expect(firstHash).toMatch(/^[0-9a-f]{64}$/);
   const first = await sitePage(`/events/${slug}`);
@@ -85,7 +90,11 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   // Unpublish: "Tekið af vef", and its detail promises nothing about caches.
   await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
-  await expect((await openHistory(page)).getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
+  const afterRemoval = await openHistory(page);
+  await expect(afterRemoval.getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
+  // Read again after the unpublish settled: nothing is „Á vefnum núna“ any more.
+  await expect(afterRemoval.getByTestId('revision')).toHaveCount(2);
+  await expect(afterRemoval.getByText(t.editor.history.current)).toHaveCount(0);
   await closeHistory(page);
   expect(await currentHash(entryId)).toBeNull();
   const gone = await sitePage(`/events/${slug}`);

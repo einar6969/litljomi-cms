@@ -1,17 +1,14 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import type { RevisionSummary } from '../revisions';
+import { HISTORY_COLUMNS, HISTORY_LIMIT, toSummary, type HistoryRow, type RevisionSummary } from '../revisions';
 import { loadEntryContext } from './entry-context';
 import { upcastAndSave, type UpdateDraftSchemaResult } from './update-draft-schema';
 
 export type { RevisionSummary };
+export { HISTORY_LIMIT };
 
 export type RestoreRevisionResult = UpdateDraftSchemaResult;
 
-/** Enough for an entry's history on one screen; older revisions stay in the database. */
-export const HISTORY_LIMIT = 50;
-
-type HistoryRow = { id: string; committed_at: string; requested_by: string; is_published: boolean };
 type RevisionRow = { tenant_id: string; entry_id: string; data: unknown; schema_version: number };
 
 /**
@@ -24,14 +21,14 @@ type RevisionRow = { tenant_id: string; entry_id: string; data: unknown; schema_
 export async function loadRevisionHistory(client: SupabaseClient, tenantId: string, entryId: string, userId: string): Promise<RevisionSummary[]> {
   const { data, error } = await client
     .from('revision_list')
-    .select('id, committed_at, requested_by, is_published')
+    .select(HISTORY_COLUMNS)
     .eq('entry_id', entryId)
     .eq('tenant_id', tenantId)
     .order('committed_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(HISTORY_LIMIT);
   if (error) throw new Error(`revision_list: ${error.code}`);
-  return (data as HistoryRow[]).map((r) => ({ id: r.id, committedAt: r.committed_at, mine: r.requested_by === userId, current: r.is_published }));
+  return (data as HistoryRow[]).map((r) => toSummary(r, userId));
 }
 
 /**

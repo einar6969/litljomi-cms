@@ -182,6 +182,24 @@
       color: var(--danger-text);
     }
 
+    /* A refusal's short form in the bar; the strip under it names the fields. */
+    .bar-state .pill[data-short] > span:last-child {
+      display: none;
+    }
+
+    .bar-state .pill[data-short]::after {
+      content: attr(data-short);
+      white-space: nowrap;
+    }
+
+    .bar-state:has(.pill[data-short]) {
+      flex: none;
+    }
+
+    .bar-state .pill[data-short] {
+      overflow: visible;
+    }
+
     .bar-icon {
       width: 44px;
       height: 44px;
