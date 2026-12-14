@@ -11,6 +11,7 @@ import { Notice } from '@/ui/Notice';
 import { describedByOf, FieldGroup } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { FieldInput } from '../FieldInput';
+import { NONE, RefusedItems, useRefusedItems } from '../refused-items';
 
 const ITEM_KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -174,6 +175,8 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
     if (from !== -1) move(from, index);
   };
 
+  // R16: the items a refused publish names get the error look.
+  const refusedItems = useRefusedItems();
   const full = max !== undefined && items.length >= max;
   const help = listHelp({ min, max });
   const error = storedInvalid ? t.editor.invalidStored : null;
@@ -210,6 +213,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
                 setDragged(null);
                 setArmed(null);
               }}
+              data-refused={refusedItems.has(index) ? '' : undefined}
               className={`li ${dragged === item._key ? 'opacity-50' : ''}`}
             >
               <div className="li-head">
@@ -242,7 +246,10 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
               </div>
               <div data-item-body="" className="li-body">
                 {itemField ? (
-                  <FieldInput field={itemField} id={`${id}-${item._key}`} label={name} value={item.value ?? undefined} onChange={(next) => setItem(item._key, next)} />
+                  // A list inside an item is not the one the refusal named.
+                  <RefusedItems.Provider value={NONE}>
+                    <FieldInput field={itemField} id={`${id}-${item._key}`} label={name} value={item.value ?? undefined} onChange={(next) => setItem(item._key, next)} />
+                  </RefusedItems.Provider>
                 ) : null}
               </div>
             </li>
