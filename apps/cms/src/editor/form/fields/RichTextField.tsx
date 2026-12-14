@@ -205,11 +205,14 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
   // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
   // or '' when it is still the previous file's default (altOnReplace), once that default is known.
   const [keptAlt, setKeptAlt] = useState('');
+  const replacing = useRef<SelectedImage | null>(null);
   const replace = (target: SelectedImage) => {
+    replacing.current = target;
     setKeptAlt(target.alt.trim() === '' ? '' : target.alt);
     setPicking(target);
     void previews?.get(target.ref).then((previous) => {
-      if (previous !== null && target.alt === (previous.defaultAlt ?? '')) setKeptAlt('');
+      // Only for the image still being replaced: a late answer for another is dropped.
+      if (replacing.current === target && previous !== null && target.alt === (previous.defaultAlt ?? '')) setKeptAlt('');
     });
   };
 

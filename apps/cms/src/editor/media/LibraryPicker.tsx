@@ -185,6 +185,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const submit = (event: FormEvent) => {
     event.preventDefault();
     event.stopPropagation();
+    if (draft.trim() !== query) setFiles(null);
     setQuery(draft.trim());
     setPage(1);
     setCurrent(0);
@@ -198,6 +199,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   };
 
   const choose = (next: Tab) => {
+    // The old tab's files never stand under the new tab's name.
+    if (next !== tab) setFiles(null);
     setTab(next);
     setPage(1);
     setCurrent(0);

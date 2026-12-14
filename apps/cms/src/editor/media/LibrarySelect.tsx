@@ -48,6 +48,7 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [summary, setSummary] = useState<Summary | null>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
+  const focusAfter = useRef(false);
   const d = t.trash;
 
   const shown = files.filter((f) => !gone.has(f.id));
@@ -77,6 +78,8 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
     setSummary({ trashed: went.length, inUse, failed: answer.results.some((r) => r.result === 'not_found' || r.result === 'tenant_inactive'), signedOut: false });
     setGone((current) => new Set([...current, ...went]));
     setSelected(new Set(inUse.map((r) => r.id)));
+    // With nothing left ticked the bar goes, and its „Eyða" with it: focus goes to the files.
+    if (inUse.length === 0) focusAfter.current = true;
     if (went.length > 0) router.refresh();
   };
 
@@ -85,7 +88,7 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
       {picked.length > 0 ? (
         <SelectionSlot>
         <div className="lib-select" role="region" aria-label={d.library.selection} data-testid="library-select">
-          <span aria-live="polite">{selectedLine(picked.length)}</span>
+          <span>{selectedLine(picked.length)}</span>
           <Button size="sm" className="lib-select-cancel" onClick={() => setSelected(new Set())}>
             {d.cancel}
           </Button>
@@ -95,10 +98,20 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
         </div>
         </SelectionSlot>
       ) : null}
+      {/* Always present, so the first count is announced too. */}
+      <span className="sr-only" aria-live="polite" data-testid="library-select-count">
+        {picked.length > 0 ? selectedLine(picked.length) : ''}
+      </span>
       {asking ? (
         <Dialog
           title={picked.length === 1 ? d.file.title : d.library.titleMany.replace('{n}', String(picked.length))}
-          onClosed={() => setAsking(false)}
+          onClosed={() => {
+            setAsking(false);
+            if (focusAfter.current) {
+              focusAfter.current = false;
+              document.querySelector<HTMLElement>('[data-testid="library-grid"] a[tabindex="0"], [data-testid="library-grid"] a')?.focus();
+            }
+          }}
           returnFocus={deleteButton}
           testId="library-trash-confirm"
         >

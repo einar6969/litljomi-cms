@@ -596,6 +596,11 @@
       margin: 0;
     }
 
+    /* Here the bar covers only the tabs' row: the search and the view above it stay. */
+    .lib-tools:has(.lib-select-slot:not(:empty)) > .lib-right {
+      visibility: visible;
+    }
+
     .lib-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
       gap: 16px 10px;

@@ -757,6 +757,12 @@
     display: none;
   }
 
+  /* What the bar lies over is out of sight, the tab order and the accessibility tree while it shows. */
+  .lib-tools:has(.lib-select-slot:not(:empty)) > .tabs,
+  .lib-tools:has(.lib-select-slot:not(:empty)) > .lib-right {
+    visibility: hidden;
+  }
+
   .lib-select {
     display: flex;
     min-height: 46px;

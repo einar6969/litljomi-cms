@@ -28,6 +28,8 @@ export function TrashQuestion({ count, run, close, lock }: Props) {
     lock(true);
     try {
       await run();
+    } catch {
+      // `run` says its own failures; nothing more to say here.
     } finally {
       lock(false);
       setBusy(false);

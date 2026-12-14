@@ -40,7 +40,7 @@ export type LibrarySelection = { selected: ReadonlySet<string>; toggle: (id: str
 type Props = { view: LibraryView; files: LibraryFile[]; activeId: string | null; selection?: LibrarySelection };
 
 /** A file's checkbox, named by the file; its target is 44 px, the box inside it 20. */
-function Pick({ file, selection, tabIndex }: { file: LibraryFile; selection: LibrarySelection; tabIndex?: number }) {
+function Pick({ file, selection, tabIndex, onFocus }: { file: LibraryFile; selection: LibrarySelection; tabIndex?: number; onFocus?: () => void }) {
   return (
     <label className="lib-pick">
       <input
@@ -49,6 +49,7 @@ function Pick({ file, selection, tabIndex }: { file: LibraryFile; selection: Lib
         onChange={() => selection.toggle(file.id)}
         aria-label={t.trash.library.pick.replace('{name}', file.filename)}
         tabIndex={tabIndex}
+        onFocus={onFocus}
         data-pick={file.id}
       />
     </label>
@@ -149,7 +150,7 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
         const noAlt = file.kind === 'image' && file.alt === null;
         return (
           <li key={file.id} className={selection?.selected.has(file.id) ? 'picked' : undefined}>
-            {selection ? <Pick file={file} selection={selection} tabIndex={i === current ? 0 : -1} /> : null}
+            {selection ? <Pick file={file} selection={selection} tabIndex={i === current ? 0 : -1} onFocus={() => setCurrent(i)} /> : null}
             <Link
               href={file.href}
               scroll={false}

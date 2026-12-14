@@ -25,6 +25,16 @@ The editor of Phase C, workstream 1 (approved by Einar on 2026-12-14; the canvas
 - **Dialogs** are `ui/Dialog` (native: centred, or a side panel that is a bottom sheet below 768 px); a question's „Hætta við“ takes the focus, and a dialog stays open while its request is answered. **Menus** are `ui/Menu` (Radix `DropdownMenu`, the one third-party primitive); an item that acts says so before the menu closes. No toasts.
 - **Fields:** an optional yes/no is a switch (a required one keeps Já and Nei); an image without alt text gets `ui/AltMissing`, a nudge, never a block; a recognised video address is a card; a list of groups closes its items to their first text, with „Opna alla“.
 
+## The media library and the picker
+
+Phase C, workstream 2 (the canvas, page 4: `Myndasafn` and `Myndaval`).
+
+- **One toolbar,** the content list's: counted tabs on the left (`StatusTabs`; each count is a head count through the filter its tab applies), the search, the sort and the view on the right. Enter searches; the sort applies itself. No „Sía“ button.
+- **A card** is its 4:3 thumbnail, the name and the size in mono, no box around it; the thumbnail carries the ring when the file is open or ticked. An image without alt text says „Alt vantar“ on its corner (`ui/AltMissing`, `short`).
+- **Selection is by checkbox,** top left: with a pointer on hover and focus and on every card once one is ticked; on a touch screen always, 44 px. The bar (count, „Hætta við“, „Eyða“) lies over the toolbar's tabs, so ticking moves nothing. „Eyða“ asks in `ui/Dialog`.
+- **A file's details** sit beside the files from 1024 px, and open as a sheet over them below (`AssetPanel`): headed by the file's name, then the preview with its focal point, the texts, „Notkun“, the facts in mono, and „Opna frumrit“ and „Eyða“ at the foot.
+- **The picker** is a wide `ui/Dialog` (the whole screen below 768 px) with the library's tabs and a pane for the image in focus. Its „Alt-texti hér“ is this use's alt text: it starts from the field's own, else the file's default, goes to the form with the file, and never changes the default. Below 768 px the pane folds under the files and opens on a tap.
+
 ## Motion
 
 Motion says what changed; it never decorates.
