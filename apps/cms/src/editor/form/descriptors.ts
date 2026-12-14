@@ -93,3 +93,19 @@ function describeFieldSet(fields: Record<string, AnyFieldKind>): FieldDescriptor
 export function describeFields(type: ContentType): FieldDescriptor[] {
   return describeFieldSet(type.fields);
 }
+
+/** One part of the entry form: its heading (null: none) and the keys of its fields, in order. */
+export type FormSection = { label: string | null; keys: string[] };
+
+/**
+ * The form's parts from the type's `sections`, without `titleKey` (the title is the form's heading):
+ * each section with its fields, then the fields no section names, in the type's order, under no
+ * heading. A type without sections is one part with no heading. A section left empty is dropped.
+ */
+export function formSections(type: Pick<ContentType, 'fields' | 'sections'>, titleKey: string): FormSection[] {
+  const listed = new Set((type.sections ?? []).flatMap((s) => s.fields));
+  const parts: FormSection[] = (type.sections ?? []).map((s) => ({ label: s.label, keys: s.fields.filter((k) => k !== titleKey) }));
+  const rest = Object.keys(type.fields).filter((k) => k !== titleKey && !listed.has(k));
+  if (rest.length > 0) parts.push({ label: null, keys: rest });
+  return parts.filter((p) => p.keys.length > 0);
+}

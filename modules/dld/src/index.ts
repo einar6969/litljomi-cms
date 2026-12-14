@@ -61,6 +61,12 @@ const projectType = defineType({
     videos: list(video({ label: 'Myndband', still: 'required' }), { label: 'Myndbönd', max: 6 }),
   },
   preview: { title: 'title', media: 'images', detail: 'categories' },
+  // The editor's headings (Phase C copy batch); Staðreyndir is a group with its own heading.
+  sections: [
+    { label: 'Grunnupplýsingar', fields: ['lead', 'categories'] },
+    { label: 'Myndir og myndbönd', fields: ['images', 'heroVideo', 'videos'] },
+    { label: 'Texti', fields: ['body'] },
+  ],
   // No sort date: editors set the order by dragging in the list; a new project lands first (A12).
   orderBy: 'manual',
 });
@@ -95,6 +101,11 @@ const newsType = defineType({
   },
   preview: { title: 'title', media: 'image' },
   orderBy: 'date',
+  sections: [
+    { label: 'Grunnupplýsingar', fields: ['date', 'kind', 'lead', 'relatedProject'] },
+    { label: 'Myndir og myndbönd', fields: ['image', 'heroVideo', 'gallery', 'videos'] },
+    { label: 'Texti', fields: ['body'] },
+  ],
 });
 
 const personType = defineType({
@@ -119,6 +130,7 @@ const personType = defineType({
     ),
   },
   preview: { title: 'name', media: 'portrait', detail: 'jobTitle' },
+  sections: [{ label: 'Grunnupplýsingar', fields: ['jobTitle', 'role', 'email', 'portrait'] }],
   // Editors set the order by dragging in the list (A12).
   orderBy: 'manual',
 });
