@@ -154,7 +154,21 @@
       overflow: hidden;
     }
 
+    /* A long state gives way to Skýið: it cuts with an ellipsis (its whole label is its title). */
+    .bar-status {
+      position: relative;
+    }
+
+    .bar-state {
+      min-width: 0;
+    }
+
+    .bar-status .save {
+      flex: none;
+    }
+
     .bar-state .pill {
+      max-width: 100%;
       min-height: 0;
       padding: 0;
       border: 0;
