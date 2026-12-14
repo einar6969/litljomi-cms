@@ -215,6 +215,13 @@ describe('BooleanField', () => {
     expect(onChange).toHaveBeenLastCalledWith(true);
   });
 
+  it('toggles from its label too', async () => {
+    const onChange = vi.fn();
+    await render(<BooleanField {...field} value={false} onChange={onChange} />);
+    await act(async () => container.querySelector<HTMLLabelElement>('label')!.click());
+    expect(onChange).toHaveBeenLastCalledWith(true);
+  });
+
   it("describes the switch with the field's help", async () => {
     await render(<BooleanField {...field} help="Sést á forsíðu." value={false} onChange={vi.fn()} />);
     expect(document.getElementById(toggle().getAttribute('aria-describedby')!)?.textContent).toBe('Sést á forsíðu.');

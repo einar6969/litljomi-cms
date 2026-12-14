@@ -25,9 +25,10 @@ function Switch({ id, label, help, value, onChange }: FieldProps) {
     <div className="fld">
       <div className="switch-row">
         <span className="switch-text">
-          <span id={labelId} className="lab">
+          {/* A label for the switch: clicking it toggles the switch too. */}
+          <label id={labelId} htmlFor={id} className="lab">
             {label}
-          </span>
+          </label>
           {help ? (
             <span id={fieldHelpId(id)} className="help">
               {help}

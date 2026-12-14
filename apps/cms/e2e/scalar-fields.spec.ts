@@ -67,7 +67,7 @@ test('number, boolean, select and datetime inputs are keyboard-operable and auto
   await expect(page.getByLabel('Doors open')).toHaveValue('2026-11-14T19:30');
 });
 
-test('clearing the inputs saves an event without the values', async ({ page }) => {
+test('clearing the inputs saves an event without the values, and an optional yes/no as Nei', async ({ page }) => {
   await createEvent(page);
   await page.getByLabel('Title').fill('Fyrirlestur');
   await page.getByLabel('Capacity').fill('30');
