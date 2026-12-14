@@ -6,7 +6,7 @@ import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/r
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { MAX_ALT_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
-import type { PickedFile } from '@/editor/media/picker-selection';
+import { startingAlt, type PickedFile } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
@@ -202,6 +202,19 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
   const [linkInvalid, setLinkInvalid] = useState(false);
   // The library's picker, open to insert an image at the cursor or to replace the selected one.
   const [picking, setPicking] = useState<'insert' | SelectedImage | null>(null);
+  // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
+  // or '' when it is still the previous file's default (altOnReplace), once that default is known.
+  const [keptAlt, setKeptAlt] = useState('');
+  const replacing = useRef<SelectedImage | null>(null);
+  const replace = (target: SelectedImage) => {
+    replacing.current = target;
+    setKeptAlt(target.alt.trim() === '' ? '' : target.alt);
+    setPicking(target);
+    void previews?.get(target.ref).then((previous) => {
+      // Only for the image still being replaced: a late answer for another is dropped.
+      if (replacing.current === target && previous !== null && target.alt === (previous.defaultAlt ?? '')) setKeptAlt('');
+    });
+  };
 
   const chain = () => editor.chain().focus();
   const toggle = (name: keyof typeof active, text: string, run: () => boolean, glyph: ReactNode) => (
@@ -224,7 +237,12 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       insertImage(editor, file);
       return;
     }
-    // The alt text is kept only if the editor changed it from the previous file's default.
+    // An alt text the pane changed is this use's, taken as it is. One the pane left as it started (perhaps before the previous file's default was known) follows the usual rule: kept
+    // only if the editor changed it from the previous file's default, which is awaited here, so a
+    // confirm before the preview has loaded never carries the old default onto the new file.
+    // The pane started from `startingAlt(file, keptAlt)`: anything else is the editor's, '' included
+    // (an image kept as decoration).
+    const chosen = file.alt !== undefined && file.alt !== startingAlt(file, keptAlt) ? file.alt : null;
     void previews?.get(target.ref).then((previous) => {
       // The position was read when the picker opened. If the text changed while the previous file's
       // preview was still loading (usually it is cached, and this runs at once) and that position no
@@ -232,7 +250,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       // image it became could change another use of the same file, and the image stays as it was.
       const now = editor.isDestroyed ? null : imageAt(editor, target.pos);
       if (now?.ref !== target.ref) return;
-      replaceImage(editor, target.pos, file, altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
+      replaceImage(editor, target.pos, file, chosen ?? altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
     });
   };
   const applyLink = () => {
@@ -334,7 +352,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
             {t.editor.image.alt}
             <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
           </label>
-          <Button size="sm" aria-haspopup="dialog" onClick={() => setPicking(image)}>
+          <Button size="sm" aria-haspopup="dialog" onClick={() => replace(image)}>
             {t.editor.image.replace}
           </Button>
           <Button variant="danger" size="sm" onClick={() => removeImage(editor, image.pos)}>
@@ -360,6 +378,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
         <LibraryPicker
           mode="one"
           fieldLabel={label}
+          currentAlt={picking === 'insert' ? '' : keptAlt}
           onPick={([file]) => {
             if (file) pick(file, picking);
           }}

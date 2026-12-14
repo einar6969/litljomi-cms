@@ -173,7 +173,6 @@ export const is = {
       all: 'Allar',
       // Published once and then taken off the site; the same words as the publication badge.
       unpublished: 'Tekið af vef',
-      submit: 'Sía',
       clear: 'Hreinsa síu',
       none: 'Engar færslur passa við leitina.',
     },
@@ -506,7 +505,6 @@ export const is = {
   },
   asset: {
     title: 'Mynd',
-    filename: 'Skráarheiti',
     // M2-19: `{width}` and `{height}` are the image's size in pixels.
     dimensions: '{width} × {height} px',
   },
@@ -524,7 +522,13 @@ export const is = {
     unusedOne: '{u} ónotuð',
     unusedMany: '{u} ónotaðar',
     upload: 'Hlaða upp',
-    search: 'Leita eftir heiti, alt-texta, myndatexta eða ljósmyndara…',
+    search: 'Leita eftir heiti, alt-texta, myndatexta eða ljósmyndara',
+    // Phase C, workstream 2 copy batch (DRAFT): the search field's placeholder; its label is the line above.
+    searchShort: 'Leita',
+    // Phase C WS2 (DRAFT): the end of the summary line under the heading, where files can be dropped.
+    dropHint: 'dragðu skrár hingað',
+    // Phase C WS2 (DRAFT): the badge on an image's card when it has no default alt text.
+    altMissing: 'Alt vantar',
     sort: {
       // The sort menu's name, read by screen readers only. Not in the plan's list.
       label: 'Röðun',
@@ -538,6 +542,8 @@ export const is = {
       list: 'Sýna sem lista',
     },
     filter: {
+      // Phase C WS2 (DRAFT): the tabs' name, read by screen readers only.
+      label: 'Sía',
       images: 'Myndir',
       documents: 'PDF-skjöl',
       missingAlt: 'Vantar alt-texta',
@@ -559,11 +565,11 @@ export const is = {
     emptyBody: 'Hladdu upp myndum til að nota þær í efni vefsins.',
     none: 'Engar skrár passa við leitina.',
     detail: {
-      title: 'Upplýsingar um skrá',
       close: 'Loka',
       back: 'Til baka í safnið',
       alt: 'Alt-texti',
-      altHelp: 'Lýsing á myndinni fyrir þá sem sjá hana ekki. Hún fylgir myndinni þegar hún er valin í efni. Þar sem myndin er þegar í notkun gildir textinn sem þar er skráður.',
+      // Phase C WS2 (DRAFT, shortened): the default alt text's note.
+      altHelp: 'Sjálfgefinn texti þegar myndin er valin í efni. Þar sem hún er þegar í notkun gildir textinn sem þar er skráður.',
       caption: 'Myndatexti',
       captionHelp: 'Birtist með myndinni þar sem vefurinn sýnir myndatexta.',
       credit: 'Ljósmyndari / heimild',
@@ -573,6 +579,8 @@ export const is = {
       // Only for a file used on the site, until a changed file goes live by itself (L8).
       nextPublish: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum næst þegar eitthvað er birt.',
       original: 'Opna upprunalegu skrána (í nýjum flipa)',
+      // Phase C WS2 (DRAFT): the foot's link; its name for a screen reader is the line above.
+      openOriginal: 'Opna frumrit',
     },
     usage: {
       title: 'Notkun',
@@ -617,11 +625,13 @@ export const is = {
       failed: 'Ekki tókst að eyða skránni. Reyndu aftur.',
     },
     library: {
-      select: 'Velja skrár',
       pick: 'Velja {name}',
       selectedOne: '{n} skrá valin',
       selectedMany: '{n} skrár valdar',
       confirmMany: 'Viltu eyða {n} skrám? Þær fara í ruslakörfuna og hægt er að endurheimta þær í 30 daga.',
+      // Phase C WS2 (DRAFT): the question's title for several files, and the bar's name for a screen reader.
+      titleMany: 'Eyða {n} skrám',
+      selection: 'Valdar skrár',
       trashedOne: '{n} skrá fór í ruslakörfuna.',
       trashedMany: '{n} skrár fóru í ruslakörfuna.',
       inUse: '{name} er í notkun og henni var ekki eytt:',
@@ -656,7 +666,6 @@ export const is = {
   // `{max}` are filled in by the code.
   upload: {
     title: 'Hlaða upp skrám',
-    drop: 'eða dragðu skrár hingað',
     waiting: 'Í bið',
     uploading: 'Hleð upp… {p} %',
     processing: 'Vinn úr skránni…',
@@ -686,6 +695,15 @@ export const is = {
     empty: 'Engar myndir í safninu enn. Hladdu upp mynd til að byrja.',
     // The picker's files failed to load. Not in the plan's list.
     loadError: 'Ekki tókst að sækja myndirnar. Reyndu aftur.',
+    // Phase C WS2 copy batch (DRAFT): the pane beside the files, and this use's alt text in it.
+    pane: 'Valin mynd',
+    paneEmpty: 'Veldu mynd til að sjá hana hér.',
+    alt: 'Alt-texti hér',
+    altPlaceholder: 'Lýstu myndinni',
+    // Its help line: as it came from the file's default; as the field had it or the editor typed it; empty.
+    altFromDefault: 'Úr sjálfgefnum alt-texta myndarinnar. Breyttu honum hér fyrir þessa notkun ef þarf.',
+    altHere: 'Gildir aðeins hér. Sjálfgefinn alt-texti myndarinnar breytist ekki.',
+    altNone: 'Myndin hefur engan alt-texta hér. Lýstu henni fyrir þá sem sjá hana ekki.',
   },
   notFound: {
     title: 'Síðan fannst ekki',

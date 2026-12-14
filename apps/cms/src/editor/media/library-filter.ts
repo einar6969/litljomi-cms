@@ -127,5 +127,5 @@ export function libraryHref(base: string, state: LibraryState, change: Partial<L
   return query ? `${base}?${query}` : base;
 }
 
-/** Whether the search or a filter narrows the list. The sort, view and page only arrange it. */
-export const isLibraryFiltered = (state: LibraryState): boolean => state.q !== '' || state.filter !== null;
+/** The toolbar's slot the selection bar is laid over (the library page's `.lib-tools`), so ticking a file moves nothing. */
+export const SELECTION_SLOT_ID = 'library-selection';

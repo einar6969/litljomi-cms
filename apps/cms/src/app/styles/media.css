@@ -114,59 +114,45 @@
     }
   }
 
-  .lib-tools {
+  /* The library's one toolbar (Phase C, M1): the counted tabs, then the search and the sort, then
+     the view; one hairline under all (the entry list's .list-bar). */
+  .lib-right {
     display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
-
-  .lib-chips {
-    display: flex;
+    flex: 0 1 auto;
     align-items: center;
     gap: 8px;
+    min-width: 0;
   }
 
-  .chip {
-    display: inline-flex;
-    flex: none;
+  .lib-find {
+    display: flex;
+    flex: 0 1 auto;
     align-items: center;
-    gap: 6px;
-    min-height: 44px;
-    padding: 0 14px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    font: 500 14px/20px var(--body);
-    text-decoration: none;
-    white-space: nowrap;
+    gap: 8px;
+    margin: 4px 0;
   }
 
-  .chip:hover {
-    border-color: var(--control);
+  .lib-find .list-search {
+    flex: 0 1 240px;
+    margin: 0;
   }
 
-  .chip:active {
-    background: var(--muted);
-  }
-
-  .chip[aria-current='true'] {
-    border-color: var(--accent-line);
-    background: var(--accent-subtle);
-    font-weight: 600;
+  .lib-find select {
+    width: auto;
   }
 
   .lib-views {
     display: inline-flex;
     gap: 2px;
-    margin-left: auto;
+    margin: 4px 0;
     padding: 3px;
     border-radius: 8px;
     background: var(--muted);
   }
 
   .lib-views .icbtn {
-    width: 40px;
-    height: 38px;
+    width: 36px;
+    height: 34px;
     border-radius: 6px;
     color: var(--ink-muted);
   }
@@ -187,7 +173,7 @@
   }
 
   .lib.has-panel {
-    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-columns: minmax(0, 1fr) 360px;
   }
 
   .lib-main {
@@ -198,7 +184,7 @@
     min-width: 0;
   }
 
-  /* The help dialog (Sidebar, "Hjálp"): a small modal, the picker's shell at a narrower width. */
+  /* The help dialog (Sidebar, "Hjálp"): a small modal. */
   .help-dialog {
     width: min(440px, calc(100vw - 32px));
     max-height: calc(100dvh - 32px);
@@ -215,59 +201,49 @@
   /* The two dialogs fade in and out with their dim; no movement. Closing keeps them in the top
      layer until the fade has run (display and overlay, allow-discrete; ui/dialog-exit.ts waits for
      it), only where `overlay` can be transitioned: elsewhere a closing dialog closes at once. */
-  .help-dialog,
-  .picker {
+  .help-dialog {
     opacity: 0;
   }
 
-  .help-dialog[open],
-  .picker[open] {
+  .help-dialog[open] {
     opacity: 1;
     transition: opacity var(--t-1) var(--ease-out);
   }
 
-  .help-dialog::backdrop,
-  .picker::backdrop {
+  .help-dialog::backdrop {
     background-color: transparent;
   }
 
-  .help-dialog[open]::backdrop,
-  .picker[open]::backdrop {
+  .help-dialog[open]::backdrop {
     background-color: rgba(0, 0, 0, 0.4);
     transition: background-color var(--t-1) var(--ease-out);
   }
 
   @starting-style {
-    .help-dialog[open],
-    .picker[open] {
+    .help-dialog[open] {
       opacity: 0;
     }
 
-    .help-dialog[open]::backdrop,
-    .picker[open]::backdrop {
+    .help-dialog[open]::backdrop {
       background-color: transparent;
     }
   }
 
   /* A closing dialog lets the page take clicks while its exit runs. */
   .help-dialog:not([open]),
-  .picker:not([open]),
-  .help-dialog:not([open])::backdrop,
-  .picker:not([open])::backdrop {
+  .help-dialog:not([open])::backdrop {
     pointer-events: none;
   }
 
   @supports (overlay: auto) {
-    .help-dialog,
-    .picker {
+    .help-dialog {
       transition:
         opacity 140ms var(--ease-in),
         overlay 140ms var(--ease-in) allow-discrete,
         display 140ms var(--ease-in) allow-discrete;
     }
 
-    .help-dialog::backdrop,
-    .picker::backdrop {
+    .help-dialog::backdrop {
       transition:
         background-color 140ms var(--ease-in),
         overlay 140ms var(--ease-in) allow-discrete,
@@ -316,59 +292,65 @@
     flex: 1 1 140px;
   }
 
-  /* The library picker (docs-1.0:docs/plans/media-library.md sections 6.3 to 6.5): a modal over the form. */
-  .picker {
-    width: min(960px, calc(100vw - 48px));
-    max-height: calc(100dvh - 48px);
-    margin: auto;
-    padding: 0;
-    overflow: hidden;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--canvas);
-    color: var(--ink);
-    box-shadow: var(--sh-3);
-  }
-
-  .picker[open] {
+  /* The library picker (Phase C, M2): a wide ui/Dialog. Tabs and search, then the files beside the
+     pane of the image in focus, then the count and the actions. The files scroll; nothing else does. */
+  .dlg-picker[open] {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
   }
 
-  .picker-head,
-  .picker-tools,
-  .picker-foot {
+  .dlg-picker .dlg-head {
+    align-items: flex-start;
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .dlg-picker .dlg-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+  }
+
+  .picker-in {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px;
-    padding: 14px 20px;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
   }
 
-  .picker-head {
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    border-bottom: 1px solid var(--border);
+  .picker-tools {
+    margin: 8px 20px 0;
+  }
+
+  .picker-tools .list-search {
+    flex: 0 1 240px;
   }
 
   .picker-queue {
-    padding: 0 20px;
+    padding: 12px 20px 0;
+  }
+
+  .picker-main {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   .picker-body {
     flex: 1 1 auto;
-    min-height: 0;
+    min-width: 0;
     overflow-y: auto;
-    padding: 4px 20px 16px;
+    padding: 20px;
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
-  .picker-foot {
-    justify-content: space-between;
-    border-top: 1px solid var(--border);
-    background: var(--surface);
+  .picker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 16px 14px;
   }
 
   .picker-card {
@@ -377,19 +359,81 @@
   }
 
   .picker-card:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
+    outline: 0;
   }
 
-  .picker-card[aria-selected='true'] {
-    border-color: var(--ink);
-    box-shadow: 0 0 0 2px var(--ink);
+  .picker-card:focus-visible .lib-thumb,
+  .picker-card[aria-selected='true'] .lib-thumb {
+    outline: 2px solid var(--ink);
+  }
+
+  /* The image in focus, and this use's alt text. */
+  .picker-pane {
+    display: flex;
+    flex: 0 0 300px;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 20px;
+    border-left: 1px solid var(--border);
+    background: var(--subtle);
+  }
+
+  .picker-pane-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .picker-pane-body .lib-thumb {
+    margin: 0;
+    border-radius: 8px;
+  }
+
+  .picker-pane-file {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .picker-pane-name {
+    font: 500 13px/18px var(--body);
+    overflow-wrap: anywhere;
+  }
+
+  .picker-pane-none {
+    margin: auto 0;
+    text-align: center;
+  }
+
+  .picker-pane-toggle {
+    display: none;
+  }
+
+  .picker-alt-none input {
+    border-color: var(--warn-dot);
+  }
+
+  .picker-alt-none .help {
+    color: var(--warn);
+  }
+
+  .picker-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 20px;
+    border-top: 1px solid var(--border);
+  }
+
+  .picker-foot p {
+    margin-right: auto;
   }
 
   .picker-mark {
     position: absolute;
-    top: 10px;
-    right: 10px;
+    top: 8px;
+    right: 8px;
     display: grid;
     place-items: center;
     min-width: 28px;
@@ -427,30 +471,45 @@
 
   .lib-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 20px 16px;
   }
 
+  /* A file's card (M1): its 4:3 thumbnail, its name, and its dimensions and size in mono. No box
+     around it; the thumbnail carries the ring when the file is open or ticked. */
   .lib-card {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 1px;
+    min-width: 0;
     height: 100%;
-    padding: 6px 6px 10px;
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    background: var(--surface);
-    box-shadow: var(--sh-1);
+    border-radius: 8px;
+    color: var(--ink);
     text-decoration: none;
   }
 
-  .lib-card:hover {
-    border-color: var(--control);
+  .lib-card .lib-thumb {
+    position: relative;
+    margin-bottom: 7px;
+    border-radius: 8px;
+    outline: 1px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color var(--t-0-out) var(--ease-out);
   }
 
-  .lib-card[aria-current='true'] {
-    border-color: var(--ink);
-    box-shadow: 0 0 0 1px var(--ink);
+  .lib-card:hover .lib-thumb {
+    outline-color: var(--border-strong);
+    transition-duration: var(--t-0);
+  }
+
+  .lib-card:focus-visible {
+    outline: 0;
+  }
+
+  .lib-card:focus-visible .lib-thumb,
+  .lib-card[aria-current='true'] .lib-thumb,
+  .lib-grid > li.picked .lib-thumb {
+    outline: 2px solid var(--ink);
   }
 
   .lib-thumb {
@@ -472,7 +531,7 @@
     justify-content: center;
     gap: 4px;
     color: var(--ink-muted);
-    font-size: 0.8125rem;
+    font-size: 13px;
   }
 
   .lib-thumb img {
@@ -481,17 +540,31 @@
     object-fit: cover;
   }
 
+  /* „Alt vantar“ on an image's card: over the thumbnail's corner. */
+  .alt-missing-card {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    min-height: 20px;
+    padding: 0 7px;
+    border-color: transparent;
+    background: var(--canvas);
+    box-shadow: var(--sh-1);
+  }
+
   .lib-name {
-    padding: 0 4px;
     overflow: hidden;
-    font: 500 14px/20px var(--body);
+    font: 500 13px/18px var(--body);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   .lib-meta {
-    padding: 0 4px;
-    color: var(--ink-muted);
+    overflow: hidden;
+    color: var(--ink-subtle);
+    font: 400 12px/16px var(--mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .lib-more {
@@ -520,6 +593,7 @@
     background: var(--canvas);
   }
 
+  /* A file's details (M1): beside the files from 1024 px, a sheet below (AssetPanel). */
   .lib-panel {
     position: sticky;
     top: 16px;
@@ -527,7 +601,18 @@
     flex-direction: column;
     gap: 16px;
     min-width: 0;
-    padding: 16px;
+    max-height: calc(100dvh - 32px);
+    overflow-y: auto;
+    padding: 4px 4px 4px 24px;
+    border-left: 1px solid var(--border);
+  }
+
+  .lib-sheet {
+    position: static;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
   }
 
   .lib-panel-h {
@@ -535,25 +620,38 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin: -6px -6px -4px 0;
+    margin-right: -6px;
   }
 
-  .lib-panel h2:focus-visible {
-    outline: 2px solid var(--focus);
-    outline-offset: 2px;
+  .lib-panel h2 {
+    min-width: 0;
+    overflow: hidden;
+    font: 600 14px/20px var(--body);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The heading takes focus only so a screen reader starts there; it is not a control, so no ring. */
+  .lib-panel h2:focus {
+    outline: 0;
   }
 
   .lib-panel .thumb {
     aspect-ratio: 4 / 3;
+    border-radius: 8px;
+    background: var(--muted);
   }
 
-  .lib-original {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    width: fit-content;
-    min-height: 44px;
-    font-size: 14px;
+  /* The preview takes the panel's width; the focal point is chosen on it. */
+  .lib-preview button {
+    display: block;
+    width: 100%;
+    border-radius: 8px;
+  }
+
+  .lib-preview img {
+    width: 100%;
+    max-height: none;
   }
 
   .lib-texts {
@@ -569,9 +667,11 @@
   .lib-usage {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
+    gap: 4px;
+  }
+
+  .lib-usage h3 {
+    font: 500 13px/18px var(--body);
   }
 
   .lib-usage li {
@@ -579,7 +679,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 52px;
+    min-height: 44px;
     border-top: 1px solid var(--border);
   }
 
@@ -595,41 +695,119 @@
   .lib-usage a.t {
     display: inline-flex;
     align-items: center;
-    min-height: 32px;
+    min-height: 28px;
     font-weight: 500;
+  }
+
+  /* The file's facts, in mono. */
+  .lib-facts {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 16px;
+    margin: 0;
+    color: var(--ink-muted);
+    font: 400 12px/18px var(--mono);
+  }
+
+  .lib-facts dd {
+    margin: 0;
+    color: var(--ink);
+  }
+
+  /* The foot: „Opna frumrit“, and „Eyða“ at the end. */
+  .lib-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+
+  .lib-delete {
+    margin-left: auto;
+    color: var(--danger-text);
   }
 
   .lib-solo .lib-panel {
     position: static;
     max-width: 640px;
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+    border: 0;
   }
 
   /* ---- H2: „Eyða" and the trash ---- */
-  .lib-trash {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
+  /* The ticked files' bar (M1): how many, „Hætta við“ and „Eyða“, laid over the toolbar's row of
+     tabs (its slot), so ticking a file moves nothing. */
+  .lib-tools {
+    position: relative;
+  }
+
+  .lib-select-slot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 2;
+  }
+
+  .lib-select-slot:empty {
+    display: none;
+  }
+
+  /* What the bar lies over is out of sight, the tab order and the accessibility tree while it shows. */
+  .lib-tools:has(.lib-select-slot:not(:empty)) > .tabs,
+  .lib-tools:has(.lib-select-slot:not(:empty)) > .lib-right {
+    visibility: hidden;
   }
 
   .lib-select {
     display: flex;
-    flex-wrap: wrap;
+    min-height: 46px;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
+    padding: 6px 6px 6px 14px;
+    border-radius: 8px;
+    background: var(--ink);
+    color: var(--canvas);
+    font: 500 14px/20px var(--body);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lib-select .btn {
+    border-color: transparent;
+  }
+
+  .lib-select .lib-select-cancel {
+    margin-left: auto;
+    border-color: rgba(255, 255, 255, 0.24);
+    background: transparent;
+    color: var(--canvas);
+  }
+
+  .lib-select .lib-select-cancel:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+
+  .lib-select .lib-select-delete {
+    background: var(--canvas);
+    color: var(--danger-text);
   }
 
   .lib-grid > li {
     position: relative;
+    min-width: 0;
   }
 
-  /* A file's checkbox while files are picked: over the card's thumbnail, in the corner. */
+  /* A file's checkbox (M1): over the thumbnail's top-left corner, a 44 px target round a 20 px box.
+     With a pointer it shows on hover and focus, and on every card once one is ticked; on a touch
+     screen it always shows. Hidden by opacity, so it stays in the tab order. */
   .lib-pick {
     position: absolute;
-    top: 6px;
-    left: 6px;
+    top: 0;
+    left: 0;
     z-index: 1;
     display: grid;
     place-items: center;
@@ -642,18 +820,33 @@
     width: 20px;
     height: 20px;
     margin: 0;
+    border-radius: 6px;
     accent-color: var(--ink);
     cursor: pointer;
+  }
+
+  .lib-grid .lib-pick {
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .lib-grid > li:hover .lib-pick,
+  .lib-grid .lib-pick:focus-within,
+  .lib-grid.ticking .lib-pick {
+    opacity: 1;
+    transition-duration: var(--t-0);
+  }
+
+  @media (hover: none) {
+    .lib-grid .lib-pick {
+      opacity: 1;
+    }
   }
 
   .lib-row .lib-pick {
     position: static;
     flex: none;
-  }
-
-  .lib-grid > li.picked .lib-card {
-    border-color: var(--ink);
-    box-shadow: 0 0 0 1px var(--ink);
+    margin: -12px 0 -12px -12px;
   }
 
   .trash-uses {

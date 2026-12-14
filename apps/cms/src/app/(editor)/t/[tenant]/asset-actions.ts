@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { MAX_LIBRARY_PAGE } from '@/editor/media/library-filter';
 import { authOrError, hasSession } from '@/editor/server/entry-context';
-import { loadPickerFiles } from '@/editor/server/library';
+import { countLibraryFiles, loadPickerFiles, type PickerFilter } from '@/editor/server/library';
 import { inspectImage } from '@/editor/server/image-metadata';
 import { ensureThumbnail } from '@/editor/server/thumbnail';
 import { EXTENSION_BY_MIME, MEDIA_PRIVATE_BUCKET, previewUrl, SAFE_FILENAME } from '@/editor/upload';
@@ -46,7 +46,9 @@ export type EnsureThumbnailResult = { ok: true; url: string } | { ok: false; cod
 export type UpdateAssetResult = { ok: true } | { ok: false; code: Failure };
 /** An image as the library picker lists it: a signed URL of its thumbnail, or null when it has none yet. */
 export type PickerFile = { id: string; filename: string; defaultAlt: string | null; width: number | null; height: number | null; bytes: number; thumbUrl: string | null };
-export type PickerFilesResult = { ok: true; files: PickerFile[]; hasMore: boolean } | { ok: false; code: Failure };
+/** The picker's tab counts under the search: every file of the kind, the unused ones, and (images) those without alt text. */
+export type PickerCounts = { all: number | null; unused: number | null; 'missing-alt': number | null };
+export type PickerFilesResult = { ok: true; files: PickerFile[]; hasMore: boolean; counts?: PickerCounts } | { ok: false; code: Failure };
 
 const registerArgs = z.object({
   tenantSlug: z.string(),
@@ -239,6 +241,7 @@ const pickerArgs = z.object({
   q: z.string().max(MAX_QUERY_LENGTH),
   page: z.number().int().min(1).max(MAX_LIBRARY_PAGE),
   kind: z.enum(['image', 'document']),
+  filter: z.enum(['unused', 'missing-alt']).nullable(),
 });
 
 /**
@@ -248,8 +251,14 @@ const pickerArgs = z.object({
  * from `api.my_tenants` and must be active; RLS decides what `api.asset_list` returns. A database
  * error answers the generic error, never an empty list.
  */
-export async function pickerFilesAction(tenantSlug: string, q: string, page: number, kind: 'image' | 'document' = 'image'): Promise<PickerFilesResult> {
-  const args = pickerArgs.safeParse({ tenantSlug, q, page, kind });
+export async function pickerFilesAction(
+  tenantSlug: string,
+  q: string,
+  page: number,
+  kind: 'image' | 'document' = 'image',
+  filter: PickerFilter | null = null,
+): Promise<PickerFilesResult> {
+  const args = pickerArgs.safeParse({ tenantSlug, q, page, kind, filter });
   if (!args.success) return { ok: false, code: 'invalid' };
   try {
     const client = await createEditorClient();
@@ -258,10 +267,17 @@ export async function pickerFilesAction(tenantSlug: string, q: string, page: num
     if (!tenant || !isActive(tenant)) return { ok: false, code: 'invalid' };
     // PDFs only where the module takes documents (LB-32).
     if (args.data.kind === 'document' && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return { ok: false, code: 'invalid' };
-    const listed = await loadPickerFiles(client, tenant.id, args.data.q.trim(), args.data.page, args.data.kind);
+    // A document has no alt text: its picker has no such tab, and lists no file under it.
+    const filterOf = args.data.kind === 'document' && args.data.filter === 'missing-alt' ? null : args.data.filter;
+    const q = args.data.q.trim();
+    const [listed, counted] = await Promise.all([
+      loadPickerFiles(client, tenant.id, q, args.data.page, args.data.kind, filterOf),
+      countLibraryFiles(client, tenant.id, q, args.data.kind === 'image' ? [null, 'unused', 'missing-alt'] : [null, 'unused'], args.data.kind),
+    ]);
     return {
       ok: true,
       hasMore: listed.hasMore,
+      counts: { all: counted[0] ?? null, unused: counted[1] ?? null, 'missing-alt': counted[2] ?? null },
       files: listed.files.map((f) => ({
         id: f.id,
         filename: f.filename,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyLibraryFilter,
-  isLibraryFiltered,
   LIBRARY_PAGE_SIZE,
   libraryHref,
   libraryRange,
@@ -126,11 +125,3 @@ describe('libraryHref', () => {
   });
 });
 
-describe('isLibraryFiltered', () => {
-  it('is true when the search or a filter narrows the list, not for the sort, view or page', () => {
-    expect(isLibraryFiltered(DEFAULT)).toBe(false);
-    expect(isLibraryFiltered({ ...DEFAULT, sort: 'name', view: 'list', page: 2 })).toBe(false);
-    expect(isLibraryFiltered({ ...DEFAULT, q: 'a' })).toBe(true);
-    expect(isLibraryFiltered({ ...DEFAULT, filter: 'missing-alt' })).toBe(true);
-  });
-});

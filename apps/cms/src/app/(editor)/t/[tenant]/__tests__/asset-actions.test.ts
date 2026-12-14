@@ -575,7 +575,20 @@ describe('pickerFilesAction', () => {
         { id: ASSET, filename: 'braud.jpg', defaultAlt: 'Brauð', width: 40, height: 30, bytes: 1234, thumbUrl: SIGNED },
         { id: OTHER, filename: 'kaka.png', defaultAlt: null, width: 40, height: 30, bytes: 1234, thumbUrl: null },
       ],
+      // This fake answers no count: a tab whose count cannot be read shows none.
+      counts: { all: null, unused: null, 'missing-alt': null },
     });
+    // The tabs' head counts (Phase C, M2): under the same search, of the same kind, one per tab.
+    const counts = state.queries.filter((q) => q.table === 'asset_list' && q.columns === 'id');
+    expect(counts.map((q) => q.filters)).toEqual(
+      [[], [['is:in_use', false]], [['is:missing_alt', true]]].map((tab) => [
+        ['tenant_id', TENANT_ID],
+        ['kind', 'image'],
+        ['is:archived_at', null],
+        ['ilike:search_text', '%50\\%\\_brauð%'],
+        ...tab,
+      ]),
+    );
     expect(listing()!.filters).toEqual([
       ['tenant_id', TENANT_ID],
       ['kind', 'image'],
@@ -586,6 +599,15 @@ describe('pickerFilesAction', () => {
       ['range', [0, 60]],
     ]);
     expect(state.storage).toEqual([{ bucket: 'media-private', method: 'createSignedUrls', args: [[THUMB], 600] }]);
+  });
+
+  it("lists a tab's files: the unused, or the images without alt text; no other filter", async () => {
+    await pickerFilesAction(SLUG, '', 1, 'image', 'unused');
+    expect(listing()!.filters).toContainEqual(['is:in_use', false]);
+    state.queries.length = 0;
+    await pickerFilesAction(SLUG, '', 1, 'image', 'missing-alt');
+    expect(listing()!.filters).toContainEqual(['is:missing_alt', true]);
+    await expect(pickerFilesAction(SLUG, '', 1, 'image', 'documents' as never)).resolves.toEqual({ ok: false, code: 'invalid' });
   });
 
   it('reads every page up to the one asked for, one row more to know whether there are more', async () => {

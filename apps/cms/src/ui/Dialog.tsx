@@ -8,13 +8,16 @@ import { Icon } from './Icon';
 
 /**
  * `centred`: a question or a small form in the middle of the screen. `panel`: a side panel at the
- * right from 768 px, a bottom sheet below (the entry's history).
+ * right from 768 px, a bottom sheet below (the entry's history). `wide`: centred and wide, the whole
+ * screen below 768 px (the library picker).
  */
-export type DialogShape = 'centred' | 'panel';
+export type DialogShape = 'centred' | 'panel' | 'wide';
 
 type Props = {
   /** The dialog's heading, and its accessible name. */
   title: ReactNode;
+  /** A line under the heading, part of the name too (the field a picker is for). */
+  sub?: ReactNode;
   shape?: DialogShape;
   /** Called once the dialog has closed and its exit has run: the caller unmounts it then. */
   onClosed: () => void;
@@ -40,9 +43,10 @@ type Props = {
  * own choice. Focus goes back to `returnFocus` as it closes, or, when that control is gone (a menu
  * item), stays wherever the page puts it.
  */
-export function Dialog({ title, shape = 'centred', onClosed, returnFocus, describedBy, children, className = '', testId }: Props) {
+export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, describedBy, children, className = '', testId }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const subId = `${titleId}-sub`;
   const giveFocusBack = () => returnFocus?.current?.focus();
   const leave = useDialogExit(dialog, onClosed);
   const lockedRef = useRef(false);
@@ -76,7 +80,7 @@ export function Dialog({ title, shape = 'centred', onClosed, returnFocus, descri
     <dialog
       ref={dialog}
       className={`dlg dlg-${shape} ${className}`.trim()}
-      aria-labelledby={titleId}
+      aria-labelledby={sub ? `${titleId} ${subId}` : titleId}
       aria-describedby={describedBy}
       data-testid={testId}
       onClose={close}
@@ -99,7 +103,14 @@ export function Dialog({ title, shape = 'centred', onClosed, returnFocus, descri
       }}
     >
       <div className="dlg-head">
-        <h2 id={titleId}>{title}</h2>
+        <div className="dlg-title">
+          <h2 id={titleId}>{title}</h2>
+          {sub ? (
+            <p id={subId} className="help">
+              {sub}
+            </p>
+          ) : null}
+        </div>
         <button type="button" className="icbtn" aria-label={t.app.helpDialog.close} disabled={locked} onClick={close}>
           <Icon name="close" />
         </button>

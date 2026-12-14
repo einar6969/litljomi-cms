@@ -94,6 +94,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<Focus | null>(null);
   const [picking, setPicking] = useState(false);
+  const libraryButton = useRef<HTMLButtonElement>(null);
   const [noRoom, setNoRoom] = useState<string | null>(null);
   // Dragging starts from the handle only, so text in an item's inputs stays selectable.
   const [armed, setArmed] = useState<string | null>(null);
@@ -330,14 +331,14 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
           {l.add}
         </Button>
         {bulk ? (
-          <Button size="sm" onClick={() => setPicking(true)} disabled={full}>
+          <Button ref={libraryButton} size="sm" onClick={() => setPicking(true)} disabled={full}>
             <Icon name="image" />
             {l.addFromLibrary}
           </Button>
         ) : null}
       </div>
       </div>
-      {picking ? <LibraryPicker mode="many" fieldLabel={label} onPick={addPicked} onClose={() => setPicking(false)} /> : null}
+      {picking ? <LibraryPicker mode="many" fieldLabel={label} onPick={addPicked} onClose={() => setPicking(false)} returnFocus={libraryButton} /> : null}
       {/* Not role="status": the form's save status is the page's one status region. */}
       <p aria-live="polite" data-testid="list-announcement" className="sr-only">
         {announcement}

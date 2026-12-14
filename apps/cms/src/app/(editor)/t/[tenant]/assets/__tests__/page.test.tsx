@@ -43,6 +43,11 @@ vi.mock('@/lib/supabase/server', () => ({
         if (table === 'asset_usage') return db.usage;
         if (table === 'publication_status') return db.status;
         if (table === 'entry_list') return db.abandoned;
+        // A tab's head count (Phase C, M1): 7 files, 4 without alt text, 1 unused.
+        if (query.calls[0]?.[0] === 'select' && query.calls[0]?.[1] === 'id') {
+          const has = (column: string) => query.calls.some((c) => c[0] === 'is' && c[1] === column);
+          return { data: null, count: has('missing_alt') ? 4 : has('in_use') ? 1 : 7, error: null };
+        }
         return query.calls.some((c) => c[0] === 'eq' && c[1] === 'id') ? db.file : db.list;
       };
       const chain: Record<string, unknown> = {
@@ -124,10 +129,28 @@ describe('the library page', () => {
     expect(html).toContain(`src="https://signed/${TENANT.id}/1/thumb/480.webp"`);
   });
 
-  it('shows the summary line with the unused count as a link to the unused filter', async () => {
-    const html = await render();
-    expect(html).toContain('2 skrár · 60,5 KB');
-    expect(html).toContain(`<a href="/t/acme/assets?filter=unused">1 ónotuð</a>`);
+  it('shows the summary line, and one toolbar of counted tabs, each a head count through the filter it applies', async () => {
+    const html = await render({ q: 'brauð' });
+    expect(html).toContain('2 skrár · 1 ónotuð · 60,5 KB');
+    expect(html).toContain(t.library.dropHint);
+    const counts = db.queries.filter((q) => q.table === 'asset_list' && q.calls[0]?.[1] === 'id');
+    expect(counts.map((q) => q.calls)).toEqual(
+      [[], [['is', 'missing_alt', true]], [['is', 'in_use', false]]].map((tab) => [
+        ['select', 'id', { count: 'exact', head: true }],
+        ['eq', 'tenant_id', TENANT.id],
+        ['is', 'archived_at', null],
+        ['ilike', 'search_text', '%brauð%'],
+        ...tab,
+      ]),
+    );
+    // The tabs keep the search; „Allar" is in force.
+    expect(html).toContain(`<a href="/t/acme/assets?q=brau%C3%B0" class="tab" aria-current="true">${t.entries.filter.all} <span class="tab-n">7</span></a>`);
+    expect(html).toContain(`href="/t/acme/assets?q=brau%C3%B0&amp;filter=missing-alt" class="tab">${t.library.filter.missingAlt} <span class="tab-n">4</span></a>`);
+    expect(html).toContain(`href="/t/acme/assets?q=brau%C3%B0&amp;filter=unused" class="tab">${t.library.filter.unused} <span class="tab-n">1</span></a>`);
+    // No „Sía" button: Enter searches, and the sort applies itself.
+    expect(html).not.toContain('type="submit"');
+    // An image without alt text says so on its card.
+    expect(html.match(new RegExp(t.library.altMissing, 'g'))).toHaveLength(1);
   });
 
   it('applies the search, a filter and a sort from the URL, and keeps them in the links', async () => {
@@ -189,7 +212,7 @@ describe('the library page', () => {
     expect(fileQuery.calls).toContainEqual(['is', 'archived_at', null]);
     expect(db.queries.find((q) => q.table === 'asset_usage')?.calls).toContainEqual(['eq', 'asset_id', FILE]);
     expect(html).toContain('class="lib has-panel"');
-    expect(html).toContain(t.library.detail.title);
+    expect(html).toContain('<h2 id="asset-panel-title" tabindex="-1" data-testid="asset-filename">mynd-1.jpg</h2>');
     expect(html).toContain(`href="/t/acme/news/${ENTRY}"`);
     expect(html).toContain(t.library.detail.nextPublish);
     expect(html).toContain(`href="/t/acme/assets/${FILE}/original"`);

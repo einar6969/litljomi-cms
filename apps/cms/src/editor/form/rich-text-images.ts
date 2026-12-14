@@ -46,7 +46,8 @@ const imagePositions = (doc: Editor['state']['doc']): number[] => {
 };
 
 /**
- * Inserts the chosen file as an image at the cursor, with the file's default alt text, and selects
+ * Inserts the chosen file as an image at the cursor, with the alt text the picker gave it (else the
+ * file's default), and selects
  * it, so its alt text and the replace and remove controls show. A text selection is replaced by
  * it; when an image is selected, the new one goes after it.
  */
@@ -56,7 +57,7 @@ export function insertImage(editor: Editor, file: PickedFile): boolean {
     .command(({ tr, state, commands }) => {
       const type = state.schema.nodes.image;
       if (!type) return false;
-      const node = type.create({ asset: assetOf(file), alt: file.defaultAlt ?? '' });
+      const node = type.create({ asset: assetOf(file), alt: file.alt ?? file.defaultAlt ?? '' });
       const before = imagePositions(tr.doc);
       if (imageOfSelection(tr.selection)) tr.insert(tr.selection.to, node);
       else tr.replaceSelectionWith(node, false);

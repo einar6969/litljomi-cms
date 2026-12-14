@@ -182,7 +182,8 @@ test('a list of images from the library with the keyboard only', async ({ page }
   const options = picker.getByRole('option');
   await expect(options).toHaveCount(2);
   await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  // WebKit, as Safari by default, passes the upload button by.
+  if (!(await options.nth(0).evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
   // The second file is chosen first: the selection keeps that order.
   await expect(options.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -196,4 +197,39 @@ test('a list of images from the library with the keyboard only', async ({ page }
   await expect(addFromLibrary).toBeFocused();
   await expect(gallery.getByRole('group', { name: photo(2), exact: true })).toBeVisible();
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ hasTouch: true, viewport: { width: 375, height: 812 } });
+
+  test("a selected image is tapped back into the picker's pane to edit its alt text, the selection and its order kept", async ({ page }) => {
+    const run = randomBytes(3).toString('hex');
+    await newDemoEvent(page, `Snertisafn ${run}`);
+    const gallery = page.getByRole('group', { name: 'Program' }).getByRole('group', { name: 'Gallery' });
+    const picker = page.getByTestId('library-picker');
+    await gallery.getByRole('button', { name: t.editor.list.addFromLibrary }).tap();
+    await picker.locator('input[type="file"]').setInputFiles([`Snerting ${run} a.jpg`, `Snerting ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
+    await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '2'), UPLOADED);
+    // Both arrived selected, a first, b second, and b is in the pane. Tap a: it comes into the pane, still first.
+    const a = picker.getByRole('option', { name: `snerting-${run}-a.jpg` });
+    const b = picker.getByRole('option', { name: `snerting-${run}-b.jpg` });
+    await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '2'));
+    await a.tap();
+    await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '2'));
+    await expect(a.locator('.picker-mark')).toHaveText('1');
+    await expect(b.locator('.picker-mark')).toHaveText('2');
+    // The pane is folded on a phone: a tap opens it, and a's alt text is written there.
+    await picker.locator('.picker-pane-toggle').tap();
+    await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-a.jpg`);
+    await picker.getByLabel(t.picker.alt).fill(`Fyrsta ${run}`);
+    await b.tap();
+    await picker.getByLabel(t.picker.alt).fill(`Önnur ${run}`);
+    await a.tap();
+    await expect(picker.getByLabel(t.picker.alt)).toHaveValue(`Fyrsta ${run}`);
+    await picker.getByRole('button', { name: t.picker.confirmMany.replace('{n}', '2') }).tap();
+    await expect(picker).toHaveCount(0);
+    await expect(gallery.getByRole('group', { name: photo(1), exact: true }).getByLabel(t.editor.image.alt)).toHaveValue(`Fyrsta ${run}`);
+    await expect(gallery.getByRole('group', { name: photo(2), exact: true }).getByLabel(t.editor.image.alt)).toHaveValue(`Önnur ${run}`);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  });
 });

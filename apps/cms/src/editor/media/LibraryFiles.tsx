@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ensureThumbnailAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
+import { AltMissing } from '@/ui/AltMissing';
 import { Icon } from '@/ui/Icon';
 import { fileMeta, formatBytes, kindLabel } from './library-format';
 import type { LibraryView } from './library-filter';
@@ -33,13 +34,13 @@ export type LibraryFile = {
   usage: number | null;
 };
 
-/** Files picked for „Eyða" (H2, LibrarySelect): each card or row then has a checkbox. */
+/** Files ticked for „Eyða" (LibrarySelect): each card and row has a checkbox. */
 export type LibrarySelection = { selected: ReadonlySet<string>; toggle: (id: string) => void };
 
 type Props = { view: LibraryView; files: LibraryFile[]; activeId: string | null; selection?: LibrarySelection };
 
-/** A file's checkbox while files are being picked, named by the file. */
-function Pick({ file, selection }: { file: LibraryFile; selection: LibrarySelection }) {
+/** A file's checkbox, named by the file; its target is 44 px, the box inside it 20. */
+function Pick({ file, selection, tabIndex, onFocus }: { file: LibraryFile; selection: LibrarySelection; tabIndex?: number; onFocus?: () => void }) {
   return (
     <label className="lib-pick">
       <input
@@ -47,6 +48,8 @@ function Pick({ file, selection }: { file: LibraryFile; selection: LibrarySelect
         checked={selection.selected.has(file.id)}
         onChange={() => selection.toggle(file.id)}
         aria-label={t.trash.library.pick.replace('{name}', file.filename)}
+        tabIndex={tabIndex}
+        onFocus={onFocus}
         data-pick={file.id}
       />
     </label>
@@ -54,11 +57,13 @@ function Pick({ file, selection }: { file: LibraryFile; selection: LibrarySelect
 }
 
 /**
- * The library's files (docs-1.0:docs/plans/media-library.md section 6.1, 6.4): a grid of cards or a table,
- * from the same rows. The grid is one tab stop: the arrow keys, Home and End move between the
- * cards, Enter opens a file's details. Each card is a link named by the file's name and alt text,
- * its thumbnail decorative. When a file's details close, focus goes back to its card. While files
- * are being picked (`selection`), each card and row has a checkbox of its own beside the link.
+ * The library's files (docs-1.0:docs/plans/media-library.md section 6.1, 6.4; Phase C M1): a grid of
+ * cards or a table, from the same rows. The grid is one stop for Tab, which then reaches the
+ * current card's checkbox and the card: the arrow keys, Home and End move between the cards, Space
+ * ticks the checkbox, Enter on a card opens its details. Each card is a link named by the file's
+ * name and alt text, its thumbnail decorative; an image without alt text says so on its card. With
+ * a pointer a checkbox shows on hover and focus, and on every card once one is ticked; on a touch
+ * screen it always shows (app/styles). When a file's details close, focus goes back to its card.
  */
 export function LibraryFiles({ view, files, activeId, selection }: Props) {
   const list = useRef<HTMLElement>(null);
@@ -77,8 +82,8 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
 
   const move = (event: KeyboardEvent<HTMLElement>) => {
     const cards = [...(list.current?.querySelectorAll<HTMLAnchorElement>('a[data-file-id]') ?? [])];
-    const from = cards.indexOf(event.target as HTMLAnchorElement);
-    if (from === -1) return;
+    const from = [...(list.current?.children ?? [])].indexOf((event.target as HTMLElement).closest('li') as HTMLElement);
+    if (from === -1 || from >= cards.length) return;
     // The cards in the first row share its top: that many make a row.
     const columns = Math.max(1, cards.filter((c) => c.offsetTop === cards[0]!.offsetTop).length);
     const to = { ArrowLeft: from - 1, ArrowRight: from + 1, ArrowUp: from - columns, ArrowDown: from + columns, Home: 0, End: cards.length - 1 }[event.key];
@@ -88,6 +93,8 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
     setCurrent(target);
     cards[target]?.focus();
   };
+
+  const ticking = selection !== undefined && selection.selected.size > 0;
 
   if (view === 'list') {
     return (
@@ -138,29 +145,32 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
   }
 
   return (
-    <ul className="lib-grid" data-testid="library-grid" ref={(el) => void (list.current = el)} onKeyDown={move}>
-      {files.map((file, i) => (
-        <li key={file.id} className={selection?.selected.has(file.id) ? 'picked' : undefined}>
-          {selection ? <Pick file={file} selection={selection} /> : null}
-          <Link
-            href={file.href}
-            scroll={false}
-            className="lib-card"
-            data-file-id={file.id}
-            tabIndex={i === current ? 0 : -1}
-            aria-current={file.id === activeId ? 'true' : undefined}
-            aria-label={file.alt ? `${file.filename}, ${file.alt}` : file.filename}
-            aria-describedby={`file-${file.id}-meta`}
-            onFocus={() => setCurrent(i)}
-          >
-            <FileThumb file={file} />
-            <span className="lib-name">{file.filename}</span>
-            <span className="lib-meta mono" id={`file-${file.id}-meta`}>
-              {fileMeta(file)}
-            </span>
-          </Link>
-        </li>
-      ))}
+    <ul className={ticking ? 'lib-grid ticking' : 'lib-grid'} data-testid="library-grid" ref={(el) => void (list.current = el)} onKeyDown={move}>
+      {files.map((file, i) => {
+        const noAlt = file.kind === 'image' && file.alt === null;
+        return (
+          <li key={file.id} className={selection?.selected.has(file.id) ? 'picked' : undefined}>
+            {selection ? <Pick file={file} selection={selection} tabIndex={i === current ? 0 : -1} onFocus={() => setCurrent(i)} /> : null}
+            <Link
+              href={file.href}
+              scroll={false}
+              className="lib-card"
+              data-file-id={file.id}
+              tabIndex={i === current ? 0 : -1}
+              aria-current={file.id === activeId ? 'true' : undefined}
+              aria-label={file.alt ? `${file.filename}, ${file.alt}` : file.filename}
+              aria-describedby={noAlt ? `file-${file.id}-meta file-${file.id}-alt` : `file-${file.id}-meta`}
+              onFocus={() => setCurrent(i)}
+            >
+              <FileThumb file={file}>{noAlt ? <AltMissing short id={`file-${file.id}-alt`} /> : null}</FileThumb>
+              <span className="lib-name">{file.filename}</span>
+              <span className="lib-meta mono" id={`file-${file.id}-meta`}>
+                {fileMeta(file)}
+              </span>
+            </Link>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -181,7 +191,7 @@ const oneAtATime = <T,>(task: () => Promise<T>): Promise<T> => {
  * which makes, stores and signs it), once; a thumbnail that fails to load (an expired signature) is
  * signed once more. After that, the icon stays. The library picker shows the same.
  */
-export function FileThumb({ file }: { file: Pick<LibraryFile, 'id' | 'kind' | 'thumbUrl'> }) {
+export function FileThumb({ file, children }: { file: Pick<LibraryFile, 'id' | 'kind' | 'thumbUrl'>; children?: ReactNode }) {
   const [src, setSrc] = useState(file.thumbUrl);
   const asked = useRef(false);
   const mounted = useRef(false);
@@ -222,6 +232,7 @@ export function FileThumb({ file }: { file: Pick<LibraryFile, 'id' | 'kind' | 't
       ) : (
         <Icon name="image" size={20} />
       )}
+      {children}
     </span>
   );
 }

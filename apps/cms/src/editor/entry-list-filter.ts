@@ -76,3 +76,12 @@ export function applyEntryListFilter<Q extends FilterableQuery<Q>>(query: Q, fil
 
 /** Whether the filter narrows the list at all. */
 export const isFiltered = (filter: EntryListFilter): boolean => filter.q !== '' || filter.status !== null;
+
+/** A status tab's address in the entry list: the list with the search kept and the status chosen. */
+export function statusTabHref(base: string, q: string, status: string): string {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (status) params.set('status', status);
+  const query = params.toString();
+  return query ? `${base}?${query}` : base;
+}

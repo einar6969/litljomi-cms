@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@/lib/supabase/types';
 import { MEDIA_PRIVATE_BUCKET, PREVIEW_SECONDS, previewUrl } from '../upload';
 import { entryHref } from '../entry-url';
 import type { AssetFile, AssetUse } from '../media/AssetDetail';
-import { applyLibraryFilter, LIBRARY_PAGE_SIZE, libraryRange, orderLibrary, type LibraryState } from '../media/library-filter';
+import { applyLibraryFilter, LIBRARY_PAGE_SIZE, libraryRange, orderLibrary, type LibraryFilter, type LibraryQuery, type LibraryState } from '../media/library-filter';
 import { formatUploadDate } from '../media/library-format';
 import { usageState } from '../media/usage-state';
 import type { Read, StatusSummary } from '../overview';
@@ -24,6 +24,34 @@ export async function loadLibrarySummary(client: SupabaseClient, tenantId: strin
   const summary = data as { files?: number; bytes?: number; unused?: number } | null;
   return { files: Number(summary?.files ?? 0), bytes: Number(summary?.bytes ?? 0), unused: Number(summary?.unused ?? 0) };
 }
+
+type CountQuery = LibraryQuery<CountQuery> & PromiseLike<{ count: number | null; error: { code: string } | null }>;
+
+/**
+ * How many files each filter lists under the search (`null`: every file), as head counts on
+ * `api.asset_list` through `applyLibraryFilter`, so a count means exactly what its filter shows.
+ * `kind` narrows them to images or PDFs (the picker). A count that could not be read is null: its
+ * tab then shows none. The library's tabs and the picker's use it; so will the dashboard's nudge.
+ */
+export async function countLibraryFiles(
+  client: SupabaseClient,
+  tenantId: string,
+  q: string,
+  filters: readonly (LibraryFilter | null)[],
+  kind?: 'image' | 'document',
+): Promise<(number | null)[]> {
+  return Promise.all(
+    filters.map(async (filter) => {
+      const head = client.from('asset_list').select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId);
+      const base = (kind ? head.eq('kind', kind) : head) as unknown as CountQuery;
+      const { count, error } = await applyLibraryFilter(base, { q, filter });
+      return error || typeof count !== 'number' ? null : count;
+    }),
+  );
+}
+
+/** The picker's tabs besides „Allar“: files nothing uses, and images without alt text. */
+export type PickerFilter = Extract<LibraryFilter, 'unused' | 'missing-alt'>;
 
 export type ListedFile = {
   id: string;
@@ -61,8 +89,9 @@ export async function loadLibraryFiles(
 
 /**
  * The images the library picker lists (docs-1.0:docs/plans/media-library.md section 6.3, slice L6): the
- * tenant's images in the library, newest first, narrowed by the search, every page up to `page`,
- * and whether there are more; thumbnails signed as for the library page.
+ * tenant's images in the library, newest first, narrowed by the search and the picker's tab
+ * (`filter`), every page up to `page`, and whether there are more; thumbnails signed as for the
+ * library page.
  */
 export async function loadPickerFiles(
   client: SupabaseClient,
@@ -70,9 +99,10 @@ export async function loadPickerFiles(
   q: string,
   page: number,
   kind: 'image' | 'document' = 'image',
+  filter: PickerFilter | null = null,
 ): Promise<{ files: ListedFile[]; hasMore: boolean; thumbUrls: Map<string, string> }> {
   const { from, to } = libraryRange(page);
-  const query = applyLibraryFilter(client.from('asset_list').select(LIST_COLUMNS).eq('tenant_id', tenantId).eq('kind', kind), { q, filter: null });
+  const query = applyLibraryFilter(client.from('asset_list').select(LIST_COLUMNS).eq('tenant_id', tenantId).eq('kind', kind), { q, filter });
   const { data, error } = await orderLibrary(query, 'newest').range(from, to);
   if (error) throw new Error(`asset_list: ${error.code}`);
   const rows = (data ?? []) as ListedFile[];

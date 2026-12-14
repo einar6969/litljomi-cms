@@ -311,6 +311,8 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
         <LibraryPicker
           mode="one"
           fieldLabel={label}
+          currentAlt={alt.current}
+          returnFocus={libraryButton}
           onPick={([file]) => {
             if (!file) return;
             setNotice(null);

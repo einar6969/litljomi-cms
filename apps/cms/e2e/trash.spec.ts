@@ -175,7 +175,7 @@ test.describe('files', () => {
     const bId = await fileId(page, b);
 
     // Several at once: the unused one goes, the one in use is refused with its entry.
-    await page.getByRole('button', { name: d.library.select }).click();
+    // Every card has its checkbox (Phase C, M1); the bar comes with the first tick.
     await page.getByRole('checkbox', { name: `Velja ${a}` }).check();
     await page.getByRole('checkbox', { name: `Velja ${used}` }).check();
     await expect(page.getByTestId('library-select')).toContainText('2 skrár valdar');
@@ -193,18 +193,21 @@ test.describe('files', () => {
 
     // On its own page, a file in use is refused with where it is used.
     await page.goto(`/t/labak/assets/${usedId}`);
-    const trash = page.getByTestId('asset-trash');
-    await trash.getByRole('button', { name: d.delete, exact: true }).click();
-    await expect(trash).toContainText(d.file.confirm);
-    await trash.getByRole('button', { name: d.confirmButton }).click();
-    await expect(trash.getByRole('alert')).toContainText(d.file.inUse);
-    await expect(trash.getByRole('alert').getByRole('link', { name: newsTitle })).toBeVisible();
-    await shots(page, 'file-refusal', trash);
+    // „Eyða" at the panel's foot asks in a dialog; the refusal is said in the panel.
+    await page.getByTestId('asset-trash').getByRole('button', { name: d.delete, exact: true }).click();
+    const ask = page.getByTestId('asset-trash-confirm');
+    await expect(ask).toContainText(d.file.confirm);
+    await expect(ask.getByRole('button', { name: d.cancel })).toBeFocused();
+    await ask.getByRole('button', { name: d.confirmButton }).click();
+    const panel = page.getByTestId('asset-panel');
+    await expect(panel.getByRole('alert')).toContainText(d.file.inUse);
+    await expect(panel.getByRole('alert').getByRole('link', { name: newsTitle })).toBeVisible();
+    await shots(page, 'file-refusal', panel);
 
     // An unused one goes from its page, back to the library.
     await page.goto(`/t/labak/assets/${bId}`);
     await page.getByTestId('asset-trash').getByRole('button', { name: d.delete, exact: true }).click();
-    await page.getByTestId('asset-trash').getByRole('button', { name: d.confirmButton }).click();
+    await page.getByTestId('asset-trash-confirm').getByRole('button', { name: d.confirmButton }).click();
     await page.waitForURL(/\/t\/labak\/assets$/);
     await library(page, token);
     await expect(cards(page)).toHaveCount(2);

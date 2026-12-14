@@ -359,24 +359,22 @@
       clip-path: inset(50%);
     }
 
-    /* A file's details cover the library, with "Til baka í safnið" at the top (plan section 6.5). */
+    /* Below 1024 px a file's details open as a sheet over the files (AssetPanel). Until the page has
+       loaded, or without JavaScript, the panel the server rendered takes the files' place. */
     .lib.has-panel {
       grid-template-columns: minmax(0, 1fr);
     }
 
-    .page-lib.has-file .head,
-    .page-lib.has-file .lib-tools,
-    .lib.has-panel .lib-main,
-    .lib-close {
+    .lib.has-panel:has(> .lib-panel) .lib-main {
       display: none;
     }
 
-    .lib-panel {
+    .lib > .lib-panel {
       position: static;
-    }
-
-    .lib-panel > .back {
-      margin: -8px 0 -8px -4px;
+      max-height: none;
+      overflow: visible;
+      padding: 0;
+      border: 0;
     }
 
     .auth {
@@ -575,44 +573,129 @@
       display: none;
     }
 
-    .lib-chips {
-      overflow-x: auto;
-      margin: 0 -16px;
-      padding: 0 16px 2px;
+    /* The toolbar at 375 px: the search and the sort on a line of their own above the tabs, as the
+       entry list's search is, and the view beside the sort. */
+    .lib-right {
+      order: -1;
+      flex: 1 1 100%;
+      margin-bottom: 4px;
+    }
+
+    .lib-find {
+      flex: 1 1 0;
+      margin: 0;
+    }
+
+    .lib-find .list-search {
+      flex: 1 1 0;
+      order: 0;
+      margin: 0;
+    }
+
+    .lib-tools .lib-views {
+      margin: 0;
+    }
+
+    /* Here the bar covers only the tabs' row: the search and the view above it stay. */
+    .lib-tools:has(.lib-select-slot:not(:empty)) > .lib-right {
+      visibility: visible;
     }
 
     .lib-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px 10px;
+    }
+
+    /* Below 768 px the picker fills the screen (ui/Dialog's wide shape); the search goes above the
+       tabs, and the pane folds under the files, opened by a tap on its bar. */
+    .picker-tools {
+      margin: 8px 16px 0;
+    }
+
+    .picker-tools .list-search {
+      order: -1;
+      flex: 1 1 0;
+      margin: 0 0 4px;
+    }
+
+    .picker-upload {
+      order: -1;
+      margin-bottom: 4px;
+    }
+
+    .picker-body {
+      padding: 16px;
+    }
+
+    .picker-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px 10px;
+    }
+
+    .picker-main.with-pane {
+      flex-direction: column;
+    }
+
+    .picker-pane {
+      flex: none;
+      max-height: 60dvh;
+      padding: 0 16px;
+      border-top: 1px solid var(--border);
+      border-left: 0;
+    }
+
+    .picker-pane-toggle {
+      display: flex;
+      align-items: center;
       gap: 8px;
-    }
-
-    /* At 375 px the picker fills the screen (plan section 6.5). */
-    .picker {
-      width: 100vw;
-      max-width: 100vw;
-      height: 100dvh;
-      max-height: 100dvh;
+      min-height: 52px;
+      padding: 0;
       border: 0;
-      border-radius: 0;
+      background: none;
+      color: var(--ink);
+      text-align: left;
+      cursor: pointer;
     }
 
-    .picker-head,
-    .picker-tools,
-    .picker-foot {
-      padding: 12px 16px;
-    }
-
-    .picker-body,
-    .picker-queue {
-      padding-inline: 16px;
-    }
-
-    .picker-tools .search {
-      flex-basis: 100%;
-    }
-
-    .picker-foot .btn {
+    .picker-pane-toggle .picker-pane-name {
       flex: 1 1 auto;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .picker-pane-toggle .ic {
+      transition: transform var(--t-1) var(--ease-out);
+    }
+
+    .picker-pane[data-open] .picker-pane-toggle .ic {
+      transform: rotate(180deg);
+    }
+
+    .picker-pane:not([data-open]) .picker-pane-body {
+      display: none;
+    }
+
+    .picker-pane-body {
+      padding-bottom: 16px;
+    }
+
+    .picker-pane-body .lib-thumb {
+      width: 50%;
+    }
+
+    /* The bar above names the file already. */
+    .picker-pane-body .picker-pane-name {
+      display: none;
+    }
+
+    .picker-pane-none {
+      padding: 14px 0;
+    }
+
+    .picker-foot {
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
     }
 
     .lib-table,
@@ -656,10 +739,6 @@
 
     .lib-table td:last-child {
       display: none;
-    }
-
-    .lib-panel {
-      padding: 12px;
     }
 
     /* The ordered list at phone width: title and the move controls on the first line, status and
