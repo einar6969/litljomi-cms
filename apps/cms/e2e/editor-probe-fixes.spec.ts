@@ -10,6 +10,7 @@ import type { Page, Route } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent, TITLE } from './support/demo-release';
 import { createEvent } from './support/editor';
+import { openHistory, unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -40,7 +41,8 @@ test.describe('A10: editor fixes from the probe', () => {
   test('a required field is marked in the form; an optional one is not (§14, 1)', async ({ page }) => {
     await createEvent(page);
     const label = (name: string) => page.getByRole('textbox', { name, exact: true }).locator('xpath=ancestor::label[1]');
-    await expect(label(TITLE).locator('[data-required-marker]')).toBeVisible();
+    // Phase C: the title is the heading, borderless and without a visible label; it is required as a control.
+    await expect(page.getByRole('textbox', { name: TITLE, exact: true })).toHaveAttribute('required', '');
     await expect(label('Start date').locator('[data-required-marker]')).toBeVisible();
     await expect(label('Location').locator('[data-required-marker]')).toHaveCount(0);
     // The marker is not part of the field's accessible name (it is aria-hidden); getByLabel reads the
@@ -73,15 +75,14 @@ test.describe('A10: editor fixes from the probe', () => {
     await page.getByLabel('Location').fill(`Staður ${run()}`);
     await saved(page);
     await expect(state(page)).toHaveText(t.publish.changed);
-    await expect(page.getByTestId('publish-detail')).toHaveText(t.publish.changedDetail);
+    await expect((await openHistory(page)).getByTestId('publish-detail')).toHaveText(t.publish.changedDetail);
     await page.reload();
     await expect(state(page)).toHaveText(t.publish.changed, CONFIRMED);
 
     // Published again, it is live; then taken down so later specs do not see it.
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
-    await page.getByRole('button', { name: t.publish.unpublish }).click();
-    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+    await unpublishFromBar(page);
     await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   });
 

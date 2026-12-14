@@ -19,6 +19,13 @@ import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { createNews } from './support/editor';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
+import { chooseFromMenu } from './support/entry-bar';
+
+/** „Eyða færslu…“ in the entry's Meira, and its dialog. */
+async function askTrash(page: Page) {
+  await chooseFromMenu(page, t.trash.entry.menu);
+  return page.getByTestId('trash-dialog');
+}
 
 const SAVED = { timeout: 15_000 };
 // The worker's build, notification and live check (polling up to 60 s, §7.4), plus the 2 s poll.
@@ -62,8 +69,8 @@ test.describe('entries', () => {
     await expect(publishState(page)).toHaveText(t.publish.live, CONFIRMED);
 
     // „Eyða" asks first, and says a published entry is taken off the site.
-    const section = page.getByRole('region', { name: d.entry.title });
-    await section.getByRole('button', { name: d.delete, exact: true }).click();
+    // Phase C: in Meira, „Eyða færslu…“ asks in its dialog.
+    const section = await askTrash(page);
     await expect(section).toContainText(d.entry.confirmPublished);
     await shots(page, 'entry-delete-confirm', section);
     await section.getByRole('button', { name: d.confirmButton }).click();
@@ -105,8 +112,7 @@ test.describe('entries', () => {
     await expect(publishState(page)).toHaveText(t.publish.removed, CONFIRMED);
 
     // Deleted again: not on the site now, so the plain question.
-    const again = page.getByRole('region', { name: d.entry.title });
-    await again.getByRole('button', { name: d.delete, exact: true }).click();
+    const again = await askTrash(page);
     await expect(again).toContainText(d.entry.confirm);
     await again.getByRole('button', { name: d.confirmButton }).click();
     await expect(page).toHaveURL(/\/t\/demo\/event$/);
@@ -114,8 +120,7 @@ test.describe('entries', () => {
     // A never-published entry is deleted for good at once.
     const gone = `Rusl uppkast ${run()}`;
     await newDemoEvent(page, gone);
-    await page.getByRole('region', { name: d.entry.title }).getByRole('button', { name: d.delete, exact: true }).click();
-    await page.getByRole('region', { name: d.entry.title }).getByRole('button', { name: d.confirmButton }).click();
+    await (await askTrash(page)).getByRole('button', { name: d.confirmButton }).click();
     await expect(page).toHaveURL(/\/t\/demo\/event$/);
     await openTrash(page);
     await expect(trashRow(page, title)).toHaveCount(1);

@@ -32,6 +32,7 @@ import { DEMO_SITE_URL } from './support/demo-site';
 import { apiRows, editorHeadersOf } from './support/editor-api';
 import { CMS_URL, requireLoopback, SUPABASE_URL } from './support/local';
 import { PERSONA_EMAILS } from './support/personas';
+import { openHistory, unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { signIn, submitSignIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
@@ -344,10 +345,9 @@ test.describe('labak: shell, list and news form', () => {
     // Publish in a tenant with no active site: nothing can confirm it, so it ends at "Enginn vefur tengdur".
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(t.publish.noSite, CONFIRMED);
-    // The kit's warning: #8a5300 on #fff7e6.
+    // Phase C: the status pill, outlined; a warning is its dot (#f5a524), only an error is tinted.
     await expect(state(page)).toHaveAttribute('data-tone', 'warning');
-    await expect(state(page)).toHaveCSS('background-color', 'rgb(255, 247, 230)');
-    await expect(state(page)).toHaveCSS('color', 'rgb(138, 83, 0)');
+    await expect(state(page).locator('.dot')).toHaveCSS('background-color', 'rgb(245, 165, 36)');
     await shoot(page, 'publish-no-site');
   });
 });
@@ -432,6 +432,7 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
       .poll(async () => {
         await page.reload();
         await expect(state(page)).toBeVisible();
+        await openHistory(page);
         return revisions.count();
       }, CONFIRMED)
       .toBe(2);
@@ -445,9 +446,7 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     await expect(page.getByText(t.editor.history.restored)).toBeVisible(SAVED);
     await shoot(page, 'form-restored');
 
-    await page.getByRole('button', { name: t.publish.unpublish }).click();
-
-    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+    await unpublishFromBar(page);
     await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
     await expect(state(page)).toHaveAttribute('data-tone', 'neutral');
     await expect(state(page).locator('[class*="animate-pulse"]')).toHaveCount(0);

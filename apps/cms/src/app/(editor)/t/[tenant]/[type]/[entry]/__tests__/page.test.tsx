@@ -15,8 +15,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown }) => (
-    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} />
+  EntryForm: (p: { entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown; back: { href: string } }) => (
+    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} />
   ),
 }));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
@@ -120,7 +120,7 @@ vi.mock('@/modules/registry', () => ({
   getType: (_slug: string, name: string) => (state.typeKnown && name === 'news' ? { name: 'news', label: 'Frétt', version: 2, orderBy: 'date', preview: { title: 'title' }, fields: {} } : undefined),
   getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: state.singleton }], site: {} }),
 }));
-vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }] }));
+vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 
 const { default: EntryPage, generateMetadata } = await import('../page');
 
@@ -144,9 +144,9 @@ describe('the entry page', () => {
     expect(html).toContain(`data-user="${USER}"`);
     expect(html).toContain('data-trashable="true"');
     expect(html).toContain('data-restored="false"');
-    expect(html).toContain(`href="/t/acme/news#e-${ENTRY_ID}"`);
+    expect(html).toContain(`data-back="/t/acme/news#e-${ENTRY_ID}"`);
     // The page says which entry it shows, whatever its address (the browser specs read it).
-    expect(html).toContain(`<main class="page" data-entry="${ENTRY_ID}">`);
+    expect(html).toContain(`<main class="page page-ed" data-entry="${ENTRY_ID}">`);
   });
 
   it('asks Auth who the editor is once in the request, the history included', async () => {
@@ -175,7 +175,7 @@ describe('the entry page', () => {
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     // Then the history and the publishing state, and nothing else.
-    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:revision_list']);
+    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:revision_list', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toHaveLength(1);
   });
 

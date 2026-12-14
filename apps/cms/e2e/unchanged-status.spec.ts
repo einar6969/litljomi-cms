@@ -15,6 +15,7 @@ import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { apiRows, editorHeadersOf } from './support/editor-api';
 import { SUPABASE_URL } from './support/local';
+import { unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -90,7 +91,6 @@ test('an edit undone after publishing reads „Birt á vef" again, without publi
   });
 
   // Taken down so later specs do not see it.
-  await page.getByRole('button', { name: t.publish.unpublish }).click();
-  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
 });

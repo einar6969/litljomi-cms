@@ -35,18 +35,17 @@ async function render(props: Partial<TrashProps> = {}) {
   const trash = vi.fn<NonNullable<TrashProps['trash']>>(async () => ({ ok: true, listPath: LIST }));
   const onTrashed = vi.fn();
   const beforeLeave = vi.fn();
-  await act(async () => root.render(<TrashEntry entryId={ENTRY} trash={trash} onTrashed={onTrashed} beforeLeave={beforeLeave} {...props} />));
-  return { trash, onTrashed, beforeLeave };
+  const cancel = vi.fn();
+  await act(async () => root.render(<TrashEntry entryId={ENTRY} trash={trash} onTrashed={onTrashed} beforeLeave={beforeLeave} cancel={cancel} {...props} />));
+  return { trash, onTrashed, beforeLeave, cancel };
 }
 
-describe('TrashEntry (H2)', () => {
-  it('asks first, then moves the entry to the trash and goes to the list', async () => {
+describe('TrashEntry (H2), the question in its dialog', () => {
+  it('asks, then moves the entry to the trash and goes to the list', async () => {
     const { trash, onTrashed, beforeLeave } = await render();
-    expect(container.querySelector('h2')?.textContent).toBe(d.entry.title);
-    await act(async () => button(d.delete)!.click());
-    expect(trash).not.toHaveBeenCalled();
     expect(container.textContent).toContain(d.entry.confirm);
     expect(container.textContent).not.toContain(d.entry.confirmPublished);
+    expect(trash).not.toHaveBeenCalled();
     await act(async () => button(d.confirmButton)!.click());
     expect(trash).toHaveBeenCalledExactlyOnceWith(ENTRY);
     expect(beforeLeave).toHaveBeenCalledOnce();
@@ -55,31 +54,26 @@ describe('TrashEntry (H2)', () => {
 
   it('for an entry on the site, the question says it is taken off the site', async () => {
     await render({ onSite: true });
-    await act(async () => button(d.delete)!.click());
     expect(container.textContent).toContain(d.entry.confirmPublished);
   });
 
-  it('"Hætta við" deletes nothing', async () => {
-    const { trash } = await render();
-    await act(async () => button(d.delete)!.click());
+  it('"Hætta við" deletes nothing, and is the control that takes the focus', async () => {
+    const { trash, cancel } = await render();
+    expect(button(d.cancel)!.hasAttribute('data-autofocus')).toBe(true);
     await act(async () => button(d.cancel)!.click());
-    expect(button(d.confirmButton)).toBeUndefined();
-    expect(button(d.delete)).toBeDefined();
+    expect(cancel).toHaveBeenCalledOnce();
     expect(trash).not.toHaveBeenCalled();
   });
 
   it('says so when the request fails or the session is gone, and stays on the page', async () => {
     const trash = vi.fn<NonNullable<TrashProps['trash']>>(async () => ({ ok: false, code: 'error' }));
     const { onTrashed, beforeLeave } = await render({ trash });
-    await act(async () => button(d.delete)!.click());
     await act(async () => button(d.confirmButton)!.click());
     expect(alert()).toBe(d.entry.failed);
     trash.mockRejectedValueOnce(new Error('offline'));
-    await act(async () => button(d.delete)!.click());
     await act(async () => button(d.confirmButton)!.click());
     expect(alert()).toBe(d.entry.failed);
     trash.mockResolvedValueOnce({ ok: false, code: 'auth' });
-    await act(async () => button(d.delete)!.click());
     await act(async () => button(d.confirmButton)!.click());
     expect(alert()).toBe(t.editor.signedOut);
     expect(onTrashed).not.toHaveBeenCalled();
@@ -88,6 +82,6 @@ describe('TrashEntry (H2)', () => {
 
   it('cannot be used while the form is blocked', async () => {
     await render({ disabled: true });
-    expect(button(d.delete)!.disabled).toBe(true);
+    expect(button(d.confirmButton)!.disabled).toBe(true);
   });
 });

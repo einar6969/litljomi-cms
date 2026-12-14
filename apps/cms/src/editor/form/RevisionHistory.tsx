@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { restoreRevisionAction, type RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
 import { t } from '@/i18n/is';
 import { formatDateTime } from '@/lib/icelandic-date';
@@ -22,6 +22,8 @@ type Props = {
   restore?: (entryId: string, revisionId: string, version: number) => Promise<RestoreRevisionResult>;
   /** After a restore the page is read again, so the form shows the restored draft. */
   onRestored?: () => void;
+  /** Told while a restore is on its way, so its panel stays open for the answer. */
+  onBusyChange?: (busy: boolean) => void;
 };
 
 type State =
@@ -42,12 +44,14 @@ function reopenRestored() {
  * with when and whether the reader published it, the one on the site marked. Restoring one copies
  * its data, upcast to the current version, into the draft as a normal versioned save (on the
  * server); nothing is published until the editor publishes. A restore waits for unsaved edits, and
- * asks first, because it replaces the draft.
+ * asks first, because it replaces the draft. Shown in the history panel (EntryChrome), under the
+ * publication's state.
  */
-export function RevisionHistory({ entryId, revisions, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored }: Props) {
+export function RevisionHistory({ entryId, revisions, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored, onBusyChange }: Props) {
   const h = t.editor.history;
   const [state, setState] = useState<State>({ kind: 'idle' });
   const busy = state.kind === 'restoring' || state.kind === 'done';
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
 
   const ask = (id: string) => setState(hasUnsaved() ? { kind: 'unsaved' } : { kind: 'confirm', id });
 
@@ -79,8 +83,8 @@ export function RevisionHistory({ entryId, revisions, version, disabled = false,
   };
 
   return (
-    <section aria-labelledby="revision-history" className="card sub">
-      <h2 id="revision-history">{h.title}</h2>
+    <section aria-labelledby="revision-history" className="hist">
+      <h3 id="revision-history">{h.title}</h3>
       {revisions.length === 0 ? (
         <p className="text-sm text-muted">{h.empty}</p>
       ) : (

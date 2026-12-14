@@ -17,6 +17,12 @@ const PATHS: Record<string, ReactNode> = {
   chevronDown: <path d="m6 9 6 6 6-6" />,
   chevronLeft: <path d="m15 18-6-6 6-6" />,
   chevronUp: <path d="m6 15 6-6 6 6" />,
+  clock: (
+    <>
+      <circle cx="12" cy="12" r="8" />
+      <path d="M12 8v4l3 2" />
+    </>
+  ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
   eye: (
     <>
@@ -64,6 +70,13 @@ const PATHS: Record<string, ReactNode> = {
   italic: <path d="M14 5h5M5 19h5M14.5 5 9.5 19" />,
   link: <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+  more: (
+    <>
+      <circle cx="6" cy="12" r="0.9" />
+      <circle cx="12" cy="12" r="0.9" />
+      <circle cx="18" cy="12" r="0.9" />
+    </>
+  ),
   orderedList: <path d="M10 6h11M10 12h11M10 18h11M4 6h1v4M4 10h2M6 18H4c0-1 2-2 2-3s-1-1.5-2-1" />,
   plus: <path d="M12 5v14M5 12h14" />,
   quote: <path d="M10 7H5v6h4c0 2-1 3-3 4M20 7h-5v6h4c0 2-1 3-3 4" />,

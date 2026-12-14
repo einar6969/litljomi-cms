@@ -45,7 +45,9 @@ afterEach(async () => {
 
 const $ = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
 const alert = () => container.querySelector<HTMLElement>('[role="alert"]');
-const button = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === name);
+const button = (name: string) => [...document.body.querySelectorAll('button')].find((b) => b.textContent === name);
+/** Opens the history panel (Phase C: a dialog, portalled to the body). */
+const openHistory = async () => act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
 const pause = (ms = 1500) => act(async () => vi.advanceTimersByTimeAsync(ms));
 
 async function type(input: HTMLInputElement | HTMLTextAreaElement, text: string) {
@@ -205,6 +207,7 @@ describe('restore in the form (M2-16)', () => {
   it('restore is disabled during the conflict, then restores at the version the form continues from', async () => {
     await renderInConflict();
     const h = t.editor.history;
+    await openHistory();
     expect(button(h.restore)?.disabled).toBe(true);
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await act(async () => button(r.keepMine)!.click());
@@ -221,8 +224,9 @@ describe('restore in the form (M2-16)', () => {
       root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} revisions={[REVISION]} />),
     );
     await type($<HTMLInputElement>('#field-title')!, 'Óvistað');
+    await openHistory();
     await act(async () => button(t.editor.history.restore)!.click());
-    expect(container.textContent).toContain(t.editor.history.unsaved);
+    expect(document.body.textContent).toContain(t.editor.history.unsaved);
     expect(actions.restoreRevisionAction).not.toHaveBeenCalled();
   });
 
@@ -230,6 +234,6 @@ describe('restore in the form (M2-16)', () => {
     await act(async () =>
       root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={4} restored />),
     );
-    expect(container.querySelector('[role="status"]')?.textContent).toBe(t.editor.history.restored);
+    expect([...container.querySelectorAll('[role="status"]')].map((e) => e.textContent)).toContain(t.editor.history.restored);
   });
 });
