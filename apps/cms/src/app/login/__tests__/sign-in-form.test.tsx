@@ -103,6 +103,16 @@ describe('<SignInForm />', () => {
   // Before hydration a native submit would send the fields to the CMS. With the only submit button
   // disabled, neither the button nor Enter in a field submits (implicit submission). A scripted
   // form.submit() ignores the button, so the form is a POST: the fields never go into a URL.
+  it('links to the "Gleymt lykilorð?" form (PW-03) beside the password label, outside the label', async () => {
+    await render();
+    const link = [...document.querySelectorAll('a')].find((a) => a.textContent === t.login.forgotLink)!;
+    expect(link.getAttribute('href')).toBe('/login/forgot');
+    expect(link.closest('label')).toBeNull();
+    expect(link.closest('.fld')?.querySelector('#password')).not.toBeNull();
+    // The field's name stays the label's text alone.
+    expect(document.querySelector('label[for="password"]')?.textContent).toBe(t.login.passwordLabel);
+  });
+
   it('cannot be sent from the server-rendered page before it is hydrated, and never puts the fields in a URL', () => {
     const html = renderToString(<SignInForm />);
     expect(html).toMatch(/<button type="submit"[^>]* disabled=""/);

@@ -20,6 +20,11 @@ type Props = {
    * name is no part of the field's.
    */
   trailing?: ReactNode;
+  /**
+   * A link at the end of the label's line, such as the sign-in's „Gleymt lykilorð?“. It sits outside
+   * the label, so it is no part of the field's name; it comes after the control in the tab order.
+   */
+  labelAside?: ReactNode;
 };
 
 /** The id of a field's help text, for the control's `aria-describedby`. */
@@ -33,7 +38,7 @@ export const fieldErrorId = (htmlFor: string) => `${htmlFor}-error`;
  * they never become part of that name (Task 31 spec-quality r1); a control that has them refers to
  * them with `aria-describedby`.
  */
-export function Field({ label, htmlFor, children, help, error, required = false, trailing }: Props) {
+export function Field({ label, htmlFor, children, help, error, required = false, trailing, labelAside }: Props) {
   const labelled = (
     <label htmlFor={htmlFor} className="fld">
       <LabelText label={label} required={required} />
@@ -41,7 +46,7 @@ export function Field({ label, htmlFor, children, help, error, required = false,
     </label>
   );
   return (
-    <div className="fld">
+    <div className={labelAside ? 'fld fld-aside' : 'fld'}>
       {trailing ? (
         <div className="fld-trail">
           {labelled}
@@ -50,6 +55,7 @@ export function Field({ label, htmlFor, children, help, error, required = false,
       ) : (
         labelled
       )}
+      {labelAside ? <span className="fld-aside-l">{labelAside}</span> : null}
       <HelpAndError id={htmlFor} help={help} error={error} />
     </div>
   );
@@ -60,7 +66,7 @@ export function Field({ label, htmlFor, children, help, error, required = false,
  * with the same required marker, help and error text as `Field`. `id` is the group's own id; the
  * help and error ids derive from it, for the fieldset's `aria-describedby`.
  */
-export function FieldGroup({ id, label, children, help, error, required = false, describedBy }: Omit<Props, 'htmlFor'> & { id: string; describedBy?: string }) {
+export function FieldGroup({ id, label, children, help, error, required = false, describedBy }: Omit<Props, 'htmlFor' | 'labelAside'> & { id: string; describedBy?: string }) {
   return (
     <div className="fld">
       <fieldset id={id} aria-describedby={describedBy} className="fld">

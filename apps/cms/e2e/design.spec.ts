@@ -574,10 +574,12 @@ test.describe('the tenant overview', () => {
   test.use({ storageState: sessionState('editor_demo') });
 
   const heading = (page: Page) => page.locator('#site-state');
-  const tag = (page: Page) => page.locator('.band').getByText(t.overview.live, { exact: true });
-  const lastPublished = (page: Page) => page.locator('.band').getByText(t.overview.lastPublished);
-  const viewChanges = (page: Page) => page.getByRole('link', { name: t.overview.viewChanges });
-  const viewSite = (page: Page) => page.getByRole('link', { name: t.overview.viewSite });
+  // D1: the tag is the site link's green dot, said in words beside it for a screen reader.
+  const tag = (page: Page) => page.locator('.dash-site').getByText(t.overview.live, { exact: true });
+  const lastPublished = (page: Page) => page.locator('.dash-wait-h').getByText(t.overview.lastPublished);
+  const showAll = (page: Page) => page.getByRole('link', { name: t.overview.showAll });
+  const viewSite = (page: Page) => page.getByRole('link', { name: new RegExp(`^${t.overview.viewSite}: `) });
+  const waitingRows = (page: Page) => page.getByTestId('waiting').getByRole('listitem');
   const clear = (page: Page) => page.getByRole('link', { name: t.entries.filter.clear });
   const recentRows = (page: Page) => page.locator('.entry-table tbody tr');
 
@@ -592,9 +594,9 @@ test.describe('the tenant overview', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
   }
 
-  /** At each width, every recent row's type label starts at or below the end of its title link. */
+  /** On a phone, every recent row's type label starts at or below the end of its title link (wider, it follows on the line). */
   async function expectLabelsBelowTitles(page: Page): Promise<void> {
-    for (const width of WIDTHS) {
+    for (const width of [375] as const) {
       await page.setViewportSize({ width, height: 900 });
       const rows = await recentRows(page).evaluateAll((trs) =>
         trs.flatMap((tr) => {
@@ -660,7 +662,11 @@ test.describe('the tenant overview', () => {
     await expect(heading(page)).toHaveText(expected.heading);
     await expect(tag(page)).toHaveCount(expected.tag ? 1 : 0);
     await expect(viewSite(page)).toHaveAttribute('href', DEMO_SITE_URL);
-    await expect(viewChanges(page)).toBeVisible();
+    // The waiting entries are listed right there, up to eight; „Sýna allar" only when more wait.
+    const n = Number((await heading(page).textContent())?.match(/^\d+/)?.[0]);
+    expect(n, 'n in the band heading').toBeGreaterThan(0);
+    await expect(waitingRows(page)).toHaveCount(Math.min(n, 8));
+    await expect(showAll(page)).toHaveCount(n > 8 ? 1 : 0);
     await expect(page.getByRole('heading', { name: t.overview.pages })).toBeVisible();
     await expect(page.locator('.pg-row').filter({ hasText: 'Site info' }).locator('.pill')).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Events', exact: true })).toHaveCount(1);
@@ -672,26 +678,27 @@ test.describe('the tenant overview', () => {
     await expectLabelsBelowTitles(page);
     await shoot(page, 'home-overview-populated');
 
-    await viewChanges(page).click();
-    await page.waitForURL(/\/t\/demo\?breytingar=1#recent$/);
-    await expect(heading(page)).toHaveText(expected.heading);
-    await expect(tag(page)).toHaveCount(expected.tag ? 1 : 0);
-    await expect(clear(page)).toBeVisible();
-    await expect(recentRows(page).first()).toBeVisible();
-    // Every entry the band counts is listed, up to the bound of the read.
-    const waiting = Number((await heading(page).textContent())?.match(/^\d+/)?.[0]);
-    expect(waiting, 'n in the band heading').toBeGreaterThan(0);
-    await expect(recentRows(page)).toHaveCount(Math.min(waiting, 50));
-    // `notice` is outside the structure: its rows show the module's label, never the key.
-    const notices = recentRows(page).filter({ has: page.locator('a.t[href*="/notice/"]') });
-    await expect(notices.locator('.ov-type')).toHaveText(Array.from({ length: await notices.count() }, () => 'Notice'));
-    await expectTapTargets(page);
-    await expectLabelsBelowTitles(page);
-    await shoot(page, 'home-overview-changes');
+    // With more than eight waiting, „Sýna allar" lists every one, up to the bound of the read.
+    // The demo tenant keeps every run's entries, so more than eight normally wait.
+    if (n > 8) {
+      await showAll(page).click();
+      await page.waitForURL(/\/t\/demo\?breytingar=1#site-state$/);
+      await expect(heading(page)).toHaveText(expected.heading);
+      await expect(tag(page)).toHaveCount(expected.tag ? 1 : 0);
+      await expect(clear(page)).toBeVisible();
+      await expect(recentRows(page).first()).toBeVisible();
+      await expect(waitingRows(page)).toHaveCount(Math.min(n, 50));
+      // `notice` is outside the structure: its rows show the module's label, never the key.
+      const notices = waitingRows(page).filter({ has: page.locator('a.t[href*="/notice/"]') });
+      await expect(notices.locator('.wait-meta')).toHaveText(Array.from({ length: await notices.count() }, () => /^Notice · /));
+      await expectTapTargets(page);
+      await expectLabelsBelowTitles(page);
+      await shoot(page, 'home-overview-changes');
 
-    await clear(page).click();
-    await page.waitForURL(/\/t\/demo$/);
-    await expect(clear(page)).toHaveCount(0);
+      await clear(page).click();
+      await page.waitForURL(/\/t\/demo$/);
+      await expect(clear(page)).toHaveCount(0);
+    }
   });
 
   // The states of a tenant with nothing waiting ("up to date", nothing published, nothing on the site)
@@ -706,7 +713,8 @@ test.describe('the tenant overview', () => {
       await expect(heading(page)).toHaveText(t.publish.statusUnavailable);
       await expect(tag(page)).toHaveCount(0);
       await expect(lastPublished(page)).toHaveCount(0);
-      await expect(viewChanges(page)).toHaveCount(0);
+      await expect(showAll(page)).toHaveCount(0);
+      await expect(waitingRows(page)).toHaveCount(0);
       await expect(viewSite(page)).toBeVisible();
       // Nothing proves it, so "Birt" is not green.
       await expect(recentRows(page).first()).toBeVisible();

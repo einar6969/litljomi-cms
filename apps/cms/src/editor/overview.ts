@@ -107,6 +107,9 @@ export function entriesLine(total: number, drafts: number): string {
   return drafts > 0 ? line + t.overview.drafts.replace('{d}', String(drafts)) : line;
 }
 
+/** The start page's nudge: how many images have no alt text. */
+export const altMissingLine = (n: number): string => (isSingular(n) ? t.overview.altMissingOne : t.overview.altMissingMany).replace('{n}', String(n));
+
 /** The list types and the singleton types of the structure, each in declared order. */
 export function overviewTypes(structure: StructureNode[]): { list: NavItem[]; singletons: NavItem[] } {
   const items = navSections(structure).flatMap((section) => section.items);
@@ -218,6 +221,15 @@ export function entryPill(entry: Pick<OverviewEntry, 'id' | 'status'>, status: R
   const label = t.entries.statuses[entry.status] ?? entry.status;
   if (entry.status === 'published' && !(status.ok && status.value.proven.has(entry.id))) return { label, tone: 'neutral' };
   return { label, tone: STATUS_TONE[entry.status] ?? 'neutral' };
+}
+
+/**
+ * The start page's pills say a refusal in its short form, „Ekki hægt að birta“ (as the editor bar
+ * on a phone does); the entry's own page says what to fix (Einar, 2026-12-14). Any other label is
+ * as it is.
+ */
+export function compactPillLabel(label: string): string {
+  return label.startsWith(t.publish.invalid) ? t.publish.invalid.replace(/:\s*$/, '') : label;
 }
 
 /** The calendar day of an instant in Reykjavík, as a day number, so days can be subtracted. */

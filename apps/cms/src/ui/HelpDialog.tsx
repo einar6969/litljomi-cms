@@ -1,18 +1,17 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { linkButtonClasses, Button } from './Button';
-import { useDialogExit } from './dialog-exit';
+import { Dialog } from './Dialog';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
 
 /**
- * The sidebar's "Hjálp": a button that opens a modal `<dialog>` (the library picker's pattern: native
- * modal, so Escape and the focus trap come with it; focus returns to the button as the dialog closes,
- * and it leaves the document once its exit has run, ui/dialog-exit.ts). The dialog offers the support address as selectable text, a mailto link and a copy action. The copy
- * is announced in a polite live region; if the clipboard is missing or refuses, the address text is
+ * The sidebar's "Hjálp": a button that opens the shared dialog (ui/Dialog, centred: native modal, so
+ * Escape and the focus trap come with it; focus returns to the button as it closes). The dialog
+ * offers the support address as selectable text, a mailto link and a copy action. The copy is
+ * announced in a polite live region; if the clipboard is missing or refuses, the address text is
  * selected instead and nothing claims it was copied.
  */
 export function HelpDialog() {
@@ -35,31 +34,21 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
   const { menuButton } = useShell();
   const d = t.app.helpDialog;
   const email = t.app.helpEmail;
-  const uid = useId();
-  const dialog = useRef<HTMLDialogElement>(null);
+  const bodyId = useId();
   const address = useRef<HTMLElement>(null);
   const [copied, setCopied] = useState(false);
 
-  // Focus goes back once the dialog is closed: while it is open as a modal the rest of the page is
-  // inert, and focus() on the trigger does nothing. Below the sidebar breakpoint the trigger can be
-  // hidden by then; the drawer's menu button takes it then (and the drawer's own Escape moves it
-  // there too, Shell).
-  const giveFocusBack = () => {
-    const back = trigger.current;
-    back?.focus();
-    if (document.activeElement !== back) menuButton.current?.focus();
-  };
-  const leave = useDialogExit(dialog, onClose);
-  const close = () => leave(giveFocusBack);
-
-  useEffect(() => {
-    const element = dialog.current;
-    if (element && !element.open) element.showModal();
-    // Taken away without closing (the sidebar left the page): focus is given back if it was lost.
-    return () => {
-      if (document.activeElement === null || document.activeElement === document.body) giveFocusBack();
-    };
-  }, []);
+  // Focus goes back to "Hjálp" as the dialog closes. Below the sidebar breakpoint the trigger can be
+  // hidden by then (the drawer closed); the drawer's menu button takes it then.
+  const returnFocus = useMemo<RefObject<HTMLElement | null>>(
+    () => ({
+      get current() {
+        const back = trigger.current;
+        return back && back.offsetParent !== null ? back : (menuButton.current ?? back);
+      },
+    }),
+    [trigger, menuButton],
+  );
 
   function selectAddress() {
     const node = address.current;
@@ -82,46 +71,25 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
     }
   }
 
-  return createPortal(
-    <dialog
-      ref={dialog}
-      className="help-dialog"
-      aria-labelledby={`${uid}-title`}
-      aria-describedby={`${uid}-body`}
-      data-testid="help-dialog"
-      onClose={close}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.preventDefault();
-          close();
-        }
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-    >
-      <div className="help-dialog-head">
-        <h2 id={`${uid}-title`}>{d.title}</h2>
-        <button type="button" className="icbtn" aria-label={d.close} onClick={close}>
-          <Icon name="close" />
-        </button>
-      </div>
-      <div className="help-dialog-body">
-        <p id={`${uid}-body`}>{d.body}</p>
-        <p className="help-dialog-address">
-          <code ref={address}>{email}</code>
-        </p>
-        <p className="help" role="status" aria-live="polite" data-testid="help-copied">
-          {copied ? d.copied : ''}
-        </p>
-      </div>
-      <div className="help-dialog-foot">
-        <a className={linkButtonClasses('ink')} href={`mailto:${email}`}>
-          {d.send}
-        </a>
-        <Button onClick={() => void copy()}>{d.copy}</Button>
-      </div>
-    </dialog>,
-    document.body,
+  return (
+    <Dialog title={d.title} describedBy={bodyId} returnFocus={returnFocus} onClosed={onClose} className="help-dialog" testId="help-dialog">
+      {() => (
+        <div className="help-dialog-body">
+          <p id={bodyId}>{d.body}</p>
+          <p className="help-dialog-address">
+            <code ref={address}>{email}</code>
+          </p>
+          <p className="help" role="status" aria-live="polite" data-testid="help-copied">
+            {copied ? d.copied : ''}
+          </p>
+          <div className="dlg-acts">
+            <Button onClick={() => void copy()}>{d.copy}</Button>
+            <a className={linkButtonClasses('ink')} href={`mailto:${email}`}>
+              {d.send}
+            </a>
+          </div>
+        </div>
+      )}
+    </Dialog>
   );
 }

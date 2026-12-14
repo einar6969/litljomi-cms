@@ -29,7 +29,10 @@ const overview = (over: Partial<Overview> = {}): Overview => ({
   band: UP_TO_DATE,
   counts: new Map(),
   recent: { ok: true, value: [ENTRY] },
+  waiting: { ok: true, value: [] },
+  waitingTotal: 0,
   showingWaiting: false,
+  thumbs: new Map(),
   pages: [],
   pagesFailed: false,
   status: { ok: true, value: summary },
@@ -38,45 +41,81 @@ const overview = (over: Partial<Overview> = {}): Overview => ({
 
 const typeLabel = (type: string) => (type === 'news' ? 'Fréttir' : undefined);
 
-const render = (over: Partial<Overview> = {}, structure: React.ComponentProps<typeof TenantOverview>['structure'] = [{ type: 'news', label: 'Fréttir' }]) =>
-  renderToStaticMarkup(<TenantOverview tenantSlug="acme" tenantName="Acme" structure={structure} typeLabel={typeLabel} overview={overview(over)} now={NOW} />);
+const render = (over: Partial<Overview> = {}, structure: React.ComponentProps<typeof TenantOverview>['structure'] = [{ type: 'news', label: 'Fréttir' }], missingAlt: number | null = null) =>
+  renderToStaticMarkup(<TenantOverview tenantSlug="acme" tenantName="Acme" structure={structure} typeLabel={typeLabel} overview={overview(over)} now={NOW} missingAlt={missingAlt} />);
 
 describe('the tenant overview', () => {
   it('keeps the tenant name as the only h1, over the greeting', () => {
     const html = render();
     expect(html.match(/<h1/g)).toHaveLength(1);
-    expect(html).toContain('<h1>Acme</h1>');
+    expect(html).toContain('<h1 class="kicker">Acme</h1>');
     expect(html).toContain(t.tenant.greeting);
   });
 
   it('labels the band by its heading', () => {
     const html = render();
-    expect(html).toMatch(/<section class="band" aria-labelledby="site-state">/);
+    expect(html).toMatch(/<section class="dash-sec" aria-labelledby="site-state">/);
     expect(html).toContain(`<h2 id="site-state">${t.overview.upToDate}</h2>`);
   });
 
   it('shows the tag, last published and the site link from the band', () => {
     const html = render();
-    expect(html).toContain(`<span class="tag-go">${t.overview.live}</span>`);
+    // The tag is the site link's green dot, and said in words for a screen reader.
+    expect(html).toContain(`<span class="sr-only">${t.overview.live}</span>`);
+    expect(html).toContain('<span class="dot dot-live" aria-hidden="true">');
     expect(html).toContain(t.overview.lastPublished);
     expect(html).toContain('<time dateTime="2026-11-05T14:32:00Z" class="num');
     expect(html).toContain('í dag, 14:32');
-    expect(html).toContain(`<a href="https://example.test" target="_blank" rel="noopener noreferrer" class="btn btn-line"><span>${t.overview.viewSite}</span>`);
+    expect(html).toMatch(/<a href="https:\/\/example.test" target="_blank" rel="noopener noreferrer" class="btn btn-line site-link">/);
+    expect(html).toContain(`<span class="sr-only">${t.overview.viewSite}: </span><span class="site-host">example.test</span>`);
   });
 
   it('shows none of them when the band has none', () => {
     const html = render({ band: { heading: t.publish.statusUnavailable, tag: false, lastPublished: null, viewChanges: false, siteUrl: null } });
     expect(html).toContain(t.publish.statusUnavailable);
     expect(html).not.toContain('tag-go');
+    expect(html).not.toContain('dot-live');
+    expect(html).not.toContain(t.overview.live);
     expect(html).not.toContain(t.overview.lastPublished);
     expect(html).not.toContain(t.overview.viewSite);
-    expect(html).not.toContain(t.overview.viewChanges);
+    expect(html).not.toContain(t.overview.showAll);
   });
 
-  it('links "Skoða breytingar" to the waiting view as an ink button', () => {
-    const html = render({ band: { ...UP_TO_DATE, heading: '1 breyting bíður birtingar.', viewChanges: true } });
-    expect(html).toMatch(/<a href="\/t\/acme\?breytingar=1#recent" class="btn btn-ink">/);
-    expect(html).toContain(t.overview.viewChanges);
+  it('keeps the site link but no green dot when nothing proves the site out', () => {
+    const html = render({ band: { ...UP_TO_DATE, tag: false } });
+    expect(html).toContain('<span class="dot" aria-hidden="true">');
+    expect(html).not.toContain('dot-live');
+    expect(html).not.toContain(t.overview.live);
+  });
+
+  it('lists the waiting entries under the band, each with its type, time and pill', () => {
+    const changed = { ...ENTRY, id: 'w1', title: 'Breytt frétt', status: 'changed' as const };
+    const html = render({ band: { ...UP_TO_DATE, heading: '1 breyting bíður birtingar.', viewChanges: true }, waiting: { ok: true, value: [changed] }, waitingTotal: 1 });
+    const list = /<ul class="wait-list"[^>]*>(.*?)<\/ul>/.exec(html)![1];
+    expect(list).toContain('<a href="/t/acme/news/w1" class="t">Breytt frétt</a>');
+    expect(list).toContain('Fréttir · ');
+    expect(list).toContain(t.entries.statuses.changed);
+    // All of them are listed, so there is nothing more to show.
+    expect(html).not.toContain(t.overview.showAll);
+  });
+
+  it('offers „Sýna allar“ when more wait than are listed, linking to the waiting view', () => {
+    const html = render({ waiting: { ok: true, value: [ENTRY] }, waitingTotal: 9 });
+    expect(html).toMatch(/<a href="\/t\/acme\?breytingar=1#site-state" class="dash-more">Sýna allar<\/a>/);
+  });
+
+  it('shows a picture box only for an entry whose type has a list picture', () => {
+    const a = { ...ENTRY, id: 'w1' };
+    const b = { ...ENTRY, id: 'w2', type: 'notice' };
+    const html = render({ waiting: { ok: true, value: [a, b] }, waitingTotal: 2, thumbs: new Map([['w1', null]]) });
+    expect(html.match(/class="row-thumb"/g)).toHaveLength(1);
+  });
+
+  it('says a failed waiting read, never an empty list', () => {
+    const html = render({ waiting: { ok: false, code: '42501' }, waitingTotal: 3 });
+    expect(html).toContain(t.editor.reference.loadError);
+    expect(html).not.toContain('wait-list');
+    expect(html).not.toContain('42501');
   });
 
   it('heads the recent table with id="recent" and states its roles', () => {
@@ -104,6 +143,7 @@ describe('the tenant overview', () => {
         typeLabel={(type) => (type === 'home' ? 'Forsíða' : 'Fréttir')}
         overview={overview({ recent: { ok: true, value: [home] } })}
         now={NOW}
+        missingAlt={null}
       />,
     );
     expect(html).toContain('<a href="/t/acme/home/h1" class="t">Forsíða</a>');
@@ -121,7 +161,7 @@ describe('the tenant overview', () => {
   it('keeps a singleton\'s own title and its type label', () => {
     const titled = { id: 'h1', type: 'home', title: 'Velkomin', status: 'published' as const, updated_at: '2026-11-05T14:32:00Z' };
     const html = renderToStaticMarkup(
-      <TenantOverview tenantSlug="acme" tenantName="Acme" structure={[{ type: 'home', label: 'Forsíða', singleton: true }]} typeLabel={() => 'Forsíða'} overview={overview({ recent: { ok: true, value: [titled] } })} now={NOW} />,
+      <TenantOverview tenantSlug="acme" tenantName="Acme" structure={[{ type: 'home', label: 'Forsíða', singleton: true }]} typeLabel={() => 'Forsíða'} overview={overview({ recent: { ok: true, value: [titled] } })} now={NOW} missingAlt={null} />,
     );
     expect(html).toContain('class="t">Velkomin</a>');
     expect(html).toContain('<span class="ov-type">Forsíða</span>');
@@ -129,7 +169,7 @@ describe('the tenant overview', () => {
 
   it('shows the label it is given, whatever the structure says', () => {
     const html = renderToStaticMarkup(
-      <TenantOverview tenantSlug="acme" tenantName="Acme" structure={[]} typeLabel={() => 'Tilkynning'} overview={overview({ recent: { ok: true, value: [{ ...ENTRY, type: 'notice' }] } })} now={NOW} />,
+      <TenantOverview tenantSlug="acme" tenantName="Acme" structure={[]} typeLabel={() => 'Tilkynning'} overview={overview({ recent: { ok: true, value: [{ ...ENTRY, type: 'notice' }] } })} now={NOW} missingAlt={null} />,
     );
     expect(html).toContain('<span class="ov-type">Tilkynning</span>');
   });
@@ -149,6 +189,7 @@ describe('the tenant overview', () => {
         typeLabel={typeLabel}
         overview={overview({ recent: { ok: true, value: [{ ...ENTRY, type: 'x/y', title: null }] } })}
         now={NOW}
+        missingAlt={null}
       />,
     );
     expect(html).toContain('href="/t/a%20b/x%2Fy/e1"');
@@ -178,7 +219,7 @@ describe('the tenant overview', () => {
   it('gives a tenant with no singletons no Síður card, and the table the full width', () => {
     const html = render();
     expect(html).not.toContain(`>${t.overview.pages}<`);
-    expect(html).toContain('class="ov ov-one"');
+    expect(html).not.toContain('pages-h');
   });
 
   it('lists the singletons in the Síður card, with a pill only when there is an entry', () => {
@@ -188,9 +229,8 @@ describe('the tenant overview', () => {
     ];
     const html = render({ pages }, [{ type: 'about', label: 'Um okkur', singleton: true }, { type: 'hours', label: 'Opnunartímar', singleton: true }]);
     expect(html).toContain(`>${t.overview.pages}<`);
-    expect(html).toContain('class="ov"');
-    expect(html).toContain('<a href="/t/acme/about" class="pg-row"><span>Um okkur</span>');
-    expect(html).toMatch(/<a href="\/t\/acme\/hours" class="pg-row"><span>Opnunartímar<\/span><\/a>/);
+    expect(html).toContain('<a href="/t/acme/about" class="side-t">Um okkur</a>');
+    expect(html).toMatch(/<li class="side-row pg-row"><a href="\/t\/acme\/hours" class="side-t">Opnunartímar<\/a><\/li>/);
     expect(html).toContain(t.entries.statuses.changed);
   });
 
@@ -207,6 +247,17 @@ describe('the tenant overview', () => {
     expect(html).toContain(t.editor.reference.loadError);
   });
 
+  it('nudges to the library filter only when images lack alt text', () => {
+    expect(render({}, undefined, null)).not.toContain('nudge');
+    expect(render({}, undefined, 0)).not.toContain('nudge');
+    const one = render({}, undefined, 1);
+    expect(one).toContain('1 mynd vantar alt-texta.');
+    expect(one).toContain(`<a href="/t/acme/assets?filter=missing-alt" class="nudge-link">${t.overview.altLinkOne}</a>`);
+    const many = render({}, undefined, 3);
+    expect(many).toContain('3 myndir vantar alt-texta.');
+    expect(many).toContain(t.overview.altLinkMany);
+  });
+
   it('lets an unproven state replace green in the list', () => {
     const status = summarizeStatus([
       {
@@ -217,6 +268,17 @@ describe('the tenant overview', () => {
     const html = render({ status: { ok: true, value: status } });
     expect(html).toContain(t.publish.inProgress);
     expect(html).not.toContain('pill-ok');
+  });
+
+  it('shows a refusal as „Ekki hægt að birta“, the whole of it in the title only', () => {
+    const status = summarizeStatus([
+      {
+        entry_id: 'e1', action: 'publish', status: 'failed_validation', requested_at: '2026-11-05T12:00:00Z', release_status: null, omitted: false, site_count: 1,
+        sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 0, retries_exhausted: false, live_retrying: false, latest_action: 'publish', nothing_checked: false, sites_check_pending: 0, sites_check_unconfirmed: 0,
+      },
+    ]);
+    const html = render({ status: { ok: true, value: status } });
+    expect(html).toMatch(/<span class="pill pill-error" title="Ekki hægt að birta: [^"]+"><span aria-hidden="true" class="dot"><\/span><span>Ekki hægt að birta<\/span><\/span>/);
   });
 
   it('never shows the ok tone when the status read failed', () => {

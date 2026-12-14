@@ -63,11 +63,21 @@ export function SignInForm({ next }: Props) {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="flex flex-col gap-3.5">
+    <form method="post" onSubmit={submit} className="auth-form">
       <Field label={t.login.emailLabel} htmlFor="email">
         <input id="email" name="email" type="email" autoComplete="email" required maxLength={254} />
       </Field>
-      <PasswordField id="password" name="password" label={t.login.passwordLabel} autoComplete="current-password" />
+      <PasswordField
+        id="password"
+        name="password"
+        label={t.login.passwordLabel}
+        autoComplete="current-password"
+        labelAside={
+          <a href="/login/forgot" className="lnk">
+            {t.login.forgotLink}
+          </a>
+        }
+      />
       <Button type="submit" variant="ink" className="btn-wide" disabled={!hydrated || pending}>
         {t.login.submit}
       </Button>

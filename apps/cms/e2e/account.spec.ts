@@ -20,7 +20,15 @@ const current = (page: Page) => page.getByLabel(t.account.currentPassword);
 const next = (page: Page) => page.getByLabel(t.password.label);
 const save = (page: Page) => page.getByRole('button', { name: t.password.submit });
 
+/** Opens the password row's form in place (PasswordRow) unless it is open, its first field focused. */
+async function openForm(page: Page): Promise<void> {
+  if ((await current(page).count()) > 0) return;
+  await page.getByRole('button', { name: t.account.changePassword }).click();
+  await expect(current(page)).toBeFocused();
+}
+
 async function change(page: Page, from: string, to: string, code?: string): Promise<void> {
+  await openForm(page);
   await current(page).fill(from);
   await next(page).fill(to);
   if (code !== undefined) await page.getByLabel(t.password.codeLabel).fill(code);
@@ -50,7 +58,9 @@ for (const [name, viewport] of [
 
     await test.step('the details are shown, not edited', async () => {
       await expect(page.getByTestId('account-email')).toHaveText(email);
-      // The only fields are the two passwords: the address is text.
+      // No field until the password row opens its form; then only the two passwords: the address is text.
+      await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(0);
+      await openForm(page);
       await expect(page.getByRole('main').getByRole('textbox')).toHaveCount(2);
       await expect(page.getByRole('main').locator('input:not([type="password"]):not([hidden])')).toHaveCount(0);
       // Nothing is wider than a phone's screen.
@@ -128,8 +138,9 @@ test('a password change: this browser stays signed in, another device is signed 
 
     await change(page, PERSONA_PASSWORD, password);
     await expect(page.getByRole('main').getByRole('status')).toHaveText(t.account.changed);
-    await expect(current(page)).toHaveValue('');
-    await expect(next(page)).toHaveValue('');
+    // The form closes with the change, and its button takes the focus back.
+    await expect(current(page)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: t.account.changePassword })).toBeFocused();
 
     await test.step('this browser stays signed in, in both tabs', async () => {
       await page.reload();
@@ -169,6 +180,7 @@ test('an account with an authenticator gives its code with the passwords', async
   try {
     await signIn(page, email);
     await page.goto('/account');
+    await openForm(page);
     await expect(page.getByLabel(t.password.codeLabel)).toBeVisible();
 
     await change(page, PERSONA_PASSWORD, password, wrongCode(secret));

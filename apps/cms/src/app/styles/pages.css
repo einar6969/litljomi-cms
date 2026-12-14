@@ -1,31 +1,37 @@
 @layer components {
-  /* ---- sign-in ---- */
+  /* ---- sign-in (ui/AuthFrame.tsx): the split layout ---- */
   .auth {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     min-height: 100vh;
+    background: var(--canvas);
   }
 
   .auth-l {
     display: flex;
     flex-direction: column;
-    padding: 32px 96px;
+    padding: 28px 32px;
   }
 
   .auth-f {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 24px;
     width: 100%;
-    max-width: 408px;
-    margin: auto 0;
-    padding: 40px 0;
+    max-width: 380px;
+    margin: auto;
+    padding: 48px 0;
+  }
+
+  .auth-h {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
 
   .auth-f h1 {
-    font-size: 28px;
-    line-height: 42px;
-    letter-spacing: -0.028em;
+    font: 600 32px/38px var(--display);
+    letter-spacing: -0.035em;
   }
 
   .auth-f strong {
@@ -34,10 +40,59 @@
 
   .auth-f .lede {
     color: var(--ink-muted);
-    font-size: 16px;
-    line-height: 24px;
+    font-size: 14px;
+    line-height: 21px;
   }
 
+  .auth-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* 44 px controls on every screen of the frame. */
+  .auth-f input:not([type='checkbox']):not([type='radio']),
+  .auth-f .btn {
+    min-height: 44px;
+  }
+
+  .auth-f .btn-wide,
+  .auth-form .btn-ink {
+    width: 100%;
+  }
+
+  .auth-f .pw-eye {
+    bottom: 4px;
+    height: 36px;
+  }
+
+  .lnk {
+    color: var(--ink);
+    font: 500 13px/18px var(--body);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+
+  .lnk:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  /* A link on the label's line, outside the label (ui/Field.tsx `labelAside`). */
+  .fld-aside {
+    position: relative;
+  }
+
+  .fld-aside-l {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    min-height: 20px;
+  }
+
+  /* The ink panel: Skýið and the line exactly as before Phase C (Einar, 2026-12-14). */
   .auth-r {
     position: relative;
     overflow: hidden;
@@ -94,30 +149,121 @@
     padding-bottom: 80px;
   }
 
-  /* ---- account page (account/AccountView.tsx) ---- */
-  .page-acct {
-    max-width: 624px;
+  /* The error and not-found pages: A2's heading and a muted line, one action. */
+  .msg-b h1 {
+    font: 600 28px/34px var(--display);
+    letter-spacing: -0.03em;
   }
 
-  .page-acct .sub {
-    gap: 16px;
-    padding: 20px;
-  }
-
-  .acct-meta {
-    gap: 8px 24px;
+  .msg-b p {
+    color: var(--ink-muted);
     font-size: 14px;
-    line-height: 22px;
+    line-height: 21px;
   }
 
-  .acct-meta dd {
+  .msg-b .btn {
+    margin-top: 6px;
+  }
+
+  /* ---- account page (account/AccountView.tsx): settings rows ---- */
+  .page-acct {
+    max-width: 980px;
+    margin: 0;
+    gap: 28px;
+  }
+
+  .page-acct .hello h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .srows {
+    border-bottom: 1px solid var(--border);
+  }
+
+  .srow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px 48px;
+    padding: 28px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .srow-l {
+    display: flex;
+    flex: 1 1 220px;
+    flex-direction: column;
+    gap: 4px;
+    max-width: 280px;
+  }
+
+  .srow-l h2 {
+    font: 600 14px/20px var(--display);
+  }
+
+  .srow-r {
+    display: flex;
+    flex: 999 1 320px;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+  }
+
+  .srow-v {
+    font-weight: 500;
     overflow-wrap: anywhere;
+  }
+
+  .acct-sites {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .acct-site {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 32px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .acct-site:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .acct-mark {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--canvas);
+    font: 700 13px/1 var(--display);
+    text-decoration: none;
+  }
+
+  .acct-pw {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .acct-dots {
+    font-weight: 500;
+    letter-spacing: 0.2em;
   }
 
   .acct-form {
     display: flex;
     flex-direction: column;
     gap: 14px;
+    max-width: 360px;
   }
 
   .acct-form .code {
@@ -127,9 +273,11 @@
   .acct-act,
   .acct-out {
     display: flex;
+    gap: 8px;
   }
 
-  .acct-form [role='status']:empty {
+  .acct-form [role='status']:empty,
+  .acct-status:empty {
     display: none;
   }
 

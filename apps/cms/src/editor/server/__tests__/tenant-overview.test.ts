@@ -124,12 +124,13 @@ const healthy = (c: Call): Answer => {
   if (isAbandoned(c)) return { data: [], count: 0 };
   if (isSingletons(c)) return { data: [{ ...ENTRY, id: 's1', type: 'about' }] };
   if (isById(c) || isRecent(c)) return { data: [ENTRY] };
+  if (c.table === 'draft_asset_refs') return { data: [] };
   throw new Error(`unexpected query on ${c.table}`);
 };
 
 const withAnswers = (override: (c: Call) => Answer | undefined) => fakeClient((c) => override(c) ?? healthy(c));
-const load = (client: SupabaseClient, options: { showWaiting?: boolean; structure?: StructureNode[] } = {}) =>
-  loadTenantOverview(client, { tenantId: TENANT, structure: options.structure ?? STRUCTURE, showWaiting: options.showWaiting ?? false });
+const load = (client: SupabaseClient, options: { showWaiting?: boolean; structure?: StructureNode[]; mediaPathOf?: (type: string) => string | null } = {}) =>
+  loadTenantOverview(client, { tenantId: TENANT, structure: options.structure ?? STRUCTURE, showWaiting: options.showWaiting ?? false, mediaPathOf: options.mediaPathOf });
 
 const DENIED: Answer = { error: { code: '42501', message: 'secret database detail' } };
 
@@ -499,31 +500,51 @@ describe('capped and failed reads', () => {
   });
 });
 
-describe('the waiting view (?breytingar=1)', () => {
+describe('the waiting entries', () => {
   const waiting = (c: Call) => (isChanged(c) ? { data: [{ id: 'e1' }, { id: 'e3' }], count: 2 } : isStatus(c) ? { data: [LIVE, UNPROVEN], count: 2 } : undefined);
+  const many = (n: number) => (c: Call) => (isChanged(c) ? { data: Array.from({ length: n }, (_, i) => ({ id: `e${i}` })), count: n } : undefined);
 
-  it('reads the waiting entries by id instead of the recent list', async () => {
-    const { client, calls } = withAnswers(waiting);
-    const overview = await load(client, { showWaiting: true });
-    expect(overview.showingWaiting).toBe(true);
-    expect(calls.some(isRecent)).toBe(false);
+  it('reads them by id beside the recent list, in the order they wait', async () => {
+    const { client, calls } = withAnswers((c) => waiting(c) ?? (isById(c) ? { data: [{ ...ENTRY, id: 'e3' }, { ...ENTRY, id: 'e2' }, { ...ENTRY, id: 'e1' }] } : undefined));
+    const overview = await load(client);
+    expect(overview.showingWaiting).toBe(false);
+    expect(overview.waitingTotal).toBe(3);
+    expect(calls.filter(isRecent)).toHaveLength(1);
     const byId = calls.find(isById)!;
-    expect(byId.in.id!.slice().sort()).toEqual(['e1', 'e2', 'e3']);
-    expect(byId).toMatchObject({
-      columns: ENTRY_ROW_COLUMNS,
-      eq: { tenant_id: TENANT },
-      order: [['updated_at', { ascending: false }]],
-    });
+    expect(byId.in.id).toEqual(['e2', 'e1', 'e3']);
+    expect(byId).toMatchObject({ columns: ENTRY_ROW_COLUMNS, eq: { tenant_id: TENANT } });
     // The band counts archived entries that wait too, so this read must not filter them out.
     expect(byId.is).toEqual({});
+    expect(overview.waiting.ok && overview.waiting.value.map((row) => row.id)).toEqual(['e2', 'e1', 'e3']);
+    expect(overview.recent).toEqual({ ok: true, value: [ENTRY] });
   });
 
   it('asks for the unproven entries first, then the newest changed ones, each once', async () => {
     const { client, calls } = withAnswers(
       (c) => (isChanged(c) ? { data: [{ id: 'newest' }, { id: 'e2' }, { id: 'older' }], count: 3 } : isStatus(c) ? { data: [LIVE, UNPROVEN], count: 2 } : undefined),
     );
-    await load(client, { showWaiting: true });
+    await load(client);
     expect(calls.find(isById)!.in.id).toEqual(['e2', 'newest', 'older']);
+  });
+
+  it('lists the first 8 on the start page, and offers the rest', async () => {
+    const { client, calls } = withAnswers(many(20));
+    const overview = await load(client);
+    expect(calls.find(isById)!.in.id).toHaveLength(8);
+    expect(overview.waitingTotal).toBe(20);
+    expect(overview.showingWaiting).toBe(false);
+  });
+
+  it('lists up to 50 with the param when more than 8 wait', async () => {
+    const { client, calls } = withAnswers(many(70));
+    const overview = await load(client, { showWaiting: true });
+    expect(calls.find(isById)!.in.id).toHaveLength(50);
+    expect(overview.showingWaiting).toBe(true);
+  });
+
+  it('shows no "all" view when every waiting entry is already listed', async () => {
+    const { client } = withAnswers(many(5));
+    expect((await load(client, { showWaiting: true })).showingWaiting).toBe(false);
   });
 
   it('never lets the changed entries push an unproven one past the bound, and n stays the full count', async () => {
@@ -535,39 +556,61 @@ describe('the waiting view (?breytingar=1)', () => {
     expect(overview.band.heading).toBe(waitingHeading(70));
   });
 
-  it('asks for the first 50 ids', async () => {
-    const ids = Array.from({ length: 70 }, (_, i) => ({ id: `e${i}` }));
-    const { client, calls } = withAnswers((c) => (isChanged(c) ? { data: ids, count: 70 } : undefined));
-    await load(client, { showWaiting: true });
-    expect(calls.find(isById)!.in.id).toHaveLength(50);
-  });
-
-  it('does not run the waiting read without the param', async () => {
-    const { client, calls } = withAnswers(waiting);
-    expect((await load(client)).showingWaiting).toBe(false);
-    expect(calls.some(isById)).toBe(false);
-    expect(calls.filter(isRecent)).toHaveLength(1);
-  });
-
   it.each([
     ['nothing waits', () => undefined],
     ['the changed read failed', (c: Call) => (isChanged(c) ? DENIED : undefined)],
     ['the status read failed', (c: Call) => (isStatus(c) ? DENIED : undefined)],
     ['the status read was capped', (c: Call) => (isStatus(c) ? { data: [LIVE], count: 2000 } : undefined)],
     ['the archived read failed', (c: Call) => (isAbandoned(c) ? DENIED : undefined)],
-  ])('falls back to the recent list when %s', async (_name, override) => {
+  ])('reads none and lists none when %s', async (_name, override) => {
     const { client, calls } = withAnswers(override);
     const overview = await load(client, { showWaiting: true });
     expect(overview.showingWaiting).toBe(false);
     expect(calls.some(isById)).toBe(false);
-    expect(calls.filter(isRecent)).toHaveLength(1);
+    expect(overview.waiting).toEqual({ ok: true, value: [] });
     expect(overview.recent).toEqual({ ok: true, value: [ENTRY] });
   });
 
-  it('reports a failed waiting read as a failed list', async () => {
+  it('reports a failed waiting read as a failed list, and keeps the recent one', async () => {
     const { client } = withAnswers((c) => waiting(c) ?? (isById(c) ? DENIED : undefined));
-    const overview = await load(client, { showWaiting: true });
-    expect(overview.showingWaiting).toBe(true);
-    expect(overview.recent).toEqual({ ok: false, code: '42501' });
+    const overview = await load(client);
+    expect(overview.waiting).toEqual({ ok: false, code: '42501' });
+    expect(overview.recent).toEqual({ ok: true, value: [ENTRY] });
   });
 });
+
+describe("the waiting entries' pictures", () => {
+  const waiting = (c: Call) => (isChanged(c) ? { data: [{ id: 'n1' }, { id: 'v1' }], count: 2 } : undefined);
+  const rows = [{ ...ENTRY, id: 'n1', type: 'news' }, { ...ENTRY, id: 'v1', type: 'event' }];
+  const isRefs = (c: Call) => c.table === 'draft_asset_refs';
+  const mediaPathOf = (type: string) => (type === 'news' ? 'cover' : null);
+
+  it('reads none for types without a list picture', async () => {
+    const { client, calls } = withAnswers((c) => waiting(c) ?? (isById(c) ? { data: rows } : undefined));
+    const overview = await load(client);
+    expect(calls.some(isRefs)).toBe(false);
+    expect(overview.thumbs.size).toBe(0);
+  });
+
+  it("reads the listed entries' references, by tenant, and keeps the first at the type's path", async () => {
+    const refs = [
+      { entry_id: 'n1', asset_id: 'a-body', type: 'news', path: 'body' },
+      { entry_id: 'n1', asset_id: 'a-cover', type: 'news', path: 'cover' },
+      { entry_id: 'n1', asset_id: 'a-later', type: 'news', path: 'cover' },
+    ];
+    const { client, calls } = withAnswers((c) => waiting(c) ?? (isById(c) ? { data: rows } : isRefs(c) ? { data: refs } : undefined));
+    const overview = await load(client, { mediaPathOf });
+    expect(calls.find(isRefs)).toMatchObject({ columns: 'entry_id, asset_id, type, path', eq: { tenant_id: TENANT }, in: { entry_id: ['n1', 'v1'] } });
+    expect([...overview.thumbs]).toEqual([['n1', 'a-cover']]);
+  });
+
+  it('keeps an empty box for a pictured entry with no file, and none for a failed read', async () => {
+    const empty = withAnswers((c) => waiting(c) ?? (isById(c) ? { data: rows } : isRefs(c) ? { data: [] } : undefined));
+    expect([...(await load(empty.client, { mediaPathOf })).thumbs]).toEqual([['n1', null]]);
+    const failed = withAnswers((c) => waiting(c) ?? (isById(c) ? { data: rows } : isRefs(c) ? DENIED : undefined));
+    const overview = await load(failed.client, { mediaPathOf });
+    expect([...overview.thumbs]).toEqual([['n1', null]]);
+    expect(overview.waiting.ok).toBe(true);
+  });
+});
+

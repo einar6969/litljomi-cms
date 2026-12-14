@@ -35,8 +35,8 @@ describe('the sign-in page', () => {
     expect(await render({ next: ['/t/labak', '/console'] })).toContain('data-next="none"');
   });
 
-  it('links to the "Gleymt lykilorð?" form (PW-03)', async () => {
-    expect(await render({})).toContain(`<a href="/login/forgot">${t.login.forgotLink}</a>`);
+  it('heads the form with its title and line (the "Gleymt lykilorð?" link is the form\'s own)', async () => {
+    expect(await render({})).toContain(`<div class="auth-h"><h1>${t.login.title}</h1><p class="lede">${t.login.lede}</p></div>`);
   });
 
   it('says a link was invalid after a failed link', async () => {

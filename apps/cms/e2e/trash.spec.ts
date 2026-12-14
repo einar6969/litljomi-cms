@@ -97,11 +97,21 @@ test.describe('entries', () => {
     await expect(page.getByTestId('trash-list').getByRole('listitem').first()).toContainText(title);
 
     // „Eyða endanlega" asks first, and is refused while the site may still show an older version.
+    // The question and the refusal are one dialog (Phase C, Gluggar 3); „Hætta við" takes the focus.
     await row.getByRole('button', { name: d.purge }).click();
-    await expect(row).toContainText(d.purgeConfirm);
-    await row.getByRole('button', { name: d.purgeConfirmButton }).click();
-    await expect(row.getByRole('alert')).toHaveText(new RegExp(`^(${escape(d.page.stillPublic)}|${escape(d.page.inFlight)})$`));
-    await shots(page, 'trash-refusal', row);
+    const ask = page.getByRole('dialog', { name: d.purgeTitle });
+    await expect(ask).toContainText(d.purgeBody);
+    await expect(ask.getByRole('button', { name: d.cancel })).toBeFocused();
+    await ask.getByRole('button', { name: d.purgeConfirmButton }).click();
+    const refused = page.getByRole('dialog', { name: d.page.purgeRefusedTitle });
+    await expect(refused.getByRole('alert')).toHaveText(new RegExp(`^(${escape(d.page.stillPublic)}|${escape(d.page.inFlight)})$`));
+    await shots(page, 'trash-refusal', refused);
+    // Its „Loka“ (the footer's, beside the corner's close) has the focus, as „Hætta við“ had.
+    const closeRefusal = refused.locator('.dlg-acts').getByRole('button', { name: t.app.helpDialog.close });
+    await expect(closeRefusal).toBeFocused();
+    await closeRefusal.click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(row.getByRole('button', { name: d.purge })).toBeFocused();
 
     // Restored, it comes back unpublished: the withdrawal the deletion requested goes through.
     await row.getByRole('button', { name: d.restore }).click();
@@ -126,7 +136,7 @@ test.describe('entries', () => {
     await expect(trashRow(page, title)).toHaveCount(1);
     const draftRow = trashRow(page, gone);
     await draftRow.getByRole('button', { name: d.purge }).click();
-    await draftRow.getByRole('button', { name: d.purgeConfirmButton }).click();
+    await page.getByRole('dialog', { name: d.purgeTitle }).getByRole('button', { name: d.purgeConfirmButton }).click();
     await expect(draftRow.getByRole('status')).toHaveText(d.page.purged);
     await page.reload();
     await expect(trashRow(page, gone)).toHaveCount(0);
@@ -222,7 +232,7 @@ test.describe('files', () => {
     await rowA.getByRole('button', { name: d.restore }).click();
     await expect(rowA).toContainText(d.page.restored);
     await rowB.getByRole('button', { name: d.purge }).click();
-    await rowB.getByRole('button', { name: d.purgeConfirmButton }).click();
+    await page.getByRole('dialog', { name: d.purgeTitle }).getByRole('button', { name: d.purgeConfirmButton }).click();
     await expect(rowB.getByRole('status')).toHaveText(d.page.purged);
     await rowA.getByRole('link', { name: d.page.openFile }).click();
     await page.waitForURL(/\/t\/labak\/assets\/[0-9a-f-]{36}$/);

@@ -680,3 +680,14 @@ describe('the times, in Reykjavík', () => {
     expect(formatOverviewTime('not a time', now)).toBe('');
   });
 });
+
+describe('compactPillLabel (the start page, Einar 2026-12-14)', () => {
+  it('says a refusal in its short form and leaves any other label as it is', async () => {
+    const { compactPillLabel } = await import('../overview');
+    const { t } = await import('@/i18n/is');
+    expect(compactPillLabel(`${t.publish.invalid} ${t.publish.invalidGeneric}`)).toBe('Ekki hægt að birta');
+    expect(compactPillLabel(`${t.publish.invalid} Titill, Mynd`)).toBe('Ekki hægt að birta');
+    expect(compactPillLabel(t.publish.deliveryFailed)).toBe(t.publish.deliveryFailed);
+    expect(compactPillLabel(t.entries.statuses.changed)).toBe(t.entries.statuses.changed);
+  });
+});

@@ -22,7 +22,7 @@ export default async function AccountPage() {
   return (
     <Shell sidebar={<Sidebar account={{ email: account.email, href: '/account' }} />}>
       <TopBar title={t.app.title} crumbs={[{ label: t.account.title }]} />
-      <AccountView {...account} sites={tenants.map((tenant) => tenant.name)} signOut={signOut} />
+      <AccountView {...account} sites={tenants.map((tenant) => ({ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }))} signOut={signOut} />
     </Shell>
   );
 }

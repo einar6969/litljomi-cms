@@ -1,8 +1,12 @@
 @layer components {
-  /* ---- tenant home ---- */
+  /* ---- tenant home, D1 (editor/TenantOverview.tsx) ---- */
   .page-home {
-    padding-top: 52px;
-    gap: 28px;
+    padding-top: 40px;
+    gap: 32px;
+  }
+
+  .dash-head {
+    align-items: flex-end;
   }
 
   .hello {
@@ -12,78 +16,249 @@
     min-width: 0;
   }
 
-  .hello h1 {
-    color: var(--ink-muted);
-    font: 500 13px/18px var(--display);
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+  /* The tenant's name over the heading: on the start page it is the page's h1 (the greeting is not). */
+  .hello .kicker {
+    color: var(--ink-subtle);
+    font: 500 12px/16px var(--mono);
+    letter-spacing: 0;
   }
 
-  .hello p {
+  .hello h1,
+  .hello .greet {
     font: 600 32px/38px var(--display);
-    letter-spacing: -0.03em;
+    letter-spacing: -0.035em;
   }
 
-  .sec-h {
-    margin-bottom: 10px;
-    color: var(--ink-muted);
-    font: 500 13px/18px var(--body);
+  .site-link {
+    gap: 10px;
+    max-width: 100%;
   }
 
-  .cards {
+  .site-link .site-host {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .site-link .dot {
+    width: 6px;
+    height: 6px;
+    background: var(--border-strong);
+  }
+
+  /* Green only with proof that the site is out (the band's tag). */
+  .site-link .dot-live {
+    background: var(--accent-dot);
+  }
+
+  .dash {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-    gap: 12px;
+    grid-template-columns: minmax(0, 1fr) minmax(240px, 300px);
+    align-items: start;
+    gap: 48px;
   }
 
-  .tc {
+  .dash-main {
     display: flex;
     flex-direction: column;
-    gap: 28px;
-    padding: 16px;
-  }
-
-  .tc-h {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    min-height: 44px;
-    text-decoration: none;
-  }
-
-  .tc-h span {
-    font: 600 16px/24px var(--display);
-    letter-spacing: -0.012em;
-  }
-
-  .head-home {
-    align-items: flex-end;
-  }
-
-  /* The site's state. Green only in the tag: it says the site is out, and comes only with proof. */
-  .band {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 24px;
-    padding: 28px 32px;
-    border-radius: 12px;
-    background: var(--muted);
-  }
-
-  .band-t {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
+    gap: 36px;
     min-width: 0;
   }
 
-  .band-t h2 {
+  .dash-sec {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .dash-wait-h {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+  }
+
+  .dash-wait-h h2 {
     font-size: 20px;
-    line-height: 30px;
-    letter-spacing: -0.016em;
+    line-height: 28px;
+    letter-spacing: -0.02em;
+  }
+
+  .dash-h,
+  .side-h {
+    font: 600 14px/20px var(--display);
+  }
+
+  .wait-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wait-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 0;
+    border-top: 1px solid var(--muted);
+  }
+
+  .wait-main {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .wait-main a.t {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .wait-row .pill {
+    flex: none;
+  }
+
+  .wait-meta {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .dash-more,
+  .nudge-link {
+    align-self: flex-start;
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    font: 500 13px/18px var(--body);
+    text-underline-offset: 3px;
+  }
+
+  /* The recent table: compact, no card, hairlines between rows. */
+  .dash .tbl {
+    border-top: 1px solid var(--muted);
+  }
+
+  .dash .tbl thead {
+    display: none;
+  }
+
+  .dash .tbl td {
+    padding-left: 0;
+    border-color: var(--muted);
+  }
+
+  .dash .tbl .w-status {
+    width: 180px;
+  }
+
+  .dash .tbl .w-time {
+    width: 120px;
+    text-align: right;
+  }
+
+  .dash .tbl td:last-child {
+    padding-right: 0;
+    text-align: right;
+  }
+
+  /* One line a row from 768 px: the title, then its type after a dot. */
+  .dash .tbl td {
+    height: auto;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+
+  .dash .tbl td:last-child {
+    white-space: nowrap;
+  }
+
+  .dash .tbl a.t {
+    display: inline;
+    min-height: 0;
+  }
+
+  .ov-type {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  .ov-type::before {
+    content: ' · ';
+  }
+
+  .dash-side {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    min-width: 0;
+  }
+
+  .side-secs {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+  }
+
+  .side-h {
+    margin-bottom: 6px;
+  }
+
+  .side-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    border-top: 1px solid var(--muted);
+    font-size: 14px;
+  }
+
+  .side-t {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 0;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .side-t:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .side-n {
+    color: var(--ink-subtle);
+    font: 400 12px/16px var(--mono);
+  }
+
+  .side-plus {
+    width: 32px;
+    height: 32px;
+    color: var(--ink-muted);
+  }
+
+  .side-fail {
+    flex-basis: 100%;
+    padding-bottom: 8px;
+  }
+
+  .nudge {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+
+  .nudge .side-h {
+    margin: 0;
   }
 
   .tag-go {
@@ -93,117 +268,51 @@
     padding: 2px 8px;
     border-radius: 6px;
     background: var(--accent);
-    color: var(--ink);
+    color: #ffffff;
     font: 500 13px/18px var(--body);
   }
 
-  .tc .meta-l {
+  /* ---- the tenant chooser („Vefirnir þínir“, app/(editor)/page.tsx) ---- */
+  .page-chooser {
+    max-width: 720px;
+    margin: 0;
+    gap: 28px;
+  }
+
+  .page-chooser .hello h1 {
+    font-size: 28px;
+    line-height: 34px;
+  }
+
+  .chooser {
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px;
-    color: var(--ink-muted);
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .tc-data {
-    gap: 14px;
-  }
-
-  .ov {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    align-items: start;
-    gap: 16px;
-  }
-
-  .ov-one {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ov-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .ov-h {
-    padding: 14px 16px 10px;
-  }
-
-  .ov-clear {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 16px;
-    font-size: 14px;
-  }
-
-  .ov-note {
-    padding: 0 16px 16px;
-  }
-
-  .ov .tbl .w-status {
-    width: 196px;
-  }
-
-  .ov .tbl .w-time {
-    width: 128px;
-  }
-
-  /* The link stays a 44 px target and its last line sits on the type label, however many it has. */
-  .ov .tbl a.t {
-    align-items: flex-end;
-  }
-
-  .ov-type {
-    display: block;
-    padding-bottom: 6px;
-    color: var(--ink-muted);
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .pg-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    min-height: 52px;
-    padding: 4px 16px;
-    border-top: 1px solid var(--border);
-    font-weight: 500;
-    text-decoration: none;
-  }
-
-  .pg-row:hover {
-    background: var(--canvas);
-  }
-
-  .pg-row:active {
-    background: var(--muted);
-  }
-
-  .tc-h .ic,
-  .tr .ic {
-    color: var(--ink-muted);
+    flex-direction: column;
+    border-bottom: 1px solid var(--border);
   }
 
   .tr {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: 12px;
-    min-height: 64px;
-    padding: 12px 14px;
-    font-weight: 600;
+    min-height: 60px;
+    padding: 10px 0;
+    border-top: 1px solid var(--border);
+    font-weight: 500;
     text-decoration: none;
   }
 
-  .tr:hover {
-    border-color: var(--control);
+  .tr-name {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
+  .tr .ic {
+    color: var(--ink-muted);
+  }
+
+  .tr:hover .tr-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
 }
