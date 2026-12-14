@@ -185,23 +185,26 @@ export function EntryForm({
   const heading = useRef<HTMLDivElement>(null);
   // The history as the page read it, and again each time this page sees a publish or an unpublish
   // settle: a new revision, or another one on the site, shows without a reload. The request the page
-  // loaded with, already settled, is in what the page read. A failed read keeps what is shown.
+  // loaded with, already settled, is in what the page read. A failed read keeps what is shown. (The
+  // prop seeds it once: nothing refreshes this page in place; a restore reloads it.)
   const [revisions, setRevisions] = useState(initialRevisions);
   const settled = publication.answering?.status === 'committed' && publication.state !== null && isFinal(publication.state) ? publication.answering.request_id : null;
   const historyFor = useRef<string | null | undefined>(undefined);
+  const historyRead = useRef(0);
   useEffect(() => {
     if (historyFor.current === undefined || settled === null || settled === historyFor.current) {
       historyFor.current = settled ?? historyFor.current ?? null;
       return;
     }
     historyFor.current = settled;
-    let live = true;
+    // The newest read wins, whatever order the answers come in; a later request starting does not
+    // cancel it (it may itself never settle).
+    const read = ++historyRead.current;
     loadHistory(tenant.id, entryId, userId)
-      .then((read) => live && setRevisions(read))
+      .then((list) => {
+        if (read === historyRead.current) setRevisions(list);
+      })
       .catch(() => undefined);
-    return () => {
-      live = false;
-    };
   }, [settled, loadHistory, tenant.id, entryId, userId]);
   // R16: the fields a refused publish names, in the form's order, until another request answers.
   const order = useMemo(() => [...(titleField ? [titleField.key] : []), ...sections.flatMap((p) => p.keys)], [titleField, sections]);

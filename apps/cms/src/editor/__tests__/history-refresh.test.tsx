@@ -64,6 +64,25 @@ describe('the history after a publish on the page', () => {
     const loadHistory = vi.fn(async () => READ);
     await render({ ...ROW, status: 'pending' }, loadHistory);
     expect(loadHistory).toHaveBeenCalledExactlyOnceWith(TENANT.id, ENTRY, USER);
+    // The panel shows the list read.
+    await act(async () => document.body.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+    expect(document.body.querySelectorAll('[data-testid="revision"]')).toHaveLength(1);
+  });
+
+  it('keeps the list it has when the read fails', async () => {
+    rows.status = ROW;
+    const loadHistory = vi.fn(async () => {
+      throw new Error('offline');
+    });
+    await act(async () =>
+      root.render(
+        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published initialStatus={{ ...ROW, status: 'pending' }} revisions={READ} loadHistory={loadHistory} />,
+      ),
+    );
+    for (let i = 0; i < 5; i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+    expect(loadHistory).toHaveBeenCalledOnce();
+    await act(async () => document.body.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+    expect(document.body.querySelectorAll('[data-testid="revision"]')).toHaveLength(1);
   });
 
   it('is not read again for the request the page loaded with, already settled', async () => {
