@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { trashEntryAction, type TrashEntryResult } from '@/app/(editor)/t/[tenant]/trash-actions';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
@@ -14,6 +14,8 @@ type Props = {
   onSite?: boolean;
   /** „Hætta við“: closes the question. */
   cancel: () => void;
+  /** Told while the request is on its way, so the dialog stays open for its answer. */
+  onBusyChange?: (busy: boolean) => void;
   trash?: (entryId: string) => Promise<TrashEntryResult>;
   /** Called once the entry is in the trash, before leaving the page: the form drops its unsaved copy. */
   beforeLeave?: () => void;
@@ -32,7 +34,7 @@ const goTo = (path: string) => window.location.assign(path);
  * vef" does). The entry goes to the trash, where it can be restored for 30 days, and the editor to
  * the entry's list. „Hætta við“ takes the focus first. A failure is said here, and the question stays.
  */
-export function TrashEntry({ entryId, disabled = false, onSite = false, cancel, trash = trashEntryAction, beforeLeave, onTrashed = goTo }: Props) {
+export function TrashEntry({ entryId, disabled = false, onSite = false, cancel, onBusyChange, trash = trashEntryAction, beforeLeave, onTrashed = goTo }: Props) {
   const d = t.trash;
   const questionId = useId();
   const [state, setState] = useState<State>('confirm');
@@ -55,6 +57,7 @@ export function TrashEntry({ entryId, disabled = false, onSite = false, cancel, 
   };
 
   const busy = state === 'deleting' || state === 'done';
+  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{onSite ? d.entry.confirmPublished : d.entry.confirm}</p>
