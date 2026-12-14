@@ -24,13 +24,12 @@ Each README says where the client's workspace and site repository are. Client bu
 
 ## In progress
 
-Nothing. Three initiatives ended on 2026-12-11, accepted by Einar ([history.md](history.md)): platform readiness, navigation performance (decision 85) and recovery from a backup (R18, decision 86). What is prepared or open, each on its own:
+Nothing. The UI modernization (A2 and Phase C) ended on 2026-12-14, and three initiatives on 2026-12-11: platform readiness, navigation performance (decision 85) and recovery from a backup (R18, decision 86), each accepted by Einar ([history.md](history.md)). What is prepared or open, each on its own:
 
 | What | State | Starts when |
 |---|---|---|
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
-| **Phase C,** the interface refinement | Workstream 1 (the entry editor) released on 2026-12-14 ([history.md](history.md)); workstreams 2 and 3 approved: [plans/phase-c.md](plans/phase-c.md) | Workstream 2 next, in a session of its own |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | R11, R15, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
@@ -119,4 +118,4 @@ Ideas and deferred work. Each starts only at Einar's word.
 - **B4, the sites with the CMS down:** proven on the hosted project once, in November. Repeat before a client's launch.
 - **B6, before a launch:** an email change confirmed by both addresses on the hosted project; an image answering 404 before publication and 200 after; the DMARC record.
 - **The verification of [environment.md](environment.md) section 4:** no full run is recorded since the link lifetime changed on 2026-11-17.
-- **The editor in Firefox,** and preview in a new tab in Safari and Firefox, haven't been tried. The Phase C editor passed keyboard, pointer, a refusal, a publish and a withdrawal at 1440 and 375 px in WebKit (Playwright's, 2026-12-14), and so did the library and the picker (workstream 2: the picker, the detail sheet, selection, the delete dialogs and focus, touch included); Playwright's Firefox build still would not start on this Mac (2026-12-14), so neither has run in Firefox.
+- **The editor in Firefox,** and preview in a new tab in Safari and Firefox, haven't been tried. The Phase C editor passed keyboard, pointer, a refusal, a publish and a withdrawal at 1440 and 375 px in WebKit (Playwright's, 2026-12-14), and so did the library and the picker (workstream 2: the picker, the detail sheet, selection, the delete dialogs and focus, touch included) and workstream 3's dialogs, account and sign-in; Playwright's Firefox build still would not start on this Mac (2026-12-14), so none of it has run in Firefox.
