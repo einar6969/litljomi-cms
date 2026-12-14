@@ -213,7 +213,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
                 setDragged(null);
                 setArmed(null);
               }}
-              data-refused={refusedItems.has(index) ? '' : undefined}
+              data-refused={refusedItems.has(item._key) ? '' : undefined}
               className={`li ${dragged === item._key ? 'opacity-50' : ''}`}
             >
               <div className="li-head">
