@@ -104,12 +104,148 @@
       gap: 12px;
     }
 
-    .rail {
-      display: contents;
+    /* The entry's bar (Ritill-Final-Mobile): one 60 px row at the top, Forskoða and Birta pinned
+       at the bottom. */
+    .bar-row {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr) auto auto;
+      grid-template-areas:
+        'back name hist more'
+        'back status hist more';
+      column-gap: 2px;
+      row-gap: 1px;
+      min-height: 60px;
+      padding: 6px 6px 6px 2px;
     }
 
-    .slot-hist {
-      order: 2;
+    .bar-back {
+      grid-area: back;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      margin: 0;
+      padding: 0;
+    }
+
+    .bar-back-label,
+    .bar-sep,
+    .bar-gap,
+    .bar[data-scrolled] .bar-name::before {
+      display: none;
+    }
+
+    .bar-name,
+    .bar[data-scrolled] .bar-name {
+      grid-area: name;
+      display: flex;
+      align-self: end;
+    }
+
+    .bar-title {
+      font-size: 14px;
+      line-height: 20px;
+    }
+
+    .bar-status {
+      grid-area: status;
+      align-self: start;
+      gap: 6px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .bar-state .pill {
+      min-height: 0;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink-muted);
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .bar-state .pill-error {
+      color: var(--danger-text);
+    }
+
+    .bar-icon {
+      width: 44px;
+      height: 44px;
+    }
+
+    .bar-row > .bar-icon {
+      grid-area: hist;
+    }
+
+    .bar-menu > .bar-icon {
+      grid-area: more;
+    }
+
+    .steps {
+      display: none;
+    }
+
+    .steps-short {
+      display: inline-flex;
+      gap: 6px;
+      color: var(--ink-muted);
+      font: 500 12px/16px var(--body);
+      white-space: nowrap;
+    }
+
+    .steps-short .num {
+      color: var(--ink-subtle);
+      font-family: var(--mono);
+    }
+
+    .bar-progress {
+      display: block;
+      position: absolute;
+      left: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+      transition: width var(--t-2) var(--ease-out);
+    }
+
+    .bar-acts {
+      position: fixed;
+      z-index: 5;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      background: var(--canvas);
+    }
+
+    .bar-acts .btn {
+      flex: 1;
+      min-height: 44px;
+      font-size: 14px;
+    }
+
+    .bar-acts .btn-go {
+      flex: 1.4;
+    }
+
+    .bar-notes {
+      padding: 0 16px 10px;
+    }
+
+    .bar-strip {
+      margin: 0 -16px -10px;
+      padding: 10px 16px;
+    }
+
+    .ed-page {
+      padding: 20px 20px 120px;
+    }
+
+    .page-ed .ed-head h1,
+    textarea.ed-title {
+      font-size: 26px;
+      line-height: 32px;
     }
 
     .pub {
@@ -261,6 +397,13 @@
   @media (max-width: 1023px) and (max-height: 500px) {
     .pub {
       position: static;
+    }
+
+    .bar-acts {
+      position: static;
+      grid-column: 1 / -1;
+      padding: 6px 0 0;
+      border: 0;
     }
   }
 

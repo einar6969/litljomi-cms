@@ -11,6 +11,7 @@ import type { ConsoleMessage, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { newDemoEvent } from './support/demo-release';
 import { sessionState } from './support/session';
+import { openHistory } from './support/entry-bar';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
@@ -45,18 +46,21 @@ test('a full load of an entry page with a history, and of the media library, hyd
   // it, so the page is loaded afresh until the history lists it.
   await newDemoEvent(page, `Dagsetning ${Date.now()}`);
   await page.getByRole('button', { name: t.publish.publish }).click();
-  const revisions = page.getByRole('region', { name: h.title }).getByTestId('revision');
+  // Phase C: the history is in its panel, behind the bar's clock.
+  const revisions = page.getByTestId('history-panel').getByRole('region', { name: h.title }).getByTestId('revision');
   await expect(async () => {
     await page.reload();
+    await openHistory(page);
     await expect(revisions).toHaveCount(1, { timeout: 2_000 });
   }).toPass({ timeout: 120_000, intervals: [2_000] });
 
-  // The full load that counts: the history's date comes from the client component.
+  // The full load that counts: the page hydrates, then the history's date comes from the client component.
   errors.length = 0;
   await page.reload();
-  await expect(revisions).toHaveCount(1);
   await page.waitForLoadState('networkidle'); // hydrated: a mismatch is reported while React hydrates
   expect(errors.filter((text) => HYDRATION.test(text))).toEqual([]);
+  await openHistory(page);
+  await expect(revisions).toHaveCount(1);
   await expect(revisions.first().locator('time')).toHaveText(DATE_TIME);
 
   // The media library, in the list view, with one file so that a date is on the page.

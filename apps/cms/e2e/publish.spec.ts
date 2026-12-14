@@ -14,6 +14,7 @@ import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './sup
 import { DEMO_DELIVERY_BASE_URL, DEMO_SITE_URL } from './support/demo-site';
 import { requireLoopback } from './support/local';
 import { sessionState } from './support/session';
+import { closeHistory, hasUnpublish, openHistory, unpublishFromBar } from './support/entry-bar';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
@@ -82,19 +83,18 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await expect(state(stale)).toHaveText(t.publish.live, CONFIRMED);
 
   // Unpublish: "Tekið af vef", and its detail promises nothing about caches.
-  await page.getByRole('button', { name: t.publish.unpublish }).click();
-  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
-  await expect(page.getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
+  await expect((await openHistory(page)).getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
+  await closeHistory(page);
   expect(await currentHash(entryId)).toBeNull();
   const gone = await sitePage(`/events/${slug}`);
   expect(gone.status).toBe(404);
   expect(gone.markers.map((m) => m.id)).not.toContain(entryId);
-  await expect(page.getByRole('button', { name: t.publish.unpublish })).toHaveCount(0);
+  expect(await hasUnpublish(page)).toBe(false);
 
   // The stale panel's unpublish is a plain refusal; the entry's status does not change.
-  await stale.getByRole('button', { name: t.publish.unpublish }).click();
-  await stale.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await unpublishFromBar(stale);
   // (Next.js's own route announcer is also an alert, so the notice is picked by its text.)
   await expect(stale.getByRole('alert').filter({ hasText: t.publish.notPublished })).toBeVisible();
   await page.reload();

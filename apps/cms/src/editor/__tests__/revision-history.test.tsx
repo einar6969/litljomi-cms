@@ -73,7 +73,7 @@ async function restoreOlder() {
 describe('RevisionHistory', () => {
   it('lists the published revisions newest first, with when, who, and the one on the site', async () => {
     await render(async () => ({ ok: true, version: 8 }));
-    expect(container.querySelector('h2')?.textContent).toBe(h.title);
+    expect(container.querySelector('h3')?.textContent).toBe(h.title);
     const [first, second] = items();
     expect(first!.textContent).toContain(h.byOther);
     expect(first!.textContent).toContain(h.current);

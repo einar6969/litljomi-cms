@@ -9,6 +9,7 @@ import { t } from '../src/i18n/is';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
 import { sessionState } from './support/session';
+import { closeHistory, openHistory, unpublishFromBar } from './support/entry-bar';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
@@ -28,7 +29,8 @@ async function delivered(entryId: string) {
 }
 
 const state = (page: Page) => page.getByTestId('publish-state');
-const history = (page: Page) => page.getByRole('region', { name: h.title });
+// Phase C: the history is in its panel, behind the bar's clock.
+const history = (page: Page) => page.getByTestId('history-panel').getByRole('region', { name: h.title });
 const revisions = (page: Page) => history(page).getByTestId('revision');
 
 async function publishAndWait(page: Page) {
@@ -44,7 +46,9 @@ test('publish twice, restore the first publication, publish: the site gets the f
   const first = `Fyrsti titill ${randomBytes(3).toString('hex')}`;
   const second = `Annar titill ${randomBytes(3).toString('hex')}`;
   const { entryId } = await newDemoEvent(page, first);
+  await openHistory(page);
   await expect(history(page)).toContainText(h.empty);
+  await closeHistory(page);
   await publishAndWait(page);
   const firstRevision = (await delivered(entryId))!.revisionId;
 
@@ -55,6 +59,7 @@ test('publish twice, restore the first publication, publish: the site gets the f
 
   // The page lists both publications, newest first; the second is the one on the site.
   await page.reload();
+  await openHistory(page);
   await expect(revisions(page)).toHaveCount(2);
   await expect(revisions(page).nth(0)).toContainText(h.current);
   await expect(revisions(page).nth(0)).toContainText(h.byMe);
@@ -75,10 +80,11 @@ test('publish twice, restore the first publication, publish: the site gets the f
   expect(after.title).toBe(first);
   expect(after.revisionId).not.toBe(firstRevision);
   await page.reload();
+  await openHistory(page);
   await expect(revisions(page)).toHaveCount(3);
+  await closeHistory(page);
 
   // Taken down again, so later specs do not see it.
-  await page.getByRole('button', { name: t.publish.unpublish }).click();
-  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
 });

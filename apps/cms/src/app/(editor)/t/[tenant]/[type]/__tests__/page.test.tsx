@@ -24,7 +24,7 @@ vi.mock('next/link', () => ({
 vi.mock('@/editor/form/EntryForm', () => ({
   EntryForm: (p: { entryId: string; userId: string; restored: boolean; trashable: boolean }) => <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} />,
 }));
-vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }] }));
+vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 vi.mock('@/editor/NewEntryButton', () => ({ NewEntryButton: () => <button data-new-entry="" /> }));
 vi.mock('@/editor/OpenSingleton', () => ({ OpenSingleton: ({ type }: { type: string }) => <div data-open-singleton={type} /> }));
 const rows = vi.hoisted(() => ({

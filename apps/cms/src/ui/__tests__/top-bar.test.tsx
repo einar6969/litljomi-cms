@@ -29,10 +29,16 @@ describe('the entry page keeps its save status and publish panel in view on a de
     expect(renderToStaticMarkup(<TopBar title="T" />)).toContain('class="top"');
   });
 
-  it('makes that bar and the rail sticky from 1024 px', () => {
+  it('makes that bar sticky from 1024 px', () => {
     expect(desktopRule('.top-saves')).toMatch(/position:\s*sticky/);
     expect(desktopRule('.top-saves')).toMatch(/top:\s*0/);
-    expect(desktopRule('.rail')).toMatch(/position:\s*sticky/);
-    expect(desktopRule('.rail')).toMatch(/overflow-y:\s*auto/);
+  });
+
+  // Phase C: an editable entry has its own bar (EditorBar), sticky at every width, with Birta in it
+  // (pinned to the bottom below 1024 px).
+  it("keeps the entry's own bar in view at every width", () => {
+    const bar = /\n\s*\.bar \{([^}]*)\}/.exec(CSS)?.[1];
+    expect(bar).toMatch(/position:\s*sticky/);
+    expect(bar).toMatch(/top:\s*0/);
   });
 });

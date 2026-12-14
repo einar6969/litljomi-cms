@@ -1,7 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -11,17 +10,17 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { StatusBadge } from '@/ui/StatusBadge';
 import { SignOutForm } from '@/ui/SignOutForm';
-import { SAVE_SLOT_ID } from '@/ui/TopBar';
 import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
-import { PreviewButton } from '../publish/PreviewButton';
-import { PANEL_SAVE_SLOT_ID, PublishPanel } from '../publish/PublishPanel';
 import type { PublicationStatusRow } from '../publish/status';
+import { usePublication, type Publication } from '../publish/use-publication';
 import type { RevisionSummary } from '../revisions';
 import { onSignOut, unsavedStore } from '../unsaved';
 import { changedFields } from './conflict';
-import type { FieldDescriptor } from './descriptors';
+import type { FieldDescriptor, FormSection } from './descriptors';
+import { EditorBar } from './EditorBar';
 import { FieldInput } from './FieldInput';
 import { RevisionHistory } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
@@ -53,12 +52,19 @@ type Props = {
   restored?: boolean;
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
+  /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
+  back?: { href: string; label: string; name: string };
+  /** The type's name, over the heading. */
+  kicker?: string;
   /**
-   * The page's heading (Einar, 2026-11-16): `back` is the way back to the list, `kicker` the type's
-   * name above the heading. The heading is the entry's title as it is typed, or `fixed` (a
-   * singleton's name).
+   * A single page's fixed heading (its name). Without it the heading is the title field itself,
+   * edited in place (`titleKey`).
    */
-  heading?: { back: ReactNode; kicker?: string; fixed?: string };
+  fixedHeading?: string;
+  /** The form's parts under their headings (`formSections`), the title field left out unless `fixedHeading`. */
+  sections?: FormSection[];
+  /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
+  siteUrl?: string | null;
 };
 
 /**
@@ -96,7 +102,11 @@ export function EntryForm({
   revisions = [],
   restored = false,
   initialStatus,
-  heading,
+  back = { href: '.', label: t.entries.back, name: t.entries.back },
+  kicker = '',
+  fixedHeading,
+  sections: givenSections,
+  siteUrl = null,
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
   const latest = useRef(data);
@@ -145,82 +155,224 @@ export function EntryForm({
 
   const typedTitle = data[titleKey];
   const title = typeof typedTitle === 'string' && typedTitle.trim() !== '' ? typedTitle : t.entries.untitled;
+  const fieldsByKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
+  const titleField = fixedHeading === undefined ? fieldsByKey.get(titleKey) : undefined;
+  // Without sections from the page: one part with every field but the title in the heading.
+  const sections = givenSections ?? [{ label: null, keys: fields.map((f) => f.key).filter((k) => k !== titleField?.key) }];
+
+  // The request carries the version the autosave acknowledged once it has saved what the editor saw
+  // when they pressed Publish (review focus 3; 2026-12-11). One instance: the bar, the history panel
+  // and the pinned bar all read it.
+  const publication = usePublication({
+    entryId,
+    tenantId: tenant.id,
+    version: autosave.version,
+    prepare: autosave.prepareToPublish,
+    disabled: blocked,
+    initiallyPublished: published,
+    publishedVersion,
+    initiallySameAsPublished: sameAsPublished,
+    fieldLabels,
+    onSiteChange: trashable ? setOnSite : undefined,
+    initialStatus,
+  });
+  const heading = useRef<HTMLDivElement>(null);
+  const field = (key: string) => {
+    const f = fieldsByKey.get(key);
+    return f ? (
+      <div key={`${f.key}:${generation}`} data-title-field={f.key === titleKey ? '' : undefined}>
+        <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} onChange={(value) => change(f.key, value)} />
+      </div>
+    ) : null;
+  };
 
   return (
     <EditorTenantProvider value={tenant}>
-      {heading ? (
-        <div className="ed-head">
-          {heading.back}
-          {heading.kicker ? <p className="ed-kicker">{heading.kicker}</p> : null}
-          <h1>{heading.fixed ?? title}</h1>
-        </div>
-      ) : null}
-      {restored ? (
-        <Notice tone="success" role="status">
-          {t.editor.history.restored}
-        </Notice>
-      ) : null}
-      {autosave.state === 'conflict' ? (
-        <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
-      ) : autosave.state === 'restored' ? (
-        <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
-      ) : (
-        <SaveProblem state={autosave.state} retry={autosave.retry} />
-      )}
-      {/* The save status is shown in the top bar, and below 1024 px in the publish panel's pinned bar,
-          where it stays in view; CSS shows one of the two. */}
-      <SaveSlot target={SAVE_SLOT_ID}>
-        <SaveLine state={autosave.state} sky={sky} />
-      </SaveSlot>
-      <SaveSlot target={PANEL_SAVE_SLOT_ID}>
-        <SaveLine state={autosave.state} sky={sky} />
-      </SaveSlot>
-      <div className="ed">
-        <form onSubmit={(e) => e.preventDefault()} className="card sheet">
-          {fields.map((field) => (
-            <div key={`${field.key}:${generation}`} data-title-field={field.key === titleKey ? '' : undefined}>
-              <FieldInput field={field} id={`field-${field.key}`} value={data[field.key]} onChange={(value) => change(field.key, value)} />
-            </div>
-          ))}
-        </form>
-        <div className="rail">
-          {/* The request carries the version the autosave acknowledged once it has saved what the
-              editor saw when they pressed Publish (review focus 3; 2026-12-11). */}
-          <PublishPanel
-            entryId={entryId}
-            tenantId={tenant.id}
-            version={autosave.version}
-            prepare={autosave.prepareToPublish}
-            disabled={blocked}
-            initiallyPublished={published}
-            publishedVersion={publishedVersion}
-            initiallySameAsPublished={sameAsPublished}
-            fieldLabels={fieldLabels}
-            onSiteChange={trashable ? setOnSite : undefined}
-            initialStatus={initialStatus}
-          >
-            {/* Preview shows the saved draft (spec §7.5, M3-12). */}
-            <PreviewButton entryId={entryId} disabled={blocked} fieldLabels={fieldLabels} version={autosave.version} unsaved={() => autosave.state === 'saving' || autosave.pendingData() !== null} />
-          </PublishPanel>
-          <div className="slot-hist">
+      <EditorBar
+        back={back}
+        title={fixedHeading ?? title}
+        heading={heading}
+        publication={publication}
+        save={<SaveLine state={autosave.state} sky={sky} />}
+        blocked={blocked}
+        // Preview shows the saved draft (spec §7.5, M3-12).
+        preview={{ entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null }}
+        history={
+          <>
+            <PublicationSummary publication={publication} />
             <RevisionHistory entryId={entryId} revisions={revisions} version={autosave.version} disabled={blocked} hasUnsaved={hasUnsaved} />
-            {/* Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out"). */}
-            {trashable ? <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} beforeLeave={() => store.clear(entryId)} /> : null}
+          </>
+        }
+        siteUrl={siteUrl}
+        unpublishQuestion={(close) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />}
+        // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
+        trashQuestion={trashable ? (close) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} beforeLeave={() => store.clear(entryId)} /> : null}
+        notes={<PublicationNotes publication={publication} />}
+      />
+      <div className="ed-page">
+        {restored ? (
+          <Notice tone="success" role="status">
+            {t.editor.history.restored}
+          </Notice>
+        ) : null}
+        {autosave.state === 'conflict' ? (
+          <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
+        ) : autosave.state === 'restored' ? (
+          <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
+        ) : (
+          <SaveProblem state={autosave.state} retry={autosave.retry} />
+        )}
+        <form onSubmit={(e) => e.preventDefault()} className="ed-form">
+          <div ref={heading} className="ed-head">
+            <p className="ed-kicker">{kicker}</p>
+            {titleField ? (
+              <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+            ) : (
+              <h1>{fixedHeading ?? title}</h1>
+            )}
           </div>
-        </div>
+          {sections.map((part, i) =>
+            part.label === null ? (
+              <div key={i} className="ed-sec">
+                {part.keys.map(field)}
+              </div>
+            ) : (
+              <section key={i} className="ed-sec" aria-labelledby={`sec-${i}`}>
+                <h2 id={`sec-${i}`}>{part.label}</h2>
+                {part.keys.map(field)}
+              </section>
+            ),
+          )}
+        </form>
       </div>
     </EditorTenantProvider>
   );
 }
 
 /**
- * Puts the save status in its slot (the top bar's, or the publish panel's), where it stays in view.
- * Without the slot it renders nothing: the other slot shows the status.
+ * The title as the page's heading (Phase C): the title field itself, 32 px and borderless. A
+ * hairline under it on hover, and always on a touch screen, says it can be edited; the focus ring
+ * as everywhere; „Án titils“ in grey when it is empty. Its label stays, for screen readers.
  */
-function SaveSlot({ target, children }: { target: string; children: ReactNode }) {
-  const [slot, setSlot] = useState<Element | null>(null);
-  useEffect(() => setSlot(document.getElementById(target)), [target]);
-  return slot ? createPortal(children, slot) : null;
+function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value: unknown; onChange: (value: unknown) => void }) {
+  const id = `field-${field.key}`;
+  const text = typeof value === 'string' ? value : '';
+  const box = useRef<HTMLTextAreaElement>(null);
+  // One line of text that wraps like a heading: a textarea as tall as its text (CSS
+  // `field-sizing: content`, and here where a browser lacks it). A line break is never typed.
+  useLayoutEffect(() => {
+    const element = box.current;
+    if (!element || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) return;
+    const fit = () => {
+      element.style.height = 'auto';
+      element.style.height = `${element.scrollHeight}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [text]);
+  return (
+    <div className="fld" data-title-field="">
+      <label htmlFor={id} className="sr-only">
+        {field.label}
+      </label>
+      <textarea
+        ref={box}
+        id={id}
+        name={id}
+        className="ed-title"
+        rows={1}
+        value={text}
+        required={field.required}
+        maxLength={field.max}
+        placeholder={t.entries.untitled}
+        autoComplete="off"
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') e.preventDefault();
+        }}
+        onChange={(e) => {
+          const next = e.target.value.replace(/[\r\n]+/g, ' ');
+          onChange(next === '' ? undefined : next);
+        }}
+      />
+    </div>
+  );
+}
+
+/** The top of the history panel: the publication's state and what it means. */
+function PublicationSummary({ publication }: { publication: Publication }) {
+  const { state, label, check } = publication;
+  return (
+    <div className="hist-state">
+      <StatusBadge as="p" tone={state?.tone ?? 'neutral'} check={check} data-tone={state?.tone ?? 'none'}>
+        {label}
+      </StatusBadge>
+      {/* An error's detail is in the strip under the bar, which carries the test id then. */}
+      {state?.detail ? (
+        <p className="text-sm text-muted" data-testid={state.tone === 'error' ? undefined : 'publish-detail'}>
+          {state.detail}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * What the publication has to say under the bar: a request that could not be sent, a status that
+ * could not be read, and a state that went wrong, with its detail and what it names.
+ */
+function PublicationNotes({ publication }: { publication: Publication }) {
+  const { state, loadFailed, notice } = publication;
+  const failed = state?.tone === 'error';
+  if (!failed && !loadFailed && !notice) return null;
+  return (
+    <>
+      {failed ? (
+        <div className="bar-strip" data-testid="publish-refusal">
+          <strong>{state.label}</strong>
+          {state.lines ? (
+            <ul data-testid="publish-lines">
+              {state.lines.map((line, index) => (
+                <li key={index}>{line}</li>
+              ))}
+            </ul>
+          ) : null}
+          {state.detail ? <p data-testid="publish-detail">{state.detail}</p> : null}
+        </div>
+      ) : null}
+      {loadFailed ? <Notice role="note">{t.publish.statusUnavailable}</Notice> : null}
+      {notice ? (
+        <Notice tone="error" role="alert">
+          {notice}
+        </Notice>
+      ) : null}
+    </>
+  );
+}
+
+/** „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus. */
+function UnpublishQuestion({ publication, blocked, close }: { publication: Publication; blocked: boolean; close: () => void }) {
+  const questionId = useId();
+  return (
+    <div className="dlg-ask" role="group" aria-labelledby={questionId}>
+      <p id={questionId}>{t.publish.unpublishConfirm}</p>
+      <div className="dlg-acts">
+        <Button onClick={close} data-autofocus="">
+          {t.publish.cancel}
+        </Button>
+        <Button
+          variant="danger"
+          disabled={blocked || publication.inFlight}
+          onClick={() => {
+            void publication.unpublishNow();
+            close();
+          }}
+        >
+          {t.publish.unpublishConfirmButton}
+        </Button>
+      </div>
+    </div>
+  );
 }
 
 /** The words for what the cloud shows, as its title where the line itself says nothing. */

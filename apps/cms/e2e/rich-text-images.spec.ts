@@ -22,6 +22,7 @@ import { DEMO_DELIVERY_BASE_URL, DEMO_SITE_URL } from './support/demo-site';
 import { createNews } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { requireLoopback, SUPABASE_URL } from './support/local';
+import { unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, newLoopbackContext, test } from './support/test';
 
@@ -190,8 +191,7 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
   });
 
   await test.step('withdraw: unpublished, and confirmed absent on the demo site', async () => {
-    await page.getByRole('button', { name: t.publish.unpublish }).click();
-    await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+    await unpublishFromBar(page);
     await expect(page.getByTestId('publish-state')).toHaveText(t.publish.removed, CONFIRMED);
     const gone = await fetch(requireLoopback(`${DEMO_SITE_URL}/events/${slug}`), { redirect: 'manual', cache: 'no-store' });
     expect(gone.status).toBe(404);

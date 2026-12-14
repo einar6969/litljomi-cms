@@ -689,4 +689,193 @@
     max-width: 720px;
   }
 
+
+  /* ---- dialogs (ui/Dialog.tsx): native, centred or a side panel; a bottom sheet below 768 px ---- */
+  .dlg {
+    width: min(440px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--canvas);
+    color: var(--ink);
+    box-shadow: var(--sh-3);
+    opacity: 0;
+  }
+
+  .dlg[open] {
+    opacity: 1;
+    transform: none;
+    transition:
+      opacity var(--t-1) var(--ease-out),
+      transform var(--t-2) var(--ease-out);
+  }
+
+  .dlg::backdrop {
+    background-color: transparent;
+  }
+
+  .dlg[open]::backdrop {
+    background-color: rgba(0, 0, 0, 0.4);
+    transition: background-color var(--t-1) var(--ease-out);
+  }
+
+  .dlg-panel[open]::backdrop {
+    background-color: rgba(0, 0, 0, 0.12);
+  }
+
+  @starting-style {
+    .dlg[open] {
+      opacity: 0;
+    }
+
+    .dlg-panel[open] {
+      transform: translateX(24px);
+    }
+
+    .dlg[open]::backdrop {
+      background-color: transparent;
+    }
+  }
+
+  .dlg:not([open]),
+  .dlg:not([open])::backdrop {
+    pointer-events: none;
+  }
+
+  @supports (overlay: auto) {
+    .dlg {
+      transition:
+        opacity 140ms var(--ease-in),
+        overlay 140ms var(--ease-in) allow-discrete,
+        display 140ms var(--ease-in) allow-discrete;
+    }
+
+    .dlg::backdrop {
+      transition:
+        background-color 140ms var(--ease-in),
+        overlay 140ms var(--ease-in) allow-discrete,
+        display 140ms var(--ease-in) allow-discrete;
+    }
+  }
+
+  .dlg-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dlg-head h2 {
+    font: 600 16px/24px var(--display);
+  }
+
+  .dlg-body {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 18px 20px 20px;
+  }
+
+  .dlg-ask {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .dlg-acts {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* The side panel: over the form's right margin, the page's full height. */
+  .dlg-panel {
+    width: min(380px, 100vw);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0 0 0 auto;
+    border-width: 0 0 0 1px;
+    border-radius: 0;
+    box-shadow: -16px 0 40px -24px rgba(0, 0, 0, 0.25);
+  }
+
+  @media (max-width: 767px) {
+    .dlg-panel {
+      width: 100%;
+      max-width: 100%;
+      inset: auto 0 0;
+      height: auto;
+      max-height: 85dvh;
+      margin: 0;
+      border-width: 1px 0 0;
+      border-radius: 16px 16px 0 0;
+      box-shadow: 0 -16px 40px -12px rgba(0, 0, 0, 0.25);
+    }
+
+    .dlg-body {
+      padding-bottom: calc(20px + env(safe-area-inset-bottom));
+    }
+
+    @starting-style {
+      .dlg-panel[open] {
+        transform: translateY(24px);
+      }
+    }
+  }
+
+  /* ---- menus (ui/Menu.tsx, Radix DropdownMenu) ---- */
+  .menu {
+    z-index: 20;
+    min-width: 224px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--canvas);
+    box-shadow: var(--sh-3);
+  }
+
+  .menu-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 34px;
+    padding: 0 10px;
+    border-radius: 6px;
+    color: var(--ink);
+    font: 400 14px/20px var(--body);
+    cursor: pointer;
+    outline: none;
+    user-select: none;
+  }
+
+  .menu-item[data-highlighted] {
+    background: var(--hover);
+  }
+
+  .menu-danger {
+    color: var(--danger-text);
+  }
+
+  .menu-item[data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .menu-sep {
+    height: 1px;
+    margin: 4px -4px;
+    background: var(--border);
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .menu-item {
+      min-height: 44px;
+    }
+  }
 }

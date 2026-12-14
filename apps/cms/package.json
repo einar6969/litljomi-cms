@@ -20,6 +20,7 @@
     "@litljomi/module-dld": "workspace:*",
     "@litljomi/module-labak": "workspace:*",
     "@litljomi/rich-text": "workspace:*",
+    "@radix-ui/react-dropdown-menu": "^2.2.4",
     "@supabase/ssr": "0.12.7",
     "@supabase/supabase-js": "2.118.0",
     "@tiptap/pm": "3.32.2",

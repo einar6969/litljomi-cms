@@ -2,11 +2,12 @@ import 'server-only';
 import { isSingleton, type ContentType } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { cache, type ReactElement } from 'react';
-import { entryRowId, isEntryId } from '@/editor/entry-url';
-import { describeFields } from '@/editor/form/descriptors';
+import { entryRowId, entrySiteUrl, isEntryId } from '@/editor/entry-url';
+import { describeFields, formSections } from '@/editor/form/descriptors';
 import { EntryForm } from '@/editor/form/EntryForm';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
+import { usableSiteUrl } from '@/editor/overview';
 import { structureLabel } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -101,9 +102,9 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
   // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
-  const [revisions, initialStatus] = outdated || trashed
-    ? [[], undefined]
-    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId, userId), readPublicationStatus(client, tenant.id, entryId)]);
+  const [revisions, initialStatus, siteBase] = outdated || trashed
+    ? [[], undefined, null]
+    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId, userId), readPublicationStatus(client, tenant.id, entryId), readSiteBase(client, tenant.id)]);
   const published = entry.status === 'published' || entry.status === 'changed';
   const fields = describeFields(type);
   const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
@@ -127,45 +128,65 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
       <LinkPending />
     </Link>
   );
+  if (!outdated && !trashed) {
+    // The title is the page's heading, edited in place, when it is one line of text; a single page
+    // keeps its name as its heading, and its title field stays in the form.
+    const titleField = describeFields(type).find((f) => f.key === type.preview.title);
+    const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
+    // „Afrita slóð“: the entry's own address on the site; the menu offers it only while it is published.
+    const siteUrl = entrySiteUrl(siteBase, manifest.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null });
+    return (
+      // data-entry: which entry this address shows; a singleton's type address does not carry the id.
+      <main className="page page-ed" data-entry={entryId}>
+        <EntryForm
+          // One form per entry: an address that comes to show another entry starts a new form.
+          key={entryId}
+          tenant={{ id: tenant.id, slug: tenant.slug }}
+          userId={userId}
+          entryId={entryId}
+          fields={fields}
+          titleKey={type.preview.title}
+          initialData={stored}
+          initialVersion={entry.draft_version}
+          published={published}
+          publishedVersion={entry.published_draft_version ?? null}
+          sameAsPublished={entry.status === 'published' && entry.draft_version !== entry.published_draft_version}
+          trashable={!singleton}
+          revisions={revisions}
+          restored={restored}
+          initialStatus={initialStatus}
+          back={{ href: backTo, label: singleton ? tenant.name : listLabel, name: backName }}
+          kicker={type.label}
+          fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
+          sections={formSections(type, titleInHeading ? type.preview.title : '')}
+          siteUrl={siteUrl}
+        />
+      </main>
+    );
+  }
   return (
     <>
-      <TopBar title={tenant.name} crumbs={crumbs} saves={!outdated && !trashed} />
+      <TopBar title={tenant.name} crumbs={crumbs} saves={false} />
       {/* data-entry: which entry this address shows; a singleton's type address does not carry the id. */}
       <main className="page" data-entry={entryId}>
-        {outdated || trashed ? (
-          <div className="ed-head">
-            {back}
-            {trashed ? <p className="ed-kicker">{type.label}</p> : null}
-            <h1>{trashed ? title : type.label}</h1>
-          </div>
-        ) : null}
+        <div className="ed-head">
+          {back}
+          {trashed ? <p className="ed-kicker">{type.label}</p> : null}
+          <h1>{trashed ? title : type.label}</h1>
+        </div>
         {trashed ? (
           <TrashedEntry entryId={entryId} />
-        ) : outdated ? (
+        ) : (
           // §5.3, M2-14: a draft written at an older version is updated before it can be edited.
           <OutdatedDraft entryId={entryId} version={entry.draft_version} published={published} fieldLabels={fieldLabels} />
-        ) : (
-          <EntryForm
-            // One form per entry: an address that comes to show another entry starts a new form.
-            key={entryId}
-            tenant={{ id: tenant.id, slug: tenant.slug }}
-            userId={userId}
-            entryId={entryId}
-            fields={fields}
-            titleKey={type.preview.title}
-            initialData={stored}
-            initialVersion={entry.draft_version}
-            published={published}
-            publishedVersion={entry.published_draft_version ?? null}
-            sameAsPublished={entry.status === 'published' && entry.draft_version !== entry.published_draft_version}
-            trashable={!singleton}
-            revisions={revisions}
-            restored={restored}
-            initialStatus={initialStatus}
-            heading={singleton ? { back, fixed: type.label } : { back, kicker: type.label }}
-          />
         )}
       </main>
     </>
   );
+}
+
+/** The tenant's first active site's address, as the list reads it, for „Afrita slóð“; null without one. */
+async function readSiteBase(client: SupabaseClient, tenantId: string): Promise<string | null> {
+  const { data } = await client.from('tenant_sites').select('base_url').eq('tenant_id', tenantId).eq('active', true).order('base_url').limit(1);
+  return usableSiteUrl(((data ?? []) as { base_url: string }[])[0]?.base_url ?? '');
 }

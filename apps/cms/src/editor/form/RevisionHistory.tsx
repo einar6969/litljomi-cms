@@ -42,7 +42,8 @@ function reopenRestored() {
  * with when and whether the reader published it, the one on the site marked. Restoring one copies
  * its data, upcast to the current version, into the draft as a normal versioned save (on the
  * server); nothing is published until the editor publishes. A restore waits for unsaved edits, and
- * asks first, because it replaces the draft.
+ * asks first, because it replaces the draft. Shown in the history panel (EntryChrome), under the
+ * publication's state.
  */
 export function RevisionHistory({ entryId, revisions, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored }: Props) {
   const h = t.editor.history;
@@ -79,8 +80,8 @@ export function RevisionHistory({ entryId, revisions, version, disabled = false,
   };
 
   return (
-    <section aria-labelledby="revision-history" className="card sub">
-      <h2 id="revision-history">{h.title}</h2>
+    <section aria-labelledby="revision-history" className="hist">
+      <h3 id="revision-history">{h.title}</h3>
       {revisions.length === 0 ? (
         <p className="text-sm text-muted">{h.empty}</p>
       ) : (

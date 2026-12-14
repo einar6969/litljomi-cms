@@ -152,6 +152,11 @@ export const is = {
     // A row's quiet action (RowActions): copies the entry's address on the site. Einar, 2026-11-16 (the Motion Lab's wording).
     copyLink: 'Afrita slóð',
     linkCopied: 'Slóð afrituð',
+    // Phase C copy batch (DRAFT until Einar approves it): the entry's bar.
+    bar: {
+      history: 'Birting og fyrri birtingar',
+      more: 'Meira',
+    },
     statuses: {
       draft: 'Uppkast',
       published: 'Birt',
@@ -391,6 +396,10 @@ export const is = {
     // Approved by Einar 2026-11-16: "Taka af vef" asks first, as archiving does.
     unpublishConfirm: 'Viltu taka færsluna af vef? Hún hverfur af vefnum en er áfram hér og þú getur birt hana aftur.',
     unpublishConfirmButton: 'Já, taka af vef',
+    // Phase C copy batch (DRAFT): the menu item that opens the question.
+    unpublishMenu: 'Taka af vef…',
+    // Phase C copy batch (DRAFT): Birta while a request is on its way.
+    publishing: 'Birtir…',
     cancel: 'Hætta við',
     none: 'Ekki birt',
     inProgress: 'Í birtingu…',
@@ -564,6 +573,8 @@ export const is = {
     // The entry form's section, on every entry but a singleton.
     entry: {
       title: 'Eyða færslu',
+      // Phase C copy batch (DRAFT): the menu item that opens the question.
+      menu: 'Eyða færslu…',
       confirm: 'Viltu eyða færslunni? Hún fer í ruslakörfuna og hægt er að endurheimta hana í 30 daga.',
       confirmPublished: 'Viltu eyða færslunni? Hún verður tekin af vef og fer í ruslakörfuna, þar sem hægt er að endurheimta hana í 30 daga.',
       failed: 'Ekki tókst að eyða færslunni. Reyndu aftur.',

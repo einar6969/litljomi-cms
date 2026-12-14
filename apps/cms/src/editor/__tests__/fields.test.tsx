@@ -591,7 +591,7 @@ describe('EntryForm', () => {
       />,
     );
     expect($<HTMLInputElement>('#field-title')?.value).toBe('a');
-    expect(container.querySelector('[role="note"]')?.textContent).toBe(t.editor.unsupportedField);
+    expect(container.querySelector('.ed-form [role="note"]')?.textContent).toBe(t.editor.unsupportedField);
     expect($('#field-gallery')).toBeNull();
   });
 

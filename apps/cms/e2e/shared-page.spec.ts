@@ -14,6 +14,7 @@ import { t } from '../src/i18n/is';
 import { ensureDemoSite } from './support/demo-release';
 import { DEMO_SITE_URL } from './support/demo-site';
 import { CMS_URL, requireLoopback } from './support/local';
+import { closeHistory, hasUnpublish, openHistory, unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -28,7 +29,8 @@ const INTRO = 'Introduction';
 const SITE_NAME = 'Site name';
 
 const state = (page: Page) => page.getByTestId('publish-state');
-const detail = (page: Page) => page.getByTestId('publish-detail');
+/** The state's detail, in the history panel (Phase C). */
+const detail = async (page: Page) => (await openHistory(page)).getByTestId('publish-detail');
 
 /**
  * Opens a demo singleton and returns its entry id. One that has its entry shows the form at the
@@ -50,12 +52,10 @@ async function openSingleton(page: Page, type: string): Promise<string> {
  * publish starts from "not on the site" and its states can be told apart.
  */
 async function startUnpublished(page: Page, withdrawn: string): Promise<void> {
-  const unpublish = page.getByRole('button', { name: t.publish.unpublish });
-  // The panel reads the status after load; give it the time to show the button when published.
+  // The page reads the status after load; give it the time to offer „Taka af vef…“ when published.
   await expect(state(page)).not.toHaveText(t.publish.none, { timeout: 3_000 }).catch(() => undefined);
-  if ((await unpublish.count()) === 0) return;
-  await unpublish.click();
-  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  if (!(await hasUnpublish(page))) return;
+  await unpublishFromBar(page);
   await expect(state(page)).toHaveText(withdrawn, CONFIRMED);
 }
 
@@ -101,10 +101,10 @@ test('a singleton shown on a shared page: publish and withdrawal confirmed there
   // The draft change above is saved but not published, so the panel says so (A10), not the tick.
   await page.goto(`/t/demo/events-page/${entryId}`);
   await expect(state(page)).toHaveText(t.publish.changed, CONFIRMED);
-  await page.getByRole('button', { name: t.publish.unpublish }).click();
-  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
-  await expect(detail(page)).toHaveText(t.publish.removedDetail);
+  await expect(await detail(page)).toHaveText(t.publish.removedDetail);
+  await closeHistory(page);
   const gone = await sitePage('/events');
   expect(gone.status).toBe(200);
   expect(gone.ids).not.toContain(entryId);
@@ -121,12 +121,13 @@ test('a singleton with no site integration: published but not confirmed, in word
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await page.getByRole('button', { name: t.publish.publish }).click();
   await expect(state(page)).toHaveText(t.publish.liveNothingChecked, CONFIRMED);
-  await expect(detail(page)).toHaveText(t.publish.liveNothingCheckedDetail);
+  await expect(await detail(page)).toHaveText(t.publish.liveNothingCheckedDetail);
+  await closeHistory(page);
   await expect(page.getByText(t.publish.live)).toHaveCount(0);
 
   // Withdrawn again, so the demo tenant's overview is as other specs expect it; never "Tekið af vef".
-  await page.getByRole('button', { name: t.publish.unpublish }).click();
-  await page.getByRole('button', { name: t.publish.unpublishConfirmButton }).click();
+  await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removedNothingChecked, CONFIRMED);
-  await expect(detail(page)).toHaveText(t.publish.removedNothingCheckedDetail);
+  await expect(await detail(page)).toHaveText(t.publish.removedNothingCheckedDetail);
+  await closeHistory(page);
 });
