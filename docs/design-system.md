@@ -1,0 +1,121 @@
+# Design system
+
+How Litljómi vefstjórn looks, reads and moves: the principles behind the interface and the conventions every screen follows. The values live in the stylesheets (`apps/cms/src/app/styles/`, tokens in `base.css`), the copy in `apps/cms/src/i18n/is.ts`, and the shared pieces in `apps/cms/src/ui/`. When this page and the code disagree, the code says what is built and this page is corrected.
+
+Sections: Design philosophy · Visual foundations · Interaction principles · Interface patterns · Motion · Visual review
+
+## Design philosophy
+
+The editor is a working tool for people who publish a site's content a few times a week, in Icelandic. It should feel calm, precise and trustworthy: dense enough to see the work, never cramped, and quiet until something needs attention. The look is Litljómi's own. Geist's type and neutral restraint, and conventions chosen from the Supabase design system, informed it; neither is adopted as a component library.
+
+These principles guide new work. Where a principle names what the editor does, it is built; where it is guidance for new screens, it says so.
+
+- **Neutral, role-based colour and a restrained hierarchy.** Colour is chosen by role (surface, line, text, state), not by taste per screen. Most of the interface is black, white and grey; hierarchy comes from type weight, size and spacing before colour.
+- **Green means the site.** The publishing colour hierarchy is Litljómi's: green is reserved for publishing and for what is live, black for everyday primary actions, red for errors and destruction, amber for what needs a look.
+- **One clear primary action per view.** Each screen has at most one filled button. Secondary actions are outlined or quiet.
+- **Quiet, meaningful status.** Status is a small pill with a word; the word carries the meaning and the colour only supports it. Only an error is tinted. Skýið, the brand's cloud, reports saving.
+- **Motion that reports, never decorates.** Something moves only to say that a state changed ([Motion](#motion)).
+- **Errors in context, and actionable.** An error is said where it happened, in a sentence that says what to do: a refused publish names each field and what to fix there. No toasts.
+- **Proportionate confirmation of destruction.** What can't easily be undone asks first, in a dialog whose safe choice holds the focus. What can be undone, or restores, acts at once.
+- **Useful empty and zero-result states.** An empty place says that it is empty and, where there is one, the next step; a search with no results says so and offers to clear the filter.
+- **Progressive disclosure.** The everyday actions are in view; the rest is one step away, in „Meira“ or on a row's hover and focus.
+- **Concise, action-oriented copy.** Buttons say what they do („Birta“, „Taka af vef“, „Eyða endanlega“); sentences are short and in plain Icelandic. All copy is Einar's, approved in one batch per piece of work ([working.md](working.md), "What an editor sees").
+- **Density for the content and the audience.** Lists and tables are compact; forms give each field room and keep one readable column.
+- **Accessible controls, comfortable touch.** Every control is reachable and operable by keyboard, has a visible focus ring and a name a screen reader announces, and meets 3:1 at its edge; touch targets are at least 44 px.
+
+## Visual foundations
+
+**Colour, by role** (`base.css`):
+
+| Role | Tokens | Use |
+|---|---|---|
+| Surfaces | `--canvas`, `--surface`, `--sidebar`, `--subtle`, `--muted`, `--hover` | White and near-white; fill separates where a line would be too much |
+| Lines | `--border`, `--border-strong`, `--control` | Hairlines; `--control` where a control's edge must reach 3:1 (WCAG 1.4.11) |
+| Text | `--ink`, `--ink-muted`, `--ink-subtle` | Default, secondary, tertiary |
+| Publishing | `--accent`, `--accent-dot`, `--accent-text`, `--accent-subtle`, `--accent-line` | „Birta“ and what is live, nothing else |
+| Attention | `--warn…` | Something to look at, not an error |
+| Error and destruction | `--danger…` | Errors, refusals and destructive actions |
+| Focus | `--focus` | The 2 px focus ring |
+
+The platform console is the one dark surface (`.console`); there green may also be text.
+
+**Type.** Geist throughout, in six sizes: 12, 13, 14 (body), 16, 20 and 28 px, and 32 px for the greeting on the start page, an entry's title and the sign-in heading. Headings are 600 with tight tracking; everything else 400 or 500. Geist Mono only for slugs, IDs, codes, file sizes and key hints; times use Geist with tabular figures (`.num`). Bricolage Grotesque is kept for the „Litljómi“ wordmark alone.
+
+**Shape and depth.** Radii 6 px (controls), 8 px (panels, notices), 12 px (cards, dialogs). Separate with hairlines or fill; a shadow only where layers overlap (menus, dialogs).
+
+**Spacing and density.** One spacing step is 4 px. Controls are 40 px with a pointer and 44 px on a touch screen or below 768 px (`--control-h`); icon buttons 36 px and 44 px. Some controls stay 44 px at every width, such as the order buttons of a hand-ordered list.
+
+**Breakpoints.** 1024 px: below it, side columns fold into the page and the entry's bar changes shape. 768 px: below it, dialogs become sheets or full screens and controls grow to 44 px. Every screen works at 375 px without scrolling sideways.
+
+**Buttons** (`ui/Button`): `primary` is the green „Birta“ and nothing else; `ink` (black) is the everyday primary; `secondary` is outlined; `quiet` has no box; `danger` is outlined with red text, filling faintly red on hover, so destruction is clear without shouting.
+
+**Identity.** The „Litljómi“ wordmark and Skýið, the cloud that reports saving, are the brand's marks in the editor. The sign-in page keeps its ink panel with Skýið and its line. The interface speaks Icelandic, in the CMS's own terms („færsla“, „uppkast“, „birta“, „taka af vef“, „ruslakarfa“, „myndasafn“); a module names its own content types.
+
+## Interaction principles
+
+- **Keyboard first-class.** Everything a pointer does, a keyboard does, in a sensible order. The focus ring is always visible on `:focus-visible`. In a list, `/` moves to the search.
+- **Dialogs** are `ui/Dialog`, a native modal `<dialog>`: Escape closes it, the page behind is inert, and the focus returns to what opened it. A question's „Hætta við“ takes the focus. A dialog stays open, and can't be closed, while its request is answered, and a refusal is said inside it.
+- **Menus** are `ui/Menu` (Radix `DropdownMenu`, the one third-party primitive): arrow keys, typeahead, Escape, and the focus back to the trigger. An item that acts says so before the menu closes.
+- **Saving is automatic.** Skýið reports it; nothing asks to save. „Birta“ pressed while typing saves first and publishes what was typed.
+- **Errors.** Field errors are said under their field in one line, from the problem's code, never a validator's raw message. A refused publish lists the fields with a link to each. A failure keeps the editor's work and says so.
+- **Destruction.** Deleting an entry or a file, taking an entry off the site, and deleting from the trash for good each ask in a dialog that says what will happen. Deleting moves to the trash for 30 days; restoring acts at once.
+- **Touch.** Touch screens can't hover: what a pointer finds on hover is shown on touch, or kept on the entry's page. Checkboxes and handles are 44 px. A drag starts only on a handle.
+- **Announcements.** Status that changes on its own (saving, publishing, a copied link, a moved entry, a changed password) is announced to a screen reader without moving the focus.
+
+## Interface patterns
+
+### Shell
+
+A sidebar with the tenant, the content types in the module's own groups and names, the library and the trash, with help and the account at its foot. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
+
+### The start page
+
+The tenant's name as a mono kicker (the page's h1) over „Góðan daginn.“ at 32 px, and the site's address as a quiet link whose dot is green only when the site is confirmed. One sentence says what waits for publishing, and the waiting entries follow it: up to eight, each with its list picture (when its type has one), title, type, time and pill; a refusal says just „Ekki hægt að birta“, and the entry itself says what to fix. „Sýna allar“ opens every one. Entries that are deleted but whose withdrawal is not yet confirmed keep counting, so the page fails closed. „Nýlegar breytingar“ follows as a compact table, one line a row from 768 px. Beside them, from 1024 px: the content types with their counts and a quiet „+“, the pages with their pills, and a nudge to the library's „Vantar alt-texta“ tab only when images lack alt text.
+
+### Content lists
+
+- **The bar:** status tabs with their counts (Allar, Uppkast, Birt, Óbirtar breytingar, Tekið af vef), the title search at the bar's end, one hairline under both. Enter searches and keeps the status; there is no separate filter button.
+- **Under the heading,** a line says how many entries the list holds under the search and status in force („14 færslur“), or how many it shows when it is cut at 200 („Sýni 200 af 243 færslum“).
+- **A row:** the entry's picture when its type has one (a fixed box, so nothing moves when it arrives), the title, which wraps beside the picture and opens the entry as the picture does, and the type's contextual fact (a project's categories, a person's job title) beside it, or as a line under the title below 1024 px. A type ordered by a date shows that date in its own column. Status and the time of the last change close the row.
+- **Quiet actions** („Afrita slóð“, a preview) appear at the title's end when the row is hovered or focused, moving nothing; on touch they are on the entry's page.
+- **A hand-ordered type** shows the order the site shows, with a handle and two move buttons, 44 px at every width; a dragged row shows where it will land. A new order reaches the site by itself.
+- **Coming back** from an entry, its row is scrolled into view and marked briefly.
+- **Empty:** „Engar færslur ennþá.“; no match: „Engar færslur passa við leitina.“ with „Hreinsa síu“. „Ný færsla“ stays in the heading.
+
+### The entry editor
+
+- **One bar,** sticky, on the form's 760 px column: „‹ {list}“, the title once the heading has scrolled away, the status pill and Skýið, then the history (a clock), „Meira“, „Forskoða“ and „Birta“. The title gives way first; nothing else shrinks. Below 1024 px: one 60 px bar at the top (back, name, state, Skýið, history, Meira), and „Forskoða“ and „Birta“ pinned at the bottom.
+- **The form** has no card and no side panel: centred at 760 px, the type's sections (`sections` on `defineType`, in the module's words) under headings between hairlines. **The title is the heading,** typed in place: 32 px, borderless, a hairline on hover (always on touch), „Án titils“ in grey when empty. A single page keeps its name as its heading.
+- **Publishing** shows three steps in the pill's place only on the way to the site; the live check's retry names itself as the third step. „Birt á vef“ shows its steps done for 2 s only when the page saw it happen, then the pill. From 1024 px Skýið steps aside meanwhile (still the page's status for a screen reader).
+- **A refusal** is a red strip under the bar: how many fields need fixing and a link to each; each field named is marked and says in one line what to fix. On a phone the bar says just „Ekki hægt að birta“.
+- **„Meira“** holds the secondary actions (Afrita slóð, Taka af vef…, Eyða færslu…); those that destroy ask in a dialog. The history opens as a side panel, a bottom sheet below 768 px.
+- **Fields:** an optional yes/no is a switch (a required one keeps Já and Nei); an image without alt text gets `ui/AltMissing`, a nudge, never a block; a recognised video address is a card; a list of groups closes its items to their first text, with „Opna alla“.
+
+### The media library and the picker
+
+- **One toolbar,** the content list's: counted tabs on the left (each count through the filter its tab applies), the search, the sort and the view on the right. Enter searches; the sort applies itself.
+- **A card** is its 4:3 thumbnail, the name and the size in mono, no box around it; the thumbnail carries the ring when the file is open or ticked. An image without alt text says „Alt vantar“ on its corner.
+- **Selection is by checkbox,** top left: with a pointer on hover and focus and on every card once one is ticked; on a touch screen always, 44 px. The selection bar („Hætta við“, „Eyða“) lies over the tabs, so ticking moves nothing. „Eyða“ asks in a dialog.
+- **A file's details** sit beside the files from 1024 px and open as a sheet over them below: headed by the file's name, then the preview with its focal point, the texts, „Notkun“, the facts in mono, and „Opna frumrit“ and „Eyða“ at the foot.
+- **The picker** is a wide dialog (the whole screen below 768 px) with the library's tabs and a pane for the image in focus. Its „Alt-texti hér“ is this use's alt text: it starts from the field's own, else the file's default, goes to the form with the file, and never changes the default. Below 768 px the pane folds under the files and opens on a tap. Several chosen images are numbered in the order chosen.
+- **Empty:** „Engar skrár enn.“ with a line on uploading; no match: „Engar skrár passa við leitina.“
+
+### Account, sign-in and the rest
+
+- **Account** is settings rows: a label with its line of help on the left, the value or control on the right, hairlines between. „Breyta lykilorði“ opens the form in place; a change closes it and says so in the row.
+- **Sign-in** is a split layout: the form centred at 380 px with a 32 px heading and 44 px controls, „Gleymt lykilorð?“ on the password label's line, and the ink panel with Skýið beside it. Every password, code and link page uses the same frame (`ui/AuthFrame`).
+- **The trash, the tenant chooser, error and not-found** use the content list's hairline rows and its headings. In the trash, „Eyða endanlega“ asks in a dialog, which also says why it was refused and where the item is used; „Endurheimta“ acts at once; an empty trash says so and how long items are kept. Help is a centred dialog.
+
+## Motion
+
+Motion says what changed; it never decorates. The tokens are in `base.css`.
+
+- Hover and focus change colour or opacity only (`--t-0`, out in `--t-0-out`). Nothing scales, presses or bounces.
+- What opens, closes or changes state uses a short ease-out (`--t-1`, `--t-2`): centred dialogs fade, side panels and the drawer slide a short way in, the publish state recolours, a picked image's number appears.
+- Kept because they report something real: Skýið's save states (`editor/form/EntryForm.tsx`), the publish steps and their check when the page sees the entry go live (`editor/form/EditorBar.tsx`), the link-pending spinner, upload progress (by transform, never width), and the return mark on the row you came back to.
+- Reduced motion keeps the meaning: states swap at once (`base.css` zeroes the durations), and nothing waits on an animation.
+- An animation shows the real state only and never runs ahead of it. Autosave, conflicts, announcements and the publication proof never depend on an animation.
+
+## Visual review
+
+Matching this page and passing tests don't show that a screen looks right. A change to how the editor looks is seen by Einar before it merges, at 1440 and 375 px, with a short recording when motion changes; how that runs, and what such a change may contain, is [the presentation lane in working.md](working.md#the-presentation-lane). When a reviewed change settles a convention, it is written here in the same change.

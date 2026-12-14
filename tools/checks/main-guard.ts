@@ -36,7 +36,7 @@ const MAIN = 'refs/heads/main';
  * how work is reviewed and merged, the operating procedures, the hosted configuration, CLAUDE.md and
  * the agent definitions.
  */
-const ROUTINE_DOCS = /^docs\/(?:(?:status|history|onboarding|editor-craft)\.md|plans\/[^/]+\.md)$/;
+const ROUTINE_DOCS = /^docs\/(?:(?:status|history|onboarding|design-system)\.md|plans\/[^/]+\.md)$/;
 /** GitHub lists at most this many files of a commit in one answer; a commit with as many is not judged by them. */
 const MAX_LISTED_FILES = 300;
 

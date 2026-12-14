@@ -167,8 +167,8 @@ test('the picker with the keyboard only, and at 375 px filling the screen', asyn
     await page.setViewportSize({ width: 375, height: 812 });
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await expect(options(page).first()).toBeVisible();
-    // The dialog opens on the snap spring, settling from 98.5 % (docs/editor-craft.md): its
-    // box is measured once that has run.
+    // The dialog's opening transition (docs/design-system.md, "Motion") has run before its box
+    // is measured.
     await picker(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const box = (await picker(page).boundingBox())!;
     expect(box).toMatchObject({ x: 0, y: 0, width: 375, height: 812 });

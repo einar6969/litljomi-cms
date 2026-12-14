@@ -20,7 +20,7 @@ type Props = PublicationOptions & {
 };
 
 /**
- * The state's width follows its label (docs/editor-craft.md, "Motion"): below 1024 px the
+ * The state's width follows its label (docs/design-system.md, "Motion"): below 1024 px the
  * state is as wide as its label, and a new label's width is reached by a transition from the width
  * it had, where `interpolate-size: allow-keywords` lets a length run to `auto` (app/styles,
  * `.state`). Elsewhere, on the first render and from 1024 px up (full width), it changes at once.

@@ -26,7 +26,7 @@ The rest of the documentation describes and advises. The code, the migrations, t
 | How to deploy, provision, rotate, suspend, rehearse | [docs/operations.md](docs/operations.md) |
 | How Supabase Auth, Vercel, mail, secrets and variables are set | [docs/environment.md](docs/environment.md) |
 | How to bring in a new client | [docs/onboarding.md](docs/onboarding.md) |
-| How the editor should look and move | [docs/editor-craft.md](docs/editor-craft.md) |
+| How the editor should look, read and move | [docs/design-system.md](docs/design-system.md) |
 | A client: its site, workspace, rules and model | `modules/<client>/README.md` |
 | The operator's commands and the import | [tools/cli/README.md](tools/cli/README.md) |
 | What happened, what was verified, and the older documents | [docs/history.md](docs/history.md) |

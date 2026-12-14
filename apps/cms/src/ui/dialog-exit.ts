@@ -25,7 +25,7 @@ export function exitMs(element: Element): number {
 }
 
 /**
- * Closing a modal `<dialog>` with its exit (docs/editor-craft.md, "Motion"). The returned
+ * Closing a modal `<dialog>` with its exit (docs/design-system.md, "Motion"). The returned
  * `leave` closes the dialog at once (the page is no longer inert, so `beforeExit` can give focus
  * back), and calls `done` once the exit has run: the caller unmounts the dialog then. Nothing the
  * editor asked for waits for it. Another `leave` once the dialog is closed (its own close event,

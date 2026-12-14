@@ -109,6 +109,6 @@ For testing, the browser suite and known traps, see [docs/working.md](docs/worki
 | [docs/operations.md](docs/operations.md) | Deploying, provisioning, secret rotation and incidents |
 | [docs/environment.md](docs/environment.md) | Supabase, Vercel, mail, secrets and environment variables |
 | [docs/onboarding.md](docs/onboarding.md) | Bringing in a new client |
-| [docs/editor-craft.md](docs/editor-craft.md) | How the editor should look and behave |
+| [docs/design-system.md](docs/design-system.md) | The design system: how the editor should look, read and move |
 | [tools/cli/README.md](tools/cli/README.md) | Operator commands and import |
 | [docs/history.md](docs/history.md) | What happened, what was verified, and the editor changelog |

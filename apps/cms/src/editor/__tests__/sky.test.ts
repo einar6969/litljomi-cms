@@ -1,4 +1,4 @@
-// Skýið's timing (docs/editor-craft.md, "Motion"): what the cloud shows for the real
+// Skýið's timing (docs/design-system.md, "Motion"): what the cloud shows for the real
 // autosave state. A save under 300 ms never shows saving; saving, once shown, lasts at least
 // 500 ms; saved never appears before the real saved, and only while the real state is saved; a
 // problem shows at once and stays while it lasts.

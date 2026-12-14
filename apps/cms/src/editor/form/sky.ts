@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { AutosaveState } from '../autosave';
 
 /**
- * Skýið, the save status drawn as the brand's cloud (docs/editor-craft.md, "Motion"): what it
+ * Skýið, the save status drawn as the brand's cloud (docs/design-system.md, "Motion"): what it
  * shows. `rest` is everything saved, `pending` an edit the debounce has not sent, `saving` a save
  * that has lasted, `saved` the real `saved`, `problem` a save that did not land (error, signed out,
  * conflict), `restored` the tab's copy of unsaved changes waiting for the editor's choice.
