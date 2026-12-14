@@ -16,7 +16,7 @@ type MenuProps = {
 
 /**
  * A menu of actions behind an icon button, in A2's look: Radix `DropdownMenu`, the one third-party
- * primitive Phase C adds (docs/plans/phase-c.md). Radix gives the menu its roles, the arrow keys,
+ * primitive Phase C adds (docs/editor-craft.md; the plan is in Git at 35b33df). Radix gives the menu its roles, the arrow keys,
  * typeahead, Escape and focus back to the trigger.
  */
 export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn' }: MenuProps) {
