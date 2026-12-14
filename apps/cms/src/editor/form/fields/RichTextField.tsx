@@ -237,12 +237,11 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       insertImage(editor, file);
       return;
     }
-    // The pane gave this use its alt text: it is taken as it is, if the image is still where it was.
-    if (file.alt !== undefined) {
-      if (!editor.isDestroyed && imageAt(editor, target.pos)?.ref === target.ref) replaceImage(editor, target.pos, file, file.alt);
-      return;
-    }
-    // The alt text is kept only if the editor changed it from the previous file's default.
+    // An alt text the pane changed is this use's, taken as it is. One the pane left as this use's
+    // text was (perhaps before the previous file's default was known) follows the usual rule: kept
+    // only if the editor changed it from the previous file's default, which is awaited here, so a
+    // confirm before the preview has loaded never carries the old default onto the new file.
+    const chosen = file.alt !== undefined && file.alt !== target.alt ? file.alt : null;
     void previews?.get(target.ref).then((previous) => {
       // The position was read when the picker opened. If the text changed while the previous file's
       // preview was still loading (usually it is cached, and this runs at once) and that position no
@@ -250,7 +249,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
       // image it became could change another use of the same file, and the image stays as it was.
       const now = editor.isDestroyed ? null : imageAt(editor, target.pos);
       if (now?.ref !== target.ref) return;
-      replaceImage(editor, target.pos, file, altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
+      replaceImage(editor, target.pos, file, chosen ?? altOnReplace(now.alt, previous === null ? undefined : previous.defaultAlt, file));
     });
   };
   const applyLink = () => {

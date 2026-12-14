@@ -177,6 +177,43 @@ describe('RichTextField with the images option', () => {
     expect(container.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Kaka á diski');
   });
 
+  it("replaces the image confirmed before the previous file's preview has loaded: its default still becomes the new file's", async () => {
+    // The previous file's preview answers only after the choice is confirmed.
+    let answer: (value: unknown) => void = () => {};
+    loader.loadAssetPreview.mockImplementation((_slug: string, id: string) =>
+      id === A
+        ? new Promise((resolve) => (answer = resolve))
+        : Promise.resolve({ ok: true, url: 'http://127.0.0.1:54321/b', thumbnail: true, defaultAlt: 'Kaka á diski', focalX: null, focalY: null }),
+    );
+    actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Sjálfgefinn A', 'C'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await choose(button(t.editor.image.replace)!);
+    // Not replaced yet, and never with the old default.
+    expect(JSON.stringify(onChange.mock.calls)).not.toContain(B);
+    await act(async () => answer({ ok: true, url: 'http://127.0.0.1:54321/a', thumbnail: true, defaultAlt: 'Sjálfgefinn A', focalX: null, focalY: null }));
+    await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Kaka á diski', 'C')));
+  });
+
+  it("replaces the image with the alt text typed in the picker's pane", async () => {
+    actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
+    const onChange = vi.fn();
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Minn texti'), para('b')] }} onChange={onChange} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    await act(async () => button(t.editor.image.replace)!.click());
+    const dialog = document.querySelector('dialog')!;
+    await until(() => expect(dialog.querySelector('[role="option"]')).not.toBeNull());
+    await act(async () => dialog.querySelector<HTMLElement>('[role="option"]')!.click());
+    const alt = dialog.querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!;
+    expect(alt.value).toBe('Minn texti');
+    await type(alt, 'Kaka á bláum diski');
+    await act(async () => dialog.querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Kaka á bláum diski')));
+  });
+
   it('replaces the image: an alt text the editor wrote is kept', async () => {
     actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka á diski')] });
     const onChange = vi.fn();

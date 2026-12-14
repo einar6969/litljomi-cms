@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, type KeyboardEvent, type RefObject } from 'react';
 import { pickerFilesAction, registerAssetAction, type PickerCounts, type PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
@@ -40,6 +40,11 @@ type Props = {
   kind?: 'image' | 'document';
   /** The alt text this use already has (replacing an image): the pane starts from it, else from the file's default. */
   currentAlt?: string;
+  /**
+   * The control that opened the picker, which takes the focus back as it closes. Safari does not
+   * focus a button that is clicked, so the focused element alone may be the page; it is the fallback.
+   */
+  returnFocus?: RefObject<HTMLElement | null>;
 };
 
 type Tab = 'all' | 'unused' | 'missing-alt';
@@ -54,8 +59,9 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  * stop: the arrow keys, Home and End move, a click or Space selects (in 'many' in the order chosen,
  * which is the order the form receives them in), Enter confirms; the count is announced politely.
  *
- * Beside the files, a pane shows the image in focus (the focused card if it is selected, else the
- * last selected) with „Alt-texti hér“: this use's alt text, which starts from the field's own (when
+ * Beside the files, a pane shows the image in focus (the card last clicked, or moved to with the
+ * keys, if it is selected, else the last selected; a click on a selected image not in the pane brings it there, without changing the
+ * selection or its order, and a second click lets it go) with „Alt-texti hér“: this use's alt text, which starts from the field's own (when
  * replacing an image) or else the file's default, and is kept per file. What is typed there goes
  * to the form with the file, and nowhere else: the file's default alt text is never written from
  * here, and „Hætta við“, Escape or the close button change nothing. Below 768 px the pane folds
@@ -65,14 +71,15 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  * order they were chosen, and the list shows them first. Focus goes back to the control that opened
  * it as it closes, and `onClose` is called once its exit has run.
  */
-export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image', currentAlt = '' }: Props) {
+export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image', currentAlt = '', returnFocus }: Props) {
   const documents = kind === 'document';
   const tenant = useEditorTenant();
   const uid = useId();
   const list = useRef<HTMLUListElement>(null);
   const uploadInput = useRef<HTMLInputElement>(null);
   // The control that opened the picker takes the focus back as it closes.
-  const [opener] = useState(() => ({ current: document.activeElement instanceof HTMLElement ? document.activeElement : null }));
+  const [focused] = useState(() => ({ current: document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null }));
+  const opener = returnFocus ?? focused;
   const [draft, setDraft] = useState('');
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<Tab>('all');
@@ -91,6 +98,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   /** This use's alt text, per file, as typed in the pane. A file not here starts from `startingAlt`. */
   const [alts, setAlts] = useState<ReadonlyMap<string, string>>(new Map());
   const [paneOpen, setPaneOpen] = useState(false);
+  /** The card the editor last clicked, or moved to or ticked with the keys: the pane shows it while it is selected. */
+  const [touched, setTouched] = useState<string | null>(null);
   /** Every file seen, for its default alt text and its preview once it has left the view (another search). */
   const known = useRef(new Map<string, PickerFile>());
 
@@ -127,6 +136,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     chosen.current = chosen.current.filter((f) => !idOfFile.current.has(f));
     idOfFile.current.clear();
     setSelected((s) => selectUploaded(s, ids, mode));
+    // The pane shows the newest arrival.
+    setTouched(null);
     // The new files are the newest: the first page of every file, without a search, shows them.
     setDraft('');
     setQuery('');
@@ -213,6 +224,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     if (from === -1 || id === undefined) return;
     if (event.key === ' ') {
       event.preventDefault();
+      setTouched(id);
       setSelected((s) => toggleSelection(s, id, mode));
       return;
     }
@@ -228,14 +240,16 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     event.preventDefault();
     const target = to >= 0 && to < cards.length ? to : from;
     setCurrent(target);
+    // Moved to with the keys, a selected image comes into the pane.
+    const moved = files?.[target]?.id;
+    if (moved !== undefined) setTouched(moved);
     cards[target]?.focus();
   };
 
   const many = mode === 'many';
   const showQueue = snapshot.items.length > 0 || snapshot.result !== null || snapshot.dropped > 0 || snapshot.signedOut;
   const focusable = files === null ? 0 : Math.min(current, Math.max(0, files.length - 1));
-  const focusedId = files?.[focusable]?.id;
-  const paneId = focusedId !== undefined && selected.includes(focusedId) ? focusedId : (selected.at(-1) ?? null);
+  const paneId = touched !== null && selected.includes(touched) ? touched : (selected.at(-1) ?? null);
   const paneFile = paneId === null ? null : (known.current.get(paneId) ?? null);
 
   const tabs = (
@@ -321,6 +335,10 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                 onFocus={() => setCurrent(i)}
                 onClick={() => {
                   setCurrent(i);
+                  setTouched(f.id);
+                  // A selected image not in the pane comes into it, its place in the order kept, so its
+                  // alt text can be edited again; a second click lets it go.
+                  if (position !== -1 && f.id !== paneId) return;
                   setSelected((s) => toggleSelection(s, f.id, mode));
                 }}
                 onDoubleClick={() => mode === 'one' && confirm([f.id], close)}

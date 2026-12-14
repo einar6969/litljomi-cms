@@ -117,7 +117,9 @@ describe('LibraryPicker', () => {
     expect(dialog().querySelector('[data-testid="picker-count"]')!.textContent).toBe(t.picker.selectedMany.replace('{n}', '3'));
     expect(dialog().querySelector('[data-testid="picker-count"]')!.getAttribute('aria-live')).toBe('polite');
     expect(confirm().textContent).toBe(t.picker.confirmMany.replace('{n}', '3'));
-    // Clicked again, a file leaves the selection.
+    // A selected file not in the pane comes into it first; clicked again, it leaves the selection.
+    await act(async () => options()[0]!.click());
+    expect(dialog().querySelector('[data-testid="picker-count"]')!.textContent).toBe(t.picker.selectedMany.replace('{n}', '3'));
     await act(async () => options()[0]!.click());
     expect(dialog().querySelector('[data-testid="picker-count"]')!.textContent).toBe(t.picker.selectedMany.replace('{n}', '2'));
     await act(async () => options()[0]!.click());
@@ -319,6 +321,29 @@ describe('LibraryPicker', () => {
     ]);
     // Nothing but the picker's own reads and the form's handover: the default alt text is not written.
     expect(Object.keys(mocks).filter((k) => k !== 'pickerFilesAction' && k !== 'ensureThumbnailAction' && mocks[k as keyof typeof mocks].mock.calls.length > 0)).toEqual([]);
+  });
+
+  it('brings an image selected earlier back into the pane to edit its alt text, keeping the selection and its order', async () => {
+    const { onPick } = await open('many');
+    const alt = () => dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!;
+    const badges = () => options().map((o) => o.querySelector('.picker-mark')?.textContent ?? '');
+    await act(async () => options()[1]!.click());
+    await type(alt(), 'Fyrsta lýsing');
+    await act(async () => options()[0]!.click());
+    await act(async () => options()[2]!.click());
+    expect(badges()).toEqual(['2', '1', '3']);
+    // Back to the first one chosen: the pane shows it with what was typed; nothing else moves.
+    await act(async () => options()[1]!.click());
+    expect(dialog().querySelector('[data-testid="picker-pane-name"]')!.textContent).toBe('mynd-2.jpg');
+    expect(alt().value).toBe('Fyrsta lýsing');
+    expect(badges()).toEqual(['2', '1', '3']);
+    await type(alt(), 'Önnur lýsing');
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([
+      { id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur lýsing' },
+      { id: id(1), defaultAlt: null, alt: '' },
+      { id: id(3), defaultAlt: null, alt: '' },
+    ]);
   });
 
   it('starts the pane from the field\'s own alt text when there is one', async () => {
