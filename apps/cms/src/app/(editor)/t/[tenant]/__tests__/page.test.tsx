@@ -32,11 +32,23 @@ vi.mock('@/editor/server/tenant-overview', () => ({
       band: { heading: 'Staðan', tag: false, lastPublished: null, viewChanges: false, siteUrl: null },
       counts: new Map(),
       recent: { ok: true, value: load.recent },
+      waiting: { ok: true, value: [] },
+      waitingTotal: 0,
       showingWaiting: false,
+      thumbs: new Map(),
       pages: [],
       pagesFailed: false,
       status: { ok: false, code: 'x' },
     };
+  }),
+}));
+
+const missingAlt = vi.hoisted(() => ({ calls: [] as unknown[][], answer: [2] as (number | null)[] | Error }));
+vi.mock('@/editor/server/library', () => ({
+  countLibraryFiles: vi.fn(async (...args: unknown[]) => {
+    missingAlt.calls.push(args);
+    if (missingAlt.answer instanceof Error) throw missingAlt.answer;
+    return missingAlt.answer;
   }),
 }));
 
@@ -51,6 +63,8 @@ const render = async (searchParams: Record<string, string | string[] | undefined
 beforeEach(() => {
   load.calls = [];
   load.recent = [];
+  missingAlt.calls = [];
+  missingAlt.answer = [2];
   tenant.current = ACTIVE;
 });
 
@@ -59,13 +73,26 @@ describe('the tenant home', () => {
     const html = await render();
     expect(html).toContain(`data-top-bar="${t.app.title}"`);
     expect(html).toContain('<main class="page page-home">');
-    expect(html).toContain('<h1>Acme</h1>');
+    expect(html).toContain('<h1 class="kicker">Acme</h1>');
     expect(html).toContain('Staðan');
   });
 
   it('loads under the editor client, for the resolved tenant', async () => {
     await render();
-    expect(load.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], showWaiting: false }]]);
+    expect(load.calls).toEqual([[client, { tenantId: ACTIVE.id, structure: [{ type: 'news', label: 'Fréttir' }], showWaiting: false, mediaPathOf: expect.any(Function) }]]);
+  });
+
+  it('counts the images without alt text through the library\'s own filter, for the nudge', async () => {
+    const html = await render();
+    expect(missingAlt.calls).toEqual([[client, ACTIVE.id, '', ['missing-alt']]]);
+    expect(html).toContain('2 myndir vantar alt-texta.');
+  });
+
+  it('leaves the nudge out when the count cannot be read, and still shows the page', async () => {
+    missingAlt.answer = new Error('asset_list: 42501');
+    const html = await render();
+    expect(html).not.toContain('alt-texta');
+    expect(html).toContain('Staðan');
   });
 
   it('asks for the waiting entries only for the exact param', async () => {

@@ -107,6 +107,9 @@ export function entriesLine(total: number, drafts: number): string {
   return drafts > 0 ? line + t.overview.drafts.replace('{d}', String(drafts)) : line;
 }
 
+/** The start page's nudge: how many images have no alt text. */
+export const altMissingLine = (n: number): string => (isSingular(n) ? t.overview.altMissingOne : t.overview.altMissingMany).replace('{n}', String(n));
+
 /** The list types and the singleton types of the structure, each in declared order. */
 export function overviewTypes(structure: StructureNode[]): { list: NavItem[]; singletons: NavItem[] } {
   const items = navSections(structure).flatMap((section) => section.items);

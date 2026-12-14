@@ -1,12 +1,12 @@
 import type { StructureNode } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { t } from '@/i18n/is';
-import { linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { entryHref } from './entry-url';
-import { entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
+import { EntryThumb } from './EntryThumb';
+import { altMissingLine, entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
 import type { TenantOverviewData } from './server/tenant-overview';
 import { StructureNav } from './StructureNav';
 import { LinkPending } from '@/ui/LinkPending';
@@ -20,6 +20,8 @@ type Props = {
   overview: TenantOverviewData;
   /** The moment "í dag" and "í gær" are counted from. */
   now: Date;
+  /** How many images have no alt text (the library's own filter), or null when it could not be read. */
+  missingAlt: number | null;
 };
 
 const Pill = ({ entry, status }: { entry: Pick<OverviewEntry, 'id' | 'status'>; status: Read<StatusSummary> }) => {
@@ -79,93 +81,141 @@ function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { 
   );
 }
 
+/** The site's address as the link shows it: its host and path, without the scheme or a last slash. */
+const siteLabel = (url: string): string => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+/** One waiting entry: its picture, its title, type and time, and its pill. */
+function WaitingRow({ row, tenantSlug, label, singleton, thumb, status, now }: { row: OverviewEntry; tenantSlug: string; label: string | undefined; singleton: boolean; thumb: string | null | undefined; status: Read<StatusSummary>; now: Date }) {
+  // A singleton with no stored title is named by its type, as in the recent table.
+  const named = !row.title && singleton && label ? label : null;
+  return (
+    <li className="wait-row">
+      {thumb !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={thumb} /> : null}
+      <span className="wait-main">
+        <Link href={entryHref(tenantSlug, row.type, row)} prefetch={false} className={row.title || named ? 't' : 't text-muted'}>
+          {row.title || named || t.entries.untitled}
+          <LinkPending />
+        </Link>
+        <span className="wait-meta">
+          {label ? <>{label} · </> : null}
+          <Time iso={row.updated_at} now={now} />
+        </span>
+      </span>
+      <Pill entry={row} status={status} />
+    </li>
+  );
+}
+
 /**
- * The tenant home: the site's state over the content types, the recent changes and the singletons'
- * pages (the Síður card). What it says comes from `loadTenantOverview` and editor/overview.ts; this
- * file only lays it out.
+ * The tenant home, D1 (Phase C): the greeting under the tenant's name and the site's address; then
+ * what waits, listed under the band's own sentence, and the recent changes; beside them the content
+ * types, the pages and, when images lack alt text, a nudge to the library. What it says comes from
+ * `loadTenantOverview` and editor/overview.ts; this file only lays it out.
  */
-export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, overview, now }: Props) {
-  const { band, counts, recent, showingWaiting, pages, pagesFailed, status } = overview;
+export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, overview, now, missingAlt }: Props) {
+  const { band, counts, recent, waiting, waitingTotal, showingWaiting, thumbs, pages, pagesFailed, status } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
+  const listed = waiting.ok ? waiting.value : [];
+  const singletons = new Set(overviewTypes(structure).singletons.map((item) => item.type));
   return (
     <>
-      <div className="head head-home">
+      <div className="head dash-head">
         <div className="hello">
-          <h1>{tenantName}</h1>
-          <p>{t.tenant.greeting}</p>
+          <h1 className="kicker">{tenantName}</h1>
+          <p className="greet">{t.tenant.greeting}</p>
         </div>
         {band.siteUrl ? (
-          <a href={band.siteUrl} target="_blank" rel="noopener noreferrer" className={linkButtonClasses('secondary')}>
-            <span>{t.overview.viewSite}</span>
-            <Icon name="arrowUpRight" />
-          </a>
+          <p className="dash-site">
+            {band.tag ? <span className="sr-only">{t.overview.live}</span> : null}
+            <a href={band.siteUrl} target="_blank" rel="noopener noreferrer" className="btn btn-line site-link">
+              <span className={band.tag ? 'dot dot-live' : 'dot'} aria-hidden="true" />
+              <span className="sr-only">{t.overview.viewSite}: </span>
+              <span className="site-host">{siteLabel(band.siteUrl)}</span>
+              <Icon name="arrowUpRight" />
+            </a>
+          </p>
         ) : null}
       </div>
 
-      <section className="band" aria-labelledby="site-state">
-        <div className="band-t">
-          {band.tag ? <span className="tag-go">{t.overview.live}</span> : null}
-          <h2 id="site-state">{band.heading}</h2>
-          {band.lastPublished ? (
-            <p className="text-sm text-muted">
-              <span>{t.overview.lastPublished}</span> <Time iso={band.lastPublished} now={now} />
-            </p>
-          ) : null}
-        </div>
-        {band.viewChanges ? (
-          <Link href={`${base}?breytingar=1#recent`} className={linkButtonClasses('ink')}>
-            {t.overview.viewChanges}
-          </Link>
-        ) : null}
-      </section>
-
-      <StructureNav tenantSlug={tenantSlug} structure={structure} counts={counts} />
-
-      <div className={pages.length > 0 ? 'ov' : 'ov ov-one'}>
-        <section className="card tbl-w" aria-labelledby="recent">
-          <div className="ov-top">
-            <h2 className="ov-h" id="recent">
-              {t.overview.recent}
-            </h2>
+      <div className="dash">
+        <div className="dash-main">
+          <section className="dash-sec" aria-labelledby="site-state">
+            <div className="dash-wait-h">
+              <h2 id="site-state">{band.heading}</h2>
+              {band.tag && !band.siteUrl ? <span className="tag-go">{t.overview.live}</span> : null}
+              {band.lastPublished ? (
+                <p className="text-sm text-muted">
+                  <span>{t.overview.lastPublished}</span> <Time iso={band.lastPublished} now={now} />
+                </p>
+              ) : null}
+            </div>
+            {!waiting.ok ? (
+              <Notice tone="error">{t.editor.reference.loadError}</Notice>
+            ) : listed.length > 0 ? (
+              <ul className="wait-list" data-testid="waiting">
+                {listed.map((row) => (
+                  <WaitingRow key={row.id} row={row} tenantSlug={tenantSlug} label={typeLabel(row.type)} singleton={singletons.has(row.type)} thumb={thumbs.get(row.id)} status={status} now={now} />
+                ))}
+              </ul>
+            ) : null}
             {showingWaiting ? (
-              <Link href={base} className="ov-clear">
+              <Link href={base} className="dash-more">
                 {t.entries.filter.clear}
               </Link>
-            ) : null}
-          </div>
-          {!recent.ok ? (
-            <div className="ov-note">
-              <Notice tone="error">{t.editor.reference.loadError}</Notice>
-            </div>
-          ) : recent.value.length === 0 ? (
-            <div className="empty">
-              <p>{t.entries.empty}</p>
-            </div>
-          ) : (
-            <RecentTable rows={recent.value} tenantSlug={tenantSlug} structure={structure} typeLabel={typeLabel} status={status} now={now} />
-          )}
-        </section>
-        {pages.length > 0 ? (
-          <section className="card tbl-w" aria-labelledby="pages-h">
-            <h2 className="ov-h" id="pages-h">
-              {t.overview.pages}
-            </h2>
-            {pagesFailed ? (
-              <div className="ov-note">
-                <Notice tone="error">{t.editor.reference.loadError}</Notice>
-              </div>
-            ) : null}
-            {pages.map(({ type, label, entry }) => (
-              <Link key={type} href={`${base}/${encodeURIComponent(type)}`} prefetch={false} className="pg-row">
-                <span>
-                  {label}
-                  <LinkPending />
-                </span>
-                {entry ? <Pill entry={entry} status={status} /> : null}
+            ) : waitingTotal > listed.length && listed.length > 0 ? (
+              <Link href={`${base}?breytingar=1#site-state`} className="dash-more">
+                {t.overview.showAll}
               </Link>
-            ))}
+            ) : null}
           </section>
-        ) : null}
+
+          <section className="dash-sec" aria-labelledby="recent">
+            <h2 className="dash-h" id="recent">
+              {t.overview.recent}
+            </h2>
+            {!recent.ok ? (
+              <Notice tone="error">{t.editor.reference.loadError}</Notice>
+            ) : recent.value.length === 0 ? (
+              <p className="text-sm text-muted">{t.entries.empty}</p>
+            ) : (
+              <RecentTable rows={recent.value} tenantSlug={tenantSlug} structure={structure} typeLabel={typeLabel} status={status} now={now} />
+            )}
+          </section>
+        </div>
+
+        <aside className="dash-side">
+          <StructureNav tenantSlug={tenantSlug} structure={structure} counts={counts} />
+          {pages.length > 0 ? (
+            <section aria-labelledby="pages-h">
+              <h2 className="side-h" id="pages-h">
+                {t.overview.pages}
+              </h2>
+              {pagesFailed ? <Notice tone="error">{t.editor.reference.loadError}</Notice> : null}
+              <ul className="side-list">
+                {pages.map(({ type, label, entry }) => (
+                  <li key={type} className="side-row pg-row">
+                    <Link href={`${base}/${encodeURIComponent(type)}`} prefetch={false} className="side-t">
+                      {label}
+                      <LinkPending />
+                    </Link>
+                    {entry ? <Pill entry={entry} status={status} /> : null}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+          {missingAlt !== null && missingAlt > 0 ? (
+            <section className="nudge" aria-labelledby="alt-h">
+              <h2 className="side-h" id="alt-h">
+                {t.library.title}
+              </h2>
+              <p className="text-sm text-muted">{altMissingLine(missingAlt)}</p>
+              <Link href={`${base}/assets?filter=missing-alt`} className="nudge-link">
+                {missingAlt === 1 ? t.overview.altLinkOne : t.overview.altLinkMany}
+              </Link>
+            </section>
+          ) : null}
+        </aside>
       </div>
     </>
   );

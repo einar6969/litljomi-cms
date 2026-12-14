@@ -29,7 +29,7 @@ export default async function TenantAccountPage({ params }: Props) {
   return (
     <>
       <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }, { label: t.account.title }]} />
-      <AccountView {...account} sites={[tenant.name]} signOut={signOut} />
+      <AccountView {...account} sites={[{ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }]} tenantName={tenant.name} signOut={signOut} />
     </>
   );
 }

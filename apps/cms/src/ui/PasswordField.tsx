@@ -14,6 +14,8 @@ type Props = {
   error?: ReactNode;
   /** The field itself, for a form that moves the focus to it. */
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** A link at the end of the label's line (ui/Field.tsx). */
+  labelAside?: ReactNode;
 };
 
 /**
@@ -24,7 +26,7 @@ type Props = {
  * field's name. It is a plain button: it never submits the form, and the value stays the browser's
  * (the field is not controlled), so nothing of it is kept in React state.
  */
-export function PasswordField({ id, name, label, autoComplete, help, error, inputRef }: Props) {
+export function PasswordField({ id, name, label, autoComplete, help, error, inputRef, labelAside }: Props) {
   const [shown, setShown] = useState(false);
   const own = useRef<HTMLInputElement>(null);
   const input = inputRef ?? own;
@@ -45,7 +47,7 @@ export function PasswordField({ id, name, label, autoComplete, help, error, inpu
     </button>
   );
   return (
-    <Field label={label} htmlFor={id} help={help} error={error} trailing={toggle}>
+    <Field label={label} htmlFor={id} help={help} error={error} trailing={toggle} labelAside={labelAside}>
       <input
         ref={input}
         id={id}

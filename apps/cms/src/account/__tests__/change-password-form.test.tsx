@@ -16,6 +16,7 @@ const auth = vi.hoisted(() => ({
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: vi.fn(() => ({ auth })) }));
 
 const { ChangePasswordForm } = await import('../ChangePasswordForm');
+const { PasswordRow } = await import('../PasswordRow');
 const { t } = await import('@/i18n/is');
 
 const EMAIL = 'ritstjori@example.is';
@@ -263,5 +264,65 @@ describe('<ChangePasswordForm />', () => {
       expect(current().value).toBe(CURRENT);
       expect(next().value).toBe(NEXT);
     });
+  });
+});
+
+describe('<PasswordRow /> (the account page, Phase C)', () => {
+  const byText = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
+  const rowStatus = () => document.querySelector('.acct-status')?.textContent ?? '';
+
+  async function renderRow(hasAuthenticator = false): Promise<void> {
+    const mounted = createRoot(document.body.appendChild(document.createElement('div')));
+    root = mounted;
+    await act(async () => mounted.render(<PasswordRow email={EMAIL} hasAuthenticator={hasAuthenticator} />));
+  }
+
+  it('opens the form in place with the focus in its first field, and „Hætta við“ closes it', async () => {
+    await renderRow();
+    expect(current()).toBeNull();
+    await act(async () => byText(t.account.changePassword)!.click());
+    expect(current()).not.toBeNull();
+    expect(document.activeElement).toBe(current());
+    await act(async () => byText(t.trash.cancel)!.click());
+    expect(current()).toBeNull();
+    expect(document.activeElement).toBe(byText(t.account.changePassword));
+    expect(auth.signInWithPassword).not.toHaveBeenCalled();
+  });
+
+  it('closes after a change and says so in the row, with the focus back on its button', async () => {
+    await renderRow();
+    await act(async () => byText(t.account.changePassword)!.click());
+    current().value = CURRENT;
+    next().value = NEXT;
+    await act(async () => {
+      current().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await vi.waitFor(() => expect(current()).toBeNull());
+    expect(ran).toEqual(['sign in', 'end previous', 'update']);
+    expect(rowStatus()).toBe(t.account.changed);
+    expect(document.activeElement).toBe(byText(t.account.changePassword));
+    // Opening it again takes the message away.
+    await act(async () => byText(t.account.changePassword)!.click());
+    expect(rowStatus()).toBe('');
+  });
+
+  it('keeps the form open, with its message, when the change is refused', async () => {
+    auth.signInWithPassword.mockImplementation(async () => (ran.push('sign in'), refusal(400, 'invalid_credentials')));
+    await renderRow();
+    await act(async () => byText(t.account.changePassword)!.click());
+    current().value = CURRENT;
+    next().value = NEXT;
+    await act(async () => {
+      current().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    await vi.waitFor(() => expect(errorUnder('current-password')).toBe(t.account.wrongCurrent));
+    expect(current()).not.toBeNull();
+    expect(rowStatus()).toBe('');
+  });
+
+  it('asks for the code of an account with an authenticator', async () => {
+    await renderRow(true);
+    await act(async () => byText(t.account.changePassword)!.click());
+    expect(code()).not.toBeNull();
   });
 });

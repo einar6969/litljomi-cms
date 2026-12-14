@@ -24,12 +24,28 @@ export type TenantOverviewData = {
   /** The count line of each list type whose two reads succeeded. */
   counts: ReadonlyMap<string, EntryCount>;
   recent: Read<OverviewEntry[]>;
-  /** `recent` holds the waiting entries (`?breytingar=1`). */
+  /**
+   * The waiting entries the page lists, in `waitingIds`' order (failures first), up to
+   * `WAITING_SHOWN`, or up to `WAITING_LIMIT` with `showWaiting` (`?breytingar=1`). Empty when nothing
+   * waits or what waits cannot be told (the band says which).
+   */
+  waiting: Read<OverviewEntry[]>;
+  /** How many entries wait in all: the band's n, 0 when it cannot be told. */
+  waitingTotal: number;
+  /** `waiting` holds every waiting entry it can (`?breytingar=1` and more than `WAITING_SHOWN` wait). */
   showingWaiting: boolean;
+  /**
+   * The list picture of each waiting entry whose type has one (`preview.media`), by entry id: the
+   * file's id, or null when the entry has none (an empty box). An entry of a type without a picture
+   * is not in it.
+   */
+  thumbs: ReadonlyMap<string, string | null>;
   pages: OverviewPage[];
   pagesFailed: boolean;
   status: Read<StatusSummary>;
 };
+
+type MediaRef = { entry_id: string; asset_id: string; type: string; path: string };
 
 type Answer<T> = { data: T | null; error: { code?: string } | null; count?: number | null };
 type Query = PromiseLike<Answer<unknown>>;
@@ -37,6 +53,8 @@ type Query = PromiseLike<Answer<unknown>>;
 const ENTRY_COLUMNS = 'id, type, title, status, updated_at, slug, first_published_at, archived_at';
 export const OVERVIEW_STATUS_COLUMNS = OVERVIEW_STATUS_FIELDS.join(', ');
 const RECENT_LIMIT = 5;
+/** The waiting entries the start page lists before „Sýna allar“. */
+export const WAITING_SHOWN = 8;
 /** The `.in('id', ...)` list goes in the URL, so it stays short. */
 const WAITING_LIMIT = 50;
 /** The stack's `max_rows`: asking for more cannot return more. */
@@ -103,12 +121,18 @@ export async function loadPublishProof(client: SupabaseClient, tenantId: string)
  * two dates make an entry's address, editor/entry-url.ts).
  *
  * Some reads wait for the first round. The two published counts run only when the band has reached
- * "nothing proven, n = 0"; with `showWaiting`, the list is the waiting entries when there are any
- * and the recent entries otherwise, so one request never runs both.
+ * "nothing proven, n = 0". The waiting entries, and their pictures through `api.draft_asset_refs`
+ * (`mediaPathOf` gives a type's `preview.media` reference path), are read only when some wait: the
+ * first `WAITING_SHOWN`, or with `showWaiting` up to `WAITING_LIMIT`.
  */
 export async function loadTenantOverview(
   client: SupabaseClient,
-  { tenantId, structure, showWaiting }: { tenantId: string; structure: StructureNode[]; showWaiting: boolean },
+  {
+    tenantId,
+    structure,
+    showWaiting,
+    mediaPathOf = () => null,
+  }: { tenantId: string; structure: StructureNode[]; showWaiting: boolean; mediaPathOf?: (type: string) => string | null },
 ): Promise<TenantOverviewData> {
   const { list, singletons } = overviewTypes(structure);
   const known = [...list, ...singletons].map((item) => item.type);
@@ -160,39 +184,50 @@ export async function loadTenantOverview(
               singletons.map((item) => item.type),
             ),
         ),
-    showWaiting ? null : readRecent(),
+    readRecent(),
   ]);
 
   const summary = summarizeReads(status, abandoned);
   const changedIds = mapRead(changed, (found) => found.map((row) => row.id));
   const bandReads = { site, changed: changedIds, status: summary };
   const waiting = changedIds.ok && summary.ok ? waitingIds(changedIds.value, summary.value) : [];
-  const showingWaiting = showWaiting && waiting.length > 0;
+  const showingWaiting = showWaiting && waiting.length > WAITING_SHOWN;
+  const listed = waiting.slice(0, showingWaiting ? WAITING_LIMIT : WAITING_SHOWN);
+  const withMedia = new Set(known.filter((type) => mediaPathOf(type) !== null));
 
   const needsCounts = needsPublishedCount(bandReads);
-  const [recent, published, currentlyPublished] = await Promise.all([
-    firstRecent ??
-      (showingWaiting
-        ? rows<OverviewEntry>(
-            entries()
-              .select(ENTRY_COLUMNS)
-              .eq('tenant_id', tenantId)
-              .in('id', waiting.slice(0, WAITING_LIMIT))
-              .order('updated_at', { ascending: false }),
-          )
-        : readRecent()),
+  const [waitingRows, refs, published, currentlyPublished] = await Promise.all([
+    listed.length === 0
+      ? ({ ok: true, value: [] } satisfies Read<OverviewEntry[]>)
+      : rows<OverviewEntry>(entries().select(ENTRY_COLUMNS).eq('tenant_id', tenantId).in('id', listed)),
+    listed.length === 0 || withMedia.size === 0
+      ? ({ ok: true, value: [] } satisfies Read<MediaRef[]>)
+      : rows<MediaRef>(client.from('draft_asset_refs').select('entry_id, asset_id, type, path').eq('tenant_id', tenantId).in('entry_id', listed)),
     needsCounts
       ? count(entries().select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).not('first_published_at', 'is', null).is('archived_at', null))
       : null,
     needsCounts ? count(entries().select('id', { count: 'exact', head: true }).eq('tenant_id', tenantId).in('status', ['published', 'changed'])) : null,
   ]);
 
+  // In `waitingIds`' order: a request gone wrong before what is merely changed.
+  const position = new Map(listed.map((id, i) => [id, i]));
+  const waitingSorted = mapRead(waitingRows, (found) => [...found].sort((a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0)));
+  // A picture is decoration: a failed read leaves the rows without one. The first file at the type's path.
+  const thumbs = new Map<string, string | null>();
+  for (const row of waitingSorted.ok ? waitingSorted.value : []) if (withMedia.has(row.type)) thumbs.set(row.id, null);
+  for (const ref of refs.ok ? refs.value : []) {
+    if (thumbs.get(ref.entry_id) === null && ref.path === mediaPathOf(ref.type)) thumbs.set(ref.entry_id, ref.asset_id);
+  }
+
   const found = pageRows.ok ? pageRows.value : [];
   return {
     band: deriveBand({ ...bandReads, published, currentlyPublished }),
     counts: new Map(counts.filter((entry) => entry !== null)),
-    recent,
+    recent: firstRecent,
+    waiting: waitingSorted,
+    waitingTotal: waiting.length,
     showingWaiting,
+    thumbs,
     pages: singletons.map(({ type, label }) => ({ type, label, entry: found.find((row) => row.type === type) ?? null })),
     pagesFailed: !pageRows.ok,
     status: summary,

@@ -19,6 +19,10 @@ type Props = {
   email: string;
   /** The account has a verified TOTP factor: Auth sets its password only from an `aal2` session. */
   hasAuthenticator: boolean;
+  /** Told once Auth has set the new password (the account row then closes the form and says so). */
+  onChanged?: () => void;
+  /** A „Hætta við“ beside the submit button, which closes the form; disabled while a change runs. */
+  onCancel?: () => void;
 };
 
 /**
@@ -42,7 +46,7 @@ type Props = {
  * (ui/PasswordField.tsx). Auth's minimum of 6 is the only rule and Auth enforces it.
  * As the sign-in form: disabled until hydrated, a POST, and one attempt at a time.
  */
-export function ChangePasswordForm({ email, hasAuthenticator }: Props) {
+export function ChangePasswordForm({ email, hasAuthenticator, onChanged, onCancel }: Props) {
   const [failure, setFailure] = useState<ChangePasswordFailure | null>(null);
   const [changed, setChanged] = useState(false);
   const [pending, setPending] = useState(false);
@@ -63,6 +67,10 @@ export function ChangePasswordForm({ email, hasAuthenticator }: Props) {
     if (refused === null) {
       form.reset();
       setChanged(true);
+      setPending(false);
+      running.current = false;
+      onChanged?.();
+      return;
     } else {
       setFailure(refused);
       const field = refused.field === null ? null : form.elements.namedItem(refused.field);
@@ -103,6 +111,11 @@ export function ChangePasswordForm({ email, hasAuthenticator }: Props) {
         <Button type="submit" variant="ink" disabled={!hydrated || pending}>
           {t.password.submit}
         </Button>
+        {onCancel ? (
+          <Button disabled={pending} onClick={onCancel}>
+            {t.trash.cancel}
+          </Button>
+        ) : null}
       </div>
       {failure !== null && failure.field === null ? (
         <Notice tone="error" role="alert">

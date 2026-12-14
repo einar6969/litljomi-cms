@@ -1,8 +1,10 @@
+import { previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { parseChangesParam } from '@/editor/overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
+import { countLibraryFiles } from '@/editor/server/library';
 import { structureLabel } from '@/editor/structure';
 import { TenantOverview } from '@/editor/TenantOverview';
 import { t } from '@/i18n/is';
@@ -30,18 +32,23 @@ export default async function TenantHome({ params, searchParams }: Props) {
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
   const structure = getModule(tenant.slug)?.structure ?? [];
-  const overview = await loadTenantOverview(await createEditorClient(), {
-    tenantId: tenant.id,
-    structure,
-    showWaiting: parseChangesParam(breytingar),
-  });
+  const client = await createEditorClient();
+  const mediaPathOf = (type: string) => {
+    const found = getType(tenant.slug, type);
+    return found ? previewMediaPath(found) : null;
+  };
+  // The nudge's count is the library's own „Alt vantar“ filter, as a head count; null if unread.
+  const [overview, [missingAlt]] = await Promise.all([
+    loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting: parseChangesParam(breytingar), mediaPathOf }),
+    countLibraryFiles(client, tenant.id, '', ['missing-alt']).catch(() => [null]),
+  ]);
   // A waiting entry can be of a type outside the structure, so the module has the last word.
   const typeLabel = (type: string) => structureLabel(structure, type) ?? getType(tenant.slug, type)?.label;
   return (
     <>
       <TopBar title={t.app.title} home />
       <main className="page page-home">
-        <TenantOverview tenantSlug={tenant.slug} tenantName={tenant.name} structure={structure} typeLabel={typeLabel} overview={overview} now={new Date()} />
+        <TenantOverview tenantSlug={tenant.slug} tenantName={tenant.name} structure={structure} typeLabel={typeLabel} overview={overview} now={new Date()} missingAlt={missingAlt ?? null} />
       </main>
     </>
   );

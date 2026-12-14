@@ -35,6 +35,15 @@ Phase C, workstream 2 (the canvas, page 4: `Myndasafn` and `Myndaval`).
 - **A file's details** sit beside the files from 1024 px, and open as a sheet over them below (`AssetPanel`): headed by the file's name, then the preview with its focal point, the texts, „Notkun“, the facts in mono, and „Opna frumrit“ and „Eyða“ at the foot.
 - **The picker** is a wide `ui/Dialog` (the whole screen below 768 px) with the library's tabs and a pane for the image in focus. Its „Alt-texti hér“ is this use's alt text: it starts from the field's own, else the file's default, goes to the form with the file, and never changes the default. Below 768 px the pane folds under the files and opens on a tap.
 
+## The start page, account and the rest
+
+Phase C, workstream 3 (the canvas: page 6 `Yfirlit-A`, page 7 `Innskraning` split and `Adgangur`, page 5 `Gluggar`).
+
+- **The start page (D1):** the tenant's name as a mono kicker (still the page's h1) over „Góðan daginn.“ at 32 px, and the site's address as a quiet link whose dot is green only with the band's proof. The band's sentence heads what waits: up to eight entries, each with its list picture (when its type has one), title, type and time, and its pill; „Sýna allar“ opens every one. „Nýlegar breytingar“ is a compact table, one line a row from 768 px. Beside them, from 1024 px: the content types with their counts and a quiet „+“, the pages with their pills, and a nudge to the library's „Alt vantar“ filter only when images lack alt text.
+- **Account** is settings rows: a label with its line of help on the left, the value or control on the right, hairlines between. „Breyta lykilorði“ opens the form in place; a change closes it and says so in the row.
+- **Sign-in** is the split layout: the form centred at 380 px with a 32 px heading and 44 px controls, „Gleymt lykilorð?“ on the password label's line; the ink panel full height with the line at 40 px and the cloud as a faint outline. Every password, code and link page uses the same frame.
+- **Trash, the tenant chooser, error and not-found** use the content list's hairline rows and A2's headings. „Eyða endanlega“ asks in `ui/Dialog`, and a refusal is said in that dialog with where the item is used. Restoring acts at once. Help is a centred `ui/Dialog`.
+
 ## Motion
 
 Motion says what changed; it never decorates.

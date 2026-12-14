@@ -2,7 +2,7 @@
 // H2 (docs-1.0:docs/plans/2026-12-03-trash.md section 7): the trash's components with fake actions. The
 // trashed entry's page restores; a file's „Eyða" asks first and names where a file in use is used;
 // the library deletes several picked files in one call and sums it up; the trash's list restores,
-// asks before „Eyða endanlega" and says why the database refused.
+// asks before „Eyða endanlega" in a dialog and says there why the database refused.
 import { act, type ReactElement, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -247,17 +247,23 @@ describe('TrashList', () => {
     expect(row(FILE).querySelector('[role="status"] a')?.getAttribute('href')).toBe(`/t/${SLUG}/assets/${FILE}`);
   });
 
-  it('„Eyða endanlega" asks first, then deletes for good', async () => {
+  const dialog = () => document.querySelector<HTMLElement>('[data-testid="trash-purge"]');
+
+  it('„Eyða endanlega" asks first, in a dialog whose „Hætta við" takes the focus, then deletes for good', async () => {
     const actions = fakeActions();
     await show(actions);
     await click(button(d.purge, row(ENTRY)));
     expect(actions.purgeEntry).not.toHaveBeenCalled();
-    expect(row(ENTRY).textContent).toContain(d.purgeConfirm);
-    await click(button(d.cancel, row(ENTRY)));
-    expect(row(ENTRY).textContent).not.toContain(d.purgeConfirm);
+    expect(dialog()?.querySelector('h2')?.textContent).toBe(d.purgeTitle);
+    expect(dialog()?.textContent).toContain(d.purgeBody);
+    expect(document.activeElement).toBe(button(d.cancel, dialog()!));
+    await click(button(d.cancel, dialog()!));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
+    expect(actions.purgeEntry).not.toHaveBeenCalled();
     await click(button(d.purge, row(ENTRY)));
-    await click(button(d.purgeConfirmButton, row(ENTRY)));
+    await click(button(d.purgeConfirmButton, dialog()!));
     expect(actions.purgeEntry).toHaveBeenCalledExactlyOnceWith(SLUG, ENTRY);
+    await vi.waitFor(() => expect(dialog()).toBeNull());
     expect(row(ENTRY).textContent).toContain(d.page.purged);
     expect(button(d.purge, row(ENTRY))).toBeUndefined();
   });
@@ -267,23 +273,27 @@ describe('TrashList', () => {
     ['in_flight', d.page.inFlight],
     ['not_trashed', d.page.gone],
     ['tenant_inactive', d.failed],
-  ])('says why „Eyða endanlega" was refused: %s', async (result, text) => {
+  ])('says in the dialog why „Eyða endanlega" was refused: %s', async (result, text) => {
     const actions = fakeActions();
     actions.purgeEntry.mockResolvedValueOnce({ ok: true, result, uses: [] });
     await show(actions);
     await click(button(d.purge, row(ENTRY)));
-    await click(button(d.purgeConfirmButton, row(ENTRY)));
-    expect(row(ENTRY).querySelector('[role="alert"]')?.textContent).toBe(text);
+    await click(button(d.purgeConfirmButton, dialog()!));
+    expect(dialog()?.querySelector('h2')?.textContent).toBe(d.page.purgeRefusedTitle);
+    expect(dialog()?.querySelector('[role="alert"] p')?.textContent).toBe(text);
+    await click(button(t.app.helpDialog.close, dialog()!));
+    await vi.waitFor(() => expect(dialog()).toBeNull());
     expect(button(d.restore, row(ENTRY))).toBeDefined();
+    expect(row(ENTRY).querySelector('[role="alert"]')).toBeNull();
   });
 
-  it('a file in use is refused with where it is used, with links', async () => {
+  it('a file in use is refused with where it is used, with links, in the same dialog', async () => {
     const actions = fakeActions();
     actions.purgeAssets.mockResolvedValueOnce({ ok: true, results: [{ id: FILE, result: 'in_use', uses }] });
     await show(actions);
     await click(button(d.purge, row(FILE)));
-    await click(button(d.purgeConfirmButton, row(FILE)));
-    const refusal = row(FILE).querySelector('[role="alert"]')!;
+    await click(button(d.purgeConfirmButton, dialog()!));
+    const refusal = dialog()!.querySelector('[role="alert"]')!;
     expect(refusal.textContent).toContain(d.page.fileInUse);
     expect(refusal.querySelector('a')?.getAttribute('href')).toBe(`/t/${SLUG}/news/${OTHER}`);
   });

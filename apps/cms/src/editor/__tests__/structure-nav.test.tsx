@@ -9,7 +9,7 @@ vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default
 const { StructureNav } = await import('../StructureNav');
 
 const headings = (html: string) => [...html.matchAll(/<h2[^>]*>([^<]*)<\/h2>/g)].map((m) => m[1]);
-const links = (html: string) => [...html.matchAll(/<a href="([^"]*)"[^>]*><span>([^<]*)<\/span>/g)].map((m) => [m[1], m[2]]);
+const links = (html: string) => [...html.matchAll(/<a href="([^"]*)" class="side-t">([^<]*)<\/a>/g)].map((m) => [m[1], m[2]]);
 
 describe('StructureNav (M2-09; spec §3.2)', () => {
   it('shows ungrouped types under "Efnisflokkar", as before groups existed', () => {
@@ -59,7 +59,7 @@ describe('StructureNav (M2-09; spec §3.2)', () => {
     expect(html).toBe('');
   });
 
-  it('shows a card\'s count line outside its link, and leaves it out with no count', () => {
+  it('shows a type\'s count outside its link, in words for a screen reader, and leaves it out with no count', () => {
     const html = renderToStaticMarkup(
       <StructureNav
         tenantSlug="acme"
@@ -67,11 +67,16 @@ describe('StructureNav (M2-09; spec §3.2)', () => {
         counts={new Map([['news', { total: 24, drafts: 1 }]])}
       />,
     );
-    expect(html).toContain('<p class="meta-l">24 færslur, 1 uppkast</p>');
-    expect(html.match(/meta-l/g)).toHaveLength(1);
+    expect(html).toContain('<span aria-hidden="true">24</span><span class="sr-only">24 færslur, 1 uppkast</span>');
+    expect(html.match(/side-n/g)).toHaveLength(1);
     expect(links(html)).toEqual([['/t/acme/news', 'Fréttir'], ['/t/acme/staff', 'Starfsfólk']]);
     const link = /<a href="\/t\/acme\/news"[^>]*>(.*?)<\/a>/.exec(html)![1];
     expect(link).not.toContain('færslur');
+  });
+
+  it('gives each type a quiet „Ný færsla“ named by its type', () => {
+    const html = renderToStaticMarkup(<StructureNav tenantSlug="acme" structure={[{ type: 'news', label: 'Fréttir' }]} />);
+    expect(html).toMatch(new RegExp(`<button type="button" class="icbtn side-plus" aria-label="Fréttir: ${t.entries.new}"`));
   });
 
   it('encodes the tenant slug and type names in links', () => {

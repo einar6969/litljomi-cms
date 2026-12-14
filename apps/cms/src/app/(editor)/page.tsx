@@ -6,6 +6,7 @@ import { listMyTenants } from '@/lib/tenant';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
+import { Icon } from '@/ui/Icon';
 import { Cloud } from '@/ui/Wordmark';
 
 // A client has one tenant and goes straight to it. Only someone with no tenant stays here, and
@@ -18,19 +19,25 @@ export default async function TenantPicker() {
   return (
     <Shell sidebar={<Sidebar account={{ email, href: '/account' }} />}>
       <TopBar title={t.app.title} crumbs={[{ label: t.tenants.title }]} />
-      <main className="page">
-        <h1>{t.tenants.title}</h1>
+      <main className="page page-chooser">
+        <div className="hello">
+          <h1>{t.tenants.title}</h1>
+        </div>
         {tenants.length === 0 ? (
           <div className="card empty">
             <Cloud />
             <p>{t.tenants.none}</p>
           </div>
         ) : (
-          <ul className="flex flex-col gap-3">
+          <ul className="chooser">
             {tenants.map((tenant) => (
               <li key={tenant.id}>
-                <a href={`/t/${encodeURIComponent(tenant.slug)}`} className="card tr">
-                  {tenant.name}
+                <a href={`/t/${encodeURIComponent(tenant.slug)}`} className="tr">
+                  <span className="acct-mark" aria-hidden="true">
+                    {tenant.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="tr-name">{tenant.name}</span>
+                  <Icon name="arrowRight" />
                 </a>
               </li>
             ))}

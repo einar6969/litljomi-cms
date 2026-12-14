@@ -14,7 +14,10 @@ export default async function LoginPage({ searchParams }: Props) {
   const { next, error, emailChange } = await searchParams;
   return (
     <AuthFrame>
-      <h1>{t.login.title}</h1>
+      <div className="auth-h">
+        <h1>{t.login.title}</h1>
+        <p className="lede">{t.login.lede}</p>
+      </div>
       {error === 'link' ? (
         <Notice tone="error" role="alert">
           {t.login.linkInvalid}
@@ -26,9 +29,6 @@ export default async function LoginPage({ searchParams }: Props) {
         </Notice>
       ) : null}
       <SignInForm next={typeof next === 'string' ? next : undefined} />
-      <p>
-        <a href="/login/forgot">{t.login.forgotLink}</a>
-      </p>
     </AuthFrame>
   );
 }

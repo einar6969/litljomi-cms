@@ -1,45 +1,82 @@
+import type { ReactNode } from 'react';
+import Link from 'next/link';
 import { t } from '@/i18n/is';
 import { SignOutForm } from '@/ui/SignOutForm';
-import { ChangePasswordForm } from './ChangePasswordForm';
+import { PasswordRow } from './PasswordRow';
+
+/** A tenant the account edits, as its row lists it. */
+export type AccountSite = { name: string; href: string };
 
 type Props = {
   /** The signed-in account's address, as Auth verifies it. */
   email: string;
   /** The account has a verified TOTP factor (load.ts). */
   hasAuthenticator: boolean;
-  /** The names of the tenants shown with the account: the one the page is in, or all of the editor's. */
-  sites: string[];
+  /** The tenants shown with the account: the one the page is in, or all of the editor's. */
+  sites: AccountSite[];
+  /** The tenant the page is in, as the kicker over the heading; none outside a tenant. */
+  tenantName?: string;
   /** The sign-out server action, imported by the route so that it is registered there. */
   signOut: () => Promise<void>;
 };
 
+/** One settings row: its label and a line of help on the left, the value or control on the right. */
+function Row({ id, label, help, children }: { id: string; label: string; help?: string; children: ReactNode }) {
+  return (
+    <section className="srow" aria-labelledby={id}>
+      <div className="srow-l">
+        <h2 id={id}>{label}</h2>
+        {help ? <p className="help">{help}</p> : null}
+      </div>
+      <div className="srow-r">{children}</div>
+    </section>
+  );
+}
+
 /**
- * The account page's content: what the system holds about the account, view only (its address and
- * the tenants it edits; Auth holds no name, and "editor" is the only role there is), the password
- * form, and "Skrá út", which lives here and nowhere else in the editor.
+ * The account page's content, as settings rows (Phase C, `Adgangur`): what the system holds about
+ * the account, view only (its address and the tenants it edits; Auth holds no name, and "editor" is
+ * the only role there is), the password, which opens its form in place, and "Skrá út", which lives
+ * here and nowhere else in the editor.
  */
-export function AccountView({ email, hasAuthenticator, sites, signOut }: Props) {
+export function AccountView({ email, hasAuthenticator, sites, tenantName, signOut }: Props) {
+  const a = t.account;
   return (
     <main className="page page-acct">
-      <h1>{t.account.title}</h1>
-      <section className="card sub" aria-label={t.account.title}>
-        <dl className="meta acct-meta">
-          <dt>{t.login.emailLabel}</dt>
-          <dd data-testid="account-email">{email}</dd>
-          {sites.length > 0 ? (
-            <>
-              <dt>{sites.length === 1 ? t.account.site : t.account.sites}</dt>
-              <dd>{sites.join(', ')}</dd>
-            </>
-          ) : null}
-        </dl>
-      </section>
-      <section className="card sub" aria-labelledby="change-password">
-        <h2 id="change-password">{t.account.changePassword}</h2>
-        <ChangePasswordForm email={email} hasAuthenticator={hasAuthenticator} />
-      </section>
-      <div className="acct-out">
-        <SignOutForm signOut={signOut} className="btn btn-line" />
+      <div className="hello">
+        {tenantName ? <span className="kicker">{tenantName}</span> : null}
+        <h1>{a.title}</h1>
+      </div>
+      <div className="srows">
+        <Row id="acct-email" label={t.login.emailLabel} help={a.emailHelp}>
+          <p className="srow-v" data-testid="account-email">
+            {email}
+          </p>
+        </Row>
+        {sites.length > 0 ? (
+          <Row id="acct-sites" label={sites.length === 1 ? a.site : a.sites}>
+            <ul className="acct-sites">
+              {sites.map((site) => (
+                <li key={site.href}>
+                  <Link href={site.href} className="acct-site">
+                    <span className="acct-mark" aria-hidden="true">
+                      {site.name.slice(0, 1).toUpperCase()}
+                    </span>
+                    {site.name}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Row>
+        ) : null}
+        <Row id="acct-password" label={t.login.passwordLabel} help={a.passwordHelp}>
+          <PasswordRow email={email} hasAuthenticator={hasAuthenticator} />
+        </Row>
+        <Row id="acct-out" label={t.app.signOut} help={a.signOutHelp}>
+          <div className="acct-out">
+            <SignOutForm signOut={signOut} className="btn btn-line" />
+          </div>
+        </Row>
       </div>
     </main>
   );
