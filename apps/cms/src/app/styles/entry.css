@@ -243,6 +243,27 @@
     font-weight: 600;
   }
 
+  /* The strip's colour reaches the bar's full width, its content on the column (Ritill-Final). */
+  .bar-strip {
+    box-shadow:
+      0 0 0 100vmax var(--danger-bg),
+      0 -1px 0 100vmax var(--danger-line);
+    clip-path: inset(-1px -100vmax 0);
+  }
+
+  /* While the steps show, Skýið steps aside (as the canvas has it): out of sight, still the page's
+     status for a screen reader. Edits wait while a publish is decided anyway. */
+  @media (min-width: 1024px) {
+    .bar-status:has(.steps) .save {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+
   .bar-strip ul {
     flex-basis: 100%;
     margin: 0;
