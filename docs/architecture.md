@@ -357,6 +357,8 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 **Adding a field needs no database migration.** Older documents lack the field, so it is optional or has a default.
 
+**Sections.** A type may group its fields under headings for the editor's form (`sections`). They are the editor's alone: not in the content, the schema snapshot or the delivery, so they change with no version bump. Fields no section names follow the last one, without a heading.
+
 **Order.** `orderBy` names the field a type's entries are listed by; a date also fills `sort_at`. `orderBy: 'manual'` lets editors put the entries in order instead:
 
 - The order is `entries.order_key`: not in the document, not versioned, changed only by `move_entry`. A move writes one row, a number strictly between its new neighbours, so nothing is ever renumbered. Moves of a type are serialized.

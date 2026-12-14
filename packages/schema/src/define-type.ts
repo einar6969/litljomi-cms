@@ -24,6 +24,20 @@ export interface TypeDefinition<F extends Record<string, AnyFieldKind>> {
   orderBy: (keyof F & string) | typeof MANUAL_ORDER;
   /** Keyed n: turns data written at version n into data at version n+1 (§5.3). */
   transforms?: Record<number, Transform>;
+  /**
+   * How the editor groups the form, under headings: each section's label and its fields, in order.
+   * For the editor only: it is not part of the content, the schema snapshot or the delivery, so
+   * changing it is never a breaking change. Every key must be a field of the type, and none may be
+   * in two sections. Fields no section lists follow the last section, without a heading; a type
+   * without sections is one untitled section.
+   */
+  sections?: readonly TypeSection[];
+}
+
+/** One heading of the editor's form and the fields under it (`TypeDefinition.sections`). */
+export interface TypeSection<K extends string = string> {
+  label: string;
+  fields: readonly K[];
 }
 
 // F defaults to `any`, not `Record<string, AnyFieldKind>`: `keyof F` in `preview` and `orderBy` makes
@@ -73,6 +87,7 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
   if (d.orderBy === MANUAL_ORDER && Object.hasOwn(d.fields, MANUAL_ORDER)) {
     throw new Error(`defineType: type "${d.name}" is ordered manually and has a field named "${MANUAL_ORDER}"`);
   }
+  assertSections(d.name, d.fields, d.sections);
   const shapes = fieldShapes(d.fields);
   const column = (data: unknown, key: string): string | null => {
     if (typeof data !== 'object' || data === null) return null;
@@ -95,6 +110,22 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
     }),
     upcast: (data, fromVersion) => upcast(d, data, fromVersion),
   };
+}
+
+/** Refuses sections with no label, a key that is not a field, or a key in two sections. */
+function assertSections(name: string, fields: Record<string, AnyFieldKind>, sections: readonly TypeSection[] | undefined): void {
+  if (sections === undefined) return;
+  if (!Array.isArray(sections)) throw new Error(`defineType: type "${name}"'s sections must be an array`);
+  const seen = new Set<string>();
+  for (const section of sections) {
+    if (typeof section?.label !== 'string' || section.label.trim() === '') throw new Error(`defineType: type "${name}" has a section without a label`);
+    if (!Array.isArray(section.fields)) throw new Error(`defineType: type "${name}"'s section "${section.label}" has no list of fields`);
+    for (const key of section.fields) {
+      if (!Object.hasOwn(fields, key)) throw new Error(`defineType: type "${name}"'s section "${section.label}" names "${key}", which is not a field`);
+      if (seen.has(key)) throw new Error(`defineType: type "${name}" lists field "${key}" in two sections`);
+      seen.add(key);
+    }
+  }
 }
 
 /** The most characters of cms.drafts.preview_detail (20261213020000_preview_detail). */

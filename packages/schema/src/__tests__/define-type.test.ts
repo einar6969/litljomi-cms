@@ -255,3 +255,36 @@ describe('preview detail (the list\'s contextual column)', () => {
     expect(() => typeWith('when')).toThrow(/preview detail "when" is not a text field, a select or a list of selects/);
   });
 });
+
+describe('sections', () => {
+  const fields = { title: text({ label: 'T' }), lead: text({ label: 'L' }), when: date({ label: 'D' }) };
+  const base = { name: 's', version: 1, label: 'S', fields, preview: { title: 'title' as const }, orderBy: 'when' as const };
+
+  it('are optional, and kept as given', () => {
+    expect(defineType(base).sections).toBeUndefined();
+    const sections = [{ label: 'Grunn', fields: ['lead', 'when'] as const }];
+    expect(defineType({ ...base, sections }).sections).toEqual(sections);
+  });
+
+  it('refuse a key that is not a field, a key in two sections and an empty label', () => {
+    expect(() => defineType({ ...base, sections: [{ label: 'A', fields: ['nope' as 'lead'] }] })).toThrow(/not a field/);
+    expect(() => defineType({ ...base, sections: [{ label: 'A', fields: ['lead'] }, { label: 'B', fields: ['lead'] }] })).toThrow(/two sections/);
+    expect(() => defineType({ ...base, sections: [{ label: ' ', fields: ['lead'] }] })).toThrow(/without a label/);
+  });
+
+  it('change neither validation nor the query columns', () => {
+    const plain = defineType(base);
+    const sectioned = defineType({ ...base, sections: [{ label: 'A', fields: ['lead'] }] });
+    const data = { title: 'x', lead: 'y', when: '2026-01-01' };
+    expect(sectioned.publishValidator().parse(data)).toEqual(plain.publishValidator().parse(data));
+    expect(sectioned.queryColumns(data)).toEqual(plain.queryColumns(data));
+  });
+
+  it('extendType keeps the base sections, takes new ones, and checks them against the extended fields', () => {
+    const t = defineType({ ...base, sections: [{ label: 'A', fields: ['lead'] }] });
+    expect(extendType(t, {}).sections).toEqual([{ label: 'A', fields: ['lead'] }]);
+    const ext = extendType(t, { extraFields: { more: text({ label: 'M' }) }, sections: [{ label: 'B', fields: ['more', 'lead'] }] });
+    expect(ext.sections).toEqual([{ label: 'B', fields: ['more', 'lead'] }]);
+    expect(() => extendType(t, { sections: [{ label: 'B', fields: ['more'] }] })).toThrow(/not a field/);
+  });
+});
