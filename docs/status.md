@@ -30,9 +30,9 @@ Nothing. Three initiatives ended on 2026-12-11, accepted by Einar ([history.md](
 |---|---|---|
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
-| **Phase C,** the interface refinement | Approved with its three workstream plans; not started: [plans/phase-c.md](plans/phase-c.md) | Workstream 1 next, in a session of its own |
+| **Phase C,** the interface refinement | Workstream 1 (the entry editor) released on 2026-12-14 ([history.md](history.md)); workstreams 2 and 3 approved: [plans/phase-c.md](plans/phase-c.md) | Workstream 2 next, in a session of its own |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
-| R11, R15, R16, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
+| R11, R15, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
 
@@ -63,14 +63,12 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| R16 | P2 | **Editors are refused a publish without understanding why.** In the week to 3 December, 25 of 87 requests by one DLD editor were refused for validation, the same error several times over: an empty image slot, a video without a title or from another host, a missing category. The message seems not to tell them what to fix. (LB-24 in DLD's workspace) | Reproduce the four cases on `demo`, then a clearer refusal shown where the fault is. New wording is for Einar's approval |
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
 | R17 | P2 | **The upgrade rehearsal's text in [operations.md](operations.md), section 8, still says nobody has run it.** It was run in full from that text on 2026-12-11 for #157 (R19's migration): production's code with rows, only the new migration applied without a reset, the old code and the new on the upgraded database, then the full suites. Every step worked as written. One trap met on the way is R9's: after the integration suites, the browser sign-in setup needs `pnpm db:reset` and `pnpm seed:local` again | A pull request that takes the "not yet run" line out of section 8, with its review |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | The link field's help text gives a DLD address (`/verk/ingolfstorg`) as its example, to every client (`apps/cms/src/i18n/is.ts`) | New wording, for Einar's approval |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
-| — | P3 | „Á vefnum núna“ stays under „Fyrri birtingar“ after an unpublish until the page is reloaded | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |
 | — | P3 | `import` with a report path in a missing folder fails at its very end; everything before it has completed, and a rerun writes the report | — |
 | R6, R9 | P3 | Flaky or order-dependent tests: one in `deliver.test.ts`, "publishing for real" in `design.spec.ts`, and two integration tests that need `pnpm db:reset` after the browser suite | — |
@@ -121,4 +119,4 @@ Ideas and deferred work. Each starts only at Einar's word.
 - **B4, the sites with the CMS down:** proven on the hosted project once, in November. Repeat before a client's launch.
 - **B6, before a launch:** an email change confirmed by both addresses on the hosted project; an image answering 404 before publication and 200 after; the DMARC record.
 - **The verification of [environment.md](environment.md) section 4:** no full run is recorded since the link lifetime changed on 2026-11-17.
-- **The editor's motion, and preview in a new tab,** haven't been tried by hand in Safari or Firefox.
+- **The editor in Firefox,** and preview in a new tab in Safari and Firefox, haven't been tried. The Phase C editor passed keyboard, pointer, a refusal, a publish and a withdrawal at 1440 and 375 px in WebKit (Playwright's, 2026-12-14); Playwright's Firefox build would not start on this Mac.

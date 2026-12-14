@@ -14,13 +14,24 @@ How the editor should look and move. The values are in `apps/cms/src/app/styles/
 - **Status** is a small outlined pill: a coloured dot and a word. Only an error is tinted. The word carries the meaning, never the colour alone.
 - **Copy** is Einar's (one batch per piece of work), in the words of `i18n/is.ts`.
 
+## The entry editor
+
+The editor of Phase C, workstream 1 (approved by Einar on 2026-12-14; the canvas „Phase C — interface refinement“, page 9).
+
+- **One bar,** sticky, on the form's 760 px column: „‹ {list}“, the title once the heading has scrolled away, the status pill and Skýið, then the history (a clock), Meira, Forskoða and Birta. The title gives way first; nothing else shrinks. Below 1024 px: one 60 px bar at the top (back, name, state, Skýið, history, Meira), and Forskoða and Birta pinned at the bottom.
+- **The form** has no card and no side panel: centred at 760 px, the type's sections (`sections` on `defineType`, the module's words) under headings between hairlines. **The title is the heading,** typed in place: 32 px, borderless, a hairline on hover (always on touch), „Án titils“ in grey when empty. A single page keeps its name as its heading.
+- **Publishing** shows three steps in the pill's place only on the way to the site; the live check's retry names itself as the third step. „Birt á vef“ shows its steps done for 2 s only when the page saw it happen, then the pill. Skýið steps aside meanwhile from 1024 px (still the page's status for a screen reader).
+- **A refusal** is a red strip under the bar: how many fields need fixing and a link to each; each field named is marked and says in one line what to fix, from the problem's code, never the validator's message (S25). On a phone the bar says just „Ekki hægt að birta“.
+- **Dialogs** are `ui/Dialog` (native: centred, or a side panel that is a bottom sheet below 768 px); a question's „Hætta við“ takes the focus, and a dialog stays open while its request is answered. **Menus** are `ui/Menu` (Radix `DropdownMenu`, the one third-party primitive); an item that acts says so before the menu closes. No toasts.
+- **Fields:** an optional yes/no is a switch (a required one keeps Já and Nei); an image without alt text gets `ui/AltMissing`, a nudge, never a block; a recognised video address is a card; a list of groups closes its items to their first text, with „Opna alla“.
+
 ## Motion
 
 Motion says what changed; it never decorates.
 
 - Hover and focus change colour or opacity only (`--t-0`, out in `--t-0-out`). Nothing scales, presses or bounces.
 - What opens, closes or changes state uses a short ease-out (`--t-1`, `--t-2`): dialogs fade, the drawer slides, the publish state recolours.
-- Kept because they report something real: Skýið's save states (`editor/form/EntryForm.tsx`), the publish track and its check when the panel sees the entry go live, the link-pending spinner, upload progress, and the return mark on the row you came back to.
+- Kept because they report something real: Skýið's save states (`editor/form/EntryForm.tsx`), the publish steps and their check when the page sees the entry go live (`editor/form/EditorBar.tsx`), the link-pending spinner, upload progress, and the return mark on the row you came back to.
 - Reduced motion keeps the meaning: states swap at once (`base.css` zeroes the durations), and nothing waits on an animation.
 - An animation shows the real state only and never runs ahead of it. Autosave, conflicts, announcements and the publication proof are untouched by any of this.
 

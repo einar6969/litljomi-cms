@@ -1,12 +1,12 @@
 # Phase C: interface refinement, the master plan
 
-**Status: approved by Einar on 2026-12-14, with every decision (below). Not started; workstream 1 is next.** The pull requests in each plan are a guide, not a contract. Split, merge or reorder them where the code shows a better cut, as long as the safeguards for each kind of change still apply.
+**Status: approved by Einar on 2026-12-14, with every decision (below). Workstream 1 released on 2026-12-14; workstream 2 is next.** The pull requests in each plan are a guide, not a contract. Split, merge or reorder them where the code shows a better cut, as long as the safeguards for each kind of change still apply.
 
 Phase C brings the screens Phase B didn't reach up to the A2 standard. A2 is the Geist look of the content list, approved on 2026-12-13 ([editor-craft.md](../editor-craft.md)). Phase C keeps every functional and security guarantee, and it reopens no design decision.
 
 | Workstream | Plan | What ships |
 |---|---|---|
-| 1. The entry editor, fields and publishing | [phase-c-editor.md](phase-c-editor.md) | The editor bar, the centred form with sections, the history panel, Meira, field-level refusals (R16), the field refinements |
+| 1. The entry editor, fields and publishing | **Released 2026-12-14** ([history.md](../history.md)) | The editor bar, the centred form with sections, the history panel, Meira, field-level refusals (R16), the field refinements |
 | 2. The media library and picker | [phase-c-media.md](phase-c-media.md) | One library toolbar with counted tabs, selection by checkbox, the detail panel, the picker's preview pane |
 | 3. The dashboard, account and the rest | [phase-c-secondary.md](phase-c-secondary.md) | D1, account rows, the sign-in pages refined, trash, help, the tenant chooser and error pages |
 
@@ -131,4 +131,4 @@ The workstreams run one after another, not side by side. That way each one build
 1. **One coordinated release per workstream.** It follows Einar's approval of the workstream's look, under operations.md §8. That approval authorizes the deploy; nobody asks again for each pull request.
 2. **The console** (the dark platform-admin pages) stays outside Phase C. It changes only where a shared piece changes by itself.
 3. **The workstreams run in order:** 1, then 2, then 3.
-4. **Workstream 1's decisions:** schema-driven section headings, Radix `DropdownMenu` as the one new primitive, one copy batch per workstream ([phase-c-editor.md](phase-c-editor.md)).
+4. **Workstream 1's decisions:** schema-driven section headings, Radix `DropdownMenu` as the one new primitive, one copy batch per workstream (its plan is done and deleted; what shipped is in [history.md](../history.md) and [editor-craft.md](../editor-craft.md)).
