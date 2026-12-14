@@ -76,10 +76,27 @@ describe('a refused publish in the form (R16)', () => {
     expect(container.querySelector('[data-testid="refusal-kind"]')?.textContent).toBe(r.required);
     expect(container.querySelector('[data-testid="refusal-gallery"]')?.textContent).toBe(r.emptyItem.replace('{n}', '2'));
     expect(container.querySelector('[data-field="title"]')?.hasAttribute('data-refused')).toBe(false);
-    // Only the second item of the list is marked.
+    // Only the second item of the list is marked, by its key.
     expect([...container.querySelectorAll('[data-field="gallery"] li')].map((li) => li.hasAttribute('data-refused'))).toEqual([false, true]);
+    expect(container.querySelector('[data-field="gallery"] li[data-refused]')?.getAttribute('data-item-key')).toBe('k2');
     expect(container.textContent).not.toContain('SECRET');
     expect(container.textContent).not.toContain('Expected string');
+  });
+
+  it('follows a named item when it moves, and names it no more once removed', async () => {
+    await render(refused({ code: 'invalid_data', issues: [{ code: 'invalid_type', path: ['gallery', 1, 'value'], message: 'x' }, { code: 'invalid_type', path: ['kind'], message: 'x' }] }));
+    const items = () => [...container.querySelectorAll<HTMLElement>('[data-field="gallery"] li')];
+    // Move the empty item up: the mark and the number go with it.
+    const up = items()[1]!.querySelector<HTMLButtonElement>(`button[aria-label="${t.editor.list.moveUp.replace('{item}', 'Mynd 2')}"]`)!;
+    await act(async () => up.click());
+    expect(items().map((li) => li.hasAttribute('data-refused'))).toEqual([true, false]);
+    expect(container.querySelector('[data-testid="refusal-gallery"]')?.textContent).toBe(r.emptyItem.replace('{n}', '1'));
+    expect([...container.querySelectorAll('.refusal-link')].map((a) => a.textContent)).toContain('Fleiri myndir 1');
+    // Remove it: the list is named no more.
+    const remove = items()[0]!.querySelector<HTMLButtonElement>(`button[aria-label="${t.editor.list.remove.replace('{item}', 'Mynd 1')}"]`)!;
+    await act(async () => remove.click());
+    expect(container.querySelector('[data-testid="refusal-gallery"]')).toBeNull();
+    expect([...container.querySelectorAll('.refusal-link')].map((a) => a.textContent)).toEqual(['Tegund færslu']);
   });
 
   it('keeps today\'s sentence for what it cannot name', async () => {
