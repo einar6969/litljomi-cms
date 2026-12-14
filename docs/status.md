@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-11, after the deployment of `fde99a9`: no difference. Deployed since: `29adaa5` (#155) and `efecb27` (#156), neither with a migration. **Ahead of `production`:** the migration `20261212100000` (#159, R20) is applied to the database, pushed alone on 2026-12-11 by Einar's word with no application change, so the next advance of `production` finds nothing for `db push` to do. Waiting to be deployed: `agentRules: false` in both apps' `next.config.ts` (`3cd93a7`, which only stops `next dev` writing an `AGENTS.md`), the migration's file and tests, and documentation.
+Last compared with the live systems on 2026-12-14, after the deployment of `35b33df` (Phase C's last): no difference. Both Vercel projects serve `35b33df` from `production`, and the 63 applied migrations equal `supabase/migrations/`. Ahead of `production`: documentation, and two code comments that cite `editor-craft.md` instead of a deleted plan. Nothing waits to be deployed.
 
 ## Clients
 
@@ -70,7 +70,7 @@ Reasoned from the code unless it says otherwise.
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |
 | — | P3 | `import` with a report path in a missing folder fails at its very end; everything before it has completed, and a rerun writes the report | — |
-| R6, R9 | P3 | Flaky or order-dependent tests: one in `deliver.test.ts`, "publishing for real" in `design.spec.ts`, and two integration tests that need `pnpm db:reset` after the browser suite | — |
+| R6, R9 | P3 | Flaky or order-dependent tests: one in `deliver.test.ts`, "publishing for real" in `design.spec.ts`, the rich-text link input in `links.spec.ts` (failed once in the full browser suite on 2026-12-14, the link not found in the text; passed three runs of its own), and two integration tests that need `pnpm db:reset` after the browser suite | — |
 
 ### Acknowledged limitations
 

@@ -36,7 +36,7 @@ type Props = {
 };
 
 /**
- * A native modal `<dialog>` (Phase C's one dialog, docs/plans/phase-c.md "Shared pieces"): Escape,
+ * A native modal `<dialog>` (Phase C's one dialog, docs/editor-craft.md; the plan is in Git at 35b33df): Escape,
  * the focus trap and the inert page come with `showModal`. Mounted when it opens; closing runs its
  * exit (ui/dialog-exit.ts) and then calls `onClosed`. The first element inside with
  * `data-autofocus` takes the focus as it opens (a question's „Hætta við“); otherwise the browser's
