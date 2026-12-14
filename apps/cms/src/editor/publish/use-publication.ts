@@ -31,8 +31,8 @@ export type PublicationOptions = {
   fieldLabels: Readonly<Record<string, string>>;
   /**
    * The entry's `api.publication_status` row as the page read it on the server (null: none), so the
-   * panel opens with its state instead of "Sæki stöðu…". Undefined when it was not read: the panel
-   * reads it first, as before. Either way the panel then reads it itself until the state is final.
+   * page opens with its state instead of "Sæki stöðu…". Undefined when it was not read: the page
+   * reads it first, as before. Either way the page then reads it itself until the state is final.
    */
   initialStatus?: PublicationStatusRow | null;
   publish?: typeof requestPublishAction;
@@ -48,7 +48,7 @@ export type PublicationOptions = {
   tenantId?: string;
   loadStatus?: (entryId: string, tenantId?: string) => Promise<PublicationStatusRow | null>;
   /**
-   * The entry's `published_draft_version` now. Read when a publish this panel did not send settles
+   * The entry's `published_draft_version` now. Read when a publish this page did not send settles
    * (the page was opened while it was on its way): the version the page was rendered with is stale.
    */
   loadPublishedVersion?: (entryId: string) => Promise<number | null>;
@@ -163,7 +163,6 @@ export type Publication = {
 export function usePublication({
   entryId,
   version,
-  disabled = false,
   initiallyPublished,
   publishedVersion: initialPublishedVersion = null,
   initiallySameAsPublished = false,
@@ -180,21 +179,21 @@ export function usePublication({
   initialStatus,
 }: PublicationOptions): Publication {
   const [row, setRow] = useState<PublicationStatusRow | null>(initialStatus ?? null);
-  // False until a status read has answered, the page's or the panel's own: until then nothing is
+  // False until a status read has answered, the server's or this page's own: until then nothing is
   // claimed (probe §14, 10).
   const [loaded, setLoaded] = useState(initialStatus !== undefined);
   const [loadFailed, setLoadFailed] = useState(false);
   const [published, setPublished] = useState(initiallyPublished);
   const [publishedVersion, setPublishedVersion] = useState<number | null>(initialPublishedVersion);
-  // The draft version this panel's own publish request carried.
+  // The draft version this page's own publish request carried.
   const sentVersionRef = useRef<number | null>(null);
   const [titles, setTitles] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  // The request this panel just made: until the view shows it, the state is "Í birtingu…".
+  // The request this page just made: until the view shows it, the state is "Í birtingu…".
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [pollRun, setPollRun] = useState(0);
-  // When this panel's own last request was answered (Date.now()), for the run `send` starts; the run
+  // When this page's own last request was answered (Date.now()), for the run `send` starts; the run
   // takes it, so no later run reuses it.
   const requestedAtRef = useRef<number | null>(null);
   const awaitingRef = useRef(awaiting);
@@ -207,7 +206,7 @@ export function usePublication({
   loadDraftStatusRef.current = loadDraftStatus;
   // The draft version the server last found to hold the published content although its version is
   // newer (an edit undone: Einar's report of 2026-12-03), or null. The database decides by content
-  // (20261203120000_status_by_content); the panel only asks it after each save.
+  // (20261203120000_status_by_content); the page only asks it after each save.
   const [sameAsPublishedAt, setSameAsPublishedAt] = useState<number | null>(initiallySameAsPublished ? version : null);
   const askedAt = useRef<number | null>(initiallySameAsPublished ? version : null);
   useEffect(() => {
@@ -272,9 +271,9 @@ export function usePublication({
           ? waitingFor === null
           : next !== undefined && answers(next, waitingFor) && isFinal(displayState(next, { fieldLabels: labelsRef.current }));
       // The version a settled committed publish made the published one. The worker publishes
-      // exactly the version a request carried (§6.2), so for this panel's own request that is the
+      // exactly the version a request carried (§6.2), so for this page's own request that is the
       // version it sent. Any other (one on its way when the page was opened, or one the view shows
-      // in place of this panel's) is read again: the version the page was rendered with may be
+      // in place of this page's) is read again: the version the page was rendered with may be
       // older, and a "Birt á vef ✓" over unpublished edits is the false success of §7.4.
       let settledVersion: number | null | undefined;
       if (settled && next && next.status === 'committed' && next.action === 'publish') {
@@ -318,7 +317,7 @@ export function usePublication({
     };
   }, [entryId, tenantId, loadStatus, pollRun]);
 
-  // The autosave's hold on later edits while this panel's publish request is decided.
+  // The autosave's hold on later edits while this page's publish request is decided.
   const releaseRef = useRef<(() => void) | null>(null);
   const releaseHold = useCallback(() => {
     releaseRef.current?.();
@@ -394,7 +393,7 @@ export function usePublication({
   }, [prepare, send, publish, entryId, version]);
 
   const answering = row && answers(row, awaiting) ? row : null;
-  // The worker has decided this panel's request (committed or not): later edits may be saved again.
+  // The worker has decided this page's request (committed or not): later edits may be saved again.
   const decided = answering !== null && answering.status !== 'pending' && answering.status !== 'validating';
   useEffect(() => {
     if (decided) releaseHold();
@@ -431,7 +430,7 @@ export function usePublication({
 
   const track = state ? TRACKS[state.label] : undefined;
   const label = state?.label ?? (loaded ? t.publish.none : t.publish.loading);
-  // "Birt á vef" has a check in the dot's place. It draws only when this panel saw the state become
+  // "Birt á vef" has a check in the dot's place. It draws only when this page saw the state become
   // live during this visit, never on load: the label it showed first is remembered, and each new one.
   const shownLabel = state?.label ?? null;
   const [seen, setSeen] = useState<{ label: string | null; draw: boolean }>({ label: shownLabel, draw: false });
