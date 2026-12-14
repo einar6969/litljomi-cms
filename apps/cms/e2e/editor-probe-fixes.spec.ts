@@ -41,7 +41,8 @@ test.describe('A10: editor fixes from the probe', () => {
   test('a required field is marked in the form; an optional one is not (§14, 1)', async ({ page }) => {
     await createEvent(page);
     const label = (name: string) => page.getByRole('textbox', { name, exact: true }).locator('xpath=ancestor::label[1]');
-    await expect(label(TITLE).locator('[data-required-marker]')).toBeVisible();
+    // Phase C: the title is the heading, borderless and without a visible label; it is required as a control.
+    await expect(page.getByRole('textbox', { name: TITLE, exact: true })).toHaveAttribute('required', '');
     await expect(label('Start date').locator('[data-required-marker]')).toBeVisible();
     await expect(label('Location').locator('[data-required-marker]')).toHaveCount(0);
     // The marker is not part of the field's accessible name (it is aria-hidden); getByLabel reads the
