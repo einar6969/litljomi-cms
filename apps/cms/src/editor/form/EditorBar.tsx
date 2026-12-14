@@ -63,6 +63,9 @@ export function PublicationState({ publication }: { publication: Publication }) 
   }, [check]);
   const steps = stepsOf(state?.label ?? null, done);
   const tone = state?.tone ?? 'none';
+  // Below 1024 px a refusal reads just „Ekki hægt að birta“ in the bar (Einar, 2026-12-14): the
+  // strip under it names the fields. The full label stays the element's text.
+  const short = label.startsWith(t.publish.invalid) ? t.publish.invalid.replace(/:\s*$/, '') : undefined;
   return (
     <span className="bar-state" data-tone={tone} aria-live="polite">
       {steps ? (
@@ -89,7 +92,7 @@ export function PublicationState({ publication }: { publication: Publication }) 
           </span>
         </>
       ) : (
-        <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} title={label}>
+        <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} data-short={short} title={label}>
           {label}
         </StatusBadge>
       )}
