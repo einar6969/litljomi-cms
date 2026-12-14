@@ -6,7 +6,7 @@ import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { entryHref } from './entry-url';
 import { EntryThumb } from './EntryThumb';
-import { altMissingLine, entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
+import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
 import type { TenantOverviewData } from './server/tenant-overview';
 import { StructureNav } from './StructureNav';
 import { LinkPending } from '@/ui/LinkPending';
@@ -26,7 +26,12 @@ type Props = {
 
 const Pill = ({ entry, status }: { entry: Pick<OverviewEntry, 'id' | 'status'>; status: Read<StatusSummary> }) => {
   const { label, tone } = entryPill(entry, status);
-  return <StatusBadge tone={tone}>{label}</StatusBadge>;
+  const short = compactPillLabel(label);
+  return (
+    <StatusBadge tone={tone} title={short === label ? undefined : label}>
+      {short}
+    </StatusBadge>
+  );
 };
 
 function Time({ iso, now, className = '' }: { iso: string; now: Date; className?: string }) {

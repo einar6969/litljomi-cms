@@ -401,13 +401,14 @@
       order: 1;
       justify-content: center;
       height: 140px;
+      margin: 0;
       padding: 0 24px;
+      border-radius: 0;
     }
 
     .auth-r .wm {
       display: inline-flex;
       position: relative;
-      color: #ffffff;
     }
 
     .auth-r .big {
@@ -415,10 +416,10 @@
       top: 22px;
       width: 260px;
       height: 160px;
+      opacity: 0.22;
     }
 
-    .auth-r .say,
-    .auth-r .say-sub {
+    .auth-r .say {
       display: none;
     }
   }

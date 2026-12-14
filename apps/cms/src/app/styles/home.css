@@ -118,12 +118,8 @@
     overflow-wrap: anywhere;
   }
 
-  /* A long state (a refusal) wraps in its pill rather than squeezing the title. */
   .wait-row .pill {
     flex: none;
-    max-width: min(240px, 45%);
-    border-radius: 11px;
-    white-space: normal;
   }
 
   .wait-meta {

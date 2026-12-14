@@ -92,48 +92,38 @@
     min-height: 20px;
   }
 
+  /* The ink panel: Skýið and the line exactly as before Phase C (Einar, 2026-12-14). */
   .auth-r {
     position: relative;
     overflow: hidden;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    gap: 20px;
-    padding: 48px;
-    background: #0a0a0a;
-    color: #ededed;
+    margin: 16px 16px 16px 0;
+    padding: 64px;
+    border-radius: 12px;
+    background: var(--ink);
+    color: #ffffff;
   }
 
   .auth-r .big {
     position: absolute;
-    right: -60px;
-    top: 60px;
-    width: 520px;
-    height: 380px;
-    color: #262626;
-  }
-
-  .auth-r .big path {
-    stroke-width: 26;
+    right: -128px;
+    top: 148px;
+    width: 640px;
+    height: 394px;
   }
 
   .auth-r .say {
     position: relative;
-    max-width: 420px;
-    font: 600 40px/46px var(--display);
-    letter-spacing: -0.04em;
+    font: 600 32px/38px var(--display);
+    letter-spacing: -0.03em;
     text-wrap: balance;
   }
 
   .auth-r .say em {
     font-style: normal;
-    color: #7ccf8e;
-  }
-
-  .auth-r .say-sub {
-    position: relative;
-    color: #a1a1a1;
-    font: 500 12px/16px var(--mono);
+    color: #8ed462;
   }
 
   .auth-r .wm {

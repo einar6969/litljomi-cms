@@ -33,8 +33,8 @@ export const is = {
     // After a failed invitation, reset or email-change link. A reset serves an invitee too (PW-03).
     linkInvalid: 'Hlekkurinn er ógildur eða útrunninn. Veldu „Gleymt lykilorð?“ til að fá nýjan.',
     forgotLink: 'Gleymt lykilorð?',
-    // Phase C WS3 copy batch (DRAFT): the line under „Innskráning“.
-    lede: 'Vefstjórn fyrir vefi Litljóma.',
+    // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the line under „Innskráning“.
+    lede: 'Vefstjórn Litljóma.', // Einar, 2026-12-14
     // After the first of an email change's two links (spec §4.4).
     emailChangeWaiting: 'Netfangið er staðfest. Breytingin tekur gildi þegar hitt netfangið hefur líka verið staðfest.',
     // The ink panel's line; the second part is set in the accent.
@@ -85,9 +85,9 @@ export const is = {
     wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
     codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
     changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // after a change
-    // Phase C WS3 copy batch (DRAFT): the help line under each settings row's label.
+    // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the help line under each settings row's label.
     emailHelp: 'Þú skráir þig inn með því.',
-    passwordHelp: 'Þegar því er breytt ertu skráð/ur út á öðrum tækjum.',
+    passwordHelp: 'Ef þú breytir lykilorðinu þarftu að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-14
     signOutHelp: 'Á þessu tæki.',
   },
   // The landing page of the invitation, reset and email-change links (decision 41.1): only its
@@ -138,7 +138,7 @@ export const is = {
     entriesOne: '{n} færsla',
     entriesMany: '{n} færslur',
     drafts: ', {d} uppkast',
-    // Phase C WS3 copy batch (DRAFT): the start page's D1. „Sýna allar“ opens every waiting entry;
+    // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the start page's D1. „Sýna allar“ opens every waiting entry;
     // the nudge beside the content types appears only when images lack alt text.
     showAll: 'Sýna allar',
     altMissingOne: '{n} mynd vantar alt-texta.',
@@ -613,7 +613,7 @@ export const is = {
     restore: 'Endurheimta',
     restoring: 'Endurheimti…',
     purge: 'Eyða endanlega',
-    // Phase C WS3 copy batch (DRAFT): „Eyða endanlega“'s question as a dialog, its title and its line.
+    // Phase C WS3 copy batch, approved by Einar on 2026-12-14: „Eyða endanlega“'s question as a dialog, its title and its line.
     purgeTitle: 'Eyða endanlega?',
     purgeBody: 'Ekki er hægt að afturkalla það.',
     purgeConfirmButton: 'Já, eyða endanlega',
@@ -652,7 +652,7 @@ export const is = {
     },
     // The trash's own page.
     page: {
-      // Phase C WS3 copy batch (DRAFT): the dialog's title when the database refuses (Gluggar 3).
+      // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the dialog's title when the database refuses (Gluggar 3).
       purgeRefusedTitle: 'Ekki hægt að eyða endanlega',
       empty: 'Ruslakarfan er tóm.',
       emptyBody: 'Eyddar færslur og skrár eru geymdar hér í 30 daga.',

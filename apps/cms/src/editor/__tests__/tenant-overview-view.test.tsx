@@ -270,6 +270,17 @@ describe('the tenant overview', () => {
     expect(html).not.toContain('pill-ok');
   });
 
+  it('shows a refusal as „Ekki hægt að birta“, the whole of it in the title only', () => {
+    const status = summarizeStatus([
+      {
+        entry_id: 'e1', action: 'publish', status: 'failed_validation', requested_at: '2026-11-05T12:00:00Z', release_status: null, omitted: false, site_count: 1,
+        sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 0, retries_exhausted: false, live_retrying: false, latest_action: 'publish', nothing_checked: false, sites_check_pending: 0, sites_check_unconfirmed: 0,
+      },
+    ]);
+    const html = render({ status: { ok: true, value: status } });
+    expect(html).toMatch(/<span class="pill pill-error" title="Ekki hægt að birta: [^"]+"><span aria-hidden="true" class="dot"><\/span><span>Ekki hægt að birta<\/span><\/span>/);
+  });
+
   it('never shows the ok tone when the status read failed', () => {
     const html = render({ status: { ok: false, code: 'capped' } });
     expect(html).toContain(t.entries.statuses.published);

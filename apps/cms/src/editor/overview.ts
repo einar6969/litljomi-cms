@@ -223,6 +223,15 @@ export function entryPill(entry: Pick<OverviewEntry, 'id' | 'status'>, status: R
   return { label, tone: STATUS_TONE[entry.status] ?? 'neutral' };
 }
 
+/**
+ * The start page's pills say a refusal in its short form, „Ekki hægt að birta“ (as the editor bar
+ * on a phone does); the entry's own page says what to fix (Einar, 2026-12-14). Any other label is
+ * as it is.
+ */
+export function compactPillLabel(label: string): string {
+  return label.startsWith(t.publish.invalid) ? t.publish.invalid.replace(/:\s*$/, '') : label;
+}
+
 /** The calendar day of an instant in Reykjavík, as a day number, so days can be subtracted. */
 const dayNumber = ({ year, month, day }: ReykjavikParts): number => Date.UTC(year, month - 1, day) / 86_400_000;
 
