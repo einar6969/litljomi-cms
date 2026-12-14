@@ -252,7 +252,6 @@ export const is = {
     boolean: {
       yes: 'Já',
       no: 'Nei',
-      unset: 'Ekki tilgreint',
     },
     select: {
       placeholder: 'Veldu…',
@@ -278,6 +277,11 @@ export const is = {
       // Media library L6, DRAFT: a list of images takes several files from the library at once.
       addFromLibrary: 'Bæta við úr safni',
       noRoom: 'Aðeins var pláss fyrir {n} í viðbót. Hinum var sleppt.',
+      // Phase C copy batch: a list's items open and close.
+      openAll: 'Opna alla',
+      closeAll: 'Loka öllum',
+      openItem: 'Opna {item}',
+      closeItem: 'Loka {item}',
     },
     outdated: {
       title: 'Uppkastið er á eldri útgáfu efnisflokksins',
@@ -318,6 +322,9 @@ export const is = {
       uploadError: 'Ekki tókst að hlaða myndinni upp. Reyndu aftur.',
       previewError: 'Ekki tókst að sýna myndina.',
       alt: 'Alt-texti (lýsing myndarinnar hér)',
+      // Phase C copy batch: an image used without alt text (the badge, and the line under the field).
+      altMissing: 'Alt-texta vantar',
+      altMissingHelp: 'Lýstu myndinni fyrir þá sem sjá hana ekki.',
       saveDefaultAlt: 'Nota sem sjálfgefinn alt-texta myndarinnar',
       defaultAltSaved: 'Sjálfgefinn alt-texti vistaður',
       focal: 'Smelltu á myndina til að velja þungamiðju',

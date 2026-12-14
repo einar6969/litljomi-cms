@@ -8,6 +8,7 @@ import { t } from '@/i18n/is';
 import { describedByOf, Field, FieldGroup } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { ImageField } from './ImageField';
+import { Icon } from '@/ui/Icon';
 
 const EMPTY: VideoValue = { url: '', title: '', still: null };
 
@@ -73,7 +74,18 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
   const urlId = `${id}-url`;
   const recognised = text.trim() === '' ? null : parseVideoUrl(normaliseVideoUrl(text));
   const urlError = text.trim() !== '' && recognised === null ? v.unknown : null;
-  const urlHelp = recognised ? v.recognised.replace('{provider}', v.providers[recognised.provider]).replace('{id}', recognised.id) : urlError ? null : v.help;
+  // A recognised address shows as a card (Phase C, Reitir): the provider and the video's id, from
+  // what the address itself says; nothing is fetched from the provider.
+  const urlHelp = recognised ? (
+    <span className="vcard">
+      <span className="vcard-play" aria-hidden="true">
+        <Icon name="play" />
+      </span>
+      {v.recognised.replace('{provider}', v.providers[recognised.provider]).replace('{id}', recognised.id)}
+    </span>
+  ) : urlError ? null : (
+    v.help
+  );
   // A present video needs an address and a title on publish (and the still, when the option says so).
   const needed = required || !isEmpty(current);
   const groupError = storedInvalid ? t.editor.invalidStored : null;

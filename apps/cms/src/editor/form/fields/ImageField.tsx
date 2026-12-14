@@ -14,7 +14,8 @@ import type { FieldProps } from '../field-registry';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { Field, fieldHelpId } from '@/ui/Field';
+import { AltMissing } from '@/ui/AltMissing';
+import { describedByOf, Field, fieldHelpId } from '@/ui/Field';
 import { Notice as NoticeBox, type NoticeTone } from '@/ui/Notice';
 
 type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null };
@@ -250,8 +251,17 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
             <div className="thumb" />
           )}
           <div className="fld gap-2.5">
-            <Field label={t.editor.image.alt} htmlFor={`${id}-alt`}>
-              <input id={`${id}-alt`} name={`${id}-alt`} type="text" maxLength={MAX_ALT_LENGTH} value={image.alt} onChange={(e) => onChange({ ...image, alt: e.target.value })} />
+            {image.alt.trim() === '' ? <AltMissing /> : null}
+            <Field label={t.editor.image.alt} htmlFor={`${id}-alt`} help={image.alt.trim() === '' ? t.editor.image.altMissingHelp : undefined}>
+              <input
+                id={`${id}-alt`}
+                name={`${id}-alt`}
+                type="text"
+                maxLength={MAX_ALT_LENGTH}
+                value={image.alt}
+                aria-describedby={describedByOf(`${id}-alt`, { help: image.alt.trim() === '' })}
+                onChange={(e) => onChange({ ...image, alt: e.target.value })}
+              />
             </Field>
             <div className="acts">
               {picker}

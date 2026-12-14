@@ -2,6 +2,7 @@
 
 import { newItemKey, type ListItem } from '@litljomi/cms-schema/src/fields/list.ts';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { appendImages, noRoomLine, type PickedFile } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
@@ -11,7 +12,8 @@ import { Notice } from '@/ui/Notice';
 import { describedByOf, FieldGroup } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { FieldInput } from '../FieldInput';
-import { NONE, RefusedItems, useRefusedItems } from '../refused-items';
+import type { FieldDescriptor } from '../descriptors';
+import { NONE, OPEN_ITEM_EVENT, RefusedItems, useRefusedItems } from '../refused-items';
 
 const ITEM_KEY = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -47,6 +49,17 @@ export function moveItem<T>(items: readonly T[], from: number, to: number): T[] 
   return next;
 }
 
+/**
+ * A closed item's summary (Phase C, Reitir): the value of its first text field, when the item is a
+ * group that has one and it is filled in; otherwise nothing, and the item's name stands alone.
+ */
+export function itemSummary(of: FieldDescriptor | undefined, value: unknown): string | null {
+  if (of?.kind !== 'group' || typeof value !== 'object' || value === null) return null;
+  const first = of.fields?.find((f) => f.kind === 'text');
+  const text = first ? (value as Record<string, unknown>)[first.key] : undefined;
+  return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
+}
+
 /** After a render: focus a moved item's handle, a new item's first control, or the add button. */
 type Focus = { key: string; target: 'handle' | 'control' } | { key: null; target: 'add' };
 
@@ -78,6 +91,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
     latest.current = itemsOf(value) ?? [];
   }, [value]);
   const [announcement, setAnnouncement] = useState('');
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<Focus | null>(null);
   const [picking, setPicking] = useState(false);
   const [noRoom, setNoRoom] = useState<string | null>(null);
@@ -123,6 +137,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
 
   const add = () => {
     const key = newItemKey();
+    setOpen((was) => new Set(was).add(key));
     commit([...latest.current, { _key: key, value: null }]);
     setFocus({ key, target: 'control' });
   };
@@ -177,6 +192,22 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
 
   // R16: the items a refused publish names get the error look.
   const refusedItems = useRefusedItems();
+  // A list of groups shows each item closed to one line, its summary, until opened (Phase C):
+  // local state only. A new item, and one a refusal's link names, opens.
+  const collapsible = of?.kind === 'group';
+  const listRef = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !collapsible) return;
+    const onOpen = (event: Event) => {
+      const key = (event.target as HTMLElement | null)?.dataset.itemKey;
+      // Open before the link moves the focus into the item.
+      if (key) flushSync(() => setOpen((was) => new Set(was).add(key)));
+    };
+    list.addEventListener(OPEN_ITEM_EVENT, onOpen);
+    return () => list.removeEventListener(OPEN_ITEM_EVENT, onOpen);
+  }, [collapsible]);
+  const allOpen = items.length > 0 && items.every((item) => open.has(item._key));
   const full = max !== undefined && items.length >= max;
   const help = listHelp({ min, max });
   const error = storedInvalid ? t.editor.invalidStored : null;
@@ -188,10 +219,18 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
     <FieldGroup id={id} label={label} required={required} help={help} error={error} describedBy={describedByOf(id, { help, error })}>
       <div ref={rootRef} className="flex flex-col gap-3">
       {items.length === 0 ? <p className="help">{l.empty}</p> : null}
-      <ol className="flex flex-col gap-2">
+      {collapsible && items.length > 0 ? (
+        <Button variant="quiet" size="sm" className="li-all" aria-expanded={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((item) => item._key)))}>
+          {allOpen ? l.closeAll : l.openAll}
+        </Button>
+      ) : null}
+      <ol ref={listRef} className="flex flex-col gap-2">
         {items.map((item, index) => {
           const name = itemLabel(index + 1);
           const fill = (s: string) => s.replace('{item}', name);
+          const closed = collapsible && !open.has(item._key);
+          const bodyId = `${id}-${item._key}-body`;
+          const summary = collapsible ? itemSummary(of, item.value) : null;
           return (
             <li
               key={item._key}
@@ -228,6 +267,30 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
                 >
                   <Icon name="grip" />
                 </button>
+                {collapsible ? (
+                  <button
+                    type="button"
+                    className="li-sum"
+                    aria-expanded={!closed}
+                    aria-controls={bodyId}
+                    onClick={() =>
+                      setOpen((was) => {
+                        const next = new Set(was);
+                        if (closed) next.add(item._key);
+                        else next.delete(item._key);
+                        return next;
+                      })
+                    }
+                  >
+                    {/* Its name says what it does and which item; the summary it shows is part of it. */}
+                    <span className="sr-only">{fill(closed ? l.openItem : l.closeItem)}: </span>
+                    <span className="li-num num" aria-hidden="true">
+                      {index + 1}
+                    </span>
+                    <span className="li-title">{summary ?? name}</span>
+                    <Icon name={closed ? 'chevronDown' : 'chevronUp'} />
+                  </button>
+                ) : null}
                 <span className="ml-auto flex">
                   {index > 0 ? (
                     <button type="button" className="icbtn" aria-label={fill(l.moveUp)} onClick={() => move(index, index - 1)}>
@@ -244,7 +307,7 @@ export function ListField({ id, label, required, value, onChange, of, min, max }
                   </button>
                 </span>
               </div>
-              <div data-item-body="" className="li-body">
+              <div data-item-body="" className="li-body" id={bodyId} hidden={closed}>
                 {itemField ? (
                   // A list inside an item is not the one the refusal named.
                   <RefusedItems.Provider value={NONE}>
