@@ -16,7 +16,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
 import { StatusTabs } from '@/editor/StatusTabs';
 import { structureLabel } from '@/editor/structure';
-import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, type FilterableQuery, type StatusFilter } from '@/editor/entry-list-filter';
+import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, statusTabHref, type FilterableQuery, type StatusFilter } from '@/editor/entry-list-filter';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import { TopBar } from '@/ui/TopBar';
@@ -203,10 +203,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   // The type's contextual column (preview.detail), headed by its field's label.
   const detailKey = type.preview.detail;
   const detailLabel = detailKey ? ((type.fields as Record<string, { label?: string }>)[detailKey]?.label ?? detailKey) : null;
-  const statusOptions = [
+  const current = filter.status ?? '';
+  const statusTabs = [
     { value: '', label: t.entries.filter.all, count: all },
     ...STATUS_FILTERS.map((status) => ({ value: status, label: FILTER_LABELS[status], count: counts.get(status) ?? null })),
-  ];
+  ].map(({ value, label, count }) => ({ label, count, href: statusTabHref(base, filter.q, value), current: value === current }));
   return (
     <>
       {bar}
@@ -223,7 +224,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
         </div>
         {rows.length === 0 && !filtered ? null : (
           <div className="list-bar">
-            <StatusTabs label={t.entries.filter.status} base={base} q={filter.q} current={filter.status ?? ''} options={statusOptions} />
+            <StatusTabs label={t.entries.filter.status} tabs={statusTabs} />
             <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="search list-search">
               <label htmlFor="entry-search" className="sr-only">
                 {t.entries.filter.search}

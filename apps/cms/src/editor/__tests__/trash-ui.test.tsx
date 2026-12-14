@@ -55,7 +55,8 @@ afterEach(async () => {
 });
 
 const render = async (element: ReactElement) => act(async () => root.render(element));
-const button = (name: string, within: ParentNode = container) => [...within.querySelectorAll('button')].find((b) => b.textContent === name);
+// A dialog's question is rendered into document.body, outside the container.
+const button = (name: string, within: ParentNode = document.body) => [...within.querySelectorAll('button')].find((b) => b.textContent === name);
 const click = async (el: Element | undefined) => {
   if (!el) throw new Error('nothing to click');
   await act(async () => (el as HTMLElement).click());
@@ -95,7 +96,7 @@ describe('TrashAsset', () => {
     await render(<TrashAsset tenantSlug={SLUG} assetId={FILE} libraryHref={`/t/${SLUG}/assets`} trash={trash} onTrashed={onTrashed} />);
     await click(button(d.delete));
     expect(trash).not.toHaveBeenCalled();
-    expect(container.textContent).toContain(d.file.confirm);
+    expect(document.querySelector('[data-testid="asset-trash-confirm"]')?.textContent).toContain(d.file.confirm);
     await click(button(d.confirmButton));
     expect(trash).toHaveBeenCalledExactlyOnceWith(SLUG, [FILE]);
     expect(onTrashed).toHaveBeenCalledExactlyOnceWith(`/t/${SLUG}/assets`);
@@ -147,14 +148,17 @@ describe('LibrarySelect', () => {
   const boxes = () => [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
   const cards = () => [...container.querySelectorAll('[data-testid="library-grid"] a')];
 
-  it('offers no checkboxes until „Velja skrár"; then one per file, named by it', async () => {
+  it('gives every file a checkbox named by it, and a bar with the count once one is ticked; „Hætta við" unticks them', async () => {
     await render(<LibrarySelect tenantSlug={SLUG} view="grid" files={files} activeId={null} trash={vi.fn()} />);
-    expect(boxes()).toHaveLength(0);
-    await click(button(d.library.select));
     expect(boxes().map((b) => b.getAttribute('aria-label'))).toEqual(['Velja mynd-1.jpg', 'Velja mynd-2.jpg', 'Velja mynd-3.jpg']);
-    expect(button(d.delete)!.disabled).toBe(true);
+    expect(container.querySelector('[data-testid="library-select"]')).toBeNull();
+    expect(container.querySelector('.lib-grid.ticking')).toBeNull();
+    await click(boxes()[1]);
+    expect(container.querySelector('[data-testid="library-select"]')!.textContent).toContain('1 skrá valin');
+    expect(container.querySelector('.lib-grid.ticking')).not.toBeNull();
     await click(button(d.cancel));
-    expect(boxes()).toHaveLength(0);
+    expect(boxes().some((b) => b.checked)).toBe(false);
+    expect(container.querySelector('[data-testid="library-select"]')).toBeNull();
   });
 
   it('deletes the picked files in one call after a question, hides those that went and sums it up', async () => {
@@ -166,13 +170,12 @@ describe('LibrarySelect', () => {
       ],
     }));
     await render(<LibrarySelect tenantSlug={SLUG} view="list" files={files} activeId={null} trash={trash} />);
-    await click(button(d.library.select));
     await click(boxes()[0]);
     await click(boxes()[2]);
     expect(container.textContent).toContain('2 skrár valdar');
     await click(button(d.delete));
     expect(trash).not.toHaveBeenCalled();
-    expect(container.querySelector('[data-testid="library-trash-confirm"]')?.textContent).toContain('Viltu eyða 2 skrám?');
+    expect(document.querySelector('[data-testid="library-trash-confirm"]')?.textContent).toContain('Viltu eyða 2 skrám?');
     await click(button(d.confirmButton));
     expect(trash).toHaveBeenCalledExactlyOnceWith(SLUG, [id(1), id(3)]);
     const summary = container.querySelector('[data-testid="library-trash-summary"]')!;
@@ -185,7 +188,6 @@ describe('LibrarySelect', () => {
 
   it('in the grid, a picked card is marked and its link still opens the details', async () => {
     await render(<LibrarySelect tenantSlug={SLUG} view="grid" files={files} activeId={null} trash={vi.fn()} />);
-    await click(button(d.library.select));
     await click(boxes()[1]);
     expect(container.querySelectorAll('li.picked')).toHaveLength(1);
     expect(cards().map((a) => a.getAttribute('href'))).toEqual(files.map((f) => f.href));
@@ -194,7 +196,6 @@ describe('LibrarySelect', () => {
   it('a failed call says so and deletes nothing', async () => {
     const trash = vi.fn(async () => ({ ok: false as const, code: 'error' as const }));
     await render(<LibrarySelect tenantSlug={SLUG} view="grid" files={files} activeId={null} trash={trash} />);
-    await click(button(d.library.select));
     await click(boxes()[0]);
     await click(button(d.delete));
     await click(button(d.confirmButton));

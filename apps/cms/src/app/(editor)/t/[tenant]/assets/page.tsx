@@ -3,20 +3,21 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { SearchShortcut } from '@/editor/SearchShortcut';
-import { AssetDetail } from '@/editor/media/AssetDetail';
+import { StatusTabs } from '@/editor/StatusTabs';
+import { SubmitOnChange } from '@/editor/media/SubmitOnChange';
+import { AssetPanel } from '@/editor/media/AssetPanel';
 import type { LibraryFile } from '@/editor/media/LibraryFiles';
 import { LibrarySelect } from '@/editor/media/LibrarySelect';
-import { isLibraryFiltered, libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, MAX_LIBRARY_PAGE, parseLibraryState, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
+import { libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, MAX_LIBRARY_PAGE, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
-import { assetUse, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts } from '@/editor/server/library';
+import { assetUse, countLibraryFiles, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts } from '@/editor/server/library';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
-import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { TopBar } from '@/ui/TopBar';
@@ -65,11 +66,19 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   const documents = takesDocuments(tenant.slug);
   const title = documents ? t.library.titleDocuments : t.library.title;
 
-  const [summary, listed, detail] = await Promise.all([
+  const tabFilters: (LibraryFilter | null)[] = documents ? [null, 'images', 'documents', 'missing-alt', 'unused'] : [null, 'missing-alt', 'unused'];
+  const [summary, listed, detail, counts] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
     loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
+    countLibraryFiles(client, tenant.id, state.q, tabFilters),
   ]);
+  const tabs = tabFilters.map((filter, i) => ({
+    label: filter === null ? t.entries.filter.all : FILTER_LABELS[filter],
+    count: counts[i],
+    href: href({ filter, page: 1, file: null }),
+    current: state.filter === filter,
+  }));
   const usageCounts = state.view === 'list' ? await loadUsageCounts(client, tenant.id, listed.files.map((f) => f.id)) : null;
   const files: LibraryFile[] = listed.files.map((f) => ({
     id: f.id,
@@ -88,7 +97,6 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   }));
 
   const empty = summary.files === 0;
-  const filtered = isLibraryFiltered(state);
   const openFile = detail === null ? null : state.file;
   const closeHref = href({ file: null });
 
@@ -98,31 +106,29 @@ export default async function LibraryPage({ params, searchParams }: Props) {
       <main className={detail ? 'page page-lib has-file' : 'page page-lib'}>
         <SearchShortcut inputId="library-search" />
         <div className="head">
-          <div className="lib-h">
+          <div className="head-t">
             <h1>{title}</h1>
             {empty ? null : (
-              <p className="help" data-testid="library-summary">
-                {filesLine(summary.files)} · {formatBytes(summary.bytes)}
-                {summary.unused > 0 ? (
-                  <>
-                    {' · '}
-                    <Link href={libraryHref(base, { ...state, filter: 'unused', page: 1, file: null })}>{unusedLine(summary.unused)}</Link>
-                  </>
-                ) : null}
+              <p className="lede" data-testid="library-summary">
+                {filesLine(summary.files)}
+                {summary.unused > 0 ? ` · ${unusedLine(summary.unused)}` : null} · {formatBytes(summary.bytes)}
+                <span className="lib-drop-hint"> · {t.library.dropHint}</span>
               </p>
             )}
           </div>
           <LibraryUpload tenantId={tenant.id} tenantSlug={tenant.slug} documents={documents} newestHref={libraryHref(base, { ...state, q: '', filter: null, sort: 'newest', page: 1, file: null })} showButton={!empty} />
         </div>
         {empty ? null : (
-          <div className="lib-tools">
-            <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="tools">
-              <div className="search">
+          <div className="list-bar lib-tools">
+            <StatusTabs label={t.library.filter.label} tabs={tabs} />
+            <div className="lib-right">
+            <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="lib-find">
+              <div className="search list-search">
                 <label htmlFor="library-search" className="sr-only">
                   {t.library.search}
                 </label>
                 <Icon name="search" />
-                <input id="library-search" name="q" type="search" placeholder={t.library.search} maxLength={MAX_QUERY_LENGTH} defaultValue={state.q} />
+                <input id="library-search" name="q" type="search" enterKeyHint="search" placeholder={t.library.searchShort} maxLength={MAX_QUERY_LENGTH} defaultValue={state.q} />
                 <span className="kbd" aria-hidden="true">
                   /
                 </span>
@@ -132,41 +138,23 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               <label htmlFor="library-sort" className="sr-only">
                 {t.library.sort.label}
               </label>
-              <select id="library-sort" name="sort" defaultValue={state.sort}>
-                {LIBRARY_SORTS.map((sort) => (
-                  <option key={sort} value={sort}>
-                    {t.library.sort[sort]}
-                  </option>
-                ))}
-              </select>
-              <Button type="submit">{t.entries.filter.submit}</Button>
+              <SubmitOnChange id="library-sort" name="sort" defaultValue={state.sort} options={LIBRARY_SORTS.map((sort) => ({ value: sort, label: t.library.sort[sort] }))} />
             </form>
-            <div className="lib-chips">
-              {(documents ? (['images', 'documents', 'missing-alt', 'unused'] as const) : (['missing-alt', 'unused'] as const)).map((filter) => (
-                <Link
-                  key={filter}
-                  href={href({ filter: state.filter === filter ? null : filter, page: 1, file: null })}
-                  className="chip"
-                  aria-current={state.filter === filter ? 'true' : undefined}
-                >
-                  {state.filter === filter ? <Icon name="check" /> : null}
-                  {FILTER_LABELS[filter]}
-                </Link>
-              ))}
-              {filtered ? (
-                <Link href={libraryHref(base, { ...state, q: '', filter: null, page: 1, file: null })} className="inline-flex min-h-[44px] items-center px-2 text-sm">
-                  {t.entries.filter.clear}
-                </Link>
-              ) : null}
-              <span className="lib-views">
-                <Link href={href({ view: 'grid' })} className="icbtn" aria-label={t.library.view.grid} aria-current={state.view === 'grid' ? 'true' : undefined}>
-                  <Icon name="grid" />
-                </Link>
-                <Link href={href({ view: 'list' })} className="icbtn" aria-label={t.library.view.list} aria-current={state.view === 'list' ? 'true' : undefined}>
-                  <Icon name="bulletList" />
-                </Link>
-              </span>
+            {state.q ? (
+              <Link href={href({ q: '', page: 1, file: null })} className="list-clear">
+                {t.entries.filter.clear}
+              </Link>
+            ) : null}
+            <span className="lib-views">
+              <Link href={href({ view: 'grid' })} className="icbtn" aria-label={t.library.view.grid} aria-current={state.view === 'grid' ? 'true' : undefined}>
+                <Icon name="grid" />
+              </Link>
+              <Link href={href({ view: 'list' })} className="icbtn" aria-label={t.library.view.list} aria-current={state.view === 'list' ? 'true' : undefined}>
+                <Icon name="bulletList" />
+              </Link>
+            </span>
             </div>
+            <div id={SELECTION_SLOT_ID} className="lib-select-slot" />
           </div>
         )}
         <div className={detail ? 'lib has-panel' : 'lib'}>
@@ -200,7 +188,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
             )}
           </div>
           {detail ? (
-            <AssetDetail
+            <AssetPanel
               key={detail.file.id}
               file={detail.file}
               url={detail.url}

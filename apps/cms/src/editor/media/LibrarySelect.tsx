@@ -1,15 +1,25 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { trashAssetsAction, type TrashAssetsResult, type TrashUse } from '@/app/(editor)/t/[tenant]/trash-actions';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
 import { Notice } from '@/ui/Notice';
 import { UsesList } from '../trash/UsesList';
 import { selectedLine, trashedLine } from '../trash/words';
-import type { LibraryView } from './library-filter';
+import { SELECTION_SLOT_ID, type LibraryView } from './library-filter';
 import { LibraryFiles, type LibraryFile } from './LibraryFiles';
+import { TrashQuestion } from './TrashQuestion';
+
+/** The bar in the toolbar's slot, once the page has it; in place before that, or where there is none. */
+function SelectionSlot({ children }: { children: ReactNode }) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => setSlot(document.getElementById(SELECTION_SLOT_ID)), []);
+  return slot ? createPortal(children, slot) : <>{children}</>;
+}
 
 type Props = {
   tenantSlug: string;
@@ -23,20 +33,21 @@ type Props = {
 type Summary = { trashed: number; inUse: { id: string; filename: string; uses: TrashUse[] }[]; failed: boolean; signedOut: boolean };
 
 /**
- * The library's files with „Eyða" for several at once (H2, docs-1.0:docs/plans/2026-12-03-trash.md section
- * 7): „Velja skrár" gives each file a checkbox; „Eyða" asks first and sends the picked files to the
- * trash in one call (`api.trash_assets`, at most 200). Then a short summary: how many went to the
- * trash, and each file refused because it is in use, with the entries that use it. Files that went
+ * The library's files with „Eyða" for several at once (H2; Phase C, workstream 2): every card has a
+ * checkbox, and once one is ticked a bar over the toolbar's tabs says how many, with „Hætta við"
+ * and „Eyða". „Eyða" asks
+ * first, in a dialog, and sends the ticked files to the trash in one call (`api.trash_assets`, at
+ * most 200). Then a short summary beside the files: how many went to the trash, and each file
+ * refused because it is in use, with the entries that use it (those stay ticked). Files that went
  * are hidden at once and the page is read again.
  */
 export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trashAssetsAction }: Props) {
   const router = useRouter();
-  const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [gone, setGone] = useState<ReadonlySet<string>>(new Set());
   const [summary, setSummary] = useState<Summary | null>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
   const d = t.trash;
 
   const shown = files.filter((f) => !gone.has(f.id));
@@ -48,22 +59,14 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
       else next.add(id);
       return next;
     });
-  const stop = () => {
-    setSelecting(false);
-    setSelected(new Set());
-    setAsking(false);
-  };
 
   const run = async () => {
-    setBusy(true);
     let answer: TrashAssetsResult;
     try {
       answer = await trash(tenantSlug, picked);
     } catch {
       answer = { ok: false, code: 'error' };
     }
-    setBusy(false);
-    setAsking(false);
     if (!answer.ok) {
       setSummary({ trashed: 0, inUse: [], failed: answer.code !== 'auth', signedOut: answer.code === 'auth' });
       return;
@@ -74,43 +77,33 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
     setSummary({ trashed: went.length, inUse, failed: answer.results.some((r) => r.result === 'not_found' || r.result === 'tenant_inactive'), signedOut: false });
     setGone((current) => new Set([...current, ...went]));
     setSelected(new Set(inUse.map((r) => r.id)));
-    if (inUse.length === 0) setSelecting(false);
     if (went.length > 0) router.refresh();
   };
 
   return (
     <>
-      <div className="lib-select" data-testid="library-select">
-        {selecting ? (
-          <>
-            <span className="text-sm" aria-live="polite">
-              {selectedLine(picked.length)}
-            </span>
-            <Button variant="danger" size="sm" disabled={picked.length === 0 || busy || asking} onClick={() => setAsking(true)}>
-              {d.delete}
-            </Button>
-            <Button size="sm" disabled={busy} onClick={stop}>
-              {d.cancel}
-            </Button>
-          </>
-        ) : (
-          <Button size="sm" onClick={() => setSelecting(true)}>
-            {d.library.select}
+      {picked.length > 0 ? (
+        <SelectionSlot>
+        <div className="lib-select" role="region" aria-label={d.library.selection} data-testid="library-select">
+          <span aria-live="polite">{selectedLine(picked.length)}</span>
+          <Button size="sm" className="lib-select-cancel" onClick={() => setSelected(new Set())}>
+            {d.cancel}
           </Button>
-        )}
-      </div>
+          <Button ref={deleteButton} size="sm" className="lib-select-delete" aria-haspopup="dialog" disabled={asking} onClick={() => setAsking(true)}>
+            {d.delete}
+          </Button>
+        </div>
+        </SelectionSlot>
+      ) : null}
       {asking ? (
-        <Notice as="div" tone="warning" role="alert" data-testid="library-trash-confirm">
-          <strong>{picked.length === 1 ? d.file.confirm : d.library.confirmMany.replace('{n}', String(picked.length))}</strong>
-          <div className="note-acts">
-            <Button variant="danger" size="sm" disabled={busy} onClick={() => void run()}>
-              {busy ? d.deleting : d.confirmButton}
-            </Button>
-            <Button size="sm" disabled={busy} onClick={() => setAsking(false)}>
-              {d.cancel}
-            </Button>
-          </div>
-        </Notice>
+        <Dialog
+          title={picked.length === 1 ? d.file.title : d.library.titleMany.replace('{n}', String(picked.length))}
+          onClosed={() => setAsking(false)}
+          returnFocus={deleteButton}
+          testId="library-trash-confirm"
+        >
+          {(close, lock) => <TrashQuestion count={picked.length} run={run} close={close} lock={lock} />}
+        </Dialog>
       ) : null}
       {summary ? (
         <Notice as="div" tone={summary.inUse.length > 0 || summary.failed || summary.signedOut ? 'warning' : 'success'} role="status" data-testid="library-trash-summary">
@@ -124,7 +117,7 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
           {summary.signedOut ? <p>{t.editor.signedOut}</p> : summary.failed ? <p>{d.failed}</p> : null}
         </Notice>
       ) : null}
-      <LibraryFiles view={view} files={shown} activeId={activeId} selection={selecting ? { selected, toggle } : undefined} />
+      <LibraryFiles view={view} files={shown} activeId={activeId} selection={{ selected, toggle }} />
     </>
   );
 }

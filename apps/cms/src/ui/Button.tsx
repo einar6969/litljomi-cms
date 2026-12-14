@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 
 /** `primary` is green and only for sending something out; `ink` is the everyday primary action. */
 export type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'quiet' | 'danger';
@@ -12,7 +12,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   danger: 'btn-off',
 };
 
-type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize };
+type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize; ref?: Ref<HTMLButtonElement> };
 
 /** The classes of a button, for a control that is not a `<button>` (a link or a file picker). */
 export const buttonClasses = (variant: ButtonVariant = 'secondary', size: ButtonSize = 'default'): string =>

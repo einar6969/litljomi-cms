@@ -145,7 +145,6 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton, do
       />
       {showButton ? (
         <div className="lib-up">
-          <span className="help lib-drop-hint">{t.upload.drop}</span>
           <Button variant="ink" onClick={() => input.current?.click()}>
             <Icon name="upload" />
             {t.library.upload}

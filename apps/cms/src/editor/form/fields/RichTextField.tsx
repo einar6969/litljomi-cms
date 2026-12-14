@@ -202,6 +202,16 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
   const [linkInvalid, setLinkInvalid] = useState(false);
   // The library's picker, open to insert an image at the cursor or to replace the selected one.
   const [picking, setPicking] = useState<'insert' | SelectedImage | null>(null);
+  // The alt text this use keeps when its image is replaced, for the picker's pane: the editor's own,
+  // or '' when it is still the previous file's default (altOnReplace), once that default is known.
+  const [keptAlt, setKeptAlt] = useState('');
+  const replace = (target: SelectedImage) => {
+    setKeptAlt(target.alt.trim() === '' ? '' : target.alt);
+    setPicking(target);
+    void previews?.get(target.ref).then((previous) => {
+      if (previous !== null && target.alt === (previous.defaultAlt ?? '')) setKeptAlt('');
+    });
+  };
 
   const chain = () => editor.chain().focus();
   const toggle = (name: keyof typeof active, text: string, run: () => boolean, glyph: ReactNode) => (
@@ -222,6 +232,11 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
   const pick = (file: PickedFile, target: 'insert' | SelectedImage) => {
     if (target === 'insert') {
       insertImage(editor, file);
+      return;
+    }
+    // The pane gave this use its alt text: it is taken as it is, if the image is still where it was.
+    if (file.alt !== undefined) {
+      if (!editor.isDestroyed && imageAt(editor, target.pos)?.ref === target.ref) replaceImage(editor, target.pos, file, file.alt);
       return;
     }
     // The alt text is kept only if the editor changed it from the previous file's default.
@@ -334,7 +349,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
             {t.editor.image.alt}
             <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
           </label>
-          <Button size="sm" aria-haspopup="dialog" onClick={() => setPicking(image)}>
+          <Button size="sm" aria-haspopup="dialog" onClick={() => replace(image)}>
             {t.editor.image.replace}
           </Button>
           <Button variant="danger" size="sm" onClick={() => removeImage(editor, image.pos)}>
@@ -360,6 +375,7 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
         <LibraryPicker
           mode="one"
           fieldLabel={label}
+          currentAlt={picking === 'insert' ? '' : keptAlt}
           onPick={([file]) => {
             if (file) pick(file, picking);
           }}

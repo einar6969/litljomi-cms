@@ -75,6 +75,35 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await expect(imageField(page).getByRole('button', { name: t.editor.image.fromLibrary })).toBeFocused();
   });
 
+  await test.step("the pane's „Alt-texti hér“ gives this use its own alt text and leaves the file's default as it was", async () => {
+    await createNews(page);
+    await page.getByLabel(TITLE).fill(`Myndaval 3 ${token}`);
+    await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
+    await searchPicker(page, token);
+    await options(page).filter({ hasText: `val-${token}.jpg` }).click();
+    const alt = picker(page).getByLabel(t.picker.alt);
+    await expect(alt).toHaveValue(`Rúgbrauð ${token}`);
+    await expect(picker(page).getByTestId('picker-pane')).toContainText(t.picker.altFromDefault);
+    // „Hætta við“ changes nothing.
+    await alt.fill(`Ekki þetta ${token}`);
+    await picker(page).getByRole('button', { name: t.trash.cancel }).click();
+    await expect(picker(page)).toHaveCount(0);
+    await expect(page.getByTestId('field-image-preview')).toHaveCount(0);
+    // Chosen with an alt text of its own, the field takes it.
+    await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
+    await searchPicker(page, token);
+    await options(page).filter({ hasText: `val-${token}.jpg` }).click();
+    await picker(page).getByLabel(t.picker.alt).fill(`Brauð á borði ${token}`);
+    await picker(page).getByRole('button', { name: t.picker.confirmOne }).click();
+    await expect(page.locator('#field-image-alt')).toHaveValue(`Brauð á borði ${token}`);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    // The file's default alt text is as it was.
+    await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
+    await searchPicker(page, token);
+    await expect(options(page).filter({ hasText: `val-${token}.jpg` })).toHaveAccessibleName(`val-${token}.jpg, Rúgbrauð ${token}`);
+    await picker(page).getByRole('button', { name: t.trash.cancel }).click();
+  });
+
   await test.step('replacing the image by upload keeps the alt text of this use', async () => {
     await page.locator('#field-image-alt').fill(`Mín lýsing ${token}`);
     await page.locator('#field-image').setInputFiles(jpeg(`Skipti ${token}.jpg`));

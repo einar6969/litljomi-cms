@@ -24,6 +24,8 @@ const UPLOAD_PREFIX = `${SUPABASE_URL}/storage/v1/object/media-private/`;
 
 const jpeg = (name: string) => ({ name, mimeType: 'image/jpeg', buffer: JPEG });
 const cards = (page: Page) => page.getByTestId('library-grid').getByRole('link');
+/** A counted tab of the library's toolbar, named by its label and its count. */
+const tab = (page: Page, label: string) => page.getByRole('navigation', { name: t.library.filter.label }).getByRole('link', { name: new RegExp(`^${label} \\d+$`) });
 const queueRow = (page: Page, name: string): Locator => page.getByTestId('upload-queue').getByRole('listitem').filter({ hasText: name });
 
 /** Uploads the files through the library's own button and waits for the batch's sentence. */
@@ -36,7 +38,8 @@ async function uploadInLibrary(page: Page, files: ReturnType<typeof jpeg>[], res
 
 async function search(page: Page, q: string) {
   await page.getByRole('searchbox', { name: t.library.search }).fill(q);
-  await page.getByRole('button', { name: t.entries.filter.submit }).click();
+  // Enter searches: the toolbar has no „Sía" button (Phase C, M1).
+  await page.getByRole('searchbox', { name: t.library.search }).press('Enter');
   await page.waitForURL(new RegExp(`[?&]q=${q}`));
 }
 
@@ -104,11 +107,14 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
       await expect(cards(page)).toHaveCount(3);
 
       // The unused filter leaves out the image the draft uses; the missing-alt filter keeps all three.
-      await page.getByRole('link', { name: t.library.filter.unused, exact: true }).click();
+      await expect(tab(page, t.entries.filter.all)).toHaveAccessibleName(`${t.entries.filter.all} 3`);
+      await tab(page, t.library.filter.unused).click();
       await expect(page).toHaveURL(/filter=unused/);
+      await expect(tab(page, t.library.filter.unused)).toHaveAttribute('aria-current', 'true');
+      await expect(tab(page, t.library.filter.unused)).toHaveAccessibleName(`${t.library.filter.unused} 2`);
       await expect(cards(page)).toHaveCount(2);
       await expect(cards(page).filter({ hasText: `notkun-${token}` })).toHaveCount(0);
-      await page.getByRole('link', { name: t.library.filter.missingAlt }).click();
+      await tab(page, t.library.filter.missingAlt).click();
       await expect(page).toHaveURL(/filter=missing-alt/);
       await expect(cards(page)).toHaveCount(3);
 
@@ -124,13 +130,15 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
       await page.getByRole('link', { name: t.library.view.grid }).click();
       await expect(cards(page)).toHaveCount(3);
 
-      // A file's details: on wide screens beside the files, below 1024 px over them.
+      // A file's details: from 1024 px beside the files, below in a sheet over them (Phase C, M1).
       await cards(page).filter({ hasText: `notkun-${token}` }).click();
       await expect(page).toHaveURL(new RegExp(`file=${used}`));
       const panel = page.getByTestId('asset-panel');
-      await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
-      await expect(page.getByTestId('library-grid')).toBeVisible({ visible: width >= 1024 });
-      await expect(panel.getByRole('link', { name: t.library.detail.back })).toBeVisible({ visible: width < 1024 });
+      const sheet = page.getByTestId('asset-sheet');
+      if (width >= 1024) await expect(panel.getByRole('heading', { level: 2 })).toBeFocused();
+      else await expect(sheet.getByRole('heading', { level: 2 })).toHaveText(`notkun-${token}.jpg`);
+      await expect(sheet).toBeVisible({ visible: width < 1024 });
+      await expect(page.getByTestId('library-grid')).toBeAttached();
       const usage = page.getByTestId('asset-usage');
       await expect(usage.getByRole('link', { name: `Kökufrétt ${token}` })).toBeVisible();
       await expect(usage).toContainText(t.library.usage.draft);
@@ -145,7 +153,7 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
 
       // Closing returns to the files and focus to the card.
       if (width >= 1024) await panel.getByRole('link', { name: t.library.detail.close }).click();
-      else await panel.getByRole('link', { name: t.library.detail.back }).click();
+      else await sheet.getByRole('button', { name: t.app.helpDialog.close }).click();
       await expect(page).not.toHaveURL(/file=/);
       await expect(cards(page).filter({ hasText: `notkun-${token}` })).toBeFocused();
     });
@@ -182,6 +190,17 @@ test('the library with the keyboard only', async ({ page }) => {
   await expect(first).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(second).not.toBeFocused();
+
+  // The current card's checkbox is the stop before it (Phase C, M1): Space ticks it, and the bar says so.
+  await first.focus();
+  await page.keyboard.press('Shift+Tab');
+  const box = page.getByTestId('library-grid').getByRole('checkbox').first();
+  await expect(box).toBeFocused();
+  await page.keyboard.press('Space');
+  await expect(box).toBeChecked();
+  await expect(page.getByTestId('library-select')).toContainText('1 skrá valin');
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('library-select')).toHaveCount(0);
 
   // Enter opens the details and moves focus to their heading; Escape closes them and focus returns.
   await first.focus();

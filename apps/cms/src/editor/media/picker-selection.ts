@@ -8,9 +8,13 @@ import { t } from '@/i18n/is';
 /** The stored value of an image field: an asset reference with this use's alt text (§5.2). */
 export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
 
-/** A file as the picker hands it to a form: its id and its default alt text. */
-/** A chosen file; `filename` when the picker listed it (a document link names it, LB-32). */
-export type PickedFile = { id: string; defaultAlt: string | null; filename?: string };
+/**
+ * A file as the picker hands it to a form: its id, its default alt text, `filename` when the picker
+ * listed it (a document link names it, LB-32), and `alt`, the alt text for this use as the picker's
+ * pane left it, when the pane showed the file (Phase C, M2). The default alt text is never written
+ * from the picker.
+ */
+export type PickedFile = { id: string; defaultAlt: string | null; filename?: string; alt?: string };
 
 /** One file for an image field, or several for a list of images. */
 export type PickMode = 'one' | 'many';
@@ -36,11 +40,18 @@ export function selectUploaded(selected: readonly string[], ids: readonly string
 }
 
 /**
- * An image field's value for a chosen file. Its alt text is the file's default, unless the field
- * already has its own: replacing an image keeps the alt text the editor wrote for this use.
+ * The alt text a use of a file starts from: the field's own, when it has one (replacing an image
+ * keeps the alt text the editor wrote for this use), else the file's default.
+ */
+export const startingAlt = (file: Pick<PickedFile, 'defaultAlt'>, currentAlt = ''): string => (currentAlt.trim() !== '' ? currentAlt : (file.defaultAlt ?? ''));
+
+/**
+ * An image field's value for a chosen file. Its alt text is the one the picker's pane gave it, even
+ * an empty one (an editor may mark an image as decoration); for a file the pane never showed,
+ * where the use starts from (`startingAlt`).
  */
 export function imageValueOf(file: PickedFile, currentAlt = ''): ImageValue {
-  return { _ref: file.id, _kind: 'asset', alt: currentAlt.trim() !== '' ? currentAlt : (file.defaultAlt ?? '') };
+  return { _ref: file.id, _kind: 'asset', alt: file.alt ?? startingAlt(file, currentAlt) };
 }
 
 /**

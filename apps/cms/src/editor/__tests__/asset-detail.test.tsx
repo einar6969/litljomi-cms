@@ -174,10 +174,10 @@ describe('AssetDetail', () => {
     await render(detail({ closeHref: '/t/demo/assets' }));
     const heading = $('#asset-panel-title')!;
     expect(document.activeElement).toBe(heading);
-    expect(heading.textContent).toBe(t.library.detail.title);
+    // The panel is headed by the file's name (Phase C, M1).
+    expect(heading.textContent).toBe($('[data-testid="asset-filename"]')!.textContent);
     const close = link(t.library.detail.close)!;
     expect(close.getAttribute('href')).toBe('/t/demo/assets');
-    expect(link(t.library.detail.back)?.getAttribute('href')).toBe('/t/demo/assets');
     const clicks = vi.fn((e: Event) => e.preventDefault());
     close.addEventListener('click', clicks);
     await act(async () => $<HTMLInputElement>('#asset-alt')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));

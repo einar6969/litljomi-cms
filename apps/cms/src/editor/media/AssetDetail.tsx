@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { assetPreviewAction, updateAssetAction, updateAssetTextAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
+import { AltMissing } from '@/ui/AltMissing';
 import { Button } from '@/ui/Button';
 import { Field, fieldHelpId } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
@@ -56,6 +57,8 @@ type Props = {
    * the library. Without them the panel offers no „Eyða".
    */
   trash?: { tenantSlug: string; libraryHref: string };
+  /** Inside a bottom sheet (below 1024 px, `AssetSheet`): the sheet has the heading and the close button. */
+  sheet?: boolean;
 };
 
 type Notice = 'focalSaved' | 'saved' | 'updateError' | 'previewError' | 'auth';
@@ -95,7 +98,7 @@ const inTextField = (target: EventTarget | null) =>
  * it opens, and its close link, or Escape outside a text field, goes back to the files. On the
  * file's own page it is the page's content.
  */
-export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash }: Props) {
+export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash, sheet = false }: Props) {
   const [url, setUrl] = useState(initialUrl);
   const isDocument = file.mime === 'application/pdf';
   const [resigns, setResigns] = useState(0);
@@ -108,11 +111,11 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const close = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
-    if (closeHref) heading.current?.focus();
+    if (closeHref && !sheet) heading.current?.focus();
   }, [file.id]);
 
   useEffect(() => {
-    if (!closeHref) return;
+    if (!closeHref || sheet) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented || inTextField(event.target)) return;
       close.current?.click();
@@ -177,80 +180,81 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     onChange: (e: { target: { value: string } }) => setTexts((s) => ({ ...s, [name]: e.target.value })),
   });
 
+  const facts = (
+    <dl className="lib-facts mono">
+      <dt>{t.library.col.type}</dt>
+      <dd data-testid="asset-type">{kindLabel(file.mime)}</dd>
+      {isDocument ? null : (
+        <>
+          <dt>{t.library.col.dimensions}</dt>
+          <dd data-testid="asset-dimensions">{t.asset.dimensions.replace('{width}', String(file.width)).replace('{height}', String(file.height))}</dd>
+        </>
+      )}
+      <dt>{t.library.col.size}</dt>
+      <dd data-testid="asset-size">{formatBytes(file.bytes)}</dd>
+      <dt>{t.library.col.uploaded}</dt>
+      <dd data-testid="asset-uploaded">
+        <time dateTime={file.createdAt}>{file.uploaded}</time>
+      </dd>
+    </dl>
+  );
+
+  const original = (
+    <a href={originalHref} target="_blank" rel="noreferrer" className="btn btn-line btn-sm lib-original" aria-label={t.library.detail.original}>
+      {t.library.detail.openOriginal}
+      <Icon name="arrowUpRight" />
+    </a>
+  );
+
   return (
-    <section className="card lib-panel" aria-labelledby={`${ID}-panel-title`} data-testid="asset-panel">
-      {closeHref ? (
-        <Link href={closeHref} className="back">
-          <Icon name="chevronLeft" />
-          {t.library.detail.back}
-        </Link>
-      ) : null}
-      <div className="lib-panel-h">
-        <h2 id={`${ID}-panel-title`} ref={heading} tabIndex={-1}>
-          {t.library.detail.title}
-        </h2>
-        {closeHref ? (
-          <Link ref={close} href={closeHref} scroll={false} className="icbtn lib-close" aria-label={t.library.detail.close}>
-            <Icon name="close" size={20} />
-          </Link>
-        ) : null}
-      </div>
+    <section className={sheet ? 'lib-panel lib-sheet' : 'lib-panel'} aria-labelledby={sheet ? undefined : `${ID}-panel-title`} data-testid="asset-panel">
+      {sheet ? null : (
+        <div className="lib-panel-h">
+          <h2 id={`${ID}-panel-title`} ref={heading} tabIndex={-1} data-testid="asset-filename">
+            {file.filename}
+          </h2>
+          {closeHref ? (
+            <Link ref={close} href={closeHref} scroll={false} className="icbtn lib-close" aria-label={t.library.detail.close}>
+              <Icon name="close" size={20} />
+            </Link>
+          ) : null}
+        </div>
+      )}
       {isDocument ? (
         <div className="thumb lib-doc" data-testid="asset-document">
           <Icon name="file" size={20} />
           <span>{t.library.pdf}</span>
         </div>
       ) : url !== null ? (
-        <FocalPointPicker id={ID} url={url} alt={saved.alt} focal={focal} onSave={(point) => void saveFocal(point)} onImageError={() => void previewFailed()} />
+        <div className="lib-preview">
+          <FocalPointPicker id={ID} url={url} alt={saved.alt} focal={focal} onSave={(point) => void saveFocal(point)} onImageError={() => void previewFailed()} />
+        </div>
       ) : (
         <div className="thumb" />
       )}
-      <dl className="meta">
-        <dt>{t.asset.filename}</dt>
-        <dd className="mono min-w-0 break-words" data-testid="asset-filename">
-          {file.filename}
-        </dd>
-        <dt>{t.library.col.type}</dt>
-        <dd data-testid="asset-type">{kindLabel(file.mime)}</dd>
-        <dt>{t.library.col.size}</dt>
-        <dd data-testid="asset-size">{formatBytes(file.bytes)}</dd>
-        {isDocument ? null : (
-          <>
-            <dt>{t.library.col.dimensions}</dt>
-            <dd data-testid="asset-dimensions">{t.asset.dimensions.replace('{width}', String(file.width)).replace('{height}', String(file.height))}</dd>
-          </>
-        )}
-        <dt>{t.library.col.uploaded}</dt>
-        <dd data-testid="asset-uploaded">
-          <time dateTime={file.createdAt}>{file.uploaded}</time>
-        </dd>
-      </dl>
-      <a href={originalHref} target="_blank" rel="noreferrer" className="lib-original">
-        {t.library.detail.original}
-        <Icon name="arrowUpRight" />
-      </a>
       {/* A PDF is only linked to (LB-32): alt text, caption and credit are an image's. */}
       {isDocument ? null : (
-      <form
-        className="lib-texts"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void saveTexts();
-        }}
-      >
-        <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp}>
-          <input type="text" maxLength={MAX_ALT_LENGTH} {...field('alt')} />
-        </Field>
-        <Field label={t.library.detail.caption} htmlFor={`${ID}-caption`} help={t.library.detail.captionHelp}>
-          <textarea rows={3} maxLength={MAX_CAPTION_LENGTH} {...field('caption')} />
-        </Field>
-        <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp}>
-          <input type="text" maxLength={MAX_CREDIT_LENGTH} {...field('credit')} />
-        </Field>
-        <Button type="submit" variant="ink" disabled={saving || same(next, saved)}>
-          {t.library.detail.save}
-        </Button>
-      </form>
+        <form
+          className="lib-texts"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void saveTexts();
+          }}
+        >
+          <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp}>
+            <input type="text" maxLength={MAX_ALT_LENGTH} {...field('alt')} />
+          </Field>
+          {next.alt === '' ? <AltMissing /> : null}
+          <Field label={t.library.detail.caption} htmlFor={`${ID}-caption`} help={t.library.detail.captionHelp}>
+            <textarea rows={2} maxLength={MAX_CAPTION_LENGTH} {...field('caption')} />
+          </Field>
+          <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp}>
+            <input type="text" maxLength={MAX_CREDIT_LENGTH} {...field('credit')} />
+          </Field>
+          <Button type="submit" variant="ink" disabled={saving || same(next, saved)}>
+            {t.library.detail.save}
+          </Button>
+        </form>
       )}
       {live ? <NoticeBox tone="info">{t.library.detail.nextPublish}</NoticeBox> : null}
       {notice === 'auth' ? (
@@ -270,7 +274,15 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         </NoticeBox>
       ) : null}
       <section className="lib-usage" aria-labelledby={`${ID}-usage-title`} data-testid="asset-usage">
-        <h3 id={`${ID}-usage-title`}>{usage.length > 0 ? `${t.library.usage.title} ${usage.length}` : t.library.usage.title}</h3>
+        <h3 id={`${ID}-usage-title`}>
+          {t.library.usage.title}
+          {usage.length > 0 ? (
+            <>
+              {' '}
+              <span className="tab-n">{usage.length}</span>
+            </>
+          ) : null}
+        </h3>
         {usage.length === 0 ? (
           <p className="help">{t.library.usage.none}</p>
         ) : (
@@ -292,7 +304,14 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           </ul>
         )}
       </section>
-      {trash ? <TrashAsset tenantSlug={trash.tenantSlug} assetId={file.id} libraryHref={trash.libraryHref} /> : null}
+      {facts}
+      {trash ? (
+        <TrashAsset tenantSlug={trash.tenantSlug} assetId={file.id} libraryHref={trash.libraryHref}>
+          {original}
+        </TrashAsset>
+      ) : (
+        <div className="lib-foot">{original}</div>
+      )}
     </section>
   );
 }

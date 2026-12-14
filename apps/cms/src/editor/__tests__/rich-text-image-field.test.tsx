@@ -147,7 +147,7 @@ describe('RichTextField with the images option', () => {
     await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
     await act(async () => void editorOf().commands.setTextSelection(7));
     await choose(button(r.image)!);
-    expect(actions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image');
+    expect(actions.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image', null);
     expect(saved(onChange)).toEqual([para('Fyrir '), img(A, 'Rúgbrauð'), para('eftir')]);
     const panel = container.querySelector('[data-testid="field-x-image"]')!;
     expect(panel.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Rúgbrauð');

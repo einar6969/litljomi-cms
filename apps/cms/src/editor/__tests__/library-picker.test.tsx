@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-// Media library L6 (docs-1.0:docs/plans/media-library.md sections 6.3 and 6.4): the library in pick mode, a
-// native dialog over the form. It lists the tenant's images newest first, searches them, selects
+// Media library L6 (docs-1.0:docs/plans/media-library.md sections 6.3 and 6.4) and Phase C's M2: the
+// library in pick mode, a ui/Dialog over the form, with counted tabs and the pane's „Alt-texti hér“. It lists the tenant's images newest first, searches them, selects
 // one or many in the order chosen, uploads inside the dialog (the uploads arrive selected), and is
 // worked with the keyboard: one tab stop, the arrow keys, Space to select, Enter to confirm.
 import { act, type ReactElement } from 'react';
@@ -84,7 +84,7 @@ describe('LibraryPicker', () => {
     await until(() => expect(options()).toHaveLength(3));
     expect(dialog().querySelector('h2')!.textContent).toBe(t.editor.richText.pickFile);
     expect(dialog().querySelector('[data-testid="picker-confirm"]')!.textContent).toBe('Velja skjal');
-    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'document');
+    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'document', null);
   });
 
   it("opens as a modal dialog outside the form, titled for its mode and naming the field, and lists the tenant's images", async () => {
@@ -94,7 +94,7 @@ describe('LibraryPicker', () => {
     const [titleId, fieldId] = dialog().getAttribute('aria-labelledby')!.split(' ');
     expect(document.getElementById(titleId!)!.textContent).toBe(t.picker.titleMany);
     expect(document.getElementById(fieldId!)!.textContent).toBe('Myndir');
-    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image');
+    expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image', null);
     // Each file is an option named by its file name and alt text; its thumbnail is decorative.
     expect(options().map((o) => o.getAttribute('aria-label'))).toEqual(['mynd-1.jpg', 'mynd-2.jpg, Önnur mynd', 'mynd-3.jpg']);
     expect(options()[0]!.querySelector('img')!.getAttribute('alt')).toBe('');
@@ -123,9 +123,9 @@ describe('LibraryPicker', () => {
     await act(async () => options()[0]!.click());
     await act(async () => confirm().click());
     expect(onPick).toHaveBeenCalledWith([
-      { id: id(3), defaultAlt: null },
-      { id: id(2), defaultAlt: 'Önnur mynd' },
-      { id: id(1), defaultAlt: null },
+      { id: id(3), defaultAlt: null, alt: '' },
+      { id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur mynd' },
+      { id: id(1), defaultAlt: null, alt: '' },
     ]);
     expect(onClose).toHaveBeenCalled();
   });
@@ -137,7 +137,7 @@ describe('LibraryPicker', () => {
     expect(options().map((o) => o.getAttribute('aria-selected'))).toEqual(['false', 'true', 'false']);
     expect(dialog().querySelector('[data-testid="picker-confirm"]')!.textContent).toBe(t.picker.confirmOne);
     await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
-    expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd' }]);
+    expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur mynd' }]);
   });
 
   it('is one tab stop worked with the keyboard: arrows move, Space selects, Enter confirms', async () => {
@@ -153,8 +153,8 @@ describe('LibraryPicker', () => {
     await press(options()[2]!, ' ');
     await press(options()[2]!, 'Enter');
     expect(onPick).toHaveBeenCalledWith([
-      { id: id(2), defaultAlt: 'Önnur mynd' },
-      { id: id(3), defaultAlt: null },
+      { id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur mynd' },
+      { id: id(3), defaultAlt: null, alt: '' },
     ]);
   });
 
@@ -163,7 +163,7 @@ describe('LibraryPicker', () => {
     options()[0]!.focus();
     await press(options()[0]!, 'ArrowRight');
     await press(options()[1]!, 'Enter');
-    expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd' }]);
+    expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur mynd' }]);
   });
 
   it('searches, says when nothing matches, and clears the search', async () => {
@@ -174,11 +174,11 @@ describe('LibraryPicker', () => {
     await type(search, 'brauð');
     await act(async () => search.form!.requestSubmit());
     await until(() => expect(dialog().textContent).toContain(t.library.none));
-    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, 'brauð', 1, 'image');
+    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, 'brauð', 1, 'image', null);
     mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1)], hasMore: false });
     await act(async () => button(t.entries.filter.clear)!.click());
     await until(() => expect(options()).toHaveLength(1));
-    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 1, 'image');
+    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 1, 'image', null);
   });
 
   it('shows the empty library with its sentence', async () => {
@@ -194,7 +194,7 @@ describe('LibraryPicker', () => {
     mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1), file(2), file(3), file(4)], hasMore: false });
     await act(async () => button(t.library.more)!.click());
     await until(() => expect(options()).toHaveLength(4));
-    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 2, 'image');
+    expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 2, 'image', null);
     expect(options()[1]!.getAttribute('aria-selected')).toBe('true');
     expect(button(t.library.more)).toBeUndefined();
   });
@@ -233,14 +233,14 @@ describe('LibraryPicker', () => {
     await until(() => expect(mocks.registerAssetAction).toHaveBeenCalledTimes(2));
     mocks.pickerFilesAction.mockClear();
     await act(async () => releaseFirst());
-    await until(() => expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image'));
+    await until(() => expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image', null));
     expect(dialog().querySelector('[data-testid="upload-summary"]')!.textContent).toBe(t.upload.resultMany.replace('{n}', '2'));
     const [first, second] = mocks.registerAssetAction.mock.calls.map((c) => c[1] as string);
     await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
     expect(onPick).toHaveBeenCalledWith([
-      { id: id(1), defaultAlt: null },
-      { id: first, defaultAlt: null },
-      { id: second, defaultAlt: null },
+      { id: id(1), defaultAlt: null, alt: '' },
+      { id: first, defaultAlt: null, alt: '' },
+      { id: second, defaultAlt: null, alt: '' },
     ]);
   });
 
@@ -255,7 +255,7 @@ describe('LibraryPicker', () => {
     await until(() => expect(mocks.registerAssetAction).toHaveBeenCalledTimes(1));
     await until(() => expect(dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.disabled).toBe(false));
     await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
-    expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null }]);
+    expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' }]);
   });
 
   it('names a refused upload on its row and selects nothing for it', async () => {
@@ -284,5 +284,71 @@ describe('LibraryPicker', () => {
     expect(document.activeElement).toBe(dialog().querySelector('input[type="search"]'));
     await act(async () => root.render(<EditorTenantProvider value={TENANT}>{null}</EditorTenantProvider>));
     expect(document.activeElement).toBe(opener);
+  });
+
+  it('offers counted tabs, and lists a tab\'s files through the action', async () => {
+    mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1), file(2), file(3)], hasMore: false, counts: { all: 3, unused: 1, 'missing-alt': 2 } });
+    await open('one');
+    const tabs = [...dialog().querySelectorAll<HTMLButtonElement>('button.tab')];
+    expect(tabs.map((b) => b.textContent)).toEqual([`${t.entries.filter.all} 3`, `${t.library.filter.unused} 1`, `${t.library.filter.missingAlt} 2`]);
+    expect(tabs[0]!.getAttribute('aria-current')).toBe('true');
+    await act(async () => tabs[2]!.click());
+    await until(() => expect(mocks.pickerFilesAction).toHaveBeenLastCalledWith(TENANT.slug, '', 1, 'image', 'missing-alt'));
+    expect(dialog().querySelector('button.tab[aria-current]')!.textContent).toContain(t.library.filter.missingAlt);
+  });
+
+  it('shows the selected file in the pane with this use\'s alt text: from the default, edited per file, never written back', async () => {
+    const { onPick } = await open('many');
+    const pane = () => dialog().querySelector<HTMLElement>('[data-testid="picker-pane"]')!;
+    const alt = () => pane().querySelector<HTMLInputElement>('[data-testid="picker-alt"]');
+    expect(alt()).toBeNull();
+    expect(pane().textContent).toContain(t.picker.paneEmpty);
+    await act(async () => options()[1]!.click());
+    expect(alt()!.value).toBe('Önnur mynd');
+    expect(pane().textContent).toContain(t.picker.altFromDefault);
+    await type(alt()!, 'Mynd af köku');
+    expect(pane().textContent).toContain(t.picker.altHere);
+    // A file without alt text says so; emptied, the help line warns.
+    await act(async () => options()[0]!.click());
+    expect(alt()!.value).toBe('');
+    expect(pane().textContent).toContain(t.picker.altNone);
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([
+      { id: id(2), defaultAlt: 'Önnur mynd', alt: 'Mynd af köku' },
+      { id: id(1), defaultAlt: null, alt: '' },
+    ]);
+    // Nothing but the picker's own reads and the form's handover: the default alt text is not written.
+    expect(Object.keys(mocks).filter((k) => k !== 'pickerFilesAction' && k !== 'ensureThumbnailAction' && mocks[k as keyof typeof mocks].mock.calls.length > 0)).toEqual([]);
+  });
+
+  it('starts the pane from the field\'s own alt text when there is one', async () => {
+    const onPick = vi.fn();
+    await render(<LibraryPicker mode="one" fieldLabel="Mynd" currentAlt="Okkar eigin lýsing" onPick={onPick} onClose={vi.fn()} />);
+    await until(() => expect(options()).toHaveLength(3));
+    await act(async () => options()[1]!.click());
+    expect(dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!.value).toBe('Okkar eigin lýsing');
+    expect(dialog().textContent).toContain(t.picker.altHere);
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd', alt: 'Okkar eigin lýsing' }]);
+  });
+
+  it('„Hætta við“ closes without handing anything over, an edited alt text included', async () => {
+    const { onPick, onClose } = await open('one');
+    await act(async () => options()[1]!.click());
+    await type(dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!, 'Breytt');
+    await act(async () => button(t.trash.cancel)!.click());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it('hands a document over without an alt text, and offers no alt-text tab or pane for it', async () => {
+    const onPick = vi.fn();
+    await render(<LibraryPicker mode="one" kind="document" fieldLabel="Texti" onPick={onPick} onClose={vi.fn()} />);
+    await until(() => expect(options()).toHaveLength(3));
+    expect([...dialog().querySelectorAll('button.tab')].map((b) => b.textContent)).not.toContain(t.library.filter.missingAlt);
+    expect(dialog().querySelector('[data-testid="picker-pane"]')).toBeNull();
+    await act(async () => options()[0]!.click());
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([{ id: id(1), defaultAlt: null, filename: 'mynd-1.jpg' }]);
   });
 });
