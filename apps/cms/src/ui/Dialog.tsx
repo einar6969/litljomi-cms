@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '@/i18n/is';
 import { useDialogExit } from './dialog-exit';
@@ -22,8 +22,12 @@ type Props = {
   returnFocus?: RefObject<HTMLElement | null>;
   /** A sentence that describes the dialog (a question's text), by its id. */
   describedBy?: string;
-  /** The dialog's content; given the function that closes it, for a Cancel button. */
-  children: (close: () => void) => ReactNode;
+  /**
+   * The dialog's content; given the function that closes it, for a Cancel button, and `lock`: while
+   * locked (a request on its way whose answer is said inside), nothing closes it, Escape, the
+   * backdrop and the close button included.
+   */
+  children: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   className?: string;
   testId?: string;
 };
@@ -41,7 +45,17 @@ export function Dialog({ title, shape = 'centred', onClosed, returnFocus, descri
   const titleId = useId();
   const giveFocusBack = () => returnFocus?.current?.focus();
   const leave = useDialogExit(dialog, onClosed);
-  const close = () => leave(giveFocusBack);
+  const lockedRef = useRef(false);
+  const [locked, setLocked] = useState(false);
+  const lock = useCallback((next: boolean) => {
+    lockedRef.current = next;
+    setLocked(next);
+  }, []);
+  const close = () => {
+    if (!lockedRef.current) leave(giveFocusBack);
+  };
+  // A click closes from the backdrop only when it also began there (not a selection dragged out).
+  const downOnBackdrop = useRef(false);
 
   useEffect(() => {
     const element = dialog.current;
@@ -66,23 +80,31 @@ export function Dialog({ title, shape = 'centred', onClosed, returnFocus, descri
       aria-describedby={describedBy}
       data-testid={testId}
       onClose={close}
+      onCancel={(e) => {
+        e.preventDefault();
+        close();
+      }}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
           e.preventDefault();
           close();
         }
       }}
+      onPointerDown={(e) => {
+        downOnBackdrop.current = e.target === e.currentTarget;
+      }}
       onClick={(e) => {
-        if (e.target === e.currentTarget) close();
+        if (e.target === e.currentTarget && downOnBackdrop.current) close();
+        downOnBackdrop.current = false;
       }}
     >
       <div className="dlg-head">
         <h2 id={titleId}>{title}</h2>
-        <button type="button" className="icbtn" aria-label={t.app.helpDialog.close} onClick={close}>
+        <button type="button" className="icbtn" aria-label={t.app.helpDialog.close} disabled={locked} onClick={close}>
           <Icon name="close" />
         </button>
       </div>
-      <div className="dlg-body">{children(close)}</div>
+      <div className="dlg-body">{children(close, lock)}</div>
     </dialog>,
     document.body,
   );

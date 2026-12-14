@@ -133,8 +133,9 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
     // keeps its name as its heading, and its title field stays in the form.
     const titleField = describeFields(type).find((f) => f.key === type.preview.title);
     const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
-    // „Afrita slóð“: the entry's own address on the site; the menu offers it only while it is published.
-    const siteUrl = entrySiteUrl(siteBase, manifest.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null });
+    // „Afrita slóð“: the entry's own address on the site, for an entry the page found published (a
+    // draft has no address yet); the menu offers it only while it is published.
+    const siteUrl = !published ? null : entrySiteUrl(siteBase, manifest.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null });
     return (
       // data-entry: which entry this address shows; a singleton's type address does not carry the id.
       <main className="page page-ed" data-entry={entryId}>

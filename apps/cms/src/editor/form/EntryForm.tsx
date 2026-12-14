@@ -197,16 +197,18 @@ export function EntryForm({
         blocked={blocked}
         // Preview shows the saved draft (spec §7.5, M3-12).
         preview={{ entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null }}
-        history={
+        history={(lock) => (
           <>
             <PublicationSummary publication={publication} />
-            <RevisionHistory entryId={entryId} revisions={revisions} version={autosave.version} disabled={blocked} hasUnsaved={hasUnsaved} />
+            <RevisionHistory entryId={entryId} revisions={revisions} version={autosave.version} disabled={blocked} hasUnsaved={hasUnsaved} onBusyChange={lock} />
           </>
-        }
+        )}
         siteUrl={siteUrl}
         unpublishQuestion={(close) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />}
         // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
-        trashQuestion={trashable ? (close) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} beforeLeave={() => store.clear(entryId)} /> : null}
+        trashQuestion={
+          trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
+        }
         notes={<PublicationNotes publication={publication} />}
       />
       <div className="ed-page">
@@ -353,6 +355,11 @@ function PublicationNotes({ publication }: { publication: Publication }) {
 /** „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus. */
 function UnpublishQuestion({ publication, blocked, close }: { publication: Publication; blocked: boolean; close: () => void }) {
   const questionId = useId();
+  // As the inline question did: it closes once the entry is no longer published.
+  const { published } = publication;
+  useEffect(() => {
+    if (!published) close();
+  }, [published, close]);
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{t.publish.unpublishConfirm}</p>
