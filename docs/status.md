@@ -36,7 +36,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |
 | **Tenant brand marks** (#187) | Deployed. DLD's mark is live (#188). LABAK has none yet and keeps its initial, as does `demo` | Einar sends LABAK's SVG ([onboarding.md](onboarding.md), step 2, says what is needed); it goes in its module by pull request |
-| R11, R15, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
+| R11, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
 
@@ -69,14 +69,14 @@ Reasoned from the code unless it says otherwise.
 
 | ID | P | Issue | Next step |
 |---|---|---|---|
-| R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
 | — | P3 | **The token route makes a preview of two drafts that can't be published:** one that lacks only its address, and one that links to an unpublished entry. It runs the publish validator, as §7.5 says, but publishing also checks these two, outside the validator. Read in the code on 2026-12-15; in November both were seen to end on the site's error page, which isn't tried again since. Kept apart from R21 by Einar | Einar's word: check them in the token route, or say in §7.5 what the validator doesn't cover |
 | R17 | P2 | **The upgrade rehearsal's text in [operations.md](operations.md), section 8, still says nobody has run it.** It was run in full from that text on 2026-12-11 for #157 (R19's migration): production's code with rows, only the new migration applied without a reset, the old code and the new on the upgraded database, then the full suites. Every step worked as written. One trap met on the way is R9's: after the integration suites, the browser sign-in setup needs `pnpm db:reset` and `pnpm seed:local` again | A pull request that takes the "not yet run" line out of section 8, with its review |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |
 | — | P3 | `import` with a report path in a missing folder fails at its very end; everything before it has completed, and a rerun writes the report | — |
-| R6, R9 | P3 | Flaky or order-dependent tests: two timing-dependent ones in `deliver.test.ts` (2026-12-15: „the bound over a long window“ failed once in CI by one look, 144 for at least 145, and a check of one resend failed once locally; both passed when run again), the page-size cap in `live-check.test.ts` (failed once in CI on 2026-12-13), the first `pipeline.integration.test.ts` test on a second run without `pnpm db:reset` (the fake site gets no hit), "publishing for real" in `design.spec.ts`, the rich-text link input in `links.spec.ts` (failed once in the full browser suite on 2026-12-14, the link not found in the text; passed three runs of its own), and two integration tests that need `pnpm db:reset` after the browser suite | — |
+| R6, R9 | P3 | Flaky or order-dependent tests: the first `pipeline.integration.test.ts` test on a second run without `pnpm db:reset` (the fake site gets no hit), "publishing for real" in `design.spec.ts`, the rich-text link input in `links.spec.ts` (failed once in the full browser suite on 2026-12-14, the link not found in the text; passed three runs of its own), and two integration tests that need `pnpm db:reset` after the browser suite. The three unit tests that depended on timing are fixed (2026-12-15) | — |
+| — | P3 | **A failed live check can record `timeout` in place of its real reason,** such as `stale_hash`. Node can fire a timer just before its time, so one more look begins as the window closes and is never made. Rare, and only the recorded reason is affected, never whether the content was confirmed. Reproduced locally, 2026-12-15 | End the window with its last wait (`live-check.ts`), with the next change to the worker |
 
 ### Acknowledged limitations
 

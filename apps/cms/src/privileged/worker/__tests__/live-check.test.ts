@@ -19,15 +19,13 @@ afterEach(async () => {
 });
 
 const fast = { pollMs: 20, timeoutMs: 400 };
-/** A window with a single poll: the first poll's wait reaches the deadline. */
-const ONE_POLL = { pollMs: 2_000, timeoutMs: 2_000 };
 const run = (o: {
   checks: LiveCheck[];
   contentHash?: string | null;
   mediaUrls?: string[];
   resend?: () => Promise<void>;
   ownPath?: string | null;
-  window?: { pollMs: number; timeoutMs: number };
+  fetchPage?: PageFetcher;
 }) =>
   runLiveChecks({
     baseUrl: site.origin,
@@ -36,7 +34,8 @@ const run = (o: {
     entry: { id: ID, contentHash: o.contentHash === undefined ? NEW : o.contentHash },
     mediaUrls: o.mediaUrls ?? [],
     resend: o.resend ?? (async () => {}),
-    ...(o.window ?? fast),
+    ...(o.fetchPage ? { fetchPage: o.fetchPage } : {}),
+    ...fast,
   });
 type RunInput = { checks: LiveCheck[]; contentHash?: string | null; ownPath?: string | null };
 /** The fake site's page for `path`, as the fake site would serve it (404 when there is none). */
@@ -515,8 +514,11 @@ describe('limits', () => {
   });
   it('fails a page larger than the size cap', async () => {
     site.pages.set(OWN, page(entryMarker(ID, NEW) + 'x'.repeat(6 * 1024 * 1024)));
-    // One poll only (the poll interval is the whole window), so no later poll can meet the deadline.
-    expect(await run({ checks: [present()], window: ONE_POLL })).toMatchObject({ live: false, failures: [{ reason: 'too_large' }] });
+    // The real fetcher with time of its own for each fetch. A timer can fire just before its time, and one
+    // more poll then begins as the window closes; with the window's deadline it would end as `timeout`.
+    const fetcher = createPageFetcher();
+    const fetchPage: PageFetcher = (url, _deadline, maxBytes) => fetcher(url, Date.now() + 10_000, maxBytes);
+    expect(await run({ checks: [present()], fetchPage })).toMatchObject({ live: false, failures: [{ reason: 'too_large' }] });
   });
   it('with no checks and no media, the entry is live (nothing declared)', async () => {
     expect(await run({ checks: [] })).toEqual({ live: true, failures: [] });

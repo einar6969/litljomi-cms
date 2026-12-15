@@ -1120,21 +1120,25 @@ describe('confirmRelease: the public pointer', () => {
       ['a CDN-reading site', '{"revalidated":true}', 'notify,renotify,resend,resend'],
     ])('the bound over a long window: %s, always stale', async (_name, reply, kinds) => {
       const INTERVAL = 150;
-      const at: number[] = [];
       site.handler = (req) => {
-        if (req.method === 'POST') {
-          at.push(Date.now());
-          return { status: 200, html: reply };
-        }
+        if (req.method === 'POST') return { status: 200, html: reply };
         return req.path === '/n/a' ? { status: 200, html: entryMarker(E1, 'old') } : undefined;
       };
+      // When the worker sends each webhook, not when it reaches the site: the bound is on the sending, and
+      // a busy machine can deliver one late and the next on time.
+      const at: number[] = [];
+      const realFetch = globalThis.fetch;
+      const sending = vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
+        if (init?.method === 'POST') at.push(Date.now());
+        return realFetch(input, init);
+      });
       const p = pointerSeams([2]);
       const o = originSeams({ release: 2 });
       await confirmRelease(
         db,
         { ...published, pointerWrittenAt: Date.now() - 60_000, pointerMetadata: true },
         { pollMs: 20, timeoutMs: 1_500, resendIntervalMs: INTERVAL, pointer: p.seams, origin: o.seams },
-      );
+      ).finally(() => sending.mockRestore());
       expect(at).toHaveLength(1 + FRESH_MAX_RESENDS);
       for (let i = 2; i < at.length; i++) expect(at[i]! - at[i - 1]!).toBeGreaterThanOrEqual(INTERVAL - 5);
       const sent = ['notify', ...infoLines('renotify').map(() => 'renotify'), ...infoLines('resend').map(() => 'resend')];
@@ -1297,9 +1301,12 @@ describe('confirmSite: §7.4 re-send on a stale hash (M3-09)', () => {
     site.pages.set('/b', { status: 200, html: html(releaseMeta(99), entryMarker(E2, 'old')) });
     expect(await confirm([target(E1, '/a'), target(E2, '/b')])).toBe('not_confirmed');
     expect(webhooks()).toBe(2); // the notification and one resend
+    // A timer can fire just before its time, and a poll that then begins as the window closes ends as
+    // `timeout`. That an old hash gives `stale_hash` is live-check.test.ts's, on a fake clock.
+    const reason = expect.stringMatching(/^(stale_hash|timeout)$/);
     expect(recorded.at(-1)).toMatchObject({
       p_live_status: 'not_confirmed',
-      p_error: { code: 'live_not_confirmed', failures: expect.arrayContaining([{ entryId: E1, path: '/a', reason: 'stale_hash' }, { entryId: E2, path: '/b', reason: 'stale_hash' }]) },
+      p_error: { code: 'live_not_confirmed', failures: expect.arrayContaining([{ entryId: E1, path: '/a', reason }, { entryId: E2, path: '/b', reason }]) },
     });
   });
   it('records live once the pages show the new hash after the resend', async () => {
