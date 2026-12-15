@@ -165,7 +165,8 @@
     color: var(--ink-muted);
   }
 
-  /* The same fact as a line under the title, below 1024 px (EntryCells); only one of the two shows. */
+  /* The same fact as a line under the title, and the time of the last change as a line under the
+     status, in a list too narrow for their columns (EntryCells); only one of each pair shows. */
   .row-detail {
     display: none;
     grid-column: 1;
@@ -174,7 +175,21 @@
     line-height: 18px;
   }
 
-  @media (max-width: 1023px) {
+  .row-time {
+    display: none;
+    margin-top: 2px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  /* The list's own width decides, not the window's: the sidebar comes back at 1024 px and takes
+     240 px of it, so a list is narrower there than at 800 px. */
+  .tbl-w:has(> .entry-table) {
+    container: entry-list / inline-size;
+  }
+
+  @container entry-list (max-width: 939px) {
     .row-detail {
       display: block;
       margin-top: -6px;
@@ -184,6 +199,31 @@
     .tbl .w-detail,
     .tbl td.c-detail {
       display: none;
+    }
+  }
+
+  /* From 768 px, where the list is a table (below it, the rows are stacked: responsive.css). */
+  @media (min-width: 768px) {
+    /* Room for the picture, the row's actions and the longest words of a title. Without a floor the
+       other columns, which never wrap, would leave the title one letter a line. */
+    .entry-table td.c-title {
+      min-width: 290px;
+    }
+
+    @container entry-list (max-width: 939px) {
+      .row-time {
+        display: block;
+      }
+
+      .entry-table .w-time,
+      .entry-table td.c-time {
+        display: none;
+      }
+
+      /* A title of two lines or more stays clear of the line under it; one line is as tall as before. */
+      .row-title:has(> .row-detail) > a.t {
+        padding-block: 5px;
+      }
     }
   }
 
@@ -263,8 +303,8 @@
     width: 164px;
   }
 
-  /* Below 1024 px the fixed columns give the title its room. */
-  @media (max-width: 1023px) {
+  /* In a narrow list the fixed columns give the title its room. */
+  @container entry-list (max-width: 939px) {
     .tbl .w-date {
       width: 112px;
     }
@@ -272,11 +312,10 @@
     .tbl .w-status {
       width: 160px;
     }
+  }
 
-    .tbl .w-time {
-      width: 124px;
-    }
-
+  /* The time keeps to one line below 1024 px, a phone's stacked rows included. */
+  @media (max-width: 1023px) {
     .entry-table td.c-time {
       white-space: nowrap;
     }
@@ -343,7 +382,17 @@
 
   .row-title > a.t {
     flex: 1 1 auto;
+    flex-wrap: wrap;
+    row-gap: 4px;
     min-width: 0;
+  }
+
+  /* A title wraps between words. Where its longest word doesn't fit beside the picture, it goes
+     under it; only a word wider than the whole line breaks. */
+  .row-title > a.t > span:not(.row-thumb, .link-pending) {
+    flex: 1 1 min-content;
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 
   .row-title > .note {

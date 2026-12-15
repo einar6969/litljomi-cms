@@ -782,32 +782,45 @@
     }
 
     /* The ordered list at phone width: title and the move controls on the first line, status and
-       time on the second. */
+       time on the second. Each line divides its own width, so a long status never pushes the
+       controls off the card. The title's basis leaves the controls (136 px) and the gap their room. */
     .entry-table.ordered tr {
-      grid-template-columns: 1fr auto;
-      grid-template-areas:
-        'title order'
-        'status time';
+      display: flex;
+      flex-wrap: wrap;
+    }
+
+    .entry-table.ordered td.c-title {
+      flex: 1 1 calc(100% - 150px);
+      order: -2;
+      min-width: 0;
     }
 
     .entry-table.ordered td.c-order {
-      grid-area: order;
+      flex: none;
+      order: -1;
       padding: 0;
       text-align: right;
     }
 
-    .entry-table.ordered td.c-title {
-      grid-area: title;
+    .entry-table.ordered td.c-status {
+      flex: 1 1 0;
       min-width: 0;
     }
 
-    .entry-table.ordered td.c-status {
-      grid-area: status;
+    .entry-table.ordered td.c-time {
+      flex: none;
+      text-align: right;
     }
 
-    .entry-table.ordered td.c-time {
-      grid-area: time;
-      text-align: right;
+    /* As on a touch screen, the row's quiet actions are on the entry's page: beside the move
+       controls they would take the title's room. */
+    .entry-table.ordered .row-acts {
+      display: none;
+    }
+
+    /* A title of two lines or more stays clear of the fact under it; one line is as tall as before. */
+    .entry-table.ordered .row-title:has(> .row-detail) > a.t {
+      padding-block: 5px;
     }
 
     .sheet {
