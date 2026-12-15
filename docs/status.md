@@ -1,6 +1,6 @@
 # Status
 
-What is true now and no other source says: the clients, the work in progress, the open issues. This page is **rewritten, never added to**: when something changes, change its line; when it is over, take it out. What Git, GitHub, Vercel or Supabase already say isn't repeated here, only where to read it. When this is written, and what can't wait: [working.md](working.md), "Keeping the documentation". What happened is in [history.md](history.md) and in Git. Verify a fact at its source before acting on it.
+What is true now and no other source says: the clients, work that is prepared or parked, the open issues. This page is **rewritten, never added to**: when something changes, change its line; when it is over, take it out. What Git, GitHub, Vercel or Supabase already say isn't repeated here, only where to read it. When this is written, and what can't wait: [working.md](working.md), "Keeping the documentation". What happened is in [history.md](history.md) and in Git. Verify a fact at its source before acting on it.
 
 ## Production
 
@@ -23,9 +23,9 @@ What is true now and no other source says: the clients, the work in progress, th
 
 Each README says where the client's workspace and site repository are. Client business, correspondence, handbooks and walkthroughs are tracked in the workspace, not here.
 
-## In progress
+## Prepared and parked
 
-Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](history.md). What is prepared or open, each on its own:
+What is being worked on now is in the open pull requests, and what is finished is under "Shipped initiatives" in [history.md](history.md). These wait, each on its own:
 
 | What | State | Starts when |
 |---|---|---|

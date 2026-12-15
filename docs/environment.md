@@ -243,7 +243,7 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
   ```
   That the 10 s applies to requests over REST is tested locally (`tests/integration/src/service-role-timeout.test.ts`).
 
-**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. An agent reads it, with the Supabase connector (`get_advisors`, type `security`) or `supabase db advisors --linked --type security`, **after a deploy that brought a migration and after a change to an Auth setting.** It only reads. These are the accepted notices, all there were on 2026-12-15:
+**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. A session reads it with the Supabase connector (`get_advisors`, type `security`), which only reads, **after a deploy that brought a migration and after a change to an Auth setting.** Not with `supabase db advisors --linked`: that leaves out the `info` notices unless told otherwise, and sets up a login role on the project first. These are the accepted notices, all there were on 2026-12-15:
 
 | Notice | Why it is accepted |
 |---|---|

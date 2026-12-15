@@ -182,10 +182,10 @@ In a sandboxed session, `pnpm` and `vercel` may print `ERROR: failed to copy tru
 **Owner:** Einar or a session. Local.
 
 ```sh
-pnpm lint && pnpm typecheck && pnpm check:slugs && pnpm check:schema && pnpm test
+pnpm lint && pnpm typecheck && pnpm check:slugs && pnpm check:schema
 ```
 
-**Verify:** the command exits 0. `check:slugs` counts one tenant slug more than before.
+**Verify:** the command exits 0. `check:slugs` counts one tenant slug more than before. The tests run in CI, on step 5's pull request.
 
 ### Step 5. Code PR under the merge rule
 
@@ -1916,7 +1916,7 @@ The first line after `git fetch` lists the migrations. The second lists what the
 3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
 4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
 5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. Before the tests run, check that every row of step 2 is still there and the old release still reads.
-6. The full suites on the branch. CI's run of the same commit is the database and integration suites, on a database built from nothing. The browser suite runs here, after `pnpm db:reset` and `pnpm seed:local`, which its sign-in needs once the integration tests have run.
+6. The full suites on the branch. For the database and integration suites, CI's run of the same commit is enough: it runs them on a database built from nothing, as a reset here would. The browser suite runs here, after `pnpm db:reset` and `pnpm seed:local`, which its sign-in needs once the integration tests have run.
 
 Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.
 
