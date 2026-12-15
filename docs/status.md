@@ -1,17 +1,17 @@
 # Status
 
-What is true now: production, the clients, the work in progress and the open issues. This page is **rewritten, never added to**: when something changes, change its line; when it is over, take it out. What happened is in [history.md](history.md) and in Git. Verify a fact at its source before acting on it: GitHub, Vercel and Supabase are the evidence, this is the summary.
+What is true now and no other source says: the clients, work that is prepared or parked, the open issues. This page is **rewritten, never added to**: when something changes, change its line; when it is over, take it out. What Git, GitHub, Vercel or Supabase already say isn't repeated here, only where to read it. When this is written, and what can't wait: [working.md](working.md), "Keeping the documentation". What happened is in [history.md](history.md) and in Git. Verify a fact at its source before acting on it.
 
 ## Production
 
 | | |
 |---|---|
-| The CMS | `https://vefstjorn.is`, from the `production` branch. What is deployed: `git log -1 origin/production`; what is waiting: `git log origin/production..origin/main` |
-| The database | Supabase `rwpgpfsmhhtimauvpoyt`, **production**, on Supabase Pro with Micro compute ([environment.md](environment.md), section 1). **The database is backed up daily; the files in Storage are not. No staging** (decision 74). The applied migrations should equal `supabase/migrations/` (`supabase migration list`) |
+| The CMS | `https://vefstjorn.is`, from the `production` branch. What is deployed: `git log -1 origin/production`; what is waiting: `git log origin/production..origin/main`; whether the deploy succeeded: Vercel |
+| The database | Supabase `rwpgpfsmhhtimauvpoyt`, **production**, on Supabase Pro with Micro compute ([environment.md](environment.md), section 1). **The database is backed up daily; the files in Storage are not. No staging** (decision 74). What is applied: `supabase migration list`; it should equal `supabase/migrations/` at `origin/production` |
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-15, after that day's last deployment, `55e33a2` (#201): no difference. Both Vercel projects serve it from `production`, the 64 applied migrations are those in `supabase/migrations/`, the four tenants are active, each with its own site, and the CMS and the sites answer 200. `main` is ahead of `production` by documentation only. How each deployment was checked is in its pull request and in [history.md](history.md).
+**Nothing out of the ordinary is known.** A state that those sources don't explain, such as a deploy stopped half-way, a suspended tenant or a safeguard that is off, is written here while it lasts.
 
 ## Clients
 
@@ -23,9 +23,9 @@ Last compared with the live systems on 2026-12-15, after that day's last deploym
 
 Each README says where the client's workspace and site repository are. Client business, correspondence, handbooks and walkthroughs are tracked in the workspace, not here.
 
-## In progress
+## Prepared and parked
 
-Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](history.md). What is prepared or open, each on its own:
+What is being worked on now is in the open pull requests, and what is finished is under "Shipped initiatives" in [history.md](history.md). These wait, each on its own:
 
 | What | State | Starts when |
 |---|---|---|
@@ -36,7 +36,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |
 | **Tenant brand marks** (#187) | Deployed. DLD's mark is live (#188). LABAK has none yet and keeps its initial, as does `demo` | Einar sends LABAK's SVG ([onboarding.md](onboarding.md), step 2, says what is needed); it goes in its module by pull request |
-| R11, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
+| R11 | Below | Einar's word |
 
 ## Coming up
 
@@ -70,7 +70,6 @@ Reasoned from the code unless it says otherwise.
 | ID | P | Issue | Next step |
 |---|---|---|---|
 | — | P3 | **The token route makes a preview of two drafts that can't be published:** one that lacks only its address, and one that links to an unpublished entry. It runs the publish validator, as §7.5 says, but publishing also checks these two, outside the validator. Read in the code on 2026-12-15; in November both were seen to end on the site's error page, which isn't tried again since. Kept apart from R21 by Einar | Einar's word: check them in the token route, or say in §7.5 what the validator doesn't cover |
-| R17 | P2 | **The upgrade rehearsal's text in [operations.md](operations.md), section 8, still says nobody has run it.** It was run in full from that text on 2026-12-11 for #157 (R19's migration): production's code with rows, only the new migration applied without a reset, the old code and the new on the upgraded database, then the full suites. Every step worked as written. One trap met on the way is R9's: after the integration suites, the browser sign-in setup needs `pnpm db:reset` and `pnpm seed:local` again | A pull request that takes the "not yet run" line out of section 8, with its review |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |
@@ -87,7 +86,7 @@ Known, and accepted or bounded. Not work unless something changes.
 | R2 | The files in Storage have no backup: a lost original can't be restored. The database can be, to its last daily backup; what was lost is taken from a copy where possible, and a restore of the whole project is the last resort (R18 below). No staging: migrations and Auth changes go straight to production after a local rehearsal. Revisit as more content of value arrives | Decision 74 |
 | R18 | **The way back from a backup has been rehearsed on a local stack only** ([operations.md](operations.md), section 7; the evidence is in [history.md](history.md)), **and no whole-project restore into production is run until Einar ends that rule.** Not known: how long a restore takes, how long the sites are exposed before they are held, and whether the hosted roles may run every statement. No copy of clients' data is kept outside Supabase, so if the database is lost and can't be read, up to a day is gone, and a withdrawal nobody remembers is caught only by comparing with the sites | Decision 86 |
 | R5 | One maintainer, and one machine that holds the production keys | — |
-| S24 | GitHub doesn't protect `main`: that needs GitHub Pro for a private repository. `main-guard` raises an alert after the fact | Einar, 2026-12-11 |
+| S24 | GitHub refuses a force-push to `main`, or its deletion, only while the repository is public or on GitHub Pro. It never protects `production`, and never stops a direct push to either. `main-guard` raises an alert after the fact, for `main` | Einar, 2026-12-11; decision 97 |
 | — | An outage of the database or the sweep shorter than about ten minutes raises no email: it is only in Vercel's log | Decision 88 |
 | S26, S28 | No CAPTCHA and no account lockout; guesses spread over many addresses are unlimited; TOTP has only Auth's rate limit, whose hosted value isn't shown | Decisions 62, 72, 72.4 |
 | — | Auth's `/otp` endpoint reveals whether an address has an account | Decision 38 |

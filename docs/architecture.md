@@ -663,7 +663,10 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 
 ### 8.5 Testing
 
-The database is the main boundary, so most security tests run there: pgTAP against a local stack, impersonating each kind of user. **Guarantee.** These suites exist, and CI runs all but the browser suite, which runs locally before a merge that touches the editor. **The database suite gates every migration and every deploy,** and Supabase's security advisor is run alongside it.
+The database is the main boundary, so most security tests run there: pgTAP against a local stack, impersonating each kind of user. **Guarantee.** These suites exist, and CI runs all but the browser suite, which runs locally before a merge that touches the editor (for a change of looks alone, decision 91 says when). **The database suite gates every migration and every deploy, and Supabase's security advisor is run alongside it.**
+
+- **What a deploy needs:** the suite passed on the commit that is deployed. A run that skipped it is enough only when that commit differs from the one in production by nothing but Markdown, stylesheets and the CMS's fonts, which can't reach the database (decision 93).
+- **Alongside** means in the same run, on the same database: `pnpm db:test`, in CI as locally, fails on any warning or error the advisor gives. A local database can't show everything, so the production project's own advisor, which knows the exposed schemas and Auth's settings, is read after each deploy that brings a migration and each change to Auth's settings. A notice that isn't among the accepted ones ([environment.md](environment.md), section 5) is a finding, to be fixed or put to Einar (decision 97).
 
 | Suite | Covers |
 |---|---|
@@ -685,7 +688,7 @@ A test reads the Delivery row above and requires a test for each of its cases, w
 
 ### 9.1 Repositories
 
-`litljomi-cms` is a private monorepo (pnpm, Turborepo): `apps/cms`, `apps/demo-site` (the reference site and a test fixture), `packages/`, `modules/`, `tools/`, `supabase/` and `docs/`.
+`litljomi-cms` is a monorepo (pnpm, Turborepo): `apps/cms`, `apps/demo-site` (the reference site and a test fixture), `packages/`, `modules/`, `tools/`, `supabase/` and `docs/`.
 
 **Each client's site has a repository of its own.** It holds the SDK and the renderer as vendored package files with real versions, packed by `pnpm pack:sdk`, and delivery types generated from its module. There is no package registry (decision 42; Einar, 2026-11-12).
 

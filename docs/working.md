@@ -37,27 +37,48 @@ Don't read the long documents whole. Open the section your task names.
 |---|---|
 | **The security boundary,** as `CLAUDE.md` lists it: migrations, grants, Auth, `privileged/`, sign-in, secrets and the rest | An independent security review, always, and an independent check against the architecture |
 | Architecture's Guarantees, decisions, safety-critical procedures, `CLAUDE.md`, agent definitions | An independent review, in a pull request |
-| Publishing, delivery, the SDK, data handling | An independent review |
-| Ordinary application changes | One independent look, as deep as the change deserves |
+| Publishing, delivery, the SDK, data handling, **and application behaviour with consequences:** anything that can lose, hide or misstate what an editor saved or published, such as saving, preview, history, or state shared between tabs | An independent review |
+| Other application changes | One independent look, as deep as the change deserves |
 | Small fixes, presentation, routine documentation | Your own check. Visual work is seen by Einar ([the presentation lane](#the-presentation-lane)) |
 
 - **Independent** means a fresh agent or session that gets the change and the requirement, not your reasoning or your tests as proof. The agents in `.claude/agents/` are ready for this; use one, several or none of them.
 - Critical and Major findings are fixed before merging. Minor ones are fixed if cheap, or written down if they matter.
-- A later round checks the open findings and the fix, not everything again.
-- What reviews have caught here is mostly two kinds: a status that reassured an editor falsely, and an older state overwriting a newer withdrawal. Look for those.
+- What reviews have caught here is mostly two kinds: a status that reassured an editor falsely, and an older state overwriting a newer one. The first reading of state, order and lifecycle finds nearly all of it, so that is where a reviewer's time goes.
+
+### After the first review
+
+A PASS names the commit that was reviewed. It holds for a later one as long as nothing since could change what it concluded (decision 97). **Judge what the change does, not which files it is in.**
+
+| Since the PASS | Then |
+|---|---|
+| Nothing that changes what the reviewed work does, says as a rule, or relies on: a comment, wording that isn't itself a rule, a line of history, a test added, a merge of `main` that you can show doesn't meet this work | The PASS holds. Say why on the pull request |
+| The reviewed code or rule, or what it relies on: a function it calls, a contract, a dependency, a setting, a test removed or loosened | The reviewer whose conclusion it touches (for a security review, the security reviewer) checks that change and what it affects, with the findings still open; not everything again |
+| A change in what code, SQL or configuration at the security boundary does, however little; or a migration from `main` when this work has one too | The same, by the security reviewer |
+| Too much to judge on its own | A full review |
+
+**What came in with `main` counts as if you had written it,** unless you can show that it doesn't meet this work. When you can't say why a PASS holds, it doesn't: send the reviewer who gave it the diff since. That is a message, not a new review.
+
+**What the pull request records,** so that the merged commit can be traced to what was reviewed:
+
+- **Each verdict in the reviewer's own words,** a FAIL too: `Review: PASS <full sha>` or `Review: FAIL <full sha>`, then its findings. The reviewer posts it, or you paste the report unedited and say that you did. Your summary isn't the record, and neither is a comment from any account but the project's: while the repository is public, anyone can write one.
+- **What resolved each Critical or Major finding:** the commit, or why it isn't one.
+- **If the commit to be merged isn't the one the last PASS names:** `PASS <reviewed sha> holds for <head sha>`, what changed between them, and why that can't affect the conclusion.
+- Not a weakness that could be used against what is already deployed, since the repository may be public. The reviewer tells the session that asked for the review, which tells Einar and writes nothing that shows how to use it.
 
 ## Merging
 
 1. A branch and a pull request. The description says what changed, what was checked and what was not.
-2. Where a review is called for: `Review: PASS <full head sha>` as a comment, naming the exact commit to be merged.
+2. Where a review is called for: a PASS that holds for the commit to be merged ([After the first review](#after-the-first-review)).
 3. Up to date with `main`, unless `main` has moved only under `docs/`; CI green on that commit.
-4. Merged as a merge commit.
+4. Merged as a merge commit, by the session: GitHub's auto-merge can't judge whether a PASS holds. Then its branch and worktree are removed.
+
+**CI is the session's to watch, and what fails is its to fix.** Einar isn't asked to wait for it or to say that it is green, and no rule of this project says otherwise. If your environment doesn't let you wait for a run or poll it, look at the pull request's checks between other pieces of work; the wait still isn't Einar's.
 
 Routine documentation may be pushed straight to `main`: a fact brought up to date, an issue added or closed, a line of history, a correction, a clearer sentence. **The substance decides.** A change to a guarantee, a security requirement, an architectural decision or an operational policy goes through a pull request and a review wherever it is written: a new rule in `onboarding.md`, say, or an accepted risk in `status.md`.
 
 `main-guard` can't judge that. It reads only which files changed: it lets a push through when every commit either belongs to a merged pull request or touches only `status.md`, `history.md`, `onboarding.md`, `design-system.md` and `docs/plans/`. So its passing doesn't show that a change was routine. Every other document goes through a pull request. The guard raises an alert and reverts nothing.
 
-**Why parallel work lands together** (the rule is in `CLAUDE.md`). Collisions are fixed once, on the integration branch. Reviews against `main` alone miss what two changes do to each other: two migrations with one number, or one database function replaced twice, the second from the old body.
+**Why work that meets lands together** (the rule is in `CLAUDE.md`). Collisions are fixed once, on the integration branch. Reviews against `main` alone miss what two changes do to each other: two migrations with one number, or one database function replaced twice, the second from the old body. **Independent means shown, not assumed:** neither changes anything the other relies on, so no function, database object, contract, dependency or screen in common. (A line each in one list, such as `is.ts` or the changelog, is only a merge.) Two migrations always meet, since they share one sequence. Say on the pull request why the work is independent; then it lands separately, the later one up to date with `main`.
 
 **Versions.** A change to a shipped file of `packages/sdk` or `packages/rich-text` raises that package's version, even a comment: sites vendor the files, and one version must mean one content.
 
@@ -75,7 +96,7 @@ Use whichever does the job with the least access and the least effort; none is a
 
 - **Copy is Einar's.** New Icelandic strings, whether in `is.ts`, a module or an email, are collected and approved **in one batch per piece of work**, before it merges. Put the batch in the pull request.
 - **Visual work is judged by Einar's eye,** not by its specification or its tests ([the presentation lane](#the-presentation-lane)). The principles and conventions are in [design-system.md](design-system.md).
-- **Every change an editor can see gets a line** in the editor changelog ([history.md](history.md)), in the same change.
+- **Every change an editor can see gets a line** in the editor changelog ([history.md](history.md)), in the same change. It names the change, not the pull request's number: the line's own commit leads there, and nothing is added afterwards.
 - No text promises that withdrawn content is gone from browsers, CDNs or search engines.
 
 ## The presentation lane
@@ -93,11 +114,11 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 
 ## Testing
 
-- While fixing, run the tests that cover the change, with typecheck and lint. Run the full suite once before the pull request. Run `pnpm db:reset` only when a migration changed.
+- **Locally, run what covers the change,** with typecheck and lint, and what CI doesn't have: the browser suite (next line) and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). CI runs everything else on the pull request, so don't run it all here first. Run one of CI's suites here while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed.
 - The browser suite isn't in CI: run it before merging a change to what the editor does; for one in [the presentation lane](#the-presentation-lane), step 2 says when. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
 - The demo site's own tests build and serve it for real, with storage failing under it: `pnpm --filter demo-site test:e2e`, no database needed. CI runs them.
 - Unit tests of the CMS: `npx vitest run --project cms` from the root. A bare `vitest` in `apps/cms` collects integration and browser files and fails.
-- `pnpm db:test` runs the database suite; never `supabase test db` directly, which would run `_helpers.sql` outside a transaction.
+- `pnpm db:test` runs the database suite and then Supabase's security advisor, which fails it on any warning or error (§8.5); never `supabase test db` directly, which would run `_helpers.sql` outside a transaction.
 - jsdom doesn't model native dialogs or focus: use a browser spec. `getBoundingClientRect` includes transforms, so measure with `offsetHeight`.
 - **When a change must leave pages as they were, compare whole built files,** and build the base twice first, since builds vary in small orderings. A comparison that strips part of a page can hide the defect.
 
@@ -151,6 +172,8 @@ Bring them up to date about once a month, in a change of their own, and look at 
 - Change a document in the change that makes it wrong.
 - One home for each fact; link to it from elsewhere. If the code, a migration or a provider already says it, point there.
 - `status.md` is rewritten, `history.md` added to, and decisions are never edited.
+- **`status.md` holds what Git, GitHub, Vercel and Supabase can't say:** the clients' states, open issues, and work that is prepared or parked. Not what is being worked on now (the open pull requests), which commit is deployed, or how many migrations are applied.
+- **Upkeep is gathered.** A changelog line goes in with its change. The rest of what an initiative changes in `status.md` and `history.md` goes in once, when it closes, not after each step or deploy. Sooner only for what someone needs before then: an exceptional state (a deploy stopped half-way, a suspended tenant, a safeguard that is off), a new open issue (one that could be used against what is deployed: [After the first review](#after-the-first-review), the last point), or a handover to another session.
 - A new top-level document should answer a question that none of these does.
 - A broken link between documents fails `pnpm test` (`tools/checks/__tests__/docs-links.test.ts`).
 
@@ -158,6 +181,6 @@ Bring them up to date about once a month, in a change of their own, and look at 
 
 - Short and plain. Lead with the answer, then what is needed.
 - Bring a recommendation, and say when you're unsure: the advice often becomes the decision. If an instruction would remove a safeguard, say so before acting.
-- Let work run without check-ins for routine steps, and don't reopen what Einar has closed.
+- Let work run without check-ins, and don't reopen what Einar has closed. **End a turn with a question only when something that binds calls for his answer,** also when the app you run in has a place for one. What needs him goes in one message ("Ask once").
 - Client communication is drafted here and sent by Einar.
 - A command for Einar to run is complete, with every value but secrets filled in ([operations.md](operations.md), section 1).

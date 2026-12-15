@@ -15,19 +15,12 @@ A newer decision of Einar's overrides the architecture, which is then amended in
 
 The rest of the documentation describes and advises. The code, the migrations, the configuration and the live services are the evidence of what the system does.
 
-## Where things stand
-
-On 2026-12-15; [docs/status.md](docs/status.md) is the authority, and wins where this differs.
-
-- **Four tenants in production:** `demo`, and three clients whose sites read from the CMS: DLD, whose editors publish there and whose move to `dld.is` is planned for 14–18 December 2026; LABAK; and TORT, onboarded that day. LABAK and TORT have no editors of their own yet, and both handovers wait for Einar's word.
-- **No work was in progress then.** Preview reliability (R21) was closed that day; DLD's site takes SDK 0.4.0 after its launch.
-- **What is deployed** is the `production` branch: `git log origin/production..origin/main` shows what waits.
-
 ## Where to look
 
 | You want | Read |
 |---|---|
-| What is true now: production, clients, open issues | [docs/status.md](docs/status.md) |
+| What is true now: the clients, prepared or parked work, open issues | [docs/status.md](docs/status.md) |
+| What is deployed, and what waits | The `production` branch: `git log -1 origin/production`, `git log origin/production..origin/main` |
 | How the platform works, what it guarantees, and why | [docs/architecture.md](docs/architecture.md), by section |
 | What Einar has ruled | [docs/decisions.md](docs/decisions.md): the index, then the entry |
 | How work is done here: where things are, review, merging, testing, traps | [docs/working.md](docs/working.md) |
@@ -45,6 +38,10 @@ The documents are long: search them and open the section you need. For most work
 
 Agents work with full autonomy: no sandbox, git and `gh` without restriction (push, branch, PR, merge), the Supabase and Vercel CLIs and connectors, and the browser pane. Settle technical calls within Einar's intent; don't ask for routine steps.
 
+**An authorized initiative is yours to finish** (decision 97): build it, verify it, have it reviewed, watch its CI and fix what fails, merge it, deploy it where that is authorized and check the deploy, then bring the documents up to date and remove its branches and worktrees. Don't hand Einar a wait or a routine step, and don't stop for an approval, a checkpoint or a progress question that nothing binding calls for. Interrupt him for a decision that is his, for what the list below or another rule that binds gives to him (a stop condition, or anything published in a client's tenant, say), or for a blocker that only he can remove.
+
+**Ask once.** What needs him goes in one message where that is practical: the look, the copy, any consequential decision and the release together, with a recommendation.
+
 **Ask Einar first only for:**
 - anything that costs money or changes billing;
 - DNS changes;
@@ -55,7 +52,7 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 - copy editors will see (approved in one batch per piece of work);
 - deploying to production: moving the `production` branch, pushing migrations, merging to the branch a client's site deploys from, or deploying, promoting, rolling back or changing a production project's settings in Vercel. Einar's approval of a presentation-lane change's look also authorizes deploying it, but only when every commit between `production` and `main` is in the lane (decision 91); otherwise the deploy needs his authorization as before.
 
-**How far an authorization reaches** (Einar, 2026-12-11). It may cover one step, or a whole initiative, plan or sequence of deployments with a clear scope. Within a scope he has approved, implement, review, deploy and verify without asking again for each deployment. Ask again when the work materially exceeds that scope, or brings a consequential decision he hasn't approved.
+**How far an authorization reaches** (Einar, 2026-12-11 and decision 97). It may cover one step, or a whole initiative with a clear scope: its pull requests, and its deployments to production where he says so. Authorizing the work covers merging it to the Hub's `main`, visual work once he has seen it; it never covers a production deploy by itself. Within a scope he has approved, implement, review, deploy and verify without asking again for each pull request or deployment. Ask again when the work materially exceeds that scope, or brings a consequential decision he hasn't approved.
 
 **A documented procedure says how, not whether.** That a step is written down authorizes nothing. Deleting production data, a restore, and SQL that isn't written down are approved as the exact step, whatever wider authorization there is. A step that a procedure gives to Einar stays his.
 
@@ -67,12 +64,12 @@ Agents work with full autonomy: no sandbox, git and `gh` without restriction (pu
 
 ## Safeguards
 
-- **Never force-push or delete `main` or `production`.** GitHub doesn't protect them (a private repository without GitHub Pro), so this rule is the protection.
+- **Never force-push or delete `main` or `production`.** GitHub refuses it for `main` only while the repository is public or on GitHub Pro, and for `production` never, so this rule is the protection. Whether the repository is public is Einar's to change.
 - **Migrations are additive and forward-only:** no dropped object that deployed code uses, no changed signature. Each is rehearsed as an upgrade of a local database that holds rows, and pushed to production **before** the code that needs it.
 - **Deploy by [docs/operations.md](docs/operations.md), section 8.** Merging to `main` deploys nothing; the `production` branch does.
 - **Work at the security boundary gets an independent security review:** migrations, grants and RLS, the Auth hook and settings, Storage policies, `privileged/`, the CLI's code that uses the secret key, sign-in and sessions, the proxy, `.claude/settings.json` and `main-guard`. Other consequential changes get an independent review. How deep, and by whom, follows the risk ([docs/working.md](docs/working.md)).
-- **Code reaches `main` only through a pull request,** up to date with `main` (unless `main` moved only under `docs/`) and with CI green. Where a review is called for, it also needs `Review: PASS <sha>` naming its exact head.
-- **Pull requests built side by side land through one integration branch** (Einar, 2026-11-13). It gets CI, the full browser suite, an upgrade rehearsal of its migrations, and the security boundary's independent reviews on every file that more than one of them changed.
+- **Code reaches `main` only through a pull request,** up to date with `main` (unless `main` moved only under `docs/`) and with CI green on the commit that is merged. Where a review is called for, it also needs a `Review: PASS <sha>` whose conclusions hold for that commit, and the pull request says why when the two differ ([docs/working.md](docs/working.md), "After the first review").
+- **Changes that affect each other are verified together** (decision 97). Pull requests built side by side land through one integration branch when they meet in shared functionality, a contract, a dependency or how the application behaves, when more than one brings a migration, **and whenever you can't show that they don't.** That branch gets CI, the full browser suite, an upgrade rehearsal of its migrations, and the security boundary's independent reviews on every file that more than one of them changed. Work shown on its pull request to be independent may land on its own.
 - **Documentation is reviewed for what the change says, not for which file it is in.** A change to a Guarantee, a security requirement, an architectural decision, an operational policy, a safety-critical procedure, this file or `.claude/agents/` goes through a pull request and a review, **also when it is made in a document that is otherwise routine.** Routine maintenance may be pushed straight to `main` ([docs/working.md](docs/working.md), "Merging").
 - **Core stays generic:** no client name or slug in `apps/cms/src` or `packages/`. What is a client's lives in `modules/<client>` and in that client's site.
 - **No client's private matters in this repository:** no correspondence, prices, payment terms or personal contact details. Those are in the client's workspace.
@@ -98,15 +95,15 @@ Next.js here is newer than most training data: read its version-matched docs in 
 | Command | Does |
 |---|---|
 | `pnpm install` | Installs. Also after editing a `package.json` version |
-| `pnpm lint`, `pnpm typecheck` | ESLint with the import boundaries; TypeScript, every file of it |
+| `pnpm lint`, `pnpm typecheck` | ESLint with the import boundaries; TypeScript, over every tracked `.ts` and `.tsx` file |
 | `pnpm test` | Unit tests and repository checks, the documentation's links included |
 | `pnpm check:slugs` | Fails on a tenant's slug in core code |
 | `pnpm check:schema` | Fails on a breaking content-type change without a version bump and transform; `--update` records an intended change |
 | `pnpm db:start`, `db:stop`, `db:reset`, `db:slot` | The local stack |
-| `pnpm db:test` | The database suite. Never `supabase test db` directly |
+| `pnpm db:test` | The database suite, then Supabase's security advisor. Never `supabase test db` directly |
 | `pnpm test:integration`, `pnpm test:delivery` | Against the local stack; the second is the §8.5 Delivery suite |
 | `pnpm pack:sdk <folder>` | Packs the SDK and the renderer for a client's site |
 
 Browser tests run from `apps/cms` with Playwright ([docs/working.md](docs/working.md), "Testing").
 
-**When you change something, change the document it makes wrong,** in the same change. Pull requests and commits are the record of what was done; the documents say what is true now.
+**When you change something, change the document it makes wrong,** in the same change. A line in the editor changelog goes in with its change too; the rest of what an initiative leaves in `status.md` and `history.md` is written once, when it closes. Pull requests and commits are the record of what was done; the documents say what is true now.

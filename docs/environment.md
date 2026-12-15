@@ -36,7 +36,7 @@ How production is configured where no file in this repository holds it: Supabase
 - **The dashboard can show secrets:** don't open or copy a key on a settings page.
 - **SQL on production:** a query that only reads may be written as needed. SQL that changes anything (rows, roles, grants, Auth, Vault) needs Einar's authorization (`CLAUDE.md`), and is run only as written in these documents, or after he has seen the exact statement and the number of rows it touches. One statement at a time, reading each result before the next. Never select `vault.decrypted_secrets`, or a token, password-hash or secret column. The editor may show only the last result of several.
 - **Never run `supabase config push`:** `supabase/config.toml` describes the local stack and would send its values to production.
-- **A change to an Auth setting, template or hook is followed by section 4.**
+- **A change to an Auth setting, template or hook is followed by section 4,** and a change to a setting also by a look at the security advisor (section 5).
 - `<project-ref>` is the Supabase project's reference, from Einar's dashboard. Menu paths aren't given where the dashboard may have moved them.
 
 **The browser pane's sign-ins** (Einar, 2026-12-11). The Claude app's Browser pane keeps its cookies („Keep cookies: Shared“), so a sign-in there lasts across restarts, sessions and worktrees. **Every Code session and Cowork on the machine shares them.** A session started outside this repository has the same sign-ins but not these rules, and no setting guards what is done in a dashboard. Einar's personal instructions to Claude keep other work away from them.
@@ -242,6 +242,16 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
   select rolname, rolconfig from pg_roles where rolname in ('service_role', 'authenticated', 'authenticator');
   ```
   That the 10 s applies to requests over REST is tested locally (`tests/integration/src/service-role-timeout.test.ts`).
+
+**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. A session reads it with the Supabase connector (`get_advisors`, type `security`), which only reads, **after a deploy that brought a migration and after a change to an Auth setting.** Not with `supabase db advisors --linked`: that leaves out the `info` notices unless told otherwise, and sets up a login role on the project first. These are the accepted notices, all there were on 2026-12-15:
+
+| Notice | Why it is accepted |
+|---|---|
+| `rls_enabled_no_policy` (info), `cms.invitations` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
+| `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
+| `auth_leaked_password_protection` (warning) | No password rules beyond Auth's minimum (decision 72; section 2) |
+
+Any other is a finding: fix it, or put it to Einar. Accepting one is his, and adds a row here.
 
 ## 6. Mail
 

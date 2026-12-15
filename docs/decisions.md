@@ -63,14 +63,14 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [51](#51) | Hosted acceptance of M2 and M3, and the rulings of 2026-11-04 | Active in part | Item 4, the two-hour withdrawal bound, stands. The rest is acceptance history |
 | [52](#52) | Rulings on C5's four "Decisions for Einar" | Active in part | Items 1 and 3 stand; item 4 was built |
 | [53](#53) | M4's scope and where it runs | Active in part | Item 1 is replaced by 56. Offboarding stays parked; suspend and revoke stand |
-| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11) |
+| [54](#54) | Rulings of 2026-11-05 on the repo, W1 and docs | Active in part | Item 1: the repository is public or private at Einar's word, and has been both since (97). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11) |
 | [55](#55) | Single-tenant restore dropped | Active |  |
 | [56](#56) | On-demand export dropped | Active |  |
 | [57](#57) | M4 unfrozen, and how GitHub is used | History | How M4 ran; replaced by 75 |
 | [58](#58) | M4 plan approved | History | Approval of M4's plan, carried out |
 | [59](#59) | Read-only `git` and `gh` rules in `.claude/settings.json` | Superseded | Replaced by 60, then 75 |
 | [60](#60) | Full git autonomy in `.claude/settings.json` | Superseded | Replaced by 75. Its note on 44.2 stands: a `provision` rerun succeeds and changes nothing |
-| [61](#61) | KING merges, and M4 runs without stopping | Active in part | The merge conditions stand (review PASS on the exact head, up to date, CI green). The KING role is retired (Einar, 2026-12-11) |
+| [61](#61) | KING merges, and M4 runs without stopping | Active in part | The merge conditions stand (a review PASS, up to date, CI green), but the PASS may name an earlier commit whose conclusions still hold (97). The KING role is retired (Einar, 2026-12-11) |
 | [62](#62) | TOTP rate limit accepted | Active | Accepted risk |
 | [63](#63) | M4 hosted acceptance approved, and §8.2 amended | Active in part | The operator's read of a webhook secret (§8.2) stands; the approval ended with 64 |
 | [64](#64) | M4 accepted | History | Acceptance |
@@ -82,9 +82,9 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [70](#70) | PR #60 merged before CI finished | History | One-time exception |
 | [71](#71) | Restrictions dropped for UI work | History | UI build rules of November; replaced by 73 and 75 |
 | [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
-| [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75 |
+| [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md` and the working guide; the staging gates (item 2) are replaced by 75. Item 5 stands: no auto-merge, because it is the session that judges whether a PASS holds for the commit merged (97) |
 | [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The project is on Supabase Pro since 2026-12-11, with daily backups of the database. The rest stands |
-| [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11) |
+| [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset holds only while the repository is public or on GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11) |
 | [76](#76) | Production plan approved | History | Plan carried out on 2026-11-12 |
 | [77](#77) | Publishing latency: origin-first delivery is the standard; the initiative closes | Active in part | Items 1 to 5 stand. Item 6 was taken up by 78; item 7 is closed by 79 |
 | [78](#78) | Publishing latency, Phase 5: adaptive polling, overlapped build reads, a cheaper sweep claim and the follow-on build; closed | Active in part | Items 1 to 5 stand. Item 7 is closed by 79 |
@@ -102,10 +102,11 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
-| [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active |  |
+| [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active | Architecture §8.5 says what it means for a deploy since 97 |
 | [94](#94) | Editors invite editors | Active | The history may show a name without its address, and Litljómi's mark also chooses what it says of an account (95) |
 | [95](#95) | Publication history names who published, without addresses | Active |  |
 | [96](#96) | A preview follows its entry's latest saved draft until its token expires | Active |  |
+| [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active |  |
 
 ## The decisions
 
@@ -711,7 +712,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 54
 
-*Active in part. Item 1 no longer holds: the repository is private (Einar, 2026-12-11). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11).*
+*Active in part. Item 1: the repository is public or private at Einar's word, and has been both since (97). Items 5 and 6: routine documentation may be pushed straight to `main` with no further word, and consequential documentation goes through a PR (Einar, 2026-12-11).*
 
 54. **Rulings of 2026-11-05 on the repo, W1 and docs (Einar).** Einar in chat, verbatim: "i made the repo public so i dont have to pay for extra CI billing."; "github billing is not an issue, since the repo is public. drop it."; "no secrets are in the repo."; "no need for the gated staging advance, W1 was a part of M3 which is completed and verified."; asked whether to defer or drop W1's staging run: "Drop it"; "CI IS ACTIVE AND WORKS. DONT THINK ITS NOT."; "THERE IS NEVER A NEED TO OPEN A PR WHEN THE COMMIT ONLY INTRODUCES DOCUMENTS."; "lets go, youre the new king!"; "one thing that needs attention is the github repo approach, like here youre just gonna update some docs and stuff, that could just be local stuff."
 
@@ -763,7 +764,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 61
 
-*Active in part. The merge conditions stand (review PASS on the exact head, up to date, CI green). The KING role is retired (Einar, 2026-12-11).*
+*Active in part. The merge conditions stand (a review PASS, up to date, CI green), but the PASS may name an earlier commit whose conclusions still hold (97). The KING role is retired (Einar, 2026-12-11).*
 
 61. **KING merges, and M4 runs without stopping (Einar, 2026-11-05).** Einar in chat, verbatim: "Merging: you don't need my approval. Merge each PR yourself once it has a separate review PASS on its exact head, is up to date with main, and CI is green on that commit." and "Stop and ask me only for: a hosted action, anything touching staging, a spec conflict you can't settle, or a failure you can't fix after the review loop." and "When M4-06 is done, send me the hosted acceptance request." The merge rule in `environment.md` and `BRIEF.md` is updated to say so. Hosted gates are unchanged.
 
@@ -856,7 +857,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 73
 
-*Active in part. Working practice, now kept in `CLAUDE.md`; the staging gates (item 2) are replaced by 75.*
+*Active in part. Working practice, now kept in `CLAUDE.md` and the working guide; the staging gates (item 2) are replaced by 75. Item 5 stands: no auto-merge, because it is the session that judges whether a PASS holds for the commit merged (97).*
 
 73. **Working rules for speed (Einar, 2026-11-12).** From a list of efficiency suggestions Einar forwarded, the controller proposed these rules; Einar in chat, 2026-11-12, asked "Do you approve rules 1–9, 11, 13 and 14 as written?" after the rules were set out: "Approve them all". They replace earlier practice where they differ; gates G0–G7 and decision 61's merge rule otherwise stand.
     1. **Review scales to risk.** Boundary work (migrations, the Auth hook and Auth settings, grants and RLS, `privileged/`, sign-in and session flows, the proxy): implementer, then spec and security review in parallel, then quality review. App logic: implementer, then one combined review. Presentation and docs: the UI fast lane (decision 71), with screenshots as the review.
@@ -881,7 +882,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 75
 
-*Active in part. GitHub's ruleset is not available to a private repository without GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11).*
+*Active in part. GitHub's ruleset holds only while the repository is public or on GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11).*
 
 75. **Agent autonomy; the original restrictions removed (Einar, 2026-11-12).** Einar in chat, verbatim: "i am tired of these project settings deny rules that were put there in the beginning. i want to remove all of these constraints and realign the agent workflow for optimal power. that can be split into: A) removing the current restrictions B) optimizing mcp connectors the coding agent should have git autonomy and mcp intelligence where it benefits us. sandbox should be removed." Offered three things to keep (no reading of the secret files, a prompt before `supabase db reset --linked`, `config push` and `migration repair`, and a GitHub ruleset against force-pushing or deleting `main`), and to turn off unused connectors, Einar: "sounds cool. skip turning off connectors for this project. let them be. go ahead." Done: `.claude/settings.json` has no sandbox, allows `git`, `gh`, `vercel`, `supabase` and `pnpm`, denies the `.env`, `.env.local` and `.env.*.local` files, and asks before the three Supabase commands (bypass mode is no longer disabled); GitHub ruleset 27105747 blocks force-pushes and deletion of `main`; `CLAUDE.md` replaces the gates (G0–G7, now history in `gates.json`), the role restrictions and decision 73’s staging rule with a short list of what still needs Einar’s word. Connectors stay as they are. Also noted that day: the old `git push *:staging*` deny rule never matched `origin/main:refs/heads/staging`, the form the controller used for its three approved staging pushes; the rule is now gone. Backups: on hold by Einar’s word ("it shouldnt play any part in the production to start with").
 
@@ -1162,7 +1163,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 93
 
-*Active.*
+*Active. Architecture §8.5 says what it means for a deploy since 97.*
 
 93. **CI runs less, on what it hasn't already checked (Einar, 2026-12-15).** On an investigation of CI's cost: about half of all runs tested again what had already passed, mostly pushes to `main` and every push to `production`. Einar in chat, verbatim: "Approve R1, R2 and R4." "Drop R3 entirely. Its additional complexity is not justified by the projected savings." "Ensure successful CI validation covers the exact revision being deployed, without requiring an individual successful run for every intermediate commit introduced by a multi-commit push or superseded by a later successful validation. Keep this simple and procedural; do not introduce custom deployment-gating infrastructure." "Ensure change classification defaults to running the database job whenever the push comparison cannot be established reliably." "Retain the existing conservative file classification."
 
@@ -1211,3 +1212,20 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     1. **A valid token shows its entry's draft as it is saved at the time of each request.** Whoever holds the link sees later saves of that one entry, by any editor, for at most ten minutes from when it was made. That includes an editor revoked in those minutes, whose token already outlived the revocation (§8.4).
     2. **Eligible means publishable:** each request runs the publish validator. There is one working copy of a draft (§4.3), so when the latest save doesn't pass, the preview is refused; no older version is shown instead.
     3. **The token keeps its four fields.** The sites' SDK accepts exactly those, so `draft_version` stays in it and limits nothing.
+
+### 97
+
+*Active.*
+
+97. **Agent Workflow 2.0 (Einar, 2026-12-15).** After an investigation by Codex, a separate architectural assessment and a counter-review by Claude Code, whose measurements showed that Einar's attention, not CI or the documents' size, was what the workflow spent most of. His brief, verbatim where it rules: "Agents own authorized initiatives through completion, including implementation, verification, CI monitoring, failure resolution, authorized merging, deployment verification and housekeeping." "Eliminate unnecessary permission requests, artificial checkpoints and routine progress questions. Interrupt the owner when a genuine decision, authorization boundary or blocker requires intervention." "Allow authorization to cover a complete initiative, including multiple related PRs and deployments where explicitly authorized. Consolidate related visual acceptance, editor-facing copy and release decisions where practical. Preserve existing consequential approval boundaries." "Remove volatile current-state information from governing documents." "Eliminate routine duplication of information authoritatively available from Git and infrastructure providers." "Remove the requirement for subsequent changelog corrections solely to insert PR numbers." "Consolidate ordinary documentation maintenance into meaningful initiative closeouts. Preserve durable decisions, exceptional operational states, recovery information and necessary handovers." "Preserve existing worktrees, stack slots and resource ownership conventions." "Amend the universal integration-branch requirement so that combined integration is required where changes interact materially through shared functionality, migrations, contracts, dependencies or application behaviour. Allow demonstrably independent initiatives to land separately. Where uncertainty remains, preserve combined verification." "No additional coordination infrastructure." "Preserve mandatory independent security reviews and independent first reviews of consequential application behaviour." "Reuse existing review evidence where subsequent changes demonstrably preserve its conclusions." "Review affected changes and dependencies where renewed verification is necessary." "Preserve traceability to the final merged commit." "Account for semantic interactions beyond file-path classifications." "Preserve reviewers' actual verdicts, material findings and resolutions." "Avoid unnecessary repetition of complete reviews." "Eliminate unjustified duplication of CI-covered verification locally." "Preserve targeted local testing, appropriate browser verification and migration upgrade rehearsals." "Reconcile conflicting database verification requirements, including Decision 93 and architecture §8.5." "Ensure the Supabase security-advisor guarantee has a clear, operationally supported interpretation." "Preserve the intended protections of existing architectural guarantees." "Existing GitHub visibility strategy retained, including temporary public visibility during active development. Visibility changes remain owner-controlled." "Production Storage backups remain a separate initiative."
+
+    What this settles (`CLAUDE.md`; [working.md](working.md); architecture §8.5; the agents in `.claude/agents/`):
+    1. **An authorized initiative is the agent's to finish,** CI and what fails in it included. What needs Einar is unchanged: the list in `CLAUDE.md`, and what any other rule that binds gives to him, such as publishing in a client's tenant. A turn ends with a question only when one of those, or a real decision or blocker, calls for it.
+    2. **One authorization may cover an initiative's pull requests, and its deployments where Einar says so.** The look, the copy and the release go to him together where that is practical. Authorizing work never authorizes a production deploy by itself.
+    3. **`CLAUDE.md` holds no current state,** and `status.md` only what Git, GitHub, Vercel and Supabase can't say. A line in the editor changelog goes in with its change and needs no pull request number. The rest of the upkeep of `status.md` and `history.md` is one push when an initiative closes; an exceptional state, a new open issue or a handover is written at once.
+    4. **Changes that affect each other land through one integration branch; independent ones may land separately.** Two that each bring a migration are taken to affect each other, since migrations share one sequence (the session's reading of "migrations"), and so is any pair that can't be shown not to. This replaces Einar's rule of 2026-11-13, under which all work built side by side did.
+    5. **A review PASS holds for a later commit while nothing since could change its conclusions,** judged by what the change does. Otherwise the reviewer whose conclusion it touches, the security reviewer for a security review, checks the change and what it affects, not everything again. A change to what the security boundary does always goes back to the security reviewer, and what comes in with `main` counts as any other change unless it can be shown not to meet the work. The pull request records each verdict in the reviewer's words, a FAIL too, what resolved it, and why the last PASS holds for the commit merged. This amends decision 61, which wanted a PASS on the exact head.
+    6. **What CI runs isn't run in full locally first.** The browser suite and the upgrade rehearsal stay local.
+    7. **§8.5's Guarantee is kept, and says what it means.** A deploy needs the database suite to have passed on its commit, with decision 93's exception for Markdown, stylesheets and fonts. The security advisor runs with the suite and fails it, in CI too, and the production project's own is read after a migration or a change to Auth's settings, against a list of accepted notices.
+    8. **Settled and unchanged:** whether the repository is public is Einar's to change; CI stays as it is; no new Supabase or Vercel integration, hosted environment, staging or subscription; a backup of Storage is an initiative of its own.
+    9. **Looked into, and not authorized:** commands that run several privileged steps at once, a read-only check before a deploy, and agents testing on a client's tenant before launch.

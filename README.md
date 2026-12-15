@@ -91,7 +91,7 @@ The CMS is then at `http://localhost:3100`. The local users and their password a
 | `pnpm lint`, `pnpm typecheck` | ESLint, including the import boundaries; TypeScript |
 | `pnpm test` | Unit tests and repository checks |
 | `pnpm check:slugs`, `pnpm check:schema` | Fail on a client's slug in core code, or on a breaking content-type change without a version bump |
-| `pnpm db:test` | The pgTAP database suite |
+| `pnpm db:test` | The pgTAP database suite, then Supabase's security advisor |
 | `pnpm test:integration` | Integration tests against the local stack |
 | `pnpm db:start`, `db:stop`, `db:reset` | Manage the local stack (`CMS_STACK_SLOT` picks one of two) |
 
