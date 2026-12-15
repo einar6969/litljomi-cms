@@ -564,12 +564,14 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* A publication reads as a line of a log: when and who at the left, the quiet restore icon at the
+     right, level with them however far a name wraps. The question opens under both. */
   .rev {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-    padding: 12px 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    column-gap: 8px;
+    padding: 6px 0;
     border-top: 1px solid var(--border);
   }
 
@@ -577,9 +579,43 @@
     padding-bottom: 0;
   }
 
+  .rev-what {
+    padding: 4px 0;
+  }
+
+  .rev-what .pill {
+    margin-top: 6px;
+  }
+
   /* A name is the account's own writing, up to 80 characters. */
   .rev-by {
     overflow-wrap: anywhere;
+  }
+
+  /* 44 px at every width. Its icon stands under the panel's close icon. */
+  .rev-restore {
+    width: 44px;
+    height: 44px;
+    margin-right: calc(var(--icon-btn) / 2 - 26px);
+    justify-self: end;
+  }
+
+  /* Inside the button, clear of the hairlines. */
+  .rev-restore:focus-visible {
+    outline-offset: -2px;
+  }
+
+  .rev-restore:disabled {
+    background: transparent;
+    color: var(--ink-subtle);
+  }
+
+  .rev-ask {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 4px 0 8px;
   }
 
   .compare {

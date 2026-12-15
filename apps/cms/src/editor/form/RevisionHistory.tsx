@@ -5,6 +5,7 @@ import { restoreRevisionAction, type RestoreRevisionResult } from '@/app/(editor
 import { t } from '@/i18n/is';
 import { formatDateTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { RESTORED_PARAM, type Publisher, type RevisionSummary } from '../revisions';
@@ -117,7 +118,7 @@ export function RevisionHistory({ tenantSlug, entryId, revisions, names, onNames
         <ol>
           {revisions.map((r) => (
             <li key={r.id} data-testid="revision" className="rev">
-              <div>
+              <div className="rev-what">
                 <p className="text-sm">
                   <time className="num" dateTime={r.committedAt}>
                     {formatDateTime(r.committedAt)}
@@ -126,10 +127,13 @@ export function RevisionHistory({ tenantSlug, entryId, revisions, names, onNames
                 <p className="rev-by text-sm text-muted" data-testid="revision-by">
                   {publisher(r)}
                 </p>
+                {r.current ? <StatusBadge tone="ok">{h.current}</StatusBadge> : null}
               </div>
-              {r.current ? <StatusBadge tone="ok">{h.current}</StatusBadge> : null}
+              <button type="button" className="icbtn rev-restore" aria-label={h.restore} title={h.restore} disabled={disabled || busy} onClick={() => ask(r.id)}>
+                <Icon name="restore" />
+              </button>
               {state.kind === 'confirm' && state.id === r.id ? (
-                <>
+                <div className="rev-ask">
                   <p className="text-sm">{h.confirm}</p>
                   <div className="acts">
                     <Button variant="ink" size="sm" disabled={disabled} onClick={() => void run(r.id)}>
@@ -139,12 +143,10 @@ export function RevisionHistory({ tenantSlug, entryId, revisions, names, onNames
                       {h.cancel}
                     </Button>
                   </div>
-                </>
-              ) : (
-                <Button size="sm" disabled={disabled || busy} onClick={() => ask(r.id)}>
-                  {state.kind === 'restoring' && state.id === r.id ? h.restoring : h.restore}
-                </Button>
-              )}
+                </div>
+              ) : state.kind === 'restoring' && state.id === r.id ? (
+                <p className="rev-ask text-sm text-muted">{h.restoring}</p>
+              ) : null}
             </li>
           ))}
         </ol>
