@@ -19,7 +19,7 @@ Last compared with the live systems on 2026-12-15, after the deployment of `13a5
 |---|---|---|---|---|
 | **DLD** (Dagný Land Design) | `dld` | `dld.litljomi.is` | **Their editors publish here.** `dld.is` still serves their old WordPress site; the launch there is planned for 14–18 December 2026 | [modules/dld/README.md](../modules/dld/README.md) |
 | **LABAK** (Landssamband bakarameistara) | `labak` | `labak.litljomi.is` | Live from the CMS. No LABAK editor is invited: the email, the invitation and the walkthrough are on hold at Einar's word | [modules/labak/README.md](../modules/labak/README.md) |
-| **TORT** (TORT lögmenn) | `tort` | `tort.litljomi.is` | **Being onboarded.** The tenant exists since 2026-12-15, with Einar's and the agents' accounts as its editors. No content, client editor or site record yet, and the site doesn't read from the CMS yet | [modules/tort/README.md](../modules/tort/README.md) |
+| **TORT** (TORT lögmenn) | `tort` | `tort.litljomi.is` | **Being onboarded.** The tenant exists since 2026-12-15, with Einar's and the agents' accounts as its editors, and its content was imported the same day (21 entries, 14 files, `differences: 0`). No client editor or site record yet, and the site doesn't read from the CMS yet | [modules/tort/README.md](../modules/tort/README.md) |
 
 Each README says where the client's workspace and site repository are. Client business, correspondence, handbooks and walkthroughs are tracked in the workspace, not here.
 
