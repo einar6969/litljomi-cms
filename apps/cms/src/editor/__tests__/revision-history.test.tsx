@@ -35,7 +35,7 @@ afterEach(async () => {
   container.remove();
 });
 
-const buttons = (name: string) => [...container.querySelectorAll('button')].filter((b) => b.textContent === name);
+const buttons = (name: string) => [...container.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
 const items = () => [...container.querySelectorAll('[data-testid="revision"]')];
 const by = (item: Element) => item.querySelector('[data-testid="revision-by"]')!.textContent;
 const text = () => container.textContent ?? '';
@@ -105,6 +105,7 @@ describe('RevisionHistory', () => {
     expect(first!.querySelector('time')!.textContent).toBe('2. nóv. 2026, 14:30');
     expect(second!.querySelector('time')!.textContent).toBe('1. nóv. 2026, 09:05');
     expect(buttons(h.restore)).toHaveLength(2);
+    expect(buttons(h.restore).every((b) => b.title === 'Endurheimta útgáfu')).toBe(true);
   });
 
   it("names each publisher: the reader, Litljómi, a name, and „Annar ritstjóri“ for one without a name or no longer an editor", async () => {
@@ -172,7 +173,7 @@ describe('RevisionHistory', () => {
     const { restore, onRestored } = await render(() => pending.promise);
     await restoreOlder();
     expect(restore).toHaveBeenCalledWith(ENTRY, OLDER.id, 7);
-    expect(buttons(h.restoring)).toHaveLength(1);
+    expect(items()[1]!.textContent).toContain(h.restoring);
     expect(buttons(h.restore).every((b) => b.disabled)).toBe(true);
     expect(onRestored).not.toHaveBeenCalled();
     await act(async () => pending.resolve({ ok: true, version: 8 }));

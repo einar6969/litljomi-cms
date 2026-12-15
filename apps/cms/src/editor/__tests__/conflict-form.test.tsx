@@ -45,7 +45,7 @@ afterEach(async () => {
 
 const $ = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
 const alert = () => container.querySelector<HTMLElement>('[role="alert"]');
-const button = (name: string) => [...document.body.querySelectorAll('button')].find((b) => b.textContent === name);
+const button = (name: string) => [...document.body.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
 /** Opens the history panel (Phase C: a dialog, portalled to the body). */
 const openHistory = async () => act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
 const pause = (ms = 1500) => act(async () => vi.advanceTimersByTimeAsync(ms));

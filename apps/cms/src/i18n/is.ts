@@ -372,7 +372,8 @@ export const is = {
       byLitljomi: 'Litljómi',
       byOther: 'Annar ritstjóri',
       current: 'Á vefnum núna',
-      restore: 'Endurheimta',
+      // The icon button's name and tooltip (Einar, 2026-12-15).
+      restore: 'Endurheimta útgáfu',
       confirm: 'Efni þessarar birtingar kemur í stað uppkastsins. Það sem er á vefnum breytist ekki fyrr en þú birtir.',
       confirmRestore: 'Já, endurheimta',
       cancel: 'Hætta við',

@@ -217,7 +217,7 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // history-attribution.spec.ts. Returns the three accounts, which the spec removes.
   async 'arrange-publishers'(entryId) {
     const accounts = [
-      { user_metadata: { full_name: 'Guðrún Aðalheiður Þorsteinsdóttir' } },
+      { user_metadata: { full_name: 'Guðrún Aðalheiður Þorsteinsdóttir Briem Hafstein Thoroddsen' } },
       { user_metadata: { full_name: 'Starfsmaður' }, app_metadata: { litljomi_account: true } },
       {},
     ];
