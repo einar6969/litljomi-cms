@@ -18,6 +18,15 @@ export type InvitationMail = {
 };
 export type SendMail = (mail: InvitationMail) => Promise<void>;
 
+/** Whether the CMS's SMTP is configured, completely. */
+export function mailIsConfigured(): boolean {
+  try {
+    return alertEmailConfig() !== null;
+  } catch {
+    return false;
+  }
+}
+
 /** Sends over the CMS's SMTP; throws when it isn't configured, so that the caller never reports a mail as sent. */
 export const sendMail: SendMail = async ({ to, ...email }) => {
   const config = alertEmailConfig();

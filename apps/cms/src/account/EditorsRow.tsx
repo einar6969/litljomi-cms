@@ -108,8 +108,8 @@ export function EditorsRow({ tenant, list }: EditorsRowProps) {
     if (!answer.ok) setSaid({ tone: 'error', text: t.editors.cancelFailed });
     else {
       setSaid({ tone: 'success', text: answer.result === 'cancelled' ? t.editors.cancelled : t.editors.alreadyAccepted });
-      // The row, and the button pressed, are gone: the focus stays in the section.
-      opener.current?.focus();
+      // The row, and the button pressed, are gone: the focus stays in the section, on its button, or in the form if it is open.
+      (opener.current ?? field.current)?.focus();
     }
   }
 

@@ -9,9 +9,15 @@ import { adminAuth, auth, brief, deleteThrowawayUsers, mailsTo, newUser, passwor
 import { env, stack } from '../../../../../../tests/integration/src/env.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { createAdminClient } from '../../admin-client';
-import { acceptInvitation, cancelInvitation, inviteEditor, listEditors, notifyAccepted, pendingInvitations, type EditorDeps } from '../editors';
-import { sendMail } from '../mail';
+import type { EditorDeps } from '../editors';
+
+// The integration files run in one process without isolation (vitest.integration.config.ts), so the
+// request's client is replaced before the module is loaded, as the other files do: loading the real one
+// here would leave `next/headers` unmocked for the files after this one.
+vi.mock('@/lib/supabase/server', () => ({ createEditorClient: async () => null }));
+const { createAdminClient } = await import('../../admin-client');
+const { acceptInvitation, cancelInvitation, inviteEditor, listEditors, notifyAccepted, pendingInvitations } = await import('../editors');
+const { mailIsConfigured, sendMail } = await import('../mail');
 
 const token = randomBytes(4).toString('hex');
 const A = { id: randomUUID(), slug: `inv-a-${token}`, name: 'Bakaríið' };
@@ -24,7 +30,7 @@ const depsFor = (accessToken: string): EditorDeps => {
   const client = createClient(env.apiUrl, env.publishableKey, { db: { schema: 'api' }, auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${accessToken}` } } }) as unknown as SupabaseClient;
   const getUser = client.auth.getUser.bind(client.auth);
   client.auth.getUser = () => getUser(accessToken);
-  return { editor: client, admin: createAdminClient, send: sendMail };
+  return { editor: client, admin: createAdminClient, send: sendMail, canSend: mailIsConfigured };
 };
 const account = async (prefix: string) => {
   const user = await newUser(prefix);

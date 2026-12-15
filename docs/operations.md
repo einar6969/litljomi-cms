@@ -1865,6 +1865,8 @@ Stop, leave the hold on and ask Einar, when:
 
 **The rule.** Migrations and `production` advance together. `supabase db push` first, the push to `production` straight after. Merging to `main` deploys nothing. Only the `production` branch does ([environment.md](environment.md), section 7).
 
+**One release has a stop between the two:** the one that carries the migration `20261215120000_editor_invitations`. After `supabase db push`, the push to `production` waits until Einar has recorded the addresses of the people whose access was ended before, and the check has passed: "Before editors can invite" below. The old code runs on the new database meanwhile, which was rehearsed. Once that release is out, take this paragraph and that part out.
+
 **Before you start, read what's going out.** A migration that drops a function the old worker calls breaks the sweep until the new worker is live. Migrations are additive and forward-only (§8.4).
 
 ```sh
@@ -1922,6 +1924,31 @@ git push origin origin/main:refs/heads/production
 Never force the push to `production`. It must be a fast-forward.
 
 **Never roll the CMS back to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, roll forward soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
+
+**Before editors can invite** (the release with `20261215120000_editor_invitations` only; **HOSTED,** Einar's). An editor must not be able to invite back someone whose access Einar ended. The migration records each of them, with the address if the account still exists. Where it is deleted, only Einar knows the address.
+
+1. **Before the release,** he finds the addresses. Read on 2026-12-15, all six accounts below are deleted, and Auth's own log holds nothing of them. The last one's address is in the daily backups until about 18 December.
+
+   | Tenant | User id | Access | Whose |
+   |---|---|---|---|
+   | `demo` | `4cf97f88-fdb9-4c04-a876-631d1646e90f` | 3 to 12 November | Not recorded |
+   | `labak` | `b730e8e4-df98-400f-84f8-ea2431ffbd6d` | 3 to 12 November | Not recorded |
+   | `labak` | `c2076bf9-86c2-4995-a72a-84ddfb52122f` | 23 November | `einsi+labak-import@litljomi.is` |
+   | `dld` | `12c58d1a-2731-411f-9474-afa21f544c04` | 13 to 16 November | `einsi+import@litljomi.is` |
+   | `dld` | `7c2336e8-fb23-4f09-b321-62b18e47a1ae` | 13 November, for less than a day | Not recorded; perhaps the mistyped first invitation (section 2, step 8) |
+   | `dld` | `b66e6695-d038-4d99-bea5-d26e60bc7290` | 17 November to 11 December | A client's editor ([history.md](history.md), "Removed accounts") |
+
+2. **Also before it,** he marks Litljómi's accounts, his own and the agents' ("Mark an account as Litljómi's", section 5).
+3. **After `supabase db push`,** for each address: `provision remove-editor --email '<address>' --tenant-id '<tenant-id>'` (section 5). It answers that no account has the address, and that the revocation is recorded. An address of Litljómi's own needs none.
+4. **The check,** reads only. Every row with an id and no address must be one that Einar has matched with a row of the same tenant that has the address, or has said needs none:
+
+   ```sql
+   select t.slug, r.user_id, r.email, r.revoked_at from cms.revoked_editors r join cms.tenants t on t.id = r.tenant_id order by t.slug, r.revoked_at;
+   ```
+
+   A row that isn't in the table above is someone whose access was ended since, with the older command: record the address in the same way.
+
+Only then the push to `production`. An address nobody can find is Einar's to accept, by name, before it.
 
 **A deploy in the presentation lane** ([working.md](working.md)): when every commit between `origin/production` and `origin/main` is in the lane (a merged lane pull request whose look Einar approved, or documentation only), and so no migration goes out, the check is only this: `vefstjorn` shows a new Ready deployment of the commit you pushed, and the changed screens open and look right on `demo`. Every other deploy has the checks below.
 

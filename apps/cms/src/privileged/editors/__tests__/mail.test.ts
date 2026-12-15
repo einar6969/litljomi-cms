@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-const { acceptedMail, invitationMail, sendMail } = await import('../mail');
+const { acceptedMail, invitationMail, mailIsConfigured, sendMail } = await import('../mail');
 
 beforeEach(() => vi.stubEnv('CMS_PUBLIC_URL', 'https://cms.example.is'));
 
@@ -40,6 +40,10 @@ describe('the invitation for an existing account', () => {
 it('a mail is never taken for sent when the SMTP is not configured', async () => {
   vi.stubEnv('CMS_ALERT_SMTP_HOST', '');
   await expect(sendMail(invitationMail('x@example.is', 'Acme'))).rejects.toThrow('CMS_ALERT_SMTP_HOST');
+  expect(mailIsConfigured()).toBe(false);
+  vi.stubEnv('CMS_ALERT_SMTP_HOST', 'smtp.example.is');
+  vi.stubEnv('CMS_ALERT_EMAIL_FROM', '');
+  expect(mailIsConfigured(), 'half configured').toBe(false);
 });
 
 it('the notice says when the inviter could not be read', () => {

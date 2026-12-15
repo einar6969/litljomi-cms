@@ -15,8 +15,8 @@ const ENDED = { id: uuid(5), email: 'ended-now@example.is', user_metadata: {}, a
 const INVITATION = uuid(6);
 
 type Answer = { data?: unknown; error?: unknown };
-function setup(over: { user?: unknown; tenant?: unknown; rpc?: Record<string, unknown>; invite?: Answer; send?: () => Promise<void> } = {}) {
-  const users = new Map<string, unknown>([ME, HIDDEN, ENDED].map((u) => [u.id, u]));
+function setup(over: { accounts?: { id: string }[]; user?: unknown; tenant?: unknown; rpc?: Record<string, unknown>; invite?: Answer; send?: () => Promise<void>; canSend?: boolean } = {}) {
+  const users = new Map<string, unknown>([ME, HIDDEN, ENDED, ...(over.accounts ?? [])].map((u) => [u.id, u]));
   const rpc = vi.fn(async (fn: string, _args: unknown) => {
     const answers: Record<string, unknown> = {
       invitation_list: { members: [ME.id, HIDDEN.id, GONE], invitations: [{ id: INVITATION, email: 'new@example.is', requested_at: '2026-12-15T10:00:00Z', delivery: 'sent', expired: false }], revoked: [ENDED.id, GONE] },
@@ -36,7 +36,7 @@ function setup(over: { user?: unknown; tenant?: unknown; rpc?: Record<string, un
     from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle }) }) })),
   } as never;
   const send = vi.fn(over.send ?? (async () => undefined));
-  return { deps: { editor, admin, send }, rpc, invite, admin, send };
+  return { deps: { editor, admin, send, canSend: () => over.canSend ?? true }, rpc, invite, admin, send };
 }
 
 const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -79,9 +79,9 @@ describe('listEditors', () => {
     expect(rpc).toHaveBeenCalledWith('invitation_list', { p_tenant_id: TENANT.id, p_actor: ME.id });
   });
 
-  it('the mark counts only where the account cannot write it', async () => {
-    const { deps } = setup({ rpc: { invitation_list: { members: [ME.id], invitations: [], revoked: [] } } });
-    ME.user_metadata = { ...ME.user_metadata, litljomi_account: true } as never;
+  it('an account that writes the mark on itself, in the metadata it can write, is still shown', async () => {
+    const self = { ...ME, user_metadata: { ...ME.user_metadata, litljomi_account: true } };
+    const { deps } = setup({ rpc: { invitation_list: { members: [self.id], invitations: [], revoked: [] } }, accounts: [self] });
     expect(await listEditors(deps, 'acme')).toMatchObject({ editors: [{ id: ME.id }] });
   });
 
@@ -119,6 +119,13 @@ describe('inviteEditor', () => {
     expect(rpc.mock.calls.map(([fn]) => fn)).toEqual(['invitation_list']);
     expect(invite).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
+  });
+
+  it("without the CMS's own SMTP nobody is invited, whether or not the address has an account", async () => {
+    const { deps, admin } = setup({ canSend: false });
+    expect(await inviteEditor(deps, 'acme', 'new@example.is')).toEqual({ ok: false, code: 'error' });
+    expect(admin).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalled();
   });
 
   it.each(['revoked', 'rate_limited'])('the database answers %s: nothing is sent', async (result) => {

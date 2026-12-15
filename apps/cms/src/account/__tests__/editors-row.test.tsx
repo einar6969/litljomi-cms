@@ -117,6 +117,14 @@ describe('the „Ritstjórar“ row', () => {
     expect(box.querySelector('[role="status"]')!.textContent).toBe(text);
   });
 
+  it('cancelling while the form is open moves the focus into it', async () => {
+    actions.cancelInvitationAction.mockResolvedValue({ ok: true, result: 'cancelled' });
+    await render();
+    await press(button(t.editors.invite));
+    await press(button(t.editors.cancel, row('late@example.is')));
+    expect(document.activeElement).toBe(box.querySelector('input[name="email"]'));
+  });
+
   it('sends an invitation again by its address', async () => {
     actions.inviteEditorAction.mockResolvedValue({ ok: true, result: 'sent' });
     await render();

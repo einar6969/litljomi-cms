@@ -30,6 +30,8 @@ export type EditorDeps = {
   admin: () => SupabaseClient;
   /** Sends one email over the CMS's own SMTP (mail.ts); throws when it can't. */
   send: SendMail;
+  /** Whether that SMTP is configured (mail.ts). */
+  canSend: () => boolean;
 };
 
 type Failure = 'auth' | 'error';
@@ -136,6 +138,12 @@ const HAS_ACCOUNT = new Set(['email_exists', 'user_already_exists']);
 export async function inviteEditor(deps: EditorDeps, slug: string, email: string): Promise<InviteAnswer> {
   const actor = await editorOf(deps, slug);
   if (typeof actor === 'string') return { ok: false, code: actor };
+  // Without the CMS's own SMTP only an address with no account could be mailed, and the answer would say
+  // which it was: so nobody is invited until it is configured.
+  if (!deps.canSend()) {
+    console.error('[editors] no invitation was made: the CMS_ALERT_SMTP_* settings are missing or incomplete');
+    return { ok: false, code: 'error' };
+  }
   const admin = deps.admin();
   const list = await listOf(admin, actor.tenantId, actor.userId);
   if (list === null) return { ok: false, code: 'error' };

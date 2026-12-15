@@ -337,7 +337,7 @@ async function findUserId(api: Api, email: string, notFound?: string): Promise<s
   );
 }
 
-/** The id of the user with this email, whatever its case; null when the Auth users list has none. */
+/** The id of the user with this email, whatever its case; null when the whole Auth users list has none. */
 async function lookUpUserId(api: Api, email: string): Promise<string | null> {
   const wanted = email.toLowerCase();
   for (let page = 1; page <= MAX_USER_PAGES; page++) {
@@ -345,14 +345,15 @@ async function lookUpUserId(api: Api, email: string): Promise<string | null> {
     if (!listed.ok) throw new Failure(`FAILED: looking up the user with email ${email}: ${listed.detail}; nothing was changed`);
     const users = (listed.body as { users?: unknown } | null)?.users;
     if (!Array.isArray(users)) throw new Failure('FAILED: unexpected response from the Auth users list; nothing was changed');
-    if (users.length === 0) break;
+    if (users.length === 0) return null;
     const match = (users as ({ id?: unknown; email?: unknown } | null)[]).find((u) => typeof u?.email === 'string' && u.email.toLowerCase() === wanted);
     if (match !== undefined) {
       if (typeof match?.id !== 'string' || !UUID_RE.test(match.id)) throw new Failure('FAILED: unexpected response from the Auth users list; nothing was changed');
       return match.id;
     }
   }
-  return null;
+  // A list too long to read to its end says nothing about who isn't on it.
+  throw new Failure(`FAILED: the user with email ${email} was not found in the Auth users list (at most ${MAX_USER_PAGES} pages of ${USERS_PER_PAGE} are read, and there are more); nothing was changed. Use --user-id`);
 }
 
 /** The address of the user with this id, as Auth has it (null for one without); a refusal when there is no such user. */

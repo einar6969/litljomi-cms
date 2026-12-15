@@ -3,7 +3,7 @@ import { after } from 'next/server';
 import { createEditorClient } from '@/lib/supabase/server';
 import { createAdminClient } from '../admin-client';
 import { acceptInvitation, cancelInvitation, inviteEditor, listEditors, notifyAccepted, pendingInvitations, type AcceptAnswer, type CancelAnswer, type EditorDeps, type InviteAnswer, type ListAnswer, type PendingInvitation } from './editors';
-import { sendMail } from './mail';
+import { mailIsConfigured, sendMail } from './mail';
 
 export type { CancelAnswer, InviteAnswer, InviteResult, ListAnswer, PendingInvitation } from './editors';
 
@@ -13,7 +13,7 @@ export type { CancelAnswer, InviteAnswer, InviteResult, ListAnswer, PendingInvit
  * factory that is called only once the checks in editors.ts have passed. eslint.config.mjs names
  * the files that may import it.
  */
-const deps = async (): Promise<EditorDeps> => ({ editor: await createEditorClient(), admin: createAdminClient, send: sendMail });
+const deps = async (): Promise<EditorDeps> => ({ editor: await createEditorClient(), admin: createAdminClient, send: sendMail, canSend: mailIsConfigured });
 
 export const listEditorsAsEditor = async (slug: string): Promise<ListAnswer> => listEditors(await deps(), slug);
 export const inviteAsEditor = async (slug: string, email: string): Promise<InviteAnswer> => inviteEditor(await deps(), slug, email);
