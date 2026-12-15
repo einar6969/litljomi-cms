@@ -21,6 +21,10 @@ vi.mock('@/modules/registry', () => ({ getModule: () => undefined, getMark: (slu
 vi.mock('@/editor/unsaved', () => ({ onSignOut: () => () => undefined, announceSignOut: vi.fn() }));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: vi.fn() }));
 
+const editors = vi.hoisted(() => ({ listEditorsAsEditor: vi.fn() }));
+vi.mock('@/privileged/editors/editors-route', () => editors);
+vi.mock('@/app/(editor)/t/[tenant]/editor-actions', () => ({ inviteEditorAction: vi.fn(), cancelInvitationAction: vi.fn() }));
+
 const { default: AccountPage } = await import('@/app/(editor)/account/page');
 const { default: TenantAccountPage, generateMetadata } = await import('@/app/(editor)/t/[tenant]/account/page');
 
@@ -32,6 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   account.loadAccount.mockResolvedValue({ email: EMAIL, name: null, hasAuthenticator: false });
   tenants.currentTenant.mockResolvedValue(ACME);
+  editors.listEditorsAsEditor.mockResolvedValue({ ok: true, editors: [{ id: 'e1', email: 'annar@example.is', name: 'Annar Ritstjóri' }], invitations: [] });
   tenants.listMyTenants.mockResolvedValue([ACME, { ...ACME, id: 't2', slug: 'bolti', name: 'Bolti' }]);
 });
 
@@ -68,9 +73,23 @@ describe('the account page in a tenant', () => {
     expect(html).toContain('<span class="srow-v" data-testid="account-name-value">Dagný Ósk Jónsdóttir</span>');
   });
 
+  it('shows who edits the tenant below „Vefur“, read for that tenant; a failure there leaves the page', async () => {
+    const html = await inTenant();
+    expect(editors.listEditorsAsEditor).toHaveBeenCalledExactlyOnceWith('acme');
+    expect(html).toMatch(/aria-labelledby="acct-sites".*aria-labelledby="acct-editors".*aria-labelledby="acct-password"/s);
+    expect(html).toContain('Annar Ritstjóri');
+    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    editors.listEditorsAsEditor.mockRejectedValue(new Error('invitation_list: XX000'));
+    const failed = await inTenant();
+    expect(failed).toContain(t.editors.loadFailed);
+    expect(failed).toContain(t.account.changePassword);
+    error.mockRestore();
+  });
+
   it('answers 404 for a tenant the editor is not a member of, before reading the account', async () => {
     tenants.currentTenant.mockResolvedValue(null);
     await expect(inTenant('other')).rejects.toThrow('NOT_FOUND');
+    expect(editors.listEditorsAsEditor).not.toHaveBeenCalled();
     expect(account.loadAccount).not.toHaveBeenCalled();
   });
 
@@ -87,6 +106,8 @@ describe('the account page in a tenant', () => {
 describe('the account page outside a tenant', () => {
   it('shows the address and every tenant of the editor, in a sidebar whose account entry is the current page', async () => {
     const html = renderToStaticMarkup(await AccountPage());
+    // Who edits a tenant is shown inside it alone.
+    expect(html).not.toContain('acct-editors');
     expect(html).toContain(`<h2 id="acct-sites">${t.account.sites}</h2>`);
     expect(html).toMatch(/href="\/t\/acme" class="acct-site">.*Acme<\/a>.*href="\/t\/bolti" class="acct-site">.*Bolti<\/a>/);
     expect(html).not.toContain('class="kicker"');

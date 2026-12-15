@@ -575,6 +575,30 @@ describe('trash actions exception', () => {
   });
 });
 
+// Decision 94: the five files that show who edits a tenant, invite and accept may import
+// privileged/editors/editors-route, and nothing else from privileged/; the other rules still apply.
+describe('editor invitations exception', () => {
+  const ENTRY = `import { x } from '@/privileged/editors/editors-route'`;
+  const FILES = [
+    'apps/cms/src/app/(editor)/t/[tenant]/account/page.tsx',
+    'apps/cms/src/app/(editor)/t/[tenant]/editor-actions.ts',
+    'apps/cms/src/app/(editor)/page.tsx',
+    'apps/cms/src/app/invitation/page.tsx',
+    'apps/cms/src/app/invitation/actions.ts',
+  ];
+  it.each(FILES)('lets %s import the entry, and nothing else privileged', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([]);
+    for (const other of ['admin-client', 'editors/editors', 'editors/mail', 'trash/purge-route', 'editors/editors-route/../../admin-client']) {
+      expect(await ruleIds(path, `import { x } from '@/privileged/${other}'`), other).toEqual([IMPORT]);
+    }
+    expect(await ruleIds(path, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
+    expect(await ruleIds(path, `import { createClient } from '@supabase/supabase-js'`)).toEqual([IMPORT]);
+  });
+  it.each(['apps/cms/src/account/EditorsRow.tsx', 'apps/cms/src/app/(editor)/account/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/page.tsx', 'apps/cms/src/app/auth/password/actions.ts'])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([IMPORT]);
+  });
+});
+
 // Decision 35 (Task 19): triggerWorker lives outside privileged/, in lib/, so the editor's publish
 // action can call it. It needs no Supabase credentials, and lib/ (outside lib/supabase) gets no
 // exception: privileged/, the secret key and Supabase libraries stay forbidden there.

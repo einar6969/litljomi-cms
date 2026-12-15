@@ -236,9 +236,11 @@ The invitation is the hosted project's `invite` template. If `supabase/templates
 pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
 ```
 
-**Verify:** it prints `invited <address>: user <user-id>` and `membership <tenant-id>: ok`. Keep the user id: section 5 needs it to revoke. A rerun prints `existing user <address>: user <user-id>` and finishes the memberships, whether or not the first run did. If a membership fails, the tool prints the exact command that finishes the job.
+**Verify:** it prints `invited <address>: user <user-id>` and `membership <tenant-id>: ok`. Keep the user id: section 5 needs it to revoke. A rerun prints `existing user <address>: user <user-id>` and finishes the memberships, whether or not the first run did. Its access holds from the command, not from the mail: unlike an editor's own invitation (section 5), nothing has to be accepted. If a membership fails, the tool prints the exact command that finishes the job.
 
-**If the address was wrong:** run `remove-editor` at once and check the audit event. The link still works for 24 hours, giving a session and a password on an account with no tenant. Deleting the Auth user (dashboard, Einar) voids it at once.
+**The client's first editor is invited this way. After that its editors can invite others themselves** (decision 94; section 5, "Editors' own invitations").
+
+**If the address was wrong:** run `remove-editor` at once and check the audit event. (It also keeps that address from being invited again, until `provision editor` is run for it.) The link still works for 24 hours, giving a session and a password on an account with no tenant. Deleting the Auth user (dashboard, Einar) voids it at once.
 
 ### Step 9. Publish once
 
@@ -823,29 +825,58 @@ pnpm --silent --filter ./tools/cli cli provision tenant-status --tenant-id '<ten
 
 **HOSTED.** Owner: Einar.
 
-The user id is in the output of `provision editor`. If it's lost, run this owner SQL in the SQL editor:
-
-```sql
-select id from auth.users where email = '<address>';
-```
-
-Don't use a rerun of `provision editor` to find the id: it adds the membership back.
+Only Einar ends an editor's access: an editor can cancel an invitation, never a membership.
 
 ```sh
-pnpm --silent --filter ./tools/cli cli provision remove-editor --user-id '<user-id>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
+pnpm --silent --filter ./tools/cli cli provision remove-editor --email '<address>' --tenant-id '<tenant-id>' --expect-ref '<project-ref>'
 ```
 
-It prints `membership <tenant-id>: removed or already absent`, and that line doesn't tell you which. **A mistyped user id exits 0 and removes nothing.**
+It prints `user <address>: <user-id>`, then `membership <tenant-id>: removed; the revocation is recorded`, or `there was none` in place of `removed`. `--user-id` works in place of `--email`, and refuses an id that names nobody.
 
-**Verify in the console, every time.** `/console/t/<tenant>`, **Audit events**, shows a new `system.membership.removed` with target `membership <user-id>`. No row means nothing was removed: check the id and run it again.
+**It also keeps the person from being invited back** (decision 94): the revocation is recorded by account and by address, and no editor's invitation reaches either. Only `provision editor` (section 2, step 8) gives the access again, and clears it. An address that no account has is recorded all the same, and the command says so: `no account has the address …`. So **a mistyped address exits 0 and removes nothing:** read the `user` line.
 
-Revoking holds from the editor's next request, because RLS reads memberships each time (§8.4). An open tab's next save is refused, and the editor's unsaved text stays in the tab. The Auth account stays, and so does the invitation link if it is unread (see the note under Step 8). For a person in several tenants, repeat `--tenant-id` once per tenant, and check each tenant's audit events.
+**Use nothing else for this.** SQL as the owner records the address too, but `api.admin_remove_membership`, which the command called before 2026-12-15, records the account alone: a new account at the same address could then be invited.
+
+**Verify in the console, every time.** `/console/t/<tenant>`, **Audit events**, shows a new `system.membership.removed` with target `membership <user-id>`. No row means nothing was removed: check the address and run it again.
+
+Revoking holds from the editor's next request, because RLS reads memberships each time (§8.4). An open tab's next save is refused, and the editor's unsaved text stays in the tab. The invitations that person had sent and nobody had accepted are cancelled with it. The people who accepted one stay: look at who they are (below). The Auth account stays, and so does the invitation link if it is unread (see the note under Step 8). For a person in several tenants, repeat `--tenant-id` once per tenant, and check each tenant's audit events.
+
+### Editors' own invitations
+
+Every editor can invite others to their own tenant, on its account page („Ritstjórar“), and cancel an invitation nobody has accepted (decision 94; architecture §4.4). Nothing here needs Einar. What he sees of it:
+
+- **An email for each new editor,** to the alerts' address (`CMS_ALERT_EMAIL_TO`): the tenant, the new editor's name and address, who invited them and when. It is sent once. If the mail server refuses it, it isn't sent again: the server log has a line starting `[editors]`, and the console has the events.
+- **The console's Audit events:** `invitation.created`, `.renewed`, `.sent`, `.send_failed`, `.cancelled` and `.accepted`, each by the person behind it and without the address, and `membership.added`, whose actor is the inviter. One added with the command is `system.membership.added`.
+
+**Who edits a tenant now.** Owner SQL, reads only:
+
+```sql
+select t.slug, u.email, u.raw_user_meta_data ->> 'full_name' as name, (u.raw_app_meta_data ->> 'litljomi_account')::boolean as litljomi, i.email as invited_by, m.created_at
+from cms.memberships m join cms.tenants t on t.id = m.tenant_id join auth.users u on u.id = m.user_id left join auth.users i on i.id = m.created_by
+order by t.slug, m.created_at;
+```
+
+**„Of mörg boð hafa verið send“:** ten invitation emails in 24 hours for the tenant, resends and cancelled ones included. It passes by itself; `provision editor` isn't limited. The same words come when the last mail to that address is under a minute old.
+
+**„Ekki er hægt að bjóða þessu netfangi“:** the person's access to that tenant was ended. If they are to have it again, Einar runs `provision editor`.
+
+### Mark an account as Litljómi's
+
+**HOSTED.** Owner: Einar. It changes one key of a production account's Auth metadata.
+
+An account Litljómi controls (Einar's own, the agents') is left out of the list of editors that clients see. This is display only: its access, its invitations and its place in the audit log are as any editor's, and an editor who tries to invite its address is told that it is an editor already.
+
+```sh
+pnpm --silent --filter ./tools/cli cli provision litljomi-account --email '<address>' --mark on --expect-ref '<project-ref>'
+```
+
+**Verify:** it prints `user <user-id>: marked as Litljómi's, and not shown to clients' editors`. `--mark off` takes the mark away. The mark is the account's, for every tenant, and an account can't set it on itself.
 
 ### Name an editor's account
 
 **HOSTED.** Owner: Einar. It changes one key of a production account's Auth metadata.
 
-The name an account shows in the editor: the sidebar's account entry, the start page's greeting (its first word) and the account page's „Nafn“ row. An editor gives it when accepting the invitation and can change it on the account page. This sets it for an account that has none, or corrects one. It is presentation only: memberships, access and sign-in are untouched. Take the name from the person or the client, never from the address.
+The name an account shows in the editor: the sidebar's account entry, the start page's greeting (its first word), the account page's „Nafn“ row, and the list of editors that the tenant's other editors see. An editor gives it when accepting the invitation and can change it on the account page. This sets it for an account that has none, or corrects one. It is presentation only: memberships, access and sign-in are untouched. Take the name from the person or the client, never from the address.
 
 ```sh
 pnpm --silent --filter ./tools/cli cli provision editor-name --email '<address>' --name '<Full name>' --expect-ref '<project-ref>'
@@ -1708,7 +1739,7 @@ select api.admin_revoke_editor((select t.id from cms.tenants t where t.slug = '<
   (select u.id from auth.users u where u.email = lower('<address>')), '<address>') as membership_removed;
 ```
 
-**Verify:** the answer is `false`, or `true` if they still had a membership. Nothing checks the address, so read it back, character by character: `select t.slug, r.email, r.user_id is not null as has_account from cms.revoked_editors r join cms.tenants t on t.id = r.tenant_id where r.email is not null order by r.revoked_at desc limit 5;`
+**Verify:** the answer is `false`, or `true` if they still had a membership. Nothing checks the address, so read it back, character by character: `select t.slug, r.email, r.user_id is not null as has_account from cms.revoked_editors r join cms.tenants t on t.id = r.tenant_id where t.slug = '<tenant>' order by r.email;`
 
 ```sql
 -- access.sql: path A, an hour after the hold. The ledger's memberships, for accounts that still have the same

@@ -184,7 +184,7 @@ describe('provision --local: site, editor and preview', () => {
 
   it('prints a finish command that targets the same local stack', async () => {
     const r = await run(['provision', 'editor', '--user-id', USER_ID, '--tenant-id', TENANT, ...local], {
-      handler: () => json(500, { code: 'XX000', message: 'boom' }),
+      handler: (c) => (c.url.includes('/rpc/') ? json(500, { code: 'XX000', message: 'boom' }) : json(200, { id: USER_ID, email: 'editor@example.is' })),
     });
     expect(r.code).toBe(1);
     const text = r.err.join('\n');

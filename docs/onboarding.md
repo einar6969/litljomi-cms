@@ -50,7 +50,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Do:** read what the client needs and what the Hub offers as two separate passes, one arguing for the client only and one for the platform only, then reconcile them. Probe what is uncertain on a local stack before it goes into a plan: the site without a static export, the editor with content of the client's shape, a release of the client's size.
 - **Done:** a roadmap Einar has approved, and the open questions for the client listed for him to ask.
 - **Also decide here:** whether anything waits on the client. For the second client Einar ruled that technical onboarding proceeds independently of them, with no content confirmations: content is kept as the sources have it, and what looks out of date is imported as it stands and listed for the client's review after handover, never a condition. Ask him for this client's rule.
-- **And whether agents get standing access:** the agents' account as an editor on the tenant (decision 83; [environment.md](environment.md), section 1), useful for rehearsals, support and content work. If yes, it is added in step 8 with the same command as an editor.
+- **And whether agents get standing access:** the agents' account as an editor on the tenant (decision 83; [environment.md](environment.md), section 1), useful for rehearsals, support and content work. If yes, it is added in step 8 with the same command as an editor. It carries the mark that keeps it out of the client's list of editors ([operations.md](operations.md), section 5, "Mark an account as Litljómi's").
 - **A tenant that already exists** (test content, an old site record, a staging project): inventory it here, read-only, and plan its removal for step 8 (below).
 - **Trap:** production's daily backups hold the database, not the files, and a restore rolls every client back ([operations.md](operations.md), section 7). So the client's originals stay in its workspace as well.
 
@@ -167,7 +167,7 @@ On SDK 0.3.0 a publish usually reaches the site in a few seconds, sometimes long
 
 - **Who:** Einar runs each invitation; the session prepares the commands and checks the result read-only.
 - **Before:** the client has named its editors in writing. Only those addresses are invited.
-- **Do:** one `provision editor` command per address (section 2, step 8), each address checked character by character. If one was wrong: the same step says what to do.
+- **Do:** one `provision editor` command per address (section 2, step 8), each address checked character by character. If one was wrong: the same step says what to do. One editor is enough to begin with: an editor can invite the others from the account page (decision 94), and Einar gets an email for each who joins. Tell the client that, and that ending an editor's access goes through Litljómi.
 - **Done:** each editor has a membership and has signed in.
 - **Known:** an invitation link lasts 24 hours, so an invitation can go out ahead of a meeting and be read later. It applies to every tenant.
 - **Open:** what an editor's first sign-in actually stumbles on; whether invitations are better sent before the walkthrough or in it.

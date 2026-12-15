@@ -1,0 +1,48 @@
+import { readFileSync } from 'node:fs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+const { acceptedMail, invitationMail, sendMail } = await import('../mail');
+
+beforeEach(() => vi.stubEnv('CMS_PUBLIC_URL', 'https://cms.example.is'));
+
+describe('the invitation for an existing account', () => {
+  const invitation = () => invitationMail('x@example.is', 'Bakarí <b>& Co</b>');
+
+  it('names the site in plain text and escaped in HTML, and links to sign-in twice, untracked, with no token', () => {
+    const mail = invitation();
+    expect(mail.text).toContain('Þér hefur verið boðið að gerast ritstjóri vefsins Bakarí <b>& Co</b>. Skráðu þig inn til að samþykkja boðið.');
+    expect(mail.html).toContain('vefsins Bakarí &#60;b&#62;&#38; Co&#60;/b&#62;.');
+    const links = [...mail.html!.matchAll(/<a ([^>]*)>/g)].map((m) => m[1]!);
+    expect(links).toHaveLength(2);
+    for (const link of links) {
+      expect(link).toContain('clicktracking="off"');
+      expect(link).toContain('href="https://cms.example.is/login?next=/invitation"');
+    }
+    expect(mail.html).not.toMatch(/token/i);
+  });
+
+  // The two invitations look alike: Auth's template is the original, so a change of its look is made here too.
+  it("has the look of Auth's invitation", () => {
+    const mail = invitation();
+    const template = readFileSync(new URL('../../../../../../supabase/templates/invite.html', import.meta.url), 'utf8');
+    const styles = (html: string) => [/<style>[\s\S]*?<\/style>/.exec(html)![0], ...[...html.matchAll(/<(?:body|table|td|h1|div|p)\b[^>]*style="([^"]*)"/g)].map((m) => m[1]!)];
+    expect(styles(mail.html!)).toEqual(styles(template));
+    expect(/<title>(.*)<\/title>/.exec(template)![1]).toBe(mail.subject);
+  });
+
+  it('is not made without the CMS address', () => {
+    vi.stubEnv('CMS_PUBLIC_URL', '');
+    expect(() => invitationMail('x@example.is', 'Acme')).toThrow('CMS_PUBLIC_URL');
+  });
+});
+
+it('a mail is never taken for sent when the SMTP is not configured', async () => {
+  vi.stubEnv('CMS_ALERT_SMTP_HOST', '');
+  await expect(sendMail(invitationMail('x@example.is', 'Acme'))).rejects.toThrow('CMS_ALERT_SMTP_HOST');
+});
+
+it('the notice says when the inviter could not be read', () => {
+  const { text } = acceptedMail({ tenantName: 'Acme', invitedBy: 'id-1', acceptedAt: '2026-12-15T10:05:00Z', editor: { id: 'id-2', email: 'x@example.is', name: 'X' } }, null);
+  expect(text).toContain('Invited by: account id-1 (could not be read)');
+});

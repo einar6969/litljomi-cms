@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { t } from '@/i18n/is';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { TenantMark } from '@/ui/TenantMark';
+import { EditorsRow, type EditorsRowProps } from './EditorsRow';
 import { NameRow } from './NameRow';
 import { PasswordRow } from './PasswordRow';
 
@@ -18,6 +19,8 @@ type Props = {
   hasAuthenticator: boolean;
   /** The tenants shown with the account: the one the page is in, or all of the editor's. */
   sites: AccountSite[];
+  /** The tenant's editors and invitations, inside a tenant only. */
+  editors?: EditorsRowProps;
   /** The tenant the page is in, as the kicker over the heading; none outside a tenant. */
   tenantName?: string;
   /** The sign-out server action, imported by the route so that it is registered there. */
@@ -40,10 +43,11 @@ function Row({ id, label, help, children }: { id: string; label: string; help?: 
 /**
  * The account page's content, as settings rows (Phase C, `Adgangur`): the account's name, which
  * opens its field in place; what the system holds about the account, view only (its address and the
- * tenants it edits; "editor" is the only role there is); the password, which opens its form in
+ * tenants it edits; "editor" is the only role there is); inside a tenant, who else edits it and the
+ * invitations (decision 94); the password, which opens its form in
  * place; and "Skrá út", which lives here and nowhere else in the editor.
  */
-export function AccountView({ email, name, hasAuthenticator, sites, tenantName, signOut }: Props) {
+export function AccountView({ email, name, hasAuthenticator, sites, editors, tenantName, signOut }: Props) {
   const a = t.account;
   return (
     <main className="page page-acct">
@@ -72,6 +76,11 @@ export function AccountView({ email, name, hasAuthenticator, sites, tenantName, 
                 </li>
               ))}
             </ul>
+          </Row>
+        ) : null}
+        {editors ? (
+          <Row id="acct-editors" label={t.editors.title} help={t.editors.help}>
+            <EditorsRow {...editors} />
           </Row>
         ) : null}
         <Row id="acct-password" label={t.login.passwordLabel} help={a.passwordHelp}>

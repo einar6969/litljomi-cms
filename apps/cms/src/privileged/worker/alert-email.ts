@@ -134,7 +134,8 @@ function shown(value: unknown): string | null {
   return null;
 }
 
-export type AlertEmail = { subject: string; text: string };
+/** `html`: beside the text, for a mail to a client's editor (privileged/editors/mail.ts); an alert has none. */
+export type AlertEmail = { subject: string; text: string; html?: string };
 
 /**
  * The email of an alert: the event, the tenant, the release and the reason, and the other
@@ -188,7 +189,7 @@ export const sendSmtp: SendEmail = async (config, email) => {
     socketTimeout: 15_000,
   });
   try {
-    await transport.sendMail({ from: config.from, to: config.to, subject: email.subject, text: email.text });
+    await transport.sendMail({ from: config.from, to: config.to, subject: email.subject, text: email.text, ...(email.html === undefined ? {} : { html: email.html }) });
   } finally {
     transport.close();
   }

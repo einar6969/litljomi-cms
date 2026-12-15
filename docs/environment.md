@@ -53,6 +53,7 @@ How production is configured where no file in this repository holds it: Supabase
 | Access | Editor on `demo`, `dld` and `labak`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
 | Shared by | Every session and worktree. Which session did something isn't recorded: the pull request or the session's report says that |
 | What the audit log shows | What it creates, publishes, unpublishes, trashes and deletes. **Edits to a draft aren't audited;** only the draft's last editor is kept, so a session that changes a client's content names the entries in its report. An import Einar runs with this account appears as it; SQL run through the connector doesn't |
+| In a client's list of editors | Not shown, once Einar has marked it as Litljómi's ([operations.md](operations.md), section 5). **It never invites or cancels an invitation in a client's tenant** unless Einar asks for exactly that; on `demo` it may, to addresses Einar controls |
 | Removing it | Einar runs `provision remove-editor` with every tenant's id ([operations.md](operations.md), section 5): access ends at the next request. The sign-in itself ends when he changes the password or deletes the account. Supabase's dashboard is separate: he signs out there |
 
 **`demo` is the agents' playground** (decision 84). There an agent creates, changes, publishes, unpublishes and deletes content as it likes, for good included, without asking. Nobody relies on what is in it: the checks that publish there make their own entries. The freedom ends where something else is touched:
@@ -244,7 +245,7 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 
 ## 6. Mail
 
-Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, sender `innskraning@litljomi.is`, name „Litljómi vefstjórn“. The CMS's alerts use SendGrid too, through the `CMS_ALERT_*` variables (section 9).
+Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, sender `innskraning@litljomi.is`, name „Litljómi vefstjórn“. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` variables (section 9): the alerts, the invitation of an editor whose address already has an account, and the notice to Einar of each new editor (decision 94). **So `CMS_ALERT_EMAIL_FROM` is a name clients' people see,** and without these variables such an invitation says that it couldn't be sent.
 
 SendGrid's Sender Authentication must show `litljomi.is` verified, and `dig +short TXT _dmarc.litljomi.is` exactly one DMARC record. Changing an email record is Einar's decision.
 
@@ -309,8 +310,8 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `CMS_ALERT_SMTP_PORT` | CMS app (alert emails) | No | `587` (STARTTLS, required for any non-loopback host); `465` for implicit TLS. Default `587` | `vefstjorn` |
 | `CMS_ALERT_SMTP_USER` | CMS app (alert emails) | No | `apikey` (SendGrid's SMTP user name) | `vefstjorn` |
 | `CMS_ALERT_SMTP_PASSWORD` | CMS app (alert emails) | **Yes** | A SendGrid API key with Mail Send only; entered by Einar (section 8) | `vefstjorn` |
-| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails) | No | A sender verified in SendGrid for litljomi.is | `vefstjorn` |
-| `CMS_ALERT_EMAIL_TO` | CMS app (alert emails) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
+| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails, editors' invitations) | No | A sender verified in SendGrid for litljomi.is | `vefstjorn` |
+| `CMS_ALERT_EMAIL_TO` | CMS app (alert emails, the notice of a new editor) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
 | `CMS_HEARTBEAT_URL` | CMS app (`privileged/worker/heartbeat.ts`, after a sweep in which no step failed) | **Yes** | The check's ping URL from Healthchecks.io, `https://hc-ping.com/<uuid>`; entered by Einar ([operations.md](operations.md), section 4). Read only in a production deployment. Unset: no heartbeat | `vefstjorn`, production only |
 | `CMS_DELIVERY_BASE_URL` | Sites (SDK release reading) | No | Public URL of the `delivery` bucket, as Storage shows it (expected `https://<project-ref>.supabase.co/storage/v1/object/public/delivery`) | Each site project |
 | `CMS_TENANT` | Sites | No | The site's tenant slug: `demo`, `dld` or `labak` | Each site project |

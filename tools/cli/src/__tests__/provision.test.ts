@@ -113,6 +113,8 @@ const previewUrlArgs = (url: string) => ['provision', 'preview-url', '--site-id'
 const editorArgs = ['provision', 'editor', '--email', 'editor@example.is', '--tenant-id', TENANT_A, '--tenant-id', TENANT_B, ...common];
 const webhookArgs = ['provision', 'webhook-secret', '--site-id', SITE_ID, ...common];
 const statusArgs = (status: string) => ['provision', 'tenant-status', '--tenant-id', TENANT_A, '--status', status, ...common];
+/** One user in Auth's admin API. */
+const USER_PATH = `/auth/v1/admin/users/${USER_ID}`;
 const removeArgs = ['provision', 'remove-editor', '--user-id', USER_ID, '--tenant-id', TENANT_A, '--tenant-id', TENANT_B, ...common];
 
 const path = (c: Call) => new URL(c.url).pathname + new URL(c.url).search;
@@ -171,10 +173,13 @@ describe('provision: argument parsing', () => {
     ['tenant-status with an uppercase status', statusArgs('ACTIVE')],
     ['tenant-status with an empty status', ['provision', 'tenant-status', '--tenant-id', TENANT_A, '--status=', ...common]],
     ['tenant-status for two tenants', [...statusArgs('active'), '--tenant-id', TENANT_B]],
-    ['remove-editor without --user-id', ['provision', 'remove-editor', '--tenant-id', TENANT_A, ...common]],
+    ['remove-editor without --user-id or --email', ['provision', 'remove-editor', '--tenant-id', TENANT_A, ...common]],
     ['remove-editor with an empty user id (a null would be a silent no-op)', ['provision', 'remove-editor', '--user-id=', '--tenant-id', TENANT_A, ...common]],
     ['remove-editor with a malformed user id', ['provision', 'remove-editor', '--user-id', 'x', '--tenant-id', TENANT_A, ...common]],
-    ['remove-editor with an email in place of a user id', ['provision', 'remove-editor', '--email', 'editor@example.is', '--tenant-id', TENANT_A, ...common]],
+    ['remove-editor with both an email and a user id', ['provision', 'remove-editor', '--email', 'editor@example.is', '--user-id', USER_ID, '--tenant-id', TENANT_A, ...common]],
+    ['litljomi-account without --mark', ['provision', 'litljomi-account', '--user-id', USER_ID, ...common]],
+    ['litljomi-account with another mark', ['provision', 'litljomi-account', '--user-id', USER_ID, '--mark', 'true', ...common]],
+    ['litljomi-account without an account', ['provision', 'litljomi-account', '--mark', 'on', ...common]],
     ['remove-editor without --tenant-id', ['provision', 'remove-editor', '--user-id', USER_ID, ...common]],
     ['remove-editor with a malformed tenant id', ['provision', 'remove-editor', '--user-id', USER_ID, '--tenant-id', TENANT_A, '--tenant-id', 'nope', ...common]],
   ])('refuses %s with usage, before reading anything', async (_name, args) => {
@@ -587,43 +592,68 @@ describe('provision tenant-status', () => {
   });
 });
 
-// M4-02, spec §8.4: revoking an editor; admin_remove_membership is a silent no-op on a null user id
-// and on an absent membership, so ids are validated and the output claims no more than it knows.
+// Spec §8.4, decision 94: revoking an editor ends the membership and records the revocation, by account
+// and by address, through api.admin_revoke_editor.
 describe('provision remove-editor', () => {
+  const REVOKE = '/rest/v1/rpc/admin_revoke_editor';
   const removeHandler = (failTenant?: string): Handler => (c) => {
-    if (path(c) !== '/rest/v1/rpc/admin_remove_membership') return json(404, {});
+    if (path(c) === USER_PATH) return json(200, { id: USER_ID, email: 'Editor@example.is' });
+    if (path(c) !== REVOKE) return json(404, {});
     const body = c.body as { p_tenant_id: string };
-    return body.p_tenant_id === failTenant ? json(400, { code: 'P0001', message: 'not_found' }) : new Response(null, { status: 204 });
+    return body.p_tenant_id === failTenant ? json(400, { code: 'P0001', message: 'not_found' }) : json(200, body.p_tenant_id === TENANT_A);
   };
 
-  it('removes one membership per tenant through api.admin_remove_membership', async () => {
+  it('ends one membership per tenant, with the address Auth has, and says which there were', async () => {
     const r = await run(removeArgs, { handler: removeHandler() });
     expect(r.code).toBe(0);
-    expect(r.calls.map(path)).toEqual(['/rest/v1/rpc/admin_remove_membership', '/rest/v1/rpc/admin_remove_membership']);
-    const [a, b] = r.calls as [Call, Call];
-    expect(a.body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID });
-    expect(b.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID });
+    expect(r.calls.map(path)).toEqual([USER_PATH, REVOKE, REVOKE]);
+    const [, a, b] = r.calls as [Call, Call, Call];
+    expect(a.body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID, p_email: 'Editor@example.is' });
+    expect(b.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID, p_email: 'Editor@example.is' });
     expect(header(a, 'Content-Profile')).toBe('api');
     expect(header(a, 'apikey')).toBe(KEY);
     expect(r.out).toEqual([
       `target: ${REF}.supabase.co`,
       `user ${USER_ID}`,
-      `membership ${TENANT_A}: removed or already absent`,
-      `membership ${TENANT_B}: removed or already absent`,
+      `membership ${TENANT_A}: removed; the revocation is recorded`,
+      `membership ${TENANT_B}: there was none; the revocation is recorded`,
     ]);
     expect(r.stdinReads).toBe(0);
+  });
+
+  it('refuses a user id that names nobody, before anything is recorded', async () => {
+    const r = await run(removeArgs, { handler: () => json(404, { code: 404, error_code: 'user_not_found', msg: 'User not found' }) });
+    expect(r.code).toBe(1);
+    expect(r.calls.map(path)).toEqual([USER_PATH]);
+    expect(r.err.join('\n')).toContain(`FAILED: reading user ${USER_ID}: HTTP 404 user_not_found User not found; nothing was changed`);
+  });
+
+  it.each([
+    ['an account', [{ id: USER_ID, email: 'editor@example.is' }], USER_ID, `user editor@example.is: ${USER_ID}`],
+    ['no account: the address alone', [], null, 'no account has the address editor@example.is: the address alone is recorded'],
+  ])('by --email, for an address with %s', async (_name, users, id, said) => {
+    const r = await run(['provision', 'remove-editor', '--email', 'editor@example.is', '--tenant-id', TENANT_A, ...common], {
+      handler: (c) => {
+        const url = new URL(c.url);
+        if (url.pathname === '/auth/v1/admin/users') return json(200, { users: url.searchParams.get('page') === '1' ? users : [] });
+        return removeHandler()(c);
+      },
+    });
+    expect(r.code).toBe(0);
+    expect(r.calls.filter((c) => path(c) === REVOKE).map((c) => c.body)).toEqual([{ p_tenant_id: TENANT_A, p_user_id: id, p_email: 'editor@example.is' }]);
+    expect(r.out).toContain(said);
   });
 
   it('removes each tenant once when it is given twice', async () => {
     const r = await run([...removeArgs, '--tenant-id', TENANT_A], { handler: removeHandler() });
     expect(r.code).toBe(0);
-    expect(r.calls).toHaveLength(2);
+    expect(r.calls).toHaveLength(3);
   });
 
   it('prints exactly the tenants still to do and the command that finishes them', async () => {
     const r = await run(removeArgs, { handler: removeHandler(TENANT_A) });
     expect(r.code).toBe(1);
-    expect(r.out).toContain(`membership ${TENANT_B}: removed or already absent`);
+    expect(r.out).toContain(`membership ${TENANT_B}: there was none; the revocation is recorded`);
     const text = r.err.join('\n');
     expect(text).toContain(`membership ${TENANT_A}: FAILED: HTTP 400 P0001 not_found`);
     expect(text).toContain(`FAILED: user ${USER_ID} may still have memberships in: ${TENANT_A}`);
@@ -643,16 +673,16 @@ describe('provision remove-editor', () => {
   it('tries every tenant even when the connection drops on the first', async () => {
     let calls = 0;
     const r = await run(removeArgs, {
-      handler: () => {
+      handler: (c) => {
         calls += 1;
-        if (calls === 1) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
-        return new Response(null, { status: 204 });
+        if (calls === 2) throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
+        return removeHandler()(c);
       },
     });
     expect(r.code).toBe(1);
-    expect(r.calls).toHaveLength(2);
+    expect(r.calls).toHaveLength(3);
     expect(r.err.join('\n')).toContain(`membership ${TENANT_A}: FAILED: network error (ECONNRESET)`);
-    expect(r.out).toContain(`membership ${TENANT_B}: removed or already absent`);
+    expect(r.out).toContain(`membership ${TENANT_B}: there was none; the revocation is recorded`);
   });
 
   it('never prints the key, even when the server echoes it', async () => {
@@ -760,7 +790,7 @@ describe('provision: the preview URL rule', () => {
 describe('provision editor', () => {
   const editorHandler = (failTenant?: string): Handler => (c) => {
     if (path(c) === '/auth/v1/invite') return json(200, { id: USER_ID, email: 'editor@example.is' });
-    if (path(c) === '/rest/v1/rpc/admin_add_membership') {
+    if (path(c) === '/rest/v1/rpc/admin_grant_editor') {
       const body = c.body as { p_tenant_id: string };
       return body.p_tenant_id === failTenant ? json(400, { code: 'P0001', message: 'not_found' }) : new Response(null, { status: 204 });
     }
@@ -770,13 +800,13 @@ describe('provision editor', () => {
   it('sends one invitation, then adds a membership per tenant', async () => {
     const r = await run(editorArgs, { handler: editorHandler() });
     expect(r.code).toBe(0);
-    expect(r.calls.map(path)).toEqual(['/auth/v1/invite', '/rest/v1/rpc/admin_add_membership', '/rest/v1/rpc/admin_add_membership']);
+    expect(r.calls.map(path)).toEqual(['/auth/v1/invite', '/rest/v1/rpc/admin_grant_editor', '/rest/v1/rpc/admin_grant_editor']);
     const [invite, m1, m2] = r.calls as [Call, Call, Call];
     expect(invite.body).toEqual({ email: 'editor@example.is' });
     expect(header(invite, 'apikey')).toBe(KEY);
     expect(header(invite, 'Content-Profile')).toBeNull();
-    expect(m1.body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID });
-    expect(m2.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID });
+    expect(m1.body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID, p_email: 'editor@example.is' });
+    expect(m2.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID, p_email: 'editor@example.is' });
     expect(r.out).toEqual([
       `target: ${REF}.supabase.co`,
       `invited editor@example.is: user ${USER_ID}`,
@@ -861,10 +891,10 @@ describe('provision editor', () => {
     const exists = (list: (c: Call) => Response): Handler => (c) => {
       if (path(c) === '/auth/v1/invite') return json(422, { code: 422, error_code: 'email_exists', msg: 'already registered' });
       if (new URL(c.url).pathname === LIST) return list(c);
-      if (path(c) === '/rest/v1/rpc/admin_add_membership') return new Response(null, { status: 204 });
+      if (path(c) === '/rest/v1/rpc/admin_grant_editor') return new Response(null, { status: 204 });
       return json(404, {});
     };
-    const noMemberships = (r: Run) => expect(r.calls.filter((c) => path(c).includes('admin_add_membership'))).toEqual([]);
+    const noMemberships = (r: Run) => expect(r.calls.filter((c) => path(c).includes('admin_grant_editor'))).toEqual([]);
 
     it.each([
       ['email_exists', { code: 422, error_code: 'email_exists', msg: 'A user with this email address has already been registered' }],
@@ -881,11 +911,11 @@ describe('provision editor', () => {
       expect(r.calls.map((c) => new URL(c.url).pathname)).toEqual([
         '/auth/v1/invite',
         LIST,
-        '/rest/v1/rpc/admin_add_membership',
-        '/rest/v1/rpc/admin_add_membership',
+        '/rest/v1/rpc/admin_grant_editor',
+        '/rest/v1/rpc/admin_grant_editor',
       ]);
-      expect(r.calls[2]?.body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID });
-      expect(r.calls[3]?.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID });
+      expect(r.calls[2]?.body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID, p_email: 'editor@example.is' });
+      expect(r.calls[3]?.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID, p_email: 'editor@example.is' });
       expect(r.out).toEqual([
         `target: ${REF}.supabase.co`,
         `existing user editor@example.is: user ${USER_ID}`,
@@ -910,11 +940,11 @@ describe('provision editor', () => {
     it('matches the email case-insensitively, whichever side has the capitals', async () => {
       let r = await run(editorArgs, { handler: exists(() => users(other(1), { id: USER_ID, email: 'Editor@Example.IS' })) });
       expect(r.code).toBe(0);
-      expect((r.calls[2] as Call).body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID });
+      expect((r.calls[2] as Call).body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID, p_email: 'editor@example.is' });
       const upper = editorArgs.map((a) => (a === 'editor@example.is' ? 'EDITOR@example.is' : a));
       r = await run(upper, { handler: exists(() => users({ id: USER_ID, email: 'editor@example.is' })) });
       expect(r.code).toBe(0);
-      expect((r.calls[2] as Call).body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID });
+      expect((r.calls[2] as Call).body).toEqual({ p_tenant_id: TENANT_A, p_user_id: USER_ID, p_email: 'EDITOR@example.is' });
     });
 
     it('matches only the whole email', async () => {
@@ -940,7 +970,7 @@ describe('provision editor', () => {
         '/auth/v1/admin/users?page=2&per_page=200',
         '/auth/v1/admin/users?page=3&per_page=200',
       ]);
-      expect((r.calls.at(-1) as Call).body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID });
+      expect((r.calls.at(-1) as Call).body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID, p_email: 'editor@example.is' });
     });
 
     it('fails clearly and changes nothing when the list ends without the user', async () => {
@@ -1038,10 +1068,33 @@ describe('provision editor', () => {
   });
 
   it('with --user-id, adds the memberships of an existing user without an invitation', async () => {
-    const r = await run(['provision', 'editor', '--user-id', USER_ID, '--tenant-id', TENANT_B, ...common], { handler: editorHandler() });
+    const base = editorHandler();
+    const r = await run(['provision', 'editor', '--user-id', USER_ID, '--tenant-id', TENANT_B, ...common], { handler: (c) => (path(c) === USER_PATH ? json(200, { id: USER_ID, email: 'now@example.is' }) : base(c)) });
     expect(r.code).toBe(0);
-    expect(r.calls.map(path)).toEqual(['/rest/v1/rpc/admin_add_membership']);
+    expect(r.calls.map(path)).toEqual([USER_PATH, '/rest/v1/rpc/admin_grant_editor']);
+    expect(r.calls[1]?.body).toEqual({ p_tenant_id: TENANT_B, p_user_id: USER_ID, p_email: 'now@example.is' });
     expect(r.out).toEqual([`target: ${REF}.supabase.co`, `user ${USER_ID}`, `membership ${TENANT_B}: ok`]);
+  });
+});
+
+// Decision 94: the mark that leaves Litljómi's own accounts out of the list clients' editors see.
+describe('provision litljomi-account', () => {
+  const args = (mark: string) => ['provision', 'litljomi-account', '--user-id', USER_ID, '--mark', mark, ...common];
+
+  it.each([
+    ['on', true, "marked as Litljómi's"],
+    ['off', false, "not marked as Litljómi's"],
+  ])('--mark %s writes one key of app_metadata, and never user_metadata', async (mark, value, said) => {
+    const r = await run(args(mark), { handler: () => json(200, { id: USER_ID, app_metadata: { provider: 'email', litljomi_account: value } }) });
+    expect(r.code).toBe(0);
+    expect(r.calls.map((c) => [c.init.method, path(c), c.body])).toEqual([['PUT', USER_PATH, { app_metadata: { litljomi_account: value } }]]);
+    expect(r.out.join('\n')).toContain(`user ${USER_ID}: ${said}`);
+  });
+
+  it('fails when Auth does not answer with the mark', async () => {
+    const r = await run(args('on'), { handler: () => json(200, { id: USER_ID, app_metadata: {} }) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).toContain('unexpected response');
   });
 });
 
@@ -1211,11 +1264,12 @@ describe('provision: a rerun after a partial failure', () => {
       if (url.pathname.endsWith('/admin_create_site')) {
         return reply('admin_create_site', () => state.sites.push({ id: SITE_ID, base_url: body['p_base_url'] as string, secret: body['p_webhook_secret'] as string }), json(200, SITE_ID));
       }
-      if (url.pathname.endsWith('/admin_add_membership')) {
-        return reply('admin_add_membership', () => state.memberships.add(`${body['p_tenant_id']}/${body['p_user_id']}`), new Response(null, { status: 204 }));
+      if (url.pathname.endsWith('/admin_grant_editor')) {
+        return reply('admin_grant_editor', () => state.memberships.add(`${body['p_tenant_id']}/${body['p_user_id']}`), new Response(null, { status: 204 }));
       }
-      if (url.pathname.endsWith('/admin_remove_membership')) {
-        return reply('admin_remove_membership', () => state.memberships.delete(`${body['p_tenant_id']}/${body['p_user_id']}`), new Response(null, { status: 204 }));
+      if (url.pathname === USER_PATH) return json(200, { id: USER_ID, email: EMAIL });
+      if (url.pathname.endsWith('/admin_revoke_editor')) {
+        return reply('admin_revoke_editor', () => state.memberships.delete(`${body['p_tenant_id']}/${body['p_user_id']}`), json(200, true));
       }
       if (url.pathname.endsWith('/admin_set_webhook_secret')) {
         return reply('admin_set_webhook_secret', () => ((state.sites[0] as { secret: string }).secret = body['p_webhook_secret'] as string), new Response(null, { status: 204 }));
@@ -1262,7 +1316,7 @@ describe('provision: a rerun after a partial failure', () => {
     ['who has not confirmed yet', false],
   ])('editor: the connection dropped between the invitation and the membership, for a user %s', async (_name, confirmed) => {
     const { state, handler } = project({ confirmed });
-    state.dropCall = 'admin_add_membership';
+    state.dropCall = 'admin_grant_editor';
     const first = await run(editorArgs, { handler });
     expect(first.code).toBe(1);
     expect(first.err.join('\n')).toContain(`is still missing memberships in: ${TENANT_A}`);
@@ -1297,7 +1351,7 @@ describe('provision: a rerun after a partial failure', () => {
   it('remove-editor: the connection dropped on one tenant; the printed command finishes the job', async () => {
     const { state, handler } = project();
     state.memberships.add(`${TENANT_A}/${USER_ID}`).add(`${TENANT_B}/${USER_ID}`);
-    state.dropCall = 'admin_remove_membership';
+    state.dropCall = 'admin_revoke_editor';
     const first = await run(removeArgs, { handler });
     expect(first.code).toBe(1);
     expect(state.memberships).toEqual(new Set([`${TENANT_A}/${USER_ID}`]));
@@ -1310,7 +1364,7 @@ describe('provision: a rerun after a partial failure', () => {
 
   it('remove-editor: a rerun over what was removed already exits 0', async () => {
     const { state, handler } = project();
-    state.dropReply = 'admin_remove_membership';
+    state.dropReply = 'admin_revoke_editor';
     state.memberships.add(`${TENANT_A}/${USER_ID}`).add(`${TENANT_B}/${USER_ID}`);
     expect((await run(removeArgs, { handler })).code).toBe(1);
     expect((await run(removeArgs, { handler })).code).toBe(0);
