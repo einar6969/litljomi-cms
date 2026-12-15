@@ -50,7 +50,7 @@ How production is configured where no file in this repository holds it: Supabase
 |---|---|
 | Address | `claude@litljomi.is`, an alias Einar reads. He holds the password |
 | User id, the actor in the audit log | `d6c60903-9411-4ca0-8d45-333cb84a4b48` |
-| Access | Editor on `demo`, `dld` and `labak`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
+| Access | Editor on `demo`, `dld`, `labak` and `tort`. Never a platform admin. For a new client it is decided at onboarding ([onboarding.md](onboarding.md), step 1) |
 | Shared by | Every session and worktree. Which session did something isn't recorded: the pull request or the session's report says that |
 | What the audit log shows | What it creates, publishes, unpublishes, trashes and deletes. **Edits to a draft aren't audited;** only the draft's last editor is kept, so a session that changes a client's content names the entries in its report. An import Einar runs with this account appears as it; SQL run through the connector doesn't |
 | In a client's list of editors | Not shown: Einar marked it as Litljómi's on 2026-12-15, with his own ([operations.md](operations.md), section 5). **It never invites or cancels an invitation in a client's tenant** unless Einar asks for exactly that; on `demo` it may, to addresses Einar controls |

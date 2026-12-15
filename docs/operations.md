@@ -380,6 +380,17 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 
 **Site 8b. Cropped images keep the focal point.** An editor can set a focal point on any image. Wherever the site crops one (`object-fit: cover`, a fixed aspect ratio, a background), position it with the SDK's `focalPosition(asset)` as the `object-position`; it returns the centre for an image without one. A site that ignores it offers editors a control that does nothing, and the handbook can't describe it (the second client's site added it before its handbook, 2026-11-23).
 
+**Site 8c. The 404 page and the sitemap are rendered on request.** Prerendered, they never change on Vercel until the next deployment: Next.js's adapter, which Vercel builds with, hands them over as fixed files, so neither the webhook nor the hourly refresh reaches them. A withdrawn entry stays in the sitemap, and withdrawn contact details stay in the 404 page's footer. Found on the third client's site (2026-12-15, Next.js 16.4.6), whose commit `dd720a7` is the example:
+
+- **`sitemap.ts`:** `await connection()` from `next/server`, and no `dynamic = 'force-static'`.
+- **The 404 page:** `src/app/global-not-found.tsx` with `await connection()`, turned on by `experimental.globalNotFound` in `next.config`. It is rendered without the root layout, so it brings the document, the fonts and the release marker itself. `connection()` in `not-found.tsx` doesn't do: that file is part of every page, and all of them would be rendered on request. The setting is documented by Next.js but experimental, so pin the version of Next.js and read its notes before an upgrade.
+- **The price:** while the release can't be read and no cached copy is left, the two answer 500, where a prerendered page keeps its last good version.
+- **To see it before a deployment:** `next start` refreshes both and shows nothing. `vercel build` with `NEXT_ENABLE_ADAPTER=1`, in a scratch copy of the site, writes `404.html` and `sitemap.xml` under `.vercel/output/static/` when they are fixed files.
+
+`apps/demo-site` has no sitemap and no 404 page of its own, so it isn't the example here.
+
+**Site 8d. The build starts without old releases.** Next.js keeps what it fetched in `.next/cache/fetch-cache` between builds, the pointer for up to an hour, and Vercel restores the build cache. A build soon after a withdrawal can then render the older release. The site's build script clears the folder first: `"build": "rm -rf .next/cache/fetch-cache && next build"`, as the third client's does.
+
 **Site 9. Environment.**
 
 | Variable | Value | Read | Set in |
@@ -421,7 +432,7 @@ Nothing checks this rule. The reviewer of such a PR does.
 
 **Open questions.** The probe found two things that are not settled. They are recorded so that an integration meets them knowingly. Neither is advice.
 
-1. **A new entry's page, or the site's own 404 page.** With the default `dynamicParams`, as in the reference route, an entry published after the build gets its page on the first request after the webhook. On Next.js 16.2.4 the price is that every 404 on such a route, for an unknown address or a removed entry, is a document with an empty `<body>` until JavaScript runs, and it is marked cacheable. With `export const dynamicParams = false` those addresses get the site's prerendered 404 page, and a new entry has no page until a new build, while §7.4 confirms a publish only when the pages the module declares for the entry answer 200 with its marker. One switch decides both, and which way a site should set it is not settled. The empty-body 404 meets the live check's rule for a removed entry: the status is 404, and the SDK's scanner reads the page to its end and finds no marker. The worker's own live check wasn't run against it. Not checked: Next.js 16.4, Vercel, a browser.
+1. **A new entry's page, or the site's own 404 page.** With the default `dynamicParams`, as in the reference route, an entry published after the build gets its page on the first request after the webhook. On Next.js 16.2.4 the price is that every 404 on such a route, for an unknown address or a removed entry, is a document with an empty `<body>` until JavaScript runs, and it is marked cacheable. With `export const dynamicParams = false` those addresses get the site's prerendered 404 page, and a new entry has no page until a new build, while §7.4 confirms a publish only when the pages the module declares for the entry answer 200 with its marker. One switch decides both, and which way a site should set it is not settled. The empty-body 404 meets the live check's rule for a removed entry: the status is 404, and the SDK's scanner reads the page to its end and finds no marker. The worker's own live check wasn't run against it. Not checked: Next.js 16.4, Vercel, a browser. The first and the third client's sites keep the default and send an unknown address under the route to the site's own 404 page in `src/proxy.ts`, which lets a preview through. How that 404 page must be built is Site 8c.
 2. **500 while the delivery host is unreachable after a webhook.** On a local `next start`, after a signed webhook, every page that reads the CMS answers 500 until the delivery host comes back. With the release marker in the root layout (Site 7), that is every page, the 404 included: the webhook expires the `cms` tag at once, so there's no older page to fall back on. On Vercel (plan A8, 2026-11-16) a page rendered before keeps its last good version, and only a page with no rendered copy answers 500. §7.3 records what holds; since SDK 0.2.3 a hanging host costs a request about 10 s, not the function limit. The hourly revalidation with the host down wasn't tried. Whether a site adds an error page of its own for this case is undecided.
 
 **11a. Create the project.** A DNS change is Einar's. In Vercel:
@@ -435,6 +446,7 @@ Nothing checks this rule. The reviewer of such a PR does.
 
   The file wins over the project's setting, and travels with the code, so a rollback or a new project keeps it. Frankfurt is the sites' standard (decision 77.5). The CMS's own functions moved to Dublin (`dub1`), beside the database's `eu-west-1` (Ireland), on 2026-12-11 (decision 85); the sites did not move, and a site's region changes only by Einar's decision. After the first production deployment, read the region back: the deployment's `regions` (`vercel api /v13/deployments/<url>`) holds `fra1`, and a page's `x-vercel-id` header starts `fra1::`.
 - Deployment Protection: Vercel Authentication, Standard Protection, so the custom domain stays public and every `*.vercel.app` URL doesn't.
+- **Whether a push deploys:** read it in the project's Git settings, and again right before a merge that isn't meant to deploy. Connected to GitHub, a push to its production branch goes live and a push to any other branch makes a preview; not connected, a deployment is a command. Write it in `modules/<client>/README.md`.
 - For a site in this repository: Production Branch `production`, and this Ignored Build Step. A site in its own repository uses that repository's production branch, and builds previews or not as it chooses.
 
   ```sh
@@ -513,7 +525,12 @@ unset PREVIEW_SECRET
 
 **11e. Deploy,** after the first publish of step 9. The build reads the tenant's release.
 
-**Verify:** `vercel env ls production --cwd ~/vercel-link/<site-project>` lists `CMS_TENANT`, `CMS_DELIVERY_BASE_URL`, `CMS_MEDIA_HOST`, `CMS_WEBHOOK_SECRETS`, `CMS_PREVIEW_BASE_URL` and `CMS_PREVIEW_SECRETS`. The deployment is Ready. `curl -s -o /dev/null -w '%{http_code}\n' 'https://<site-host>/'` prints `200`. Then run the smoke test of §9.2, step 5: publish and reach "Birt á vef" (section 1, "The check after a publish"), edit and reach it again, preview a draft, and unpublish to "Tekið af vef".
+**Verify:** `vercel env ls production --cwd ~/vercel-link/<site-project>` lists `CMS_TENANT`, `CMS_DELIVERY_BASE_URL`, `CMS_MEDIA_HOST`, `CMS_WEBHOOK_SECRETS`, `CMS_PREVIEW_BASE_URL` and `CMS_PREVIEW_SECRETS`. The deployment is Ready. `curl -s -o /dev/null -w '%{http_code}\n' 'https://<site-host>/'` prints `200`. Then run the smoke test of §9.2, step 5: publish and reach "Birt á vef" (section 1, "The check after a publish"), edit and reach it again, preview a draft, and unpublish to "Tekið af vef". **After the unpublish, and after publishing the entry again, read two pages no live check covers** (Site 8c): the sitemap drops the entry and regains it, and an unknown address shows the new release each time:
+
+```sh
+curl -s 'https://<site-host>/no-such-page' | grep -o 'name="cms-release" content="[0-9]*"'
+curl -s 'https://<site-host>/sitemap.xml' | grep -c '<loc>'
+```
 
 **Entries published before the site existed are checked automatically.** Nothing to do, and nothing to publish again. Once the site has accepted a release (the smoke test's publish, or the sweep's delivery of the latest release to a new site within about 5 minutes), each entry published before the site was connected is checked there by the sweep, against the release the site serves, with the same proof as a publish: its own marker and content hash on its pages, and its media. The same happens when a second site is added to a live tenant. No request, revision or release is written, and no publication date changes.
 
@@ -719,7 +736,7 @@ printf '%s' "$PREVIEW_SECRET" | pnpm --silent --filter ./tools/cli cli provision
 unset PREVIEW_SECRET
 ```
 
-**Verify:** it prints `site <site-id>: preview secret set`. "Forskoða" on a draft opens the site's preview. The demo site and both clients' sites read `CMS_PREVIEW_SECRETS`. A first setup is in section 2, step 11d.
+**Verify:** it prints `site <site-id>: preview secret set`. "Forskoða" on a draft opens the site's preview. The demo site and the clients' sites read `CMS_PREVIEW_SECRETS`. A first setup is in section 2, step 11d.
 
 ### Internal and cron secrets
 

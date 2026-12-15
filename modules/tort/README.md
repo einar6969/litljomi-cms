@@ -7,11 +7,14 @@ The tenant `tort`, TORT lögmenn (TORT ehf.), a law firm in Reykjavík specialis
 | Site | `https://tort.litljomi.is`. Public and `noindex` until Einar authorizes the launch |
 | Site repository | `einar6969/tort-logmenn` (private). Its `README.md` is the site's own reference |
 | Local checkout | `~/litljomi-projects/projects/tort-logmenn/tort-logmenn`. Read the state from the remote |
-| Vercel project | `tort-logmenn`. **Not connected to GitHub:** a push deploys nothing, and a deployment is a command of its own |
+| Vercel project | `tort-logmenn`. **Connected to GitHub** since 2026-12-15, and kept so by Einar's decision: a push to the site's `main` goes live, and a push to any other branch makes a public `noindex` preview |
+| State | Live from the CMS since 2026-12-15. Not launched, and nobody from the firm is an editor: [status.md](../../docs/status.md) |
 | **Client workspace** | `~/litljomi-projects/projects/tort-logmenn`. Start with its `CLAUDE.md`. The plan, the model and the contract with the website are the `project/cms-*.md` files there |
 
 ## Rules
 
+- **The site's `main` deploys `tort.litljomi.is`.** Work on a branch; the merge needs Einar's authorization.
+- **The handover is parked at Einar's word** (2026-12-15): the handbook, the contact form's mail settings, invitations, the walkthrough, deleting the site's older deployments, and the launch. No contact with the firm until he says so. **The older deployments hold the content in their code,** texts and portraits, at public addresses of their own, where a withdrawal in the CMS doesn't reach.
 - **The site has no Vercel protection on any address, by Einar's decision** (2026-12-15). [operations.md](../../docs/operations.md), step 11a, says Standard Protection: it doesn't apply here and must not be introduced.
 - **The address is `tort.litljomi.is`.** `tortlogmenn.is` isn't registered: don't use it in configuration or content until Einar says so.
 - **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, making a required field optional, adding a field and changing a label are free.
@@ -32,4 +35,6 @@ Approved by Einar on 2026-12-15.
 
 **What stays in the site's code:** the menu, page titles and search texts, button and form labels, fixed headings, the kennitala, the links to tort.is, the logo and the layout.
 
-**What the site must do with the model:** show people and practice areas in the delivered order; skip a reference whose target is unpublished; and **handle an unpublished single page without failing:** its content and its marker go together, every page still answers 200, and nothing in code stands in for what was withdrawn, since a check reads markers and not text. A release that can't be read is another matter and still fails.
+**What the site must do with the model:** show people and practice areas in the delivered order; skip a reference whose target is unpublished; and **handle an unpublished single page without failing:** its content and its marker go together, every page still answers 200, and nothing in code stands in for what was withdrawn, since a check reads markers and not text. A release that can't be read is another matter and still fails. The 404 page and the sitemap are rendered on request, or Vercel would keep them as they were at the last deployment ([operations.md](../../docs/operations.md), section 2, Site 8c).
+
+**The import of 2026-12-15:** 21 entries and 14 portraits. The manifest, the ledger and the report are in the workspace's `project/cms-export/`; they are the record of it, so they aren't changed.

@@ -1,6 +1,6 @@
 # Onboarding a client
 
-The order of work for a new client, learned from the first two, DLD ("the first client") and LABAK ("the second"): what to decide, what must be true before a step, what done means, and the trap met there. It is guidance; adapt it to the client. The commands are in [operations.md](operations.md) ("section N" below), the hosted settings in [environment.md](environment.md), and "§" is [architecture.md](architecture.md).
+The order of work for a new client, learned from the first three, DLD ("the first client"), LABAK ("the second") and TORT ("the third"): what to decide, what must be true before a step, what done means, and the trap met there. It is guidance; adapt it to the client. The commands are in [operations.md](operations.md) ("section N" below), the hosted settings in [environment.md](environment.md), and "§" is [architecture.md](architecture.md).
 
 The steps name what Einar does. The rest is the session's, which decides how to split and review it.
 
@@ -89,6 +89,8 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Before:** the module has a head to generate types from. For the comparison: step 7's local tenant.
 - **Do:** section 2, "The site's code" (Site 1 to Site 9). The site leaves a static export. Do it in two parts: first the CMS as a second source beside the site's own content, chosen by the environment variables, so the default build is unchanged; then, once every page built from the local tenant matches today's pages apart from a written list of expected differences, remove the site's own content files.
 - **Done:** every page and the 404 match; a publish on the local stack shows on the local site and is confirmed live; an unpublished entry's address answers the site's real 404.
+- **A single page can be withdrawn too,** with one click, and other pages may read it (contact details in a footer). Its content and its marker go together, every page still answers 200, nothing in the site's code stands in for what was withdrawn, and a release that can't be read still fails. The third client's plan first copied a pattern under which withdrawing the contact page would have stopped every update to the site.
+- **The 404 page and the sitemap** are rendered on request (section 2, Site 8c).
 - **Also:** the site's own `next/image` setup, preview images and the focal point (section 2, Site 2 and Site 8b). The second client's review failed a build that passed without `CMS_MEDIA_HOST` and served broken images.
 - **The delivery standard (decisions 77 and 78):** vendor `@litljomi/cms-sdk` 0.3.0 or later; set `CMS_DELIVERY_BASE_URL` to exactly `https://<project-ref>.supabase.co/storage/v1/object/public/delivery` (any other form reads the slow CDN copy and leaves publishes unconfirmed until a retry); add `"regions": ["fra1"]` to `vercel.json` and tag the commit before it. After the first production publish, check that the site answered `pointer: "origin"` and went live in seconds. An older SDK, or a rollback to one, still works but each publish waits about a minute for the CDN (section 2, Site 1, Site 9 and 11a; spec §7.3, §7.4).
 - **Trap:** a builder's own comparison can hide its defect. One compared pages with script tags removed and missed a difference in the page data; a separate reviewer comparing the whole output found it. Site builds also vary run to run in small orderings: build the base twice before calling a difference real.
@@ -109,6 +111,7 @@ If the site's main branch deploys to a host the client can see, never push it du
 - **Before:** the module on the branch being rehearsed; the export from step 6.
 - **Do:** section 9, L1 to L6, with the client's real manifest and files, in production's order exactly: the tenant, the import and its publishes with no site connected, then the site, then one publish that must reach "Birt á vef". Then step 5's page comparison against this tenant. Then, with the client's real images in the library, any trial still owed (the largest files, many files in one upload on a slow connection, the picker at phone width).
 - **Done:** the import's report shows `differences: 0` and nothing unchecked; a second run writes nothing; the page comparison passes; every type is also tried empty (each section left out or shown empty, nothing broken); the time per batch and in all is noted for step 8. The second client's: 97 entries in 33 minutes, then 97 confirmed on the local site 9 minutes after it was connected.
+- **What it can't show:** `next start` isn't Vercel. The third client's rehearsal passed with a 404 page and a sitemap that never refreshed once deployed. Step 8 looks at both.
 - **Trap:** the first rehearsal is where the import's own gaps show (the first client's applied no manual order and made no thumbnails). Fix them in the import command, generically, and rehearse again before production.
 
 ### 8. Production: tenant, import, connect the site
@@ -120,8 +123,8 @@ If the site's main branch deploys to a host the client can see, never push it du
   1. The tenant, and an editor for the import with no authenticator (section 2, steps 7 and 8).
   2. The import: the dry run, the first batch, a look, then the rest (step 9b). The report is clean; entries end at "Enginn vefur tengdur".
   3. The site's variables, the site record and its webhook secret, preview (steps 11a to 11d). A trial build of the site branch's preview deployment against the production tenant (11b says how when the project builds only its production branch).
-  4. On Einar's authorization, the site branch merges. Tag the site's rollback point first.
-  5. Check every page of the site. Einar publishes one small change: it shows on the site and reaches "Birt á vef". Preview works.
+  4. On Einar's authorization, the site branch merges. Tag the site's rollback point first. **Read first, in Vercel, whether the project is connected to GitHub:** if it is, the push is the deployment, so it waits until both secrets are in place. The third client's project had been connected that same day, unknown to the plan, and it was noticed just before the push.
+  5. Check every page of the site. Einar publishes one small change: it shows on the site and reaches "Birt á vef". Preview shows an unpublished change that the site doesn't. Then one entry is withdrawn and published again: its page, the sitemap and the 404 page follow each time (section 2, step 11e).
 - **Done:** step 5 holds, and the entries imported before the site was connected read "Birt á vef" without anyone publishing again (section 2, step 11, the end).
 - **If it fails:** the site's previous deployment is one click away in Vercel (Einar), and the site's main branch can be reverted with a new commit. Nothing in the CMS needs undoing.
 - **Afterwards:** the import's editor comes off the tenant (section 5, "Revoke an editor"), unless it is the agents' account and Einar gave it standing access in step 1.
