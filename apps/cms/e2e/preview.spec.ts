@@ -65,11 +65,24 @@ test('Forskoða shows the draft on the demo site in draft mode; visitors keep th
   const token = cookies.find((c) => c.name === 'cms-preview');
   expect(token?.httpOnly).toBe(true);
 
+  // The open preview follows the draft (decision 96): a later save shows on a reload, on the same token.
+  const later = `Seinna uppkast ${tag}`;
+  await editorPage.getByLabel(TITLE).fill(later);
+  await expect(editorPage.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  // Only here: the CMS and the site share the host `localhost`, and so one cookie jar, and Next.js in
+  // the CMS clears a draft-mode cookie that isn't its own when it answers the save. Hosted, the two
+  // are different hosts and the CMS never gets the site's cookie. It is put back as it was.
+  await page.context().addCookies(cookies.filter((c) => c.name === '__prerender_bypass'));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: later })).toBeVisible();
+  expect((await page.context().cookies(DEMO_SITE_URL)).find((c) => c.name === 'cms-preview')?.value).toBe(token?.value);
+
   // A normal visitor: the published page, unchanged.
   const visitor = await visitorPage(`/events/${slug}`);
   expect(visitor.status).toBe(200);
   expect(visitor.html).toContain(published);
   expect(visitor.html).not.toContain(draft);
+  expect(visitor.html).not.toContain(later);
   // And another browser, without the editor's cookies.
   const other = await newLoopbackContext(browser);
   try {

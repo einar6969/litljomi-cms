@@ -182,12 +182,30 @@ describe('readPreview', () => {
     expect((await readPreview(deps(), { tenant: 'labak', token: token({}, SECOND) })).ok).toBe(true);
   });
 
-  it('not_found for an entry that is gone or archived; draft_changed for another draft version', async () => {
+  it('not_found for an entry that is gone or archived', async () => {
     (state.draft!.entry as Record<string, unknown>).archived = true;
     expect(await readPreview(deps(), { tenant: 'labak', token: token() })).toEqual({ ok: false, failure: 'not_found' });
     expect(await readPreview(deps(), { tenant: 'labak', token: token({ entry_id: OTHER }) })).toEqual({ ok: false, failure: 'not_found' });
-    (state.draft!.entry as Record<string, unknown>).archived = false;
-    expect(await readPreview(deps(), { tenant: 'labak', token: token({ draft_version: 3 }) })).toEqual({ ok: false, failure: 'draft_changed' });
+  });
+
+  it('follows the draft: a token made before a later save shows the entry as saved now, and only until its own expiry', async () => {
+    const t = token({ draft_version: 4, exp: NOW + 90 });
+    state.draft!.draft = { data: news('Seinni drög'), version: 9, schema_version: 1 };
+    const r = await readPreview(deps(), { tenant: 'labak', token: t });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.bundle.entries.news!.map((e) => e.title)).toEqual(['Seinni drög', 'Önnur']);
+    expect(r.bundle.preview).toEqual({ entryId: ENTRY, draftVersion: 9, expiresAt: NOW + 90 });
+    expect(state.signed.map((s) => s.ttl)).toEqual([90]);
+    expect(await readPreview(deps({ nowSeconds: () => NOW + 90 }), { tenant: 'labak', token: t })).toEqual({ ok: false, failure: 'invalid_token' });
+  });
+
+  it('refuses a later save that cannot be published, and follows again once it can', async () => {
+    const t = token({ draft_version: 4 });
+    state.draft!.draft = { data: { ...news('Drög'), title: '' }, version: 5, schema_version: 1 };
+    expect(await readPreview(deps(), { tenant: 'labak', token: t })).toMatchObject({ ok: false, failure: 'draft_invalid' });
+    state.draft!.draft = { data: news('Lagað'), version: 6, schema_version: 1 };
+    expect(await readPreview(deps(), { tenant: 'labak', token: t })).toMatchObject({ ok: true, bundle: { preview: { draftVersion: 6 } } });
   });
 
   it('draft_invalid when the draft cannot be projected, with issue codes and paths only', async () => {
@@ -288,7 +306,7 @@ describe('handlePreviewRequest', () => {
     },
   );
 
-  it('404, 409 and 422 for a valid token, never cached', async () => {
+  it('404 and 422 for a valid token, never cached', async () => {
     const check = async (status: number, error: string, t: string) => {
       const res = await get(`Bearer ${t}`);
       expect(res.status).toBe(status);
@@ -296,7 +314,6 @@ describe('handlePreviewRequest', () => {
       expect(res.headers.get('cache-control')).toBe('private, no-store');
     };
     await check(404, 'not_found', token({ entry_id: OTHER }));
-    await check(409, 'draft_changed', token({ draft_version: 5 }));
     (state.draft!.draft as Record<string, unknown>).data = {};
     await check(422, 'draft_invalid', token());
   });

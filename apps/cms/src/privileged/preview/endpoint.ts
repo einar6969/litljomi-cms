@@ -27,9 +27,11 @@ import { MEDIA_PRIVATE, privateMediaPath } from '../worker/storage-paths';
  * else.
  *
  * The response is the tenant's latest delivered release (the published content, as public as it
- * is in the delivery bucket) with the token's entry overlaid: its draft, at exactly the token's
- * draft version, upcast and projected like a release (§7.1, §7.2), replacing the entry's published
- * record or added to its type. The other entries are the release's records unchanged. The draft's
+ * is in the delivery bucket) with the token's entry overlaid: its draft as it is saved now, upcast
+ * and projected like a release (§7.1, §7.2), replacing the entry's published record or added to its
+ * type. The token covers the entry until it expires, so a preview follows the editor's later saves;
+ * its `draft_version` says which version it was made from and limits nothing (decision 96). Every
+ * request validates the draft again, so one that can't be published is refused, whatever the token. The other entries are the release's records unchanged. The draft's
  * media are short-lived signed URLs of the private originals, since they may not be public yet,
  * valid no longer than the token.
  * Never cached (`private, no-store`).
@@ -69,8 +71,6 @@ export type PreviewFailure =
   | 'invalid_token'
   /** The token's entry is not in the tenant, or is archived. */
   | 'not_found'
-  /** The draft has a newer version than the token's: the editor previews again for a new token. */
-  | 'draft_changed'
   /** The draft cannot be projected (an unknown type, a schema it cannot be upcast from, or data the type refuses). */
   | 'draft_invalid';
 
@@ -114,10 +114,9 @@ export async function readPreview(deps: PreviewDeps, input: { tenant: string; to
   const claims = secrets.length === 0 ? null : verifyPreviewToken({ token: input.token, secrets, nowSeconds: now });
   if (claims === null || claims.tenant !== slug) return fail('invalid_token');
 
-  // 2. Exactly the token's entry and draft version, in this tenant.
+  // 2. Exactly the token's entry, in this tenant, and its draft as it is now (decision 96).
   const read = await callRpc<DraftRead | null>(db, 'worker_preview_draft', { p_tenant_id: tenantId, p_entry_id: claims.entry_id });
   if (read === null || read.entry.archived) return fail('not_found');
-  if (read.draft.version !== claims.draft_version) return fail('draft_changed');
 
   const module = getModule(slug);
   const type = module?.types.find((t) => t.name === read.entry.type);
@@ -266,7 +265,7 @@ function isoOrNull(s: string | null): string | null {
 // ---------------------------------------------------------------------------------------------
 // HTTP
 
-const STATUS: Record<PreviewFailure, number> = { invalid_token: 401, not_found: 404, draft_changed: 409, draft_invalid: 422 };
+const STATUS: Record<PreviewFailure, number> = { invalid_token: 401, not_found: 404, draft_invalid: 422 };
 
 /** Never cached (§7.5): the response holds a draft and is scoped by a short-lived token. */
 const NO_STORE = { 'cache-control': 'private, no-store' };
@@ -280,7 +279,7 @@ const BEARER = /^Bearer ([A-Za-z0-9_.-]+)$/;
  * GET /api/preview/{tenant} with `Authorization: Bearer <token>`. 200 with the {@link PreviewBundle};
  * 401 `invalid_token` for a missing, malformed, tampered or expired token, a token of another
  * tenant, or a tenant that cannot preview (one answer for all, so the endpoint tells nothing about
- * which tenants exist); 404 when the entry is gone or archived; 409 `draft_changed`; 422
+ * which tenants exist); 404 when the entry is gone or archived; 422
  * `draft_invalid` with the issue codes and paths; 500 otherwise. Every response is
  * `cache-control: private, no-store`. The token is never read from the URL, which servers and
  * proxies log.

@@ -255,12 +255,27 @@ describe('preview endpoint: the overlay (§7.5)', () => {
     expect(after.status).toBeGreaterThanOrEqual(400);
   });
 
-  it('a draft saved after the token was minted is refused (409): the token names one draft version', async () => {
+  it('a draft saved after the token was minted is shown as it is saved now (decision 96), with nothing else changed', async () => {
     const t = await token(editor, 'labak', b);
-    await saveDraft(editor, b, news(await labakAsset(), 'B drög 2'));
+    const before = (await (await get('labak', t)).json()) as PreviewBundle;
+    const version = await saveDraft(editor, b, news(await labakAsset(), 'B drög 2'));
     const res = await get('labak', t);
-    expect([res.status, await res.json()]).toEqual([409, { error: 'draft_changed' }]);
+    expect(res.status).toBe(200);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
+    const body = (await res.json()) as PreviewBundle;
+    expect(body.preview).toEqual({ ...before.preview, draftVersion: version });
+    expect(entriesOf(body).find((e) => e.id === b)!.title).toBe('B drög 2');
+    expect(entriesOf(body).filter((e) => e.id !== b)).toEqual(entriesOf(before).filter((e) => e.id !== b));
+  });
+
+  it('a later save that cannot be published is refused (422), though the token is valid', async () => {
+    const t = await token(editor, 'labak', b);
+    await saveDraft(editor, b, { ...news(await labakAsset(), 'B drög 3'), title: '' });
+    const res = await get('labak', t);
+    expect([res.status, ((await res.json()) as { error: string }).error]).toEqual([422, 'draft_invalid']);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    await saveDraft(editor, b, news(await labakAsset(), 'B drög 4'));
+    expect((await get('labak', t)).status).toBe(200);
   });
 });
 

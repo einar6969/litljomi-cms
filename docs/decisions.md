@@ -105,6 +105,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active |  |
 | [94](#94) | Editors invite editors | Active | The history may show a name without its address, and Litljómi's mark also chooses what it says of an account (95) |
 | [95](#95) | Publication history names who published, without addresses | Active |  |
+| [96](#96) | A preview follows its entry's latest saved draft until its token expires | Active |  |
 
 ## The decisions
 
@@ -1199,3 +1200,14 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     1. **The history says** „Þú“ of the reader; „Litljómi“ of an account marked as Litljómi's (94.5) that edits the tenant now; the present name of any other who edits it; and „Annar ritstjóri“ of everyone else: no name, no longer an editor, or deleted. Nothing is stored with a revision.
     2. **A name stands there without its address.** Accepted: an editor may call themselves anything, „Litljómi“ included, and the history of their own tenant shows it. The account page, with the addresses, and the audit log, with the account ids, say who it is.
     3. **What the privileged zone answers is bound to one entry.** The caller names an entry, never an account. The accounts are those its revisions name, read with the editor's own session in the tenant of the address, and only those who edit the tenant now. The account's address isn't in the answer, no name for an account of Litljómi's, and no such account that didn't publish the entry. The answer is never stored or shared.
+
+### 96
+
+*Active.*
+
+96. **A preview follows the latest saved draft (Einar, 2026-12-15).** A token named one version of a draft, so the first save after „Forskoða“ made it invalid, and the site then failed on every page in that browser (R21). On the investigation he asked for, verbatim: "Approved. Amend the architectural guarantee to allow a valid preview token to access the latest eligible saved draft of its designated entry. I explicitly accept that this includes subsequent edits until the token's original expiration." "Retain the existing token format, ten-minute lifetime, tenant and entry scope, validation requirements and caching safeguards. Do not introduce token renewal or additional session infrastructure."
+
+    What this settles (architecture §7.5):
+    1. **A valid token shows its entry's draft as it is saved at the time of each request.** Whoever holds the link sees later saves of that one entry, by any editor, for at most ten minutes from when it was made. That includes an editor revoked in those minutes, whose token already outlived the revocation (§8.4).
+    2. **Eligible means publishable:** each request runs the publish validator. There is one working copy of a draft (§4.3), so when the latest save doesn't pass, the preview is refused; no older version is shown instead.
+    3. **The token keeps its four fields.** The sites' SDK accepts exactly those, so `draft_version` stays in it and limits nothing.

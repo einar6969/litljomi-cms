@@ -601,8 +601,8 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
 
 **Guarantee.**
 
-- **Minting a token is the authorization check for preview.** The token route verifies the editor's session and reads the entry **with the editor's own access, under RLS**. Only then does it mint a token with the site's preview secret, for one tenant, entry and draft version, valid 10 minutes. An editor of one tenant can't obtain a token for another's, and editor routes never see a preview secret. The route accepts POST only.
-- **Only a publishable draft is previewed.** The token route, the preview endpoint and publishing run the same validator. The editor names the fields at fault exactly as a refused publish does, and no token is minted.
+- **Minting a token is the authorization check for preview.** The token route verifies the editor's session and reads the entry **with the editor's own access, under RLS**. Only then does it mint a token with the site's preview secret, for one tenant and entry, valid 10 minutes. **The token covers that entry's draft as it is saved at the time of each request, later saves included, until it expires** (decision 96); the draft version in it only records what it was made from. An editor of one tenant can't obtain a token for another's, and editor routes never see a preview secret. The route accepts POST only.
+- **Only a publishable draft is previewed.** The token route, the preview endpoint and publishing run the same validator. The editor names the fields at fault exactly as a refused publish does, and no token is minted. The endpoint validates the draft on every request, so a later save that doesn't pass is refused, and shown again once it does.
 - **The preview endpoint returns only what its token covers:** the published content overlaid with that one draft, projected like a release, with media at short-lived signed addresses. **Responses are never cached.**
 - Preview is a site's only live dependency on the CMS, and only in draft mode.
 

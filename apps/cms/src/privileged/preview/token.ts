@@ -14,8 +14,9 @@ import { validate } from '../worker/validate';
  * Supabase Auth, and the entry is read with the editor's own JWT, so whether the editor may read it
  * is the database's decision (RLS). Only then is the site's preview secret read, with the secret
  * key through the service_role-only `api.worker_preview_sites`, and the token minted: HMAC over
- * `{tenant, entry_id, draft_version, exp}`, valid 10 minutes. Token minting is the authorization
- * check for preview (§7.5): the preview endpoint trusts what a valid token names.
+ * `{tenant, entry_id, draft_version, exp}`, valid 10 minutes. It covers the entry's draft as it is
+ * saved while the token is valid, not only that version (decision 96). Token minting is the
+ * authorization check for preview (§7.5): the preview endpoint trusts what a valid token names.
  *
  * The secret never leaves this module; the response carries only the token, its expiry and the
  * site's preview URL with the token and the entry's path on the site (M3-12).
