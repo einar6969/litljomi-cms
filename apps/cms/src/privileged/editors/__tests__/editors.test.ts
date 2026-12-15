@@ -42,7 +42,7 @@ function setup(over: { publishers?: string[]; revisionsError?: unknown; accounts
       const chain = {
         select: () => chain,
         eq: (column: string, value: unknown) => (filters.push([column, value]), chain),
-        order: () => chain,
+        order: (column: string, o: { ascending: boolean }) => (filters.push([column, o.ascending ? 'asc' : 'desc']), chain),
         limit: async (n: number) => (filters.push(['limit', n]), { data: (over.publishers ?? []).map((id) => ({ requested_by: id })), error: over.revisionsError ?? null }),
       };
       return chain;
@@ -120,7 +120,7 @@ describe('historyPublishers', () => {
     });
     expect(JSON.stringify(answer)).not.toContain('@');
     // The entry's own revisions in the tenant, as the panel lists them; Auth is asked once for each.
-    expect(filters).toEqual([['entry_id', ENTRY], ['tenant_id', TENANT.id], ['limit', 50]]);
+    expect(filters).toEqual([['entry_id', ENTRY], ['tenant_id', TENANT.id], ['committed_at', 'desc'], ['id', 'desc'], ['limit', 50]]);
     expect(getUserById.mock.calls.map(([id]) => id)).toEqual([HIDDEN.id, NAMED.id, NAMELESS.id, GONE]);
   });
 

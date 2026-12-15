@@ -599,6 +599,24 @@ describe('editor invitations exception', () => {
   });
 });
 
+// Decision 95: the route that names a history's publishers may import privileged/editors/publishers-route
+// alone: not the editors' entry, which reads addresses.
+describe('history publishers exception', () => {
+  const ENTRY = `import { x } from '@/privileged/editors/publishers-route'`;
+  const PATH = 'apps/cms/src/app/(editor)/t/[tenant]/account/publishers/route.ts';
+  it('lets the route import the entry, and nothing else privileged', async () => {
+    expect(await ruleIds(PATH, ENTRY)).toEqual([]);
+    for (const other of ['admin-client', 'editors/editors-route', 'editors/editors', 'editors/mail', 'trash/purge-route', 'editors/publishers-route/../../admin-client']) {
+      expect(await ruleIds(PATH, `import { x } from '@/privileged/${other}'`), other).toEqual([IMPORT]);
+    }
+    expect(await ruleIds(PATH, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
+    expect(await ruleIds(PATH, `import { createClient } from '@supabase/supabase-js'`)).toEqual([IMPORT]);
+  });
+  it.each(['apps/cms/src/app/(editor)/t/[tenant]/account/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/actions.ts', 'apps/cms/src/editor/form/RevisionHistory.tsx'])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([IMPORT]);
+  });
+});
+
 // Decision 35 (Task 19): triggerWorker lives outside privileged/, in lib/, so the editor's publish
 // action can call it. It needs no Supabase credentials, and lib/ (outside lib/supabase) gets no
 // exception: privileged/, the secret key and Supabase libraries stay forbidden there.

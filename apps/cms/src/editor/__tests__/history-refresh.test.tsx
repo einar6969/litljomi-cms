@@ -85,6 +85,27 @@ describe('the history after a publish on the page', () => {
     expect(document.body.querySelectorAll('[data-testid="revision"]')).toHaveLength(1);
   });
 
+  it("the others' names are asked for when the panel opens, not with the page (decision 95)", async () => {
+    rows.status = ROW;
+    const fetched = vi.fn(async (_url: string) => Response.json({ publishers: [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }] }));
+    vi.stubGlobal('fetch', fetched);
+    try {
+      await act(async () =>
+        root.render(
+          <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published initialStatus={ROW} revisions={[{ ...READ[0]!, by: 'jona', mine: false }]} />,
+        ),
+      );
+      for (let i = 0; i < 3; i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+      expect(fetched).not.toHaveBeenCalled();
+      await act(async () => document.body.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+      for (let i = 0; i < 3; i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
+      expect(fetched.mock.calls.map(([url]) => url)).toEqual([`/t/acme/account/publishers?entry=${ENTRY}`]);
+      expect(document.body.querySelector('[data-testid="revision-by"]')?.textContent).toBe('Jóna Jónsdóttir');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('is not read again for the request the page loaded with, already settled', async () => {
     rows.status = ROW;
     const loadHistory = vi.fn(async () => READ);

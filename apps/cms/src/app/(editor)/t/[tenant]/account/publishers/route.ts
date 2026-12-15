@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { badRequest, fromThisOrigin, readAnswer } from '@/editor/server/read-route';
-import { historyPublishersAsEditor } from '@/privileged/editors/editors-route';
+import { historyPublishersAsEditor } from '@/privileged/editors/publishers-route';
 
 // Who published the revisions in one entry's history (decision 95): `?entry=` names the entry, never
 // an account, and the answer holds only accounts its revisions name. A GET, so the history panel stays

@@ -80,7 +80,7 @@ async function verified(client: SupabaseClient): Promise<Editor | null> {
 }
 
 /** The editor and their active tenant, both checked with their own session; else why not. */
-async function editorOf(deps: EditorDeps, slug: string): Promise<{ userId: string; tenantId: string; tenantName: string } | Failure> {
+async function editorOf(deps: Pick<EditorDeps, 'editor'>, slug: string): Promise<{ userId: string; tenantId: string; tenantName: string } | Failure> {
   const user = await verified(deps.editor);
   if (user === null) return 'auth';
   const tenant = await resolveTenant(deps.editor, slug);
@@ -131,7 +131,7 @@ export async function listEditors(deps: EditorDeps, slug: string): Promise<ListA
  * whoever no longer edits the tenant, deleted accounts included: the panel has words for both. An
  * account marked as Litljómi's is said to be that and no more. No address is returned.
  */
-export async function historyPublishers(deps: EditorDeps, slug: string, entryId: string): Promise<PublishersAnswer> {
+export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin'>, slug: string, entryId: string): Promise<PublishersAnswer> {
   const actor = await editorOf(deps, slug);
   if (typeof actor === 'string') return { ok: false, code: actor };
   // The same revisions as the panel lists (editor/server/restore-revision).

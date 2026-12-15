@@ -50,6 +50,12 @@ const EDITORS_ONLY_MESSAGE = 'The editor and invitation pages and actions may im
 const privilegedExceptEditorsPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/editors-route(\\.ts)?$))`, message: EDITORS_ONLY_MESSAGE },
 ];
+// The names of a history's publishers (decision 95): their route imports its own entry,
+// `privileged/editors/publishers-route`, and not the editors', which reads addresses.
+const PUBLISHERS_ONLY_MESSAGE = 'The publishers route may import only privileged/editors/publishers-route from privileged/.';
+const privilegedExceptPublishersPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/publishers-route(\\.ts)?$))`, message: PUBLISHERS_ONLY_MESSAGE },
+];
 // Alias forms covered: `@/`, `~/`, `#` (subpath imports), relative and bare specifiers.
 // The registry is exempt only when `registry` (optionally with an extension) is the last segment,
 // so `registry.x/../labak`, `registry/..` or any `..` after `modules/` is still forbidden.
@@ -194,6 +200,7 @@ const privilegedExceptPreviewToken = boundary(privilegedExceptPreviewTokenPaths)
 const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpointPaths);
 const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
 const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
+const privilegedExceptPublishers = boundary(privilegedExceptPublishersPaths);
 const modules = boundary(modulePaths);
 const apps = boundary(appPaths);
 const editor = boundary(editorPaths);
@@ -285,19 +292,23 @@ export default tseslint.config(
     files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/trash-actions.ts'],
     rules: rulesOf(secret, privilegedExceptTrash, modules, supabase, integrationTests),
   },
-  // Decisions 94 and 95: exactly these six may import the editors' entry from privileged/: the tenant's
-  // account page and its actions, the route that names a history's publishers, the start page (an account with no tenant and an invitation goes
+  // Decision 94: exactly these five may import the editors' entry from privileged/: the tenant's
+  // account page and its actions, the start page (an account with no tenant and an invitation goes
   // on to it), and the invitation page with its action.
   {
     files: [
       'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/page.tsx',
-      'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/publishers/route.ts',
       'apps/cms/src/app/(editor)/t/\\[tenant\\]/editor-actions.ts',
       'apps/cms/src/app/(editor)/page.tsx',
       'apps/cms/src/app/invitation/page.tsx',
       'apps/cms/src/app/invitation/actions.ts',
     ],
     rules: rulesOf(secret, privilegedExceptEditors, modules, supabase, integrationTests),
+  },
+  // Decision 95: the route that names a history's publishers.
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/account/publishers/route.ts'],
+    rules: rulesOf(secret, privilegedExceptPublishers, modules, supabase, integrationTests),
   },
   {
     files: ['packages/**'],

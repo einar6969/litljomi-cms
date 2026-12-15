@@ -3,7 +3,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const named = vi.hoisted(() => vi.fn());
-vi.mock('@/privileged/editors/editors-route', () => ({ historyPublishersAsEditor: named }));
+vi.mock('@/privileged/editors/publishers-route', () => ({ historyPublishersAsEditor: named }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn() }));
 const { GET } = await import('../account/publishers/route');
 
