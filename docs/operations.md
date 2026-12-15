@@ -1842,10 +1842,10 @@ cat supabase/.temp/project-ref
 git rev-parse origin/main
 gh run list --workflow ci --commit <sha> --json databaseId,event,status,conclusion
 gh run view <databaseId> --json jobs --jq '.jobs[] | .name + " " + .conclusion'
-git diff --name-only origin/production origin/main
+git diff --name-only --no-renames origin/production origin/main
 ```
 
-Push only when that commit has a run with `conclusion` `success`, and its `database` job is `success` too. A `database` job that was `skipped` (the push to `main` changed only Markdown, stylesheets or fonts) is enough only when the last command lists nothing but `.md`, `.css` and `apps/cms/public/fonts/` files: then `production`'s own commit was checked with the database, and nothing since can reach it. Otherwise, or when the commit has no run, start a full run of it, `gh workflow run ci --ref main`, and push when that run succeeds on the same commit (`gh run list --workflow ci --event workflow_dispatch`). If `main` moved meanwhile, start this check again with the new commit.
+Only a run whose `event` is `push` or `workflow_dispatch` counts: a `pull_request` run tested GitHub's merge of the branch, not this commit. Push only when that commit has such a run with `conclusion` `success`, and its `database` job is `success` too. A `database` job that was `skipped` (the push to `main` changed only Markdown, stylesheets or fonts) is enough only when the last command lists nothing but `.md`, `.css` and `apps/cms/public/fonts/` files: then `production`'s own commit was checked with the database, and nothing since can reach it. Otherwise, or when the commit has no run, start a full run of it, `gh workflow run ci --ref main`, and push when that run succeeds on the same commit (`gh run list --workflow ci --event workflow_dispatch`). If `main` moved meanwhile, start this check again with the new commit.
 
 **The two pushes.**
 
