@@ -18,6 +18,11 @@ const post = (n: number, sortAt: string | null = `2026-01-${String(30 - n).padSt
 const releaseOf = (entries: SiteEntry[], t = 'news'): ReleaseView => ({ entries: (x) => (x === t ? entries : []) });
 
 describe('dld module', () => {
+  it("has DLD's brand mark, which defineModule accepted as the module loaded", () => {
+    expect(dld.branding.mark?.svg).toMatch(/^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg" viewBox="0 0 324\.867 190\.442">/);
+    expect(dld.branding.mark?.svg).not.toContain('metadata');
+  });
+
   it('declares the tenant, locale, seven types and the structure', () => {
     expect(dld.tenant).toBe('dld');
     expect(dld.locale).toBe('is');

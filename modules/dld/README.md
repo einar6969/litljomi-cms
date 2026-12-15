@@ -31,6 +31,6 @@ Approved by Einar on 2026-11-12, with additions on 2026-12-03.
 - **`site-images`** are optional: an empty one falls back to the site's own file.
 - **PDF documents** (LB-32, Hub decision 90): the project's and the news post's `body` have `documents: true`, so editors upload PDFs to the library and link to them from the text. The site needs no change: it receives a plain link to the public copy.
 
-**What stays in the site's code,** and the client has been told is fixed: the services and their texts, page texts and headings, navigation, the logo (an SVG, which the Hub doesn't take), the categories' labels and order (mirrored here: a new one is a change in both), and the redirects from the old WordPress addresses.
+**What stays in the site's code,** and the client has been told is fixed: the services and their texts, page texts and headings, navigation, the logo on the site itself (the editor shows DLD's mark, `src/mark.ts`, beside the tenant's name, as `branding.mark`), the categories' labels and order (mirrored here: a new one is a change in both), and the redirects from the old WordPress addresses.
 
 **What the site must do with the model:** show projects and people in the delivered order; skip a reference whose target is unpublished, and drop a repeated one; take image sizes from the delivered values; keep its fallbacks for an empty alt text, excerpt and slogan list.
