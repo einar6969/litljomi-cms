@@ -11,7 +11,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { PREVIEW_COOKIE, createPreviewHandler, createRevalidateHandler, readPreviewToken, signPreviewToken, signWebhook } from '../index.ts';
+import { PREVIEW_COOKIE, PREVIEW_ENDED_PATH, createCmsClient, createPreviewHandler, createRevalidateHandler, readPreviewToken, signPreviewToken, signWebhook } from '../index.ts';
 
 // A test value only, 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
 const PREVIEW_SECRET = 'next-compat-preview-secret-0123456789';
@@ -39,6 +39,8 @@ interface NextUnderTest {
   revalidateTag: typeof import('next16/cache').revalidateTag | typeof import('next15/cache').revalidateTag;
   draftMode: typeof import('next16/headers').draftMode | typeof import('next15/headers').draftMode;
   cookies: typeof import('next16/headers').cookies | typeof import('next15/headers').cookies;
+  redirect: (url: string) => never;
+  getURLFromRedirectError: (error: unknown) => string | null;
   workAsyncStorage: Store<WorkStore>;
   workUnitAsyncStorage: Store<object>;
   RequestCookies: new (headers: Headers) => object;
@@ -52,6 +54,8 @@ function load(name: Major): NextUnderTest {
     revalidateTag: (require(`${name}/cache`) as NextUnderTest).revalidateTag,
     draftMode: (require(`${name}/headers`) as NextUnderTest).draftMode,
     cookies: (require(`${name}/headers`) as NextUnderTest).cookies,
+    redirect: (require(`${name}/navigation`) as NextUnderTest).redirect,
+    getURLFromRedirectError: (require(`${name}/dist/client/components/redirect.js`) as NextUnderTest).getURLFromRedirectError,
     workAsyncStorage: (require(`${dist}/app-render/work-async-storage.external.js`) as { workAsyncStorage: Store<WorkStore> }).workAsyncStorage,
     workUnitAsyncStorage: (require(`${dist}/app-render/work-unit-async-storage.external.js`) as { workUnitAsyncStorage: Store<object> }).workUnitAsyncStorage,
     RequestCookies: (require(`${dist}/web/spec-extension/cookies.js`) as { RequestCookies: NextUnderTest['RequestCookies'] }).RequestCookies,
@@ -143,6 +147,7 @@ describe(`the SDK on Next.js (${pkg ?? 'CMS_SDK_NEXT not set'})`, () => {
         tenant: TENANT,
         secrets: () => [PREVIEW_SECRET],
         enableDraftMode: async () => (await next.draftMode()).enable(),
+        disableDraftMode: async () => (await next.draftMode()).disable(),
         now: () => NOW * 1000,
       });
       const { state, store } = requestStore({ draft: false });
@@ -154,12 +159,35 @@ describe(`the SDK on Next.js (${pkg ?? 'CMS_SDK_NEXT not set'})`, () => {
     });
 
     it('a refused token leaves draft mode off', async () => {
-      const handler = createPreviewHandler({ tenant: TENANT, secrets: () => [PREVIEW_SECRET], enableDraftMode: async () => (await next.draftMode()).enable(), now: () => NOW * 1000 });
+      const handler = createPreviewHandler({ tenant: TENANT, secrets: () => [PREVIEW_SECRET], enableDraftMode: async () => (await next.draftMode()).enable(), disableDraftMode: async () => (await next.draftMode()).disable(), now: () => NOW * 1000 });
       const { state, store } = requestStore({ draft: false });
       const url = `https://site.example/api/cms/preview?token=${encodeURIComponent(signPreviewToken({ tenant: 'another-site', entry_id: '0b1c2d3e-4f50-4617-8899-aabbccddeeff', draft_version: 1, exp: NOW + 600 }, PREVIEW_SECRET))}&path=%2F`;
       const res = await next.workAsyncStorage.run(workStore('/api/cms/preview'), () => next.workUnitAsyncStorage.run(store, () => handler(new Request(url))));
       expect(res.status).toBe(401);
       expect(state.enabled).toBe(false);
+    });
+
+    it('an expired preview leaves through this major’s redirect(), and leaving turns draft mode off', async () => {
+      const client = createCmsClient({
+        deliveryBaseUrl: 'https://cdn.example/delivery',
+        tenant: TENANT,
+        fetch: () => Promise.reject(new Error('nothing is fetched')),
+        preview: { cmsBaseUrl: 'https://cms.example', token: () => readPreviewToken({ draftMode: next.draftMode, cookies: next.cookies }), ended: () => next.redirect(PREVIEW_ENDED_PATH) },
+      });
+      const page = requestStore({ draft: true, phase: 'render' });
+      const thrown = await next.workAsyncStorage.run(workStore('/events/x'), () => next.workUnitAsyncStorage.run(page.store, () => client.getBundle().catch((e: unknown) => e)));
+      expect(next.getURLFromRedirectError(thrown)).toBe(PREVIEW_ENDED_PATH);
+
+      const handler = createPreviewHandler({
+        tenant: TENANT,
+        secrets: () => [PREVIEW_SECRET],
+        enableDraftMode: async () => (await next.draftMode()).enable(),
+        disableDraftMode: async () => (await next.draftMode()).disable(),
+      });
+      const route = requestStore({ draft: true });
+      const res = await next.workAsyncStorage.run(workStore('/api/cms/preview'), () => next.workUnitAsyncStorage.run(route.store, () => handler(new Request('https://site.example/api/cms/preview?end=1'))));
+      expect(res.status).toBe(307);
+      expect(route.state.enabled).toBe(false);
     });
 
     it('readPreviewToken reads the cookie only in draft mode', async () => {
@@ -187,6 +215,6 @@ export function nextDeclarationsFitTheSdk(): void {
   createRevalidateHandler({ secrets, revalidateTag: r16 });
   void readPreviewToken({ draftMode: h15.draftMode, cookies: h15.cookies });
   void readPreviewToken({ draftMode: h16.draftMode, cookies: h16.cookies });
-  createPreviewHandler({ tenant: TENANT, secrets, enableDraftMode: async () => (await h15.draftMode()).enable() });
-  createPreviewHandler({ tenant: TENANT, secrets, enableDraftMode: async () => (await h16.draftMode()).enable() });
+  createPreviewHandler({ tenant: TENANT, secrets, enableDraftMode: async () => (await h15.draftMode()).enable(), disableDraftMode: async () => (await h15.draftMode()).disable() });
+  createPreviewHandler({ tenant: TENANT, secrets, enableDraftMode: async () => (await h16.draftMode()).enable(), disableDraftMode: async () => (await h16.draftMode()).disable() });
 }

@@ -55,7 +55,7 @@ function setup(o: { pointer?: Responder; bundle?: Responder; preview?: Responder
     deliveryBaseUrl: 'https://cdn.example/delivery',
     tenant: 't',
     fetch: fetch as unknown as typeof globalThis.fetch,
-    ...(o.token !== undefined ? { preview: { cmsBaseUrl: 'https://cms.example', token: () => o.token ?? null } } : {}),
+    ...(o.token !== undefined ? { preview: { cmsBaseUrl: 'https://cms.example', token: () => o.token ?? null, ended: () => { throw new Error('ended'); } } } : {}),
     ...(o.readTimeoutMs !== undefined ? { readTimeoutMs: o.readTimeoutMs } : {}),
   });
   const signalOf = (n: number) => (fetch.mock.calls[n]?.[1] as Init | undefined)?.signal ?? undefined;

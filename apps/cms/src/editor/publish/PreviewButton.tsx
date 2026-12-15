@@ -31,7 +31,7 @@ type Props = {
   entryId: string;
   /** True while the form cannot preview what is on the screen (a save conflict, a lost session). */
   disabled?: boolean;
-  /** True while an edit is not saved yet: the token names the saved draft version, so preview waits. */
+  /** True while an edit is not saved yet: the preview shows the saved draft, so it waits. */
   unsaved: () => boolean;
   /** The type's field labels by key, to name the fields of a draft that cannot be previewed (as the publish panel does). */
   fieldLabels?: Readonly<Record<string, string>>;

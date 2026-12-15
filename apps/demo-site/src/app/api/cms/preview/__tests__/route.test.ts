@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PREVIEW_COOKIE, signPreviewToken } from '@litljomi/cms-sdk';
 
 const enable = vi.fn();
-vi.mock('next/headers', () => ({ draftMode: async () => ({ enable, isEnabled: false }), cookies: async () => ({ get: () => undefined }) }));
+const disable = vi.fn();
+vi.mock('next/headers', () => ({ draftMode: async () => ({ enable, disable, isEnabled: false }), cookies: async () => ({ get: () => undefined }) }));
 
 const SECRET = 'p'.repeat(32);
 const ENTRY = '0b1c2d3e-4f50-4617-8899-aabbccddeeff';
@@ -19,6 +20,7 @@ beforeEach(() => {
   vi.stubEnv('CMS_TENANT', 'demo');
   vi.stubEnv('CMS_PREVIEW_SECRETS', ` ${'o'.repeat(32)} , ${SECRET} `);
   enable.mockReset();
+  disable.mockReset();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -37,6 +39,12 @@ describe('GET /api/cms/preview', () => {
     expect((await get(`token=${token('labak')}&path=/`)).status).toBe(401);
     expect((await get(`token=${token('demo', 'q'.repeat(32))}&path=/`)).status).toBe(401);
     expect(enable).not.toHaveBeenCalled();
+  });
+  it('leaves a preview: draft mode off, the token cookie deleted, and on to the home page', async () => {
+    const res = await get('end=1');
+    expect(res.headers.get('location')).toBe('/');
+    expect(res.headers.get('set-cookie')).toContain(`${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970`);
+    expect(disable).toHaveBeenCalledTimes(1);
   });
   it('a missing CMS_PREVIEW_SECRETS gives a plain 500', async () => {
     vi.stubEnv('CMS_PREVIEW_SECRETS', '');

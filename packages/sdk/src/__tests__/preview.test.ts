@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CmsPreviewError,
   PREVIEW_COOKIE,
+  PREVIEW_ENDED_PATH,
   createCmsClient,
   createPreviewHandler,
   parsePreviewSecrets,
@@ -22,10 +23,11 @@ const token = (o: Partial<PreviewClaims> = {}, secret = P1) => signPreviewToken(
 
 function setup(o: { secrets?: () => string[] } = {}) {
   const enableDraftMode = vi.fn();
-  const handler = createPreviewHandler({ tenant: 'demo', secrets: o.secrets ?? (() => [P1, P2]), enableDraftMode, now: () => NOW * 1000 });
+  const disableDraftMode = vi.fn();
+  const handler = createPreviewHandler({ tenant: 'demo', secrets: o.secrets ?? (() => [P1, P2]), enableDraftMode, disableDraftMode, now: () => NOW * 1000 });
   const get = (query: Record<string, string>, origin = 'https://site.example') =>
     handler(new Request(`${origin}/api/cms/preview?${new URLSearchParams(query).toString()}`));
-  return { enableDraftMode, get };
+  return { enableDraftMode, disableDraftMode, get };
 }
 
 describe('createPreviewHandler', () => {
@@ -103,6 +105,37 @@ describe('createPreviewHandler', () => {
   });
 });
 
+describe('a preview that has ended', () => {
+  it('the page that says so changes nothing, so no tab loses its preview to another', async () => {
+    const { enableDraftMode, disableDraftMode, get } = setup();
+    const res = await get(Object.fromEntries(new URL(PREVIEW_ENDED_PATH, 'https://site.example').searchParams));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    const html = await res.text();
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).toContain('<a href="?end=1">');
+    expect(disableDraftMode).not.toHaveBeenCalled();
+    expect(enableDraftMode).not.toHaveBeenCalled();
+  });
+  it('its link leaves draft mode, deletes the token cookie and goes to the home page', async () => {
+    const { enableDraftMode, disableDraftMode, get } = setup();
+    const res = await get({ end: '1' });
+    expect(res.status).toBe(307);
+    expect(res.headers.get('location')).toBe('/');
+    expect(res.headers.get('set-cookie')).toBe(`${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(disableDraftMode).toHaveBeenCalledTimes(1);
+    expect(enableDraftMode).not.toHaveBeenCalled();
+  });
+  it('both work without usable secrets: they show nothing of a preview', async () => {
+    const { get } = setup({ secrets: () => [] });
+    expect((await get({ ended: '1' })).status).toBe(200);
+    expect((await get({ end: '1' })).status).toBe(307);
+  });
+});
+
 describe('safePreviewPath and parsePreviewSecrets', () => {
   it('keeps a path with its query and hash, normalised', () => {
     expect(safePreviewPath('/events/x?y=1#z')).toBe('/events/x?y=1#z');
@@ -137,7 +170,12 @@ describe('readPreviewToken', () => {
     expect(await readPreviewToken({ draftMode: async () => ({ isEnabled: false }), cookies })).toBeNull();
     expect(cookies).not.toHaveBeenCalled();
     expect(await readPreviewToken({ draftMode: async () => ({ isEnabled: true }), cookies })).toBe('tok');
-    expect(await readPreviewToken({ draftMode: async () => ({ isEnabled: true }), cookies: async () => ({ get: () => undefined }) })).toBeNull();
+  });
+  it('draft mode without the cookie is an expired preview, never the published content', async () => {
+    for (const value of [undefined, { value: '' }]) {
+      const read = readPreviewToken({ draftMode: async () => ({ isEnabled: true }), cookies: async () => ({ get: () => value }) });
+      await expect(read).rejects.toMatchObject({ status: 401, code: 'expired', refused: true });
+    }
   });
 });
 
@@ -145,19 +183,24 @@ describe('createCmsClient in draft mode', () => {
   const published: Bundle = { format: 1, tenant: 'demo', release: 4, generatedAt: 'x', entries: { event: [] } };
   const previewed = { ...published, entries: { event: [{ id: ENTRY }] }, preview: { entryId: ENTRY, draftVersion: 3, expiresAt: NOW + 600 } };
   const json = (v: unknown, status = 200) => new Response(JSON.stringify(v), { status });
-  function client(tokenValue: string | null, previewResponse: () => Response = () => json(previewed)) {
+  class Ended extends Error {}
+  function client(tokenValue: string | null | (() => Promise<string | null>), previewResponse: () => Response = () => json(previewed)) {
     const fetch = vi.fn(async (url: string | URL | Request) => {
       const u = String(url);
       if (u.startsWith('https://cms.example/')) return previewResponse();
       return u.endsWith('current.json') ? json({ format: 1, tenant: 'demo', release: 4, bundle: 'releases/4.json', generatedAt: 'x' }) : json(published);
     });
+    // As the site's redirect() does, it throws.
+    const ended = vi.fn((): never => {
+      throw new Ended();
+    });
     const c = createCmsClient({
       deliveryBaseUrl: 'https://cdn.example/delivery',
       tenant: 'demo',
       fetch: fetch as unknown as typeof globalThis.fetch,
-      preview: { cmsBaseUrl: 'https://cms.example/', token: () => tokenValue },
+      preview: { cmsBaseUrl: 'https://cms.example/', token: typeof tokenValue === 'function' ? tokenValue : () => tokenValue, ended },
     });
-    return { c, fetch };
+    return { c, fetch, ended };
   }
   it('without a token reads the published release', async () => {
     const { c, fetch } = client(null);
@@ -174,13 +217,37 @@ describe('createCmsClient in draft mode', () => {
     const { c } = client('tok', () => json({ ...previewed, release: 0 }));
     expect((await c.getBundle()).release).toBe(0);
   });
-  it('a refusal throws CmsPreviewError with the endpoint code', async () => {
-    const { c } = client('tok', () => json({ error: 'draft_changed' }, 409));
-    const error = await c.getBundle().catch((e: unknown) => e);
-    expect(error).toBeInstanceOf(CmsPreviewError);
-    expect(error).toMatchObject({ status: 409, code: 'draft_changed' });
-    const { c: plain } = client('tok', () => new Response('<html>', { status: 502 }));
-    await expect(plain.getBundle()).rejects.toMatchObject({ status: 502, code: 'error' });
+  it.each([
+    [401, 'invalid_token'],
+    [404, 'not_found'],
+    [422, 'draft_invalid'],
+  ])('a refusal by the endpoint (%i %s) goes to the page that says so, and nothing published is read in its place', async (status, code) => {
+    const { c, fetch, ended } = client('tok', () => json({ error: code }, status));
+    await expect(c.getBundle()).rejects.toBeInstanceOf(Ended);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  it('an expired preview goes there without asking the CMS', async () => {
+    const { c, fetch, ended } = client(async () => {
+      throw new CmsPreviewError(401, 'expired');
+    });
+    await expect(c.getEntries('event')).rejects.toBeInstanceOf(Ended);
+    expect(ended).toHaveBeenCalledTimes(1);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it('a failure that may pass throws and leaves the preview: a 5xx, an answer that is not the endpoint’s, no connection', async () => {
+    const cases: Array<[() => Response, object]> = [
+      [() => json({ error: 'error' }, 500), { status: 500, code: 'error', refused: false }],
+      [() => new Response('<html>', { status: 502 }), { status: 502, code: 'error', refused: false }],
+      [() => new Response('<html>', { status: 404 }), { status: 404, code: 'error', refused: false }],
+      [() => json({ error: 'rate_limited' }, 429), { status: 429, refused: false }],
+      [() => { throw new TypeError('fetch failed'); }, { message: 'fetch failed' }],
+    ];
+    for (const [response, expected] of cases) {
+      const { c, ended } = client('tok', response);
+      await expect(c.getBundle()).rejects.toMatchObject(expected);
+      expect(ended).not.toHaveBeenCalled();
+    }
   });
   it('refuses a preview of another tenant or format', async () => {
     await expect(client('tok', () => json({ ...previewed, tenant: 'labak' })).c.getBundle()).rejects.toThrow(/tenant/);

@@ -370,9 +370,9 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 
 **`--out` is resolved from `tools/cli`,** not from where the command was typed, so give an absolute path. A relative one lands inside this repository. The file's place in the site is the site's choice. The site commits it and never edits it. Run the command again when the module's types change.
 
-**Site 5. The client.** Copy `apps/demo-site/src/lib/cms.ts`. `publishedCms()` is for code with no request, such as `generateStaticParams`. `cms()` is for everything else, and reads the editor's draft in preview. Import the SDK in server code only: a client component takes the rendered marker as a child. Never fetch with `no-store`, and never read cookies outside draft mode. Either makes the pages dynamic (§7.3).
+**Site 5. The client.** Copy `apps/demo-site/src/lib/cms.ts`. `publishedCms()` is for code with no request, such as `generateStaticParams`. `cms()` is for everything else, and reads the editor's draft in preview. Import the SDK in server code only: a client component takes the rendered marker as a child. Never fetch with `no-store`, and never read cookies outside draft mode. Either makes the pages dynamic (§7.3). **Never catch what a read throws:** in a preview that has ended it is Next.js's `redirect` to the page that says so (§7.5).
 
-**Site 6. The two routes.** Copy `apps/demo-site/src/app/api/cms/revalidate/route.ts` and `apps/demo-site/src/app/api/cms/preview/route.ts`, to the same paths. 11c and 11d register `/api/cms/revalidate` and `/api/cms/preview`.
+**Site 6. The two routes.** Copy `apps/demo-site/src/app/api/cms/revalidate/route.ts` and `apps/demo-site/src/app/api/cms/preview/route.ts`, to the same paths. 11c and 11d register `/api/cms/revalidate` and `/api/cms/preview`. The preview route has to be at that path: the SDK sends an ended preview there (`PREVIEW_ENDED_PATH`).
 
 **Site 7. Markers.** `CmsEntryMarker` goes inside every component that renders an entry, given the same entry object, as in `apps/demo-site/src/app/events/event.tsx`. Never in a layout, and with no raw author-written markup around it (§7.3). `CmsReleaseMarker` goes in the root layout, as in `apps/demo-site/src/app/layout.tsx`.
 
@@ -420,6 +420,8 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
    - The same versions and the same SHA-256 values: nothing changed. Discard the diff.
    - The same version with another SHA-256: stop. Either the version rule below was skipped, or npm packs differently than it did. In the Hub, compare the two commits before going on: `git diff <old sourceCommit> <new sourceCommit> -- packages/sdk packages/rich-text`.
 3. Generate the types again (Site 4) if the module changed. Then, in the site, run the checks under **Verify** and commit everything together.
+
+**From 0.3.0 to 0.4.0** a site adds two lines, as in `apps/demo-site`, and its build fails without them: `ended: () => redirect(PREVIEW_ENDED_PATH)` in the client's `preview` (`redirect` from `next/navigation`), and `disableDraftMode: async () => (await draftMode()).disable()` in the preview route.
 
 **The version rule.** A package's version names one set of shipped files.
 

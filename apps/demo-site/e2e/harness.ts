@@ -22,6 +22,7 @@ const nextBinIn = (appDir: string) => join(nextDirIn(appDir), 'dist', 'bin', 'ne
 const nextVersionIn = (appDir: string) => (JSON.parse(readFileSync(join(nextDirIn(appDir), 'package.json'), 'utf8')) as { version: string }).version;
 
 export const WEBHOOK_SECRETS = ['e2e-secret-old', 'e2e-secret-new'];
+export const PREVIEW_SECRET = 'e2e-preview-secret-0123456789abcdef';
 export const MEDIA_HOST = 'media.example.test';
 
 export interface RunningSite {
@@ -61,7 +62,7 @@ function runNext(appDir: string, args: string[], env: NodeJS.ProcessEnv): { chil
  * against `deliveryBaseUrl` when given (the local stack's `delivery` bucket, for the CMS worker's
  * integration tests; plan M3-05). `build` picks the Next.js major (default `next16`, apps/demo-site).
  */
-export async function startSite(o: { deliveryBaseUrl?: string; build?: SiteBuild } = {}): Promise<RunningSite> {
+export async function startSite(o: { deliveryBaseUrl?: string; previewBaseUrl?: string; build?: SiteBuild } = {}): Promise<RunningSite> {
   const appDir = APP_DIRS[o.build ?? 'next16'];
   const fixtures = o.deliveryBaseUrl === undefined ? await startFixtureServer() : null;
   // Next.js keeps fetched data in .next/cache across builds: a pointer fetched by an earlier build
@@ -75,6 +76,8 @@ export async function startSite(o: { deliveryBaseUrl?: string; build?: SiteBuild
     CMS_TENANT: 'demo',
     CMS_WEBHOOK_SECRETS: WEBHOOK_SECRETS.join(','),
     CMS_MEDIA_HOST: MEDIA_HOST,
+    // Read only in draft mode: the stand-in for the CMS's preview endpoint (preview.spec.ts).
+    ...(o.previewBaseUrl !== undefined && { CMS_PREVIEW_BASE_URL: o.previewBaseUrl, CMS_PREVIEW_SECRETS: PREVIEW_SECRET }),
   };
   let child: ChildProcess | undefined;
   try {
