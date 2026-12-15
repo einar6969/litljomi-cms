@@ -141,7 +141,7 @@
         },
         "image": {
           "kind": "image",
-          "required": true
+          "required": false
         },
         "heroVideo": {
           "kind": "video",

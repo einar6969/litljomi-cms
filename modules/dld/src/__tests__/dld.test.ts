@@ -149,16 +149,17 @@ describe('dld module', () => {
     expect(ok('site-images', { aboutIntro: { ...siteImages.homeIntro, _kind: 'entry' } })).toBe(false);
   });
 
-  it('news: a tenant type whose shared fields match the library type', () => {
+  it('news: a tenant type whose shared fields match the library type, except that the image is optional', () => {
     const n = type('news');
     expect(Object.keys(n.fields)).toEqual(['title', 'date', 'kind', 'lead', 'image', 'heroVideo', 'gallery', 'body', 'relatedProject', 'videos']);
     expect(Object.keys(n.fields)).not.toContain('excerpt');
     expect(Object.keys(n.fields)).not.toContain('source');
-    for (const k of ['title', 'date', 'image', 'body']) {
+    for (const k of ['title', 'date', 'body']) {
       const a = n.fields[k] as AnyFieldKind & { max?: number };
       const b = libraryNews.fields[k as 'title'] as AnyFieldKind & { max?: number };
       expect({ kind: a.kind, required: a.required, max: a.max }).toEqual({ kind: b.kind, required: b.required, max: b.max });
     }
+    expect(field('news', 'image')).toMatchObject({ kind: 'image', label: 'Aðalmynd', required: false });
     expect(n.orderBy).toBe('date');
     expect(n.preview).toEqual({ title: 'title', media: 'image' });
     expect(n.queryColumns(news)).toEqual({ title: 'Dæmi um frétt', sortAt: '2026-10-15', detail: null });
@@ -169,13 +170,22 @@ describe('dld module', () => {
   it('news: kind and date are required; kind has two options', () => {
     const { kind: _k, ...noKind } = news;
     const { date: _d, ...noDate } = news;
-    const { image: _m, ...noImage } = news;
     expect(ok('news', noKind)).toBe(false);
     expect(ok('news', noDate)).toBe(false);
-    expect(ok('news', noImage)).toBe(false);
     expect(ok('news', { ...news, kind: 'jolakvedja' })).toBe(true);
     expect(ok('news', { ...news, kind: 'annad' })).toBe(false);
     expect(ok('news', { ...news, title: 'x'.repeat(201) })).toBe(false);
+  });
+
+  it('news: the main image is optional, for a post that is a video or a text alone', () => {
+    const { title, date, kind, body, heroVideo, image } = news;
+    const post = { title, date, kind };
+    expect(ok('news', { ...post, heroVideo })).toBe(true);
+    expect(ok('news', { ...post, body })).toBe(true);
+    // Never chosen is absent; taken out again is null.
+    expect(ok('news', { ...news, image: null })).toBe(true);
+    // An image that is there is still checked.
+    expect(ok('news', { ...news, image: { ...image, _kind: 'entry' } })).toBe(false);
   });
 
   it('project and person are ordered by hand; only news is ordered by a date', () => {

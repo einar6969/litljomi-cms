@@ -17,7 +17,7 @@ import {
 import { DLD_MARK } from './mark.ts';
 
 // The DLD tenant module, as approved by Einar; the reasons are in README.md.
-// Type names, field keys, kinds, limits and required flags are final; labels are DRAFT.
+// Type names, field keys and kinds are final; a limit or a required flag may only be loosened.
 
 /** How many news entries the home page lists (the site shows the three newest). */
 export const HOME_LATEST_COUNT = 3;
@@ -73,9 +73,9 @@ const projectType = defineType({
 });
 
 /**
- * A tenant type, not an extension of the shared library `news` type: `title`, `date`, `image` and
- * `body` are identical to the library type, but `excerpt` and `source` are left out because DLD's
- * site shows neither.
+ * A tenant type, not an extension of the shared library `news` type: `excerpt` and `source` are left
+ * out because DLD's site shows neither. `title`, `date` and `body` are as in the library type; `image`
+ * is optional here, because a post may be a video or a text alone.
  */
 const newsType = defineType({
   name: 'news',
@@ -93,7 +93,7 @@ const newsType = defineType({
       ],
     }),
     lead: text({ label: 'Inngangur', max: 300 }),
-    image: image({ label: 'Aðalmynd', required: true }),
+    image: image({ label: 'Aðalmynd' }),
     heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     gallery: list(image({ label: 'Mynd' }), { label: 'Fleiri myndir', max: 20 }),
     body: richText({ label: 'Texti', documents: true }),
