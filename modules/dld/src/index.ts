@@ -14,6 +14,7 @@ import {
   type LiveCheck,
   type SiteEntry,
 } from '@litljomi/cms-schema';
+import { DLD_MARK } from './mark.ts';
 
 // The DLD tenant module, as approved by Einar; the reasons are in README.md.
 // Type names, field keys, kinds, limits and required flags are final; labels are DRAFT.
@@ -254,7 +255,7 @@ const positionIn = (entries: SiteEntry[], e: SiteEntry): number => entries.findI
 export default defineModule({
   tenant: 'dld',
   locale: 'is',
-  branding: { name: 'Dagný Land Design', shortName: 'DLD' },
+  branding: { name: 'Dagný Land Design', shortName: 'DLD', mark: { svg: DLD_MARK } },
   types: [projectType, newsType, personType, homeType, contactType, servicesType, siteImagesType],
   structure: [
     { type: 'project', label: 'Verk' },
