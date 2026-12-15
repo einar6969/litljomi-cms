@@ -115,7 +115,7 @@ function WaitingRow({ row, tenantSlug, label, singleton, thumb, status, now }: {
 
 /** „Góðan daginn, Dagný.“ for an account with a name, else „Góðan daginn.“ */
 export function greeting(givenName: string | null | undefined): string {
-  return givenName ? t.tenant.greetingNamed.replace('{name}', givenName) : t.tenant.greeting;
+  return givenName ? t.tenant.greetingNamed.replace('{name}', () => givenName) : t.tenant.greeting;
 }
 
 /**

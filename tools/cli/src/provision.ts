@@ -411,7 +411,8 @@ async function editorName(p: Parsed, ctx: Context): Promise<number> {
   const after = metadataOf(written.body);
   if (after === null || after[ACCOUNT_NAME_KEY] !== name) throw new Failure(`FAILED: unexpected response when setting the name of user ${userId}; read the user before running again`);
   const changed = Object.keys(previous).filter((key) => key !== ACCOUNT_NAME_KEY && JSON.stringify(after[key]) !== JSON.stringify(previous[key]));
-  if (changed.length > 0) throw new Failure(`FAILED: the name of user ${userId} was set, but other metadata changed too: ${changed.join(', ')}`);
+  // The keys are the account's own writing: printed as JSON strings, so no control character in one reaches the terminal raw.
+  if (changed.length > 0) throw new Failure(`FAILED: the name of user ${userId} was set, but other metadata changed too: ${changed.map((key) => JSON.stringify(key)).join(', ')}`);
   ctx.log(`user ${userId}: name set to "${name}"`);
   return 0;
 }

@@ -17,9 +17,14 @@ describe('normalizeAccountName', () => {
     expect(normalizeAccountName('Dáni')).toBe('Dáni');
   });
 
+  it('removes zero-width characters, which would hide inside a name', () => {
+    expect(normalizeAccountName('\u200BJón\u200D\uFEFF')).toBe('Jón');
+    expect(normalizeAccountName('Jó\u2060n')).toBe('Jón');
+  });
+
   it('removes control and bidirectional characters', () => {
     expect(normalizeAccountName('Ein\u0000ar')).toBe('Ein ar');
-    expect(normalizeAccountName('‮Einar‬')).toBe('Einar');
+    expect(normalizeAccountName('\u202EEinar\u202C')).toBe('Einar');
   });
 
   it('is null for what holds no letter, or is not a string', () => {
@@ -50,6 +55,8 @@ describe('givenNameOf', () => {
     ['Einar Zoega', 'Einar'],
     ['Jón-Gunnar Ólafsson', 'Jón-Gunnar'],
     ['Anna María Jónsdóttir', 'Anna'],
+    ['- Jón Jónsson', 'Jón'],
+    ['$& Jón', 'Jón'],
   ])('%s is greeted %s', (full, given) => {
     expect(givenNameOf(full)).toBe(given);
   });

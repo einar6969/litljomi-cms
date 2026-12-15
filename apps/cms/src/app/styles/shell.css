@@ -92,8 +92,10 @@
   .tile.has-mark,
   .acct-mark.has-mark {
     width: auto;
+    height: var(--mark-h);
     max-width: calc(var(--mark-h) * 2);
     min-width: var(--mark-h);
+    overflow: hidden;
     border-radius: 0;
     background: none;
   }
@@ -106,11 +108,13 @@
     --mark-h: 28px;
   }
 
+  /* Sized in pixels, not percentages, so a tall mark is held to the box's height as a wide one is
+     to twice its width. */
   .has-mark img {
     display: block;
     width: auto;
-    max-width: 100%;
-    height: 100%;
+    max-width: calc(var(--mark-h) * 2);
+    height: var(--mark-h);
     object-fit: contain;
   }
 

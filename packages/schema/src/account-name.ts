@@ -10,8 +10,10 @@ export const ACCOUNT_NAME_KEY = 'full_name';
 /** The longest name kept, in characters after normalising. */
 export const ACCOUNT_NAME_MAX = 80;
 
-// Control characters, and the bidirectional controls that could make a name read otherwise than it is.
-const CONTROLS = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
+// Control characters, and the bidirectional controls that could make a name read otherwise than it
+// is: each becomes a space. Zero-width characters, which would hide inside a name, are removed.
+const CONTROLS = /[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu;
+const ZERO_WIDTH = /[\u200B-\u200D\u2060\uFEFF\u061C]/gu;
 
 /**
  * The name as it is kept and shown: Unicode NFC, control and bidirectional characters removed, runs
@@ -21,7 +23,7 @@ const CONTROLS = /[\p{Cc}‎‏‪-‮⁦-⁩]/gu;
  */
 export function normalizeAccountName(raw: unknown): string | null {
   if (typeof raw !== 'string') return null;
-  const name = raw.normalize('NFC').replace(CONTROLS, ' ').replace(/\s+/gu, ' ').trim();
+  const name = raw.normalize('NFC').replace(ZERO_WIDTH, '').replace(CONTROLS, ' ').replace(/\s+/gu, ' ').trim();
   if (!/\p{L}/u.test(name)) return null;
   return Array.from(name).length > ACCOUNT_NAME_MAX ? null : name;
 }
@@ -33,9 +35,10 @@ export function accountNameOf(userMetadata: unknown): string | null {
 }
 
 /**
- * The given name a greeting uses: the first word of a normalised full name. A hyphenated name is one
- * word („Jón-Gunnar Ólafsson“ is greeted „Jón-Gunnar“); of two given names, only the first is used.
+ * The given name a greeting uses: the first word of a normalised full name that holds a letter. A
+ * hyphenated name is one word („Jón-Gunnar Ólafsson“ is greeted „Jón-Gunnar“); of two given names,
+ * only the first is used; a leading dash or other word without a letter is passed over.
  */
 export function givenNameOf(fullName: string): string {
-  return fullName.split(' ')[0] ?? fullName;
+  return fullName.split(' ').find((word) => /\p{L}/u.test(word)) ?? fullName;
 }

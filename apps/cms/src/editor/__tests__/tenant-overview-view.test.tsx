@@ -64,6 +64,8 @@ describe('the tenant overview', () => {
     expect(greeting(null)).toBe('Góðan daginn.');
     expect(greeting(undefined)).toBe('Góðan daginn.');
     expect(greeting('Jón-Gunnar')).toBe('Góðan daginn, Jón-Gunnar.');
+    // A name goes in as it is: no replacement pattern in it is read as one.
+    expect(greeting("$&$'x")).toBe("Góðan daginn, $&$'x.");
     expect(render()).toContain('<p class="greet">Góðan daginn.</p>');
   });
 

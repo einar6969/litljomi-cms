@@ -1121,7 +1121,15 @@ describe('provision editor-name', () => {
   it('fails, naming them, when other metadata changed with the name', async () => {
     const r = await run(byId, { handler: auth({ after: (sent) => ({ ...sent, sub: USER_ID }) }) });
     expect(r.code).toBe(1);
-    expect(r.err.join('\n')).toContain(`FAILED: the name of user ${USER_ID} was set, but other metadata changed too: email_verified, note`);
+    expect(r.err.join('\n')).toContain(`FAILED: the name of user ${USER_ID} was set, but other metadata changed too: "email_verified", "note"`);
+  });
+
+  it('prints a changed key the account wrote as a JSON string, so no control character reaches the terminal raw', async () => {
+    const key = '\u001b]0;title\u0007';
+    const r = await run(byId, { handler: auth({ before: { [key]: 1 }, after: (sent) => ({ ...sent, [key]: 2 }) }) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).not.toContain('\u001b');
+    expect(r.err.join('\n')).toContain('"\\u001b]0;title\\u0007"');
   });
 
   it('replaces a name the user already had, and counts no other change', async () => {
