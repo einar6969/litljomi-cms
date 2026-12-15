@@ -163,6 +163,8 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // but arrange-totp-admin's has one.
   async 'remove-user'(userId) {
     await ownerQuery('delete from cms.platform_admins where user_id = $1', [userId]);
+    // A membership no longer goes with its user (20261212100000_membership_user_no_cascade).
+    await ownerQuery('delete from cms.memberships where user_id = $1', [userId]);
     const removed = await adminAuth(`/admin/users/${userId}`, { method: 'DELETE' });
     if (removed.status !== 200) throw new Error(`removing the account answered ${removed.status}`);
     return { removed: true };
@@ -196,6 +198,18 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD } });
     if (created.status !== 200) throw new Error(`creating the account answered ${brief(created)}`);
     return { id: created.json.id as string, email };
+  },
+
+  // Account names: a throwaway editor of demo, with no name yet, which the spec names on the account
+  // page (the personas' stored sessions and names stay as they are). It signs in with the personas'
+  // fixture password.
+  async 'arrange-demo-account'() {
+    const email = `name-${randomBytes(6).toString('hex')}@test.local`;
+    const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD } });
+    if (created.status !== 200) throw new Error(`creating the account answered ${brief(created)}`);
+    const id = created.json.id as string;
+    await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.demo, id]);
+    return { id, email };
   },
 
   // PW-03: a throwaway platform admin with a verified TOTP factor, for a reset (Auth then wants the

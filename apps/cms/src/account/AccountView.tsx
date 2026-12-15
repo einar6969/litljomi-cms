@@ -2,14 +2,18 @@ import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { t } from '@/i18n/is';
 import { SignOutForm } from '@/ui/SignOutForm';
+import { TenantMark } from '@/ui/TenantMark';
+import { NameRow } from './NameRow';
 import { PasswordRow } from './PasswordRow';
 
-/** A tenant the account edits, as its row lists it. */
-export type AccountSite = { name: string; href: string };
+/** A tenant the account edits, as its row lists it, with its module's brand mark if it has one. */
+export type AccountSite = { name: string; href: string; mark?: string };
 
 type Props = {
   /** The signed-in account's address, as Auth verifies it. */
   email: string;
+  /** The account's name (`accountNameOf`), null without one. */
+  name: string | null;
   /** The account has a verified TOTP factor (load.ts). */
   hasAuthenticator: boolean;
   /** The tenants shown with the account: the one the page is in, or all of the editor's. */
@@ -34,12 +38,12 @@ function Row({ id, label, help, children }: { id: string; label: string; help?: 
 }
 
 /**
- * The account page's content, as settings rows (Phase C, `Adgangur`): what the system holds about
- * the account, view only (its address and the tenants it edits; Auth holds no name, and "editor" is
- * the only role there is), the password, which opens its form in place, and "Skrá út", which lives
- * here and nowhere else in the editor.
+ * The account page's content, as settings rows (Phase C, `Adgangur`): the account's name, which
+ * opens its field in place; what the system holds about the account, view only (its address and the
+ * tenants it edits; "editor" is the only role there is); the password, which opens its form in
+ * place; and "Skrá út", which lives here and nowhere else in the editor.
  */
-export function AccountView({ email, hasAuthenticator, sites, tenantName, signOut }: Props) {
+export function AccountView({ email, name, hasAuthenticator, sites, tenantName, signOut }: Props) {
   const a = t.account;
   return (
     <main className="page page-acct">
@@ -48,6 +52,9 @@ export function AccountView({ email, hasAuthenticator, sites, tenantName, signOu
         <h1>{a.title}</h1>
       </div>
       <div className="srows">
+        <Row id="acct-name" label={a.name} help={a.nameHelp}>
+          <NameRow name={name} />
+        </Row>
         <Row id="acct-email" label={t.login.emailLabel} help={a.emailHelp}>
           <p className="srow-v" data-testid="account-email">
             {email}
@@ -59,9 +66,7 @@ export function AccountView({ email, hasAuthenticator, sites, tenantName, signOu
               {sites.map((site) => (
                 <li key={site.href}>
                   <Link href={site.href} className="acct-site">
-                    <span className="acct-mark" aria-hidden="true">
-                      {site.name.slice(0, 1).toUpperCase()}
-                    </span>
+                    <TenantMark name={site.name} mark={site.mark} className="acct-mark" />
                     {site.name}
                   </Link>
                 </li>

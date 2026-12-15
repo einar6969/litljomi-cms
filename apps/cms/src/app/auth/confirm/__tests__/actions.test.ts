@@ -41,7 +41,7 @@ const signedIn = (userId = OLD_USER) => {
   auth.getUser.mockResolvedValue({ data: { user: { id: userId } }, error: null });
 };
 const linkSession = { access_token: NEW_TOKEN, refresh_token: NEW_REFRESH, user: { id: NEW_USER } };
-const PENDING = { accessToken: NEW_TOKEN, refreshToken: NEW_REFRESH, next: '/t/acme', setPassword: false };
+const PENDING = { accessToken: NEW_TOKEN, refreshToken: NEW_REFRESH, next: '/t/acme', setPassword: false, invite: false };
 /** The set-password page, where an invitation or a reset lands (PW-03). */
 const SET_PASSWORD = /^REDIRECT \/auth\/password$/;
 
@@ -398,15 +398,18 @@ describe('confirmSignIn', () => {
 // first. The step is stored for the session the link made, with the link's next path; an email
 // change has no step.
 describe('confirmSignIn: the set-password step after an invitation or a reset (PW-03)', () => {
-  it.each(['invite', 'recovery'])('starts the step for the %s link\'s session, with its next path, and goes to the set-password page', async (type) => {
+  it.each([
+    ['invite', true],
+    ['recovery', false],
+  ])('starts the step for the %s link\'s session, with its next path and whether it was an invitation, and goes to the set-password page', async (type, invite) => {
     await expect(confirmSignIn(form({ token_hash: HASH, type, next: '/t/acme/news' }))).rejects.toThrow(SET_PASSWORD);
-    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/t/acme/news');
+    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/t/acme/news', invite);
     expect(auth.verifyOtp.mock.invocationCallOrder[0]!).toBeLessThan(step.writePasswordStep.mock.invocationCallOrder[0]!);
   });
 
   it('stores only a same-origin next path', async () => {
     await expect(confirmSignIn(form({ token_hash: HASH, type: 'recovery', next: '//evil.example' }))).rejects.toThrow(SET_PASSWORD);
-    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/');
+    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/', false);
   });
 
   it('starts no step for an email change', async () => {
@@ -431,33 +434,33 @@ describe('confirmSignIn: the set-password step after an invitation or a reset (P
     await expect(confirmSignIn(form({ token_hash: HASH, type: 'recovery', next: '/t/acme' }))).rejects.toThrow(SET_PASSWORD);
     expect(auth.setSession).toHaveBeenCalledExactlyOnceWith({ access_token: NEW_TOKEN, refresh_token: NEW_REFRESH });
     expect(auth.admin.signOut).toHaveBeenCalledExactlyOnceWith(OLD_TOKEN, 'local');
-    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/t/acme');
+    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/t/acme', false);
   });
 
   it('uses the session Auth hands back when it takes over, if it refreshed it', async () => {
     signedIn(NEW_USER);
     auth.setSession.mockResolvedValue({ data: { session: { access_token: 'eyJrefreshed.access.token' }, user: {} }, error: null });
     await expect(confirmSignIn(form({ token_hash: HASH, type: 'invite' }))).rejects.toThrow(SET_PASSWORD);
-    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith('eyJrefreshed.access.token', '/');
+    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith('eyJrefreshed.access.token', '/', true);
   });
 
   it.each([
-    ['invite', true],
-    ['recovery', true],
-    ['email_change', false],
-  ])('holds a %s link for another account aside with whether it needs a password, and starts no step yet', async (type, setPassword) => {
+    ['invite', true, true],
+    ['recovery', true, false],
+    ['email_change', false, false],
+  ])('holds a %s link for another account aside with whether it needs a password and was an invitation, and starts no step yet', async (type, setPassword, invite) => {
     signedIn();
     await expect(confirmSignIn(form({ token_hash: HASH, type, next: '/t/acme' }))).rejects.toThrow(QUESTION);
-    expect(pending.writePending).toHaveBeenCalledExactlyOnceWith({ ...PENDING, setPassword });
+    expect(pending.writePending).toHaveBeenCalledExactlyOnceWith({ ...PENDING, setPassword, invite });
     expect(step.writePasswordStep).not.toHaveBeenCalled();
   });
 
-  it('"Skipta um aðgang" for a held invitation or reset starts the step and goes to the set-password page', async () => {
+  it.each([true, false])('"Skipta um aðgang" for a held invitation (%s) or reset starts the step, marked as it was held, and goes to the set-password page', async (invite) => {
     signedIn();
-    pending.readPending.mockResolvedValue({ ...PENDING, setPassword: true });
+    pending.readPending.mockResolvedValue({ ...PENDING, setPassword: true, invite });
     await expect(replaceSession()).rejects.toThrow(SET_PASSWORD);
     expect(auth.admin.signOut).toHaveBeenCalledExactlyOnceWith(OLD_TOKEN, 'local');
-    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/t/acme');
+    expect(step.writePasswordStep).toHaveBeenCalledExactlyOnceWith(NEW_TOKEN, '/t/acme', invite);
   });
 
   it('"Skipta um aðgang" for a held email change starts no step', async () => {

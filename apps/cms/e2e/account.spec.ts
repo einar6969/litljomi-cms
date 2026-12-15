@@ -8,7 +8,7 @@
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
-import { arrangeAccount, arrangeTotpAdmin, removeUser, sessionCount } from './support/console-admin';
+import { arrangeAccount, arrangeDemoAccount, arrangeTotpAdmin, removeUser, sessionCount } from './support/console-admin';
 import { CMS_URL } from './support/local';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from './support/personas';
 import { openAccount, signIn, signOutFromEditor, submitSignIn } from './support/sign-in';
@@ -109,6 +109,55 @@ for (const [name, viewport] of [
     });
   });
 }
+
+test('the „Nafn“ row: a name given here shows at once in the sidebar and the start page\'s greeting', async ({ page }) => {
+  const { id, email } = await arrangeDemoAccount();
+  try {
+    await signIn(page, email, PERSONA_PASSWORD);
+    await page.goto('/t/demo');
+    await expect(page.locator('.greet')).toHaveText(t.tenant.greeting);
+    await expect(page.getByTestId('account-name')).toHaveText(t.account.title);
+
+    await page.goto('/t/demo/account');
+    await expect(page.getByTestId('account-name-value')).toHaveText(t.account.nameNone);
+    await page.getByRole('button', { name: t.account.changeName }).click();
+    const field = page.getByRole('textbox', { name: t.account.name });
+    await expect(field).toBeFocused();
+
+    await test.step('a name with no letter is refused under the field', async () => {
+      await field.fill('   ');
+      await page.getByRole('button', { name: t.account.saveName }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.account.nameRequired);
+      await expect(field).toBeFocused();
+    });
+
+    await test.step('„Hætta við“ closes the field and gives the focus back', async () => {
+      await page.getByRole('button', { name: t.trash.cancel }).click();
+      await expect(page.getByRole('button', { name: t.account.changeName })).toBeFocused();
+      await expect(page.getByTestId('account-name-value')).toHaveText(t.account.nameNone);
+    });
+
+    await test.step('a saved name shows in the row and the sidebar without reloading, and is said', async () => {
+      await page.getByRole('button', { name: t.account.changeName }).click();
+      await field.fill('  Jón-Gunnar   Ólafsson ');
+      await page.getByRole('button', { name: t.account.saveName }).click();
+      await expect(page.getByRole('main').getByRole('status')).toHaveText(t.account.nameChanged);
+      await expect(page.getByTestId('account-name-value')).toHaveText('Jón-Gunnar Ólafsson');
+      await expect(page.getByTestId('account-name')).toHaveText('Jón-Gunnar Ólafsson');
+      await expect(page.getByRole('button', { name: t.account.changeName })).toBeFocused();
+    });
+
+    await test.step('the start page greets by the first word of the name, and it lasts', async () => {
+      await page.goto('/t/demo');
+      await expect(page.locator('.greet')).toHaveText('Góðan daginn, Jón-Gunnar.');
+      await expect(page.locator('h1.kicker')).toBeVisible();
+      await page.reload();
+      await expect(page.getByTestId('account-name')).toHaveText('Jón-Gunnar Ólafsson');
+    });
+  } finally {
+    await removeUser(id);
+  }
+});
 
 test('a password change: this browser stays signed in, another device is signed out, and only the new password signs in', async ({ page, browser }) => {
   test.setTimeout(60_000);

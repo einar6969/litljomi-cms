@@ -14,6 +14,8 @@ import { LinkPending } from '@/ui/LinkPending';
 type Props = {
   tenantSlug: string;
   tenantName: string;
+  /** The signed-in account's given name (`givenNameOf` its full name), greeted by name; null without one. */
+  givenName?: string | null;
   structure: StructureNode[];
   /** What to call a content type, resolved by the page. Without a label a row shows none, never the key. */
   typeLabel: (type: string) => string | undefined;
@@ -111,13 +113,18 @@ function WaitingRow({ row, tenantSlug, label, singleton, thumb, status, now }: {
   );
 }
 
+/** „Góðan daginn, Dagný.“ for an account with a name, else „Góðan daginn.“ */
+export function greeting(givenName: string | null | undefined): string {
+  return givenName ? t.tenant.greetingNamed.replace('{name}', givenName) : t.tenant.greeting;
+}
+
 /**
  * The tenant home, D1 (Phase C): the greeting under the tenant's name and the site's address; then
  * what waits, listed under the band's own sentence, and the recent changes; beside them the content
  * types, the pages and, when images lack alt text, a nudge to the library. What it says comes from
  * `loadTenantOverview` and editor/overview.ts; this file only lays it out.
  */
-export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, overview, now, missingAlt }: Props) {
+export function TenantOverview({ tenantSlug, tenantName, givenName, structure, typeLabel, overview, now, missingAlt }: Props) {
   const { band, counts, recent, waiting, waitingTotal, showingWaiting, thumbs, pages, pagesFailed, status } = overview;
   const base = `/t/${encodeURIComponent(tenantSlug)}`;
   const listed = waiting.ok ? waiting.value : [];
@@ -127,7 +134,7 @@ export function TenantOverview({ tenantSlug, tenantName, structure, typeLabel, o
       <div className="head dash-head">
         <div className="hello">
           <h1 className="kicker">{tenantName}</h1>
-          <p className="greet">{t.tenant.greeting}</p>
+          <p className="greet">{greeting(givenName)}</p>
         </div>
         {band.siteUrl ? (
           <p className="dash-site">

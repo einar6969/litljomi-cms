@@ -7,6 +7,7 @@ vi.mock('next/navigation', () => ({
     throw new Error('NOT_FOUND');
   }),
   usePathname: () => '/account',
+  useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => ({})) }));
@@ -15,7 +16,8 @@ const account = vi.hoisted(() => ({ loadAccount: vi.fn() }));
 vi.mock('@/account/load', () => account);
 const tenants = vi.hoisted(() => ({ currentTenant: vi.fn(), listMyTenants: vi.fn() }));
 vi.mock('@/lib/tenant', () => ({ ...tenants, isActive: (row: { status: string }) => row.status === 'active' }));
-vi.mock('@/modules/registry', () => ({ getModule: () => undefined }));
+const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"><path d="M0 0h2v1H0z"/></svg>';
+vi.mock('@/modules/registry', () => ({ getModule: () => undefined, getMark: (slug: string) => (slug === 'bolti' ? MARK : undefined) }));
 vi.mock('@/editor/unsaved', () => ({ onSignOut: () => () => undefined, announceSignOut: vi.fn() }));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: vi.fn() }));
 
@@ -28,7 +30,7 @@ const inTenant = async (slug = 'acme') => renderToStaticMarkup(await TenantAccou
 
 beforeEach(() => {
   vi.clearAllMocks();
-  account.loadAccount.mockResolvedValue({ email: EMAIL, hasAuthenticator: false });
+  account.loadAccount.mockResolvedValue({ email: EMAIL, name: null, hasAuthenticator: false });
   tenants.currentTenant.mockResolvedValue(ACME);
   tenants.listMyTenants.mockResolvedValue([ACME, { ...ACME, id: 't2', slug: 'bolti', name: 'Bolti' }]);
 });
@@ -50,6 +52,20 @@ describe('the account page in a tenant', () => {
     expect(row('acct-out')).toMatch(new RegExp(`<button type="submit" class="btn btn-line">.*${t.app.signOut}</button>`));
     // View only: the address is text, and nothing offers to change it.
     expect(html).not.toMatch(/<input[^>]*type="email"(?![^>]*hidden)/);
+    // The name row comes first; without a name it says so and offers to change it, its field closed.
+    expect(html.indexOf('aria-labelledby="acct-name"')).toBeLessThan(html.indexOf('aria-labelledby="acct-email"'));
+    expect(row('acct-name')).toContain(`<h2 id="acct-name">${t.account.name}</h2><p class="help">${t.account.nameHelp}</p>`);
+    expect(row('acct-name')).toContain(`<span class="srow-none" data-testid="account-name-value">${t.account.nameNone}</span>`);
+    expect(row('acct-name')).toContain(`>${t.account.changeName}</button>`);
+    expect(row('acct-name')).not.toContain('<input');
+    // The tenant without a brand mark keeps its initial.
+    expect(row('acct-sites')).toContain('<span class="acct-mark" aria-hidden="true">A</span>');
+  });
+
+  it('shows the account\'s name in its row', async () => {
+    account.loadAccount.mockResolvedValue({ email: EMAIL, name: 'Dagný Ósk Jónsdóttir', hasAuthenticator: false });
+    const html = await inTenant();
+    expect(html).toContain('<span class="srow-v" data-testid="account-name-value">Dagný Ósk Jónsdóttir</span>');
   });
 
   it('answers 404 for a tenant the editor is not a member of, before reading the account', async () => {
@@ -76,6 +92,16 @@ describe('the account page outside a tenant', () => {
     expect(html).not.toContain('class="kicker"');
     expect(html).toMatch(/<a [^>]*href="\/account"[^>]*aria-current="page"/);
     expect(html).toContain(t.app.signOut);
+    // A tenant with a brand mark shows it in place of its initial, as an image of the SVG.
+    expect(html).toContain(`<span class="acct-mark has-mark" aria-hidden="true"><img src="data:image/svg+xml,${encodeURIComponent(MARK)}" alt=""/></span>`);
+    // Without a name, the sidebar's entry keeps „Aðgangur“ over the address.
+    expect(html).toContain(`<span class="acct-name" data-testid="account-name">${t.account.title}</span><span class="acct-mail">${EMAIL}</span>`);
+  });
+
+  it('names the account in the sidebar when it has a name', async () => {
+    account.loadAccount.mockResolvedValue({ email: EMAIL, name: 'Einar Zoega', hasAuthenticator: false });
+    const html = renderToStaticMarkup(await AccountPage());
+    expect(html).toContain(`<span class="acct-name" data-testid="account-name">Einar Zoega</span><span class="acct-mail">${EMAIL}</span>`);
   });
 
   it('shows no tenant row for someone without one', async () => {

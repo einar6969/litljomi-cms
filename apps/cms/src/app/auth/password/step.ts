@@ -13,13 +13,14 @@ const OPTIONS = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as 
 
 /**
  * Starts the step for the session of `accessToken`, which an invitation or reset link has just
- * made, with `next` as where to go once the password is set (server actions only). False when the
- * token names no session, so the caller can refuse the link instead of skipping the step.
+ * made, with `next` as where to go once the password is set and `invite` for an invitation, whose
+ * step also asks for the account's name (server actions only). False when the token names no
+ * session, so the caller can refuse the link instead of skipping the step.
  */
-export async function writePasswordStep(accessToken: string, next: string): Promise<boolean> {
+export async function writePasswordStep(accessToken: string, next: string, invite: boolean): Promise<boolean> {
   const sessionId = sessionIdOf(accessToken);
   if (sessionId === null) return false;
-  (await cookies()).set(PASSWORD_STEP_COOKIE, encodePasswordStep({ sessionId, next }), { ...OPTIONS, maxAge: SESSION_MAX_AGE });
+  (await cookies()).set(PASSWORD_STEP_COOKIE, encodePasswordStep({ sessionId, next, invite }), { ...OPTIONS, maxAge: SESSION_MAX_AGE });
   return true;
 }
 

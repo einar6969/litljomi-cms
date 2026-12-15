@@ -8,6 +8,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
+import { getMark } from '@/modules/registry';
 import { TopBar } from '@/ui/TopBar';
 
 type Props = { params: Promise<{ tenant: string }> };
@@ -29,7 +30,7 @@ export default async function TenantAccountPage({ params }: Props) {
   return (
     <>
       <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }, { label: t.account.title }]} />
-      <AccountView {...account} sites={[{ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }]} tenantName={tenant.name} signOut={signOut} />
+      <AccountView {...account} sites={[{ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}`, mark: getMark(tenant.slug) }]} tenantName={tenant.name} signOut={signOut} />
     </>
   );
 }

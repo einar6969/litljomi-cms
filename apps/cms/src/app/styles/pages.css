@@ -214,6 +214,11 @@
     overflow-wrap: anywhere;
   }
 
+  /* A row's value when the account holds none (the name): quiet. */
+  .srow-none {
+    color: var(--ink-muted);
+  }
+
   .acct-sites {
     display: flex;
     flex-direction: column;

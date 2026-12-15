@@ -8,7 +8,7 @@ vi.mock('next/navigation', () => ({
   }),
 }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => ({})) }));
-const session = vi.hoisted(() => ({ requireUser: vi.fn(async () => ({ id: 'user-id', email: 'ritstjori@example.is' })) }));
+const session = vi.hoisted(() => ({ currentUser: vi.fn(async () => ({ id: 'user-id', email: 'ritstjori@example.is', name: null as string | null })) }));
 vi.mock('@/lib/auth/session', () => session);
 const tenants = vi.hoisted(() => ({ currentTenant: vi.fn() }));
 // Only the tenant lookup is replaced; the `isActive` rule is the real one.
@@ -29,7 +29,7 @@ describe('the tenant layout', () => {
   it('checks the session, then shows an active tenant\'s pages', async () => {
     tenants.currentTenant.mockResolvedValue(TENANT);
     expect(await render()).toContain('<p>content</p>');
-    expect(session.requireUser).toHaveBeenCalledOnce();
+    expect(session.currentUser).toHaveBeenCalledOnce();
     expect(tenants.currentTenant).toHaveBeenCalledExactlyOnceWith('acme');
   });
 
@@ -52,6 +52,16 @@ describe('the tenant layout', () => {
     const html = await render();
     expect(html).toMatch(/<a [^>]*href="\/t\/acme\/account"[^>]*>.*ritstjori@example\.is/);
     expect(html).not.toContain(t.app.signOut);
+    // Without a name the entry keeps „Aðgangur“; the tenant without a brand mark keeps its initial.
+    expect(html).toContain(`<span class="acct-name" data-testid="account-name">${t.account.title}</span>`);
+    expect(html).toContain('<span class="tile" aria-hidden="true">A</span>');
+  });
+
+  it('names the account in the sidebar by its full name, over its address', async () => {
+    tenants.currentTenant.mockResolvedValue(TENANT);
+    session.currentUser.mockResolvedValueOnce({ id: 'user-id', email: 'ritstjori@example.is', name: 'Dagný Ósk Jónsdóttir' });
+    const html = await render();
+    expect(html).toContain('<span class="acct-name" data-testid="account-name">Dagný Ósk Jónsdóttir</span><span class="acct-mail">ritstjori@example.is</span>');
   });
 
   // A suspended tenant's pages are not shown, so its editor reaches the account page outside it.
@@ -63,7 +73,7 @@ describe('the tenant layout', () => {
   });
 
   it('never resolves the tenant without a session', async () => {
-    session.requireUser.mockRejectedValueOnce(new Error('REDIRECT /login'));
+    session.currentUser.mockRejectedValueOnce(new Error('REDIRECT /login'));
     await expect(render()).rejects.toThrow('REDIRECT /login');
     expect(tenants.currentTenant).not.toHaveBeenCalled();
   });

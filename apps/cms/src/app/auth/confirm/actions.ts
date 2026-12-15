@@ -35,6 +35,8 @@ const isLinkType = (type: string | null): type is LinkType => type === 'invite' 
 
 /** An invitation or a reset: its session sets a password before anything else (PW-03). */
 const setsPassword = (type: LinkType): boolean => type !== 'email_change';
+// An invitation's set-password step also asks for the account's name; a reset's does not.
+const isInvite = (type: LinkType): boolean => type === 'invite';
 
 /**
  * Signs the editor in from a link's confirm page (spec §4.4; decision 41.1): the button's
@@ -77,7 +79,7 @@ async function signInWithLink(tokenHash: string | null, type: string | null, nex
       const verified = await verify(client, tokenHash, type);
       if (verified === null) return { to: FAILED };
       if (verified === 'waiting') return { to: WAITING };
-      return landing(client, verified.access_token, setsPassword(type), next);
+      return landing(client, verified.access_token, setsPassword(type), isInvite(type), next);
     }
 
     const session = await verify(createDetachedClient(), tokenHash, type);
@@ -85,10 +87,10 @@ async function signInWithLink(tokenHash: string | null, type: string | null, nex
     if (session === 'waiting') return { to: WAITING };
     if (session.user?.id !== undefined && session.user.id === current.userId) {
       const adopted = await adopt(client, session, current.accessToken);
-      return adopted === null ? { to: FAILED } : landing(client, adopted, setsPassword(type), next);
+      return adopted === null ? { to: FAILED } : landing(client, adopted, setsPassword(type), isInvite(type), next);
     }
     await discardPending();
-    await writePending({ accessToken: session.access_token, refreshToken: session.refresh_token, next, setPassword: setsPassword(type) });
+    await writePending({ accessToken: session.access_token, refreshToken: session.refresh_token, next, setPassword: setsPassword(type), invite: isInvite(type) });
     return { to: QUESTION };
   } catch (error) {
     logFailure('link verification failed', error);
@@ -129,7 +131,7 @@ async function replace(): Promise<Outcome> {
     const current = await currentSession(client);
     const session = { access_token: pending.accessToken, refresh_token: pending.refreshToken };
     const adopted = await adopt(client, session, current?.accessToken ?? null);
-    return adopted === null ? { to: FAILED } : landing(client, adopted, pending.setPassword, safeRedirectPath(pending.next));
+    return adopted === null ? { to: FAILED } : landing(client, adopted, pending.setPassword, pending.invite, safeRedirectPath(pending.next));
   } catch (error) {
     logFailure('replacing the session failed', error);
     return { to: FAILED };
@@ -161,13 +163,14 @@ async function adopt(client: SupabaseClient, session: Pick<Session, 'access_toke
 
 /**
  * Where a link's session, now in the cookies, goes: `next`, or for an invitation or a reset the
- * set-password page, once the step is stored for that session (PW-03). If it cannot be stored, the
+ * set-password page, once the step is stored for that session (PW-03), marked as an invitation's
+ * when it is one, so the page also asks for the name. If it cannot be stored, the
  * session is signed out on this device and the link counts as failed (fail closed).
  */
-async function landing(client: SupabaseClient, accessToken: string, setPassword: boolean, next: string): Promise<Outcome> {
+async function landing(client: SupabaseClient, accessToken: string, setPassword: boolean, invite: boolean, next: string): Promise<Outcome> {
   if (!setPassword) return { to: next };
   try {
-    if (await writePasswordStep(accessToken, next)) return { to: SET_PASSWORD_PATH };
+    if (await writePasswordStep(accessToken, next, invite)) return { to: SET_PASSWORD_PATH };
   } catch (error) {
     logFailure('starting the set-password step failed', error);
   }

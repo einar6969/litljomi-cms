@@ -14,6 +14,8 @@ vi.mock('@/editor/NewEntryButton', () => ({ NewEntryButton: () => <button data-n
 vi.mock('@/ui/TopBar', () => ({ TopBar: ({ title }: { title: string }) => <header data-top-bar={title} /> }));
 const client = vi.hoisted(() => ({ from: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => client) }));
+const user = vi.hoisted(() => ({ name: null as string | null }));
+vi.mock('@/lib/auth/session', () => ({ currentUser: vi.fn(async () => ({ id: 'u1', email: 'a@b.is', name: user.name })) }));
 const tenant = vi.hoisted(() => ({ current: null as null | { id: string; slug: string; name: string; status: 'active' | 'suspended' } }));
 vi.mock('@/lib/tenant', () => ({
   currentTenant: vi.fn(async () => tenant.current),
@@ -61,6 +63,7 @@ const render = async (searchParams: Record<string, string | string[] | undefined
 };
 
 beforeEach(() => {
+  user.name = null;
   load.calls = [];
   load.recent = [];
   missingAlt.calls = [];
@@ -75,6 +78,12 @@ describe('the tenant home', () => {
     expect(html).toContain('<main class="page page-home">');
     expect(html).toContain('<h1 class="kicker">Acme</h1>');
     expect(html).toContain('Staðan');
+    expect(html).toContain('<p class="greet">Góðan daginn.</p>');
+  });
+
+  it('greets the editor by the first word of their full name', async () => {
+    user.name = 'Jón-Gunnar Ólafsson';
+    expect(await render()).toContain('<p class="greet">Góðan daginn, Jón-Gunnar.</p>');
   });
 
   it('loads under the editor client, for the resolved tenant', async () => {

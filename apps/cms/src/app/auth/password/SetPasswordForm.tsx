@@ -1,11 +1,13 @@
 'use client';
 
+import { ACCOUNT_NAME_KEY, ACCOUNT_NAME_MAX, normalizeAccountName } from '@litljomi/cms-schema';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { goTo } from '@/app/login/navigate';
 import { t } from '@/i18n/is';
 import { safeRedirectPath } from '@/lib/auth/routing';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
+import { Field, describedByOf } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import { PasswordField } from '@/ui/PasswordField';
 import { useHydrated } from '@/ui/useHydrated';
@@ -21,16 +23,23 @@ type Props = {
    * password only once the code has raised the session to `aal2`, so the code is asked first.
    */
   needsCode: boolean;
+  /**
+   * After an invitation: the name is asked too, before the password, prefilled with `current` when
+   * the account already has one. Null after a reset, which asks for the password alone.
+   */
+  name: { current: string | null } | null;
 };
 
+const NAME_ID = 'name';
+
 /**
- * The set-password form (PW-03): the password, after the TOTP code when `needsCode`. Once the code
- * is verified, the password field takes the focus.
+ * The set-password form (PW-03): the password, after the TOTP code when `needsCode`, and after an
+ * invitation the account's name with it. Once the code is verified, the first field takes the focus.
  */
-export function SetPasswordForm({ email, needsCode }: Props) {
+export function SetPasswordForm({ email, needsCode, name }: Props) {
   const [codeVerified, setCodeVerified] = useState(false);
   if (needsCode && !codeVerified) return <TotpCodeForm onVerified={() => setCodeVerified(true)} />;
-  return <PasswordForm email={email} focus={needsCode} />;
+  return <PasswordForm email={email} focus={needsCode} name={name} />;
 }
 
 /**
@@ -42,8 +51,10 @@ export function SetPasswordForm({ email, needsCode }: Props) {
  * As the sign-in form: disabled until hydrated, a POST, and one attempt at a time. If the password
  * was set but the step could not be ended, the next attempt only ends the step.
  */
-function PasswordForm({ email, focus }: { email: string; focus: boolean }) {
+function PasswordForm({ email, focus, name }: { email: string; focus: boolean; name: Props['name'] }) {
   const [failure, setFailure] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const nameField = useRef<HTMLInputElement>(null);
   const [pending, setPending] = useState(false);
   const hydrated = useHydrated();
   const running = useRef(false);
@@ -51,19 +62,29 @@ function PasswordForm({ email, focus }: { email: string; focus: boolean }) {
   const field = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (focus) field.current?.focus();
-  }, [focus]);
+    if (focus) (name ? nameField : field).current?.focus();
+  }, [focus, name]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (running.current) return;
     running.current = true;
     const form = event.currentTarget;
-    const password = String(new FormData(form).get('password') ?? '');
+    const fields = new FormData(form);
+    const password = String(fields.get('password') ?? '');
+    // After an invitation the name is required, normalised as it is kept; refused before Auth is asked.
+    const fullName = name ? normalizeAccountName(fields.get('name')) : null;
+    if (name && fullName === null) {
+      setNameError(t.account.nameRequired);
+      nameField.current?.focus();
+      running.current = false;
+      return;
+    }
+    setNameError(null);
     setPending(true);
     setFailure(null);
 
-    const message = saved.current ? null : await save(password);
+    const message = saved.current ? null : await save(password, fullName);
     if (message === null) {
       saved.current = true;
       const to = await finish();
@@ -85,6 +106,22 @@ function PasswordForm({ email, focus }: { email: string; focus: boolean }) {
   return (
     <form method="post" onSubmit={submit} className="flex flex-col gap-3.5">
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
+      {name ? (
+        <Field label={t.account.name} htmlFor={NAME_ID} help={t.account.nameHelp} error={nameError ?? undefined}>
+          <input
+            ref={nameField}
+            id={NAME_ID}
+            name="name"
+            type="text"
+            autoComplete="name"
+            defaultValue={name.current ?? ''}
+            maxLength={ACCOUNT_NAME_MAX}
+            aria-required="true"
+            aria-invalid={nameError ? true : undefined}
+            aria-describedby={describedByOf(NAME_ID, { help: t.account.nameHelp, error: nameError ?? undefined })}
+          />
+        </Field>
+      ) : null}
       <PasswordField id="password" name="password" label={t.password.label} autoComplete="new-password" help={help} inputRef={field} />
       <Button type="submit" variant="ink" className="btn-wide" disabled={!hydrated || pending}>
         {t.password.submit}
@@ -98,10 +135,14 @@ function PasswordForm({ email, focus }: { email: string; focus: boolean }) {
   );
 }
 
-/** Null once Auth has set the password, else the message to show. */
-async function save(password: string): Promise<string | null> {
+/**
+ * Null once Auth has set the password, and the name with it when there is one (one call, the
+ * name merged into `user_metadata`), else the message to show.
+ */
+async function save(password: string, fullName: string | null): Promise<string | null> {
   try {
-    const { error } = await createBrowserEditorClient().auth.updateUser({ password });
+    const attributes = fullName === null ? { password } : { password, data: { [ACCOUNT_NAME_KEY]: fullName } };
+    const { error } = await createBrowserEditorClient().auth.updateUser(attributes);
     return error ? setPasswordFailureMessage(error) : null;
   } catch (error) {
     return setPasswordFailureMessage(error);

@@ -47,11 +47,14 @@ afterEach(async () => {
 
 const consoleText = () => JSON.stringify([errors.mock.calls, logs.mock.calls, warns.mock.calls]);
 
-async function render(needsCode = false): Promise<void> {
+/** Renders the form; `name` as the page passes it after an invitation, null (the default) after a reset. */
+async function render(needsCode = false, name: { current: string | null } | null = null): Promise<void> {
   const mounted = createRoot(document.body.appendChild(document.createElement('div')));
   root = mounted;
-  await act(async () => mounted.render(<SetPasswordForm email={EMAIL} needsCode={needsCode} />));
+  await act(async () => mounted.render(<SetPasswordForm email={EMAIL} needsCode={needsCode} name={name} />));
 }
+
+const nameField = () => document.getElementById('name') as HTMLInputElement | null;
 
 const password = () => document.getElementById('password') as HTMLInputElement;
 const button = () => document.querySelector('button[type="submit"]') as HTMLButtonElement;
@@ -100,7 +103,7 @@ describe('<SetPasswordForm /> (PW-03)', () => {
   });
 
   it('cannot be sent before it is hydrated, and never puts the password in a URL', () => {
-    const html = renderToString(<SetPasswordForm email={EMAIL} needsCode={false} />);
+    const html = renderToString(<SetPasswordForm email={EMAIL} needsCode={false} name={null} />);
     expect(html).toMatch(/<button type="submit"[^>]* disabled=""/);
     expect(html).toMatch(/<form[^>]* method="post"/);
     expect(html).not.toMatch(/<form[^>]* action=/);
@@ -115,6 +118,8 @@ describe('<SetPasswordForm /> (PW-03)', () => {
     expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: PASSWORD });
     expect(actions.finishPasswordStep).toHaveBeenCalledExactlyOnceWith();
     expect(order).toEqual(['update', 'finish']);
+    // After a reset, no name is asked and none is sent.
+    expect(nameField()).toBeNull();
     expect(navigation.goTo).toHaveBeenCalledExactlyOnceWith('/t/acme/news');
   });
 
@@ -208,6 +213,59 @@ describe('<SetPasswordForm /> (PW-03)', () => {
   });
 });
 
+// After an invitation (the step says so), the page asks for the account's name with the password,
+// and one call to Auth saves both: the name merged into user_metadata.full_name.
+describe('<SetPasswordForm name /> (an invitation)', () => {
+  it('asks for the name first, as a browser and a password manager expect, with its help', async () => {
+    await render(false, { current: null });
+    const field = nameField()!;
+    expect(field.type).toBe('text');
+    expect(field.autocomplete).toBe('name');
+    // Required, said to assistive technology; the form's own message, not the browser's, refuses an empty one.
+    expect(field.getAttribute('aria-required')).toBe('true');
+    expect(field.required).toBe(false);
+    expect(field.maxLength).toBe(80);
+    expect(field.value).toBe('');
+    expect(document.querySelector('label[for="name"]')?.textContent).toContain(t.account.name);
+    expect(document.getElementById('name-help')?.textContent).toBe(t.account.nameHelp);
+    // The name comes before the password.
+    expect(field.compareDocumentPosition(password()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('prefills a name the account already has', async () => {
+    await render(false, { current: 'Dagný Jónsdóttir' });
+    expect(nameField()!.value).toBe('Dagný Jónsdóttir');
+  });
+
+  it('sets the password and the normalised name in one call to Auth, then goes on', async () => {
+    await render(false, { current: null });
+    nameField()!.value = '  Dagný   Ósk Jónsdóttir ';
+    await submit();
+    expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: PASSWORD, data: { full_name: 'Dagný Ósk Jónsdóttir' } });
+    expect(navigation.goTo).toHaveBeenCalledExactlyOnceWith('/t/acme/news');
+  });
+
+  it('refuses a name with no letter without asking Auth, under the field, and keeps the password', async () => {
+    await render(false, { current: null });
+    nameField()!.value = '   ';
+    password().value = PASSWORD;
+    await act(async () => {
+      password().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(document.getElementById('name-error')?.textContent).toBe(t.account.nameRequired);
+    expect(nameField()!.getAttribute('aria-invalid')).toBe('true');
+    expect(document.activeElement).toBe(nameField());
+    expect(password().value).toBe(PASSWORD);
+    expect(button().disabled).toBe(false);
+    // A second attempt with a name goes through.
+    nameField()!.value = 'Einar';
+    await submit();
+    expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: PASSWORD, data: { full_name: 'Einar' } });
+    expect(document.getElementById('name-error')).toBeNull();
+  });
+});
+
 // A platform admin enrols TOTP (spec §4.4), and Auth sets the password of an account with a
 // verified factor only from an `aal2` session (GoTrue v2.197.0 answers `insufficient_aal`). The
 // link's session is `aal1`, so the code comes first: challenged and verified from the browser
@@ -239,7 +297,7 @@ describe('<SetPasswordForm needsCode /> (PW-03, an account with TOTP)', () => {
   });
 
   it('cannot be sent before it is hydrated, and never puts the code in a URL', () => {
-    const html = renderToString(<SetPasswordForm email={EMAIL} needsCode />);
+    const html = renderToString(<SetPasswordForm email={EMAIL} needsCode name={null} />);
     expect(html).toMatch(/<button type="submit"[^>]* disabled=""/);
     expect(html).toMatch(/<form[^>]* method="post"/);
     expect(html).not.toMatch(/<form[^>]* action=/);

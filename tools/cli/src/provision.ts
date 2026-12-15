@@ -16,6 +16,9 @@
 //   is sent.
 // - A rerun finishes the job (spec §9.2, plan M4-02): `tenant` and `site` print what exists,
 //   `site` then leaves the secret alone, and `editor --email` finds an existing user's id.
+// - `editor-name` writes one key of one user's Auth metadata (`user_metadata.full_name`, which Auth
+//   merges with the keys already there), normalised by the editor's own rule, and checks afterwards
+//   that every other key is as it was.
 // - Output is the target host, ids and statuses. Server errors are shown as the HTTP status and the
 //   error's code and message fields only; any occurrence of the key or the secret is redacted.
 import {
@@ -35,6 +38,7 @@ import {
   type ParsedArgs as Parsed,
   type Target,
 } from './hosted.ts';
+import { ACCOUNT_NAME_KEY, ACCOUNT_NAME_MAX, normalizeAccountName } from '@litljomi/cms-schema';
 import { hostOf } from './local.ts';
 
 export { DEFAULT_ENV_FILE, envValue } from './hosted.ts';
@@ -64,6 +68,8 @@ export const PROVISION_USAGE = [
   '       provision webhook-secret --site-id <uuid> --expect-ref <ref> [--env-file=<absolute path>]',
   '         (the webhook secret is read from standard input only; it rotates the secret of an existing site)',
   '       provision editor (--email <address> | --user-id <uuid>) --tenant-id <uuid> [--tenant-id <uuid> ...] --expect-ref <ref> [--env-file=<absolute path>]',
+  '       provision editor-name (--email <address> | --user-id <uuid>) --name <full name> --expect-ref <ref> [--env-file=<absolute path>]',
+  '         (sets the name the editor shows for the account; quote a name with spaces)',
   '       provision remove-editor --user-id <uuid> --tenant-id <uuid> [--tenant-id <uuid> ...] --expect-ref <ref> [--env-file=<absolute path>]',
   '       provision tenant-status --tenant-id <uuid> --status (active | suspended) --expect-ref <ref> [--env-file=<absolute path>]',
   '  on a local stack, any of these with --local --env-file=<absolute path> in place of --expect-ref <ref>',
@@ -118,6 +124,7 @@ const COMMANDS: Record<string, ArgSpec> = {
   'webhook-secret': { positionals: 0, flags: ['--site-id'], local: true },
   'tenant-status': { positionals: 0, flags: ['--tenant-id', '--status'], local: true },
   editor: { positionals: 0, flags: ['--email', '--user-id', '--tenant-id'], repeatable: ['--tenant-id'], local: true },
+  'editor-name': { positionals: 0, flags: ['--email', '--user-id', '--name'], local: true },
   'remove-editor': { positionals: 0, flags: ['--user-id', '--tenant-id'], repeatable: ['--tenant-id'], local: true },
 };
 
@@ -149,6 +156,16 @@ class Api {
 
   invite(email: string): Promise<ApiResult> {
     return this.post('/auth/v1/invite', { email }, {});
+  }
+
+  /** One user, read by id; only its metadata is used, and nothing from it is printed. */
+  getUser(id: string): Promise<ApiResult> {
+    return this.send({ method: 'GET', path: `/auth/v1/admin/users/${id}`, headers: {} });
+  }
+
+  /** Writes keys of one user's `user_metadata`; Auth merges them with the keys already there. */
+  updateUserMetadata(id: string, metadata: Record<string, unknown>): Promise<ApiResult> {
+    return this.send({ method: 'PUT', path: `/auth/v1/admin/users/${id}`, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_metadata: metadata }) });
   }
 
   /** One page of the Auth users list, read only to find an id; nothing from it is printed. */
@@ -296,8 +313,11 @@ async function tenantStatus(p: Parsed, ctx: Context): Promise<number> {
 
 const EXISTING_USER = new Set(['email_exists', 'user_already_exists']);
 
-/** The id of the user with this email, whatever its case; a refusal when the list has none. */
-async function findUserId(api: Api, email: string): Promise<string> {
+/**
+ * The id of the user with this email, whatever its case; a refusal when the list has none, saying
+ * `notFound` (by default, what `editor` says after Auth answered that the address exists).
+ */
+async function findUserId(api: Api, email: string, notFound?: string): Promise<string> {
   const wanted = email.toLowerCase();
   for (let page = 1; page <= MAX_USER_PAGES; page++) {
     const listed = await api.listUsers(page);
@@ -311,6 +331,7 @@ async function findUserId(api: Api, email: string): Promise<string> {
       return match.id;
     }
   }
+  if (notFound !== undefined) throw new Failure(notFound);
   throw new Failure(
     `FAILED: a user with email ${email} already exists but was not found in the Auth users list (at most ${MAX_USER_PAGES} pages of ${USERS_PER_PAGE} are read); ` +
       `no invitation was sent and nothing was changed. To add memberships by id: ${FINISH_PREFIX} editor --user-id <user-id> --tenant-id <uuid> ...`,
@@ -359,6 +380,39 @@ async function editor(p: Parsed, ctx: Context): Promise<number> {
   if (missing.length > 0) {
     throw new Failure(`FAILED: user ${userId} is still missing memberships in: ${missing.join(' ')}\nfinish with: ${finishCommand(ctx, 'editor', userId, missing)}`);
   }
+  return 0;
+}
+
+/** A user's `user_metadata` from an Auth answer, or null when it has none or not as an object. */
+function metadataOf(body: unknown): Record<string, unknown> | null {
+  const meta = (body as { user_metadata?: unknown } | null)?.user_metadata;
+  return typeof meta === 'object' && meta !== null && !Array.isArray(meta) ? (meta as Record<string, unknown>) : null;
+}
+
+// The name an account shows in the editor (its sidebar, start page and account page): one key of the
+// user's Auth metadata, normalised as the editor normalises it. Presentation only: no membership,
+// role or access changes. The user's metadata is read first, so that afterwards every other key can be
+// shown to be as it was; a difference is reported as a failure, the name having been written.
+async function editorName(p: Parsed, ctx: Context): Promise<number> {
+  const name = normalizeAccountName(one(p, '--name')) as string;
+  const email = one(p, '--email');
+  const userId =
+    email === undefined
+      ? (one(p, '--user-id') as string)
+      : await findUserId(ctx.api, email, `FAILED: no user with email ${email} was found in the Auth users list (at most ${MAX_USER_PAGES} pages of ${USERS_PER_PAGE} are read); nothing was changed`);
+  ctx.log(email === undefined ? `user ${userId}` : `user ${email}: ${userId}`);
+
+  const before = await ctx.api.getUser(userId);
+  if (!before.ok) throw new Failure(`FAILED: reading user ${userId}: ${before.detail}; nothing was changed`);
+  const previous = metadataOf(before.body) ?? {};
+
+  const written = await ctx.api.updateUserMetadata(userId, { [ACCOUNT_NAME_KEY]: name });
+  if (!written.ok) throw new Failure(`FAILED: setting the name of user ${userId}: ${written.detail}`);
+  const after = metadataOf(written.body);
+  if (after === null || after[ACCOUNT_NAME_KEY] !== name) throw new Failure(`FAILED: unexpected response when setting the name of user ${userId}; read the user before running again`);
+  const changed = Object.keys(previous).filter((key) => key !== ACCOUNT_NAME_KEY && JSON.stringify(after[key]) !== JSON.stringify(previous[key]));
+  if (changed.length > 0) throw new Failure(`FAILED: the name of user ${userId} was set, but other metadata changed too: ${changed.join(', ')}`);
+  ctx.log(`user ${userId}: name set to "${name}"`);
   return 0;
 }
 
@@ -414,14 +468,23 @@ function validate(command: string, p: Parsed): void {
   } else if (command === 'remove-editor') {
     required(p, '--user-id', UUID_RE);
     requireTenantIds(p);
+  } else if (command === 'editor-name') {
+    requireOneUser(p);
+    const name = one(p, '--name');
+    if (name === undefined) throw new UsageError('--name is required');
+    if (normalizeAccountName(name) === null) throw new UsageError(`--name must hold a letter and at most ${ACCOUNT_NAME_MAX} characters`);
   } else {
-    const email = one(p, '--email');
-    const userId = one(p, '--user-id');
-    if ((email === undefined) === (userId === undefined)) throw new UsageError('give exactly one of --email and --user-id');
-    if (email !== undefined && !EMAIL_RE.test(email)) throw new UsageError('--email has an unexpected form');
-    if (userId !== undefined && !UUID_RE.test(userId)) throw new UsageError('--user-id has an unexpected form');
+    requireOneUser(p);
     requireTenantIds(p);
   }
+}
+
+function requireOneUser(p: Parsed): void {
+  const email = one(p, '--email');
+  const userId = one(p, '--user-id');
+  if ((email === undefined) === (userId === undefined)) throw new UsageError('give exactly one of --email and --user-id');
+  if (email !== undefined && !EMAIL_RE.test(email)) throw new UsageError('--email has an unexpected form');
+  if (userId !== undefined && !UUID_RE.test(userId)) throw new UsageError('--user-id has an unexpected form');
 }
 
 function requireTenantIds(p: Parsed): void {
@@ -472,6 +535,7 @@ export async function runProvision(args: string[], io: ProvisionIo, deps: Provis
     if (command === 'preview-url') return await previewUrl(parsed, ctx);
     if (command === 'tenant-status') return await tenantStatus(parsed, ctx);
     if (command === 'remove-editor') return await removeEditor(parsed, ctx);
+    if (command === 'editor-name') return await editorName(parsed, ctx);
     return await editor(parsed, ctx);
   } catch (e) {
     // Our own refusals are printed; anything else only by its kind, never its text.

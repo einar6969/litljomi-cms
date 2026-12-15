@@ -10,6 +10,9 @@
 //
 // A platform admin's account has a verified TOTP factor (§4.4), and Auth sets such an account's
 // password only from an aal2 session: the set-password page asks for the code first.
+//
+// After an invitation the page also asks for the account's name, which the same call to Auth saves
+// with the password; after a reset it does not.
 import { randomBytes } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
@@ -83,6 +86,18 @@ test('an invitation leads to setting a password first; after signing out, the pa
       }
     });
 
+    await test.step('the invitation asks for the name above the password, and refuses none', async () => {
+      await expect(page.getByRole('main')).toContainText(t.password.introInvite);
+      const name = page.getByLabel(t.account.name);
+      await expect(name).toHaveValue('');
+      await page.getByLabel(t.password.label).fill(newPassword());
+      await page.getByRole('button', { name: t.password.submit }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.account.nameRequired);
+      await expect(name).toBeFocused();
+      await expect(page).toHaveURL(`${CMS_URL}/auth/password`);
+      await name.fill('  Dagný   Ósk Jónsdóttir ');
+    });
+
     await test.step('a refused password says so and stays', async () => {
       // "Sýna lykilorð" shows what is typed and hides it again.
       await page.getByLabel(t.password.label).fill('sýnilegt');
@@ -102,6 +117,9 @@ test('an invitation leads to setting a password first; after signing out, the pa
       // The account belongs to no tenant, so it lands on the tenant picker.
       expect((await setPassword(page, password)).pathname).toBe('/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.tenants.title);
+      // The name was saved with the password, normalised, and the sidebar shows it over the address.
+      await expect(page.getByTestId('account-name')).toHaveText('Dagný Ósk Jónsdóttir');
+      await expect(page.getByTestId('account-entry')).toContainText(email);
       expect((await page.goto('/t/demo'))?.status()).toBe(404);
       // The step is over: the set-password page itself goes home.
       await page.goto('/auth/password');
@@ -188,6 +206,9 @@ test('a reset from "Gleymt lykilorð?": the new password signs in, the old one n
     try {
       const editorPage = await editor.newPage();
       await pressLink(editorPage, link, email);
+      // A reset asks for the password alone, never the name.
+      await expect(editorPage.getByRole('main')).toContainText(t.password.intro);
+      await expect(editorPage.getByLabel(t.account.name)).toHaveCount(0);
       const password = newPassword();
       expect((await setPassword(editorPage, password)).pathname).toBe('/');
       await signOut(editorPage);

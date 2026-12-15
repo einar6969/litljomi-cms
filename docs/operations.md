@@ -841,6 +841,20 @@ It prints `membership <tenant-id>: removed or already absent`, and that line doe
 
 Revoking holds from the editor's next request, because RLS reads memberships each time (§8.4). An open tab's next save is refused, and the editor's unsaved text stays in the tab. The Auth account stays, and so does the invitation link if it is unread (see the note under Step 8). For a person in several tenants, repeat `--tenant-id` once per tenant, and check each tenant's audit events.
 
+### Name an editor's account
+
+**HOSTED.** Owner: Einar. It changes one key of a production account's Auth metadata.
+
+The name an account shows in the editor: the sidebar's account entry, the start page's greeting (its first word) and the account page's „Nafn“ row. An editor gives it when accepting the invitation and can change it on the account page. This sets it for an account that has none, or corrects one. It is presentation only: memberships, access and sign-in are untouched. Take the name from the person or the client, never from the address.
+
+```sh
+pnpm --silent --filter ./tools/cli cli provision editor-name --email '<address>' --name '<Full name>' --expect-ref '<project-ref>'
+```
+
+`--user-id '<user-id>'` works in place of `--email`. The name is normalised as the editor normalises it (whitespace, Unicode form; at most 80 characters, with a letter), and refused before anything is sent if it can't be one.
+
+**Verify:** it prints `user <user-id>: name set to "<name>"`. It reads the account's metadata first and checks afterwards that every other key is as it was; if not, it fails naming the keys (the name is then written). The editor sees the name on their next page.
+
 ## 6. Platform admin
 
 ### Add a platform admin

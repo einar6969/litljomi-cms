@@ -34,15 +34,28 @@ export interface SiteIntegration {
   checks(e: SiteEntry, release: ReleaseView, previous: ReleaseView | null): LiveCheck[];
 }
 
+/**
+ * A tenant's brand mark: a compact symbol or monogram, as SVG markup, that reads on white at 26 px.
+ * The editor shows it through an `<img>` (a data URI), where an SVG runs no script and loads nothing.
+ */
+export interface BrandMark {
+  svg: string;
+}
+
+/** The largest brand mark accepted, in UTF-8 bytes: a compact mark, optimised, is far smaller. */
+export const BRAND_MARK_MAX_BYTES = 8192;
+
 /** What a tenant module declares (spec §3.1). Core reads modules only through the registry. */
 export interface ModuleManifest {
   tenant: string;
   locale: 'is';
   /**
    * `shortName`: how the editor's browser titles name the tenant (`Verk | DLD Vefstjórn`); without
-   * it they use the tenant's own name.
+   * it they use the tenant's own name. `mark`: the tenant's brand mark as SVG markup, shown where
+   * the editor otherwise shows the tenant's initial (the sidebar, the tenant chooser, the account
+   * page); `checkMark` says what it may hold.
    */
-  branding: { name: string; shortName?: string };
+  branding: { name: string; shortName?: string; mark?: BrandMark };
   types: ContentType[];
   /** Editor navigation (§3.2): items and groups of items, in the order the editor shows them. */
   structure: StructureNode[];
@@ -143,11 +156,29 @@ function checkTypeNames(m: ModuleManifest): void {
 }
 
 /**
+ * Checks the brand mark: one SVG element with a `viewBox` (so it scales to its box), at most
+ * `BRAND_MARK_MAX_BYTES`, and nothing that runs or embeds: no script, `foreignObject`, embedded
+ * image or event attribute. The `<img>` it is shown in would not run or load them anyway; the check
+ * keeps a mark to what it is for, and fails the module early when a file is the wrong one.
+ */
+function checkMark(mark: BrandMark | undefined): void {
+  if (mark === undefined) return;
+  const svg = typeof mark.svg === 'string' ? mark.svg.trim() : '';
+  if (!svg.startsWith('<svg') || !svg.endsWith('</svg>')) throw new Error('branding: mark is not one <svg> element');
+  if (new TextEncoder().encode(svg).length > BRAND_MARK_MAX_BYTES) throw new Error(`branding: mark is larger than ${BRAND_MARK_MAX_BYTES} bytes`);
+  if (!/^<svg\b[^>]*\sviewBox=/.test(svg)) throw new Error('branding: mark has no viewBox');
+  if (/<(?:script|foreignObject|image|iframe|object|embed)\b|\son[a-z]+\s*=/i.test(svg)) {
+    throw new Error('branding: mark holds a script, an embedded object or an event attribute');
+  }
+}
+
+/**
  * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
- * structure does not fit its types (see `checkStructure`).
+ * structure does not fit its types (see `checkStructure`), or its brand mark is not one it accepts (`checkMark`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
   if (m.branding.shortName !== undefined && blank(m.branding.shortName)) throw new Error('branding: shortName is blank');
+  checkMark(m.branding.mark);
   checkTypeNames(m);
   checkStructure(m);
   return m;
