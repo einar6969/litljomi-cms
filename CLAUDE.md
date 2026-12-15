@@ -15,6 +15,14 @@ A newer decision of Einar's overrides the architecture, which is then amended in
 
 The rest of the documentation describes and advises. The code, the migrations, the configuration and the live services are the evidence of what the system does.
 
+## Where things stand
+
+On 2026-12-15; [docs/status.md](docs/status.md) is the authority, and wins where this differs.
+
+- **Four tenants in production:** `demo`, and three clients whose sites read from the CMS: DLD, whose editors publish there and whose move to `dld.is` is planned for 14–18 December 2026; LABAK; and TORT, onboarded that day. LABAK and TORT have no editors of their own yet, and both handovers wait for Einar's word.
+- **No work was in progress then.** Next is preview reliability, R21 in `status.md`: an open preview fails when its draft changes. It gets a session of its own, which begins by investigating; nothing is designed or decided.
+- **What is deployed** is the `production` branch: `git log origin/production..origin/main` shows what waits.
+
 ## Where to look
 
 | You want | Read |
