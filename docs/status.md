@@ -58,6 +58,7 @@ Reasoned from the code unless it says otherwise.
 | S21 | P2 | Signing out, or signing in with a password, doesn't revoke a pending link's session: it stays valid until it expires | Revoke it at Auth |
 | S25 | P2 | A failed build's error message can quote a fragment of published text into `releases.error`, the audit log and perhaps the alert email. In the same way, the schema's message for a duplicate item key quotes the key as given (`packages/schema/src/fields/list.ts`), so a draft crafted outside the editor can put its text into `publish_requests.error` | Never let a message quote a payload |
 | S30 | P3 | An oversized `next` in a link makes the browser drop the cookie that asks for a password. Only the link's holder can do it, to themselves | Cap `next` |
+| — | P2 | **A site built soon after a withdrawal may start from the older release.** Next.js keeps fetched data in `.next/cache/fetch-cache` between builds, and the release pointer is cached there for up to an hour, so a new build can render content withdrawn meanwhile, until the next publish or the hourly refresh. Seen locally on TORT's site, 2026-12-15, whose `npm run build` now clears that folder. **Not checked on Vercel,** nor for the other sites | Check how Vercel's build cache treats it; then a step in [operations.md](operations.md), section 2, for every site |
 | S19 | **P1** | Cloud sessions, if used again, hold connectors to hosted systems, kept in check only by instruction | Einar decides before they are used |
 
 ### Confirmed defects and weaknesses
