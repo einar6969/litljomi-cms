@@ -644,6 +644,15 @@ describe('provision remove-editor', () => {
     expect(r.out).toContain(said);
   });
 
+  it('by --email, records nothing when the users list never ends: the address may have an account further on', async () => {
+    const r = await run(['provision', 'remove-editor', '--email', 'editor@example.is', '--tenant-id', TENANT_A, ...common], {
+      handler: (c) => (new URL(c.url).pathname === '/auth/v1/admin/users' ? json(200, { users: [{ id: USER_ID, email: 'other@example.is' }] }) : json(200, false)),
+    });
+    expect(r.code).toBe(1);
+    expect(r.calls.filter((c) => path(c) === REVOKE)).toEqual([]);
+    expect(r.err.join('\n')).toContain('and there are more); nothing was changed');
+  });
+
   it('removes each tenant once when it is given twice', async () => {
     const r = await run([...removeArgs, '--tenant-id', TENANT_A], { handler: removeHandler() });
     expect(r.code).toBe(0);

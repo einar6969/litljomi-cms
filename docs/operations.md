@@ -1939,7 +1939,7 @@ Never force the push to `production`. It must be a fast-forward.
    | `dld` | `b66e6695-d038-4d99-bea5-d26e60bc7290` | 17 November to 11 December | A client's editor ([history.md](history.md), "Removed accounts") |
 
 2. **Also before it,** he marks Litljómi's accounts, his own and the agents' ("Mark an account as Litljómi's", section 5).
-3. **After `supabase db push`,** for each address: `provision remove-editor --email '<address>' --tenant-id '<tenant-id>'` (section 5). It answers that no account has the address, and that the revocation is recorded. An address of Litljómi's own needs none.
+3. **After `supabase db push`,** first compare the addresses with those who edit now ("Who edits a tenant now", section 5). One that is there belongs to a present editor, whose access the command would end: leave it out, and decide about it first. Then, for each of the others: `provision remove-editor --email '<address>' --tenant-id '<tenant-id>'` (section 5). It answers that no account has the address, and that the revocation is recorded. If it prints a user id instead, the address has an account again: `there was none` after it means that nobody lost anything, and `removed` that someone did, whom `provision editor` gives it back. An address of Litljómi's own needs none.
 4. **The check,** reads only. Every row with an id and no address must be one that Einar has matched with a row of the same tenant that has the address, or has said needs none:
 
    ```sql
