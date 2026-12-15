@@ -1,0 +1,29 @@
+{
+  "name": "Dæmi Dæmisson",
+  "jobTitle": "Dæmistitill",
+  "email": "daemi@example.is",
+  "portrait": {
+    "_ref": "44444444-4444-4444-8444-444444444444",
+    "_kind": "asset",
+    "alt": ""
+  },
+  "intro": "Dæmi um kynningu.",
+  "cv": [
+    {
+      "_key": "c1",
+      "value": {
+        "heading": "Menntun",
+        "items": [
+          {
+            "_key": "i1",
+            "value": "Dæmi um menntun"
+          },
+          {
+            "_key": "i2",
+            "value": "Annað dæmi"
+          }
+        ]
+      }
+    }
+  ]
+}

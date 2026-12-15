@@ -1,0 +1,350 @@
+{
+  "tenant": "tort",
+  "types": {
+    "about": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "lead": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": true
+        },
+        "body": {
+          "kind": "richText",
+          "required": true
+        },
+        "factsHeading": {
+          "kind": "text",
+          "required": true,
+          "max": 80,
+          "multiline": false
+        },
+        "facts": {
+          "kind": "list",
+          "required": true,
+          "max": 8,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "label": {
+                "kind": "text",
+                "required": true,
+                "max": 40,
+                "multiline": false
+              },
+              "text": {
+                "kind": "text",
+                "required": true,
+                "max": 200,
+                "multiline": false
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "contact": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "phone": {
+          "kind": "text",
+          "required": true,
+          "max": 40,
+          "multiline": false
+        },
+        "email": {
+          "kind": "text",
+          "required": true,
+          "max": 200,
+          "multiline": false
+        },
+        "address": {
+          "kind": "group",
+          "required": true,
+          "fields": {
+            "line1": {
+              "kind": "text",
+              "required": true,
+              "max": 120,
+              "multiline": false
+            },
+            "line2": {
+              "kind": "text",
+              "required": true,
+              "max": 120,
+              "multiline": false
+            }
+          }
+        },
+        "hours": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "mapUrl": {
+          "kind": "link",
+          "required": true,
+          "entryTypes": null
+        }
+      },
+      "retired": {}
+    },
+    "home": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "headline": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "introShort": {
+          "kind": "text",
+          "required": true,
+          "max": 400,
+          "multiline": true
+        },
+        "introLead": {
+          "kind": "text",
+          "required": true,
+          "max": 400,
+          "multiline": true
+        },
+        "servicesHeading": {
+          "kind": "text",
+          "required": true,
+          "max": 80,
+          "multiline": false
+        },
+        "services": {
+          "kind": "list",
+          "required": true,
+          "max": 10,
+          "of": {
+            "kind": "text",
+            "required": false,
+            "max": 80,
+            "multiline": false
+          }
+        },
+        "experienceHeading": {
+          "kind": "text",
+          "required": true,
+          "max": 80,
+          "multiline": false
+        },
+        "experience": {
+          "kind": "list",
+          "required": false,
+          "max": 6,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "heading": {
+                "kind": "text",
+                "required": true,
+                "max": 120,
+                "multiline": false
+              },
+              "people": {
+                "kind": "list",
+                "required": true,
+                "max": 14,
+                "of": {
+                  "kind": "group",
+                  "required": false,
+                  "fields": {
+                    "lawyer": {
+                      "kind": "reference",
+                      "required": true,
+                      "to": [
+                        "lawyer"
+                      ]
+                    },
+                    "note": {
+                      "kind": "text",
+                      "required": false,
+                      "max": 40,
+                      "multiline": false
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "lawyer": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "name": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "jobTitle": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "email": {
+          "kind": "text",
+          "required": false,
+          "max": 200,
+          "multiline": false
+        },
+        "portrait": {
+          "kind": "image",
+          "required": true
+        },
+        "intro": {
+          "kind": "text",
+          "required": false,
+          "max": 1500,
+          "multiline": true
+        },
+        "cv": {
+          "kind": "list",
+          "required": false,
+          "max": 6,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "heading": {
+                "kind": "text",
+                "required": true,
+                "max": 80,
+                "multiline": false
+              },
+              "items": {
+                "kind": "list",
+                "required": true,
+                "max": 20,
+                "of": {
+                  "kind": "text",
+                  "required": false,
+                  "max": 300,
+                  "multiline": false
+                }
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "practice-area": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "name": {
+          "kind": "text",
+          "required": true,
+          "max": 40,
+          "multiline": false
+        },
+        "summary": {
+          "kind": "text",
+          "required": true,
+          "max": 600,
+          "multiline": true
+        },
+        "body": {
+          "kind": "richText",
+          "required": false
+        }
+      },
+      "retired": {}
+    },
+    "practice-page": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "intro": {
+          "kind": "text",
+          "required": true,
+          "max": 400,
+          "multiline": true
+        }
+      },
+      "retired": {}
+    },
+    "privacy": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "intro": {
+          "kind": "text",
+          "required": true,
+          "max": 1000,
+          "multiline": true
+        },
+        "sections": {
+          "kind": "list",
+          "required": true,
+          "max": 20,
+          "of": {
+            "kind": "group",
+            "required": false,
+            "fields": {
+              "heading": {
+                "kind": "text",
+                "required": true,
+                "max": 120,
+                "multiline": false
+              },
+              "body": {
+                "kind": "richText",
+                "required": true
+              }
+            }
+          }
+        }
+      },
+      "retired": {}
+    },
+    "staff": {
+      "version": 1,
+      "transforms": [],
+      "fields": {
+        "name": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "jobTitle": {
+          "kind": "text",
+          "required": true,
+          "max": 120,
+          "multiline": false
+        },
+        "email": {
+          "kind": "text",
+          "required": false,
+          "max": 200,
+          "multiline": false
+        },
+        "portrait": {
+          "kind": "image",
+          "required": true
+        }
+      },
+      "retired": {}
+    }
+  }
+}

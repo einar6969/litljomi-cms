@@ -42,6 +42,12 @@ export default defineWorkspace([
   },
   {
     test: {
+      name: 'tort',
+      include: ['modules/tort/src/__tests__/**/*.test.ts'],
+    },
+  },
+  {
+    test: {
       name: 'rich-text',
       include: ['packages/rich-text/src/__tests__/**/*.test.{ts,tsx}'],
       environment: 'jsdom',

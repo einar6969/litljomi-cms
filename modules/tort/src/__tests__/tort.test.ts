@@ -1,0 +1,219 @@
+import { describe, expect, it } from 'vitest';
+import { isManuallyOrdered, isSingleton, structureItems, supportsDocuments, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
+import about from '../../fixtures/about.json';
+import contact from '../../fixtures/contact.json';
+import home from '../../fixtures/home.json';
+import lawyer from '../../fixtures/lawyer.json';
+import practiceArea from '../../fixtures/practice-area.json';
+import practicePage from '../../fixtures/practice-page.json';
+import privacy from '../../fixtures/privacy.json';
+import staff from '../../fixtures/staff.json';
+import tort from '../index.ts';
+
+const TYPES = ['lawyer', 'staff', 'practice-area', 'home', 'about', 'practice-page', 'contact', 'privacy'];
+const SINGLETONS = ['home', 'about', 'practice-page', 'contact', 'privacy'];
+const FIXTURES: Record<string, Record<string, unknown>> = {
+  lawyer, staff, 'practice-area': practiceArea, home, about, 'practice-page': practicePage, contact, privacy,
+};
+
+const type = (name: string) => tort.types.find((t) => t.name === name)!;
+const field = (t: string, k: string) => type(t).fields[k] as AnyFieldKind & { max?: number; of?: AnyFieldKind };
+/** Whether the type's fixture, with these fields replaced, may be published. */
+const ok = (t: string, change: Record<string, unknown> = {}) => type(t).publishValidator().safeParse({ ...FIXTURES[t], ...change }).success;
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const x = (n: number) => 'x'.repeat(n);
+const items = (n: number, value: unknown) => Array.from({ length: n }, (_, i) => ({ _key: `k${i}`, value }));
+
+const person = { lawyer: { _ref: id(1), _kind: 'entry' } };
+const cvSection = { heading: 'H', items: items(1, 'A') };
+const group = { heading: 'H', people: items(1, person) };
+const policySection = privacy.sections[0]!.value;
+
+describe('tort module', () => {
+  it('declares the tenant, locale, eight types and which are single pages', () => {
+    expect(tort.tenant).toBe('tort');
+    expect(tort.locale).toBe('is');
+    expect(tort.branding).toEqual({ name: 'TORT lögmenn', shortName: 'TORT' });
+    expect(tort.types.map((t) => t.name)).toEqual(TYPES);
+    expect(structureItems(tort).map((s) => s.type)).toEqual(TYPES);
+    expect(TYPES.filter((t) => isSingleton(tort, t))).toEqual(SINGLETONS);
+  });
+
+  it('has exactly the approved fields, required ones marked', () => {
+    const fields = (t: string) => Object.entries(type(t).fields).map(([k, f]) => k + ((f as AnyFieldKind).required ? '*' : ''));
+    expect(Object.fromEntries(TYPES.map((t) => [t, fields(t)]))).toEqual({
+      lawyer: ['name*', 'jobTitle*', 'email', 'portrait*', 'intro', 'cv'],
+      staff: ['name*', 'jobTitle*', 'email', 'portrait*'],
+      'practice-area': ['name*', 'summary*', 'body'],
+      home: ['headline*', 'introShort*', 'introLead*', 'servicesHeading*', 'services*', 'experienceHeading*', 'experience'],
+      about: ['lead*', 'body*', 'factsHeading*', 'facts*'],
+      'practice-page': ['intro*'],
+      contact: ['phone*', 'email*', 'address*', 'hours*', 'mapUrl*'],
+      // No draft notice: it is a launch switch, kept in the website's code.
+      privacy: ['intro*', 'sections*'],
+    });
+  });
+
+  it('validates every fixture with the publish validator', () => {
+    for (const t of TYPES) expect(ok(t), t).toBe(true);
+  });
+
+  it('refuses each required field missing, and takes each optional one absent or null', () => {
+    for (const t of TYPES) {
+      for (const [k, f] of Object.entries(type(t).fields)) {
+        const { required } = f as AnyFieldKind;
+        expect(ok(t, { [k]: undefined }), `${t}.${k} absent`).toBe(!required);
+        expect(ok(t, { [k]: null }), `${t}.${k} null`).toBe(!required);
+      }
+    }
+  });
+
+  it('holds each text at its limit and refuses one more character', () => {
+    const limits: [string, string, number][] = [
+      ['lawyer', 'name', 120], ['lawyer', 'jobTitle', 120], ['lawyer', 'email', 200], ['lawyer', 'intro', 1500],
+      ['staff', 'name', 120], ['staff', 'jobTitle', 120], ['staff', 'email', 200],
+      // The site sizes the name to fill the page's width; a longer one is too small on a phone.
+      ['practice-area', 'name', 40], ['practice-area', 'summary', 600],
+      ['home', 'headline', 120], ['home', 'introShort', 400], ['home', 'introLead', 400], ['home', 'servicesHeading', 80], ['home', 'experienceHeading', 80],
+      ['about', 'lead', 200], ['about', 'factsHeading', 80],
+      ['practice-page', 'intro', 400],
+      ['contact', 'phone', 40], ['contact', 'email', 200], ['contact', 'hours', 120],
+      ['privacy', 'intro', 1000],
+    ];
+    for (const [t, k, max] of limits) {
+      expect(ok(t, { [k]: x(max) }), `${t}.${k} ${max}`).toBe(true);
+      expect(ok(t, { [k]: x(max + 1) }), `${t}.${k} ${max + 1}`).toBe(false);
+    }
+  });
+
+  it('holds each list at its limit, the nested ones included', () => {
+    const lists: [string, number, (n: number) => boolean][] = [
+      ['CV sections', 6, (n) => ok('lawyer', { cv: items(n, cvSection) })],
+      ['CV items', 20, (n) => ok('lawyer', { cv: items(1, { ...cvSection, items: items(n, 'A') }) })],
+      ['services', 10, (n) => ok('home', { services: items(n, 'A') })],
+      ['groups', 6, (n) => ok('home', { experience: items(n, group) })],
+      ['people in a group', 14, (n) => ok('home', { experience: items(1, { ...group, people: items(n, person) }) })],
+      ['facts', 8, (n) => ok('about', { facts: items(n, { label: 'A', text: 'B' }) })],
+      ['policy sections', 20, (n) => ok('privacy', { sections: items(n, policySection) })],
+    ];
+    for (const [name, max, publishes] of lists) {
+      expect(publishes(max), `${name} ${max}`).toBe(true);
+      expect(publishes(max + 1), `${name} ${max + 1}`).toBe(false);
+    }
+  });
+
+  it('holds the texts inside lists and groups at their limits', () => {
+    const texts: [string, number, (s: string) => boolean][] = [
+      ['CV heading', 80, (s) => ok('lawyer', { cv: items(1, { ...cvSection, heading: s }) })],
+      ['CV item', 300, (s) => ok('lawyer', { cv: items(1, { ...cvSection, items: items(1, s) }) })],
+      ['service', 80, (s) => ok('home', { services: items(1, s) })],
+      ['group heading', 120, (s) => ok('home', { experience: items(1, { ...group, heading: s }) })],
+      ['note', 40, (s) => ok('home', { experience: items(1, { ...group, people: items(1, { ...person, note: s }) }) })],
+      ['fact label', 40, (s) => ok('about', { facts: items(1, { label: s, text: 'B' }) })],
+      ['fact text', 200, (s) => ok('about', { facts: items(1, { label: 'A', text: s }) })],
+      ['address line 1', 120, (s) => ok('contact', { address: { line1: s, line2: 'B' } })],
+      ['address line 2', 120, (s) => ok('contact', { address: { line1: 'A', line2: s } })],
+      ['policy heading', 120, (s) => ok('privacy', { sections: items(1, { ...policySection, heading: s }) })],
+    ];
+    for (const [name, max, publishes] of texts) {
+      expect(publishes(x(max)), `${name} ${max}`).toBe(true);
+      expect(publishes(x(max + 1)), `${name} ${max + 1}`).toBe(false);
+    }
+  });
+
+  it('home: the experience section can be taken down, but a group that is there is complete', () => {
+    expect(ok('home', { experience: [] })).toBe(true);
+    expect(ok('home', { experience: items(1, { heading: 'H', people: [] }) })).toBe(false);
+    expect(ok('home', { experience: items(1, { people: items(1, person) }) })).toBe(false);
+    expect(ok('home', { experience: items(1, { heading: 'H', people: items(1, { note: '2000' }) }) })).toBe(false);
+  });
+
+  it('home: a group refers to lawyers only, and the note is optional', () => {
+    const people = (value: unknown) => ok('home', { experience: items(1, { heading: 'H', people: items(1, value) }) });
+    expect(people(person)).toBe(true);
+    expect(people({ ...person, note: null })).toBe(true);
+    expect(people({ lawyer: { _ref: id(1), _kind: 'asset' } })).toBe(false);
+    expect(people({ lawyer: null })).toBe(false);
+    const groups = field('home', 'experience') as unknown as { of: { fields: { people: { of: { fields: { lawyer: AnyFieldKind } } } } } };
+    expect(groups.of.fields.people.of.fields.lawyer).toMatchObject({ kind: 'reference', to: ['lawyer'] });
+  });
+
+  it('home: the headline opens the form, and every field is under a heading', () => {
+    const sections = type('home').sections!;
+    expect(sections[0]!.fields[0]).toBe('headline');
+    expect(sections.flatMap((s) => [...s.fields]).sort()).toEqual(Object.keys(type('home').fields).sort());
+  });
+
+  it('contact and privacy: the address and each policy section are complete', () => {
+    expect(ok('contact', { address: { line1: 'A' } })).toBe(false);
+    expect(ok('contact', { mapUrl: { href: 'javascript:alert(1)' } })).toBe(false);
+    expect(ok('privacy', { sections: [] })).toBe(false);
+    expect(ok('privacy', { sections: items(1, { heading: 'H' }) })).toBe(false);
+  });
+
+  it('rich text takes neither images from the library nor links to files', () => {
+    const sections = field('privacy', 'sections').of as unknown as { fields: { body: AnyFieldKind } };
+    for (const f of [field('practice-area', 'body'), field('about', 'body'), sections.fields.body]) {
+      expect(f.kind).toBe('richText');
+      expect(f).not.toHaveProperty('images');
+    }
+    expect(supportsDocuments(tort)).toBe(false);
+  });
+
+  it('people and practice areas are ordered by hand, and no type fills the sort date', () => {
+    expect(TYPES.filter((t) => isManuallyOrdered(type(t)))).toEqual(['lawyer', 'staff', 'practice-area']);
+    for (const t of TYPES) expect(type(t).queryColumns(FIXTURES[t]).sortAt, t).toBeNull();
+  });
+
+  it('lists a person by name, with the job title beside it', () => {
+    for (const t of ['lawyer', 'staff']) expect(type(t).preview).toEqual({ title: 'name', media: 'portrait', detail: 'jobTitle' });
+    expect(type('lawyer').queryColumns(lawyer)).toEqual({ title: 'Dæmi Dæmisson', sortAt: null, detail: 'Dæmistitill' });
+  });
+});
+
+describe('tort site checks', () => {
+  const entry = (t: string, slug: string | null = null): SiteEntry => ({ id: id(9), type: t, slug, sortAt: null });
+  const release = (...entries: SiteEntry[]): ReleaseView => ({ entries: (t) => entries.filter((e) => e.type === t) });
+
+  it('covers every type; only a lawyer has a page of their own', () => {
+    expect(Object.keys(tort.site).sort()).toEqual([...TYPES].sort());
+    expect(TYPES.filter((t) => tort.site[t]!.path !== undefined)).toEqual(['lawyer']);
+  });
+
+  it('lawyer: the path is /starfsfolk/{slug}, and an entry without a slug is refused', () => {
+    expect(tort.site.lawyer!.path!(entry('lawyer', 'daemi-daemisson'))).toBe('/starfsfolk/daemi-daemisson');
+    expect(() => tort.site.lawyer!.path!(entry('lawyer'))).toThrow();
+  });
+
+  it('lawyer: published, their page and the list; withdrawn, the home page too', () => {
+    const e = entry('lawyer', 'daemi-daemisson');
+    expect(tort.site.lawyer!.checks(e, release(e), null)).toEqual([
+      { path: '/starfsfolk/daemi-daemisson', expect: 'present' },
+      { path: '/starfsfolk', expect: 'present' },
+    ]);
+    expect(tort.site.lawyer!.checks(e, release(), release(e))).toEqual([
+      { path: '/starfsfolk/daemi-daemisson', expect: 'absent' },
+      { path: '/starfsfolk', expect: 'absent' },
+      { path: '/', expect: 'absent' },
+    ]);
+  });
+
+  const shared: [string, string[]][] = [
+    ['staff', ['/', '/starfsfolk']],
+    ['practice-area', ['/', '/starfssvid']],
+    ['home', ['/']],
+    ['about', ['/um-tort']],
+    ['practice-page', ['/starfssvid']],
+    // Every fixed page shows the contact details, in its header or footer.
+    ['contact', ['/', '/um-tort', '/starfssvid', '/starfsfolk', '/hafa-samband', '/personuvernd']],
+    ['privacy', ['/personuvernd']],
+  ];
+  for (const [t, paths] of shared) {
+    it(`${t} is checked on ${paths.join(', ')}, present or absent`, () => {
+      const e = entry(t);
+      expect(tort.site[t]!.checks(e, release(e), null)).toEqual(paths.map((path) => ({ path, expect: 'present' })));
+      expect(tort.site[t]!.checks(e, release(), release(e))).toEqual(paths.map((path) => ({ path, expect: 'absent' })));
+    });
+  }
+});

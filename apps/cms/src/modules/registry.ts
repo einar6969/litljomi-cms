@@ -3,8 +3,9 @@ import type { ContentType, ModuleManifest } from '@litljomi/cms-schema';
 import demo from '@litljomi/module-demo';
 import dld from '@litljomi/module-dld';
 import labak from '@litljomi/module-labak';
+import tort from '@litljomi/module-tort';
 
-export const modules: ModuleManifest[] = [labak, demo, dld];
+export const modules: ModuleManifest[] = [labak, demo, dld, tort];
 
 /** The module of a tenant, by its slug. */
 export function getModule(slug: string): ModuleManifest | undefined {
