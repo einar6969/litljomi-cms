@@ -532,6 +532,8 @@ curl -s 'https://<site-host>/no-such-page' | grep -o 'name="cms-release" content
 curl -s 'https://<site-host>/sitemap.xml' | grep -c '<loc>'
 ```
 
+If either keeps the old state while the entry's own page follows, the site lacks Site 8c. Publishing again doesn't help; only a deployment does.
+
 **Entries published before the site existed are checked automatically.** Nothing to do, and nothing to publish again. Once the site has accepted a release (the smoke test's publish, or the sweep's delivery of the latest release to a new site within about 5 minutes), each entry published before the site was connected is checked there by the sweep, against the release the site serves, with the same proof as a publish: its own marker and content hash on its pages, and its media. The same happens when a second site is added to a live tenant. No request, revision or release is written, and no publication date changes.
 
 - **What the editor sees:** "Bíður athugunar á vefnum" (pending, not counted in "n breytingar bíða birtingar") until the entry's check passes, then "Birt á vef" ("Birt, ekki staðfest á vef" for a type no page is checked for). If ten checks over about 8.5 hours, or 24 hours, never confirm it: "Birt, ekki athugað á vef", a final warning, also not counted as waiting.
