@@ -1,0 +1,103 @@
+// The entry list's title at every width: it wraps between words, never between letters, and neither
+// the list nor the page is wider than its place. As editor_demo against the local CMS and stack, on
+// the demo module's hand-ordered `partner` and dated `event`. No type there has a picture, a
+// contextual column and every status at once, so the real rows are given them in the page, in the
+// markup EntryCells renders: what is tested is the layout, not the data.
+import { expect, type Page } from '@playwright/test';
+import { t } from '../src/i18n/is';
+import { sessionState } from './support/session';
+import { test } from './support/test';
+
+test.use({ storageState: sessionState('editor_demo') });
+
+/** Around each change of layout: 768 and 1024 px (the sidebar), and the list's own 940 px (989 and 1262 px). */
+const WIDTHS = [375, 767, 768, 800, 900, 989, 990, 1023, 1024, 1100, 1200, 1261, 1262, 1280, 1440];
+const TITLES = ['Sigurbjörg Aðalheiður Þorvaldsdóttir', 'Kristín Ragnheiður Guðmundsdóttir', 'Ari Þór'];
+/** The longest label on one line, the one a site-less tenant shows on every row, and a refusal, which wraps. */
+const STATUSES = [
+  [t.publish.notConfirmedRetrying, 'pill'],
+  [t.publish.noSite, 'pill pill-warning'],
+  [t.publish.superseded, 'pill pill-error'],
+] as const;
+
+/** Makes sure the list has a row to dress. */
+async function ensureRow(page: Page, type: string): Promise<void> {
+  await page.goto(`/t/demo/${type}`);
+  if ((await page.locator('.entry-table tbody tr').count()) > 0) return;
+  await page.getByRole('button', { name: t.entries.new }).first().click();
+  await page.waitForURL(new RegExp(`/t/demo/${type}/[0-9a-f-]{36}$`));
+  await page.goto(`/t/demo/${type}`);
+  await expect(page.locator('.entry-table tbody tr').first()).toBeVisible();
+}
+
+/** Gives the rows the widest content a list can have: picture, contextual fact, both quiet actions, title and status. */
+async function dress(page: Page, [label, pill]: (typeof STATUSES)[number]): Promise<void> {
+  await page.evaluate(
+    ({ titles, label, pill }) => {
+      const table = document.querySelector('.entry-table')!;
+      const make = (tag: string, className: string, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+      const body = table.querySelector('tbody')!;
+      while (body.rows.length < titles.length) body.append(body.rows[0]!.cloneNode(true));
+      if (!table.querySelector('.w-detail')) table.querySelector('.w-status')!.before(make('th', 'w-detail', 'Starfsheiti'));
+      [...body.rows].forEach((row, i) => {
+        const link = row.querySelector('a.t')!;
+        link.replaceChildren(make('span', 'row-thumb'), make('span', '', titles[i % titles.length]));
+        row.querySelectorAll('.c-detail, .row-detail').forEach((el) => el.remove());
+        row.querySelector('.c-title')!.after(make('td', 'c-detail', 'Lögmaður og eigandi'));
+        row.querySelector('.row-title')!.append(make('span', 'row-detail', 'Lögmaður og eigandi'));
+        const acts = row.querySelector('.row-acts')!;
+        if (acts.querySelectorAll('button').length < 2) acts.prepend(acts.querySelector('button')!.cloneNode(true));
+        const status = row.querySelector('.c-status .pill')!;
+        status.className = pill;
+        status.lastElementChild!.textContent = label;
+      });
+    },
+    { titles: TITLES, label, pill },
+  );
+}
+
+/** Titles broken inside a word, and how far the list and the page reach past their width. */
+const measure = (page: Page) =>
+  page.evaluate(() => {
+    const broken: string[] = [];
+    for (const span of document.querySelectorAll('.entry-table a.t > span:last-child')) {
+      const text = span.firstChild as Text;
+      for (const word of text.data.matchAll(/\S+/g)) {
+        const range = document.createRange();
+        range.setStart(text, word.index);
+        range.setEnd(text, word.index + word[0].length);
+        if (new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size > 1) broken.push(word[0]);
+      }
+    }
+    const card = document.querySelector('.tbl-w')!;
+    const edge = card.getBoundingClientRect().right;
+    const cut = [...card.querySelectorAll('.order-tools, .pill, time')].filter((el) => el.getBoundingClientRect().right > edge).length;
+    const root = document.documentElement;
+    return { broken, cut, listOver: card.scrollWidth - card.clientWidth, pageOver: root.scrollWidth - root.clientWidth };
+  });
+
+for (const type of ['partner', 'event']) {
+  test(`${type}: a title never breaks inside a word, and nothing is cut off or scrolls sideways`, async ({ page }) => {
+    await ensureRow(page, type);
+    for (const status of STATUSES) {
+      await page.goto(`/t/demo/${type}`);
+      await page.waitForLoadState('networkidle');
+      await dress(page, status);
+      await page.evaluate(() => document.fonts.ready);
+      for (const width of WIDTHS) {
+        await page.setViewportSize({ width, height: 900 });
+        // Polled: the layout settles after the resize. Soft: one run names every width that fails.
+        await expect.soft.poll(() => measure(page), { message: `${status[0]} at ${width} px`, timeout: 2000 }).toEqual({ broken: [], cut: 0, listOver: 0, pageOver: 0 });
+      }
+    }
+  });
+
+  test(`${type}: the time of the last change shows once at every width`, async ({ page }) => {
+    await ensureRow(page, type);
+    const row = page.locator('.entry-table tbody tr').first();
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(row.locator('.c-status time, .c-time time').filter({ visible: true }), `at ${width} px`).toHaveCount(1);
+    }
+  });
+}

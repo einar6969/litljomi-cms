@@ -68,7 +68,7 @@ export function EntryCells({
             <LinkPending />
           </Link>
           <RowActions entryId={row.id} titleId={titleId} siteUrl={row.siteUrl} fieldLabels={fieldLabels} />
-          {/* Below 1024 px the contextual fact is this line under the title, in place of its column. */}
+          {/* In a narrow list the contextual fact is this line under the title, in place of its column. */}
           {withDetail && row.detail ? <span className="row-detail">{row.detail}</span> : null}
         </div>
       </td>
@@ -88,6 +88,10 @@ export function EntryCells({
       ) : null}
       <td role="cell" className="c-status">
         <StatusBadge tone={row.tone}>{row.statusLabel}</StatusBadge>
+        {/* In a narrow list the time of the last change is this line, in place of its column. */}
+        <time className="row-time num" dateTime={row.updatedAt}>
+          {row.updatedText}
+        </time>
       </td>
       <td role="cell" className="c-time">
         <time className="num text-muted" dateTime={row.updatedAt}>
