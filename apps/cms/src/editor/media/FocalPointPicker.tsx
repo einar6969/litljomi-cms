@@ -36,6 +36,9 @@ const describe = (focal: FocalPoint | null) => {
  * starting from the centre when there is none; the moves are shown at once and saved once the keys
  * rest, or when the picker loses focus. The control is a button, so it is in the tab order and shows
  * the global focus ring; its description says where the point is, in words.
+ *
+ * The button is exactly the image's box, in the image's own proportions, whatever frame it stands in:
+ * a click and the marker are both fractions of that box (`.focal-image`, media.css).
  */
 export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError }: Props) {
   // A keyboard move not saved yet; null when the shown point is the saved one.
@@ -79,27 +82,29 @@ export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError }: 
   const helpId = `${id}-focal-help`;
   return (
     <div className="flex flex-col items-start gap-2">
-      <button
-        id={`${id}-focal`}
-        type="button"
-        title={t.editor.image.focal}
-        aria-label={t.editor.image.focalLabel}
-        aria-describedby={helpId}
-        onClick={onClick}
-        onKeyDown={onKeyDown}
-        onBlur={flush}
-        className="relative inline-block min-h-0 max-w-full cursor-crosshair overflow-hidden rounded-md border border-hairline bg-recessed p-0 leading-none"
-      >
-        <img data-testid={`${id}-preview`} src={url} alt={alt} className="block max-h-[240px] max-w-full" onError={onImageError} />
-        {shown !== null ? (
-          <span
-            aria-hidden="true"
-            data-testid={`${id}-focal-marker`}
-            className="absolute -m-[7px] size-3.5 rounded-full border-2 border-ink bg-canvas"
-            style={{ left: `${shown.x * 100}%`, top: `${shown.y * 100}%` }}
-          />
-        ) : null}
-      </button>
+      <div className="focal-frame">
+        <button
+          id={`${id}-focal`}
+          type="button"
+          title={t.editor.image.focal}
+          aria-label={t.editor.image.focalLabel}
+          aria-describedby={helpId}
+          onClick={onClick}
+          onKeyDown={onKeyDown}
+          onBlur={flush}
+          className="focal-image"
+        >
+          <img data-testid={`${id}-preview`} src={url} alt={alt} onError={onImageError} />
+          {shown !== null ? (
+            <span
+              aria-hidden="true"
+              data-testid={`${id}-focal-marker`}
+              className="absolute -m-[7px] size-3.5 rounded-full border-2 border-ink bg-canvas"
+              style={{ left: `${shown.x * 100}%`, top: `${shown.y * 100}%` }}
+            />
+          ) : null}
+        </button>
+      </div>
       <p id={helpId} className="help">
         <span data-testid={`${id}-focal-value`}>{describe(shown)}</span> {t.editor.image.focalHelp}
       </p>
