@@ -36,7 +36,7 @@ const ROW = {
   sites_notified: 1, sites_live_ok: 1, sites_not_confirmed: 0, retries_exhausted: false, live_retrying: false, nothing_checked: false,
   sites_check_pending: 0, sites_check_unconfirmed: 0,
 } as unknown as PublicationStatusRow;
-const READ: RevisionSummary[] = [{ id: 'r1', committedAt: '2026-12-14T12:00:05Z', mine: true, current: true }];
+const READ: RevisionSummary[] = [{ id: 'r1', committedAt: '2026-12-14T12:00:05Z', by: USER, mine: true, current: true }];
 
 let container: HTMLDivElement;
 let root: Root;

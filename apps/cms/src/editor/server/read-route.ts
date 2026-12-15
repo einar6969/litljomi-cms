@@ -40,7 +40,7 @@ export async function readRouteAccess(request: Request, slug: string): Promise<{
  * a thumbnail. The server actions these routes replace had Next.js's own origin check. A request
  * without the header (not a current browser) is let through: it reads nothing the session may not.
  */
-function fromThisOrigin(request: Request): boolean {
+export function fromThisOrigin(request: Request): boolean {
   const site = request.headers.get('sec-fetch-site');
   return site === null || site === 'same-origin';
 }

@@ -94,3 +94,6 @@ export const arrangeDemoAccount = () => run<{ id: string; email: string }>('arra
  * base32 `secret` gives its codes (support/totp.ts), for a reset (PW-03).
  */
 export const arrangeTotpAdmin = () => run<{ id: string; email: string; secret: string }>('arrange-totp-admin');
+
+/** Earlier publications of a demo entry: by a named editor, Litljómi, one without a name and a deleted account, newest first. */
+export const arrangePublishers = (entryId: string) => run<{ ids: string[] }>('arrange-publishers', entryId);

@@ -7,12 +7,20 @@ import { formatDateTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
-import { RESTORED_PARAM, type RevisionSummary } from '../revisions';
+import { RESTORED_PARAM, type Publisher, type RevisionSummary } from '../revisions';
+import { loadPublishers } from './publisher-loader';
+
+/** What the history says of each account that published, by its id: a name, or the words for one without. */
+export type PublisherNames = ReadonlyMap<string, string>;
 
 type Props = {
+  tenantSlug: string;
   entryId: string;
   /** Published revisions, newest first (the page reads them from `api.revision_list`). */
   revisions: readonly RevisionSummary[];
+  /** The names read so far. The form keeps them, so the panel opens with them the next time. */
+  names: PublisherNames;
+  onNames: (names: PublisherNames) => void;
   /** The draft version the editor last saw (the autosave's): the restore expects it. */
   version: number;
   /** True while the form cannot save on top of what it has (a save conflict, a lost session). */
@@ -22,6 +30,7 @@ type Props = {
   restore?: (entryId: string, revisionId: string, version: number) => Promise<RestoreRevisionResult>;
   /** After a restore the page is read again, so the form shows the restored draft. */
   onRestored?: () => void;
+  readPublishers?: (tenantSlug: string, entryId: string) => Promise<Publisher[] | null>;
   /** Told while a restore is on its way, so its panel stays open for the answer. */
   onBusyChange?: (busy: boolean) => void;
 };
@@ -41,17 +50,34 @@ function reopenRestored() {
 
 /**
  * The entry's revision history (spec §5.5; plan M2-16): its published revisions, newest first,
- * with when and whether the reader published it, the one on the site marked. Restoring one copies
+ * with when and who, the one on the site marked. Restoring one copies
  * its data, upcast to the current version, into the draft as a normal versioned save (on the
  * server); nothing is published until the editor publishes. A restore waits for unsaved edits, and
  * asks first, because it replaces the draft. Shown in the history panel (EntryChrome), under the
  * publication's state.
+ *
+ * It is mounted as the panel opens, and only then asks who the others are; when the reader published
+ * them all, or the form has the names, it asks nothing. A read that fails says „Annar ritstjóri“, and
+ * the next opening asks again.
  */
-export function RevisionHistory({ entryId, revisions, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored, onBusyChange }: Props) {
+export function RevisionHistory({ tenantSlug, entryId, revisions, names, onNames, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored, readPublishers = loadPublishers, onBusyChange }: Props) {
   const h = t.editor.history;
   const [state, setState] = useState<State>({ kind: 'idle' });
   const busy = state.kind === 'restoring' || state.kind === 'done';
   useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
+
+  const unnamed = revisions.some((r) => !r.mine && !names.has(r.by));
+  const [unread, setUnread] = useState(false);
+  useEffect(() => {
+    if (!unnamed) return;
+    void readPublishers(tenantSlug, entryId).then((publishers) => {
+      if (publishers === null) return setUnread(true);
+      const said = new Map(publishers.map((p) => [p.id, p.litljomi ? h.byLitljomi : (p.name ?? h.byOther)]));
+      onNames(new Map(revisions.map((r) => [r.by, said.get(r.by) ?? h.byOther])));
+    });
+  }, [unnamed, revisions, readPublishers, tenantSlug, entryId, onNames, h]);
+  // Until the names are read the line keeps its height, empty.
+  const publisher = (r: RevisionSummary) => (r.mine ? h.byMe : (names.get(r.by) ?? (unread ? h.byOther : '\u00a0')));
 
   const ask = (id: string) => setState(hasUnsaved() ? { kind: 'unsaved' } : { kind: 'confirm', id });
 
@@ -91,13 +117,16 @@ export function RevisionHistory({ entryId, revisions, version, disabled = false,
         <ol>
           {revisions.map((r) => (
             <li key={r.id} data-testid="revision" className="rev">
-              <p className="text-sm">
-                {h.publishedAt}{' '}
-                <time className="num" dateTime={r.committedAt}>
-                  {formatDateTime(r.committedAt)}
-                </time>{' '}
-                {r.mine ? h.byMe : h.byOther}
-              </p>
+              <div>
+                <p className="text-sm">
+                  <time className="num" dateTime={r.committedAt}>
+                    {formatDateTime(r.committedAt)}
+                  </time>
+                </p>
+                <p className="rev-by text-sm text-muted" data-testid="revision-by">
+                  {publisher(r)}
+                </p>
+              </div>
               {r.current ? <StatusBadge tone="ok">{h.current}</StatusBadge> : null}
               {state.kind === 'confirm' && state.id === r.id ? (
                 <>

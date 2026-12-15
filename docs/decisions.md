@@ -103,7 +103,8 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
 | [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active |  |
-| [94](#94) | Editors invite editors | Active |  |
+| [94](#94) | Editors invite editors | Active | The history may show a name without its address, and Litljómi's mark also chooses what it says of an account (95) |
+| [95](#95) | Publication history names who published, without addresses | Active |  |
 
 ## The decisions
 
@@ -1173,7 +1174,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 94
 
-*Active.*
+*Active. Items 4 and 5 are extended by 95: an entry's history shows a name without its address, and the mark also decides that it says „Litljómi“.*
 
 94. **Editors invite editors (Einar, 2026-12-15).** On an architectural review Einar asked for. His decisions in the request, verbatim: "Every editor may invite additional editors to their own tenant." "Invited editors receive the existing `editor` role, including invitation authority." "Editors may view their tenant's editors and pending invitations, and cancel pending invitations." "Revocation of existing editor memberships remains exclusively under my control." "Retain the existing single-role model. No additional roles, permission hierarchy or generalized RBAC system." On the review: "I approve the proposed architecture and two-PR implementation strategy", with: "Editors cannot re-invite someone whose membership I have revoked. Only I can restore their access through the existing provisioning mechanism." "The CMS may email existing accounts through the existing SendGrid infrastructure." "Litljómi-controlled accounts must not appear in the client-facing editor list. Use an explicit, operator-controlled identification mechanism rather than relying solely on the email domain. This affects display only, not memberships, permissions or auditing." "I want an email notification whenever a self-service invitation is successfully accepted and membership is granted." "A notification failure must not invalidate an otherwise successful invitation acceptance." "Do not introduce a generalized notification system." "Seven-day invitation validity and a limit of ten invitation emails per tenant per rolling 24 hours are approved." "Revocation protection must survive invitation cancellation, renewal, email-address changes and backup restoration." "Accepting an invitation for one tenant must not silently grant membership in another." "Invitation limits must include resends and cannot be circumvented by cancelling and recreating invitations." "Keep S34 outside this initiative."
 
@@ -1187,3 +1188,14 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     7. **Accepted limitation: accounts revoked and deleted before this,** whose addresses nobody knows any more. Einar, on the release, verbatim: "Do not pursue historical email-address recovery from backups. These accounts were predominantly my own temporary development and import accounts, and reconstructing their addresses is not worth the operational effort." "Retain the historical revocation records already available." "I explicitly accept the limitation concerning previously deleted accounts whose email addresses are unknown, including the former DLD editor."
     8. **A revoked editor's address is kept** while the tenant is here, restricted (§8.3): "Retain appropriate restrictions on access to revoked editors' addresses and delete these records as part of tenant offboarding."
     9. **The answer to an inviter may differ while one of the two mail services fails** (§4.4), accepted with the rest.
+
+### 95
+
+*Active.*
+
+95. **Publication history names who published (Einar, 2026-12-15).** The history said only „af þér“ or „af öðrum ritstjóra“. Einar approved the design: the date and time, and under them, muted, who published. On the review, which found that it went against §4.4's Guarantee that a name is always shown with its address, and against 94.5, verbatim: "I agree with your recommended implementation and both Guarantee amendments." "Publication history may display names without email addresses. The account page retains names alongside addresses, and the audit log remains authoritative." "Extend decision 94.5 to allow the Litljómi account marker to determine publication attribution." "Accept „Annar ritstjóri“ for former, unnamed and deleted accounts. No historical reconstruction or backfill." "ensure the new endpoint is narrowly scoped to actual publishers of the relevant entry, verified through the existing tenant-scoped revision history. It must not become a general-purpose identity lookup or expose hidden Litljómi memberships unrelated to the publication history. Ensure responses cannot be shared or publicly cached."
+
+    What this settles (architecture §4.4 and §4.5):
+    1. **The history says** „Þú“ of the reader; „Litljómi“ of an account marked as Litljómi's (94.5); the account's present name of another who edits the tenant; and „Annar ritstjóri“ of everyone else: no name, no longer an editor, or deleted. Nothing is stored with a revision.
+    2. **A name stands there without its address.** Accepted: an editor may call themselves anything, and the history of their own tenant shows it. The account page, with the addresses, and the audit log, with the account ids, say who it is.
+    3. **What the privileged zone answers is bound to one entry.** The caller names an entry, never an account. The accounts are those its revisions name, read with the editor's own session in the tenant of the address, and only those who edit the tenant now. No address is in the answer, no name for an account of Litljómi's, and no such account that didn't publish the entry. The answer is never stored or shared.

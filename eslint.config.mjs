@@ -285,12 +285,13 @@ export default tseslint.config(
     files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/trash-actions.ts'],
     rules: rulesOf(secret, privilegedExceptTrash, modules, supabase, integrationTests),
   },
-  // Decision 94: exactly these five may import the editors' entry from privileged/: the tenant's
-  // account page and its actions, the start page (an account with no tenant and an invitation goes
+  // Decisions 94 and 95: exactly these six may import the editors' entry from privileged/: the tenant's
+  // account page and its actions, the route that names a history's publishers, the start page (an account with no tenant and an invitation goes
   // on to it), and the invitation page with its action.
   {
     files: [
       'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/page.tsx',
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/publishers/route.ts',
       'apps/cms/src/app/(editor)/t/\\[tenant\\]/editor-actions.ts',
       'apps/cms/src/app/(editor)/page.tsx',
       'apps/cms/src/app/invitation/page.tsx',

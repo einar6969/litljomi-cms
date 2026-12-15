@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-const { acceptInvitation, cancelInvitation, inviteEditor, listEditors, notifyAccepted, pendingInvitations } = await import('../editors');
+const { acceptInvitation, cancelInvitation, historyPublishers, inviteEditor, listEditors, notifyAccepted, pendingInvitations } = await import('../editors');
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const TENANT = { id: uuid(1), slug: 'acme', name: 'Acme', status: 'active' };
@@ -13,10 +13,13 @@ const HIDDEN = { id: uuid(3), email: 'agent@example.is', user_metadata: {}, app_
 const GONE = uuid(4);
 const ENDED = { id: uuid(5), email: 'ended-now@example.is', user_metadata: {}, app_metadata: {} };
 const INVITATION = uuid(6);
+const ENTRY = uuid(7);
+const NAMED = { id: uuid(8), email: 'named@example.is', user_metadata: { full_name: 'Jóna  Jónsdóttir' }, app_metadata: {} };
+const NAMELESS = { id: uuid(9), email: 'nameless@example.is', user_metadata: {}, app_metadata: {} };
 
 type Answer = { data?: unknown; error?: unknown };
-function setup(over: { accounts?: { id: string }[]; user?: unknown; tenant?: unknown; rpc?: Record<string, unknown>; invite?: Answer; send?: () => Promise<void>; canSend?: boolean } = {}) {
-  const users = new Map<string, unknown>([ME, HIDDEN, ENDED, ...(over.accounts ?? [])].map((u) => [u.id, u]));
+function setup(over: { publishers?: string[]; revisionsError?: unknown; accounts?: { id: string }[]; user?: unknown; tenant?: unknown; rpc?: Record<string, unknown>; invite?: Answer; send?: () => Promise<void>; canSend?: boolean } = {}) {
+  const users = new Map<string, unknown>([ME, HIDDEN, ENDED, NAMED, NAMELESS, ...(over.accounts ?? [])].map((u) => [u.id, u]));
   const rpc = vi.fn(async (fn: string, _args: unknown) => {
     const answers: Record<string, unknown> = {
       invitation_list: { members: [ME.id, HIDDEN.id, GONE], invitations: [{ id: INVITATION, email: 'new@example.is', requested_at: '2026-12-15T10:00:00Z', delivery: 'sent', expired: false }], revoked: [ENDED.id, GONE] },
@@ -30,13 +33,23 @@ function setup(over: { accounts?: { id: string }[]; user?: unknown; tenant?: unk
   const invite = vi.fn(async (_email: string) => ({ data: {}, error: null, ...over.invite }));
   const getUserById = vi.fn(async (id: string) => (users.has(id) ? { data: { user: users.get(id) }, error: null } : { data: { user: null }, error: { status: 404, code: 'user_not_found' } }));
   const admin = vi.fn(() => ({ rpc, auth: { admin: { inviteUserByEmail: invite, getUserById } } }) as never);
+  const filters: [string, unknown][] = [];
   const maybeSingle = vi.fn(async () => ({ data: 'tenant' in over ? over.tenant : TENANT, error: null }));
   const editor = {
     auth: { getUser: vi.fn(async () => ({ data: { user: 'user' in over ? over.user : ME }, error: null })) },
-    from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle }) }) })),
+    from: vi.fn((table: string) => {
+      if (table !== 'revision_list') return { select: () => ({ eq: () => ({ maybeSingle }) }) };
+      const chain = {
+        select: () => chain,
+        eq: (column: string, value: unknown) => (filters.push([column, value]), chain),
+        order: () => chain,
+        limit: async (n: number) => (filters.push(['limit', n]), { data: (over.publishers ?? []).map((id) => ({ requested_by: id })), error: over.revisionsError ?? null }),
+      };
+      return chain;
+    }),
   } as never;
   const send = vi.fn(over.send ?? (async () => undefined));
-  return { deps: { editor, admin, send, canSend: () => over.canSend ?? true }, rpc, invite, admin, send };
+  return { deps: { editor, admin, send, canSend: () => over.canSend ?? true }, rpc, invite, admin, send, getUserById, filters };
 }
 
 const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -56,6 +69,7 @@ describe('the secret key is not reached before the checks pass', () => {
     expect(await listEditors(deps, 'acme')).toEqual({ ok: false, code });
     expect(await inviteEditor(deps, 'acme', 'new@example.is')).toEqual({ ok: false, code });
     expect(await cancelInvitation(deps, 'acme', INVITATION)).toEqual({ ok: false, code });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: false, code });
     expect(admin).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -87,6 +101,58 @@ describe('listEditors', () => {
 
   it('is refused when the database says the actor is no member', async () => {
     expect(await listEditors(setup({ rpc: { invitation_list: null } }).deps, 'acme')).toEqual({ ok: false, code: 'error' });
+  });
+});
+
+describe('historyPublishers', () => {
+  const members = { members: [ME.id, HIDDEN.id, NAMED.id, NAMELESS.id, GONE], invitations: [], revoked: [ENDED.id] };
+
+  it("names the entry's publishers who edit the tenant now, without addresses, and not the reader, former editors or deleted accounts", async () => {
+    const { deps, filters, getUserById } = setup({ publishers: [NAMED.id, ME.id, NAMED.id, HIDDEN.id, NAMELESS.id, ENDED.id, GONE], rpc: { invitation_list: members } });
+    const answer = await historyPublishers(deps, 'acme', ENTRY);
+    expect(answer).toEqual({
+      ok: true,
+      publishers: [
+        { id: HIDDEN.id, name: null, litljomi: true },
+        { id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false },
+        { id: NAMELESS.id, name: null, litljomi: false },
+      ],
+    });
+    expect(JSON.stringify(answer)).not.toContain('@');
+    // The entry's own revisions in the tenant, as the panel lists them; Auth is asked once for each.
+    expect(filters).toEqual([['entry_id', ENTRY], ['tenant_id', TENANT.id], ['limit', 50]]);
+    expect(getUserById.mock.calls.map(([id]) => id)).toEqual([HIDDEN.id, NAMED.id, NAMELESS.id, GONE]);
+  });
+
+  it("says nothing of a member who did not publish the entry, Litljómi's accounts above all, and doesn't look them up", async () => {
+    const { deps, getUserById } = setup({ publishers: [NAMED.id], rpc: { invitation_list: members } });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false }] });
+    expect(getUserById).toHaveBeenCalledExactlyOnceWith(NAMED.id);
+  });
+
+  it("gives no name for an account of Litljómi's, and takes no mark an account writes on itself", async () => {
+    const own = { ...HIDDEN, user_metadata: { full_name: 'Starfsmaður' } };
+    const self = { ...NAMED, user_metadata: { ...NAMED.user_metadata, litljomi_account: true } };
+    const { deps } = setup({ publishers: [own.id, self.id], accounts: [own, self], rpc: { invitation_list: members } });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }] });
+  });
+
+  it.each([
+    ['an entry with no revisions the editor can see', []],
+    ['one the reader alone published', [ME.id, ME.id]],
+  ])('%s: the secret key is not reached', async (_name, publishers) => {
+    const { deps, admin } = setup({ publishers });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [] });
+    expect(admin).not.toHaveBeenCalled();
+  });
+
+  it('is refused when the database says the reader is no member, and throws a read that fails with its code alone', async () => {
+    const refused = setup({ publishers: [NAMED.id], rpc: { invitation_list: null } });
+    expect(await historyPublishers(refused.deps, 'acme', ENTRY)).toEqual({ ok: false, code: 'error' });
+    expect(refused.getUserById).not.toHaveBeenCalled();
+    const { deps, admin } = setup({ revisionsError: { code: '57014', message: 'boom' } });
+    await expect(historyPublishers(deps, 'acme', ENTRY)).rejects.toThrow(/^revision_list: 57014$/);
+    expect(admin).not.toHaveBeenCalled();
   });
 });
 

@@ -577,6 +577,11 @@
     padding-bottom: 0;
   }
 
+  /* A name is the account's own writing, up to 80 characters. */
+  .rev-by {
+    overflow-wrap: anywhere;
+  }
+
   .compare {
     display: flex;
     flex-direction: column;

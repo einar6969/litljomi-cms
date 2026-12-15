@@ -14,8 +14,8 @@ type RevisionRow = { tenant_id: string; entry_id: string; data: unknown; schema_
 /**
  * An entry's published revisions, newest first, read from `api.revision_list` with the editor's
  * own session (RLS: members of the entry's tenant only), filtered to the tenant the page resolved.
- * Editors cannot see each other's addresses, so "who" is whether the reader asked for it:
- * `userId` is the reader, as Supabase Auth verified them for this request (`requireUserId`), so
+ * Who published each is the account's id and whether it is the reader; the panel asks for the others'
+ * names when it opens (form/publisher-loader). `userId` is the reader, as Supabase Auth verified them for this request (`requireUserId`), so
  * the history asks Auth nothing itself. A database error is thrown.
  */
 export async function loadRevisionHistory(client: SupabaseClient, tenantId: string, entryId: string, userId: string): Promise<RevisionSummary[]> {

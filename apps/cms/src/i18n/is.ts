@@ -367,9 +367,10 @@ export const is = {
     history: {
       title: 'Fyrri birtingar',
       empty: 'Færslan hefur ekki verið birt.',
-      publishedAt: 'Birt',
-      byMe: 'af þér',
-      byOther: 'af öðrum ritstjóra',
+      // Who published, alone on its line under the date (decision 95; approved by Einar on 2026-12-15).
+      byMe: 'Þú',
+      byLitljomi: 'Litljómi',
+      byOther: 'Annar ritstjóri',
       current: 'Á vefnum núna',
       restore: 'Endurheimta',
       confirm: 'Efni þessarar birtingar kemur í stað uppkastsins. Það sem er á vefnum breytist ekki fyrr en þú birtir.',
