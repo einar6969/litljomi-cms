@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | PR | What an editor sees |
 |---|---|---|
+| 2026-12-15 | #197 (link help) | **Every tenant, link fields and links in text:** the help under the field reads „Full vefslóð (https://…) eða slóð á vefnum ykkar sem byrjar á /.“, and the error for an invalid address no longer gives an example from one client's site. |
 | 2026-12-15 | #195 (history rows) | **Every tenant, an entry's history:** the rows are closer together, and the „Endurheimta“ button is now a small arrow icon at the right of each („Endurheimta útgáfu“ on hover). It asks first, as before. |
 | 2026-12-15 | #194 (who published) | **Every tenant, an entry's history:** each publication shows its date and time, and under it who published: „Þú“, another editor's name, „Litljómi“, or „Annar ritstjóri“ for someone without a name or who no longer edits the site. „Birt“ and „af öðrum ritstjóra“ are gone. It applies to earlier publications too. |
 | 2026-12-15 | #193 (DLD: optional main image) | **DLD only, Fréttir:** „Aðalmynd“ is no longer required, so a news post can be published and previewed with only a video or only text. The form looks the same. In the list, a post without a main image has an empty picture box beside its title. |

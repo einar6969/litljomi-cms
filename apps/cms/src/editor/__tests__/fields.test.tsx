@@ -128,10 +128,10 @@ describe('LinkField', () => {
     expect(input.getAttribute('aria-describedby')).toBe('field-x-help');
   });
 
-  // The approved strings (Einar, 2026-11-16), word for word.
-  it('says how to link to a page on the site, under the input, and names all three forms in its error', async () => {
-    expect(t.editor.invalidUrl).toBe('Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á / (t.d. /verk/…). Ekki vistað.');
-    expect(t.editor.linkHelp).toBe('Tengill á síðu á vefnum ykkar: byrjaðu á / , t.d. /verk/ingolfstorg.');
+  // The approved strings (Einar, 2026-12-15), word for word.
+  it('says what an address may be, under the input, and names all three forms in its error', async () => {
+    expect(t.editor.invalidUrl).toBe('Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /. Ekki vistað.');
+    expect(t.editor.linkHelp).toBe('Full vefslóð (https://…) eða slóð á vefnum ykkar sem byrjar á /.');
     await render(<LinkField {...field} value={undefined} onChange={vi.fn()} />);
     const input = $<HTMLInputElement>('#field-x')!;
     expect($('#field-x-help')?.textContent).toBe(t.editor.linkHelp);
