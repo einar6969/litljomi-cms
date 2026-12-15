@@ -23,6 +23,8 @@ type Props = {
   onChanged?: () => void;
   /** A „Hætta við“ beside the submit button, which closes the form; disabled while a change runs. */
   onCancel?: () => void;
+  /** A „Gleymt lykilorð?“ at the end of the current password's label line; disabled while a change runs. */
+  onForgot?: () => void;
 };
 
 /**
@@ -46,7 +48,7 @@ type Props = {
  * (ui/PasswordField.tsx). Auth's minimum of 6 is the only rule and Auth enforces it.
  * As the sign-in form: disabled until hydrated, a POST, and one attempt at a time.
  */
-export function ChangePasswordForm({ email, hasAuthenticator, onChanged, onCancel }: Props) {
+export function ChangePasswordForm({ email, hasAuthenticator, onChanged, onCancel, onForgot }: Props) {
   const [failure, setFailure] = useState<ChangePasswordFailure | null>(null);
   const [changed, setChanged] = useState(false);
   const [pending, setPending] = useState(false);
@@ -88,7 +90,20 @@ export function ChangePasswordForm({ email, hasAuthenticator, onChanged, onCance
   return (
     <form method="post" onSubmit={submit} className="acct-form">
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <PasswordField id={FIELD_IDS.current} name="current" label={t.account.currentPassword} autoComplete="current-password" error={errorOf('current')} />
+      <PasswordField
+        id={FIELD_IDS.current}
+        name="current"
+        label={t.account.currentPassword}
+        autoComplete="current-password"
+        error={errorOf('current')}
+        labelAside={
+          onForgot ? (
+            <button type="button" className="lnk" disabled={pending} onClick={onForgot}>
+              {t.login.forgotLink}
+            </button>
+          ) : undefined
+        }
+      />
       <PasswordField id={FIELD_IDS.new} name="new" label={t.password.label} autoComplete="new-password" help={help.new} error={errorOf('new')} />
       {hasAuthenticator ? (
         <Field label={t.password.codeLabel} htmlFor={FIELD_IDS.code} help={help.code} error={errorOf('code')}>

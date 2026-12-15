@@ -91,6 +91,16 @@ export const is = {
     wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
     codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
     changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // after a change
+    // „Gleymt lykilorð?“ (`login.forgotLink`) in the password form, approved by Einar on 2026-12-15:
+    // the question, whose second button reuses `trash.cancel`, then what to do next. The same words
+    // whatever Auth answers, so they never say that a mail was sent. `{email}` is the account's address.
+    resetTitle: 'Endurstilla lykilorð',
+    resetText: 'Við sendum þér hlekk á {email} til að velja nýtt lykilorð.',
+    resetSend: 'Senda endurstillingarhlekk',
+    resetSending: 'Sendi…',
+    resetAskedTitle: 'Athugaðu pósthólfið þitt',
+    resetAsked: 'Opnaðu hlekkinn í tölvupóstinum til að velja nýtt lykilorð. Ef pósturinn berst ekki skaltu athuga ruslpóstinn eða reyna aftur síðar.',
+    resetBack: 'Til baka',
     // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the help line under each settings row's label.
     emailHelp: 'Þú skráir þig inn með því.',
     passwordHelp: 'Ef þú breytir lykilorðinu þarftu að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-14

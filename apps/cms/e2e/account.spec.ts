@@ -10,6 +10,7 @@ import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { arrangeAccount, arrangeDemoAccount, arrangeTotpAdmin, removeUser, sessionCount } from './support/console-admin';
 import { CMS_URL } from './support/local';
+import { confirmLinkOf, messageIds, waitForNewMessage } from './support/mailpit';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from './support/personas';
 import { openAccount, signIn, signOutFromEditor, submitSignIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
@@ -243,6 +244,108 @@ test('an account with an authenticator gives its code with the passwords', async
     await signOutFromEditor(page);
     await submitSignIn(page, email, PERSONA_PASSWORD);
     await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.login.failed);
+  } finally {
+    await removeUser(id);
+  }
+});
+
+/** Asks for a reset from the open account page, by keyboard alone, and gives the mailed link. */
+async function askForReset(page: Page, email: string): Promise<URL> {
+  const seen = await messageIds(email);
+  await openForm(page);
+  // After the field and its "Sýna lykilorð".
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: t.login.forgotLink })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const ask = page.getByRole('group', { name: t.account.resetTitle });
+  await expect(ask).toBeFocused();
+  await expect(ask).toHaveAccessibleDescription(t.account.resetText.replace('{email}', email));
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: t.account.resetSend })).toBeFocused();
+  await page.keyboard.press('Enter');
+  const asked = page.getByRole('group', { name: t.account.resetAskedTitle });
+  await expect(asked).toBeFocused();
+  await expect(asked).toHaveAccessibleDescription(t.account.resetAsked);
+  const message = await waitForNewMessage(email, seen);
+  if (!message) throw new Error(`no mail arrived for ${email}`);
+  const link = confirmLinkOf(message);
+  expect(link.searchParams.get('type')).toBe('recovery');
+  return link;
+}
+
+test('a forgotten password, from the account page: the link is mailed while signed in, and sets a new one', async ({ page, browser }) => {
+  test.setTimeout(60_000);
+  const { id, email } = await arrangeAccount();
+  const password = newPassword();
+  const otherDevice = await newLoopbackContext(browser);
+  try {
+    const other = await otherDevice.newPage();
+    await signIn(other, email);
+    await signIn(page, email);
+    await page.goto('/account');
+
+    await test.step('„Hætta við“ goes back to the form and sends nothing', async () => {
+      const seen = await messageIds(email);
+      await openForm(page);
+      await page.getByRole('button', { name: t.login.forgotLink }).click();
+      await expect(current(page)).toHaveCount(0);
+      await page.getByRole('button', { name: t.trash.cancel }).click();
+      await expect(page.getByRole('button', { name: t.login.forgotLink })).toBeFocused();
+      expect(await waitForNewMessage(email, seen, 1_000)).toBeNull();
+      await page.reload();
+    });
+
+    const link = await askForReset(page, email);
+    await test.step('asking ends no session, here or elsewhere; „Til baka“ closes the row', async () => {
+      await page.getByRole('button', { name: t.account.resetBack }).click();
+      await expect(page.getByRole('button', { name: t.account.changePassword })).toBeFocused();
+      await page.reload();
+      await expect(page.getByTestId('account-email')).toHaveText(email);
+      await other.reload();
+      await expect(other).not.toHaveURL(/login/);
+      expect(await sessionCount(id)).toBe(2);
+    });
+
+    await test.step('the link, opened in this browser, sets the new password without asking for the old one', async () => {
+      await page.goto(link.href);
+      await page.getByRole('button', { name: t.confirm.submit }).click();
+      await page.waitForURL(`${CMS_URL}/auth/password`);
+      await next(page).fill(password);
+      await save(page).click();
+      await page.waitForURL(`${CMS_URL}/`);
+      await other.goto('/account');
+      await expect(other).toHaveURL(new RegExp(`^${CMS_URL}/login`));
+    });
+
+    await test.step('the new password signs in and the old one no longer', async () => {
+      await signOutFromEditor(page);
+      await submitSignIn(page, email, PERSONA_PASSWORD);
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.login.failed);
+      expect((await signIn(page, email, password)).pathname).toBe('/');
+    });
+  } finally {
+    await otherDevice.close();
+    await removeUser(id);
+  }
+});
+
+// The reset is no way round the authenticator: its link's session is aal1, also in a signed-in browser.
+test('a forgotten password, from the account page of an account with an authenticator: the code comes before the new password', async ({ page }) => {
+  test.setTimeout(60_000);
+  const { id, email, secret } = await arrangeTotpAdmin();
+  try {
+    await signIn(page, email);
+    await page.goto('/account');
+    await page.goto((await askForReset(page, email)).href);
+    await page.getByRole('button', { name: t.confirm.submit }).click();
+    await page.waitForURL(`${CMS_URL}/auth/password`);
+    await expect(next(page)).toHaveCount(0);
+    await page.getByLabel(t.password.codeLabel).fill(totp(secret));
+    await page.getByRole('button', { name: t.password.codeSubmit }).click();
+    await next(page).fill(newPassword());
+    await save(page).click();
+    await page.waitForURL(`${CMS_URL}/`);
   } finally {
     await removeUser(id);
   }
