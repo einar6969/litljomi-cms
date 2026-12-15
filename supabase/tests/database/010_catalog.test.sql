@@ -71,12 +71,14 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- admin_outdated_drafts and admin_migrate_draft from M2-13, admin_set_preview_url
 -- from fix/preview-url, admin_set_webhook_secret, admin_set_tenant_status and
 -- admin_remove_membership from M4-01; admin_migrate_draft's overload with p_preview_detail and
--- admin_set_preview_detail from the list's contextual column, 125; the same counts as
+-- admin_set_preview_detail from the list's contextual column, 125; admin_grant_editor and
+-- admin_revoke_editor from the editor invitations, 126, whose invitation_* are service_role only too,
+-- pinned there; the same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 47,
-  'api holds the 47 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 49,
+  'api holds the 49 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -187,7 +189,8 @@ language sql
 set search_path = ''
 as $$
   select array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
-               'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items']
+               'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
+               'invitations', 'revoked_editors']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. audit_log is the one exception (§4.3: nullable
@@ -208,8 +211,9 @@ select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid
 select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'cms' and c.relkind in ('r', 'p') and c.relname = any (tests.tenant_tables()) $$,
   array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
-        'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items'],
-  'tenant tables created so far: all thirteen of the §4.3 list');
+        'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
+        'invitations', 'revoked_editors'],
+  'tenant tables created so far: all fifteen of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c

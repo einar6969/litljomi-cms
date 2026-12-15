@@ -991,7 +991,7 @@ cd ~/hub-recovery && mount | grep -q " on $PWD (" && export HUB=~/litljomi-cms E
 awk '/^```/ { if (f) close(f); f = ""; s = ($0 != "```"); next } s && match($0, /^(--|#) [a-z-]+\.(sql|sh|jq): /) { split($2, n, ":"); f = n[1]; printf "" > f } { s = 0 } f { print > f }' "$HUB/docs/operations.md" && ls
 ```
 
-**Verify:** `ls` shows 16 `.sql`, 10 `.sh` and 1 `.jq` file: every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
+**Verify:** `ls` shows 17 `.sql`, 10 `.sh` and 1 `.jq` file (`can.sql`, `capture.sql` and `access.sql` need the migration `20261215120000` in production, and `revoked.sql` has its two values typed in by hand): every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
 
 ```sh
 # run.sh: run.sh <file.sql> fills in a statement's values and runs it. Data goes in as base64, never as SQL.
@@ -1170,7 +1170,8 @@ select current_user as role, (select rolbypassrls or rolsuper from pg_roles wher
   coalesce(string_agg(x.what || ' on ' || x.tbl, ', ') filter (where not has_table_privilege(x.tbl, x.what)), '') as missing
 from (values ('storage.objects', 'select'), ('auth.sessions', 'delete'), ('auth.mfa_factors', 'delete'),
   ('auth.one_time_tokens', 'delete'), ('auth.users', 'update'), ('cms.memberships', 'delete'), ('cms.platform_admins', 'delete'),
-  ('cms.tenants', 'update'), ('cms.publish_requests', 'update'), ('cms.releases', 'update'), ('cms.audit_log', 'insert')) x (tbl, what);
+  ('cms.tenants', 'update'), ('cms.publish_requests', 'update'), ('cms.releases', 'update'), ('cms.audit_log', 'insert'),
+  ('cms.revoked_editors', 'insert')) x (tbl, what);
 ```
 
 ```sql
@@ -1183,6 +1184,7 @@ select jsonb_build_object(
            + (select count(*) from cms.publish_requests where status in ('pending', 'validating')),
   'tenants', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id), '[]') from cms.tenants t),
   'memberships', (select coalesce(jsonb_agg(to_jsonb(m) order by m.tenant_id, m.user_id), '[]') from cms.memberships m),
+  'revoked_editors', (select coalesce(jsonb_agg(to_jsonb(r) order by r.id), '[]') from cms.revoked_editors r),
   'platform_admins', (select coalesce(jsonb_agg(p.user_id order by p.user_id), '[]') from cms.platform_admins p),
   'users', (select coalesce(jsonb_agg(jsonb_build_object('id', u.id, 'email', u.email) order by u.id), '[]') from auth.users u),
   'sites', (select coalesce(jsonb_agg(to_jsonb(s) - 'webhook_secret_ref' - 'preview_secret_ref' order by s.id), '[]') from cms.sites s),
@@ -1694,12 +1696,23 @@ A site with a preview secret gets a new one in the same way (section 4). A site 
 
 **Step 8. Access, an hour after the hold at the earliest.** Until then a token from before may still be valid. Everybody's password is gone, so each person sets a new one through „Gleymt lykilorð?“, once the CMS is open.
 
-- **Path A:** first write the people who are **not** to get access again, whom a client named in step 1, to `out.json`, as `["<tenant>: <address>"]`; `[]` if there is nobody. Then `bash run.sh access.sql && bash run.sh people.sql`. It gives back the ledger's other memberships. `left_out` repeats the list; `invite_or_ask` lists people it left out: an account made since the backup is invited again; **one whose address has changed is Einar's to settle.** `accounts_deleted_since` are accounts that should not exist: they have no access, and Einar decides whether to delete them.
-- **Path B:** Einar names each editor from memory and the clients' word, never from the database, and adds them with `provision editor --email` (section 5), **to a tenant that has been through step 6 only:** `withhold.sql` refuses one with members.
+- **Path A:** first write the people who are **not** to get access again, whom a client named in step 1, to `out.json`, as `["<tenant>: <address>"]`; `[]` if there is nobody. Then `bash run.sh access.sql && bash run.sh people.sql`, and `revoked.sql` (below) for each person in `out.json`, so that no editor can invite them back. It gives back the ledger's other memberships. `left_out` repeats the list; `invite_or_ask` lists people it left out: an account made since the backup is invited again; **one whose address has changed is Einar's to settle.** `accounts_deleted_since` are accounts that should not exist: they have no access, and Einar decides whether to delete them.
+- **Path B:** Einar names each editor from memory and the clients' word, never from the database, and adds them with `provision editor --email` (section 5), **to a tenant that has been through step 6 only:** `withhold.sql` refuses one with members. **Then whoever lost their access since the backup** (step 1's question), one at a time with `bash run.sh revoked.sql`, the tenant and the address filled in: the database doesn't know of them, and an editor could invite them back.
+
+**Invitations.** The hold cancels every open invitation, by ending its inviter's membership, and records everyone as revoked until `access.sql` or `provision editor` gives them access again. An editor sends the invitations that are still wanted.
+
+```sql
+-- revoked.sql: once for each person whose access is to stay ended: path A, those in out.json; path B, those who lost
+-- it since the backup. Records the revocation, by address and, if the account is here, by account.
+select api.admin_revoke_editor((select t.id from cms.tenants t where t.slug = '<tenant>'),
+  (select u.id from auth.users u where u.email = lower('<address>')), '<address>') as membership_removed;
+```
+
+**Verify:** the answer is `false`, or `true` if they still had a membership. Nothing checks the address, so read it back, character by character: `select t.slug, r.email, r.user_id is not null as has_account from cms.revoked_editors r join cms.tenants t on t.id = r.tenant_id where r.email is not null order by r.revoked_at desc limit 5;`
 
 ```sql
 -- access.sql: path A, an hour after the hold. The ledger's memberships, for accounts that still have the same
--- address, without those in out.json.
+-- address, without those in out.json; and its revocations, so that nobody revoked since the backup can be invited.
 do $access$
 declare
   l constant jsonb := convert_from(decode('<json:ledger>', 'base64'), 'UTF8')::jsonb;
@@ -1718,6 +1731,9 @@ begin
   join jsonb_to_recordset(l -> 'users') x (id uuid, email text) on x.id = m.user_id
   join auth.users u on u.id = x.id and u.email = x.email join cms.tenants t on t.id = m.tenant_id
   where not v_out ? (t.slug || ': ' || x.email)
+  on conflict do nothing;
+  insert into cms.revoked_editors select r.* from jsonb_populate_recordset(null::cms.revoked_editors, coalesce(l -> 'revoked_editors', '[]')) r
+  join cms.tenants t on t.id = r.tenant_id
   on conflict do nothing;
 end
 $access$;

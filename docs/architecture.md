@@ -103,6 +103,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | Worker | Strict validation, commit, release build, media publication, webhooks, live confirmation, retries, clean-up | Yes |
 | Preview | Mints preview tokens after an editor's own access check; serves one draft to a site against a token (§7.5) | Yes |
 | Permanent deletion | Deletes a trashed item for good, for an editor the session names (§4.3 "The trash") | Yes |
+| Editors and invitations | Shows a tenant's editors to one another; sends, cancels and accepts invitations, for an editor or invitee the session names (§4.4) | Yes |
 | CLI (`tools/cli`) | Provisioning, incident operations, import, type generation, schema checks. Run on an operator's machine, never deployed | Yes, except `import`, which signs in as an editor |
 | Postgres | The source of truth; enforces isolation, integrity and privileges | n/a |
 | Storage | Private originals, public media, releases | n/a |
@@ -212,9 +213,11 @@ All in `cms`. Columns are in `supabase/migrations/`; this table holds what each 
 | `site_deliveries` | Each release's delivery to each site | — |
 | `site_entry_checks` | The live check of an entry published before its site was connected (§7.4) | Only the worker writes it; nobody deletes it, except with its entry |
 | `purged_items` | The tombstone of a permanently deleted entry or file | Members read their tenant's; only the purge writes; nobody deletes |
+| `invitations` | An editor's invitation of an address to their tenant (§4.4) | One open invitation per tenant and address. The address is there exactly as long as the invitation is open. Only `service_role` reads or writes it; nobody deletes |
+| `revoked_editors` | Whose editing of a tenant was ended, by account and by address (§4.4) | Written by trigger whenever a membership ends, and by `admin_revoke_editor` with the address. (The trigger can read the address only for the owner, so for `service_role` the function requires it.) It outlives the account. Only `service_role` reads or writes it |
 | `audit_log` | Who did what, when (§4.7) | **Append-only.** The actor and the time are set by the database |
 
-**Tenant tables** (rule 3 and the catalog tests): `memberships`, `entries`, `drafts`, `revisions`, `draft_refs`, `revision_refs`, `assets`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`. Not tenant tables: `tenants`, `platform_admins`, and `audit_log`, whose `tenant_id` may be null and which has its own policies.
+**Tenant tables** (rule 3 and the catalog tests): `memberships`, `entries`, `drafts`, `revisions`, `draft_refs`, `revision_refs`, `assets`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`, `invitations`, `revoked_editors`. Not tenant tables: `tenants`, `platform_admins`, and `audit_log`, whose `tenant_id` may be null and which has its own policies.
 
 **References inside JSON.** **Guarantee.** Every reference in a document, at any depth, has the shape `{ "_ref": "<uuid>", "_kind": "entry" | "asset", … }` plus properties of the use, such as `alt`. A trigger walks the document and records each one with its location; tests check that the walk finds exactly what the recursive path `strict $.**._ref` finds. A write fails when a `_ref` is not a canonical lowercase UUID (the schema and rich-text validators require the same form), or when the target is missing or in another tenant. Data is refused, before the walk and in linear time, when it is nested deeper than 128 levels, holds an object key that doesn't match `^[A-Za-z0-9_-]{1,64}$`, or holds more than 1,000 references. That bounds the worst case at about 10 MB of temporary space per statement (decisions 27–29).
 
@@ -262,7 +265,16 @@ Supabase Auth, with one pool of users for editors and platform admins.
 
 **Changing a password when signed in.** The account page asks for the current password and proves it by signing in with it from the browser, then sets the new one, after the TOTP code where the account has one. That check belongs to the form, not to the server: Auth itself accepts a change from any session under 24 hours old (`aal2` where there is an authenticator). `update_password_require_current_password` stays off because it would break „Gleymt lykilorð?“, whose session Auth reports as `otp`. Changing a password ends the account's other sessions. For someone who has forgotten the current password, the same form asks for the sign-in page's reset email, to the account's own address and from the browser; it ends no session, and the link then goes the ordinary way, the TOTP code included.
 
-**The account's name.** Auth's `user_metadata.full_name`: written by the editor when accepting an invitation (with the password, in one call to Auth) and on the account page, both from the browser with the account's own session, and by Einar with `provision editor-name`. The set-password step records whether the link was an invitation, so a reset never asks for it; that mark decides nothing else. Every reader and writer normalises it by one rule (`packages/schema/src/account-name.ts`). It is presentation only, seen by its own account alone: the account can write its own metadata, so nothing reads the name for access, and it carries no role, membership or tenant.
+**The account's name.** Auth's `user_metadata.full_name`: written by the editor when accepting an invitation (with the password, in one call to Auth) and on the account page, both from the browser with the account's own session, and by Einar with `provision editor-name`. The set-password step records whether the link was an invitation, so a reset never asks for it; that mark decides nothing else. Every reader and writer normalises it by one rule (`packages/schema/src/account-name.ts`). It is presentation only: the account can write its own metadata, so nothing reads the name for access, and it carries no role, membership or tenant. **Guarantee.** It is seen by the account itself and by the editors of its tenants, and to them always with the account's address beside it, since anyone may call themselves anything (decision 94).
+
+**Inviting an editor** (decision 94). **Guarantee.**
+
+- **Every editor may invite others to their own tenant,** and only there. Whoever accepts becomes an `editor` like any other: there is still one role. Ending a membership is Einar's alone.
+- **An invitation gives no access.** The membership is made when the invited person accepts it, signed in to an account whose address Auth has verified and which is the invited one. They accept one named tenant at a time: an invitation to one never gives access to another. Everything is checked again at that moment: the invitation is open and not expired, the tenant is active, and the inviter still edits it.
+- **An editor whose membership was ended is not reached by an invitation,** by account or by the address they had then or have now. Cancelling and inviting again, a changed address or a deleted account don't get around it. Only an operator's `provision editor` gives them access again. Every revocation is recorded by both: `admin_revoke_editor` requires the address, the owner's SQL reads it, and the older `admin_remove_membership`, which isn't given it, refuses. **Accepted limitation** (decision 94): an editor whose access ended before the migration `20261215120000_editor_invitations` and whose account was deleted before it is recorded by account alone, so an editor could invite that person's address.
+- **At most 10 invitation emails per tenant in any 24 hours,** resends and cancelled invitations included, counted in the database. An invitation is valid for 7 days from its last email; Auth's own link in it for 24 hours.
+- **The inviter isn't told whether an address has an account.** They see only that an invitation was sent, and the new editor's name once that person has accepted.
+- **Cancelling ends the invitation and never a membership.** A cancelled invitation's link still opens an account with no tenant while Auth's link lives.
 
 **A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limits on those attempts count the CMS server's addresses and not the visitor's (S34 in [status.md](status.md)). An outsider can use up the links' limit; only a signed-in platform admin reaches the TOTP code.
 
@@ -281,10 +293,10 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 
 **Guarantee: the access rules.**
 
-- Every `cms` table has RLS. Access to a tenant's row requires a membership, **read from the table on every request** and never cached in a token, so revoking an editor takes effect at once. A user reads only their own memberships.
+- Every `cms` table has RLS. Access to a tenant's row requires a membership, **read from the table on every request** and never cached in a token, so revoking an editor takes effect at once. A user reads only their own memberships; who else edits their tenant is shown by the privileged zone alone (§4.4).
 - **A function never trusts a tenant parameter** where an ID in the data determines the tenant.
 - **Platform admins have no implicit access to content.** To work on a tenant they hold an explicit, audited membership in it.
-- Editor routes never use the secret key.
+- Editor routes never use the secret key themselves. What an editor may do only through it is done by a named entry in the privileged zone, which verifies the session and the editor's right first: minting a preview token, permanent deletion, and a tenant's editors and invitations.
 - Editors read their own tenants' operational data: requests, releases, deliveries, and the non-secret columns of `sites`.
 - **A document's `data` is read one row at a time** (decision 65). No view in `api` carries it, so the Data API can neither return it in bulk nor filter across it. An editor reads one entry's or revision's data by id, under RLS.
 - **`authenticated` runs with a 3 s statement timeout, `service_role` with 10 s.** The 3 s bounds a slow filter an editor can still send over one document (accepted, decision 67).
@@ -306,13 +318,13 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 | `releases`, `site_deliveries`, `site_entry_checks`, `purged_items` | `SELECT`, own tenants |
 | `sites` | `SELECT (id, tenant_id, base_url, preview_url, active)`. Secret references are never readable |
 | `audit_log` | `INSERT`, through the audit triggers (§4.7); `SELECT` for platform admins at `aal2` |
-| everything else | none |
+| `invitations`, `revoked_editors`, and everything else | none |
 
 **The other roles.** **Guarantee.**
 
 - `anon` has nothing on `cms`.
-- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. Of `audit_log` it reads only `tenant_id`, `action`, `target_id` and `at`, for the moves (§5.1). It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), and `memberships` and `platform_admins` (the CLI). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
-- `EXECUTE` is revoked from `PUBLIC` by default privileges and granted per function. `worker_*`, `admin_*` and `purge_*` are executable by `service_role` only. The secret key bypasses RLS, so `worker_*` and `purge_*` check authorization themselves; `admin_*` rest on the operator holding the key.
+- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. Of `audit_log` it reads only `tenant_id`, `action`, `target_id` and `at`, for the moves (§5.1) and the limit on invitation emails (§4.4). It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), `memberships` and `platform_admins` (the CLI), and `revoked_editors` (an operator giving access again). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`, `invitations` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
+- `EXECUTE` is revoked from `PUBLIC` by default privileges and granted per function. `worker_*`, `admin_*`, `purge_*` and `invitation_*` are executable by `service_role` only. The secret key bypasses RLS, so `worker_*`, `purge_*` and `invitation_*` check authorization themselves (but `invitation_delivery`, which only notes how an email's sending went, for the attempt its caller has just made); `admin_*` rest on the operator holding the key.
 - Removing history (offboarding, §8.3) needs an owner-run procedure, never the API.
 
 **Auth hook grant.** **Guarantee.** `supabase_auth_admin` has `USAGE` on `private` and `EXECUTE` on the sign-in hook, and nothing else in `api`, `cms` or `private`. The hook is not executable by `PUBLIC`, `anon` or `authenticated`, and reads no tables.
@@ -337,7 +349,7 @@ Signatures are in the migrations. **Guarantee.** This is the complete set of an 
 | `entry_detail_by_id`, `revision_detail_by_id` | One document, as one JSON value |
 | `asset_summary` | A tenant's library counts |
 
-For `service_role` only: `purge_entry` and `purge_assets` (the acting editor is named by privileged code and must be a member of the item's tenant), `worker_*` (§6, §7), and `admin_*` (provisioning, secrets, suspension, draft migration, §8.4). `archive_entry` and `archive_asset` remain in the database, callable by nobody.
+For `service_role` only: `purge_entry` and `purge_assets` (the acting editor is named by privileged code and must be a member of the item's tenant), `invitation_*` (§4.4: list, create, record the sending, cancel, what waits for an account, accept; the acting editor or invitee is named by privileged code, and a function that acts for an editor checks that they are a member of the tenant), `worker_*` (§6, §7), and `admin_*` (provisioning, editors, secrets, suspension, draft migration, §8.4). `archive_entry` and `archive_asset` remain in the database, callable by nobody.
 
 A site's preview address must be `https:`, or `http:` only to a loopback host.
 
@@ -345,9 +357,9 @@ The editor's other reads are `security_invoker` views, `SELECT` for `authenticat
 
 ### 4.7 Audit
 
-**Guarantee.** Audit events are written by **triggers**, never by an editor's call. The one exception is alerts, which two `service_role` functions write as `system.` events. The trigger sets the actor from the session, or from the request's recorded editor when the worker acts, and the time from the database. An event with no person behind it has no actor and is prefixed `system.`. Nobody can record an event as someone else: actor columns an editor may insert are overwritten with their own id (decision 11).
+**Guarantee.** Audit events are written by **triggers**, never by an editor's call. The one exception is alerts, which two `service_role` functions write as `system.` events. The trigger sets the actor from the session, or from the person the row records when trusted code acts for them (a request's editor, an invitation's inviter or invitee), and the time from the database. An event with no person behind it has no actor and is prefixed `system.`. Nobody can record an event as someone else: actor columns an editor may insert are overwritten with their own id (decision 11).
 
-Audited: entries created, moved, trashed, restored and deleted, and slug changes; files registered, edited, trashed, restored and deleted; publish and unpublish requests, commits, rejections and supersessions; releases delivered or failed; memberships; a tenant's status; alerts. Autosaves, thumbnails and changes to `platform_admins` are not.
+Audited: entries created, moved, trashed, restored and deleted, and slug changes; files registered, edited, trashed, restored and deleted; publish and unpublish requests, commits, rejections and supersessions; releases delivered or failed; memberships; invitations created, renewed, sent, not sent, cancelled and accepted, without the address; a tenant's status; alerts. Autosaves, thumbnails and changes to `platform_admins` are not.
 
 ---
 
@@ -627,9 +639,11 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 
 ### 8.3 Data protection
 
-**Guarantee.** Data is held in an EU region, under data processing agreements with Supabase and Vercel. The personal data held is editors' names and addresses, the audit history, and whatever a client enters or uploads, published or not. Litljómi is the processor for each client.
+**Guarantee.** Data is held in an EU region, under data processing agreements with Supabase and Vercel. The personal data held is editors' names and addresses, the address of an invited person while the invitation is open, the address of someone whose editing was ended, the audit history, and whatever a client enters or uploads, published or not. Litljómi is the processor for each client.
 
-**Offboarding a client is designed but not built** (decisions 53 and 56): export its content and media, hand them over, remove its memberships, then delete its storage and, by an owner-run procedure, its rows. Deleting an Auth user who still has a membership fails, on purpose. Until it is built, no tool exports one client's data.
+**Guarantee: a revoked editor's address** is kept only so that they aren't invited back, and only while the tenant is here; offboarding deletes it. No editor or client ever sees it: only `service_role` and the owner can read `revoked_editors`, and the functions answer with account ids and yes or no, never with an address from it.
+
+**Offboarding a client is designed but not built** (decisions 53 and 56): export its content and media, hand them over, remove its memberships, then delete its storage and, by an owner-run procedure, its rows, `invitations` and `revoked_editors` among them (removing the memberships writes the second). Deleting an Auth user who still has a membership fails, on purpose. Until it is built, no tool exports one client's data.
 
 ### 8.4 Operations
 

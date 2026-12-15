@@ -152,6 +152,8 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('admin_set_webhook_secret', 'void'),
             ('admin_set_tenant_status', 'void'),
             ('admin_remove_membership', 'void'),
+            -- The editor invitations (126_editor_invitations).
+            ('admin_grant_editor', 'void'), ('admin_revoke_editor', 'boolean'),
             ('worker_purge_expired', 'TABLE(kind text, id uuid, tenant_id uuid, result text)'),
             -- R13 (121_worker_unreleased_commits).
             ('worker_has_unreleased_commits', 'boolean') $$,

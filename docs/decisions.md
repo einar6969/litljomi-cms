@@ -103,6 +103,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
 | [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active |  |
+| [94](#94) | Editors invite editors | Active |  |
 
 ## The decisions
 
@@ -1169,3 +1170,20 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     3. **Decision 91's skip of the database job also applies to a push to `main`,** judged on everything the push brought, from the branch's previous tip. The file classes are unchanged. The job runs whenever that comparison can't be trusted: a new branch, a previous tip that is unknown or isn't an ancestor (a force-push), an empty diff. A `workflow_dispatch` run always runs it.
     4. **A new commit on a pull request cancels the run of the one before.** Runs on `main` are never cancelled.
     5. **The merge commit on `main` is tested again in full** when it brings more than the lane's files. An exact way to skip it, from the PR run's tested tree, was weighed and dropped.
+
+### 94
+
+*Active.*
+
+94. **Editors invite editors (Einar, 2026-12-15).** On an architectural review Einar asked for. His decisions in the request, verbatim: "Every editor may invite additional editors to their own tenant." "Invited editors receive the existing `editor` role, including invitation authority." "Editors may view their tenant's editors and pending invitations, and cancel pending invitations." "Revocation of existing editor memberships remains exclusively under my control." "Retain the existing single-role model. No additional roles, permission hierarchy or generalized RBAC system." On the review: "I approve the proposed architecture and two-PR implementation strategy", with: "Editors cannot re-invite someone whose membership I have revoked. Only I can restore their access through the existing provisioning mechanism." "The CMS may email existing accounts through the existing SendGrid infrastructure." "Litljómi-controlled accounts must not appear in the client-facing editor list. Use an explicit, operator-controlled identification mechanism rather than relying solely on the email domain. This affects display only, not memberships, permissions or auditing." "I want an email notification whenever a self-service invitation is successfully accepted and membership is granted." "A notification failure must not invalidate an otherwise successful invitation acceptance." "Do not introduce a generalized notification system." "Seven-day invitation validity and a limit of ten invitation emails per tenant per rolling 24 hours are approved." "Revocation protection must survive invitation cancellation, renewal, email-address changes and backup restoration." "Accepting an invitation for one tenant must not silently grant membership in another." "Invitation limits must include resends and cannot be circumvented by cancelling and recreating invitations." "Keep S34 outside this initiative."
+
+    What this settles (migration `20261215120000_editor_invitations`; architecture §4.3 to §4.7):
+    1. **An invitation is a record of its own and gives no access;** accepting it makes the membership. Every invited person, with a new account or an old one, accepts one named tenant on a page of its own.
+    2. **Revocation is a record of its own too,** by account and by address, written whenever a membership ends. `provision editor` is what clears it.
+    3. **Nothing is granted to `authenticated`.** The tables and functions are `service_role`'s, reached through one entry in the privileged zone.
+    4. **An account's name is seen by the other editors of its tenants,** with its address. §4.4 said it was seen by its own account alone.
+    5. **An account Litljómi controls is marked so by an operator,** in Auth's `app_metadata`, which no account can write for itself, and is left out of the list editors see. The mark decides nothing else.
+    6. **Every revocation from now on holds by account and by address;** a function that isn't given the address refuses.
+    7. **Accepted limitation: accounts revoked and deleted before this,** whose addresses nobody knows any more. Einar, on the release, verbatim: "Do not pursue historical email-address recovery from backups. These accounts were predominantly my own temporary development and import accounts, and reconstructing their addresses is not worth the operational effort." "Retain the historical revocation records already available." "I explicitly accept the limitation concerning previously deleted accounts whose email addresses are unknown, including the former DLD editor."
+    8. **A revoked editor's address is kept** while the tenant is here, restricted (§8.3): "Retain appropriate restrictions on access to revoked editors' addresses and delete these records as part of tenant offboarding."
+    9. **The answer to an inviter may differ while one of the two mail services fails** (§4.4), accepted with the rest.

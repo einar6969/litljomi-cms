@@ -233,7 +233,7 @@ describe('an editor removed from the tenant with a tab open (M4-01, review focus
     await settled(c, 'saved');
     const removalsBefore = await removals();
 
-    expect((await admin('admin_remove_membership', { p_tenant_id: TENANT.labak, p_user_id: USER })).error).toBeNull();
+    expect((await admin('admin_revoke_editor', { p_tenant_id: TENANT.labak, p_user_id: USER, p_email: PERSONAS.editor_labak.email })).error).toBeNull();
     try {
       c.schedule({ title: 'Eftir brottnám', excerpt: 'Skrifað í opnum flipa' });
       await settled(c, 'error');
