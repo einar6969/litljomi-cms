@@ -38,6 +38,12 @@ const PORT = stack.ports.pipelineSite;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 const SECRET = 'pipeline-fake-site-secret';
 const fast = { pollMs: 100, timeoutMs: 15_000 };
+/**
+ * For a live check that is meant to miss: the site never shows the release, so the check polls until
+ * its window closes. The window's length isn't what these tests check, so it is short (still five
+ * polls); a check meant to pass gets `fast`, and ends as soon as it passes.
+ */
+const miss = { pollMs: 100, timeoutMs: 500 };
 /** The labak sites this file deactivated and has not restored yet (a run killed midway leaves it); one per slot. */
 const DEACTIVATED_FILE = join(tmpdir(), `${stack.projectId}-pipeline-deactivated-sites.json`);
 
@@ -300,7 +306,7 @@ describe('processAndDeliver', () => {
     try {
       const r = await requested('Gömul síða');
       const before = webhooks().length;
-      await processAndDeliver(r.requestId, { pollMs: 100, timeoutMs: 1_500 });
+      await processAndDeliver(r.requestId, miss);
       const d = await deliveryOf(r.requestId);
       expect(d).toMatchObject({ notify_status: 'ok', live_status: 'not_confirmed' });
       expect(d.last_error).toMatchObject({ code: 'live_not_confirmed' });
@@ -325,7 +331,7 @@ describe('processAndDeliver', () => {
     frozenHashes.set(r.entryId, oldHash);
     try {
       const requestId = await rerequested(r.entryId, r.version, 'Seinni útgáfa');
-      await processAndDeliver(requestId, { pollMs: 100, timeoutMs: 1_500 });
+      await processAndDeliver(requestId, miss);
 
       const d = await deliveryOf(requestId);
       expect(d).toMatchObject({ status: 'committed', notify_status: 'ok', live_status: 'not_confirmed', last_error: { code: 'live_not_confirmed' } });
@@ -539,7 +545,7 @@ describe('sweep', () => {
     // bundle (a stale current.json), through the notification and the §7.4 resend.
     revalidates = false;
     try {
-      await processAndDeliver(r.requestId, { pollMs: 100, timeoutMs: 1_500, now: () => t0 });
+      await processAndDeliver(r.requestId, { ...miss, now: () => t0 });
     } finally {
       revalidates = true;
     }
@@ -571,7 +577,7 @@ describe('sweep', () => {
     const t0 = Date.now();
     revalidates = false;
     try {
-      await processAndDeliver(older.requestId, { pollMs: 100, timeoutMs: 1_500, now: () => t0 });
+      await processAndDeliver(older.requestId, { ...miss, now: () => t0 });
     } finally {
       revalidates = true;
     }
@@ -689,7 +695,7 @@ describe('sweep', () => {
 // D and the site. Both kinds of withdrawal: an unpublish, and a publish that replaces the image.
 describe('housekeeping hold: a withdrawal whose first live check missed', () => {
   type Kind = 'unpublish' | 'image';
-  const SLOW = { pollMs: 100, timeoutMs: 1_500 };
+  const SLOW = miss;
 
   /** Whether the sweep's build selection lists labak at `now` (epoch ms), with its unconfirmed sites. */
   async function labakListed(now: number): Promise<{ listed: boolean; unconfirmed: string[] | null }> {

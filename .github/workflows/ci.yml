@@ -84,6 +84,7 @@ jobs:
       - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
         with:
           version: 2.121.0
-      - run: supabase start
+      # The tests use none of these: no Studio, Realtime, edge functions, analytics or pg-meta.
+      - run: supabase start -x studio,realtime,edge-runtime,logflare,vector,postgres-meta
       - run: pnpm db:test
       - run: pnpm test:integration

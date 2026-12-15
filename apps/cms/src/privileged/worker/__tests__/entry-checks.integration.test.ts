@@ -20,6 +20,8 @@ import { processAndDeliver, sweep } from '../pipeline';
 import { startBundleSite, type BundleSite } from './bundle-site';
 
 const fast = { pollMs: 50, timeoutMs: 1_500 };
+/** For checks meant to miss (the site answers 500): they poll until the window closes, so it is short. */
+const miss = { pollMs: 50, timeoutMs: 500 };
 const SECRET = 'entry-checks-site-secret';
 const MINUTE = 60_000;
 
@@ -200,7 +202,7 @@ describe('entries published before the site was connected', () => {
     const page = '/vidburdir/v-1';
     site.override = (path) => (path === page ? { status: 500, html: '' } : undefined);
     const t0 = Date.now();
-    await sweep({ ...fast, now: () => t0 });
+    await sweep({ ...miss, now: () => t0 });
     const [missed] = await checksOf(siteId);
     expect(missed).toMatchObject({ entry_id: entry, status: 'pending', attempts: 1 });
     expect(missed!.next_attempt_at!.getTime()).toBe(t0 + MINUTE);
@@ -221,7 +223,7 @@ describe('entries published before the site was connected', () => {
     site.override = (path) => (path.startsWith('/vidburdir/v-') && path !== '/vidburdir/v-999' ? { status: 500, html: '' } : undefined);
     let now = Date.now();
     for (let i = 0; i < 12; i++) {
-      await sweep({ ...fast, now: () => now });
+      await sweep({ ...miss, now: () => now });
       const rows = await checksOf(siteId);
       if (rows.every((r) => r.status === 'unconfirmed')) break;
       now = Math.max(...rows.map((r) => r.next_attempt_at?.getTime() ?? now));
