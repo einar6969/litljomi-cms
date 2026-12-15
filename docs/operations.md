@@ -189,7 +189,7 @@ pnpm lint && pnpm typecheck && pnpm check:slugs && pnpm check:schema && pnpm tes
 
 ### Step 5. Code PR under the merge rule
 
-**HOSTED (GitHub).** One branch, one PR, as in [working.md](working.md): a separate review posts PASS on the exact head, the branch is up to date with `main`, CI is green on that commit, and only then is it merged.
+**HOSTED (GitHub).** One branch, one PR, as in [working.md](working.md): a separate review's PASS holds for the commit to be merged, the branch is up to date with `main`, CI is green on that commit, and only then is it merged.
 
 ```sh
 git add "modules/$T" apps/cms/package.json apps/cms/next.config.ts apps/cms/src/modules tools/cli/package.json vitest.workspace.ts pnpm-lock.yaml
@@ -1909,14 +1909,14 @@ The first line after `git fetch` lists the migrations. The second lists what the
 - **A drop of something deployed code uses, a view that loses a column, or a changed signature: stop.** It breaks the additive rule. Add the new object, deploy the code that uses it, and drop the old one in a later deploy.
 - **A new limit on existing columns:** rows already over it block the migration or stay unvalidated. Count them first, read-only, in the SQL editor: names and counts, no content.
 
-**Rehearsing a migration as an upgrade.** *Written down on 2026-12-11 from the rehearsals of November, and not yet run from this text. Whoever runs it first corrects it and takes this line out (R17 in [status.md](status.md)).* CI only ever applies migrations to an empty database, so this is the only test of what production will go through. On a slot you hold:
+**Rehearsing a migration as an upgrade** (run in full from this text on 2026-12-11, for #157). CI only ever applies migrations to an empty database, so this is the only test of what production will go through. On a slot you hold:
 
 1. Check out `origin/production`, `pnpm install`, `pnpm db:reset`. The database now has exactly production's migrations.
 2. Put rows in it with that code: the seeds (`pnpm seed:local`) and, through the integration or browser tests, a file, a published entry and a delivered release. Note the counts.
 3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
 4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
 5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. Before the tests run, check that every row of step 2 is still there and the old release still reads.
-6. Then `pnpm db:reset` and the full suites on the branch.
+6. The full suites on the branch. CI's run of the same commit is the database and integration suites, on a database built from nothing. The browser suite runs here, after `pnpm db:reset` and `pnpm seed:local`, which its sign-in needs once the integration tests have run.
 
 Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.
 
@@ -1975,6 +1975,8 @@ If it doesn't, set it by hand with these two statements, each on its own, and ch
 alter role authenticated set statement_timeout = '3s';
 notify pgrst, 'reload config';
 ```
+
+If the deploy brought a migration, read the project's security advisor ([environment.md](environment.md), section 5). Only the accepted notices listed there are expected; report any other.
 
 The sweep runs each minute. **First evidence, Vercel:** the CMS project's logs show `/api/cron/sweep` answering `200` each minute, from the new deployment. That shows the cron reached the deployment you pushed and it answered. Name the team and project: `vercel logs --scope einsi69420-1159s-projects --project vefstjorn --since 10m`.
 

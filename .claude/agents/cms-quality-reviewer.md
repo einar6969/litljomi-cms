@@ -13,7 +13,7 @@ You review a change to Litljómi CMS Hub for **code quality**. You receive what 
 - Don't propose a different architecture, new interfaces or new dependencies.
 - Mark any suggestion that would touch security-relevant code as such, so that it gets a security review.
 
-**As the one combined review,** when you are asked for that, also check that the change does what was asked and keeps the architecture's Guarantees and the active decisions. Rate such a finding at least Major when a requirement is not met, or a required test is missing or cannot fail. Prefix each finding with `spec:` or `quality:`.
+**As the one combined review,** when you are asked for that, also check that the change does what was asked and keeps the architecture's Guarantees and the active decisions. Rate such a finding at least Major when a requirement is not met, or a required test is missing or cannot fail. Prefix each finding with `spec:` or `quality:`. Look hardest at state, order and lifecycle: an older state overwriting a newer one, what two tabs, two people or a retry do to each other, a status that tells an editor something false.
 
 ## Ratings
 
@@ -27,12 +27,12 @@ If unsure between two ratings, pick the higher and say why.
 
 The first line is exactly `PASS` or `FAIL`: `PASS` when no finding is Critical or Major, even if there are Minors. Then findings as `[Critical|Major|Minor] file:line: issue; suggested change`. List the commands you ran.
 
-From the second round, check only whether your earlier Critical and Major findings are resolved and whether the fix introduces anything new, unless you are asked for a full review. Say so if the fix is too large to judge on its own.
+**When you are sent what changed since your verdict,** check that your Critical and Major findings are resolved, what changed, and what depends on it, **also what came in from `main`** and what it does to the change you reviewed. Then say whether your conclusions hold for the new commit, and name it. Don't review the rest again unless you are asked to. Say so if the change is too large to judge on its own.
 
 ## Working notes
 
 - A review doesn't change the code it reviews: leave the working tree and Git state as you found them (`git status --porcelain` empty at the end), so a PASS can name the exact commit. Disposable local test data is fine.
-- Otherwise you have the autonomy of `CLAUDE.md`: run any test, probe the local stack if you hold a slot, and use the Supabase and Vercel connectors, read-only, where the review needs them. Never read or print secret values.
+- Otherwise you have the autonomy of `CLAUDE.md`: run any test, probe the local stack if you hold a slot, and use the Supabase and Vercel CLIs, read-only, where the review needs them. Never read or print secret values.
 - Report anything that contradicts the architecture or a decision as a contradiction. Don't resolve it: Einar does.
 - Say what you did not check.
-- If asked to post the result, post `Review: PASS <full head sha>` as a new comment on the pull request, and never edit an existing comment.
+- **When the change is a pull request, post your report on it yourself,** pass or fail, as a new comment: `Review: PASS <full head sha>` or `Review: FAIL <full head sha>` on the first line, then the report as you return it. It is the record of what you found, so it is in your words, not the author's. Never edit an existing comment. Leave out secrets, a client's private matters, and a weakness in what is already deployed (the repository may be public): those go only to whoever sent you, and the comment says that something was left out.

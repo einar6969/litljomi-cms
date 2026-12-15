@@ -8,9 +8,9 @@ What happened, kept short: changes an editor can see, shipped initiatives, incid
 
 ## Editor changelog
 
-One line per change an editor can see, newest first, written in the change that makes it. A handbook is checked against this list before a walkthrough. Routine deploys aren't listed anywhere: `git log --first-parent origin/production` shows them, Vercel shows whether each one succeeded, and the pull request shows how it was checked.
+One line per change an editor can see, newest first, written in the change that makes it. A line names the change in a few words; the pull request is found from the line's own commit, so no number is added (decision 97; older lines have one). A handbook is checked against this list before a walkthrough. Routine deploys aren't listed anywhere: `git log --first-parent origin/production` shows them, Vercel shows whether each one succeeded, and the pull request shows how it was checked.
 
-| Date | PR | What an editor sees |
+| Date | Change | What an editor sees |
 |---|---|---|
 | 2026-12-15 | #201 (a preview that has ended) | **„Forskoða“, on `demo` first and then each client's site as it takes SDK 0.4.0:** when a preview's ten minutes are up, or its draft can no longer be published, the site says „Forskoðuninni er lokið“ on every page until the editor opens a new one or follows the link to the published site. Before, every page showed an error in that browser, or the published page came up as if it were the preview. |
 | 2026-12-15 | #200 (preview follows the draft) | **Every tenant, „Forskoða“:** a preview that is open shows the entry's latest saved changes when it is reloaded, for ten minutes from when it was opened. Before, the first change after opening it made every page of the site show an error in that browser. |

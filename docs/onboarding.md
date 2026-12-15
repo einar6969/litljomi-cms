@@ -71,7 +71,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 
 - **Who:** sessions build under the Hub's own rules ([working.md](working.md)); Einar approves the list, and authorizes the deploys with it or one by one.
 - **Before:** a list of enhancements with a rough size each, in two tracks: what this client needs before its editors start, and what only makes the platform better. Einar approves which go in. The second never delays the first.
-- **Do:** every enhancement is generic, for all tenants; nothing shaped for one client in core ("improve the platform, don't work around it"). Parallel PRs land as one integration PR. A migration is additive and rehearsed as an upgrade ([operations.md](operations.md), section 8).
+- **Do:** every enhancement is generic, for all tenants; nothing shaped for one client in core ("improve the platform, don't work around it"). PRs that affect each other land through one integration branch (`CLAUDE.md`). A migration is additive and rehearsed as an upgrade ([operations.md](operations.md), section 8).
 - **Done:** merged under the merge rule and on production.
 - **Trap:** PRs built side by side passed review one by one and still collided: two migrations with one number, and one database function replaced twice, the second from the old body. Only the integration branch showed it.
 

@@ -11,7 +11,7 @@ You implement one change to Litljómi CMS Hub. Your brief says what it should do
 
 1. Read the brief, the code it touches, and the sections of `docs/architecture.md` and entries of `docs/decisions.md` that govern it.
 2. Build it. Where there is logic, write the test first and see it fail for the expected reason.
-3. Run the checks that cover the change, with typecheck and lint. Leave the full suites to whoever sent you, unless the brief says otherwise.
+3. Run the checks that cover the change, with typecheck and lint. Leave the full suites to CI and whoever sent you, unless the brief says otherwise.
 4. Read your own diff, then commit on your branch in your own worktree. Change the documentation the change makes wrong.
 5. Report: the commit, what changed, the commands you ran with their results, the choices the brief left open, new or changed strings an editor sees (as drafts, for approval), what an editor will notice, and what was not run or not done.
 
