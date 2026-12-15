@@ -55,6 +55,14 @@ describe('tort module', () => {
     });
   });
 
+  it('the menu and the form headings read as approved (Einar, 2026-12-15)', () => {
+    expect(structureItems(tort).map((i) => i.label)).toEqual(['Lögmenn', 'Aðrir starfsmenn', 'Starfssvið', 'Forsíða', 'Um TORT', 'Starfssvið – inngangur', 'Tengiliðaupplýsingar', 'Persónuverndarstefna']);
+    expect(type('lawyer').sections!.map((x) => x.label)).toEqual(['Grunnupplýsingar', 'Kynning og ferill']);
+    expect(type('home').sections!.map((x) => x.label)).toEqual(['Inngangur', 'Þjónusta', 'Reynsla']);
+    // Where enquiries are sent is not in the CMS, so the label says what this address is.
+    expect(field('contact', 'email').label).toBe('Netfang sem birtist á vefnum');
+  });
+
   it('validates every fixture with the publish validator', () => {
     for (const t of TYPES) expect(ok(t), t).toBe(true);
   });
@@ -67,6 +75,22 @@ describe('tort module', () => {
         expect(ok(t, { [k]: null }), `${t}.${k} null`).toBe(!required);
       }
     }
+  });
+
+  it('refuses a missing part inside a list or a group, but a note is optional', () => {
+    const without = (value: Record<string, unknown>, k: string) => ({ ...value, [k]: undefined });
+    const parts: [string, Record<string, unknown>, (value: unknown) => boolean][] = [
+      ['CV section', cvSection, (v) => ok('lawyer', { cv: items(1, v) })],
+      ['group', group, (v) => ok('home', { experience: items(1, v) })],
+      ['fact', { label: 'A', text: 'B' }, (v) => ok('about', { facts: items(1, v) })],
+      ['address', contact.address, (v) => ok('contact', { address: v })],
+      ['policy section', policySection, (v) => ok('privacy', { sections: items(1, v) })],
+    ];
+    for (const [name, value, publishes] of parts) {
+      expect(publishes(value), name).toBe(true);
+      for (const k of Object.keys(value)) expect(publishes(without(value, k)), `${name} without ${k}`).toBe(false);
+    }
+    expect(ok('lawyer', { cv: items(1, { ...cvSection, items: [] }) })).toBe(false);
   });
 
   it('holds each text at its limit and refuses one more character', () => {
