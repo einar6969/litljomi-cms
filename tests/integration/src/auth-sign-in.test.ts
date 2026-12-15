@@ -231,8 +231,9 @@ describe('PW-01: a password and the emailed links sign in; the sign-in email sig
     const enrol = await auth('/factors', { token: s.json.access_token, body: { factor_type: 'totp', friendly_name: 'it' } });
     expect(enrol.status, brief(enrol)).toBe(200);
     const c1 = await auth(`/factors/${enrol.json.id}/challenge`, { token: s.json.access_token, body: {} });
+    const firstCodeAt = Date.now();
     const v1 = await auth(`/factors/${enrol.json.id}/verify`, {
-      token: s.json.access_token, body: { challenge_id: c1.json.id, code: totp(enrol.json.totp.secret) },
+      token: s.json.access_token, body: { challenge_id: c1.json.id, code: totp(enrol.json.totp.secret, firstCodeAt) },
     });
     expect(v1.status, brief(v1)).toBe(200);
     expect(claims(v1.json.access_token).aal).toBe('aal2');
@@ -242,7 +243,9 @@ describe('PW-01: a password and the emailed links sign in; the sign-in email sig
     expect(r1.status, brief(r1)).toBe(200);
     expect(claims(r1.json.access_token).aal).toBe('aal2');
 
-    await sleep(31_000); // the next TOTP window, so the code is not a replay
+    // The next TOTP window (30 s steps), so the second code is not a replay of the first: until the
+    // first code's window has ended, and a second more for the Auth server's clock.
+    await sleep(Math.max(0, (Math.floor(firstCodeAt / 30_000) + 1) * 30_000 + 1_000 - Date.now()));
     const later = await passwordSession(user);
     expect(claims(later.json.access_token).aal).toBe('aal1');
     const c2 = await auth(`/factors/${enrol.json.id}/challenge`, { token: later.json.access_token, body: {} });
