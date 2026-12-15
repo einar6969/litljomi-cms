@@ -16,7 +16,7 @@ import type { EditorDeps } from '../editors';
 // here would leave `next/headers` unmocked for the files after this one.
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: async () => null }));
 const { createAdminClient } = await import('../../admin-client');
-const { acceptInvitation, cancelInvitation, inviteEditor, listEditors, notifyAccepted, pendingInvitations } = await import('../editors');
+const { acceptInvitation, cancelInvitation, historyPublishers, inviteEditor, listEditors, notifyAccepted, pendingInvitations } = await import('../editors');
 const { mailIsConfigured, sendMail } = await import('../mail');
 
 const token = randomBytes(4).toString('hex');
@@ -57,7 +57,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   const ids = [A.id, B.id];
-  for (const table of ['memberships', 'revoked_editors', 'invitations']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
+  for (const table of ['revisions', 'entries', 'memberships', 'revoked_editors', 'invitations']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
   await ownerQuery('delete from cms.tenants where id = any($1::uuid[])', [ids]);
   await deleteThrowawayUsers();
   await deleteThrowawayUsers(created);
@@ -163,5 +163,42 @@ describe("an account marked as Litljómi's", () => {
     expect(list.ok && list.editors.map((e) => e.email)).not.toContain(own.email);
     expect(await inviteEditor(own.deps, B.slug, `inv-by-own-${token}@test.local`)).toEqual({ ok: true, result: 'sent' });
     created.push((await userIdOf(`inv-by-own-${token}@test.local`))!);
+  });
+});
+
+describe("an entry's publishers (decision 95)", () => {
+  /** An entry of the tenant with one revision by each account. */
+  const entryBy = async (tenantId: string, publishers: string[]) => {
+    const [entry] = await ownerQuery<{ id: string }>(`insert into cms.entries (tenant_id, type, created_by) values ($1, 'news', $2) returning id`, [tenantId, publishers[0]]);
+    for (const [i, id] of publishers.entries()) {
+      await ownerQuery(`insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, requested_by) values ($1, $2, $3, 1, '{}', $4)`, [tenantId, entry!.id, i + 1, id]);
+    }
+    return entry!.id;
+  };
+  const join = (tenantId: string, userId: string) => ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [tenantId, userId]);
+  const metadata = async (id: string, body: object) => expect((await adminAuth(`/admin/users/${id}`, { method: 'PUT', body })).status).toBe(200);
+
+  it('are named to the editors of its tenant alone, and only those who published it and edit it still', async () => {
+    const [named, own, bystander, former] = [await account('pub-named'), await account('pub-own'), await account('pub-bystander'), await account('pub-former')];
+    for (const person of [named, own, bystander, former]) await join(A.id, person.id);
+    await metadata(named.id, { user_metadata: { full_name: 'Jóna Jónsdóttir' } });
+    await metadata(own.id, { user_metadata: { full_name: 'Starfsmaður' }, app_metadata: { litljomi_account: true } });
+    await metadata(bystander.id, { app_metadata: { litljomi_account: true } });
+    await metadata(former.id, { user_metadata: { full_name: 'Fyrrverandi' } });
+    const entry = await entryBy(A.id, [named.id, own.id, former.id, randomUUID(), editorA.id]);
+    await ownerQuery('delete from cms.memberships where tenant_id = $1 and user_id = $2', [A.id, former.id]);
+
+    const answer = await historyPublishers(editorA.deps, A.slug, entry);
+    if (!answer.ok) throw new Error(answer.code);
+    expect(answer.publishers).toHaveLength(2);
+    expect(answer.publishers).toEqual(expect.arrayContaining([{ id: named.id, name: 'Jóna Jónsdóttir', litljomi: false }, { id: own.id, name: null, litljomi: true }]));
+
+    // Another tenant's editor gets nothing: not through that tenant, and not by naming its entry in their own.
+    expect(await historyPublishers(editorB.deps, A.slug, entry)).toEqual({ ok: false, code: 'error' });
+    expect(await historyPublishers(editorB.deps, B.slug, entry)).toEqual({ ok: true, publishers: [] });
+    // An editor of both, asking through the wrong one, gets nothing either; nor does one whose access has ended.
+    await join(B.id, named.id);
+    expect(await historyPublishers(named.deps, B.slug, entry)).toEqual({ ok: true, publishers: [] });
+    expect(await historyPublishers(former.deps, A.slug, entry)).toEqual({ ok: false, code: 'error' });
   });
 });

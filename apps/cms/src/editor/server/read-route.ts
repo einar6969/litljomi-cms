@@ -8,7 +8,8 @@ import { hasSession } from './entry-context';
 // form's fields ask instead of server actions, which Next.js sends one at a time. Like an action,
 // each is an endpoint any signed-in user can call with any address: it validates its query, uses
 // only the editor's own session (`createEditorClient`; never the secret key) and lets RLS and
-// Storage RLS decide. The proxy covers them as it covers pages, and is not the boundary.
+// Storage RLS decide. (account/publishers shares the answers here, but checks its caller in
+// privileged/editors, which holds the secret key.) The proxy covers them as it covers pages, and is not the boundary.
 
 /** A JSON answer of a read route: private to the editor and never stored. Carries no error text. */
 export const readAnswer = (body: unknown, status = 200): Response => Response.json(body, { status, headers: { 'cache-control': 'private, no-store' } });
@@ -40,7 +41,7 @@ export async function readRouteAccess(request: Request, slug: string): Promise<{
  * a thumbnail. The server actions these routes replace had Next.js's own origin check. A request
  * without the header (not a current browser) is let through: it reads nothing the session may not.
  */
-function fromThisOrigin(request: Request): boolean {
+export function fromThisOrigin(request: Request): boolean {
   const site = request.headers.get('sec-fetch-site');
   return site === null || site === 'same-origin';
 }

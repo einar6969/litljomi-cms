@@ -204,8 +204,8 @@ describe('loadRevisionHistory', () => {
   it("lists the entry's revisions in the tenant, and \"mine\" is the user the page verified: Auth is not asked again", async () => {
     state.tables.revision_list = { data: ROWS };
     await expect(loadRevisionHistory(client, TENANT_ID, ENTRY, 'u1')).resolves.toEqual([
-      { id: 'r2', committedAt: '2026-11-04T12:00:00Z', mine: true, current: true },
-      { id: 'r1', committedAt: '2026-11-03T12:00:00Z', mine: false, current: false },
+      { id: 'r2', committedAt: '2026-11-04T12:00:00Z', by: 'u1', mine: true, current: true },
+      { id: 'r1', committedAt: '2026-11-03T12:00:00Z', by: 'u2', mine: false, current: false },
     ]);
     expect(state.queries).toEqual([{ table: 'revision_list', filters: [['entry_id', ENTRY], ['tenant_id', TENANT_ID]] }]);
     expect(state.getUser).toBe(0);

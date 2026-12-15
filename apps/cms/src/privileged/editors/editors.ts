@@ -2,6 +2,7 @@ import 'server-only';
 import { accountNameOf, isOperatorAccount } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import type { Editor, EditorList } from '@/account/editors';
+import { HISTORY_LIMIT, type Publisher } from '@/editor/revisions';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { isActive, resolveTenant } from '@/lib/tenant';
 import { acceptedMail, invitationMail, type SendMail } from './mail';
@@ -36,6 +37,7 @@ export type EditorDeps = {
 
 type Failure = 'auth' | 'error';
 export type ListAnswer = ({ ok: true } & EditorList) | { ok: false; code: Failure };
+export type PublishersAnswer = { ok: true; publishers: Publisher[] } | { ok: false; code: Failure };
 export type InviteResult = 'sent' | 'send_failed' | 'already_editor' | 'revoked' | 'rate_limited';
 export type InviteAnswer = { ok: true; result: InviteResult } | { ok: false; code: Failure };
 export type CancelAnswer = { ok: true; result: 'cancelled' | 'accepted' } | { ok: false; code: Failure };
@@ -78,7 +80,7 @@ async function verified(client: SupabaseClient): Promise<Editor | null> {
 }
 
 /** The editor and their active tenant, both checked with their own session; else why not. */
-async function editorOf(deps: EditorDeps, slug: string): Promise<{ userId: string; tenantId: string; tenantName: string } | Failure> {
+async function editorOf(deps: Pick<EditorDeps, 'editor'>, slug: string): Promise<{ userId: string; tenantId: string; tenantName: string } | Failure> {
   const user = await verified(deps.editor);
   if (user === null) return 'auth';
   const tenant = await resolveTenant(deps.editor, slug);
@@ -120,6 +122,36 @@ export async function listEditors(deps: EditorDeps, slug: string): Promise<ListA
     editors: members.filter((m) => !m.hidden).map(({ id, email, name }) => ({ id, email, name })),
     invitations: list.invitations.map((i) => ({ id: i.id, email: i.email, requestedAt: i.requested_at, state: i.expired ? 'expired' : i.delivery })),
   };
+}
+
+/**
+ * Who published the revisions in an entry's history, for its panel (decision 95): only the accounts
+ * that `api.revision_list` names for this entry in this tenant, read with the editor's own session
+ * (RLS), so the caller names an entry and never an account. The reader themself is left out, and so is
+ * whoever no longer edits the tenant, deleted accounts included: the panel has words for both. An
+ * account marked as Litljómi's is said to be that and no more. No address is returned.
+ */
+export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin'>, slug: string, entryId: string): Promise<PublishersAnswer> {
+  const actor = await editorOf(deps, slug);
+  if (typeof actor === 'string') return { ok: false, code: actor };
+  // The same revisions as the panel lists (editor/server/restore-revision).
+  const { data, error } = await deps.editor
+    .from('revision_list')
+    .select('requested_by')
+    .eq('entry_id', entryId)
+    .eq('tenant_id', actor.tenantId)
+    .order('committed_at', { ascending: false })
+    .order('id', { ascending: false })
+    .limit(HISTORY_LIMIT);
+  if (error) throw new Error(`revision_list: ${error.code}`);
+  const others = new Set((data as { requested_by: string }[]).map((r) => r.requested_by));
+  others.delete(actor.userId);
+  if (others.size === 0) return { ok: true, publishers: [] };
+  const admin = deps.admin();
+  const list = await listOf(admin, actor.tenantId, actor.userId);
+  if (list === null) return { ok: false, code: 'error' };
+  const found = await accounts(admin, list.members.filter((id) => others.has(id)));
+  return { ok: true, publishers: found.map(({ id, name, hidden }) => ({ id, name: hidden ? null : name, litljomi: hidden })) };
 }
 
 // What Auth answers for an address whose account is confirmed: it sends such an account no invitation.

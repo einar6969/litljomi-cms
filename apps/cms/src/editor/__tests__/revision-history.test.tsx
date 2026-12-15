@@ -2,23 +2,26 @@
 // The entry's revision history and restore (plan M2-16; spec §5.5): published revisions newest
 // first with when and who, the one on the site marked; restore asks first, waits for unsaved
 // edits, sends the version the editor saw, and reopens the page after a restore.
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 import type { RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
-import type { RevisionSummary } from '../revisions';
+import type { Publisher, RevisionSummary } from '../revisions';
 
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ restoreRevisionAction: vi.fn() }));
 
 const { RevisionHistory } = await import('../form/RevisionHistory');
+type PublisherNames = import('../form/RevisionHistory').PublisherNames;
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const h = t.editor.history;
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
-const NEWER: RevisionSummary = { id: '00000000-0000-4000-8000-0000000000d2', committedAt: '2026-11-02T14:30:00Z', mine: false, current: true };
-const OLDER: RevisionSummary = { id: '00000000-0000-4000-8000-0000000000d1', committedAt: '2026-11-01T09:05:00Z', mine: true, current: false };
+const NEWER: RevisionSummary = { id: '00000000-0000-4000-8000-0000000000d2', committedAt: '2026-11-02T14:30:00Z', by: 'jona', mine: false, current: true };
+const OLDER: RevisionSummary = { id: '00000000-0000-4000-8000-0000000000d1', committedAt: '2026-11-01T09:05:00Z', by: 'me', mine: true, current: false };
+
+const BOTH = [NEWER, OLDER];
 
 let container: HTMLDivElement;
 let root: Root;
@@ -34,28 +37,43 @@ afterEach(async () => {
 
 const buttons = (name: string) => [...container.querySelectorAll('button')].filter((b) => b.textContent === name);
 const items = () => [...container.querySelectorAll('[data-testid="revision"]')];
+const by = (item: Element) => item.querySelector('[data-testid="revision-by"]')!.textContent;
 const text = () => container.textContent ?? '';
 
-type Options = { revisions?: RevisionSummary[]; unsaved?: boolean; disabled?: boolean };
+type Options = { revisions?: RevisionSummary[]; unsaved?: boolean; disabled?: boolean; names?: PublisherNames; readPublishers?: () => Promise<Publisher[] | null> };
 
 async function render(restore: (entryId: string, revisionId: string, version: number) => Promise<RestoreRevisionResult>, o: Options = {}) {
   const spy = vi.fn(restore);
   const onRestored = vi.fn();
   const unsaved = { value: o.unsaved ?? false };
-  await act(async () =>
-    root.render(
-      <RevisionHistory
-        entryId={ENTRY}
-        revisions={o.revisions ?? [NEWER, OLDER]}
-        version={7}
-        disabled={o.disabled ?? false}
-        hasUnsaved={() => unsaved.value}
-        restore={spy}
-        onRestored={onRestored}
-      />,
-    ),
-  );
-  return { restore: spy, onRestored, unsaved };
+  const readPublishers = vi.fn(o.readPublishers ?? (async () => [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }]));
+  // The form keeps the names, outside the panel.
+  const Panel = () => {
+    const [names, setNames] = useState<PublisherNames>(o.names ?? new Map());
+    const [open, setOpen] = useState(true);
+    return (
+      <>
+        <button data-testid="toggle" onClick={() => setOpen(!open)} />
+        {open ? (
+          <RevisionHistory
+            tenantSlug="acme"
+            entryId={ENTRY}
+            revisions={o.revisions ?? BOTH}
+            names={names}
+            onNames={setNames}
+            version={7}
+            disabled={o.disabled ?? false}
+            hasUnsaved={() => unsaved.value}
+            restore={spy}
+            onRestored={onRestored}
+            readPublishers={readPublishers}
+          />
+        ) : null}
+      </>
+    );
+  };
+  await act(async () => root.render(<Panel />));
+  return { restore: spy, onRestored, unsaved, readPublishers };
 }
 
 function deferred<T>() {
@@ -63,6 +81,9 @@ function deferred<T>() {
   const promise = new Promise<T>((r) => (resolve = r));
   return { promise, resolve };
 }
+
+/** Closes the panel, or opens it. */
+const toggle = () => act(async () => container.querySelector<HTMLButtonElement>('[data-testid="toggle"]')!.click());
 
 /** Clicks "restore" on the older revision, then confirms. */
 async function restoreOlder() {
@@ -75,15 +96,59 @@ describe('RevisionHistory', () => {
     await render(async () => ({ ok: true, version: 8 }));
     expect(container.querySelector('h3')?.textContent).toBe(h.title);
     const [first, second] = items();
-    expect(first!.textContent).toContain(h.byOther);
+    expect(by(first!)).toBe('Jóna Jónsdóttir');
     expect(first!.textContent).toContain(h.current);
     expect(first!.querySelector('time')!.getAttribute('dateTime')).toBe(NEWER.committedAt);
-    expect(second!.textContent).toContain(h.byMe);
+    expect(by(second!)).toBe(h.byMe);
     expect(second!.textContent).not.toContain(h.current);
     // Reykjavik time, Icelandic format, written the same in a browser without Icelandic locale data.
     expect(first!.querySelector('time')!.textContent).toBe('2. nóv. 2026, 14:30');
     expect(second!.querySelector('time')!.textContent).toBe('1. nóv. 2026, 09:05');
     expect(buttons(h.restore)).toHaveLength(2);
+  });
+
+  it("names each publisher: the reader, Litljómi, a name, and „Annar ritstjóri“ for one without a name or no longer an editor", async () => {
+    const revisions = ['me', 'own', 'jona', 'nameless', 'gone'].map((id) => ({ ...OLDER, id, by: id, mine: id === 'me' }));
+    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), {
+      revisions,
+      readPublishers: async () => [
+        { id: 'own', name: null, litljomi: true },
+        { id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false },
+        { id: 'nameless', name: null, litljomi: false },
+      ],
+    });
+    expect(items().map(by)).toEqual(['Þú', 'Litljómi', 'Jóna Jónsdóttir', 'Annar ritstjóri', 'Annar ritstjóri']);
+    expect(readPublishers).toHaveBeenCalledExactlyOnceWith('acme', ENTRY);
+  });
+
+  it('keeps the line empty until the names are read, and does not ask again when the panel is opened again', async () => {
+    const pending = deferred<Publisher[] | null>();
+    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), { readPublishers: () => pending.promise });
+    expect(items().map(by)).toEqual(['\u00a0', h.byMe]);
+    await act(async () => pending.resolve([{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }]));
+    expect(by(items()[0]!)).toBe('Jóna Jónsdóttir');
+    await toggle();
+    expect(items()).toHaveLength(0);
+    await toggle();
+    expect(by(items()[0]!)).toBe('Jóna Jónsdóttir');
+    expect(readPublishers).toHaveBeenCalledOnce();
+  });
+
+  it('says „Annar ritstjóri“ when the names cannot be read, and asks again at the next opening', async () => {
+    let answer: Publisher[] | null = null;
+    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), { readPublishers: async () => answer });
+    expect(by(items()[0]!)).toBe(h.byOther);
+    answer = [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }];
+    await toggle();
+    await toggle();
+    expect(by(items()[0]!)).toBe('Jóna Jónsdóttir');
+    expect(readPublishers).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks nothing when the reader published every revision', async () => {
+    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), { revisions: [OLDER] });
+    expect(by(items()[0]!)).toBe(h.byMe);
+    expect(readPublishers).not.toHaveBeenCalled();
   });
 
   it('says so when the entry has never been published', async () => {

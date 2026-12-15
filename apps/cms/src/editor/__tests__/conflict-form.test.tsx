@@ -58,7 +58,7 @@ async function type(input: HTMLInputElement | HTMLTextAreaElement, text: string)
   });
 }
 
-const REVISION = { id: '00000000-0000-4000-8000-0000000000d1', committedAt: '2026-11-01T09:05:00Z', mine: true, current: true };
+const REVISION = { id: '00000000-0000-4000-8000-0000000000d1', committedAt: '2026-11-01T09:05:00Z', by: '00000000-0000-4000-8000-0000000000b1', mine: true, current: true };
 
 async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þeirra titill', excerpt: 'Inngangur' }) {
   actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'version_conflict' });

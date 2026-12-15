@@ -25,7 +25,7 @@ import { EditorBar } from './EditorBar';
 import { loadRevisions } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
-import { RevisionHistory } from './RevisionHistory';
+import { RevisionHistory, type PublisherNames } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
 import { useSky, type SkySnapshot, type SkyState } from './sky';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
@@ -188,6 +188,7 @@ export function EntryForm({
   // loaded with, already settled, is in what the page read. A failed read keeps what is shown. (The
   // prop seeds it once: nothing refreshes this page in place; a restore reloads it.)
   const [revisions, setRevisions] = useState(initialRevisions);
+  const [publisherNames, setPublisherNames] = useState<PublisherNames>(() => new Map());
   const settled = publication.answering?.status === 'committed' && publication.state !== null && isFinal(publication.state) ? publication.answering.request_id : null;
   const historyFor = useRef<string | null | undefined>(undefined);
   const historyRead = useRef(0);
@@ -281,7 +282,17 @@ export function EntryForm({
         history={(lock) => (
           <>
             <PublicationSummary publication={publication} />
-            <RevisionHistory entryId={entryId} revisions={revisions} version={autosave.version} disabled={blocked} hasUnsaved={hasUnsaved} onBusyChange={lock} />
+            <RevisionHistory
+              tenantSlug={tenant.slug}
+              entryId={entryId}
+              revisions={revisions}
+              names={publisherNames}
+              onNames={setPublisherNames}
+              version={autosave.version}
+              disabled={blocked}
+              hasUnsaved={hasUnsaved}
+              onBusyChange={lock}
+            />
           </>
         )}
         siteUrl={siteUrl}

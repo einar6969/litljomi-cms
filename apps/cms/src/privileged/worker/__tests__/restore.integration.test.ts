@@ -103,10 +103,11 @@ describe('restore from a revision (M2-16)', () => {
     const [rev1, rev2] = before;
 
     // The history: newest first, the editor's own, the published one marked.
-    const history = await loadRevisionHistory(editor, TENANT.demo, id, await userIdOf(editor));
+    const me = await userIdOf(editor);
+    const history = await loadRevisionHistory(editor, TENANT.demo, id, me);
     expect(history).toEqual([
-      { id: rev2!.id, committedAt: expect.any(String), mine: true, current: true },
-      { id: rev1!.id, committedAt: expect.any(String), mine: true, current: false },
+      { id: rev2!.id, committedAt: expect.any(String), by: me, mine: true, current: true },
+      { id: rev1!.id, committedAt: expect.any(String), by: me, mine: true, current: false },
     ]);
 
     // Restore v1: a normal versioned save of its data into the draft.

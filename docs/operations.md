@@ -872,7 +872,7 @@ order by t.slug, m.created_at;
 
 **HOSTED.** Owner: Einar. It changes one key of a production account's Auth metadata.
 
-An account Litljómi controls (Einar's own, the agents') is left out of the list of editors that clients see. This is display only: its access, its invitations and its place in the audit log are as any editor's, and an editor who tries to invite its address is told that it is an editor already.
+An account Litljómi controls (Einar's own, the agents') is left out of the list of editors that clients see, and an entry's history says „Litljómi“ of what it published, for as long as it edits the tenant (decision 95). This is display only: its access, its invitations and its place in the audit log are as any editor's, and an editor who tries to invite its address is told that it is an editor already.
 
 ```sh
 pnpm --silent --filter ./tools/cli cli provision litljomi-account --email '<address>' --mark on --expect-ref '<project-ref>'

@@ -6,7 +6,7 @@
 // arrange-totp-admin a throwaway account's TOTP secret, see there):
 //   reset             removes the persona's MFA factors and sessions, so a rerun enrols from nothing;
 //   factors           counts its verified and unverified factors.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { adminAuth, auth, brief, passwordSignIn, totp } from '../src/auth-api.ts';
 import { DEMO_SITE, PERSONAS, PERSONA_PASSWORD, TENANT, type PersonaName } from '../src/fixtures.ts';
 import { closeAll, ownerQuery } from '../src/sql.ts';
@@ -210,6 +210,32 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     const id = created.json.id as string;
     await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.demo, id]);
     return { id, email };
+  },
+
+  // Decision 95: earlier publications of a demo entry by a named editor, an account marked as
+  // Litljómi's, an editor without a name and an account that doesn't exist, newest first, for
+  // history-attribution.spec.ts. Returns the three accounts, which the spec removes.
+  async 'arrange-publishers'(entryId) {
+    const accounts = [
+      { user_metadata: { full_name: 'Guðrún Aðalheiður Þorsteinsdóttir' } },
+      { user_metadata: { full_name: 'Starfsmaður' }, app_metadata: { litljomi_account: true } },
+      {},
+    ];
+    const ids: string[] = [];
+    for (const account of accounts) {
+      const created = await adminAuth('/admin/users', { body: { email: `publisher-${randomBytes(6).toString('hex')}@test.local`, email_confirm: true, password: PERSONA_PASSWORD, ...account } });
+      if (created.status !== 200) throw new Error(`creating the account answered ${brief(created)}`);
+      ids.push(created.json.id as string);
+      await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [TENANT.demo, ids.at(-1)]);
+    }
+    for (const [i, id] of [...ids, randomUUID()].entries()) {
+      await ownerQuery(
+        `insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at)
+         select tenant_id, entry_id, version, schema_version, data, title, $2, now() - make_interval(days => $3, hours => $3) from cms.drafts where entry_id = $1 and tenant_id = $4`,
+        [entryId, id, i + 1, TENANT.demo],
+      );
+    }
+    return { ids };
   },
 
   // Decision 94: demo's invitations go, with the log rows the limit counts and the accounts they made.
