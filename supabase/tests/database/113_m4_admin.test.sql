@@ -10,7 +10,7 @@
 -- table ids).
 begin;
 \ir _helpers.sql
-select plan(86);
+select plan(88);
 
 create temporary table ids (name text primary key, id uuid not null);
 grant select, insert on ids to service_role, authenticated;
@@ -243,7 +243,7 @@ select is(api.worker_commit_publish((select id from ids where name = 'request2')
   'focus 4: after active a new request publishes');
 
 -- ---------------------------------------------------------------------------
--- admin_remove_membership (review focus 5; the editor's tab is in session-expiry.integration.test.ts).
+-- admin_revoke_editor, which replaces admin_remove_membership (126) (review focus 5; the editor's tab is in session-expiry.integration.test.ts).
 select tests.act_as_owner();
 create function tests.removed_events(p_tenant uuid, p_user uuid) returns bigint language sql as $$
   select count(*) from cms.audit_log a
@@ -253,8 +253,8 @@ select tests.act_as(tests.persona('editor_demo'));
 select is(api.save_draft((select id from ids where name = 'entry'), 2, '{"title": "Áður"}'::jsonb, 1, 'Áður', null), 3,
   'the editor can save before the removal');
 select tests.act_as_service();
-select lives_ok($$ select api.admin_remove_membership(tests.tenant('demo'), tests.persona('editor_demo')) $$,
-  'admin_remove_membership removes an editor (as service_role)');
+select lives_ok($$ select api.admin_revoke_editor(tests.tenant('demo'), tests.persona('editor_demo'), 'editor-demo@test.local') $$,
+  'admin_revoke_editor removes an editor (as service_role)');
 select tests.act_as(tests.persona('editor_demo'));
 select throws_ok($$ select api.save_draft((select id from ids where name = 'entry'), 3, '{"title": "Eftir"}'::jsonb, 1, 'Eftir', null) $$,
   'P0001', 'not_found', 'focus 5: after removal save_draft by that editor fails');
@@ -263,15 +263,22 @@ select is((select version from cms.drafts where entry_id = (select id from ids w
 select is(tests.removed_events(tests.tenant('demo'), tests.persona('editor_demo')), 1::bigint, 'focus 5: one audit row is written');
 select is((select count(*)::int from cms.memberships where user_id = tests.persona('editor_labak')), 1, 'another tenant''s editor is untouched');
 select tests.act_as_service();
-select lives_ok($$ select api.admin_remove_membership(tests.tenant('demo'), tests.persona('editor_demo')) $$,
+select lives_ok($$ select api.admin_revoke_editor(tests.tenant('demo'), tests.persona('editor_demo'), 'editor-demo@test.local') $$,
   'removing an absent membership is a no-op');
-select lives_ok($$ select api.admin_remove_membership(tests.tenant('demo'), tests.persona('editor_labak')) $$,
+select lives_ok($$ select api.admin_revoke_editor(tests.tenant('demo'), tests.persona('editor_labak'), 'editor-labak@test.local') $$,
   'removing a membership of another tenant''s editor is a no-op');
-select throws_ok($$ select api.admin_remove_membership(gen_random_uuid(), tests.persona('editor_demo')) $$,
+select throws_ok($$ select api.admin_revoke_editor(gen_random_uuid(), tests.persona('editor_demo'), 'editor-demo@test.local') $$,
   'P0001', 'not_found', 'an unknown tenant is not_found');
 select tests.act_as_owner();
 select is(tests.removed_events(tests.tenant('demo'), tests.persona('editor_demo')), 1::bigint, 'a no-op writes no audit row');
 select is((select count(*)::int from cms.memberships where user_id = tests.persona('editor_labak')), 1, 'the no-op removed nothing');
+
+-- The function it replaces refuses: it isn't given the address a revocation has to hold for.
+select tests.act_as_service();
+select throws_ok($$ select api.admin_remove_membership(tests.tenant('labak'), tests.persona('editor_labak')) $$,
+  'P0001', 'use_admin_revoke_editor', 'admin_remove_membership refuses');
+select tests.act_as_owner();
+select is((select count(*)::int from cms.memberships where user_id = tests.persona('editor_labak')), 1, 'and removes nothing');
 
 select * from finish();
 rollback;

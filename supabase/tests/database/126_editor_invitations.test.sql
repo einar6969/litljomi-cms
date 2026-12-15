@@ -170,7 +170,7 @@ select is((select row(email is null, accepted_at is null, cancelled_at is not nu
 -- The inviter's membership ends: their open invitations with it.
 select is(tests.invite('d', 'labak', 'dora@test.local', '00000000-0000-4000-8000-0000000a0001'), 'created', 'the second editor invites dora');
 select is(tests.invite('e', 'labak', 'egill@test.local', tests.persona('editor_labak')), 'created', 'the first invites egill');
-select lives_ok($$ select api.admin_remove_membership(tests.tenant('labak'), '00000000-0000-4000-8000-0000000a0001') $$, 'the second editor is revoked, by the older function');
+select is(api.admin_revoke_editor(tests.tenant('labak'), '00000000-0000-4000-8000-0000000a0001', 'second@test.local'), true, 'the second editor is revoked');
 select is((select row(cancelled_at is not null, cancelled_by, email)::text from cms.invitations where id = tests.k('d')), '(t,,)', 'dora''s invitation is cancelled');
 select is((select cancelled_at from cms.invitations where id = tests.k('e')), null, 'egill''s is not');
 -- The check at acceptance, were one left open (a membership removed past the trigger).
@@ -222,16 +222,17 @@ select results_eq($$ select user_id from cms.revoked_editors where tenant_id = t
   array['00000000-0000-4000-8000-0000000a0002'::uuid], 'only the record that named no account is gone');
 select is(tests.invite('moved', 'labak', 'moved@test.local', tests.persona('editor_labak')), 'created', 'the first person''s present address is invited');
 select is(api.invitation_accept(tests.k('moved'), '00000000-0000-4000-8000-0000000a0002', 'moved@test.local') ->> 'result', 'not_found', 'and they cannot accept it');
--- service_role can't read the address: the older function records the account alone.
-select lives_ok($$ select api.admin_add_membership(tests.tenant('demo'), tests.persona('platform_admin')) $$, 'a membership');
-select lives_ok($$ select api.admin_remove_membership(tests.tenant('demo'), tests.persona('platform_admin')) $$, 'ended by the older function');
-select results_eq($$ select email from cms.revoked_editors where tenant_id = tests.tenant('demo') and user_id = tests.persona('platform_admin') $$, array[null::text], 'is recorded by account alone');
+-- Every revocation holds by address: service_role, which can't read it, has to give it, and the older function,
+-- which isn't given it, refuses.
+select throws_ok($$ select api.admin_revoke_editor(tests.tenant('labak'), tests.persona('editor_labak'), null) $$, '22023', null, 'a revocation without the address is refused');
+select throws_ok($$ select api.admin_remove_membership(tests.tenant('labak'), tests.persona('editor_labak')) $$, 'P0001', 'use_admin_revoke_editor', 'and so is the older function');
+select isnt_empty($$ select 1 from cms.memberships where tenant_id = tests.tenant('labak') and user_id = tests.persona('editor_labak') $$, 'neither ended the membership');
 -- A revocation of an address with an open invitation ends it; an address alone is enough (after a restore).
 select is(api.admin_revoke_editor(tests.tenant('labak'), null, 'Egill@test.local'), false, 'an address with no account is revoked');
 select is((select email from cms.invitations where id = tests.k('e')), null, 'its open invitation is cancelled');
 select is(tests.invite('r5', 'labak', 'egill@test.local', tests.persona('editor_labak')), 'revoked', 'and it cannot be invited');
 select is(tests.invite('r6', 'demo', 'egill@test.local', tests.persona('editor_demo')), 'created', 'a revocation is of one tenant');
-select throws_ok($$ select api.admin_revoke_editor(tests.tenant('labak'), null, ' ') $$, '22023', null, 'an account or an address is required');
+select throws_ok($$ select api.admin_revoke_editor(tests.tenant('labak'), null, ' ') $$, '22023', null, 'an empty address is none');
 select throws_ok($$ select api.admin_revoke_editor(gen_random_uuid(), null, 'x@test.local') $$, 'P0001', 'not_found', 'no such tenant');
 
 -- Only an operator gives access again, and that clears it, by account and address.

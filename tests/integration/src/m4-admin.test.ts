@@ -80,17 +80,18 @@ describe('admin functions for the secret key (M4-01)', () => {
     expect((await admin('admin_set_tenant_status', { p_tenant_id: randomUUID(), p_status: 'active' })).error).toMatchObject({ code: 'P0001', message: 'not_found' });
   });
 
-  it('admin_remove_membership: revocation is immediate for a live session and audited; removing it again is a no-op', async () => {
+  it('admin_revoke_editor: revocation is immediate for a live session and audited; revoking again removes nothing', async () => {
     const user = PERSONAS.outsider.id;
+    const args = { p_tenant_id: tenantId, p_user_id: user, p_email: PERSONAS.outsider.email };
     const tenants = async () => (await (await editorClient('outsider')).schema('api').from('my_tenants').select('id').eq('id', tenantId)).data;
     await ok('admin_add_membership', { p_tenant_id: tenantId, p_user_id: user });
     expect(await tenants()).toEqual([{ id: tenantId }]);
 
-    await ok('admin_remove_membership', { p_tenant_id: tenantId, p_user_id: user });
+    expect(await ok('admin_revoke_editor', args)).toBe(true);
     expect(await tenants()).toEqual([]);
-    await ok('admin_remove_membership', { p_tenant_id: tenantId, p_user_id: user });
+    expect(await ok('admin_revoke_editor', args)).toBe(false);
     const removals = (await events('system.membership.removed', user)).filter((e) => e.tenant_id === tenantId);
     expect(removals).toHaveLength(1);
-    expect((await admin('admin_remove_membership', { p_tenant_id: randomUUID(), p_user_id: user })).error).toMatchObject({ code: 'P0001', message: 'not_found' });
+    expect((await admin('admin_revoke_editor', { ...args, p_tenant_id: randomUUID() })).error).toMatchObject({ code: 'P0001', message: 'not_found' });
   });
 });

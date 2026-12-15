@@ -89,20 +89,17 @@ describe('editor invitations under concurrency', () => {
     expect(await isMember()).toBe(false);
   });
 
-  // The older function (an operator's CLI from before) takes no lock on the tenant: its removal of a
-  // membership is not yet committed when the same person accepts an invitation. The acceptance must
-  // not wait for it and then add the membership back.
-  it('a removal by the older function beside an acceptance is not undone by it', async () => {
+  // An owner's SQL takes no lock on the tenant: its removal of a membership is not yet committed when the
+  // same person accepts an invitation. The acceptance must not wait for it and then add the membership back.
+  it("a removal by the owner's SQL beside an acceptance is not undone by it", async () => {
     const id = await invited();
     await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2)', [tenant, invitee.id]);
-    const remover = await pgAs('service');
-    await call(remover, 'select api.admin_remove_membership($1, $2)', [tenant, invitee.id]);
+    const remover = await pgAs('owner');
+    await remover.query('delete from cms.memberships where tenant_id = $1 and user_id = $2', [tenant, invitee.id]);
     expect((await withTx('service', (c) => accept(c, id))).result).toBe('already_member');
     await remover.query('commit');
     expect(await isMember()).toBe(false);
-    expect((await withTx('service', (c) => create(c, invitee.email))).result).toBe('created');
-    const [again] = await ownerQuery<{ id: string }>('select id from cms.invitations where tenant_id = $1 and email is not null', [tenant]);
-    expect((await withTx('service', (c) => accept(c, again!.id))).result).toBe('not_found');
+    expect((await withTx('service', (c) => create(c, invitee.email))).result).toBe('revoked');
   });
 
   it("the inviter's revocation first: their invitation is gone for the acceptance beside it", async () => {
