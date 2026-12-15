@@ -100,8 +100,9 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
-| [91](#91) | The presentation lane: verification follows the risk of a visual change | Active |  |
+| [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
+| [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active |  |
 
 ## The decisions
 
@@ -1134,7 +1135,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 91
 
-*Active.*
+*Active. Point 3 is widened to pushes to `main` by 93.*
 
 91. **The presentation lane (Einar, 2026-12-12).** On a proposal to replace the UI rules of November with one that fits the CMS today. Einar in chat, verbatim: "make routine visual improvements significantly faster and easier, with verification proportional to the actual risk of a change." "Preserve all functional and security guarantees. Propose the simplest practical workflow, not another elaborate governance framework." On the proposal: "I approve the presentation-lane proposal in principle, with two refinements: Ensure CI classification is conservative and does not rely solely on file extensions, particularly given that TSX files can contain consequential server-side logic. Targeted browser verification should depend on the potential impact on interactions and accessibility, not merely whether existing test locators change." "Keep the implementation of this workflow exceptionally simple."
 
@@ -1155,3 +1156,16 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     2. **`authenticated` and `service_role` may update that column,** and nothing else changes in their grants. The §4.5 Guarantee's `drafts` row names it.
     3. **The deployed `save_draft` and `admin_migrate_draft` clear it;** their overloads with `p_preview_detail` write it. A draft saved by older code never keeps a detail from before the save.
     4. **The backfill writes it once,** through `api.admin_set_preview_detail` (`service_role` only), at the version read and only when it differs. Each write raises the draft's version by one, as any draft update does (§4.3).
+
+### 93
+
+*Active.*
+
+93. **CI runs less, on what it hasn't already checked (Einar, 2026-12-15).** On an investigation of CI's cost: about half of all runs tested again what had already passed, mostly pushes to `main` and every push to `production`. Einar in chat, verbatim: "Approve R1, R2 and R4." "Drop R3 entirely. Its additional complexity is not justified by the projected savings." "Ensure successful CI validation covers the exact revision being deployed, without requiring an individual successful run for every intermediate commit introduced by a multi-commit push or superseded by a later successful validation. Keep this simple and procedural; do not introduce custom deployment-gating infrastructure." "Ensure change classification defaults to running the database job whenever the push comparison cannot be established reliably." "Retain the existing conservative file classification."
+
+    What this settles (`.github/workflows/ci.yml`; [operations.md](operations.md), section 8; [working.md](working.md), "The presentation lane"):
+    1. **No CI run on a push to `production`.** It is always a commit of `main` that ran there, and its run started as Vercel deployed, so it gated nothing.
+    2. **The check before a deploy reads the run of the exact commit pushed,** on `main`: it succeeded, with its database job, or with the job skipped when nothing between `production` and `main` but Markdown, stylesheets and fonts changed. Otherwise a full run of that commit (`workflow_dispatch`) comes first.
+    3. **Decision 91's skip of the database job also applies to a push to `main`,** judged on everything the push brought, from the branch's previous tip. The file classes are unchanged. The job runs whenever that comparison can't be trusted: a new branch, a previous tip that is unknown or isn't an ancestor (a force-push), an empty diff. A `workflow_dispatch` run always runs it.
+    4. **A new commit on a pull request cancels the run of the one before.** Runs on `main` are never cancelled.
+    5. **The merge commit on `main` is tested again in full** when it brings more than the lane's files. An exact way to skip it, from the PR run's tested tree, was weighed and dropped.
