@@ -37,7 +37,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 
 ### DLD's move to `dld.is`
 
-Planned for 14–18 December 2026, and run from DLD's workspace (`docs/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect. **Not on Tuesday 15 December between 14:15 and 15:15 UTC:** Supabase has announced maintenance, and its dashboard, where the statement is run, may not open. Running projects aren't affected.
+Planned for 14–18 December 2026, and run from DLD's workspace (`project/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect. **Not on Tuesday 15 December between 14:15 and 15:15 UTC:** Supabase has announced maintenance, and its dashboard, where the statement is run, may not open. Running projects aren't affected.
 
 **Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
 

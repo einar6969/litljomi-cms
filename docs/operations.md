@@ -732,7 +732,7 @@ vercel redeploy '<deployment-url>' --cwd ~/vercel-link/vefstjorn
 
 While the deployment changes, a sweep or a worker trigger may get `401`. That's harmless: the sweep is idempotent and runs again the next minute.
 
-**Verify:** a new Ready deployment. The project's logs show `/api/cron/sweep` answering `200` each minute. A publish reaches the check in section 1. These use deliberately wrong values, and all four print `401`:
+**Verify:** a new Ready deployment. The project's logs show `/api/cron/sweep` answering `200` each minute (when they show nothing, Supabase's logs: section 8). A publish reaches the check in section 1. These use deliberately wrong values, and all four print `401`:
 
 ```sh
 H='https://vefstjorn.is'
@@ -1886,7 +1886,20 @@ alter role authenticated set statement_timeout = '3s';
 notify pgrst, 'reload config';
 ```
 
-The CMS project's logs show `/api/cron/sweep` answering `200` each minute. If it fails for more than a minute or two, or at all after both are Ready, stop and report.
+The sweep runs each minute. **First evidence, Vercel:** the CMS project's logs show `/api/cron/sweep` answering `200` each minute, from the new deployment. That shows the cron reached the deployment you pushed and it answered. Name the team and project: `vercel logs --scope einsi69420-1159s-projects --project vefstjorn --since 10m`.
+
+**When Vercel's logs return nothing** (on 2026-12-15 they held no records at all for an hour, before the deploy and after it), **Supabase's API logs are the other evidence.** Read them with the Supabase connector's log query, from shortly before the push:
+
+```sql
+select toStartOfMinute(timestamp) as minute,
+       countIf(event_message like '%rpc/worker_%' and event_message like '%| 200 |%') as ok,
+       countIf(event_message like '%rpc/worker_%' and event_message not like '%| 200 |%') as not_ok
+from logs where source = 'edge_logs' group by minute order by minute
+```
+
+Each minute should show the sweep's `worker_*` calls (about eight) with `not_ok` at 0, after the push as before it. That shows that a sweep ran its steps against the database each minute and they succeeded. It doesn't show which deployment ran them, nor that the heartbeat was sent (Healthchecks.io, Einar's; "The sweep's heartbeat" below).
+
+If the sweep fails for more than a minute or two, or at all after both are Ready, stop and report.
 
 `https://vefstjorn.is/login`, `https://demo.vefstjorn.is/events` and the clients' sites answer `200`.
 

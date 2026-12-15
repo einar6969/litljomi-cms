@@ -96,7 +96,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [84](#84) | `demo` is the agents' playground | Active |  |
 | [85](#85) | Navigation performance: remove the waste first; the CMS's functions run in Dublin | Active | C2, B2, D1 and D2 are deferred |
 | [86](#86) | Recovery from a backup: documented and rehearsed locally, with its limits accepted | Active |  |
-| [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active |  |
+| [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active | Point 5 corrected: a skipped Vercel status can appear on a pull request (2026-12-15) |
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
@@ -1096,7 +1096,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     2. **The `demo` tenant, `apps/demo-site` and `demo.vefstjorn.is` stay.** Nothing else shows the whole way from "Birta" to a live page without touching a client.
     3. **The demo site's own tests run in CI.**
     4. **The `m4-probe` module is retired.** The overview of a tenant with nothing waiting is tested without a browser.
-    5. **Vercel creates deployments from Git only for `production`;** pull requests carry no Vercel status.
+    5. **Vercel creates deployments from Git only for `production`.** *Corrected 2026-12-15:* nothing is built or deployed from any other branch, but Vercel may still record a preview of `vefstjorn-demo` for a push to `main` or a PR branch and cancel it at once ("the commit didn't affect this project"), and a pull request may show that as a status, `Vercel – vefstjorn-demo: Skipped - Not affected`. The configuration stays as it is.
 
 ### 88
 

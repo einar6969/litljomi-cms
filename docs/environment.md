@@ -258,7 +258,7 @@ SendGrid's Sender Authentication must show `litljomi.is` verified, and `dig +sho
 if [ "$VERCEL_ENV" = "production" ]; then exit 1; else exit 0; fi
 ```
 
-(Vercel builds when the command exits 1.) **So merging to `main` deploys nothing.** Each app's `vercel.json` also turns Git deployments off for every other branch (`git.deploymentEnabled`), so a push there creates no deployment at all, and pull requests carry no Vercel status; the Ignored Build Step stays as the second lock. A branch cut before 2026-12-11 still shows cancelled ones. Advancing `production` is [operations.md](operations.md), section 8. A redeploy of a production deployment still builds, which is how a changed variable takes effect.
+(Vercel builds when the command exits 1.) **So merging to `main` deploys nothing.** Each app's `vercel.json` also turns Git deployments off for every other branch (`git.deploymentEnabled`), so a push there builds and deploys nothing; the Ignored Build Step stays as the second lock. Vercel may still record a preview of `vefstjorn-demo` for such a push and cancel it at once ("the commit didn't affect this project"), and a pull request may show it as `Skipped - Not affected` (decision 87). A branch cut before 2026-12-11 still shows cancelled ones. Advancing `production` is [operations.md](operations.md), section 8. A redeploy of a production deployment still builds, which is how a changed variable takes effect.
 
 **Deployment protection:** Vercel Authentication with Standard Protection. Production domains stay public, which the live check needs (§7.4); every `*.vercel.app` address is protected.
 
