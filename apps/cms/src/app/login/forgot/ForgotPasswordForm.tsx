@@ -2,16 +2,15 @@
 
 import { useRef, useState, type FormEvent } from 'react';
 import { t } from '@/i18n/is';
-import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { requestPasswordReset } from '@/lib/auth/request-password-reset';
 import { Button } from '@/ui/Button';
 import { Field } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import { useHydrated } from '@/ui/useHydrated';
 
 /**
- * "Gleymt lykilorð?" (spec §4.4; PW-03). Asks Auth for a reset email from the browser, with the
- * publishable key, as sign-in does (decision 72.4), so Auth's limits count the editor's own address.
- * The email's link lands on the confirm page (`redirectTo`; the template builds it from the Site URL).
+ * "Gleymt lykilorð?" (spec §4.4; PW-03). Asks Auth for a reset email from the browser
+ * (lib/auth/request-password-reset.ts, which the account page shares).
  *
  * Whatever Auth answers, an unknown address, a refusal, a rate limit or no answer at all, the form
  * gives way to one confirmation, so it never shows whether an account exists. The address is not
@@ -29,11 +28,7 @@ export function ForgotPasswordForm() {
     running.current = true;
     const email = String(new FormData(event.currentTarget).get('email') ?? '').trim();
     setPending(true);
-    try {
-      await createBrowserEditorClient().auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/auth/confirm` });
-    } catch {
-      // The same confirmation as for any other answer (see above).
-    }
+    await requestPasswordReset(email);
     setSent(true);
   }
 

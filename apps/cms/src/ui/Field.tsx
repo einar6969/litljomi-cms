@@ -21,7 +21,8 @@ type Props = {
    */
   trailing?: ReactNode;
   /**
-   * A link at the end of the label's line, such as the sign-in's „Gleymt lykilorð?“. It sits outside
+   * A link at the end of the label's line, such as the sign-in's „Gleymt lykilorð?“, or a button that
+   * looks like one (`button.lnk`, the account page's). It sits outside
    * the label, so it is no part of the field's name; it comes after the control in the tab order.
    */
   labelAside?: ReactNode;

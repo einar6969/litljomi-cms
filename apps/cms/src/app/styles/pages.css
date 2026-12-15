@@ -78,6 +78,31 @@
     text-decoration-color: var(--ink);
   }
 
+  /* The same link where it acts in place (the account page's „Gleymt lykilorð?“): a button without
+     a button's box. On touch its target is 44 px, reaching up from the label's line, off the field. */
+  button.lnk {
+    position: relative;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 2px;
+    background: none;
+    cursor: pointer;
+  }
+
+  button.lnk:disabled {
+    color: var(--ink-subtle);
+    cursor: not-allowed;
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    button.lnk::after {
+      content: '';
+      position: absolute;
+      inset: -20px -8px -6px;
+    }
+  }
+
   /* A link on the label's line, outside the label (ui/Field.tsx `labelAside`). */
   .fld-aside {
     position: relative;
@@ -275,9 +300,29 @@
     max-width: 220px;
   }
 
+  /* The reset request in the password form's place: its heading and text. */
+  .acct-reset {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* It takes the focus as a whole: the ring stands clear of the text and the buttons. */
+  .acct-form[role='group'] {
+    border-radius: 6px;
+    outline-offset: 8px;
+  }
+
+  /* The address stays whole: it moves to the next line before it breaks at a hyphen. */
+  .acct-addr {
+    display: inline-block;
+    max-width: 100%;
+  }
+
   .acct-act,
   .acct-out {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
   }
 
