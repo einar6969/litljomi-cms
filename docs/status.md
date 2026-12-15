@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-15, after the deployment of `57cd011` (#187, tenant brand marks and account names): no difference. Both Vercel projects serve `57cd011` from `production`; no migration went out, and the 63 applied migrations equal `supabase/migrations/`. `main`'s own run of that commit, database job included, passed before the push. After it, a publish and an unpublish on `demo` were notified and live on the first attempt (4.6 s and 3.3 s), the sweep's `worker_*` calls answered without error each minute, `authenticated` kept `statement_timeout=3s`, and the CMS, the demo site and the clients' sites answered 200. Nothing waits to be deployed.
+Last compared with the live systems on 2026-12-15, after the deployment of `26a5588` (#188, DLD's brand mark; after `57cd011`, #187, earlier the same night): no difference. Both Vercel projects serve `26a5588` from `production`; no migration went out, and the 63 applied migrations equal `supabase/migrations/`. `main`'s own run of that commit, database job included, passed before the push. After it, DLD's mark showed in its sidebar, the site chooser and its account page (Demo and LABAK keep their initials), the sweep's `worker_*` calls answered without error each minute, `authenticated` kept `statement_timeout=3s`, and the CMS, the demo site and the clients' sites answered 200. After `57cd011`, a publish and an unpublish on `demo` had been notified and live on the first attempt. Nothing waits to be deployed.
 
 ## Clients
 
@@ -32,7 +32,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |
-| **Tenant brand marks** (#187) | Deployed. No module has a `branding.mark` yet: every tenant keeps its initial | Einar sends the SVGs ([onboarding.md](onboarding.md), step 2, says which); each goes in its module by pull request |
+| **Tenant brand marks** (#187) | Deployed. DLD's mark is live (#188). LABAK has none yet and keeps its initial, as does `demo` | Einar sends LABAK's SVG ([onboarding.md](onboarding.md), step 2, says what is needed); it goes in its module by pull request |
 | R11, R15, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
