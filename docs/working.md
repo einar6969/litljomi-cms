@@ -68,7 +68,7 @@ Use whichever does the job with the least access and the least effort; none is a
 | Tool | Good for |
 |---|---|
 | The Supabase connector | Read-only SQL, logs, health and advice. Its SQL runs as the owner, so it can also change anything |
-| The Supabase CLI | Migrations, the list of backups, and **`supabase config diff --project-ref <project-ref>`:** it compares the hosted Auth, API and Storage settings with `supabase/config.toml`, only reads, and masks secrets. The local file differs on purpose in addresses, mail and the like, and the limit on emails an hour isn't compared |
+| The Supabase CLI | Migrations, the list of backups, and **`supabase config diff --project-ref <project-ref>`:** it compares the hosted Auth, API and Storage settings with `supabase/config.toml`, only reads, and masks secrets. The local file differs on purpose in addresses, mail and the like, and the limit on emails an hour isn't compared. Also expected (2026-12-15): the minimum interval between a user's emails (1 s locally, for the tests), the hosted platform's own values for the pooler's sizes and for Storage's analytics and vector buckets, and `public` in the hosted API's search path, which changes nothing because every function pins `search_path = ''` |
 | The browser pane | What an editor sees, the demo site, and what only a dashboard shows or changes: usage, billing, Storage's settings |
 
 ## What an editor sees
