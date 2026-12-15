@@ -7,10 +7,10 @@ import { MIN_PREVIEW_SECRET_LENGTH, isUsablePreviewSecret, verifyPreviewToken } 
  * for as long as it is valid, and redirects to the entry's path. In draft mode the SDK's client
  * reads from the CMS preview endpoint with that token (`createCmsClient`'s `preview` option).
  *
- * A preview that can't go on (its token has expired, or the CMS refuses it for good) is ended, not
- * left to fail on every page (0.4.0): the client sends the browser to PREVIEW_END_PATH, where the
- * same route leaves draft mode, drops the token and says so on a page of its own. The site never
- * shows its published content in a preview's place.
+ * A preview that can't be shown (its token has expired, or the CMS refuses it) doesn't fail the site's
+ * pages (0.4.0): the client sends the browser to PREVIEW_ENDED_PATH, where the same route says so on a
+ * page of its own. Nothing is cleared until the editor leaves by that page's link, so every open tab
+ * says the same and none shows published content in the preview's place.
  *
  * Nothing here depends on a Next.js version: the site passes its own `draftMode()`, `cookies()` and
  * `redirect()`.
@@ -24,10 +24,10 @@ export const PREVIEW_PATH_PARAM = 'path';
 export const PREVIEW_TOKEN_PARAM = 'token';
 
 /**
- * Where the client sends a preview that has ended: the site's preview route, which every site has at
- * `/api/cms/preview`. The site passes it to its own `redirect()` (`CmsPreviewOptions.ended`).
+ * Where the client sends a preview that can't be shown: the site's preview route, which every site has
+ * at `/api/cms/preview`. The site passes it to its own `redirect()` (`CmsPreviewOptions.ended`).
  */
-export const PREVIEW_END_PATH = '/api/cms/preview?end=1';
+export const PREVIEW_ENDED_PATH = '/api/cms/preview?ended=1';
 
 const MAX_PATH_LENGTH = 2048;
 const NO_STORE = { 'cache-control': 'private, no-store', 'referrer-policy': 'no-referrer' } as const;
@@ -100,7 +100,7 @@ a { color: inherit; text-underline-offset: .2em }
 <main>
 <h1>Forskoðuninni er lokið</h1>
 <p>Forskoðun er opin í tíu mínútur og lokast líka ef ekki er hægt að birta drögin eins og þau eru. Veldu „Forskoða“ aftur í vefstjórninni til að opna nýja.</p>
-<p><a href="/">Skoða vefinn eins og hann er birtur</a></p>
+<p><a href="?end=1">Skoða vefinn eins og hann er birtur</a></p>
 </main>
 </body>
 </html>
@@ -116,10 +116,10 @@ a { color: inherit; text-underline-offset: .2em }
  * is enabled only after all of that has passed. Then 307 to the path, with the token in an
  * HttpOnly, SameSite=Lax cookie that expires with the token (Secure on https). Never cached.
  *
- * `?end` (PREVIEW_END_PATH) leaves draft mode, deletes the token cookie and goes on to `?ended`,
- * which only says that the preview has ended. They are two addresses so that reloading or restoring
- * the page in an old tab never ends a newer preview. Neither needs a token: all they can do is end
- * the browser's own preview.
+ * `?ended` (PREVIEW_ENDED_PATH) only says that the preview has ended: it changes nothing, so a tab
+ * left on it never ends a newer preview. Its link, `?end`, leaves: draft mode off, the token cookie
+ * deleted, and on to the site's home page. Neither needs a token: all they can do is end the
+ * browser's own preview.
  */
 export function createPreviewHandler(o: {
   /** The site's tenant slug (`CMS_TENANT`): a token for another tenant is refused. */
@@ -140,7 +140,7 @@ export function createPreviewHandler(o: {
       await o.disableDraftMode();
       // A past date, not `Max-Age=0`: Next.js drops that when it merges its own cookies in, and the cookie stays.
       const cookie = `${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`;
-      return new Response(null, { status: 307, headers: { location: `${url.pathname}?ended=1`, 'set-cookie': cookie, ...NO_STORE } });
+      return new Response(null, { status: 307, headers: { location: '/', 'set-cookie': cookie, ...NO_STORE } });
     }
     const token = url.searchParams.get(PREVIEW_TOKEN_PARAM) ?? '';
     let secrets: string[];
@@ -188,6 +188,9 @@ export async function readPreviewToken(o: {
   return value;
 }
 
+/** The codes of a preview that can't be shown: its own expiry, and the endpoint's refusals (§7.5). */
+const REFUSALS: ReadonlySet<string> = new Set(['expired', 'invalid_token', 'not_found', 'draft_invalid']);
+
 /** The preview can't be shown: the CMS's preview endpoint refused it or failed, or its token has expired (§7.5). */
 export class CmsPreviewError extends Error {
   constructor(
@@ -200,11 +203,11 @@ export class CmsPreviewError extends Error {
   }
 
   /**
-   * True when the preview is over: it has expired, or the endpoint itself refused it and said why.
-   * False for a failure that may pass (a 5xx, or an answer that isn't the endpoint's): the token may
-   * still be good, so the page fails as it does on any failed read, and a reload tries again.
+   * True when the preview has expired or the endpoint itself refused it. False for a failure that may
+   * pass by itself (a 5xx, or an answer that isn't the endpoint's): the page then fails as it does on
+   * any failed read, and a reload tries again.
    */
-  get final(): boolean {
-    return this.status < 500 && this.code !== 'error';
+  get refused(): boolean {
+    return REFUSALS.has(this.code);
   }
 }

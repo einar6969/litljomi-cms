@@ -11,7 +11,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { createRequire } from 'node:module';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { PREVIEW_COOKIE, PREVIEW_END_PATH, createCmsClient, createPreviewHandler, createRevalidateHandler, readPreviewToken, signPreviewToken, signWebhook } from '../index.ts';
+import { PREVIEW_COOKIE, PREVIEW_ENDED_PATH, createCmsClient, createPreviewHandler, createRevalidateHandler, readPreviewToken, signPreviewToken, signWebhook } from '../index.ts';
 
 // A test value only, 32 characters or more (MIN_PREVIEW_SECRET_LENGTH).
 const PREVIEW_SECRET = 'next-compat-preview-secret-0123456789';
@@ -167,16 +167,16 @@ describe(`the SDK on Next.js (${pkg ?? 'CMS_SDK_NEXT not set'})`, () => {
       expect(state.enabled).toBe(false);
     });
 
-    it('an expired preview leaves through this major’s redirect(), and the route turns draft mode off', async () => {
+    it('an expired preview leaves through this major’s redirect(), and leaving turns draft mode off', async () => {
       const client = createCmsClient({
         deliveryBaseUrl: 'https://cdn.example/delivery',
         tenant: TENANT,
         fetch: () => Promise.reject(new Error('nothing is fetched')),
-        preview: { cmsBaseUrl: 'https://cms.example', token: () => readPreviewToken({ draftMode: next.draftMode, cookies: next.cookies }), ended: () => next.redirect(PREVIEW_END_PATH) },
+        preview: { cmsBaseUrl: 'https://cms.example', token: () => readPreviewToken({ draftMode: next.draftMode, cookies: next.cookies }), ended: () => next.redirect(PREVIEW_ENDED_PATH) },
       });
       const page = requestStore({ draft: true, phase: 'render' });
       const thrown = await next.workAsyncStorage.run(workStore('/events/x'), () => next.workUnitAsyncStorage.run(page.store, () => client.getBundle().catch((e: unknown) => e)));
-      expect(next.getURLFromRedirectError(thrown)).toBe(PREVIEW_END_PATH);
+      expect(next.getURLFromRedirectError(thrown)).toBe(PREVIEW_ENDED_PATH);
 
       const handler = createPreviewHandler({
         tenant: TENANT,
@@ -185,7 +185,7 @@ describe(`the SDK on Next.js (${pkg ?? 'CMS_SDK_NEXT not set'})`, () => {
         disableDraftMode: async () => (await next.draftMode()).disable(),
       });
       const route = requestStore({ draft: true });
-      const res = await next.workAsyncStorage.run(workStore('/api/cms/preview'), () => next.workUnitAsyncStorage.run(route.store, () => handler(new Request(`https://site.example${PREVIEW_END_PATH}`))));
+      const res = await next.workAsyncStorage.run(workStore('/api/cms/preview'), () => next.workUnitAsyncStorage.run(route.store, () => handler(new Request('https://site.example/api/cms/preview?end=1'))));
       expect(res.status).toBe(307);
       expect(route.state.enabled).toBe(false);
     });

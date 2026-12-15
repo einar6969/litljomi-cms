@@ -19,7 +19,7 @@ export {
 export {
   CmsPreviewError,
   PREVIEW_COOKIE,
-  PREVIEW_END_PATH,
+  PREVIEW_ENDED_PATH,
   PREVIEW_PATH_PARAM,
   PREVIEW_TOKEN_PARAM,
   createPreviewHandler,

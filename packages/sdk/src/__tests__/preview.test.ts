@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   CmsPreviewError,
   PREVIEW_COOKIE,
-  PREVIEW_END_PATH,
+  PREVIEW_ENDED_PATH,
   createCmsClient,
   createPreviewHandler,
   parsePreviewSecrets,
@@ -106,32 +106,33 @@ describe('createPreviewHandler', () => {
 });
 
 describe('a preview that has ended', () => {
-  const query = Object.fromEntries(new URL(PREVIEW_END_PATH, 'https://site.example').searchParams);
-  it('leaves draft mode, deletes the token cookie and goes on to the page that says so', async () => {
+  it('the page that says so changes nothing, so no tab loses its preview to another', async () => {
     const { enableDraftMode, disableDraftMode, get } = setup();
-    const res = await get(query);
+    const res = await get(Object.fromEntries(new URL(PREVIEW_ENDED_PATH, 'https://site.example').searchParams));
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
+    expect(res.headers.get('set-cookie')).toBeNull();
+    const html = await res.text();
+    expect(html).toContain('<meta name="robots" content="noindex">');
+    expect(html).toContain('<a href="?end=1">');
+    expect(disableDraftMode).not.toHaveBeenCalled();
+    expect(enableDraftMode).not.toHaveBeenCalled();
+  });
+  it('its link leaves draft mode, deletes the token cookie and goes to the home page', async () => {
+    const { enableDraftMode, disableDraftMode, get } = setup();
+    const res = await get({ end: '1' });
     expect(res.status).toBe(307);
-    expect(res.headers.get('location')).toBe('/api/cms/preview?ended=1');
+    expect(res.headers.get('location')).toBe('/');
     expect(res.headers.get('set-cookie')).toBe(`${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(disableDraftMode).toHaveBeenCalledTimes(1);
     expect(enableDraftMode).not.toHaveBeenCalled();
   });
-  it('the page itself changes nothing, so reloading it never ends a newer preview', async () => {
-    const { enableDraftMode, disableDraftMode, get } = setup();
-    const res = await get({ ended: '1' });
-    expect(res.status).toBe(200);
-    expect(res.headers.get('content-type')).toBe('text/html; charset=utf-8');
-    expect(res.headers.get('cache-control')).toBe('private, no-store');
-    expect(res.headers.get('set-cookie')).toBeNull();
-    expect(await res.text()).toContain('<meta name="robots" content="noindex">');
-    expect(disableDraftMode).not.toHaveBeenCalled();
-    expect(enableDraftMode).not.toHaveBeenCalled();
-  });
-  it('works without usable secrets: it ends a preview and shows nothing of one', async () => {
+  it('both work without usable secrets: they show nothing of a preview', async () => {
     const { get } = setup({ secrets: () => [] });
-    expect((await get(query)).status).toBe(307);
     expect((await get({ ended: '1' })).status).toBe(200);
+    expect((await get({ end: '1' })).status).toBe(307);
   });
 });
 
@@ -173,7 +174,7 @@ describe('readPreviewToken', () => {
   it('draft mode without the cookie is an expired preview, never the published content', async () => {
     for (const value of [undefined, { value: '' }]) {
       const read = readPreviewToken({ draftMode: async () => ({ isEnabled: true }), cookies: async () => ({ get: () => value }) });
-      await expect(read).rejects.toMatchObject({ status: 401, code: 'expired', final: true });
+      await expect(read).rejects.toMatchObject({ status: 401, code: 'expired', refused: true });
     }
   });
 });
@@ -220,13 +221,13 @@ describe('createCmsClient in draft mode', () => {
     [401, 'invalid_token'],
     [404, 'not_found'],
     [422, 'draft_invalid'],
-  ])('a refusal by the endpoint (%i %s) ends the preview, and nothing published is read in its place', async (status, code) => {
+  ])('a refusal by the endpoint (%i %s) goes to the page that says so, and nothing published is read in its place', async (status, code) => {
     const { c, fetch, ended } = client('tok', () => json({ error: code }, status));
     await expect(c.getBundle()).rejects.toBeInstanceOf(Ended);
     expect(ended).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
-  it('an expired preview ends without asking the CMS', async () => {
+  it('an expired preview goes there without asking the CMS', async () => {
     const { c, fetch, ended } = client(async () => {
       throw new CmsPreviewError(401, 'expired');
     });
@@ -236,10 +237,10 @@ describe('createCmsClient in draft mode', () => {
   });
   it('a failure that may pass throws and leaves the preview: a 5xx, an answer that is not the endpoint’s, no connection', async () => {
     const cases: Array<[() => Response, object]> = [
-      [() => json({ error: 'error' }, 500), { status: 500, code: 'error', final: false }],
-      [() => new Response('<html>', { status: 502 }), { status: 502, code: 'error', final: false }],
-      [() => new Response('<html>', { status: 404 }), { status: 404, code: 'error', final: false }],
-      [() => json({ error: 'not_found' }, 503), { status: 503, final: false }],
+      [() => json({ error: 'error' }, 500), { status: 500, code: 'error', refused: false }],
+      [() => new Response('<html>', { status: 502 }), { status: 502, code: 'error', refused: false }],
+      [() => new Response('<html>', { status: 404 }), { status: 404, code: 'error', refused: false }],
+      [() => json({ error: 'rate_limited' }, 429), { status: 429, refused: false }],
       [() => { throw new TypeError('fetch failed'); }, { message: 'fetch failed' }],
     ];
     for (const [response, expected] of cases) {

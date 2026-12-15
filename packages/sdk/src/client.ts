@@ -53,8 +53,8 @@ export type CmsPreviewOptions = {
   /** The preview token for this request, or null outside draft mode: `readPreviewToken`. */
   token: () => Promise<string | null> | string | null;
   /**
-   * Called when the preview is over (CmsPreviewError `final`): the site's own
-   * `redirect(PREVIEW_END_PATH)`, which throws, so the page is not rendered.
+   * Called when the preview can't be shown (CmsPreviewError `refused`): the site's own
+   * `redirect(PREVIEW_ENDED_PATH)`, which throws, so the page is not rendered.
    */
   ended: () => never;
 };
@@ -222,7 +222,7 @@ export function createCmsClient(o: {
         const token = await o.preview.token();
         if (token) return await getPreviewBundle(o.preview, token);
       } catch (error) {
-        if (error instanceof CmsPreviewError && error.final) o.preview.ended();
+        if (error instanceof CmsPreviewError && error.refused) o.preview.ended();
         throw error;
       }
     }

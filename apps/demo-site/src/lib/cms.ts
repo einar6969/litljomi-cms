@@ -1,6 +1,6 @@
 import { cookies, draftMode } from 'next/headers';
 import { redirect } from 'next/navigation';
-import { PREVIEW_END_PATH, createCmsClient, readPreviewToken, type CmsClient } from '@litljomi/cms-sdk';
+import { PREVIEW_ENDED_PATH, createCmsClient, readPreviewToken, type CmsClient } from '@litljomi/cms-sdk';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -49,7 +49,7 @@ export function cms(): CmsClient {
         return env.CMS_PREVIEW_BASE_URL;
       },
       token: () => readPreviewToken({ draftMode, cookies }),
-      ended: () => redirect(PREVIEW_END_PATH),
+      ended: () => redirect(PREVIEW_ENDED_PATH),
     },
   });
 }

@@ -1,10 +1,10 @@
 // A preview on the built site (architecture §7.5), against a stand-in for the CMS's preview endpoint: what
-// ends a preview, what only fails it for a moment, and that a visitor never notices either.
+// a preview that can't be shown says, what only fails it for a moment, and that a visitor never notices either.
 import { readFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PREVIEW_END_PATH, signPreviewToken, type Bundle } from '@litljomi/cms-sdk';
+import { PREVIEW_ENDED_PATH, signPreviewToken, type Bundle } from '@litljomi/cms-sdk';
 import { FIXTURES_ROOT } from './fixture-server.ts';
 import { PREVIEW_SECRET, startSite, type RunningSite } from './harness.ts';
 
@@ -44,18 +44,25 @@ async function previewing(): Promise<Browser> {
   expect(await (await browser.get('/events/x')).text()).toContain(DRAFT);
   return browser;
 }
-/** The preview is over on `path`: the browser ends on the page that says so, and then sees the site as anyone does. */
-async function expectEnded(browser: Browser, path: string) {
-  const refused = await browser.get(path);
-  expect([refused.status, refused.headers.get('location')]).toEqual([307, PREVIEW_END_PATH]);
-  const left = await browser.get(PREVIEW_END_PATH);
-  expect([left.status, left.headers.get('location')]).toEqual([307, '/api/cms/preview?ended=1']);
+/**
+ * The preview can't be shown: every page goes to the one that says so, again and again (another tab of
+ * the browser sends the same cookies), and published content never stands in for it. Leaving by that
+ * page's link makes the browser a visitor's.
+ */
+async function expectEnded(browser: Browser) {
+  for (const path of ['/events/x', '/events', '/events/x']) {
+    const refused = await browser.get(path);
+    expect([path, refused.status, refused.headers.get('location')]).toEqual([path, 307, PREVIEW_ENDED_PATH]);
+    const said = await browser.get(PREVIEW_ENDED_PATH);
+    expect(said.status).toBe(200);
+    const html = await said.text();
+    expect(html).not.toContain(PUBLISHED);
+    expect(html).not.toContain(DRAFT);
+    expect(html).toContain('href="?end=1"');
+  }
+  const left = await browser.get('/api/cms/preview?end=1');
+  expect([left.status, left.headers.get('location')]).toEqual([307, '/']);
   expect([...browser.cookies]).toEqual([]);
-  const said = await browser.get('/api/cms/preview?ended=1');
-  expect(said.status).toBe(200);
-  const html = await said.text();
-  expect(html).not.toContain(PUBLISHED);
-  expect(html).not.toContain(DRAFT);
   const after = await browser.get('/events/x');
   expect(after.status).toBe(200);
   expect(await after.text()).toContain(PUBLISHED);
@@ -82,18 +89,24 @@ describe('preview on the built demo site', () => {
     [401, 'invalid_token'],
     [404, 'not_found'],
     [422, 'draft_invalid'],
-  ])('a refusal (%i %s) ends the preview on any page', async (status, error) => {
-    for (const path of ['/events/x', '/events']) {
-      const browser = await previewing();
-      answer = { status, body: { error } };
-      await expectEnded(browser, path);
-    }
+  ])('a refusal (%i %s) is said on every page until the editor leaves', async (status, error) => {
+    const browser = await previewing();
+    answer = { status, body: { error } };
+    await expectEnded(browser);
   });
 
-  it('an expired preview ends, and never shows the published page in its place', async () => {
+  it('an expired preview is said so too, and never shows the published page in its place', async () => {
     const browser = await previewing();
-    browser.cookies.delete('cms-preview'); // as the browser does at the cookie's Max-Age, the token's expiry
-    await expectEnded(browser, '/events/x');
+    browser.cookies.delete('cms-preview'); // as the browser does at the cookie's expiry, the token's own
+    await expectEnded(browser);
+  });
+
+  it('a draft that could not be published shows again once it can, on the same token', async () => {
+    const browser = await previewing();
+    answer = { status: 422, body: { error: 'draft_invalid' } };
+    expect((await browser.get('/events/x')).status).toBe(307);
+    answer = { status: 200, body: draftBundle };
+    expect(await (await browser.get('/events/x')).text()).toContain(DRAFT);
   });
 
   it('a failure of the CMS fails the page and keeps the preview: the next load shows the draft again', async () => {

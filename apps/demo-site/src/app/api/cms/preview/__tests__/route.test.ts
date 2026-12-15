@@ -40,9 +40,10 @@ describe('GET /api/cms/preview', () => {
     expect((await get(`token=${token('demo', 'q'.repeat(32))}&path=/`)).status).toBe(401);
     expect(enable).not.toHaveBeenCalled();
   });
-  it('ends a preview: draft mode off and the token cookie deleted', async () => {
+  it('leaves a preview: draft mode off, the token cookie deleted, and on to the home page', async () => {
     const res = await get('end=1');
-    expect(res.headers.get('location')).toBe('/api/cms/preview?ended=1');
+    expect(res.headers.get('location')).toBe('/');
+    expect(res.headers.get('set-cookie')).toContain(`${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970`);
     expect(disable).toHaveBeenCalledTimes(1);
   });
   it('a missing CMS_PREVIEW_SECRETS gives a plain 500', async () => {
