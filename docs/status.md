@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-15, after the deployment of `55d087a`: no difference. Both Vercel projects serve `55d087a` from `production`, and the 63 applied migrations equal `supabase/migrations/`. It was the first deploy under decision 93's check: `main`'s own run of that commit, database job included, passed before the push, and the push started no CI run. Nothing waits to be deployed.
+Last compared with the live systems on 2026-12-15, after the deployment of `57cd011` (#187, tenant brand marks and account names): no difference. Both Vercel projects serve `57cd011` from `production`; no migration went out, and the 63 applied migrations equal `supabase/migrations/`. `main`'s own run of that commit, database job included, passed before the push. After it, a publish and an unpublish on `demo` were notified and live on the first attempt (4.6 s and 3.3 s), the sweep's `worker_*` calls answered without error each minute, `authenticated` kept `statement_timeout=3s`, and the CMS, the demo site and the clients' sites answered 200. Nothing waits to be deployed.
 
 ## Clients
 
@@ -31,6 +31,8 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
+| **Account names** (#187) | Deployed. No existing account has a name yet: the editor shows „Aðgangur“ and „Góðan daginn.“ for them | Einar runs `provision editor-name` per account ([operations.md](operations.md), section 5) |
+| **Tenant brand marks** (#187) | Deployed. No module has a `branding.mark` yet: every tenant keeps its initial | Einar sends the SVGs ([onboarding.md](onboarding.md), step 2, says which); each goes in its module by pull request |
 | R11, R15, R17 | Below, independent of each other | Einar's word; R17 with the next migration at the latest |
 
 ## Coming up
