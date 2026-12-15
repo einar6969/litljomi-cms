@@ -270,8 +270,9 @@ describe('the set-password step (PW-03)', () => {
     await expect(confirmSignIn(form({ token_hash: b.tokenHash, type: 'invite', next: '/t/acme' }))).rejects.toThrow(SET_PASSWORD);
     const session = await jarSession();
     expect(session?.user.id).toBe(b.user.id);
-    const stored = JSON.parse(jar.get(PASSWORD_STEP_COOKIE)!) as { sessionId: string; next: string };
-    expect(stored).toEqual({ sessionId: JSON.parse(Buffer.from(session!.access_token.split('.')[1]!, 'base64url').toString()).session_id, next: '/t/acme' });
+    // An invitation's step is marked so, which makes the set-password page ask for the name too.
+    const stored = JSON.parse(jar.get(PASSWORD_STEP_COOKIE)!) as { sessionId: string; next: string; invite: boolean };
+    expect(stored).toEqual({ sessionId: JSON.parse(Buffer.from(session!.access_token.split('.')[1]!, 'base64url').toString()).session_id, next: '/t/acme', invite: true });
 
     for (const path of ['/', '/t/acme', '/console']) {
       expect((await proxy(path)).headers.get('location'), path).toBe(`${CMS}/auth/password`);

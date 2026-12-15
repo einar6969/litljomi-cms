@@ -144,7 +144,7 @@ A module exports one typed manifest (`packages/schema/src/module.ts`):
 |---|---|
 | `tenant` | The slug in `cms.tenants` |
 | `locale` | The content's locale, one per tenant. The editor's interface is Icelandic for every tenant |
-| `branding` | The tenant's name, and an optional `shortName` for browser titles (`{page} \| {shortName} Vefstjórn`) |
+| `branding` | The tenant's name, an optional `shortName` for browser titles (`{page} \| {shortName} Vefstjórn`), and an optional `mark`: the tenant's brand mark as SVG markup, shown in place of its initial in the sidebar, the tenant chooser and the account page. `defineModule` accepts one `<svg>` with a `viewBox`, at most 8 KB, with no script, `foreignObject`, embedded image or event attribute; the editor shows it through an `<img>` of a data URI. Logos are Einar's: they live in the module, with no upload |
 | `types` | Content types: library types with overrides, and the tenant's own |
 | `structure` | Editor navigation: groups, order, singletons |
 | `site` | Per type shown on the site: `checks(entry, release, previousRelease)`, the pages where the entry must be present or absent (§7.4); and `path(entry)` for a type with a page of its own, which is also why its entries need a slug. A type shown only on shared pages has no `path`, and its entries need no slug |
@@ -261,6 +261,8 @@ Supabase Auth, with one pool of users for editors and platform admins.
 **Accepted limits** (decisions 38, 62, 72 and 72.4): no CAPTCHA; no password rule beyond Auth's minimum of 6 characters; guesses spread over many addresses aren't limited; TOTP guesses have only Auth's rate limit; and Auth's own public `/otp` endpoint reveals whether an address has an account, though the CMS's forms don't. From one address, Auth allows about 150 password attempts per 5 minutes, shared with session refresh, and about 8,700 code attempts a day.
 
 **Changing a password when signed in.** The account page asks for the current password and proves it by signing in with it from the browser, then sets the new one, after the TOTP code where the account has one. That check belongs to the form, not to the server: Auth itself accepts a change from any session under 24 hours old (`aal2` where there is an authenticator). `update_password_require_current_password` stays off because it would break „Gleymt lykilorð?“, whose session Auth reports as `otp`. Changing a password ends the account's other sessions.
+
+**The account's name.** Auth's `user_metadata.full_name`: written by the editor when accepting an invitation (with the password, in one call to Auth) and on the account page, both from the browser with the account's own session, and by Einar with `provision editor-name`. The set-password step records whether the link was an invitation, so a reset never asks for it; that mark decides nothing else. Every reader and writer normalises it by one rule (`packages/schema/src/account-name.ts`). It is presentation only, seen by its own account alone: the account can write its own metadata, so nothing reads the name for access, and it carries no role, membership or tenant.
 
 **A known weakness.** Emailed links and the console's TOTP code are verified by a server action, so Auth's limits on those attempts count the CMS server's addresses and not the visitor's (S34 in [status.md](status.md)). An outsider can use up the links' limit; only a signed-in platform admin reaches the TOTP code.
 

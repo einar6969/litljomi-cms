@@ -16,7 +16,7 @@ vi.mock('next/link', () => ({
   },
 }));
 
-const { TenantOverview } = await import('../TenantOverview');
+const { greeting, TenantOverview } = await import('../TenantOverview');
 
 type Overview = React.ComponentProps<typeof TenantOverview>['overview'];
 
@@ -50,6 +50,23 @@ describe('the tenant overview', () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toContain('<h1 class="kicker">Acme</h1>');
     expect(html).toContain(t.tenant.greeting);
+  });
+
+  it('greets an account with a name by its given name, under the same tenant kicker', () => {
+    const html = renderToStaticMarkup(
+      <TenantOverview tenantSlug="acme" tenantName="Acme" givenName="Dagný" structure={[]} typeLabel={typeLabel} overview={overview()} now={NOW} missingAlt={null} />,
+    );
+    expect(html).toContain('<h1 class="kicker">Acme</h1>');
+    expect(html).toContain('<p class="greet">Góðan daginn, Dagný.</p>');
+  });
+
+  it('keeps „Góðan daginn.“ for an account without a name', () => {
+    expect(greeting(null)).toBe('Góðan daginn.');
+    expect(greeting(undefined)).toBe('Góðan daginn.');
+    expect(greeting('Jón-Gunnar')).toBe('Góðan daginn, Jón-Gunnar.');
+    // A name goes in as it is: no replacement pattern in it is read as one.
+    expect(greeting("$&$'x")).toBe("Góðan daginn, $&$'x.");
+    expect(render()).toContain('<p class="greet">Góðan daginn.</p>');
   });
 
   it('labels the band by its heading', () => {

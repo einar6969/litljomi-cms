@@ -32,10 +32,26 @@ describe('the set-password step (PW-03)', () => {
   });
 
   describe('passwordStepOf', () => {
-    const raw = encodePasswordStep({ sessionId: SESSION, next: '/t/acme' });
+    const raw = encodePasswordStep({ sessionId: SESSION, next: '/t/acme', invite: false });
 
     it('gives the step stored for the session of the access token', () => {
-      expect(passwordStepOf(raw, token({ session_id: SESSION }))).toEqual({ sessionId: SESSION, next: '/t/acme' });
+      expect(passwordStepOf(raw, token({ session_id: SESSION }))).toEqual({ sessionId: SESSION, next: '/t/acme', invite: false });
+    });
+
+    it("keeps an invitation's mark, which asks for the name too", () => {
+      const invite = encodePasswordStep({ sessionId: SESSION, next: '/', invite: true });
+      expect(passwordStepOf(invite, token({ session_id: SESSION }))).toEqual({ sessionId: SESSION, next: '/', invite: true });
+    });
+
+    it('reads a step stored before the mark existed as a reset, and still applies it', () => {
+      const old = JSON.stringify({ sessionId: SESSION, next: '/t/acme' });
+      expect(passwordStepOf(old, token({ session_id: SESSION }))).toEqual({ sessionId: SESSION, next: '/t/acme', invite: false });
+    });
+
+    it('reads anything but true as no invitation, and still applies the step', () => {
+      for (const invite of ['true', 1, null, {}]) {
+        expect(passwordStepOf(JSON.stringify({ sessionId: SESSION, next: '/', invite }), token({ session_id: SESSION }))?.invite).toBe(false);
+      }
     });
 
     it('gives null for another session, such as one a later password sign-in made', () => {

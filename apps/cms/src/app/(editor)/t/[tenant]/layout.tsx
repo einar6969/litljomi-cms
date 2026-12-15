@@ -3,10 +3,9 @@ import type { ReactNode } from 'react';
 import { supportsDocuments } from '@litljomi/cms-schema';
 import { navSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
-import { requireUser } from '@/lib/auth/session';
-import { createEditorClient } from '@/lib/supabase/server';
+import { currentUser } from '@/lib/auth/session';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getModule } from '@/modules/registry';
+import { getMark, getModule } from '@/modules/registry';
 import { Notice } from '@/ui/Notice';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
@@ -20,15 +19,15 @@ type Props = { children: ReactNode; params: Promise<{ tenant: string }> };
 // so each resolves the tenant itself (currentTenant) and renders nothing for an inactive one.
 export default async function TenantLayout({ children, params }: Props) {
   const { tenant: slug } = await params;
-  const { email } = await requireUser(await createEditorClient());
+  const { email, name } = await currentUser();
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   const active = isActive(tenant);
   const sections = active ? navSections(getModule(tenant.slug)?.structure ?? []) : [];
   // A suspended tenant's pages are not shown, its account page included: the entry leads outside it.
-  const account = { email, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
+  const account = { email, name, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
   const documents = supportsDocuments(getModule(tenant.slug) ?? { types: [] });
-  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents }} sections={sections} account={account} />;
+  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, mark: getMark(tenant.slug) }} sections={sections} account={account} />;
   return (
     <Shell sidebar={sidebar}>
       {active ? (

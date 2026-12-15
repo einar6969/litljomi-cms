@@ -4,7 +4,7 @@ import { describedByOf, Field, FieldGroup, fieldErrorId, fieldHelpId } from '../
 
 // Task 31 spec-quality r1: help and error text sit outside the <label>, so they never become part
 // of the control's accessible name; the control refers to them with aria-describedby.
-const render = (props: { help?: string; error?: string; required?: boolean }) =>
+const render = (props: { help?: string; error?: string; required?: boolean; labelHidden?: boolean }) =>
   renderToStaticMarkup(
     <Field label="Titill" htmlFor="title" {...props}>
       <input id="title" />
@@ -28,6 +28,11 @@ describe('Field', () => {
     expect(fieldHelpId('title')).toBe('title-help');
     expect(fieldErrorId('title')).toBe('title-error');
     expect(html).toMatch(/<\/label><span id="title-help"[^>]*>Hjálp<\/span><span id="title-error" role="alert"[^>]*>Villa<\/span>/);
+  });
+
+  it('keeps a hidden label in the label, for the control\'s name, but out of sight', () => {
+    expect(labelOf(render({ labelHidden: true }))).toContain('<span class="lab sr-only">Titill</span>');
+    expect(labelOf(render({}))).toContain('<span class="lab">Titill</span>');
   });
 
   it('renders neither span without help or error', () => {

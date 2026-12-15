@@ -6,6 +6,7 @@ import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { listMyTenants } from '@/lib/tenant';
+import { getMark } from '@/modules/registry';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
@@ -20,9 +21,9 @@ export default async function AccountPage() {
   const account = await loadAccount(client);
   const tenants = await listMyTenants(client);
   return (
-    <Shell sidebar={<Sidebar account={{ email: account.email, href: '/account' }} />}>
+    <Shell sidebar={<Sidebar account={{ email: account.email, name: account.name, href: '/account' }} />}>
       <TopBar title={t.app.title} crumbs={[{ label: t.account.title }]} />
-      <AccountView {...account} sites={tenants.map((tenant) => ({ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }))} signOut={signOut} />
+      <AccountView {...account} sites={tenants.map((tenant) => ({ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}`, mark: getMark(tenant.slug) }))} signOut={signOut} />
     </Shell>
   );
 }

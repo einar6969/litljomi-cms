@@ -11,13 +11,20 @@ import { Icon } from './Icon';
 import { useShell } from './Shell';
 import { Wordmark } from './Wordmark';
 import { LinkPending } from './LinkPending';
+import { TenantMark } from './TenantMark';
 
 type Props = {
-  /** `documents`: the module takes PDFs (`supportsDocuments`), so the library is „Myndir og skjöl“. */
-  tenant?: { slug: string; name: string; documents?: boolean };
+  /**
+   * `documents`: the module takes PDFs (`supportsDocuments`), so the library is „Myndir og skjöl“.
+   * `mark`: the module's brand mark (`branding.mark`), shown in place of the initial.
+   */
+  tenant?: { slug: string; name: string; documents?: boolean; mark?: string };
   sections?: NavSection[];
-  /** The signed-in account: its address, shown in the account entry, and where that entry leads. */
-  account: { email: string; href: string };
+  /**
+   * The signed-in account: its name and address, shown in the account entry, and where that entry
+   * leads. Without a name the entry says „Aðgangur“ over the address.
+   */
+  account: { email: string; name?: string | null; href: string };
 };
 
 /** A sidebar link, with `aria-current` on its page. */
@@ -31,8 +38,9 @@ function NavLink({ href, here, children }: { href: string; here: boolean; childr
 }
 
 /**
- * The sidebar: the wordmark, the tenant, its content types, media library and trash, help, and the account
- * entry, which says who is signed in and opens the account page ("Skrá út" is there).
+ * The sidebar: the wordmark, the tenant (its brand mark or initial, and its name), its content types,
+ * media library and trash, help, and the account entry, which says who is signed in (their name and
+ * address) and opens the account page ("Skrá út" is there).
  */
 export function Sidebar({ tenant, sections = [], account }: Props) {
   const pathname = usePathname();
@@ -52,9 +60,7 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
       {tenant ? (
         <>
           <Link href={base} className="ten" data-testid="header-tenant">
-            <span className="tile" aria-hidden="true">
-              {tenant.name.charAt(0).toUpperCase()}
-            </span>
+            <TenantMark name={tenant.name} mark={tenant.mark} className="tile" />
             <span>{tenant.name}</span>
           </Link>
           <nav aria-label={t.tenant.navigation}>
@@ -104,7 +110,9 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
             <Link href={account.href} className="acct" aria-current={pathname === account.href ? 'page' : undefined} data-testid="account-entry">
               <Icon name="user" />
               <span className="acct-t">
-                {t.account.title}
+                <span className="acct-name" data-testid="account-name">
+                  {account.name ?? t.account.title}
+                </span>
                 <span className="acct-mail">{account.email}</span>
               </span>
               <LinkPending />

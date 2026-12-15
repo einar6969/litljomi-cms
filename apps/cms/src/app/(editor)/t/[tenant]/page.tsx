@@ -1,4 +1,4 @@
-import { previewMediaPath } from '@litljomi/cms-schema';
+import { givenNameOf, previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { parseChangesParam } from '@/editor/overview';
@@ -8,6 +8,7 @@ import { countLibraryFiles } from '@/editor/server/library';
 import { structureLabel } from '@/editor/structure';
 import { TenantOverview } from '@/editor/TenantOverview';
 import { t } from '@/i18n/is';
+import { currentUser } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
@@ -22,9 +23,10 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
   return tenantMetadata((await params).tenant, () => t.tenant.home);
 }
 
-// A tenant's start page: its name over a greeting, and the overview of its site and content, read
-// under the editor's session. There is no top bar here from 1024 px up. The layout shows the "Vefur
-// óvirkur" notice for an inactive tenant; this page renders nothing then and reads nothing.
+// A tenant's start page: its name over a greeting (by the editor's given name when the account has
+// one), and the overview of its site and content, read under the editor's session. There is no top
+// bar here from 1024 px up. The layout shows the "Vefur óvirkur" notice for an inactive tenant; this
+// page renders nothing then and reads nothing.
 export default async function TenantHome({ params, searchParams }: Props) {
   const { tenant: slug } = await params;
   const { breytingar } = await searchParams;
@@ -38,7 +40,8 @@ export default async function TenantHome({ params, searchParams }: Props) {
     return found ? previewMediaPath(found) : null;
   };
   // The nudge's count is the library's own „Alt vantar“ filter, as a head count; null if unread.
-  const [overview, [missingAlt]] = await Promise.all([
+  const [{ name }, overview, [missingAlt]] = await Promise.all([
+    currentUser(),
     loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting: parseChangesParam(breytingar), mediaPathOf }),
     countLibraryFiles(client, tenant.id, '', ['missing-alt']).catch(() => [null]),
   ]);
@@ -48,7 +51,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
     <>
       <TopBar title={t.app.title} home />
       <main className="page page-home">
-        <TenantOverview tenantSlug={tenant.slug} tenantName={tenant.name} structure={structure} typeLabel={typeLabel} overview={overview} now={new Date()} missingAlt={missingAlt ?? null} />
+        <TenantOverview tenantSlug={tenant.slug} tenantName={tenant.name} givenName={name ? givenNameOf(name) : null} structure={structure} typeLabel={typeLabel} overview={overview} now={new Date()} missingAlt={missingAlt ?? null} />
       </main>
     </>
   );

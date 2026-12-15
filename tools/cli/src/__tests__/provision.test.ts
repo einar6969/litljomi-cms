@@ -1048,6 +1048,120 @@ describe('provision editor', () => {
 // Review focus 2: a rerun after a partial failure finishes the job and creates no duplicate. A small
 // stateful project: `dropReply` applies the next matching write and loses its answer, `dropCall`
 // loses the connection before the write. What each rerun sees comes from what the first run left.
+describe('provision editor-name', () => {
+  const USER = `/auth/v1/admin/users/${USER_ID}`;
+  const LIST = '/auth/v1/admin/users';
+  const nameArgs = (...who: string[]) => ['provision', 'editor-name', ...who, '--name', '  Dagný   Ósk Jónsdóttir ', ...common];
+  const byId = nameArgs('--user-id', USER_ID);
+  const META = { email_verified: true, sub: USER_ID, note: { kept: [1, 2] } };
+  // Auth's answers: the user as read, and after a write the keys merged as GoTrue merges them.
+  const auth = (opts: { before?: unknown; after?: (sent: Record<string, unknown>) => unknown; put?: Response } = {}): Handler => (c) => {
+    const where = new URL(c.url).pathname;
+    if (where === USER && c.init.method === 'GET') return json(200, { id: USER_ID, user_metadata: opts.before === undefined ? META : opts.before });
+    if (where === USER && c.init.method === 'PUT') {
+      if (opts.put) return opts.put;
+      const sent = (c.body as { user_metadata: Record<string, unknown> }).user_metadata;
+      const merged = opts.after ? opts.after(sent) : { ...(opts.before === undefined ? META : (opts.before as object)), ...sent };
+      return json(200, { id: USER_ID, user_metadata: merged });
+    }
+    if (where === LIST) return json(200, { users: [{ id: USER_ID, email: 'Editor@Example.is' }] });
+    return json(404, {});
+  };
+
+  it('reads the user, then writes only full_name, normalised, and says so', async () => {
+    const r = await run(byId, { handler: auth() });
+    expect(r.code).toBe(0);
+    expect(r.calls.map((c) => `${c.init.method} ${path(c)}`)).toEqual([`GET ${USER}`, `PUT ${USER}`]);
+    const put = r.calls[1] as Call;
+    expect(put.body).toEqual({ user_metadata: { full_name: 'Dagný Ósk Jónsdóttir' } });
+    expect(header(put, 'apikey')).toBe(KEY);
+    expect(header(put, 'Content-Type')).toBe('application/json');
+    expect(r.out).toEqual([`target: ${REF}.supabase.co`, `user ${USER_ID}`, `user ${USER_ID}: name set to "Dagný Ósk Jónsdóttir"`]);
+    expect(r.err).toEqual([]);
+  });
+
+  it('finds the user by email, whatever its case', async () => {
+    const r = await run(nameArgs('--email', 'editor@example.is'), { handler: auth() });
+    expect(r.code).toBe(0);
+    expect(r.calls.map((c) => new URL(c.url).pathname)).toEqual([LIST, USER, USER]);
+    expect(r.out).toContain(`user editor@example.is: ${USER_ID}`);
+  });
+
+  it('changes nothing when no user has the email', async () => {
+    const r = await run(nameArgs('--email', 'nobody@example.is'), { handler: (c) => (new URL(c.url).pathname === LIST ? json(200, { users: [] }) : json(500, {})) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).toContain('FAILED: no user with email nobody@example.is was found in the Auth users list');
+    expect(r.calls.filter((c) => c.init.method === 'PUT')).toEqual([]);
+  });
+
+  it('changes nothing when the user cannot be read', async () => {
+    const r = await run(byId, { handler: (c) => (c.init.method === 'GET' ? json(404, { error_code: 'user_not_found', msg: 'User not found' }) : json(500, {})) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).toContain(`FAILED: reading user ${USER_ID}: HTTP 404 user_not_found User not found; nothing was changed`);
+    expect(r.calls.filter((c) => c.init.method === 'PUT')).toEqual([]);
+  });
+
+  it('works for a user with no metadata yet', async () => {
+    const r = await run(byId, { handler: auth({ before: null }) });
+    expect(r.code).toBe(0);
+  });
+
+  it('reports a refused write', async () => {
+    const r = await run(byId, { handler: auth({ put: json(422, { error_code: 'validation_failed', msg: 'bad' }) }) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).toContain(`FAILED: setting the name of user ${USER_ID}: HTTP 422 validation_failed bad`);
+  });
+
+  it('fails when the answer does not hold the name it wrote', async () => {
+    const r = await run(byId, { handler: auth({ after: () => META }) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).toContain(`FAILED: unexpected response when setting the name of user ${USER_ID}`);
+  });
+
+  it('fails, naming them, when other metadata changed with the name', async () => {
+    const r = await run(byId, { handler: auth({ after: (sent) => ({ ...sent, sub: USER_ID }) }) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).toContain(`FAILED: the name of user ${USER_ID} was set, but other metadata changed too: "email_verified", "note"`);
+  });
+
+  it('prints a changed key the account wrote as a JSON string, so no control character reaches the terminal raw', async () => {
+    const key = '\u001b]0;title\u0007';
+    const r = await run(byId, { handler: auth({ before: { [key]: 1 }, after: (sent) => ({ ...sent, [key]: 2 }) }) });
+    expect(r.code).toBe(1);
+    expect(r.err.join('\n')).not.toContain('\u001b');
+    expect(r.err.join('\n')).toContain('"\\u001b]0;title\\u0007"');
+  });
+
+  it('escapes DEL, C1 and bidi controls in a printed key too, which JSON leaves raw', async () => {
+    const key = '\u009b31m\u007f\u202Ex';
+    const r = await run(byId, { handler: auth({ before: { [key]: 1 }, after: (sent) => ({ ...sent, [key]: 2 }) }) });
+    const text = r.err.join('\n');
+    expect(text).not.toMatch(/[\u007f-\u009f\u202e]/);
+    expect(text).toContain('"\\u009b31m\\u007f\\u202ex"');
+  });
+
+  it('replaces a name the user already had, and counts no other change', async () => {
+    const r = await run(byId, { handler: auth({ before: { ...META, full_name: 'Gamalt Nafn' } }) });
+    expect(r.code).toBe(0);
+  });
+
+  it.each([
+    ['no --name', ['provision', 'editor-name', '--user-id', USER_ID, ...common], '--name is required'],
+    ['a name with no letter', ['provision', 'editor-name', '--user-id', USER_ID, '--name', ' 42 ', ...common], '--name must hold a letter and at most 80 characters'],
+    ['a name too long', ['provision', 'editor-name', '--user-id', USER_ID, '--name', 'a'.repeat(81), ...common], '--name must hold a letter'],
+    ['both --email and --user-id', ['provision', 'editor-name', '--email', 'a@b.is', '--user-id', USER_ID, '--name', 'A', ...common], 'give exactly one of --email and --user-id'],
+    ['neither', ['provision', 'editor-name', '--name', 'A', ...common], 'give exactly one of --email and --user-id'],
+    ['a bad user id', ['provision', 'editor-name', '--user-id', 'x', '--name', 'A', ...common], '--user-id has an unexpected form'],
+    ['a tenant id, which it does not take', ['provision', 'editor-name', '--user-id', USER_ID, '--name', 'A', '--tenant-id', TENANT_A, ...common], ''],
+  ])('refuses %s before reading the env file or sending anything', async (_case, args, message) => {
+    const r = await run(args);
+    expect(r.code).toBe(2);
+    expect(r.err.join('\n')).toContain(message);
+    expect(r.fileReads).toBe(0);
+    expect(r.calls).toEqual([]);
+  });
+});
+
 describe('provision: a rerun after a partial failure', () => {
   const dropped = () => Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNRESET' } });
   const EMAIL = 'editor@example.is';

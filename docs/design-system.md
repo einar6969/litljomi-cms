@@ -66,11 +66,11 @@ The platform console is the one dark surface (`.console`); there green may also 
 
 ### Shell
 
-A sidebar with the tenant, the content types in the module's own groups and names, the library and the trash, with help and the account at its foot. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
+A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
 
 ### The start page
 
-The tenant's name as a mono kicker (the page's h1) over „Góðan daginn.“ at 32 px, and the site's address as a quiet link whose dot is green only when the site is confirmed. One sentence says what waits for publishing, and the waiting entries follow it: up to eight, each with its list picture (when its type has one), title, type, time and pill; a refusal says just „Ekki hægt að birta“, and the entry itself says what to fix. „Sýna allar“ opens every one. Entries that are deleted but whose withdrawal is not yet confirmed keep counting, so the page fails closed. „Nýlegar breytingar“ follows as a compact table, one line a row from 768 px. Beside them, from 1024 px: the content types with their counts and a quiet „+“, the pages with their pills, and a nudge to the library's „Vantar alt-texta“ tab only when images lack alt text.
+The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: „Góðan daginn, {given name}.“, the first word of the account's name, or „Góðan daginn.“ without one; and the site's address as a quiet link whose dot is green only when the site is confirmed. One sentence says what waits for publishing, and the waiting entries follow it: up to eight, each with its list picture (when its type has one), title, type, time and pill; a refusal says just „Ekki hægt að birta“, and the entry itself says what to fix. „Sýna allar“ opens every one. Entries that are deleted but whose withdrawal is not yet confirmed keep counting, so the page fails closed. „Nýlegar breytingar“ follows as a compact table, one line a row from 768 px. Beside them, from 1024 px: the content types with their counts and a quiet „+“, the pages with their pills, and a nudge to the library's „Vantar alt-texta“ tab only when images lack alt text.
 
 ### Content lists
 
@@ -102,7 +102,8 @@ The tenant's name as a mono kicker (the page's h1) over „Góðan daginn.“ at
 
 ### Account, sign-in and the rest
 
-- **Account** is settings rows: a label with its line of help on the left, the value or control on the right, hairlines between. „Breyta lykilorði“ opens the form in place; a change closes it and says so in the row.
+- **Account** is settings rows: a label with its line of help on the left, the value or control on the right, hairlines between. „Nafn“ comes first. „Breyta nafni“ and „Breyta lykilorði“ open their forms in place; a change closes the form and says so in the row.
+- **Accepting an invitation** is headed „Settu upp aðganginn þinn“ and asks for the name above the password, with the account row's label and help; its button is „Halda áfram“. A reset keeps „Veldu lykilorð“ and „Vista lykilorð“ and asks for the password alone.
 - **Sign-in** is a split layout: the form centred at 380 px with a 32 px heading and 44 px controls, „Gleymt lykilorð?“ on the password label's line, and the ink panel with Skýið beside it. Every password, code and link page uses the same frame (`ui/AuthFrame`).
 - **The trash, the tenant chooser, error and not-found** use the content list's hairline rows and its headings. In the trash, „Eyða endanlega“ asks in a dialog, which also says why it was refused and where the item is used; „Endurheimta“ acts at once; an empty trash says so and how long items are kept. Help is a centred dialog.
 

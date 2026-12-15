@@ -13,13 +13,18 @@ export const SET_PASSWORD_PATH = '/auth/password';
 /** The step's cookie: httpOnly, same-site lax, for every path (app/auth/password/step.ts writes it). */
 export const PASSWORD_STEP_COOKIE = 'cms-set-password';
 
-export type PasswordStep = { sessionId: string; next: string };
+/**
+ * `invite`: the link was an invitation, so the set-password page also asks for the account's name.
+ * A reset's step has it false; so does a step stored before it existed, which then counts as a reset.
+ * It decides only whether the name is asked, never whether the step applies.
+ */
+export type PasswordStep = { sessionId: string; next: string; invite: boolean };
 
 // Auth's session ids are UUIDs.
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The cookie value of a step. */
-export const encodePasswordStep = (step: PasswordStep): string => JSON.stringify({ sessionId: step.sessionId, next: step.next });
+export const encodePasswordStep = (step: PasswordStep): string => JSON.stringify({ sessionId: step.sessionId, next: step.next, invite: step.invite });
 
 /**
  * The `session_id` claim of an access token, or null. The token's signature is not checked here: the
@@ -51,8 +56,8 @@ function parse(raw: string | undefined): PasswordStep | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { sessionId, next } = value as Record<string, unknown>;
-    return typeof sessionId === 'string' && UUID.test(sessionId) && typeof next === 'string' ? { sessionId, next } : null;
+    const { sessionId, next, invite } = value as Record<string, unknown>;
+    return typeof sessionId === 'string' && UUID.test(sessionId) && typeof next === 'string' ? { sessionId, next, invite: invite === true } : null;
   } catch {
     return null;
   }

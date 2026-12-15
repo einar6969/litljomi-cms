@@ -25,6 +25,11 @@ type Props = {
    * the label, so it is no part of the field's name; it comes after the control in the tab order.
    */
   labelAside?: ReactNode;
+  /**
+   * The label is read by a screen reader but not shown, where the field's name is already in view
+   * beside it (a settings row's own heading, as the account page's „Nafn“).
+   */
+  labelHidden?: boolean;
 };
 
 /** The id of a field's help text, for the control's `aria-describedby`. */
@@ -38,10 +43,10 @@ export const fieldErrorId = (htmlFor: string) => `${htmlFor}-error`;
  * they never become part of that name (Task 31 spec-quality r1); a control that has them refers to
  * them with `aria-describedby`.
  */
-export function Field({ label, htmlFor, children, help, error, required = false, trailing, labelAside }: Props) {
+export function Field({ label, htmlFor, children, help, error, required = false, trailing, labelAside, labelHidden = false }: Props) {
   const labelled = (
     <label htmlFor={htmlFor} className="fld">
-      <LabelText label={label} required={required} />
+      <LabelText label={label} required={required} hidden={labelHidden} />
       {children}
     </label>
   );
@@ -86,9 +91,9 @@ export function describedByOf(id: string, { help, error }: { help?: unknown; err
   return ids.length > 0 ? ids.join(' ') : undefined;
 }
 
-function LabelText({ label, required }: { label: string; required: boolean }) {
+function LabelText({ label, required, hidden = false }: { label: string; required: boolean; hidden?: boolean }) {
   return (
-    <span className="lab">
+    <span className={hidden ? 'lab sr-only' : 'lab'}>
       {label}
       {required ? <RequiredMarker /> : null}
     </span>

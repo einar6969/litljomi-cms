@@ -131,7 +131,7 @@ describe('updateSession', () => {
   describe('the set-password step', () => {
     const SESSION = '3f2b8c1e-5a4d-4e6f-9b0a-1c2d3e4f5a6b';
     const accessToken = (sessionId: string) => `h.${Buffer.from(JSON.stringify({ session_id: sessionId })).toString('base64url')}.s`;
-    const step = encodePasswordStep({ sessionId: SESSION, next: '/t/acme/news' });
+    const step = encodePasswordStep({ sessionId: SESSION, next: '/t/acme/news', invite: false });
     const withStep = (path: string, value = step, method = 'GET') =>
       new NextRequest(`${ORIGIN}${path}`, { method, headers: { cookie: `sb-access=old; ${PASSWORD_STEP_COOKIE}=${encodeURIComponent(value)}` } });
     beforeEach(() => {
@@ -169,7 +169,7 @@ describe('updateSession', () => {
     });
 
     it.each([
-      ['another session\'s, such as one before a password sign-in', encodePasswordStep({ sessionId: '9e8d7c6b-5a49-4382-a716-151413121110', next: '/' })],
+      ['another session\'s, such as one before a password sign-in', encodePasswordStep({ sessionId: '9e8d7c6b-5a49-4382-a716-151413121110', next: '/', invite: false })],
       ['not one this code wrote', '{"sessionId":1}'],
     ])('removes a step that is %s, and serves the page', async (_case, value) => {
       const response = await updateSession(withStep('/t/acme', value));
@@ -233,7 +233,7 @@ describe('updateSession', () => {
     });
 
     it('keeps the set-password step for after the refresh', async () => {
-      const cookie = `${expired()}; ${PASSWORD_STEP_COOKIE}=${encodeURIComponent(encodePasswordStep({ sessionId: '3f2b8c1e-5a4d-4e6f-9b0a-1c2d3e4f5a6b', next: '/' }))}`;
+      const cookie = `${expired()}; ${PASSWORD_STEP_COOKIE}=${encodeURIComponent(encodePasswordStep({ sessionId: '3f2b8c1e-5a4d-4e6f-9b0a-1c2d3e4f5a6b', next: '/', invite: false }))}`;
       const response = await updateSession(withCookie('/t/acme', cookie));
       expect(response.headers.get('location')).toBe(refreshTo('/t/acme'));
       expect(response.cookies.get(PASSWORD_STEP_COOKIE)).toBeUndefined();

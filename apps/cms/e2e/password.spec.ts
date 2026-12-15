@@ -10,6 +10,9 @@
 //
 // A platform admin's account has a verified TOTP factor (§4.4), and Auth sets such an account's
 // password only from an aal2 session: the set-password page asks for the code first.
+//
+// After an invitation the page also asks for the account's name, which the same call to Auth saves
+// with the password; after a reset it does not.
 import { randomBytes } from 'node:crypto';
 import type { Browser, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
@@ -35,18 +38,18 @@ async function mailedLink(email: string, seen: Set<string>, type: 'invite' | 're
 }
 
 /** Presses "Halda áfram" on the link's confirm page and waits for the set-password page, for `email`. */
-async function pressLink(page: Page, link: URL, email: string): Promise<void> {
+async function pressLink(page: Page, link: URL, email: string, invite = false): Promise<void> {
   await openLink(page, link);
   await page.getByRole('button', { name: t.confirm.submit }).click();
   await page.waitForURL(`${CMS_URL}/auth/password`);
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.password.title);
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(invite ? t.password.titleInvite : t.password.title);
   await expect(page.getByRole('main')).toContainText(`${t.password.account} ${email}.`);
 }
 
-/** Sets `password` on the set-password page and waits for where it goes on to. */
-async function setPassword(page: Page, password: string): Promise<URL> {
+/** Sets `password` on the set-password page (an invitation's button reads „Halda áfram“) and waits for where it goes on to. */
+async function setPassword(page: Page, password: string, invite = false): Promise<URL> {
   await page.getByLabel(t.password.label).fill(password);
-  await page.getByRole('button', { name: t.password.submit }).click();
+  await page.getByRole('button', { name: invite ? t.password.submitInvite : t.password.submit, exact: true }).click();
   await page.waitForURL((url) => url.pathname !== '/auth/password');
   return new URL(page.url());
 }
@@ -74,13 +77,25 @@ test('an invitation leads to setting a password first; after signing out, the pa
   try {
     const link = await mailedLink(email, new Set(), 'invite');
     await scan(browser, link);
-    await pressLink(page, link, email);
+    await pressLink(page, link, email, true);
 
     await test.step('every other page leads back to the set-password page', async () => {
       for (const path of ['/', '/t/demo', '/t/labak/news', '/console']) {
         await page.goto(path);
         await expect(page, path).toHaveURL(`${CMS_URL}/auth/password`);
       }
+    });
+
+    await test.step('the invitation asks for the name above the password, and refuses none', async () => {
+      await expect(page.getByRole('main')).toContainText(t.password.introInvite);
+      const name = page.getByLabel(t.account.name);
+      await expect(name).toHaveValue('');
+      await page.getByLabel(t.password.label).fill(newPassword());
+      await page.getByRole('button', { name: t.password.submitInvite, exact: true }).click();
+      await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.account.nameRequired);
+      await expect(name).toBeFocused();
+      await expect(page).toHaveURL(`${CMS_URL}/auth/password`);
+      await name.fill('  Dagný   Ósk Jónsdóttir ');
     });
 
     await test.step('a refused password says so and stays', async () => {
@@ -91,7 +106,7 @@ test('an invitation leads to setting a password first; after signing out, the pa
       await page.getByRole('button', { name: t.password.show }).click();
       await expect(page.getByLabel(t.password.label)).toHaveAttribute('type', 'password');
       await page.getByLabel(t.password.label).fill('12345');
-      await page.getByRole('button', { name: t.password.submit }).click();
+      await page.getByRole('button', { name: t.password.submitInvite, exact: true }).click();
       await expect(page.getByRole('main').getByRole('alert')).toHaveText(t.password.tooShort);
       await expect(page).toHaveURL(`${CMS_URL}/auth/password`);
       await expect(page.getByLabel(t.password.label)).toHaveValue('');
@@ -100,8 +115,11 @@ test('an invitation leads to setting a password first; after signing out, the pa
     const password = newPassword();
     await test.step('the password is set and the editor goes on', async () => {
       // The account belongs to no tenant, so it lands on the tenant picker.
-      expect((await setPassword(page, password)).pathname).toBe('/');
+      expect((await setPassword(page, password, true)).pathname).toBe('/');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.tenants.title);
+      // The name was saved with the password, normalised, and the sidebar shows it over the address.
+      await expect(page.getByTestId('account-name')).toHaveText('Dagný Ósk Jónsdóttir');
+      await expect(page.getByTestId('account-entry')).toContainText(email);
       expect((await page.goto('/t/demo'))?.status()).toBe(404);
       // The step is over: the set-password page itself goes home.
       await page.goto('/auth/password');
@@ -122,7 +140,7 @@ test('signing out on the set-password page ends the session and the step, and la
   test.setTimeout(60_000);
   const { id, email } = await inviteAccount();
   try {
-    await pressLink(page, await mailedLink(email, new Set(), 'invite'), email);
+    await pressLink(page, await mailedLink(email, new Set(), 'invite'), email, true);
     const signedIn = (await context.cookies()).filter(({ name }) => name.startsWith('sb-'));
     expect(signedIn.length).toBeGreaterThan(0);
     expect((await context.cookies()).map(({ name }) => name)).toContain(PASSWORD_STEP_COOKIE);
@@ -152,7 +170,7 @@ test('signing out on the set-password page once the access token has expired end
   test.setTimeout(60_000);
   const { id, email } = await inviteAccount();
   try {
-    await pressLink(page, await mailedLink(email, new Set(), 'invite'), email);
+    await pressLink(page, await mailedLink(email, new Set(), 'invite'), email, true);
     await expireSession(context);
     const expired = await sessionCookies(context);
 
@@ -188,6 +206,10 @@ test('a reset from "Gleymt lykilorð?": the new password signs in, the old one n
     try {
       const editorPage = await editor.newPage();
       await pressLink(editorPage, link, email);
+      // A reset keeps its own wording and asks for the password alone, never the name.
+      await expect(editorPage.getByRole('main')).toContainText(t.password.intro);
+      await expect(editorPage.getByRole('button', { name: t.password.submit })).toBeVisible();
+      await expect(editorPage.getByLabel(t.account.name)).toHaveCount(0);
       const password = newPassword();
       expect((await setPassword(editorPage, password)).pathname).toBe('/');
       await signOut(editorPage);

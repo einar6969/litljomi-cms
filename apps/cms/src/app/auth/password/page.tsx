@@ -1,3 +1,4 @@
+import { accountNameOf } from '@litljomi/cms-schema';
 import { redirect } from 'next/navigation';
 // Imported here, on the server, so that `signOut` is registered on this route (a client import
 // registers only the actions it names; login/page.tsx).
@@ -18,6 +19,9 @@ import { readPasswordStep } from './step';
  * the visitor to sign in; without the step for this session, home: it is not a page for changing a
  * password at will.
  *
+ * After an invitation it also asks for the account's name (`user_metadata.full_name`), which the
+ * same call to Auth saves with the password; after a reset it does not (the step says which).
+ *
  * It offers the sign-out too (S29): someone who opened the link on a shared computer can end the
  * session without setting a password. Signing out also ends the step.
  *
@@ -29,31 +33,36 @@ import { readPasswordStep } from './step';
  */
 export default async function SetPasswordPage() {
   const client = await createEditorClient();
-  const email = await verifiedEmail(client);
-  if (email === null) redirect('/login');
+  const user = await verifiedUser(client);
+  if (user === null) redirect('/login');
+  const { email } = user;
   const { data } = await client.auth.getSession();
   const accessToken = data.session?.access_token;
-  if ((await readPasswordStep(accessToken)) === null) redirect('/');
+  const step = await readPasswordStep(accessToken);
+  if (step === null) redirect('/');
   const needsCode = await needsTotpCode(client, accessToken);
   return (
     <AuthFrame>
       <KeepSessionFresh />
-      <h1>{t.password.title}</h1>
+      <h1>{step.invite ? t.password.titleInvite : t.password.title}</h1>
       <p>
         {t.password.account} <strong>{email}</strong>.
       </p>
-      <p className="lede">{t.password.intro}</p>
-      <SetPasswordForm email={email} needsCode={needsCode} />
+      <p className="lede">{step.invite ? t.password.introInvite : t.password.intro}</p>
+      <SetPasswordForm email={email} needsCode={needsCode} name={step.invite ? { current: user.name } : null} />
       <SignOutForm signOut={signOut} />
     </AuthFrame>
   );
 }
 
-/** The address of the signed-in user as Auth verifies them, or null; anything that fails counts as signed out. */
-async function verifiedEmail(client: SupabaseClient): Promise<string | null> {
+/**
+ * The address and name of the signed-in user as Auth verifies them, or null; anything that fails
+ * counts as signed out. The name prefills an invitation's field when the account already has one.
+ */
+async function verifiedUser(client: SupabaseClient): Promise<{ email: string; name: string | null } | null> {
   try {
     const { data, error } = await client.auth.getUser();
-    return error || !data.user ? null : (data.user.email ?? '');
+    return error || !data.user ? null : { email: data.user.email ?? '', name: accountNameOf(data.user.user_metadata) };
   } catch {
     return null;
   }

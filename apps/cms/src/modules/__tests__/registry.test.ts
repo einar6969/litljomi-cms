@@ -1,7 +1,7 @@
 import { defineType, list, richText, supportsDocuments, text } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { describeFields, type FieldDescriptor } from '@/editor/form/descriptors';
-import { getModule, getType, modules } from '../registry';
+import { getMark, getModule, getType, modules } from '../registry';
 
 /** Every rich-text field of a module's forms, nested fields included. */
 const richTextFields = (tenant: string): FieldDescriptor[] => {
@@ -17,6 +17,10 @@ describe('module registry', () => {
     expect(getModule('labak')?.tenant).toBe('labak');
     expect(getModule('demo')?.tenant).toBe('demo');
     expect(getModule('nope')).toBeUndefined();
+  });
+  it("gives a tenant's brand mark only when its module declares one", () => {
+    for (const m of modules) expect(getMark(m.tenant)).toBe(m.branding.mark?.svg);
+    expect(getMark('nope')).toBeUndefined();
   });
   it("returns labak's news type with its extra field secondaryImage", () => {
     const news = getType('labak', 'news');

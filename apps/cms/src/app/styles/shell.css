@@ -87,6 +87,37 @@
     font: 600 12px/1 var(--display);
   }
 
+  /* A module's brand mark in place of the initial (ui/TenantMark): the box's height, its own width
+     up to twice that, no fill, and the mark scaled to fit without distortion. */
+  .tile.has-mark,
+  .acct-mark.has-mark {
+    width: auto;
+    height: var(--mark-h);
+    max-width: calc(var(--mark-h) * 2);
+    min-width: var(--mark-h);
+    overflow: hidden;
+    border-radius: 0;
+    background: none;
+  }
+
+  .tile.has-mark {
+    --mark-h: 26px;
+  }
+
+  .acct-mark.has-mark {
+    --mark-h: 28px;
+  }
+
+  /* Sized in pixels, not percentages, so a tall mark is held to the box's height as a wide one is
+     to twice its width. */
+  .has-mark img {
+    display: block;
+    width: auto;
+    max-width: calc(var(--mark-h) * 2);
+    height: var(--mark-h);
+    object-fit: contain;
+  }
+
   .navh {
     margin: 20px 8px 6px;
     color: var(--ink-subtle);
@@ -161,6 +192,13 @@
     flex-direction: column;
     flex: 1;
     min-width: 0;
+  }
+
+  .acct-name,
+  .acct-mail {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .acct-mail {

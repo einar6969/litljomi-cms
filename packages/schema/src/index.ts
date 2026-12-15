@@ -52,12 +52,14 @@ export { list, newItemKey, type ListOptions, type ListField, type ListItem, type
 export { slugify } from './slugify.ts';
 export { newsType } from './library/news.ts';
 export {
+  BRAND_MARK_MAX_BYTES,
   defineModule,
   isSingleton,
   RESERVED_TYPE_NAMES,
   TYPE_NAME,
   structureItems,
   supportsDocuments,
+  type BrandMark,
   type LiveCheck,
   type ModuleManifest,
   type ReleaseView,
@@ -76,3 +78,4 @@ export {
   type SchemaComparison,
   type TypeSnapshot,
 } from './snapshot.ts';
+export { ACCOUNT_NAME_KEY, ACCOUNT_NAME_MAX, accountNameOf, givenNameOf, normalizeAccountName } from './account-name.ts';

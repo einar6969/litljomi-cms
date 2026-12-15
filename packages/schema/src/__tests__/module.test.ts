@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defineModule, defineType, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
+import { BRAND_MARK_MAX_BYTES, defineModule, defineType, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
 
 describe('newsType', () => {
   it('has the library shape', () => {
@@ -37,6 +37,43 @@ describe('defineModule', () => {
     const m = (shortName: string): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T', shortName }, types: [], structure: [], site: {} });
     expect(() => defineModule(m(' '))).toThrow('branding: shortName is blank');
     expect(defineModule(m('T')).branding.shortName).toBe('T');
+  });
+
+  describe('branding.mark', () => {
+    const m = (svg: string): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T', mark: { svg } }, types: [], structure: [], site: {} });
+    const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>';
+
+    it('accepts one SVG element with a viewBox, surrounding whitespace included', () => {
+      expect(defineModule(m(ok)).branding.mark?.svg).toBe(ok);
+      expect(() => defineModule(m(`\n${ok}\n`))).not.toThrow();
+    });
+
+    it('refuses what is not one SVG element', () => {
+      expect(() => defineModule(m(''))).toThrow('branding: mark is not one <svg> element');
+      expect(() => defineModule(m('<?xml version="1.0"?>' + ok))).toThrow('not one <svg> element');
+      expect(() => defineModule(m('<img src="x.png">'))).toThrow('not one <svg> element');
+    });
+
+    it('refuses a mark without a viewBox, which could not scale to its box', () => {
+      expect(() => defineModule(m('<svg width="24" height="24"><path d="M0 0"/></svg>'))).toThrow('branding: mark has no viewBox');
+    });
+
+    it(`refuses a mark over ${BRAND_MARK_MAX_BYTES} bytes, counted in UTF-8`, () => {
+      const padded = (n: number) => `<svg viewBox="0 0 1 1"><desc>${'þ'.repeat(n)}</desc></svg>`;
+      const overhead = new TextEncoder().encode(padded(0)).length;
+      expect(() => defineModule(m(padded((BRAND_MARK_MAX_BYTES - overhead) / 2)))).not.toThrow();
+      expect(() => defineModule(m(padded((BRAND_MARK_MAX_BYTES - overhead) / 2 + 1)))).toThrow('larger than');
+    });
+
+    it.each([
+      ['a script', '<svg viewBox="0 0 1 1"><script>alert(1)</script></svg>'],
+      ['a foreignObject', '<svg viewBox="0 0 1 1"><foreignObject><div/></foreignObject></svg>'],
+      ['an embedded image', '<svg viewBox="0 0 1 1"><image href="data:image/png;base64,AA"/></svg>'],
+      ['an event attribute', '<svg viewBox="0 0 1 1" onload="alert(1)"><path d="M0 0"/></svg>'],
+      ['an event attribute in another case', '<svg viewBox="0 0 1 1"><path ONCLICK="x" d="M0 0"/></svg>'],
+    ])('refuses %s', (_, svg) => {
+      expect(() => defineModule(m(svg))).toThrow('branding: mark holds a script, an embedded object or an event attribute');
+    });
   });
 
   // A type's list is the editor's page /t/<tenant>/<type>; a type named after one of the editor's

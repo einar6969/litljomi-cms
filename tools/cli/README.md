@@ -8,7 +8,7 @@ pnpm --silent --filter ./tools/cli cli <command>
 
 | Command | Does | Needs |
 |---|---|---|
-| `provision …` | Tenants, sites, editors; secrets and preview addresses; suspension and revocation | The secret key: Einar runs it. `--local` for a local stack |
+| `provision …` | Tenants, sites, editors and their names; secrets and preview addresses; suspension and revocation | The secret key: Einar runs it. `--local` for a local stack |
 | `import` | Writes a client's existing content into a tenant, as an editor. Described below | An editor's password |
 | `migrate-drafts` | Applies a type's transforms to its drafts (architecture §5.3) | The secret key |
 | `backfill-list-details` | Writes each current draft's list detail (`preview.detail`) once, after the column arrives (decision 92); a second run writes nothing | The secret key |

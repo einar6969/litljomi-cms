@@ -15,3 +15,8 @@ export function getModule(slug: string): ModuleManifest | undefined {
 export function getType(slug: string, type: string): ContentType | undefined {
   return getModule(slug)?.types.find((t) => t.name === type);
 }
+
+/** The tenant's brand mark as SVG markup (`branding.mark`), if its module has one. */
+export function getMark(slug: string): string | undefined {
+  return getModule(slug)?.branding.mark?.svg;
+}

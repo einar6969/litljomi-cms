@@ -77,6 +77,9 @@ export const inviteAccount = () => run<{ id: string; email: string }>('invite-ac
 /** A throwaway account with the personas' fixture password, for a reset (PW-03). */
 export const arrangeAccount = () => run<{ id: string; email: string }>('arrange-account');
 
+/** A throwaway editor of demo with no name yet, for the account page's „Nafn“ row; it signs in with the personas' password. */
+export const arrangeDemoAccount = () => run<{ id: string; email: string }>('arrange-demo-account');
+
 /**
  * A throwaway platform admin with the personas' fixture password and a verified TOTP factor, whose
  * base32 `secret` gives its codes (support/totp.ts), for a reset (PW-03).

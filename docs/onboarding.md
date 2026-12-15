@@ -59,6 +59,7 @@ Steps 4, 5 and 6 don't wait for each other and start together once step 2 is app
 - **Who:** the session writes it; Einar approves it.
 - **Before:** step 1's recon of the site's content: every type, field, relation, ordering and image.
 - **Do:** decide, type by type, what the client edits in the CMS and what stays as code in the site (fixed page texts, navigation, the logo, anything the editor cannot hold). Name the types and fields; choose the tenant slug (section 2, step 1, has its rules). List what the client must be told about what they cannot change themselves; telling them is Einar's.
+- **The brand mark:** ask Einar for the client's compact symbol or monogram as an SVG that reads on white at 26 px (not the full wordmark, at most twice as wide as tall, its `viewBox` tight to the art, no embedded image, under 8 KB once optimised). It goes in the module as `branding.mark` and replaces the initial in the editor; without one the initial stays.
 - **Done:** the model approved and written in `modules/<client>/README.md`. Names are final from here.
 - **Old addresses:** list every address of the current site and decide each here, before any slug locks: a redirect in the site's code to its new page, or an intentional 404 or 410 for an obsolete page with no sensible destination. Conflicts are flagged for Einar, never invented. Keep the map in the client's workspace.
 - **A select stores its option's text.** That text is what the site shows, and changing it later is a schema version (section 10), not a label change. Settle the spelling here.

@@ -12,7 +12,9 @@ const step = vi.hoisted(() => ({ readPasswordStep: vi.fn() }));
 vi.mock('../step', () => step);
 // The form is a client component with its own tests (set-password-form.test.tsx).
 vi.mock('../SetPasswordForm', () => ({
-  SetPasswordForm: ({ email, needsCode }: { email: string; needsCode: boolean }) => <form data-email={email} data-needs-code={String(needsCode)} />,
+  SetPasswordForm: ({ email, needsCode, name }: { email: string; needsCode: boolean; name: unknown }) => (
+    <form data-email={email} data-needs-code={String(needsCode)} data-name={name ? 'ask' : 'none'} />
+  ),
 }));
 
 // The sign-out form is a client component with its own tests; the page passes it the action.
@@ -34,7 +36,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   auth.getUser.mockResolvedValue({ data: { user: { id: 'u', email: 'ritstjori@example.is' } }, error: null });
   auth.getSession.mockResolvedValue({ data: { session: { access_token: TOKEN } }, error: null });
-  step.readPasswordStep.mockResolvedValue({ sessionId: 's', next: '/' });
+  step.readPasswordStep.mockResolvedValue({ sessionId: 's', next: '/', invite: false });
   auth.mfa.getAuthenticatorAssuranceLevel.mockResolvedValue(level('aal1', 'aal1'));
 });
 
@@ -49,6 +51,16 @@ describe('the set-password page (PW-03)', () => {
     expect(html).toContain(t.password.intro);
     expect(html).toContain('data-email="ritstjori@example.is"');
     expect(html).toContain('data-needs-code="false"');
+    expect(html).toContain('data-name="none"');
+  });
+
+  it("after an invitation, has its own heading and intro and asks for the name; a reset keeps the page's own", async () => {
+    step.readPasswordStep.mockResolvedValue({ sessionId: 's', next: '/', invite: true });
+    const html = await render();
+    expect(html).toContain(`<h1>${t.password.titleInvite}</h1>`);
+    expect(html).toContain(t.password.introInvite);
+    expect(html).not.toContain(t.password.intro);
+    expect(html).toContain('data-name="ask"');
   });
 
   // S29: someone who opened the link on a shared computer can end the session here, without setting
