@@ -1,5 +1,6 @@
 import { cookies, draftMode } from 'next/headers';
-import { createCmsClient, readPreviewToken, type CmsClient } from '@litljomi/cms-sdk';
+import { redirect } from 'next/navigation';
+import { PREVIEW_END_PATH, createCmsClient, readPreviewToken, type CmsClient } from '@litljomi/cms-sdk';
 
 function required(name: string): string {
   const value = process.env[name];
@@ -35,7 +36,8 @@ export function publishedCms(): CmsClient {
 
 /**
  * The published release, or in draft mode (after the preview route accepted a token) the CMS
- * preview endpoint's content with the editor's draft (spec §7.5). Outside draft mode no cookie is
+ * preview endpoint's content with the editor's draft (spec §7.5). A preview that has ended goes to
+ * the page that says so: `redirect` throws, so nothing here may catch it. Outside draft mode no cookie is
  * read, so pages stay static.
  */
 export function cms(): CmsClient {
@@ -47,6 +49,7 @@ export function cms(): CmsClient {
         return env.CMS_PREVIEW_BASE_URL;
       },
       token: () => readPreviewToken({ draftMode, cookies }),
+      ended: () => redirect(PREVIEW_END_PATH),
     },
   });
 }

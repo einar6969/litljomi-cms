@@ -13,7 +13,7 @@ export type PreviewClaims = {
   /** The tenant's slug, as the SDK's `tenant` and the preview endpoint's path name it. */
   tenant: string;
   entry_id: string;
-  /** The draft version the editor previewed. */
+  /** The draft version the token was made from. It limits nothing: a token covers the entry's draft as it is saved now (decision 96). */
   draft_version: number;
   /** Expiry, in Unix seconds. */
   exp: number;

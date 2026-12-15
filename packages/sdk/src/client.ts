@@ -52,6 +52,11 @@ export type CmsPreviewOptions = {
   cmsBaseUrl: string;
   /** The preview token for this request, or null outside draft mode: `readPreviewToken`. */
   token: () => Promise<string | null> | string | null;
+  /**
+   * Called when the preview is over (CmsPreviewError `final`): the site's own
+   * `redirect(PREVIEW_END_PATH)`, which throws, so the page is not rendered.
+   */
+  ended: () => never;
 };
 
 /**
@@ -80,9 +85,10 @@ export type CmsPreviewOptions = {
  *
  * With `preview`, a request whose `token()` gives a token (draft mode, spec §7.5) reads the CMS
  * preview endpoint instead: `GET {cmsBaseUrl}/api/preview/{tenant}` with the token as a Bearer
- * header, `no-store` (draft mode renders per request anyway). A refusal throws CmsPreviewError with
- * the endpoint's code; `draft_changed` means the editor previews again for a new token. Without a
- * token the published release is read as above.
+ * header, `no-store` (draft mode renders per request anyway). When the preview has expired or the
+ * endpoint refuses it, `ended()` sends the browser to the page that says so (0.4.0); a failure that
+ * may pass (a 5xx, a timeout) throws, as any failed read does, and leaves the preview as it was.
+ * Outside draft mode the published release is read as above.
  *
  * Every read gives up after `readTimeoutMs` (default CMS_READ_TIMEOUT_MS), from the request to the
  * end of its body, and rejects with CmsTimeoutError; it never answers with partial, empty or default
@@ -211,8 +217,15 @@ export function createCmsClient(o: {
   }
 
   async function getBundle(): Promise<Bundle> {
-    const token = o.preview ? await o.preview.token() : null;
-    if (o.preview && token) return getPreviewBundle(o.preview, token);
+    if (o.preview) {
+      try {
+        const token = await o.preview.token();
+        if (token) return await getPreviewBundle(o.preview, token);
+      } catch (error) {
+        if (error instanceof CmsPreviewError && error.final) o.preview.ended();
+        throw error;
+      }
+    }
     const pointer = await readPointer();
     const bundle = (await readJson(`${base}/${o.tenant}/${pointer.bundle}`, { cache: 'force-cache' })) as Bundle;
     if (bundle?.format !== 1) throw new Error(`cms: unsupported bundle format ${String(bundle?.format)}`);
