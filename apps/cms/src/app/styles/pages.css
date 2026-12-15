@@ -277,6 +277,43 @@
     text-decoration: none;
   }
 
+  /* The tenant's editors and invitations: hairline rows, the actions at the end or below. */
+  .acct-eds {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .acct-ed {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 0;
+  }
+
+  .acct-ed:first-child {
+    padding-top: 0;
+  }
+
+  .acct-ed + .acct-ed {
+    border-top: 1px solid var(--border);
+  }
+
+  .acct-ed-t {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .acct-ed-s {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
   .acct-pw {
     display: flex;
     flex-wrap: wrap;

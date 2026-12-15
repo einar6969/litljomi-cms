@@ -19,6 +19,10 @@
 // - `editor-name` writes one key of one user's Auth metadata (`user_metadata.full_name`, which Auth
 //   merges with the keys already there), normalised by the editor's own rule, and checks afterwards
 //   that every other key is as it was.
+// - `litljomi-account` writes one key of one user's `app_metadata`, which the account itself can't write:
+//   display only (packages/schema/src/operator-account.ts).
+// - `editor` clears a recorded revocation and `remove-editor` records one, by account and by address
+//   (decision 94), so both find out the other of the two that they weren't given.
 // - Output is the target host, ids and statuses. Server errors are shown as the HTTP status and the
 //   error's code and message fields only; any occurrence of the key or the secret is redacted.
 import {
@@ -38,7 +42,7 @@ import {
   type ParsedArgs as Parsed,
   type Target,
 } from './hosted.ts';
-import { ACCOUNT_NAME_KEY, ACCOUNT_NAME_MAX, normalizeAccountName } from '@litljomi/cms-schema';
+import { ACCOUNT_NAME_KEY, ACCOUNT_NAME_MAX, OPERATOR_ACCOUNT_KEY, isOperatorAccount, normalizeAccountName } from '@litljomi/cms-schema';
 import { hostOf } from './local.ts';
 
 export { DEFAULT_ENV_FILE, envValue } from './hosted.ts';
@@ -70,7 +74,11 @@ export const PROVISION_USAGE = [
   '       provision editor (--email <address> | --user-id <uuid>) --tenant-id <uuid> [--tenant-id <uuid> ...] --expect-ref <ref> [--env-file=<absolute path>]',
   '       provision editor-name (--email <address> | --user-id <uuid>) --name <full name> --expect-ref <ref> [--env-file=<absolute path>]',
   '         (sets the name the editor shows for the account; quote a name with spaces)',
-  '       provision remove-editor --user-id <uuid> --tenant-id <uuid> [--tenant-id <uuid> ...] --expect-ref <ref> [--env-file=<absolute path>]',
+  '       provision litljomi-account (--email <address> | --user-id <uuid>) --mark (on | off) --expect-ref <ref> [--env-file=<absolute path>]',
+  '         (on: the account is Litljómi\'s, and is left out of the list of editors a client sees; display only)',
+  '       provision remove-editor (--email <address> | --user-id <uuid>) --tenant-id <uuid> [--tenant-id <uuid> ...] --expect-ref <ref> [--env-file=<absolute path>]',
+  '         (ends the access and records the revocation, so that no editor can invite the person again; --email also',
+  '          works for an address whose account is gone. provision editor gives the access back)',
   '       provision tenant-status --tenant-id <uuid> --status (active | suspended) --expect-ref <ref> [--env-file=<absolute path>]',
   '  on a local stack, any of these with --local --env-file=<absolute path> in place of --expect-ref <ref>',
   '         (the env file names a local stack: http://127.0.0.1:54321 or http://127.0.0.1:54331;',
@@ -90,6 +98,7 @@ const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 // Printable ASCII without space or comma (CMS_WEBHOOK_SECRETS and CMS_PREVIEW_SECRETS are
 // comma-separated); 32–256 characters. Both secrets have this form.
 const SECRET_RE = /^[\x21-\x2b\x2d-\x7e]{32,256}$/;
+const MARK_RE = /^(?:on|off)$/;
 const TENANT_STATUS_RE = /^(?:active|suspended)$/;
 // A preview URL: https to any host, or plain http to a loopback host only (the token route's rule,
 // apps/cms/src/privileged/preview/token.ts isAllowedPreviewUrl; security review B4). The same
@@ -125,7 +134,8 @@ const COMMANDS: Record<string, ArgSpec> = {
   'tenant-status': { positionals: 0, flags: ['--tenant-id', '--status'], local: true },
   editor: { positionals: 0, flags: ['--email', '--user-id', '--tenant-id'], repeatable: ['--tenant-id'], local: true },
   'editor-name': { positionals: 0, flags: ['--email', '--user-id', '--name'], local: true },
-  'remove-editor': { positionals: 0, flags: ['--user-id', '--tenant-id'], repeatable: ['--tenant-id'], local: true },
+  'litljomi-account': { positionals: 0, flags: ['--email', '--user-id', '--mark'], local: true },
+  'remove-editor': { positionals: 0, flags: ['--email', '--user-id', '--tenant-id'], repeatable: ['--tenant-id'], local: true },
 };
 
 function parse(command: string, args: string[]): Parsed {
@@ -163,9 +173,9 @@ class Api {
     return this.send({ method: 'GET', path: `/auth/v1/admin/users/${id}`, headers: {} });
   }
 
-  /** Writes keys of one user's `user_metadata`; Auth merges them with the keys already there. */
-  updateUserMetadata(id: string, metadata: Record<string, unknown>): Promise<ApiResult> {
-    return this.send({ method: 'PUT', path: `/auth/v1/admin/users/${id}`, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user_metadata: metadata }) });
+  /** Writes keys of one user's `user_metadata` or `app_metadata`; Auth merges them with the keys already there. */
+  updateUserMetadata(id: string, metadata: Record<string, unknown>, which: 'user_metadata' | 'app_metadata' = 'user_metadata'): Promise<ApiResult> {
+    return this.send({ method: 'PUT', path: `/auth/v1/admin/users/${id}`, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ [which]: metadata }) });
   }
 
   /** One page of the Auth users list, read only to find an id; nothing from it is printed. */
@@ -318,19 +328,8 @@ const EXISTING_USER = new Set(['email_exists', 'user_already_exists']);
  * `notFound` (by default, what `editor` says after Auth answered that the address exists).
  */
 async function findUserId(api: Api, email: string, notFound?: string): Promise<string> {
-  const wanted = email.toLowerCase();
-  for (let page = 1; page <= MAX_USER_PAGES; page++) {
-    const listed = await api.listUsers(page);
-    if (!listed.ok) throw new Failure(`FAILED: looking up the user with email ${email}: ${listed.detail}; nothing was changed`);
-    const users = (listed.body as { users?: unknown } | null)?.users;
-    if (!Array.isArray(users)) throw new Failure('FAILED: unexpected response from the Auth users list; nothing was changed');
-    if (users.length === 0) break;
-    const match = (users as ({ id?: unknown; email?: unknown } | null)[]).find((u) => typeof u?.email === 'string' && u.email.toLowerCase() === wanted);
-    if (match !== undefined) {
-      if (typeof match?.id !== 'string' || !UUID_RE.test(match.id)) throw new Failure('FAILED: unexpected response from the Auth users list; nothing was changed');
-      return match.id;
-    }
-  }
+  const id = await lookUpUserId(api, email);
+  if (id !== null) return id;
   if (notFound !== undefined) throw new Failure(notFound);
   throw new Failure(
     `FAILED: a user with email ${email} already exists but was not found in the Auth users list (at most ${MAX_USER_PAGES} pages of ${USERS_PER_PAGE} are read); ` +
@@ -338,16 +337,43 @@ async function findUserId(api: Api, email: string, notFound?: string): Promise<s
   );
 }
 
+/** The id of the user with this email, whatever its case; null when the whole Auth users list has none. */
+async function lookUpUserId(api: Api, email: string): Promise<string | null> {
+  const wanted = email.toLowerCase();
+  for (let page = 1; page <= MAX_USER_PAGES; page++) {
+    const listed = await api.listUsers(page);
+    if (!listed.ok) throw new Failure(`FAILED: looking up the user with email ${email}: ${listed.detail}; nothing was changed`);
+    const users = (listed.body as { users?: unknown } | null)?.users;
+    if (!Array.isArray(users)) throw new Failure('FAILED: unexpected response from the Auth users list; nothing was changed');
+    if (users.length === 0) return null;
+    const match = (users as ({ id?: unknown; email?: unknown } | null)[]).find((u) => typeof u?.email === 'string' && u.email.toLowerCase() === wanted);
+    if (match !== undefined) {
+      if (typeof match?.id !== 'string' || !UUID_RE.test(match.id)) throw new Failure('FAILED: unexpected response from the Auth users list; nothing was changed');
+      return match.id;
+    }
+  }
+  // A list too long to read to its end says nothing about who isn't on it.
+  throw new Failure(`FAILED: the user with email ${email} was not found in the Auth users list (at most ${MAX_USER_PAGES} pages of ${USERS_PER_PAGE} are read, and there are more); nothing was changed. Use --user-id`);
+}
+
+/** The address of the user with this id, as Auth has it (null for one without); a refusal when there is no such user. */
+async function emailOf(api: Api, userId: string): Promise<string | null> {
+  const user = await api.getUser(userId);
+  if (!user.ok) throw new Failure(`FAILED: reading user ${userId}: ${user.detail}; nothing was changed`);
+  const email = (user.body as { email?: unknown } | null)?.email;
+  return typeof email === 'string' && email !== '' ? email : null;
+}
+
 /** The command that finishes `command` for the tenants left over, printed after a partial failure. */
-function finishCommand(ctx: Context, command: string, userId: string, tenantIds: string[]): string {
+function finishCommand(ctx: Context, command: string, who: { userId: string } | { email: string }, tenantIds: string[]): string {
   const envFile = ctx.target.envFile === DEFAULT_ENV_FILE ? '' : ` --env-file=${ctx.target.envFile}`;
   const target = ctx.target.local ? '--local' : `--expect-ref ${ctx.target.ref}`;
-  return `${FINISH_PREFIX} ${command} --user-id ${userId} ${tenantIds.map((t) => `--tenant-id ${t}`).join(' ')} ${target}${envFile}`;
+  return `${FINISH_PREFIX} ${command} ${'userId' in who ? `--user-id ${who.userId}` : `--email ${who.email}`} ${tenantIds.map((t) => `--tenant-id ${t}`).join(' ')} ${target}${envFile}`;
 }
 
 async function editor(p: Parsed, ctx: Context): Promise<number> {
   const tenantIds = [...new Set(p.flags.get('--tenant-id') ?? [])];
-  const email = one(p, '--email');
+  let email: string | null | undefined = one(p, '--email');
   let userId = one(p, '--user-id') as string;
 
   if (email !== undefined) {
@@ -364,12 +390,14 @@ async function editor(p: Parsed, ctx: Context): Promise<number> {
       throw new Failure(`FAILED: invitation: ${invited.detail}; no membership was added`);
     }
   } else {
+    email = await emailOf(ctx.api, userId);
     ctx.log(`user ${userId}`);
   }
 
+  // Also clears what `remove-editor` recorded of the person in each tenant, by account and by address.
   const missing: string[] = [];
   for (const tenantId of tenantIds) {
-    const added = await ctx.api.rpc('admin_add_membership', { p_tenant_id: tenantId, p_user_id: userId });
+    const added = await ctx.api.rpc('admin_grant_editor', { p_tenant_id: tenantId, p_user_id: userId, p_email: email });
     if (added.ok) {
       ctx.log(`membership ${tenantId}: ok`);
     } else {
@@ -378,7 +406,7 @@ async function editor(p: Parsed, ctx: Context): Promise<number> {
     }
   }
   if (missing.length > 0) {
-    throw new Failure(`FAILED: user ${userId} is still missing memberships in: ${missing.join(' ')}\nfinish with: ${finishCommand(ctx, 'editor', userId, missing)}`);
+    throw new Failure(`FAILED: user ${userId} is still missing memberships in: ${missing.join(' ')}\nfinish with: ${finishCommand(ctx, 'editor', { userId }, missing)}`);
   }
   return 0;
 }
@@ -422,26 +450,47 @@ async function editorName(p: Parsed, ctx: Context): Promise<number> {
   return 0;
 }
 
-// Revokes an editor (spec §8.4), through the service_role-only api.admin_remove_membership, tenant by
-// tenant; RLS reads memberships on every request, so it holds from the next one. The function reports
-// nothing for a membership that was not there, so the output does not claim a removal.
+// Marks an account as Litljómi's, or takes the mark away (decision 94): one key of its `app_metadata`,
+// which the account can't write itself. It leaves the account out of the list of editors a client sees,
+// and decides nothing else.
+async function litljomiAccount(p: Parsed, ctx: Context): Promise<number> {
+  const on = one(p, '--mark') === 'on';
+  const email = one(p, '--email');
+  const userId = email === undefined ? (one(p, '--user-id') as string) : await findUserId(ctx.api, email, `FAILED: no user with email ${email} was found in the Auth users list; nothing was changed`);
+  const written = await ctx.api.updateUserMetadata(userId, { [OPERATOR_ACCOUNT_KEY]: on }, 'app_metadata');
+  if (!written.ok) throw new Failure(`FAILED: marking user ${userId}: ${written.detail}`);
+  if (isOperatorAccount((written.body as { app_metadata?: unknown } | null)?.app_metadata) !== on) {
+    throw new Failure(`FAILED: unexpected response when marking user ${userId}; read the user before running again`);
+  }
+  ctx.log(`user ${userId}: ${on ? "marked as Litljómi's, and not shown to clients' editors" : "not marked as Litljómi's, and shown to clients' editors"}`);
+  return 0;
+}
+
+// Revokes an editor (spec §8.4, decision 94), through the service_role-only api.admin_revoke_editor,
+// tenant by tenant; RLS reads memberships on every request, so it holds from the next one. The
+// revocation is recorded by account and by address, also when there was no membership. By --email it
+// works for an address with no account: one that is deleted, or was made and revoked after the backup a
+// restore brought back.
 async function removeEditor(p: Parsed, ctx: Context): Promise<number> {
   const tenantIds = [...new Set(p.flags.get('--tenant-id') ?? [])];
-  const userId = one(p, '--user-id') as string;
-  ctx.log(`user ${userId}`);
+  const given = one(p, '--email');
+  const userId = given === undefined ? (one(p, '--user-id') as string) : await lookUpUserId(ctx.api, given);
+  const email = given ?? (await emailOf(ctx.api, userId as string));
+  ctx.log(userId === null ? `no account has the address ${email}: the address alone is recorded` : given === undefined ? `user ${userId}` : `user ${email}: ${userId}`);
 
   const left: string[] = [];
   for (const tenantId of tenantIds) {
-    const removed = await ctx.api.rpc('admin_remove_membership', { p_tenant_id: tenantId, p_user_id: userId });
+    const removed = await ctx.api.rpc('admin_revoke_editor', { p_tenant_id: tenantId, p_user_id: userId, p_email: email });
     if (removed.ok) {
-      ctx.log(`membership ${tenantId}: removed or already absent`);
+      ctx.log(`membership ${tenantId}: ${removed.body === true ? 'removed' : 'there was none'}; the revocation is recorded`);
     } else {
       ctx.error(`membership ${tenantId}: FAILED: ${removed.detail}`);
       left.push(tenantId);
     }
   }
   if (left.length > 0) {
-    throw new Failure(`FAILED: user ${userId} may still have memberships in: ${left.join(' ')}\nfinish with: ${finishCommand(ctx, 'remove-editor', userId, left)}`);
+    const who = userId === null ? { email: email as string } : { userId };
+    throw new Failure(`FAILED: ${userId === null ? email : `user ${userId}`} may still have memberships in: ${left.join(' ')}\nfinish with: ${finishCommand(ctx, 'remove-editor', who, left)}`);
   }
   return 0;
 }
@@ -471,9 +520,9 @@ function validate(command: string, p: Parsed): void {
     const preview = one(p, '--preview-url');
     if (preview === undefined) throw new UsageError('--preview-url is required (a URL, or none to clear it)');
     if (preview !== CLEAR && !isAllowedPreviewUrl(preview)) throw new UsageError(PREVIEW_URL_FORM);
-  } else if (command === 'remove-editor') {
-    required(p, '--user-id', UUID_RE);
-    requireTenantIds(p);
+  } else if (command === 'litljomi-account') {
+    requireOneUser(p);
+    required(p, '--mark', MARK_RE);
   } else if (command === 'editor-name') {
     requireOneUser(p);
     const name = one(p, '--name');
@@ -540,6 +589,7 @@ export async function runProvision(args: string[], io: ProvisionIo, deps: Provis
     }
     if (command === 'preview-url') return await previewUrl(parsed, ctx);
     if (command === 'tenant-status') return await tenantStatus(parsed, ctx);
+    if (command === 'litljomi-account') return await litljomiAccount(parsed, ctx);
     if (command === 'remove-editor') return await removeEditor(parsed, ctx);
     if (command === 'editor-name') return await editorName(parsed, ctx);
     return await editor(parsed, ctx);

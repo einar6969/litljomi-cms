@@ -44,6 +44,12 @@ const TRASH_ONLY_MESSAGE = 'The trash actions may import only privileged/trash/p
 const privilegedExceptTrashPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!trash/purge-route(\\.ts)?$))`, message: TRASH_ONLY_MESSAGE },
 ];
+// Editor invitations (decision 94): the pages and actions that show who edits a tenant, invite and
+// accept import their entry, `privileged/editors/editors-route`, under the same rules.
+const EDITORS_ONLY_MESSAGE = 'The editor and invitation pages and actions may import only privileged/editors/editors-route from privileged/.';
+const privilegedExceptEditorsPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/editors-route(\\.ts)?$))`, message: EDITORS_ONLY_MESSAGE },
+];
 // Alias forms covered: `@/`, `~/`, `#` (subpath imports), relative and bare specifiers.
 // The registry is exempt only when `registry` (optionally with an extension) is the last segment,
 // so `registry.x/../labak`, `registry/..` or any `..` after `modules/` is still forbidden.
@@ -187,6 +193,7 @@ const privilegedExceptPipeline = boundary(privilegedExceptPipelinePaths);
 const privilegedExceptPreviewToken = boundary(privilegedExceptPreviewTokenPaths);
 const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpointPaths);
 const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
+const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
 const modules = boundary(modulePaths);
 const apps = boundary(appPaths);
 const editor = boundary(editorPaths);
@@ -277,6 +284,19 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/trash-actions.ts'],
     rules: rulesOf(secret, privilegedExceptTrash, modules, supabase, integrationTests),
+  },
+  // Decision 94: exactly these five may import the editors' entry from privileged/: the tenant's
+  // account page and its actions, the start page (an account with no tenant and an invitation goes
+  // on to it), and the invitation page with its action.
+  {
+    files: [
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/page.tsx',
+      'apps/cms/src/app/(editor)/t/\\[tenant\\]/editor-actions.ts',
+      'apps/cms/src/app/(editor)/page.tsx',
+      'apps/cms/src/app/invitation/page.tsx',
+      'apps/cms/src/app/invitation/actions.ts',
+    ],
+    rules: rulesOf(secret, privilegedExceptEditors, modules, supabase, integrationTests),
   },
   {
     files: ['packages/**'],

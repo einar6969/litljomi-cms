@@ -212,6 +212,25 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     return { id, email };
   },
 
+  // Decision 94: demo's invitations go, with the log rows the limit counts and the accounts they made.
+  async 'reset-invitations'() {
+    const accounts = `(select id from auth.users where email like 'invited-%@test.local')`;
+    await ownerQuery(`delete from cms.memberships where user_id in ${accounts}`);
+    await ownerQuery('delete from cms.invitations where tenant_id = $1', [TENANT.demo]);
+    await ownerQuery(`delete from cms.audit_log where tenant_id = $1 and action like '%invitation.%'`, [TENANT.demo]);
+    await ownerQuery(`delete from cms.revoked_editors where tenant_id = $1 and (user_id in ${accounts} or email like 'invited-%@test.local')`, [TENANT.demo]);
+    for (const { id } of await ownerQuery<{ id: string }>(`select id from auth.users where email like 'invited-%@test.local'`)) {
+      const removed = await adminAuth(`/admin/users/${id}`, { method: 'DELETE' });
+      if (removed.status !== 200) throw new Error(`removing the account answered ${removed.status}`);
+    }
+    return { reset: true };
+  },
+
+  async 'expire-invitation'(email) {
+    const rows = await ownerQuery('update cms.invitations set expires_at = now() where tenant_id = $1 and email = $2 returning id', [TENANT.demo, email]);
+    return { expired: rows.length };
+  },
+
   // PW-03: a throwaway platform admin with a verified TOTP factor, for a reset (Auth then wants the
   // code before the password). It signs in with the personas' fixture password until it is reset;
   // the session that enrolled the factor is not printed. Printed: the factor's TOTP secret, a local

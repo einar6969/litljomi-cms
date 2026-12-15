@@ -13,6 +13,9 @@ export const CMS_PORT = STACK.ports.cms;
 export const CMS_URL = STACK.cmsUrl;
 export const SUPABASE_URL = STACK.apiUrl;
 export const MAILPIT_URL = STACK.mailpitUrl;
+/** Mailpit's SMTP port, and where the CMS under test sends the platform admin's mails (playwright.config.ts). */
+export const SMTP_PORT = STACK.ports.smtp;
+export const PLATFORM_ADMIN_MAILBOX = 'platform-admin@test.local';
 
 /**
  * Turns off the network calls of the CLIs the run starts (the Supabase CLI's GitHub release check

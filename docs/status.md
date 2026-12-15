@@ -29,6 +29,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 | What | State | Starts when |
 |---|---|---|
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
+| **Editors invite editors** (#190, #191; decision 94) | Merged, **not deployed**. The migration `20261215120000_editor_invitations` goes out with it | The release is authorized. Before it, Einar marks Litljómi's two accounts ([operations.md](operations.md), section 5) |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |

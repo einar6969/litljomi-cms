@@ -77,6 +77,15 @@ export const inviteAccount = () => run<{ id: string; email: string }>('invite-ac
 /** A throwaway account with the personas' fixture password, for a reset (PW-03). */
 export const arrangeAccount = () => run<{ id: string; email: string }>('arrange-account');
 
+/**
+ * Clears demo's invitations and what the limit of ten emails a day counts, so a rerun on the same
+ * stack isn't refused, and deletes the accounts the invitations made (`invited-…@test.local`).
+ */
+export const resetInvitations = () => run<{ reset: true }>('reset-invitations');
+
+/** Makes an invitation of demo expired, as seven days would. */
+export const expireInvitation = (email: string) => run<{ expired: number }>('expire-invitation', email);
+
 /** A throwaway editor of demo with no name yet, for the account page's „Nafn“ row; it signs in with the personas' password. */
 export const arrangeDemoAccount = () => run<{ id: string; email: string }>('arrange-demo-account');
 

@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { defineConfig, devices } from '@playwright/test';
 import { DEMO_SITE_READY_LINE } from './e2e/support/demo-site';
-import { CMS_PORT, CMS_URL, NO_CLI_NETWORK_ENV, STACK_SLOT_ENV } from './e2e/support/local';
+import { CMS_PORT, CMS_URL, NO_CLI_NETWORK_ENV, PLATFORM_ADMIN_MAILBOX, SMTP_PORT, STACK_SLOT_ENV } from './e2e/support/local';
 
 // Browser tests of the CMS (decision 37.3). They run outside the Bash sandbox (Einar's
 // `sandbox.excludedCommands` for `pnpm --filter cms e2e`), so they reach only loopback addresses
@@ -48,6 +48,11 @@ export default defineConfig({
         CMS_PUBLIC_URL: CMS_URL,
         CMS_INTERNAL_SECRET: randomBytes(24).toString('hex'),
         CRON_SECRET: randomBytes(24).toString('hex'),
+        // The invitation mails the CMS sends itself go to the slot's Mailpit (editor-invitations.spec.ts).
+        CMS_ALERT_SMTP_HOST: '127.0.0.1',
+        CMS_ALERT_SMTP_PORT: String(SMTP_PORT),
+        CMS_ALERT_EMAIL_FROM: 'Litljómi vefstjórn <cms@test.local>',
+        CMS_ALERT_EMAIL_TO: PLATFORM_ADMIN_MAILBOX,
         ...STACK_SLOT_ENV,
         ...NO_CLI_NETWORK_ENV,
       },

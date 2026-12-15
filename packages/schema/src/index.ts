@@ -79,3 +79,4 @@ export {
   type TypeSnapshot,
 } from './snapshot.ts';
 export { ACCOUNT_NAME_KEY, ACCOUNT_NAME_MAX, accountNameOf, givenNameOf, normalizeAccountName } from './account-name.ts';
+export { OPERATOR_ACCOUNT_KEY, isOperatorAccount } from './operator-account.ts';

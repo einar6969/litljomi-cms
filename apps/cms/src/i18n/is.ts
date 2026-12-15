@@ -109,13 +109,45 @@ export const is = {
     // set-password page reuses. `nameNone` stands in the row when the account has no name; the form
     // reuses `trash.cancel` („Hætta við“).
     name: 'Nafn',
-    nameHelp: 'Fullt nafn þitt birtist í valmyndinni og fornafnið í kveðjunni á forsíðunni.',
+    nameHelp: 'Fullt nafn þitt birtist í valmyndinni og hjá öðrum ritstjórum vefsins, og fornafnið í kveðjunni á forsíðunni.',
     nameNone: 'Ekki skráð',
     changeName: 'Breyta nafni',
     saveName: 'Vista nafn',
     nameRequired: 'Sláðu inn nafnið þitt.',
     nameFailed: 'Ekki tókst að vista nafnið. Reyndu aftur.',
     nameChanged: 'Nafninu hefur verið breytt.',
+  },
+  // Who edits the tenant, on its account page, and the invited person's page (decision 94; approved by
+  // Einar on 2026-12-15). The form reuses `login.emailLabel` and
+  // `trash.cancel`. `{email}`, `{date}` and `{site}` are filled in.
+  editors: {
+    title: 'Ritstjórar',
+    help: 'Ritstjórar geta breytt efni vefsins, birt það og boðið öðrum að gerast ritstjórar.',
+    invite: 'Bjóða ritstjóra',
+    emailHelp: 'Viðkomandi fær boð í tölvupósti.',
+    submit: 'Senda boð',
+    sending: 'Sendi…',
+    sent: 'Boð sent á {email}.',
+    pendingSent: 'Boð sent {date}',
+    pendingExpired: 'Boðið er útrunnið',
+    pendingFailed: 'Ekki tókst að senda póstinn',
+    resend: 'Senda aftur',
+    cancel: 'Afturkalla boð',
+    cancelled: 'Boðið hefur verið afturkallað.',
+    alreadyAccepted: 'Boðið hefur þegar verið samþykkt.',
+    invalidEmail: 'Sláðu inn gilt netfang.',
+    alreadyEditor: '{email} er nú þegar ritstjóri.',
+    rateLimited: 'Of mörg boð hafa verið send. Reyndu aftur síðar.',
+    sendFailed: 'Ekki tókst að senda boðið. Reyndu aftur.',
+    revoked: 'Ekki er hægt að bjóða þessu netfangi. Hafðu samband við Litljóma.',
+    cancelFailed: 'Ekki tókst að afturkalla boðið. Reyndu aftur.',
+    loadFailed: 'Ekki tókst að sækja ritstjórana. Reyndu aftur.',
+  },
+  invitation: {
+    title: 'Boð í vefstjórn', // the invitation email's own small label
+    text: 'Þér hefur verið boðið að gerast ritstjóri vefsins {site}.',
+    accept: 'Samþykkja boð',
+    none: 'Engin gild boð bíða þín.',
   },
   // The landing page of the invitation, reset and email-change links (decision 41.1): only its
   // button uses the link.
