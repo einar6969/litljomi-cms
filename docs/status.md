@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-15, after the deployment of `78e7f4e` (#189, a forgotten password reset from the account page; after `26a5588`, #188, and `57cd011`, #187, earlier the same night): no difference. Both Vercel projects serve `78e7f4e` from `production`; no migration went out, and the 63 applied migrations equal `supabase/migrations/`. `main`'s own run of that commit, database job included, passed before the push. After it, „Gleymt lykilorð?“ opened its question on `demo`'s account page and „Hætta við“ went back to the form (no reset was sent from production; the whole flow was run on the local stack), the sweep's `worker_*` calls answered without error each minute, `authenticated` kept `statement_timeout=3s`, and the CMS, the demo site and the clients' sites answered 200. After `57cd011`, a publish and an unpublish on `demo` had been notified and live on the first attempt. Nothing waits to be deployed.
+Last compared with the live systems on 2026-12-15, after the deployment of `6ecd2f4` (#190 and #191, editors invite editors): no difference. Both Vercel projects serve it from `production`, and the 64 applied migrations, `20261215120000_editor_invitations` the last, equal `supabase/migrations/`. `main`'s own run of that commit, database job included, passed before the push. After it, a publish and an unpublish on `demo` were notified and live on the first attempt, an invitation went the whole way ([history.md](history.md), "What was verified"), the sweep's `worker_*` calls answered without error each minute, `authenticated` kept `statement_timeout=3s`, and the CMS, the demo site and the clients' sites answered 200. Nothing waits to be deployed.
 
 ## Clients
 
@@ -29,7 +29,6 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 | What | State | Starts when |
 |---|---|---|
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
-| **Editors invite editors** (#190, #191; decision 94) | Merged, **not deployed**. The migration `20261215120000_editor_invitations` goes out with it | The release is authorized. Before it, Einar marks Litljómi's two accounts ([operations.md](operations.md), section 5) |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |
