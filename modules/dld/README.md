@@ -6,9 +6,9 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 |---|---|
 | Site | `https://dld.litljomi.is`, to move to `https://dld.is`, which still serves the client's old WordPress site |
 | Site repository | `einar6969/dld` (private). Its `README.md` is the site's own reference, with the integration in "Litljómi CMS Hub" |
-| Local checkout | `~/Documents/Litljómi ehf/Projects/2026/LAW Takeover/DLD/dld-is`. It can be stale: read the state from the remote |
+| Local checkout | `~/litljomi-projects/projects/DLD/dld-is`. It can be stale: read the state from the remote |
 | Vercel project | `dld` |
-| **Client workspace** | `~/Documents/Litljómi ehf/Projects/2026/LAW Takeover/DLD`. Start with its `CLAUDE.md`, the current state; open items are in `docs/open-items.md`. The onboarding's records (plan, recon, copy batches, Einar's rulings, the full content model) are in `docs/2026-12-11-cms-onboarding/` |
+| **Client workspace** | `~/litljomi-projects/projects/DLD`. Start with its `CLAUDE.md`, which says where things are; the current state and open items are in `project/project-brief.md`. The onboarding's records (plan, recon, copy batches, Einar's rulings, the full content model) are in `project/history/cms-onboarding-2026-12-11/` |
 
 ## Rules
 

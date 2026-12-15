@@ -44,6 +44,8 @@ const fast = { pollMs: 100, timeoutMs: 15_000 };
  * polls); a check meant to pass gets `fast`, and ends as soon as it passes.
  */
 const miss = { pollMs: 100, timeoutMs: 500 };
+/** For a miss whose failure reason is asserted: the first fetch must finish inside the window, so it is longer. */
+const missWithReason = { pollMs: 100, timeoutMs: 1_000 };
 /** The labak sites this file deactivated and has not restored yet (a run killed midway leaves it); one per slot. */
 const DEACTIVATED_FILE = join(tmpdir(), `${stack.projectId}-pipeline-deactivated-sites.json`);
 
@@ -331,7 +333,7 @@ describe('processAndDeliver', () => {
     frozenHashes.set(r.entryId, oldHash);
     try {
       const requestId = await rerequested(r.entryId, r.version, 'Seinni útgáfa');
-      await processAndDeliver(requestId, miss);
+      await processAndDeliver(requestId, missWithReason);
 
       const d = await deliveryOf(requestId);
       expect(d).toMatchObject({ status: 'committed', notify_status: 'ok', live_status: 'not_confirmed', last_error: { code: 'live_not_confirmed' } });
@@ -1261,7 +1263,7 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
           const withdrawn = await rpc<string>('request_unpublish', { p_entry_id: w.entryId });
           expect((await processRequestById(withdrawn)).status).toBe('committed');
 
-          expect((await deliverTenant(TENANT.labak, { ...SLOW, now: () => t0 + 5 * MINUTE })).status).toBe('delivered');
+          expect((await deliverTenant(TENANT.labak, { ...missWithReason, now: () => t0 + 5 * MINUTE })).status).toBe('delivered');
 
           const coalesced = await deliveryOf(withdrawn);
           expect(coalesced).toMatchObject({ live_status: 'not_confirmed', last_error: { code: 'live_not_confirmed', failures: [{ entryId: w.entryId, reason: 'withdrawal_unchecked' }] } });
@@ -1299,7 +1301,7 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
 
           const withdrawn = await rpc<string>('request_unpublish', { p_entry_id: r.entryId });
           expect((await processRequestById(withdrawn)).status).toBe('committed');
-          expect((await deliverTenant(TENANT.labak, { ...SLOW, now: () => t0 })).status).toBe('delivered');
+          expect((await deliverTenant(TENANT.labak, { ...missWithReason, now: () => t0 })).status).toBe('delivered');
 
           expect(await deliveryOf(withdrawn)).toMatchObject({ live_status: 'not_confirmed', last_error: { failures: [{ entryId: r.entryId, reason: 'withdrawal_unchecked' }] } });
           expect((await panel(r.entryId)).label).not.toBe(t.publish.removed);
