@@ -29,7 +29,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 
 | What | State | Starts when |
 |---|---|---|
-| **DLD's site on SDK 0.4.0** | TORT's and LABAK's sites and `demo` have it since 2026-12-15 (decision 96 and #201). Until DLD's does, a preview there follows later saves as everywhere, but one that has expired shows the published page, and one the CMS refuses fails on every page in that browser for up to ten minutes. Two lines and the new package ([operations.md](operations.md), section 2, „From 0.3.0 to 0.4.0“) | After DLD's launch, by Einar's word of 2026-12-15 |
+| **DLD's site on SDK 0.4.0** | TORT's and LABAK's sites and `demo` have it since 2026-12-15 (decision 96 and #201). Until DLD's does, a preview there follows later saves as everywhere, but one that has expired shows the published page, and one the CMS refuses fails on every page in that browser for up to ten minutes, with no way to leave it. Two lines and the new package ([operations.md](operations.md), section 2, „From 0.3.0 to 0.4.0“) | After DLD's launch, by Einar's word of 2026-12-15 |
 | **TORT's handover** | Parked by Einar, 2026-12-15: the handbook, the contact form's mail settings, the editors' invitations, the walkthrough, deleting the site's older deployments, and the launch with the end of `noindex`. Tracked in TORT's workspace | Einar's word, for each |
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
