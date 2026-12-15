@@ -72,10 +72,12 @@ export const is = {
     codeLabel: 'Sex stafa kóði',
     codeSubmit: 'Staðfesta',
     codeRefused: 'Kóðinn virkaði ekki. Reyndu aftur.',
-    // DRAFT, for Einar's approval (account names): after an invitation the page asks for the name
-    // with the password (its field reuses `account.name`, `nameHelp` and `nameRequired`); a reset
-    // keeps `intro` and asks for the password alone.
+    // Account names, approved by Einar on 2026-12-15: after an invitation the page has its own
+    // heading, intro and button, and asks for the name with the password (its field reuses
+    // `account.name`, `nameHelp` and `nameRequired`); a reset keeps `title`, `intro` and `submit`.
+    titleInvite: 'Settu upp aðganginn þinn',
     introInvite: 'Skráðu nafnið þitt og veldu lykilorð til að halda áfram. Framvegis skráir þú þig inn með netfanginu og lykilorðinu.',
+    submitInvite: 'Halda áfram',
   },
   // The account page (Einar, 2026-11-17): who is signed in, changing the password, and "Skrá út".
   // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
@@ -93,11 +95,11 @@ export const is = {
     emailHelp: 'Þú skráir þig inn með því.',
     passwordHelp: 'Ef þú breytir lykilorðinu þarftu að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-14
     signOutHelp: 'Á þessu tæki.',
-    // DRAFT, for Einar's approval (account names): the „Nafn“ row, whose field the invitation's
+    // Account names, approved by Einar on 2026-12-15: the „Nafn“ row, whose field the invitation's
     // set-password page reuses. `nameNone` stands in the row when the account has no name; the form
     // reuses `trash.cancel` („Hætta við“).
     name: 'Nafn',
-    nameHelp: 'Fullt nafn. Það birtist í valmyndinni og í kveðjunni á forsíðunni.',
+    nameHelp: 'Fullt nafn þitt birtist í valmyndinni og fornafnið í kveðjunni á forsíðunni.',
     nameNone: 'Ekki skráð',
     changeName: 'Breyta nafni',
     saveName: 'Vista nafn',
@@ -132,7 +134,7 @@ export const is = {
     contentTypes: 'Efnisflokkar',
     navigation: 'Efni vefsins',
     greeting: 'Góðan daginn.',
-    // DRAFT, for Einar's approval: the greeting for an account with a name; `{name}` is the given name.
+    // The greeting for an account with a name; `{name}` is the given name (Einar, 2026-12-15).
     greetingNamed: 'Góðan daginn, {name}.',
     // The tenant's start page, in its browser title.
     home: 'Yfirlit',

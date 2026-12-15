@@ -44,7 +44,7 @@ export default async function SetPasswordPage() {
   return (
     <AuthFrame>
       <KeepSessionFresh />
-      <h1>{t.password.title}</h1>
+      <h1>{step.invite ? t.password.titleInvite : t.password.title}</h1>
       <p>
         {t.password.account} <strong>{email}</strong>.
       </p>

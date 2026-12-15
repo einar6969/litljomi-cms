@@ -103,7 +103,7 @@ The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: �
 ### Account, sign-in and the rest
 
 - **Account** is settings rows: a label with its line of help on the left, the value or control on the right, hairlines between. „Nafn“ comes first. „Breyta nafni“ and „Breyta lykilorði“ open their forms in place; a change closes the form and says so in the row.
-- **Accepting an invitation** asks for the name above the password, with the account row's label and help; a reset asks for the password alone.
+- **Accepting an invitation** is headed „Settu upp aðganginn þinn“ and asks for the name above the password, with the account row's label and help; its button is „Halda áfram“. A reset keeps „Veldu lykilorð“ and „Vista lykilorð“ and asks for the password alone.
 - **Sign-in** is a split layout: the form centred at 380 px with a 32 px heading and 44 px controls, „Gleymt lykilorð?“ on the password label's line, and the ink panel with Skýið beside it. Every password, code and link page uses the same frame (`ui/AuthFrame`).
 - **The trash, the tenant chooser, error and not-found** use the content list's hairline rows and its headings. In the trash, „Eyða endanlega“ asks in a dialog, which also says why it was refused and where the item is used; „Endurheimta“ acts at once; an empty trash says so and how long items are kept. Help is a centred dialog.
 

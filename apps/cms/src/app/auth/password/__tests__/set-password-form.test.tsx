@@ -226,6 +226,7 @@ describe('<SetPasswordForm name /> (an invitation)', () => {
     expect(field.required).toBe(false);
     expect(field.maxLength).toBe(80);
     expect(field.value).toBe('');
+    expect(button().textContent).toBe(t.password.submitInvite);
     expect(document.querySelector('label[for="name"]')?.textContent).toContain(t.account.name);
     expect(document.getElementById('name-help')?.textContent).toBe(t.account.nameHelp);
     // The name comes before the password.

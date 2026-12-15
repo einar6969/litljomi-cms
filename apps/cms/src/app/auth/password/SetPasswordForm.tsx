@@ -124,7 +124,7 @@ function PasswordForm({ email, focus, name }: { email: string; focus: boolean; n
       ) : null}
       <PasswordField id="password" name="password" label={t.password.label} autoComplete="new-password" help={help} inputRef={field} />
       <Button type="submit" variant="ink" className="btn-wide" disabled={!hydrated || pending}>
-        {t.password.submit}
+        {name ? t.password.submitInvite : t.password.submit}
       </Button>
       {failure !== null ? (
         <Notice tone="error" role="alert">
