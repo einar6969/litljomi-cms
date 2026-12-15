@@ -37,6 +37,7 @@ What is being worked on now is in the open pull requests, and what is finished i
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |
 | **Tenant brand marks** (#187) | Deployed. DLD's mark is live (#188). LABAK has none yet and keeps its initial, as does `demo` | Einar sends LABAK's SVG ([onboarding.md](onboarding.md), step 2, says what is needed); it goes in its module by pull request |
 | R11 | Below | Einar's word |
+| **Less operator work** (decision 97, item 9) | Looked into on 2026-12-15, nothing built: one command that connects a client's site, a read-only look at the facts before a deploy, and agents testing on a client's tenant before its launch | Einar's word, for each |
 
 ## Coming up
 
@@ -74,7 +75,7 @@ Reasoned from the code unless it says otherwise.
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
 | — | P3 | An entry published again before the sweep checked it on a new site keeps a `site_entry_checks` row `pending` for good. Harmless. The row of 2026-11-23 stays untouched (decision 79) | — |
 | — | P3 | `import` with a report path in a missing folder fails at its very end; everything before it has completed, and a rerun writes the report | — |
-| R6, R9 | P3 | Flaky or order-dependent tests: the first `pipeline.integration.test.ts` test on a second run without `pnpm db:reset` (the fake site gets no hit), "publishing for real" in `design.spec.ts`, the rich-text link input in `links.spec.ts` (failed once in the full browser suite on 2026-12-14, the link not found in the text; passed three runs of its own), and two integration tests that need `pnpm db:reset` after the browser suite. The three unit tests that depended on timing are fixed (2026-12-15) | — |
+| R6, R9 | P3 | Flaky or order-dependent tests: the first `pipeline.integration.test.ts` test on a second run without `pnpm db:reset` (the fake site gets no hit), "publishing for real" in `design.spec.ts`, the rich-text link input in `links.spec.ts` (failed once in the full browser suite on 2026-12-14, the link not found in the text; passed three runs of its own), and two integration tests that need `pnpm db:reset` after the browser suite. „stays linear on …“ in the SDK's `parse-markers.test.ts` compares times: it failed once in CI (2026-11-12), and on a deliberately overloaded machine (2026-12-15) | — |
 | — | P3 | **A failed live check can record `timeout` in place of its real reason,** such as `stale_hash`. Node can fire a timer just before its time, so one more look begins as the window closes and is never made. Rare, and only the recorded reason is affected, never whether the content was confirmed. Reproduced locally, 2026-12-15 | End the window with its last wait (`live-check.ts`), with the next change to the worker |
 
 ### Acknowledged limitations
