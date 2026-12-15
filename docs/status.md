@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-15, after that day's last deployment, `e86f514` (#198): no difference. Both Vercel projects serve it from `production`, the 64 applied migrations are those in `supabase/migrations/`, the four tenants are active, each with its own site, and the CMS and the sites answer 200. `main` is ahead of `production` by documentation only. How each deployment was checked is in its pull request and in [history.md](history.md).
+Last compared with the live systems on 2026-12-15, after that day's last deployment, `55e33a2` (#201): no difference. Both Vercel projects serve it from `production`, the 64 applied migrations are those in `supabase/migrations/`, the four tenants are active, each with its own site, and the CMS and the sites answer 200. `main` is ahead of `production` by documentation only. How each deployment was checked is in its pull request and in [history.md](history.md).
 
 ## Clients
 
@@ -29,7 +29,7 @@ Nothing. Finished initiatives are under "Shipped initiatives" in [history.md](hi
 
 | What | State | Starts when |
 |---|---|---|
-| **Preview reliability** (R21, below) | **Next.** Not started: no investigation, design or fix exists. It gets a session of its own, which begins by investigating | Einar opens that session |
+| **DLD's site on SDK 0.4.0** | TORT's and LABAK's sites and `demo` have it since 2026-12-15 (decision 96 and #201). Until DLD's does, a preview there follows later saves as everywhere, but one that has expired shows the published page, and one the CMS refuses fails on every page in that browser for up to ten minutes. Two lines and the new package ([operations.md](operations.md), section 2, „From 0.3.0 to 0.4.0“) | After DLD's launch, by Einar's word of 2026-12-15 |
 | **TORT's handover** | Parked by Einar, 2026-12-15: the handbook, the contact form's mail settings, the editors' invitations, the walkthrough, deleting the site's older deployments, and the launch with the end of `noindex`. Tracked in TORT's workspace | Einar's word, for each |
 | **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
@@ -70,8 +70,7 @@ Reasoned from the code unless it says otherwise.
 | ID | P | Issue | Next step |
 |---|---|---|---|
 | R15 | P2 | `pnpm typecheck`, and so CI, never reads `apps/demo-site`, nor `packages/rich-text`'s tests and `tiptap.ts`: the root `tsconfig.json` uses `{ts,tsx}` globs, which TypeScript doesn't expand. Checked by hand on 2026-12-11, the demo site has no errors | In the root `tsconfig.json`, write each glob out twice, fix what that shows, and confirm with `tsc --listFilesOnly` |
-| R21 | P2 | **An open preview fails when its draft changes.** An editor opens a signed preview; the draft changes while that preview is active; the preview is then invalid, because its token names one version of the draft (the CMS answers 409 `draft_changed`); and the site can show an error in that browser, on any page, until the token expires, ten minutes after it was made, or a new preview is opened. **Not affected:** visitors, publishing, withdrawal, and a preview whose draft doesn't change. **Scope as known:** a shared platform issue, in what the SDK and the CMS's preview endpoint do for every client's site. Seen on TORT's site on 2026-12-15 (six refused requests in the site's log, 16:44:20–16:44:50 UTC); not tried on the other sites. Known since November as „a preview refusal fails the site for that browser“ (`docs-1.0:docs/verification/m5-review.md`) | An investigation, then a proposal to Einar, in a session of its own. **Nothing is investigated or decided yet.** Related: the row below, and „draft mode on a site has no way out“ under Acknowledged limitations |
-| — | P3 | Two rare previews end on the site's error page: a draft that links to an unpublished entry, and one that lacks only its address. Recorded in November, not checked since | — |
+| — | P3 | **The token route makes a preview of two drafts that can't be published:** one that lacks only its address, and one that links to an unpublished entry. It runs the publish validator, as §7.5 says, but publishing also checks these two, outside the validator. Read in the code on 2026-12-15; in November both were seen to end on the site's error page, which isn't tried again since. Kept apart from R21 by Einar | Einar's word: check them in the token route, or say in §7.5 what the validator doesn't cover |
 | R17 | P2 | **The upgrade rehearsal's text in [operations.md](operations.md), section 8, still says nobody has run it.** It was run in full from that text on 2026-12-11 for #157 (R19's migration): production's code with rows, only the new migration applied without a reset, the old code and the new on the upgraded database, then the full suites. Every step worked as written. One trap met on the way is R9's: after the integration suites, the browser sign-in setup needs `pnpm db:reset` and `pnpm seed:local` again | A pull request that takes the "not yet run" line out of section 8, with its review |
 | S23 | P2 | After a newer release, a *replaced* image isn't checked again on the site, as a withdrawn entry is | — |
 | — | P3 | „Endurheimta“ on the version that is live leaves „Óbirtar breytingar“ in some cases, and replacing a main image keeps the previous file's alt text. Seen 2026-11-23; check both again, since the status rule changed on 2026-12-03 | — |
@@ -100,7 +99,7 @@ Known, and accepted or bounded. Not work unless something changes.
 | — | Client sites have no CI, so a break between the SDK and a module shows at build time or in the live check | — |
 | — | An editor with many images (DLD's „Forsíða“, twelve) shows them all 0.9–1.6 s after the click, and an occasional click takes 0.7–0.9 s, unexplained | Einar, 2026-12-11 |
 | B5 | Four fallback cases are proven locally only | Decision 52 |
-| — | Review findings from November, rated Minor and **not checked again since**: draft mode on a site has no way out; `next/image` may cache signed draft media for hours; signed upload addresses outlive a revocation; sign-in has no session time limit; no automated dependency updates. The full lists: `docs-1.0:docs/verification/m5-review.md`, `docs-1.0:docs/execution/deferred-minors.md`, `docs-1.0:docs/plans/2026-12-08-publish-latency-closure.md` §8 | Decisions 69, 79 |
+| — | Review findings from November, rated Minor and **not checked again since**: `next/image` may cache signed draft media for hours; signed upload addresses outlive a revocation; sign-in has no session time limit; no automated dependency updates. The full lists: `docs-1.0:docs/verification/m5-review.md`, `docs-1.0:docs/execution/deferred-minors.md`, `docs-1.0:docs/plans/2026-12-08-publish-latency-closure.md` §8 | Decisions 69, 79 |
 
 ### Not built
 
