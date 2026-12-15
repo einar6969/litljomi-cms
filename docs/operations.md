@@ -837,7 +837,13 @@ It prints `user <address>: <user-id>`, then `membership <tenant-id>: removed; th
 
 **Use nothing else for this.** SQL as the owner records the address too. A command from before 2026-12-15 fails with `use_admin_revoke_editor` and changes nothing: bring the checkout up to date.
 
-**Six accounts, revoked and deleted before this,** are recorded by their ids alone (`select * from cms.revoked_editors where email is null;`), because nobody knows their addresses any more. An editor could invite those addresses, which Einar has accepted (decision 94).
+**Six accounts, revoked and deleted before this,** are recorded by their ids alone, because nobody knows their addresses any more. An editor could invite those addresses, which Einar has accepted (decision 94). This lists them, and should never list anyone else (an ordinary revocation has two rows, one of them with the address):
+
+```sql
+select t.slug, r.user_id, r.revoked_at from cms.revoked_editors r join cms.tenants t on t.id = r.tenant_id
+where r.email is null and not exists (select 1 from cms.revoked_editors a where a.tenant_id = r.tenant_id and a.user_id = r.user_id and a.email is not null)
+order by t.slug, r.revoked_at;
+```
 
 **Verify in the console, every time.** `/console/t/<tenant>`, **Audit events**, shows a new `system.membership.removed` with target `membership <user-id>`. No row means nothing was removed: check the address and run it again.
 
