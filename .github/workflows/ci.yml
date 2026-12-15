@@ -1,11 +1,20 @@
 name: ci
 
 on:
-  # A branch with an open PR is tested once, by pull_request; push covers the two long-lived
-  # branches only.
+  # A branch with an open PR is tested by pull_request; push covers `main` only. `production` is
+  # always a commit of `main` that was tested there, so it gets no run of its own: the check before
+  # a deploy reads `main`'s run (docs/operations.md, section 8). workflow_dispatch is a full run of a
+  # branch's tip, for that check.
   push:
-    branches: [main, production]
+    branches: [main]
   pull_request:
+  workflow_dispatch:
+
+# A new commit on a pull request cancels the run of the one before it. Every other run has a group
+# of its own, so a run on `main` is never cancelled or queued.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -40,9 +49,10 @@ jobs:
       # The demo site built and served for real, with storage failing under it. Needs no database.
       - run: pnpm --filter demo-site test:e2e
 
-  # The presentation lane (decision 91): a pull request that changes nothing but stylesheets, the
-  # CMS's fonts and Markdown can't reach the database, so the database job is skipped for it. Any
-  # other file, a .tsx included, runs it. Pushes to main and production always run it.
+  # The presentation lane (decisions 91 and 93): a change of nothing but stylesheets, the CMS's
+  # fonts and Markdown can't reach the database, so the database job is skipped for it. For a pull
+  # request the change is the PR against its base; for a push to `main`, everything the push brought.
+  # Any other file, a .tsx included, runs the job, and so does any doubt about the comparison.
   changes:
     runs-on: ubuntu-latest
     outputs:
@@ -50,18 +60,32 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - id: classify
+        env:
+          BEFORE: ${{ github.event.before }}
         run: |
           database=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            # HEAD is the merge commit; its first parent is the base.
-            files=$(git diff --name-only --no-renames HEAD^1 HEAD)
-            if [ -n "$files" ] && ! printf '%s\n' "$files" | grep -qvE '^(.+\.md|.+\.css|apps/cms/public/fonts/.+)$'; then
-              database=false
-            fi
+          base=
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              # HEAD is GitHub's merge commit of the PR into its base; its first parent is the base.
+              base=$(git rev-parse HEAD^1 2>/dev/null) || base= ;;
+            push)
+              # The branch's previous tip. Not usable when the branch is new (all zeros), or when the
+              # previous tip isn't in this history or isn't an ancestor (a force-push).
+              if [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ] &&
+                git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
+                git merge-base --is-ancestor "$BEFORE" HEAD; then
+                base=$BEFORE
+              fi ;;
+          esac
+          if [ -n "$base" ] && files=$(git diff --name-only --no-renames "$base" HEAD) && [ -n "$files" ] &&
+            ! printf '%s\n' "$files" | grep -qvE '^(.+\.md|.+\.css|apps/cms/public/fonts/.+)$'; then
+            database=false
           fi
+          echo "base=${base:-none} database=$database"
           echo "database=$database" >> "$GITHUB_OUTPUT"
 
   database:

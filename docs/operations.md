@@ -1836,6 +1836,17 @@ Restart the stack between checkouts if `supabase/templates/` or `config.toml` di
 cat supabase/.temp/project-ref
 ```
 
+**CI on the commit you will push.** `production` has no CI run of its own: the commit you push is `origin/main`'s, and its `ci` run on `main` is the check (decision 93). Runs of earlier commits don't matter, failed or not, once this one passes.
+
+```sh
+git rev-parse origin/main
+gh run list --workflow ci --commit <sha> --json databaseId,event,status,conclusion
+gh run view <databaseId> --json jobs --jq '.jobs[] | .name + " " + .conclusion'
+git diff --name-only --no-renames origin/production origin/main
+```
+
+Only a run whose `event` is `push` or `workflow_dispatch` counts: a `pull_request` run tested GitHub's merge of the branch, not this commit. Push only when that commit has such a run with `conclusion` `success`, and its `database` job is `success` too. A `database` job that was `skipped` (the push to `main` changed only Markdown, stylesheets or fonts) is enough only when the last command lists nothing but `.md`, `.css` and `apps/cms/public/fonts/` files: then `production`'s own commit was checked with the database, and nothing since can reach it. Otherwise, or when the commit has no run, start a full run of it, `gh workflow run ci --ref main`, and push when that run succeeds on the same commit (`gh run list --workflow ci --event workflow_dispatch`). If `main` moved meanwhile, start this check again with the new commit.
+
 **The two pushes.**
 
 ```sh
