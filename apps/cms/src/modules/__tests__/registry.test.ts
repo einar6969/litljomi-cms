@@ -10,8 +10,8 @@ const richTextFields = (tenant: string): FieldDescriptor[] => {
 };
 
 describe('module registry', () => {
-  it('registers labak, demo and dld, once each', () => {
-    expect(modules.map((m) => m.tenant).sort()).toEqual(['demo', 'dld', 'labak']);
+  it('registers labak, demo, dld and tort, once each', () => {
+    expect(modules.map((m) => m.tenant).sort()).toEqual(['demo', 'dld', 'labak', 'tort']);
   });
   it('finds a module by its tenant slug', () => {
     expect(getModule('labak')?.tenant).toBe('labak');
@@ -60,7 +60,7 @@ describe('module registry', () => {
     for (const f of fields) expect(f, f.key).toEqual({ key: f.key, kind: 'richText', label: f.label, required: f.required, documents: true });
   });
   it('takes documents for DLD only (supportsDocuments)', () => {
-    expect(['dld', 'labak', 'demo'].map((slug) => supportsDocuments(getModule(slug)!))).toEqual([true, false, false]);
+    expect(['dld', 'labak', 'demo', 'tort'].map((slug) => supportsDocuments(getModule(slug)!))).toEqual([true, false, false, false]);
   });
   it("gives the demo event's description the images option", () => {
     expect(richTextFields('demo').map((f) => [f.key, f.images])).toEqual([['description', true]]);

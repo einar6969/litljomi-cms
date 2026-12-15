@@ -1,0 +1,12 @@
+{
+  "phone": "000 0000",
+  "email": "daemi@example.is",
+  "address": {
+    "line1": "Dæmigata 1",
+    "line2": "100 Dæmabær"
+  },
+  "hours": "Dæmi um afgreiðslutíma",
+  "mapUrl": {
+    "href": "https://maps.example.is/daemi"
+  }
+}

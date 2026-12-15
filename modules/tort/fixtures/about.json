@@ -1,0 +1,27 @@
+{
+  "lead": "Dæmi um inngang.",
+  "body": {
+    "type": "doc",
+    "content": [
+      {
+        "type": "paragraph",
+        "content": [
+          {
+            "type": "text",
+            "text": "Dæmi um texta."
+          }
+        ]
+      }
+    ]
+  },
+  "factsHeading": "Dæmi um staðreyndir",
+  "facts": [
+    {
+      "_key": "f1",
+      "value": {
+        "label": "Dæmi",
+        "text": "Dæmi um staðreynd"
+      }
+    }
+  ]
+}

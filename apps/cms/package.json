@@ -19,6 +19,7 @@
     "@litljomi/module-demo": "workspace:*",
     "@litljomi/module-dld": "workspace:*",
     "@litljomi/module-labak": "workspace:*",
+    "@litljomi/module-tort": "workspace:*",
     "@litljomi/rich-text": "workspace:*",
     "@radix-ui/react-dropdown-menu": "^2.2.4",
     "@supabase/ssr": "0.12.7",

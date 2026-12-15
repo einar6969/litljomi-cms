@@ -1,0 +1,10 @@
+{
+  "name": "Dæma Dæmisdóttir",
+  "jobTitle": "Dæmistitill",
+  "email": "daema@example.is",
+  "portrait": {
+    "_ref": "44444444-4444-4444-8444-444444444444",
+    "_kind": "asset",
+    "alt": ""
+  }
+}

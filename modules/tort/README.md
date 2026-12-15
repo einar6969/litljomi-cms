@@ -1,0 +1,35 @@
+# TORT: the module, and what Hub work must know
+
+The tenant `tort`, TORT lögmenn (TORT ehf.), a law firm in Reykjavík specialising in skaðabótaréttur and vátryggingaréttur. `src/index.ts` is the model: types, fields, limits, labels and site checks. This page holds what the code can't say.
+
+| | |
+|---|---|
+| Site | `https://tort.litljomi.is`. Public and `noindex` until Einar authorizes the launch |
+| Site repository | `einar6969/tort-logmenn` (private). Its `README.md` is the site's own reference |
+| Local checkout | `~/litljomi-projects/projects/tort-logmenn/tort-logmenn`. Read the state from the remote |
+| Vercel project | `tort-logmenn`. **Not connected to GitHub:** a push deploys nothing, and a deployment is a command of its own |
+| **Client workspace** | `~/litljomi-projects/projects/tort-logmenn`. Start with its `CLAUDE.md`. The plan, the model and the contract with the website are the `project/cms-*.md` files there |
+
+## Rules
+
+- **The site has no Vercel protection on any address, by Einar's decision** (2026-12-15). [operations.md](../../docs/operations.md), step 11a, says Standard Protection: it doesn't apply here and must not be introduced.
+- **The address is `tort.litljomi.is`.** `tortlogmenn.is` isn't registered: don't use it in configuration or content until Einar says so.
+- **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, making a required field optional, adding a field and changing a label are free.
+- The client's copy is verbatim. What the firm has yet to confirm is listed in the workspace and holds nothing up.
+- The vendored packages and the generated types are refreshed from here ([operations.md](../../docs/operations.md), section 2), never edited in the site.
+
+## The model's reasons
+
+Approved by Einar on 2026-12-15.
+
+- **`lawyer` and `staff` are two types.** Only lawyers have a page, a CV and a place in the home page's groups. It couldn't be one type: a type either has pages or it doesn't, and a site check sees only an entry's id, type, slug and date. Someone who moves from one to the other becomes a new entry.
+- **`home.experience`** is groups of references, so a person is written once. It is optional: its claims about named lawyers are the firm's to withdraw. An unpublished lawyer arrives as `null`, and the site drops the person, a group with nobody left, and the section with no group left. `home` can't be published again until that person is taken out of the group. One lawyer is in no group on purpose.
+- **A published lawyer isn't checked on the home page,** because a check can't see whom `home` refers to. A withdrawn one must be gone from it, whoever it was.
+- **`practice-area.name` holds 40 characters,** since the site sizes it to fill the page's width and a longer one is too small to read on a phone. `summary` and `body` are separate because the home page shows only the first.
+- **`contact` is checked on all six fixed pages,** because each shows the details in its header or footer. **`contact.email` is only what the page shows:** where enquiries are sent is a server setting on the site, never in the CMS.
+- **`privacy` has no draft notice.** That is a launch switch in the site's code. The policy describes what the site does, so a change to the site's form, hosting, mail service, cookies or images may call for a change to this entry.
+- **Rich text takes neither images nor documents.** Images in rich text load from the CMS's storage, and the policy says the site's images come from the site itself.
+
+**What stays in the site's code:** the menu, page titles and search texts, button and form labels, fixed headings, the kennitala, the links to tort.is, the logo and the layout.
+
+**What the site must do with the model:** show people and practice areas in the delivered order; skip a reference whose target is unpublished; and **handle an unpublished single page without failing:** its content and its marker go together, every page still answers 200, and nothing in code stands in for what was withdrawn, since a check reads markers and not text. A release that can't be read is another matter and still fails.

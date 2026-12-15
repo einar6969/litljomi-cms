@@ -314,7 +314,7 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `CMS_ALERT_EMAIL_TO` | CMS app (alert emails, the notice of a new editor) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
 | `CMS_HEARTBEAT_URL` | CMS app (`privileged/worker/heartbeat.ts`, after a sweep in which no step failed) | **Yes** | The check's ping URL from Healthchecks.io, `https://hc-ping.com/<uuid>`; entered by Einar ([operations.md](operations.md), section 4). Read only in a production deployment. Unset: no heartbeat | `vefstjorn`, production only |
 | `CMS_DELIVERY_BASE_URL` | Sites (SDK release reading) | No | Public URL of the `delivery` bucket, as Storage shows it (expected `https://<project-ref>.supabase.co/storage/v1/object/public/delivery`) | Each site project |
-| `CMS_TENANT` | Sites | No | The site's tenant slug: `demo`, `dld` or `labak` | Each site project |
+| `CMS_TENANT` | Sites | No | The site's tenant slug: `demo`, `dld`, `labak` or `tort` | Each site project |
 | `CMS_WEBHOOK_SECRETS` | Sites (revalidation route) | **Yes** | The site's webhook secret; two, comma-separated, during rotation; entered by Einar | Each site project, its own secret only |
 | `CMS_PREVIEW_SECRETS` | Sites (preview route) | **Yes** | The site's preview secrets, comma-separated; the same value is stored in Vault with `provision preview-secret` (section 8); entered by Einar | Each site project, its own secret only |
 | `CMS_PREVIEW_BASE_URL` | Sites (preview endpoint; read only in draft mode) | No | The CMS origin: `https://vefstjorn.is` | Each site project |
