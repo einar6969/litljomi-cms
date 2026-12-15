@@ -108,10 +108,11 @@ function NameForm({ name, inputRef, onSaved, onCancel }: FormProps) {
     onSaved();
   }
 
-  const help = t.account.nameHelp;
+  // The row's heading and help are beside the field, so its label is read but not shown, and the help
+  // is not repeated under it.
   return (
     <form method="post" onSubmit={submit} className="acct-form">
-      <Field label={t.account.name} htmlFor={FIELD_ID} help={help} error={error ?? undefined}>
+      <Field label={t.account.name} htmlFor={FIELD_ID} error={error ?? undefined} labelHidden>
         <input
           ref={inputRef}
           id={FIELD_ID}
@@ -122,7 +123,7 @@ function NameForm({ name, inputRef, onSaved, onCancel }: FormProps) {
           maxLength={ACCOUNT_NAME_MAX}
           aria-required="true"
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedByOf(FIELD_ID, { help, error: error ?? undefined })}
+          aria-describedby={describedByOf(FIELD_ID, { error: error ?? undefined })}
         />
       </Field>
       <div className="acct-act">
