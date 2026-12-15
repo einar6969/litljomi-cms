@@ -40,6 +40,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await ownerQuery('delete from cms.memberships where tenant_id = $1', [tenantId]);
+  await ownerQuery('delete from cms.revoked_editors where tenant_id = $1', [tenantId]);
   await ownerQuery('delete from cms.sites where tenant_id = $1', [tenantId]);
   await ownerQuery('delete from cms.tenants where id = $1', [tenantId]);
   await closeAll();

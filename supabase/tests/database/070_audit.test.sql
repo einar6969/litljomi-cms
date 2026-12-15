@@ -107,7 +107,8 @@ select triggers_are('cms', 'entries', array['entries_force_actor', 'entries_chec
   'entries triggers: actor, slug lock, first_published_at lock, audit, singleton check and trashed_by (119_trash)');
 select triggers_are('cms', 'releases', array['releases_audit_update', 'releases_schedule_retry'],
   'releases triggers: audit on status change, and the retry schedule on failure (M3-02)');
-select triggers_are('cms', 'memberships', array['memberships_audit'], 'memberships triggers: audit on insert and delete');
+select triggers_are('cms', 'memberships', array['memberships_audit', 'memberships_revocation'],
+  'memberships triggers: audit on insert and delete, and the record of revocations (126)');
 select triggers_are('cms', 'drafts', array['drafts_bump_version', 'drafts_check_version', 'drafts_force_actor',
     'drafts_check_actor', 'drafts_sync_refs_on_insert', 'drafts_sync_refs_on_update', 'drafts_same_as_published'],
   'drafts have no audit trigger (autosaves are not audited, §4.7); same_as_published is set on each write (120_status_by_content)');
@@ -127,7 +128,9 @@ select set_eq($$ select t.trigger_name::text, t.event_manipulation::text, t.acti
             ('memberships_audit', 'DELETE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_memberships()'),
             ('tenants_audit_update', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_tenants()'),
             ('purged_items_audit', 'INSERT', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_purged_items()'),
-            ('purged_items_audit', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_purged_items()') $$,
+            ('purged_items_audit', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_purged_items()'),
+            ('invitations_audit', 'INSERT', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_invitations()'),
+            ('invitations_audit', 'UPDATE', 'AFTER', 'ROW', 'EXECUTE FUNCTION private.audit_invitations()') $$,
   'audit triggers: events, timing and functions');
 
 -- ---------------------------------------------------------------------------

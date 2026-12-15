@@ -104,6 +104,7 @@ afterAll(async () => {
   const tenants = [a?.tenantId, b?.tenantId].filter(Boolean);
   await ownerQuery('delete from cms.platform_admins where user_id = $1', [adminUser?.id]);
   await ownerQuery('delete from cms.memberships where tenant_id = any($1::uuid[])', [tenants]);
+  await ownerQuery('delete from cms.revoked_editors where tenant_id = any($1::uuid[])', [tenants]);
   for (const table of ['site_deliveries', 'publish_requests', 'releases', 'entries', 'sites']) {
     await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [tenants]);
   }

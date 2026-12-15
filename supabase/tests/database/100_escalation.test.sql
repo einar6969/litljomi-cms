@@ -68,10 +68,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- The content list's thumbnails (20261213010000_draft_asset_refs, 121) added the editor view draft_asset_refs.
 -- The list's contextual column (20261213020000_preview_detail, 125) added save_draft's and admin_migrate_draft's
 -- overloads with p_preview_detail and admin_set_preview_detail.
+-- The editor invitations (20261215120000, 126) added six invitation_* functions, service_role only like
+-- purge_*, and admin_grant_editor and admin_revoke_editor.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 70, 'api holds 70 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 47,
-  '47 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_functions()), 78, 'api holds 78 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 49,
+  '49 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();
@@ -83,11 +85,11 @@ insert into cms.drafts (entry_id, tenant_id, schema_version, updated_by) values
   (tests.entry('ca02'), tests.tenant('demo'), 1, tests.persona('editor_demo'));
 
 -- ---------------------------------------------------------------------------
--- An editor: 42501 on every worker_*, admin_* and purge_* function.
+-- An editor: 42501 on every worker_*, admin_*, purge_* and invitation_* function.
 select tests.act_as(tests.persona('editor_labak'));
 select is_empty($$ select name, tests.sqlstate_of(call) from tests.api_functions()
-                   where name ~ '^(worker|admin|purge)_' and tests.sqlstate_of(call) <> '42501' $$,
-  'editor_labak: every worker_*, admin_* and purge_* function raises 42501');
+                   where name ~ '^(worker|admin|purge|invitation)_' and tests.sqlstate_of(call) <> '42501' $$,
+  'editor_labak: every worker_*, admin_*, purge_* and invitation_* function raises 42501');
 -- The same, named, for the functions that matter most.
 select throws_ok($$ select * from api.worker_claim_requests(1) $$, '42501', null,
   'editor_labak cannot claim requests');
@@ -118,8 +120,8 @@ select throws_ok($$ select api.admin_create_tenant('ny', 'Ný') $$, '42501', nul
 -- A platform admin at aal2 is an authenticated user too: no worker or admin functions.
 select tests.act_as(tests.persona('platform_admin'), 'aal2');
 select is_empty($$ select name from tests.api_functions()
-                   where name ~ '^(worker|admin|purge)_' and tests.sqlstate_of(call) <> '42501' $$,
-  'platform_admin at aal2: every worker_*, admin_* and purge_* function raises 42501');
+                   where name ~ '^(worker|admin|purge|invitation)_' and tests.sqlstate_of(call) <> '42501' $$,
+  'platform_admin at aal2: every worker_*, admin_*, purge_* and invitation_* function raises 42501');
 
 -- An editor cannot move a row to another tenant (§4.5 column grants).
 select tests.act_as(tests.persona('editor_labak'));
@@ -159,7 +161,7 @@ select throws_ok($$ select api.worker_preview_draft(tests.tenant('labak'), tests
 -- auth.uid() and RLS, which the secret key would bypass).
 select tests.act_as_service();
 select is_empty($$ select name from tests.api_functions()
-                   where name !~ '^(worker|admin|purge)_' and tests.sqlstate_of(call) <> '42501' $$,
+                   where name !~ '^(worker|admin|purge|invitation)_' and tests.sqlstate_of(call) <> '42501' $$,
   'service_role: every editor function raises 42501');
 select is_empty($$ select name from tests.api_views() where tests.sqlstate_of(query) <> '42501' $$,
   'service_role: every editor view raises 42501');
