@@ -13,7 +13,7 @@ const { PasswordRow } = await import('../PasswordRow');
 const { t } = await import('@/i18n/is');
 
 const EMAIL = 'rit-stjori@example.is';
-const TEXT = `Við sendum þér hlekk á ${EMAIL} til að velja nýtt lykilorð.`;
+const TEXT = `Fáðu hlekk sendan á ${EMAIL} til að velja nýtt lykilorð.`;
 
 let root: Root | undefined;
 let said: ReturnType<typeof vi.spyOn>[];

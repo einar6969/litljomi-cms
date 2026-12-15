@@ -95,7 +95,7 @@ export const is = {
     // the question, whose second button reuses `trash.cancel`, then what to do next. The same words
     // whatever Auth answers, so they never say that a mail was sent. `{email}` is the account's address.
     resetTitle: 'Endurstilla lykilorð',
-    resetText: 'Við sendum þér hlekk á {email} til að velja nýtt lykilorð.',
+    resetText: 'Fáðu hlekk sendan á {email} til að velja nýtt lykilorð.',
     resetSend: 'Senda endurstillingarhlekk',
     resetSending: 'Sendi…',
     resetAskedTitle: 'Athugaðu pósthólfið þitt',
