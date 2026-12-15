@@ -1897,7 +1897,7 @@ select toStartOfMinute(timestamp) as minute,
 from logs where source = 'edge_logs' group by minute order by minute
 ```
 
-Each minute should show the sweep's `worker_*` calls (about eight) with `not_ok` at 0, after the push as before it. That shows that a sweep ran its steps against the database each minute and they succeeded. It doesn't show which deployment ran them, nor that the heartbeat was sent (Healthchecks.io, Einar's; "The sweep's heartbeat" below).
+Each minute should show the sweep's `worker_*` calls (about eight) with `not_ok` at 0, after the push as before it. A publish and a preview call `worker_*` functions too, so read the path of anything in `not_ok` before blaming the sweep. That shows that a sweep ran its steps against the database each minute and they succeeded. It doesn't show which deployment ran them, nor that the heartbeat was sent (Healthchecks.io, Einar's; "The sweep's heartbeat" below).
 
 If the sweep fails for more than a minute or two, or at all after both are Ready, stop and report.
 
