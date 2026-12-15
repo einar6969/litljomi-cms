@@ -15,7 +15,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 - **Every push to the site's `main` is live at once** on the site and in the client's review frame. Work on a branch; the merge needs Einar's authorization. No site deployment for documentation alone.
 - **Their editors publish on production.** Try things on `demo`, never in `dld`.
 - **The client's copy is verbatim.** Nothing is reworded, corrected or translated.
-- **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, adding a field or an option, and changing a label are free. The stored value of a category is never renamed.
+- **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, making a required field optional, adding a field or an option, and changing a label are free. The stored value of a category is never renamed.
 - Checks in the site's repository: `npx tsc --noEmit && npm run build && npm run test:cms`. No lint script and no CI. A build needs `CMS_DELIVERY_BASE_URL` and `CMS_TENANT`.
 - The vendored packages and the generated types are refreshed from here ([operations.md](../../docs/operations.md), section 2), never edited in the site.
 
@@ -24,7 +24,8 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 Approved by Einar on 2026-11-12, with additions on 2026-12-03.
 
 - **`project`** has one list of images, the first being the cover. Projects and people are ordered by hand; a new one comes first until someone moves it.
-- **`news`** is a type of the tenant's own, not the shared one: the shared type's `excerpt` and `source` show nowhere on this site, and a field that does nothing misleads an editor. The fields they share are identical, so adopting it later only adds.
+- **`news`** is a type of the tenant's own, not the shared one: the shared type's `excerpt` and `source` show nowhere on this site, and a field that does nothing misleads an editor. The fields they share are identical except `image`, which is optional here and required there, so adopting it later means keeping it optional (`extendType` can).
+- **A news post's main image („Aðalmynd“) is optional** (Einar, 2026-12-15, on DLD's request): a post may be a video or a text alone. The site has taken such posts since `ddd4d9b`: on cards and when shared, the hero video's still stands in, then the first video's that has one, and a card without any is text only. A project still needs at least one image.
 - A **Christmas card** is a news post whose full date is stored and whose year alone is shown. The label on a post („Frétt“, „Verkefnapistill“, „Jólakveðja“) is derived by the site.
 - **`contact`** isn't called `settings`: a type shouldn't take a name the editor's own pages may want.
 - **`services`** holds up to three featured projects for each of eight services. A field's key is the service's slug on the site. **It is the site's only source of „Tengd verk“** (Einar, 2026-12-12): the 22 selections that were a fallback in the site's code were entered here in the same order (release 296), and the fallback was removed (`dld-is` PR #2). An empty list shows none.
@@ -33,4 +34,4 @@ Approved by Einar on 2026-11-12, with additions on 2026-12-03.
 
 **What stays in the site's code,** and the client has been told is fixed: the services and their texts, page texts and headings, navigation, the logo on the site itself (the editor shows DLD's mark, `src/mark.ts`, beside the tenant's name, as `branding.mark`), the categories' labels and order (mirrored here: a new one is a change in both), and the redirects from the old WordPress addresses.
 
-**What the site must do with the model:** show projects and people in the delivered order; skip a reference whose target is unpublished, and drop a repeated one; take image sizes from the delivered values; keep its fallbacks for an empty alt text, excerpt and slogan list.
+**What the site must do with the model:** show projects and people in the delivered order; skip a reference whose target is unpublished, and drop a repeated one; take image sizes from the delivered values; keep its fallbacks for a news post without a main image, and for an empty alt text, excerpt and slogan list.
