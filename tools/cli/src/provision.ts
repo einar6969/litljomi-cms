@@ -383,6 +383,10 @@ async function editor(p: Parsed, ctx: Context): Promise<number> {
   return 0;
 }
 
+/** A metadata key as printed: a JSON string, with every control and bidi character written as `\\uXXXX`. */
+const printableKey = (key: string): string =>
+  JSON.stringify(key).replace(/[\p{Cc}\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 /** A user's `user_metadata` from an Auth answer, or null when it has none or not as an object. */
 function metadataOf(body: unknown): Record<string, unknown> | null {
   const meta = (body as { user_metadata?: unknown } | null)?.user_metadata;
@@ -411,8 +415,9 @@ async function editorName(p: Parsed, ctx: Context): Promise<number> {
   const after = metadataOf(written.body);
   if (after === null || after[ACCOUNT_NAME_KEY] !== name) throw new Failure(`FAILED: unexpected response when setting the name of user ${userId}; read the user before running again`);
   const changed = Object.keys(previous).filter((key) => key !== ACCOUNT_NAME_KEY && JSON.stringify(after[key]) !== JSON.stringify(previous[key]));
-  // The keys are the account's own writing: printed as JSON strings, so no control character in one reaches the terminal raw.
-  if (changed.length > 0) throw new Failure(`FAILED: the name of user ${userId} was set, but other metadata changed too: ${changed.map((key) => JSON.stringify(key)).join(', ')}`);
+  // The keys are the account's own writing: printed as JSON strings with every control and bidi
+  // character escaped (JSON leaves DEL, C1 and bidi controls raw), so none reaches the terminal raw.
+  if (changed.length > 0) throw new Failure(`FAILED: the name of user ${userId} was set, but other metadata changed too: ${changed.map(printableKey).join(', ')}`);
   ctx.log(`user ${userId}: name set to "${name}"`);
   return 0;
 }

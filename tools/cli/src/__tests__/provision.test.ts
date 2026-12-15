@@ -1132,6 +1132,14 @@ describe('provision editor-name', () => {
     expect(r.err.join('\n')).toContain('"\\u001b]0;title\\u0007"');
   });
 
+  it('escapes DEL, C1 and bidi controls in a printed key too, which JSON leaves raw', async () => {
+    const key = '\u009b31m\u007f\u202Ex';
+    const r = await run(byId, { handler: auth({ before: { [key]: 1 }, after: (sent) => ({ ...sent, [key]: 2 }) }) });
+    const text = r.err.join('\n');
+    expect(text).not.toMatch(/[\u007f-\u009f\u202e]/);
+    expect(text).toContain('"\\u009b31m\\u007f\\u202ex"');
+  });
+
   it('replaces a name the user already had, and counts no other change', async () => {
     const r = await run(byId, { handler: auth({ before: { ...META, full_name: 'Gamalt Nafn' } }) });
     expect(r.code).toBe(0);
