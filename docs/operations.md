@@ -1916,7 +1916,7 @@ The first line after `git fetch` lists the migrations. The second lists what the
 3. Check out the branch and apply only its new migrations, **without a reset**: `node tools/stack/supabase.ts migration up`. It should list exactly the new files. Note the time and any lock wait.
 4. **The old code on the new database,** as between `db push` and the deploy: check out `origin/production` again, leave the database alone, and have it save a draft, publish, and build a release.
 5. **The new code on the upgraded database:** check out the branch, and run the integration tests that publish and deliver. Before the tests run, check that every row of step 2 is still there and the old release still reads.
-6. The full suites on the branch. For the database and integration suites, CI's run of the same commit is enough: it runs them on a database built from nothing, as a reset here would. The browser suite runs here, after `pnpm db:reset` and `pnpm seed:local`, which its sign-in needs once the integration tests have run.
+6. Then `pnpm db:reset` and the full suites on the branch (§8.4). The browser suite's sign-in needs `pnpm db:reset` and `pnpm seed:local` again once the integration tests have run.
 
 Restart the stack between checkouts if `supabase/templates/` or `config.toml` differ.
 

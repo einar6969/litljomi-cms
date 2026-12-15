@@ -56,21 +56,21 @@ A PASS names the commit that was reviewed. It holds for a later one as long as n
 | A change in what code, SQL or configuration at the security boundary does, however little; or a migration from `main` when this work has one too | The same, by the security reviewer |
 | Too much to judge on its own | A full review |
 
-**What came in with `main` counts as if you had written it.** When you can't say why a PASS holds, it doesn't: send the reviewer who gave it the diff since. That is a message, not a new review.
+**What came in with `main` counts as if you had written it,** unless you can show that it doesn't meet this work. When you can't say why a PASS holds, it doesn't: send the reviewer who gave it the diff since. That is a message, not a new review.
 
 **What the pull request records,** so that the merged commit can be traced to what was reviewed:
 
 - **Each verdict in the reviewer's own words,** a FAIL too: `Review: PASS <full sha>` or `Review: FAIL <full sha>`, then its findings. The reviewer posts it, or you paste the report unedited and say that you did. Your summary isn't the record, and neither is a comment from any account but the project's: while the repository is public, anyone can write one.
 - **What resolved each Critical or Major finding:** the commit, or why it isn't one.
 - **If the commit to be merged isn't the one the last PASS names:** `PASS <reviewed sha> holds for <head sha>`, what changed between them, and why that can't affect the conclusion.
-- Not a weakness that could be used against what is already deployed, since the repository may be public. The reviewer tells the session that asked for the review, and it goes to Einar before it is written anywhere.
+- Not a weakness that could be used against what is already deployed, since the repository may be public. The reviewer tells the session that asked for the review, which tells Einar and writes nothing that shows how to use it.
 
 ## Merging
 
 1. A branch and a pull request. The description says what changed, what was checked and what was not.
 2. Where a review is called for: a PASS that holds for the commit to be merged ([After the first review](#after-the-first-review)).
 3. Up to date with `main`, unless `main` has moved only under `docs/`; CI green on that commit.
-4. Merged as a merge commit. Then its branch and worktree are removed.
+4. Merged as a merge commit, by the session: GitHub's auto-merge can't judge whether a PASS holds. Then its branch and worktree are removed.
 
 **CI is the session's to watch, and what fails is its to fix.** Einar isn't asked to wait for it or to say that it is green, and no rule of this project says otherwise. If your environment doesn't let you wait for a run or poll it, look at the pull request's checks between other pieces of work; the wait still isn't Einar's.
 
@@ -173,7 +173,7 @@ Bring them up to date about once a month, in a change of their own, and look at 
 - One home for each fact; link to it from elsewhere. If the code, a migration or a provider already says it, point there.
 - `status.md` is rewritten, `history.md` added to, and decisions are never edited.
 - **`status.md` holds what Git, GitHub, Vercel and Supabase can't say:** the clients' states, open issues, and work that is prepared or parked. Not what is being worked on now (the open pull requests), which commit is deployed, or how many migrations are applied.
-- **Upkeep is gathered.** A changelog line goes in with its change. The rest of what an initiative changes in `status.md` and `history.md` goes in once, when it closes, not after each step or deploy. Sooner only for what someone needs before then: an exceptional state (a deploy stopped half-way, a suspended tenant, a safeguard that is off), a new open issue, or a handover to another session.
+- **Upkeep is gathered.** A changelog line goes in with its change. The rest of what an initiative changes in `status.md` and `history.md` goes in once, when it closes, not after each step or deploy. Sooner only for what someone needs before then: an exceptional state (a deploy stopped half-way, a suspended tenant, a safeguard that is off), a new open issue (one that could be used against what is deployed: [After the first review](#after-the-first-review), the last point), or a handover to another session.
 - A new top-level document should answer a question that none of these does.
 - A broken link between documents fails `pnpm test` (`tools/checks/__tests__/docs-links.test.ts`).
 
