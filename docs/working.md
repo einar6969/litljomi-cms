@@ -97,7 +97,6 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 - The browser suite isn't in CI: run it before merging a change to what the editor does; for one in [the presentation lane](#the-presentation-lane), step 2 says when. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
 - The demo site's own tests build and serve it for real, with storage failing under it: `pnpm --filter demo-site test:e2e`, no database needed. CI runs them.
 - Unit tests of the CMS: `npx vitest run --project cms` from the root. A bare `vitest` in `apps/cms` collects integration and browser files and fails.
-- `pnpm typecheck` skips `apps/demo-site` and part of `packages/rich-text` (see [status.md](status.md)); for the first, run `npx tsc --noEmit -p apps/demo-site/tsconfig.json`.
 - `pnpm db:test` runs the database suite; never `supabase test db` directly, which would run `_helpers.sql` outside a transaction.
 - jsdom doesn't model native dialogs or focus: use a browser spec. `getBoundingClientRect` includes transforms, so measure with `offsetHeight`.
 - **When a change must leave pages as they were, compare whole built files,** and build the base twice first, since builds vary in small orderings. A comparison that strips part of a page can hide the defect.

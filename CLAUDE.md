@@ -98,7 +98,7 @@ Next.js here is newer than most training data: read its version-matched docs in 
 | Command | Does |
 |---|---|
 | `pnpm install` | Installs. Also after editing a `package.json` version |
-| `pnpm lint`, `pnpm typecheck` | ESLint with the import boundaries; TypeScript, **except** `apps/demo-site` and part of `packages/rich-text` ([docs/status.md](docs/status.md)) |
+| `pnpm lint`, `pnpm typecheck` | ESLint with the import boundaries; TypeScript, every file of it |
 | `pnpm test` | Unit tests and repository checks, the documentation's links included |
 | `pnpm check:slugs` | Fails on a tenant's slug in core code |
 | `pnpm check:schema` | Fails on a breaking content-type change without a version bump and transform; `--update` records an intended change |
