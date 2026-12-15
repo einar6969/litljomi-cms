@@ -608,6 +608,8 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
 
 The editor opens the preview in a new tab that has no access to the one it came from. **Guarantee.** The site verifies the token before it turns on draft mode, and follows only a validated path on itself. It redirects to the entry's own page, or the first page its checks show it on, or the home page.
 
+**When a preview can't go on** (SDK 0.4.0). A preview that has expired, or that the endpoint refuses (a bad token, an entry that is gone, a draft that can't be published), is over: the SDK sends the browser to the site's preview route, which turns draft mode off, deletes the token and says on a page of its own that the preview has ended. The published page is never shown in its place, and the rest of the site works again in that browser. A failure that may pass (a 5xx, a timeout, no connection) fails that page and leaves the preview, so a reload tries again. **Two cases are left:** a browser holds one preview per site, so opening a second entry's preview turns an older tab to that one; and a site deployed while a preview is open shows its published pages there until a new one is opened. A site on 0.3.0 fails on every page instead, until the token expires.
+
 ---
 
 ## 8. Security, operations and testing

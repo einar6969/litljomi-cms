@@ -138,7 +138,8 @@ export function createPreviewHandler(o: {
     if (url.searchParams.has('ended')) return endedPage();
     if (url.searchParams.has('end')) {
       await o.disableDraftMode();
-      const cookie = `${PREVIEW_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`;
+      // A past date, not `Max-Age=0`: Next.js drops that when it merges its own cookies in, and the cookie stays.
+      const cookie = `${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`;
       return new Response(null, { status: 307, headers: { location: `${url.pathname}?ended=1`, 'set-cookie': cookie, ...NO_STORE } });
     }
     const token = url.searchParams.get(PREVIEW_TOKEN_PARAM) ?? '';

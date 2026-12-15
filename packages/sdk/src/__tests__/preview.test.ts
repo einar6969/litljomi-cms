@@ -112,7 +112,7 @@ describe('a preview that has ended', () => {
     const res = await get(query);
     expect(res.status).toBe(307);
     expect(res.headers.get('location')).toBe('/api/cms/preview?ended=1');
-    expect(res.headers.get('set-cookie')).toBe(`${PREVIEW_COOKIE}=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax`);
+    expect(res.headers.get('set-cookie')).toBe(`${PREVIEW_COOKIE}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`);
     expect(res.headers.get('cache-control')).toBe('private, no-store');
     expect(disableDraftMode).toHaveBeenCalledTimes(1);
     expect(enableDraftMode).not.toHaveBeenCalled();

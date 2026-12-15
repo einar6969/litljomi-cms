@@ -27,7 +27,9 @@ class Browser {
     const res = await fetch(new URL(path, site.url), { redirect: 'manual', headers: cookie === '' ? {} : { cookie } });
     for (const line of res.headers.getSetCookie()) {
       const [, name, value] = /^([^=]+)=([^;]*)/.exec(line)!;
-      if (value === '') this.cookies.delete(name!);
+      // Deleted as a browser deletes one: by a date in the past, not by an empty value.
+      const expires = /;\s*expires=([^;]+)/i.exec(line)?.[1];
+      if (expires !== undefined && Date.parse(expires) <= Date.now()) this.cookies.delete(name!);
       else this.cookies.set(name!, value!);
     }
     return res;
