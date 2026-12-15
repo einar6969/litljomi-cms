@@ -6,7 +6,7 @@
 -- tests/integration/src/editor-invitations.test.ts; the counts of api functions in 010 and 100.
 begin;
 \ir _helpers.sql
-select plan(114);
+select plan(122);
 
 select tests.seed();
 -- A second editor of labak, and an invitee with an account in no tenant (outsider@test.local).
@@ -197,8 +197,27 @@ select is_empty($$ select 1 from api.invitation_pending('00000000-0000-4000-8000
 select is(api.invitation_accept(tests.k('r3'), '00000000-0000-4000-8000-0000000a0001', 'renamed@test.local') ->> 'result', 'not_found', 'and the revoked account cannot accept it');
 select is(api.invitation_cancel(tests.tenant('labak'), tests.k('r3'), tests.persona('editor_labak')), 'cancelled', 'cancelled');
 select is(tests.invite('r4', 'labak', 'second@test.local', tests.persona('editor_labak')), 'revoked', 'the first address stays refused');
--- A new account under the revoked address (the old one deleted).
-select is(api.invitation_accept(tests.k('e'), tests.persona('outsider'), 'second@test.local') ->> 'result', 'not_found', 'the address alone is enough to refuse');
+-- A new account under the revoked address, with an invitation that should not be open: the address alone refuses it.
+select tests.act_as_owner();
+insert into cms.invitations (tenant_id, email, invited_by) values (tests.tenant('labak'), 'second@test.local', tests.persona('editor_labak'));
+insert into ids select 'past', id from cms.invitations where email = 'second@test.local' and tenant_id = tests.tenant('labak');
+select tests.act_as_service();
+select is_empty($$ select 1 from api.invitation_pending(tests.persona('platform_admin'), 'second@test.local') where id = tests.k('past') $$, 'an open invitation to a revoked address does not wait for a new account there');
+select is(api.invitation_accept(tests.k('past'), tests.persona('platform_admin'), 'second@test.local') ->> 'result', 'not_found', 'nor can that account accept it');
+-- The owner's SQL ends a membership and deletes the account: the address was recorded, so it stays refused.
+select tests.act_as_owner();
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at) values
+  ('00000000-0000-4000-8000-0000000a0002', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'Gone@test.local', now(), now(), now());
+insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), '00000000-0000-4000-8000-0000000a0002');
+delete from cms.memberships where user_id = '00000000-0000-4000-8000-0000000a0002';
+delete from auth.users where id = '00000000-0000-4000-8000-0000000a0002';
+select results_eq($$ select email from cms.revoked_editors where user_id = '00000000-0000-4000-8000-0000000a0002' $$, array['gone@test.local'], 'a membership ended by the owner is recorded with its address');
+select tests.act_as_service();
+select is(tests.invite('gone', 'labak', 'gone@test.local', tests.persona('editor_labak')), 'revoked', 'which stays refused when the account is deleted');
+-- service_role can't read the address: the older function records the account alone.
+select lives_ok($$ select api.admin_add_membership(tests.tenant('demo'), tests.persona('platform_admin')) $$, 'a membership');
+select lives_ok($$ select api.admin_remove_membership(tests.tenant('demo'), tests.persona('platform_admin')) $$, 'ended by the older function');
+select results_eq($$ select email from cms.revoked_editors where tenant_id = tests.tenant('demo') and user_id = tests.persona('platform_admin') $$, array[null::text], 'is recorded by account alone');
 -- A revocation of an address with an open invitation ends it; an address alone is enough (after a restore).
 select is(api.admin_revoke_editor(tests.tenant('labak'), null, 'Egill@test.local'), false, 'an address with no account is revoked');
 select is((select email from cms.invitations where id = tests.k('e')), null, 'its open invitation is cancelled');
@@ -244,6 +263,11 @@ update cms.audit_log set at = now() - interval '24 hours' where id = (select min
 select tests.act_as_service();
 select is(tests.invite('l13', 'labak', 'l13@test.local', tests.persona('editor_labak')), 'created', 'a day later there is room for one');
 select is(tests.invite('l14', 'labak', 'l14@test.local', tests.persona('editor_labak')), 'rate_limited', 'and no more');
+-- Resends count: demo has asked for one (l12); nine resends of it make ten.
+select is((select count(*)::int from generate_series(1, 9) n, lateral (select api.invitation_delivery(tests.k('l12'), n, false)) d,
+    lateral (select api.invitation_create(tests.tenant('demo'), 'l12@test.local', tests.persona('editor_demo')) ->> 'attempt' as attempt where d is not null) c
+  where c.attempt = (n + 1)::text), 9, 'one invitation, sent again nine times');
+select is(tests.invite('l15', 'demo', 'l15@test.local', tests.persona('editor_demo')), 'rate_limited', 'leaves no email for another');
 
 -- ---------------------------------------------------------------------------
 -- The audit log (§4.7): who did what, and never an address.

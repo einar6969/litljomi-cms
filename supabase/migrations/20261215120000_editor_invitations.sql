@@ -3,11 +3,14 @@
 --   1. cms.invitations: an editor's invitation of an address to their own tenant. It gives no
 --      access: the membership is made when the invitation is accepted. One open invitation per
 --      tenant and address. The address is kept only while the invitation is open.
---   2. cms.revoked_editors: whose editing of a tenant was ended, by account and, when the CLI ends
---      it, by address. An invitation never reaches them again; only api.admin_grant_editor (or a
+--   2. cms.revoked_editors: whose editing of a tenant was ended, by account and by the address they
+--      had then. An invitation never reaches them again; only api.admin_grant_editor (or a
 --      membership inserted by an operator) takes the record away. It is a table of its own, not
 --      read from the audit log, so that it holds when an account's address changes or the account
---      is deleted, and can be put back after a restore (docs/operations.md, section 7).
+--      is deleted, and is put back after a restore (docs/operations.md, section 7). The address
+--      comes from admin_revoke_editor's caller, or from auth.users where the owner ends the
+--      membership: service_role can't read that table, so the older api.admin_remove_membership
+--      records the account alone, and nobody should end an editor's access with it any more.
 --   3. Triggers: a membership's end writes 2 and cancels the person's own open invitations,
 --      whoever ends it (the CLI, an owner's SQL, the hold after a restore); a membership's start
 --      clears 2 for that account. The audit events of an invitation (§4.7).
@@ -21,7 +24,8 @@
 -- Locks: every function that creates, accepts or cancels an invitation, or grants or revokes an
 -- editor, first locks the tenant's row FOR NO KEY UPDATE, so they run one at a time in a tenant: the
 -- limit can't be passed by two requests at once, and a revocation and an acceptance have an order.
--- NO KEY UPDATE doesn't hold up the foreign-key checks of ordinary writes.
+-- NO KEY UPDATE doesn't hold up the foreign-key checks of ordinary writes; it does wait for, and hold up,
+-- what locks the row FOR SHARE or FOR UPDATE (a commit, a trash, a release's start), all short.
 
 set local lock_timeout = '5s';
 
@@ -88,9 +92,15 @@ language plpgsql
 security invoker
 set search_path = ''
 as $$
+declare
+  v_email text;
 begin
   if tg_op = 'DELETE' then
-    insert into cms.revoked_editors (tenant_id, user_id) values (old.tenant_id, old.user_id)
+    -- The owner may read the address; service_role may not, and then the account alone is recorded.
+    if pg_catalog.has_table_privilege('auth.users', 'select') then
+      select nullif(pg_catalog.lower(u.email), '') into v_email from auth.users u where u.id = old.user_id;
+    end if;
+    insert into cms.revoked_editors (tenant_id, user_id, email) values (old.tenant_id, old.user_id, v_email)
     on conflict on constraint revoked_editors_once do nothing;
     update cms.invitations set cancelled_at = pg_catalog.now(), email = null
     where tenant_id = old.tenant_id and invited_by = old.user_id and email is not null;
@@ -107,9 +117,10 @@ create trigger memberships_revocation
   execute function private.memberships_revocation();
 
 -- The editors revoked until now, from the audit log: each account whose latest membership event in
--- a tenant is a removal and that has no membership there.
-insert into cms.revoked_editors (tenant_id, user_id, revoked_at)
-select l.tenant_id, l.target_id, l.at
+-- a tenant is a removal and that has no membership there, with the address it has now. An account deleted
+-- since has none to read: its address is recorded by hand at the release (docs/operations.md, section 5).
+insert into cms.revoked_editors (tenant_id, user_id, email, revoked_at)
+select l.tenant_id, l.target_id, nullif(pg_catalog.lower(u.email), ''), l.at
 from (
   select distinct on (a.tenant_id, a.target_id) a.tenant_id, a.target_id, a.action, a.at
   from cms.audit_log a
@@ -118,6 +129,7 @@ from (
   order by a.tenant_id, a.target_id, a.id desc
 ) l
 join cms.tenants t on t.id = l.tenant_id
+left join auth.users u on u.id = l.target_id
 where l.action in ('membership.removed', 'system.membership.removed')
   and not exists (select 1 from cms.memberships m where m.tenant_id = l.tenant_id and m.user_id = l.target_id);
 
@@ -277,7 +289,8 @@ begin
 end;
 $$;
 
--- How the sending of one email went. Only the latest attempt counts, and only its first answer.
+-- How the sending of one email went. Only the latest attempt counts, and only its first answer. It checks
+-- nobody: the caller passes the id and attempt that invitation_create just gave it, never a request's.
 create function api.invitation_delivery(p_invitation_id uuid, p_attempt int, p_sent boolean)
 returns void
 language plpgsql
