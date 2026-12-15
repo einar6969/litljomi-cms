@@ -11,7 +11,7 @@ What is true now: production, the clients, the work in progress and the open iss
 | The demo site | `https://demo.vefstjorn.is`, tenant `demo`: the agents' playground, and the place to try publishing on production ([environment.md](environment.md), section 1) |
 | Configuration | [environment.md](environment.md) |
 
-Last compared with the live systems on 2026-12-14, after the deployment of `35b33df`: no difference. Both Vercel projects serve `35b33df` from `production`, and the 63 applied migrations equal `supabase/migrations/`. Ahead of `production`: documentation, code comments, `main-guard`'s allowlist, and CI's workflow and integration tests (decision 93; all run on GitHub from `main`, not from a deployment). Nothing waits to be deployed.
+Last compared with the live systems on 2026-12-15, after the deployment of `55d087a`: no difference. Both Vercel projects serve `55d087a` from `production`, and the 63 applied migrations equal `supabase/migrations/`. It was the first deploy under decision 93's check: `main`'s own run of that commit, database job included, passed before the push, and the push started no CI run. Nothing waits to be deployed.
 
 ## Clients
 
