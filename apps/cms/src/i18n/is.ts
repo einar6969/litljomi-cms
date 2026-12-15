@@ -118,7 +118,7 @@ export const is = {
     nameChanged: 'Nafninu hefur verið breytt.',
   },
   // Who edits the tenant, on its account page, and the invited person's page (decision 94; approved by
-  // Einar on 2026-12-15, but for the three lines marked new). The form reuses `login.emailLabel` and
+  // Einar on 2026-12-15). The form reuses `login.emailLabel` and
   // `trash.cancel`. `{email}`, `{date}` and `{site}` are filled in.
   editors: {
     title: 'Ritstjórar',
@@ -140,14 +140,14 @@ export const is = {
     rateLimited: 'Of mörg boð hafa verið send. Reyndu aftur síðar.',
     sendFailed: 'Ekki tókst að senda boðið. Reyndu aftur.',
     revoked: 'Ekki er hægt að bjóða þessu netfangi. Hafðu samband við Litljóma.',
-    cancelFailed: 'Ekki tókst að afturkalla boðið. Reyndu aftur.', // new
-    loadFailed: 'Ekki tókst að sækja ritstjórana. Reyndu aftur.', // new
+    cancelFailed: 'Ekki tókst að afturkalla boðið. Reyndu aftur.',
+    loadFailed: 'Ekki tókst að sækja ritstjórana. Reyndu aftur.',
   },
   invitation: {
     title: 'Boð í vefstjórn', // the invitation email's own small label
     text: 'Þér hefur verið boðið að gerast ritstjóri vefsins {site}.',
     accept: 'Samþykkja boð',
-    none: 'Ekkert gilt boð bíður þessa aðgangs.', // new
+    none: 'Engin gild boð bíða þín.',
   },
   // The landing page of the invitation, reset and email-change links (decision 41.1): only its
   // button uses the link.
