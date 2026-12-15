@@ -9,15 +9,17 @@
 --      read from the audit log, so that it holds when an account's address changes or the account
 --      is deleted, and is put back after a restore (docs/operations.md, section 7). The address
 --      comes from admin_revoke_editor's caller, or from auth.users where the owner ends the
---      membership: service_role can't read that table, so the older api.admin_remove_membership
---      records the account alone, and nobody should end an editor's access with it any more.
+--      membership: service_role can't read that table, so the older api.admin_remove_membership,
+--      which isn't given the address, now refuses.
 --   3. Triggers: a membership's end writes 2 and cancels the person's own open invitations,
 --      whoever ends it (the CLI, an owner's SQL, the hold after a restore); a membership's start
 --      clears 2 for that account. The audit events of an invitation (§4.7).
 --   4. api.invitation_*: service_role only. Privileged code verifies the session and passes the
 --      editor as p_actor; each function checks the membership itself, as the purge does.
 --   5. api.admin_grant_editor, api.admin_revoke_editor: what `provision editor` and
---      `provision remove-editor` call from now on. The functions they replace stay.
+--      `provision remove-editor` call from now on. admin_add_membership stays as it was;
+--      admin_remove_membership keeps its signature and refuses, so that every revocation from now on
+--      holds by account and by address.
 --
 -- Nothing is granted to authenticated or anon, on the tables or the functions. No SECURITY DEFINER.
 --
@@ -118,7 +120,7 @@ create trigger memberships_revocation
 
 -- The editors revoked until now, from the audit log: each account whose latest membership event in
 -- a tenant is a removal and that has no membership there, with the address it has now. An account deleted
--- since has none to read: its address is recorded by hand at the release (docs/operations.md, section 5).
+-- since has none to read, and is recorded by its id alone: an accepted limitation (decision 94).
 insert into cms.revoked_editors (tenant_id, user_id, email, revoked_at)
 select l.tenant_id, l.target_id, nullif(pg_catalog.lower(u.email), ''), l.at
 from (
@@ -444,10 +446,11 @@ begin
 end;
 $$;
 
--- Ends an editor's membership and records the revocation, by account, by address, or both; an open
+-- Ends an editor's membership and records the revocation, by account and by address; an open
 -- invitation to the address is cancelled. With no account (one that is deleted, or was made and
 -- revoked after the backup a restore brought back) it records the address alone. True when a
--- membership was removed. not_found for no such tenant.
+-- membership was removed. The address is required (22023): without it a revocation would hold only until
+-- the account is deleted or its address changes. not_found for no such tenant.
 create function api.admin_revoke_editor(p_tenant_id uuid, p_user_id uuid, p_email text)
 returns boolean
 language plpgsql
@@ -458,8 +461,8 @@ declare
   v_email text := nullif(pg_catalog.lower(pg_catalog.btrim(p_email)), '');
   v_removed boolean := false;
 begin
-  if p_user_id is null and v_email is null then
-    raise exception 'p_user_id or p_email is required' using errcode = '22023';
+  if v_email is null then
+    raise exception 'p_email is required' using errcode = '22023';
   end if;
   perform 1 from cms.tenants t where t.id = p_tenant_id for no key update;
   if not found then
@@ -473,6 +476,19 @@ begin
   on conflict on constraint revoked_editors_once do nothing;
   update cms.invitations i set cancelled_at = pg_catalog.now(), email = null where i.tenant_id = p_tenant_id and i.email = v_email;
   return v_removed;
+end;
+$$;
+
+-- Retired: it isn't given the address, so a revocation it made would not hold for one. The signature and the
+-- grant stay, so an older CLI is told instead of finding nothing.
+create or replace function api.admin_remove_membership(p_tenant_id uuid, p_user_id uuid)
+returns void
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  raise exception 'use_admin_revoke_editor' using errcode = 'P0001';
 end;
 $$;
 
