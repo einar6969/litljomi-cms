@@ -991,7 +991,7 @@ cd ~/hub-recovery && mount | grep -q " on $PWD (" && export HUB=~/litljomi-cms E
 awk '/^```/ { if (f) close(f); f = ""; s = ($0 != "```"); next } s && match($0, /^(--|#) [a-z-]+\.(sql|sh|jq): /) { split($2, n, ":"); f = n[1]; printf "" > f } { s = 0 } f { print > f }' "$HUB/docs/operations.md" && ls
 ```
 
-**Verify:** `ls` shows 16 `.sql`, 10 `.sh` and 1 `.jq` file: every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
+**Verify:** `ls` shows 17 `.sql`, 10 `.sh` and 1 `.jq` file (`can.sql`, `capture.sql` and `access.sql` need the migration `20261215120000` in production, and `revoked.sql` has its two values typed in by hand): every block below that begins with its own name. Each `.sql` file is one statement: it does all of it or nothing. This one fills in a statement's values and runs it:
 
 ```sh
 # run.sh: run.sh <file.sql> fills in a statement's values and runs it. Data goes in as base64, never as SQL.
@@ -1696,17 +1696,19 @@ A site with a preview secret gets a new one in the same way (section 4). A site 
 
 **Step 8. Access, an hour after the hold at the earliest.** Until then a token from before may still be valid. Everybody's password is gone, so each person sets a new one through „Gleymt lykilorð?“, once the CMS is open.
 
-- **Path A:** first write the people who are **not** to get access again, whom a client named in step 1, to `out.json`, as `["<tenant>: <address>"]`; `[]` if there is nobody. Then `bash run.sh access.sql && bash run.sh people.sql`. It gives back the ledger's other memberships. `left_out` repeats the list; `invite_or_ask` lists people it left out: an account made since the backup is invited again; **one whose address has changed is Einar's to settle.** `accounts_deleted_since` are accounts that should not exist: they have no access, and Einar decides whether to delete them.
+- **Path A:** first write the people who are **not** to get access again, whom a client named in step 1, to `out.json`, as `["<tenant>: <address>"]`; `[]` if there is nobody. Then `bash run.sh access.sql && bash run.sh people.sql`, and `revoked.sql` (below) for each person in `out.json`, so that no editor can invite them back. It gives back the ledger's other memberships. `left_out` repeats the list; `invite_or_ask` lists people it left out: an account made since the backup is invited again; **one whose address has changed is Einar's to settle.** `accounts_deleted_since` are accounts that should not exist: they have no access, and Einar decides whether to delete them.
 - **Path B:** Einar names each editor from memory and the clients' word, never from the database, and adds them with `provision editor --email` (section 5), **to a tenant that has been through step 6 only:** `withhold.sql` refuses one with members. **Then whoever lost their access since the backup** (step 1's question), one at a time with `bash run.sh revoked.sql`, the tenant and the address filled in: the database doesn't know of them, and an editor could invite them back.
 
 **Invitations.** The hold cancels every open invitation, by ending its inviter's membership, and records everyone as revoked until `access.sql` or `provision editor` gives them access again. An editor sends the invitations that are still wanted.
 
 ```sql
--- revoked.sql: path B, once for each person whose access was ended since the backup. Records the revocation,
--- by address and, if the account is here, by account.
+-- revoked.sql: once for each person whose access is to stay ended: path A, those in out.json; path B, those who lost
+-- it since the backup. Records the revocation, by address and, if the account is here, by account.
 select api.admin_revoke_editor((select t.id from cms.tenants t where t.slug = '<tenant>'),
   (select u.id from auth.users u where u.email = lower('<address>')), '<address>') as membership_removed;
 ```
+
+**Verify:** the answer is `false`, or `true` if they still had a membership. Nothing checks the address, so read it back, character by character: `select t.slug, r.email, r.user_id is not null as has_account from cms.revoked_editors r join cms.tenants t on t.id = r.tenant_id where r.email is not null order by r.revoked_at desc limit 5;`
 
 ```sql
 -- access.sql: path A, an hour after the hold. The ledger's memberships, for accounts that still have the same

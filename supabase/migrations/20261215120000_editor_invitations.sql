@@ -415,8 +415,10 @@ $$;
 -- ---------------------------------------------------------------------------
 -- The operator's two: `provision editor` and `provision remove-editor`.
 
--- Gives an account an editor's membership and takes away what was recorded of its revocation, by
--- account and by address; an open invitation to the address has then no purpose and is cancelled. An
+-- Gives an account an editor's membership and takes away what was recorded of its revocation: by that
+-- account, and by its address where no account is named. Another account's record stays, also when it has
+-- this address (a shared one, used by someone else before), or giving one person access would undo
+-- another's revocation. An open invitation to the address has then no purpose and is cancelled. An
 -- existing membership stays. not_found for no such tenant; an unknown user fails the foreign key (23503).
 create function api.admin_grant_editor(p_tenant_id uuid, p_user_id uuid, p_email text)
 returns void
@@ -434,7 +436,8 @@ begin
   if not found then
     raise exception 'not_found' using errcode = 'P0001';
   end if;
-  delete from cms.revoked_editors r where r.tenant_id = p_tenant_id and (r.user_id = p_user_id or r.email = v_email);
+  delete from cms.revoked_editors r
+  where r.tenant_id = p_tenant_id and (r.user_id = p_user_id or (r.user_id is null and r.email = v_email));
   update cms.invitations i set cancelled_at = pg_catalog.now(), email = null where i.tenant_id = p_tenant_id and i.email = v_email;
   insert into cms.memberships (tenant_id, user_id) values (p_tenant_id, p_user_id)
   on conflict (tenant_id, user_id) do nothing;

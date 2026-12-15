@@ -6,7 +6,7 @@
 -- tests/integration/src/editor-invitations.test.ts; the counts of api functions in 010 and 100.
 begin;
 \ir _helpers.sql
-select plan(122);
+select plan(127);
 
 select tests.seed();
 -- A second editor of labak, and an invitee with an account in no tenant (outsider@test.local).
@@ -214,6 +214,14 @@ delete from auth.users where id = '00000000-0000-4000-8000-0000000a0002';
 select results_eq($$ select email from cms.revoked_editors where user_id = '00000000-0000-4000-8000-0000000a0002' $$, array['gone@test.local'], 'a membership ended by the owner is recorded with its address');
 select tests.act_as_service();
 select is(tests.invite('gone', 'labak', 'gone@test.local', tests.persona('editor_labak')), 'revoked', 'which stays refused when the account is deleted');
+-- Their shared address passes to someone else, whom an operator gives access: the first person, who has another
+-- address now, is still revoked. An address recorded with no account is cleared with it.
+select is(api.admin_revoke_editor(tests.tenant('labak'), null, 'gone@test.local'), false, 'the same address, recorded on its own too');
+select lives_ok($$ select api.admin_grant_editor(tests.tenant('labak'), tests.persona('platform_admin'), 'gone@test.local') $$, 'another account gets access with that address');
+select results_eq($$ select user_id from cms.revoked_editors where tenant_id = tests.tenant('labak') and email = 'gone@test.local' $$,
+  array['00000000-0000-4000-8000-0000000a0002'::uuid], 'only the record that named no account is gone');
+select is(tests.invite('moved', 'labak', 'moved@test.local', tests.persona('editor_labak')), 'created', 'the first person''s present address is invited');
+select is(api.invitation_accept(tests.k('moved'), '00000000-0000-4000-8000-0000000a0002', 'moved@test.local') ->> 'result', 'not_found', 'and they cannot accept it');
 -- service_role can't read the address: the older function records the account alone.
 select lives_ok($$ select api.admin_add_membership(tests.tenant('demo'), tests.persona('platform_admin')) $$, 'a membership');
 select lives_ok($$ select api.admin_remove_membership(tests.tenant('demo'), tests.persona('platform_admin')) $$, 'ended by the older function');
