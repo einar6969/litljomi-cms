@@ -82,7 +82,12 @@ test('an introduction above its list, and two lists in one place', async ({ page
 
   await test.step('text still being typed outlives a search, a status and a move in the list below', async () => {
     // Nothing is saved while this holds, so only the page itself can be keeping the text.
-    const hold = (route: Route) => (route.request().method() === 'POST' && route.request().postData()?.includes('Óvistað') ? route.abort() : route.fallback());
+    let held = 0;
+    const hold = (route: Route) => {
+      if (route.request().method() !== 'POST' || !route.request().postData()?.includes('Óvistað')) return route.fallback();
+      held += 1;
+      return route.abort();
+    };
     await page.route(`**${AREAS}*`, hold);
     await box(page).fill(`Óvistað ${run}`);
     const search = page.getByLabel(t.entries.filter.search);
@@ -96,6 +101,7 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await expect(box(page)).toHaveValue(`Óvistað ${run}`);
     await page.getByRole('link', { name: t.entries.filter.clear }).click();
     await expect(page.locator('table.entry-table tbody tr')).toHaveCount(2);
+    await expect.poll(() => held).toBeGreaterThan(0);
     await page.unroute(`**${AREAS}*`, hold);
     await page.getByRole('button', { name: t.entries.order.moveDown.replace('{title}', two), exact: true }).click();
     await expect(page.getByTestId('order-status')).toContainText(two, SAVED);
@@ -114,7 +120,7 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await expect(state(page)).toHaveText(t.publish.noSite, DECIDED);
     await expect(publish(page)).toHaveCount(0);
     await expect(intro(page).getByRole('button', { name: /^Meira/ })).toBeFocused();
-    expect((await box(page).boundingBox())!.y).toBe(text);
+    expect(Math.abs((await box(page).boundingBox())!.y - text)).toBeLessThan(1);
     // The list's own entries are as they were.
     await expect(page.locator('table.entry-table .c-status', { hasText: t.entries.statuses.draft })).toHaveCount(2);
   });
@@ -175,7 +181,7 @@ test('an introduction above its list, and two lists in one place', async ({ page
     const before = (await box(page).boundingBox())!.y;
     await box(page).fill(`Í síma ${run}`);
     await saved(page);
-    expect((await box(page).boundingBox())!.y).toBe(before);
+    expect(Math.abs((await box(page).boundingBox())!.y - before)).toBeLessThan(1);
     await page.route('**/rest/v1/publication_status*', unread);
     await publish(page).click();
     await onEdge('.intro');

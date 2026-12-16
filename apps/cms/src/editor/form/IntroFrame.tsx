@@ -57,6 +57,29 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
         <PublicationState publication={publication} />
         {save}
       </span>
+      {preview_.notice || notes ? (
+        <div className="intro-notes">
+          {preview_.notice ? (
+            <Notice tone="error" role="alert">
+              {preview_.notice}
+            </Notice>
+          ) : null}
+          {notes}
+        </div>
+      ) : null}
+      {children}
+      {/* After the text, so Tab goes from what was written to what sends it, and to „Meira“ last, as they stand. */}
+      {unpublished ? (
+        <span className="intro-acts" onFocus={() => (held.current = true)} onBlur={() => (held.current = false)}>
+          <Button variant="secondary" size="sm" disabled={blocked || preview_.busy} aria-label={`${preview_.busy ? t.preview.openingLabel : t.preview.openLabel}: ${name}`} onClick={() => void preview_.open()}>
+            {preview_.busy ? t.preview.opening : t.preview.open}
+            <Icon name="arrowUpRight" />
+          </Button>
+          <Button variant="primary" size="sm" aria-disabled={publication.inFlight || undefined} disabled={blocked} onClick={() => (publication.inFlight ? undefined : void publication.publishNow())}>
+            {publication.inFlight ? t.publish.publishing : publish}
+          </Button>
+        </span>
+      ) : null}
       <span ref={menuWrap} className="intro-menu">
         <Menu label={`${t.entries.bar.more}: ${name}`} triggerClassName="icbtn bar-icon">
           <MenuItem onSelect={() => setOpen('history')}>{t.entries.bar.history}</MenuItem>
@@ -70,29 +93,6 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
           ) : null}
         </Menu>
       </span>
-      {preview_.notice || notes ? (
-        <div className="intro-notes">
-          {preview_.notice ? (
-            <Notice tone="error" role="alert">
-              {preview_.notice}
-            </Notice>
-          ) : null}
-          {notes}
-        </div>
-      ) : null}
-      {children}
-      {/* After the text, so Tab goes from what was written to what sends it. */}
-      {unpublished ? (
-        <span className="intro-acts" onFocus={() => (held.current = true)} onBlur={() => (held.current = false)}>
-          <Button variant="secondary" size="sm" disabled={blocked || preview_.busy} aria-label={`${preview_.busy ? t.preview.openingLabel : t.preview.openLabel}: ${name}`} onClick={() => void preview_.open()}>
-            {preview_.busy ? t.preview.opening : t.preview.open}
-            <Icon name="arrowUpRight" />
-          </Button>
-          <Button variant="primary" size="sm" aria-disabled={publication.inFlight || undefined} disabled={blocked} onClick={() => (publication.inFlight ? undefined : void publication.publishNow())}>
-            {publication.inFlight ? t.publish.publishing : publish}
-          </Button>
-        </span>
-      ) : null}
       {open === 'history' ? (
         <Dialog title={`${t.publish.heading}: ${name}`} shape="panel" onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="history-panel">
           {(_close, lock) => history(lock)}

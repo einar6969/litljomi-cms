@@ -359,7 +359,16 @@ export function EntryForm({
   if (inline)
     return (
       <EditorTenantProvider value={tenant}>
-        <IntroFrame id={`intro-${entryId}`} entryId={entryId} name={fixedHeading ?? title} publish={inline.publish} unpublished={unpublished} {...actions} notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}>
+        <IntroFrame
+          {...actions}
+          id={`intro-${entryId}`}
+          entryId={entryId}
+          name={fixedHeading ?? title}
+          publish={inline.publish}
+          unpublished={unpublished}
+          // A refusal that names the field is said at the field, the only one there is: no strip of links.
+          notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}
+        >
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
