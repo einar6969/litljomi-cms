@@ -102,7 +102,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
-| [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active in part | Point 2 is widened by 98: a pull request's run can be the check before a deploy. Architecture §8.5 says what a deploy needs |
+| [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active in part | Point 2 is widened by 98: a pull request's run can be the check before a deploy. `main` is still tested after each merge (point 5), but a deploy needn't wait for it. Architecture §8.5 says what a deploy needs |
 | [94](#94) | Editors invite editors | Active | The history may show a name without its address, and Litljómi's mark also chooses what it says of an account (95) |
 | [95](#95) | Publication history names who published, without addresses | Active |  |
 | [96](#96) | A preview follows its entry's latest saved draft until its token expires | Active |  |
@@ -1164,7 +1164,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 93
 
-*Active in part. Point 2 is widened by 98: a pull request's run can be the check before a deploy. Architecture §8.5 says what a deploy needs.*
+*Active in part. Point 2 is widened by 98: a pull request's run can be the check before a deploy. `main` is still tested after each merge (point 5), but a deploy needn't wait for it. Architecture §8.5 says what a deploy needs.*
 
 93. **CI runs less, on what it hasn't already checked (Einar, 2026-12-15).** On an investigation of CI's cost: about half of all runs tested again what had already passed, mostly pushes to `main` and every push to `production`. Einar in chat, verbatim: "Approve R1, R2 and R4." "Drop R3 entirely. Its additional complexity is not justified by the projected savings." "Ensure successful CI validation covers the exact revision being deployed, without requiring an individual successful run for every intermediate commit introduced by a multi-commit push or superseded by a later successful validation. Keep this simple and procedural; do not introduce custom deployment-gating infrastructure." "Ensure change classification defaults to running the database job whenever the push comparison cannot be established reliably." "Retain the existing conservative file classification."
 
@@ -1239,7 +1239,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     What this settles (architecture §8.5; [operations.md](operations.md), section 8; [working.md](working.md), "Merging"):
     1. **The `production` branch stays the deploy switch.** Merging to `main` still deploys nothing, and a migration still goes between the merge and the push to `production`.
-    2. **The pull request's run is enough before a deploy when the release commit holds exactly the files it tested:** the branch held all of `main` when it was merged, the merge changed nothing, the run passed, and its database job covers everything since `production` (run, or skipped under decision 93's rule for the whole of it). In any doubt `main`'s run decides, as before. This widens decision 93's point 2 and amends §8.5's Guarantee.
+    2. **The pull request's run is enough before a deploy when the release commit holds exactly the files it tested:** the branch held the commit that the run merged it into, the real merge changed nothing, the run passed, and its database job covers everything since `production` (run, or skipped under decision 93's rule for the whole of it). In any doubt `main`'s run decides, as before. This widens decision 93's point 2 and amends §8.5's Guarantee.
     3. **`main` is still tested after every merge** (93.5). The session that merged watches that run and deals with what fails, and nothing is deployed while a failure there is unexplained.
     4. **A deployment is found by its commit and waited for with Vercel's own wait,** with a limit. It has succeeded when the public address serves it.
     5. **Rolling back is Vercel's Instant Rollback,** on Einar's word each time. The database and the branch stay where they are, and promoting the corrected release ends it.

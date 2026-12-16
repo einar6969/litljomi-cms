@@ -143,7 +143,7 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 - **Retries and the cron** can run a minute or two late.
 - **A CI job that fails within seconds, with no log,** is GitHub refusing to run it: read the annotations on the check. A private repository has a monthly allowance of Actions minutes.
 - **The local stack applies none of Auth's per-address limits:** it passes Auth no caller address. Measure one on a disposable Auth server with `GOTRUE_RATE_LIMIT_HEADER` set ([plans/link-verification.md](plans/link-verification.md)).
-- **`vercel ls` can't tell you that a deploy is done:** in a pipe its standard output has no status, and `--meta` lists every deployment while none matches. Wait with the block in [operations.md](operations.md), section 8.
+- **`vercel ls` can't tell a script that a deploy is done:** in a pipe its standard output has no status, and `--meta` lists every deployment while none matches. Wait with the block in [operations.md](operations.md), section 8.
 - **zsh's `echo` turns `\n` inside JSON into line breaks,** so it no longer parses. Pipe a command straight into `jq`, or use `printf '%s'`.
 - **The Vercel connector** reports `live: false` for a project that is serving, and can't set a Production Branch.
 - **The Supabase connector's SQL** runs as the owner, so the `api` views that depend on a signed-in member show it no rows: read the `cms` tables.
