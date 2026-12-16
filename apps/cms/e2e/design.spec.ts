@@ -25,7 +25,7 @@ import type { Page, Route } from '@playwright/test';
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
 import { t } from '../src/i18n/is';
 import { deriveBand, summarizeStatus, type OverviewStatusRow } from '../src/editor/overview';
-import { arrangePages, cleanPages, grantStatusRead, resetAdmin, retireSingleton, revokeStatusRead, setDemoSiteActive } from './support/console-admin';
+import { arrangePages, cleanPages, grantStatusRead, resetAdmin, retireSingleton, revokeStatusRead, setDemoSiteActive, supersedePublish } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { createEvent, createNews } from './support/editor';
 import { DEMO_SITE_URL } from './support/demo-site';
@@ -739,6 +739,36 @@ test.describe('the tenant overview', () => {
     } finally {
       await setDemoSiteActive(true);
     }
+  });
+});
+
+// The longest message a waiting row can hold, in the tightest row: one with the entry's picture, which
+// the demo tenant's types don't show. It wraps in its row, beside a title that keeps its room.
+test.describe('the tenant overview, with a picture', () => {
+  test.use({ storageState: sessionState('editor_labak') });
+
+  test('a refused publish with the longest message', async ({ page }) => {
+    const title = `Uppskeruhátíð félagsins með brauði og kökum ${Date.now()}`;
+    const entryId = await createNews(page);
+    await page.getByLabel(TITLE).fill(title);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    await supersedePublish(entryId);
+    await page.goto('/t/labak');
+    const row = page.getByTestId('waiting').getByRole('listitem').filter({ hasText: title });
+    await expect(row.locator('.pill')).toHaveText(t.publish.superseded);
+    await expect(row.locator('.row-thumb')).toHaveCount(1);
+    for (const width of [320, 375, 390, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const found = await row.evaluate((li) => {
+        const box = (selector: string) => li.querySelector(selector)!.getBoundingClientRect();
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return { sideways: scrollWidth - clientWidth, past: box('.pill').right - li.getBoundingClientRect().right, title: box('.wait-main').width };
+      });
+      expect(found.sideways, `the page scrolls sideways at ${width} px`).toBeLessThanOrEqual(0);
+      expect(found.past, `the message leaves its row at ${width} px`).toBeLessThanOrEqual(0.5);
+      expect(found.title, `the title's room at ${width} px`).toBeGreaterThan(100);
+    }
+    await shoot(page, 'home-overview-refused', [320, ...WIDTHS]);
   });
 });
 
