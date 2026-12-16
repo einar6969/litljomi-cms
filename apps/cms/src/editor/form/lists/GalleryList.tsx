@@ -34,6 +34,8 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();
   const [open, setOpen] = useState<string | null>(null);
+  // Tells one opening of the panel from the next: one that is still closing is not the one just asked for.
+  const [opening, setOpening] = useState(0);
   const [picking, setPicking] = useState(false);
   const [noRoom, setNoRoom] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -81,6 +83,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
                 onClick={(e) => {
                   if (drag.justDragged()) return;
                   opener.current = e.currentTarget;
+                  setOpening((n) => n + 1);
                   setOpen(item._key);
                 }}
               >
@@ -116,6 +119,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
       ) : null}
       {shown ? (
         <ImagePanel
+          key={opening}
           id={`${id}-${shown._key}`}
           label={list.nameOf(at)}
           sub={label}

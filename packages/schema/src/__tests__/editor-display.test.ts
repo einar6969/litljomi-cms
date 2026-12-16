@@ -1,0 +1,76 @@
+// What a module says of how its fields are edited: list views, image frames and places, columns,
+// shortcuts and workspaces. None of it is content, so none of it may reach the snapshot or the types.
+import { describe, expect, it } from 'vitest';
+import { defineModule, defineType, generateDeliveryTypes, group, image, isSingleton, list, moduleSnapshot, reference, structureItems, text, workspaceOf, type ContentType, type ModuleManifest, type StructureNode, type WorkspaceItem } from '../index.ts';
+
+const words = { publish: 'Birta', published: 'Birt.', within: 'Síðu' };
+const page = (type: string, over: Partial<WorkspaceItem> = {}): WorkspaceItem => ({ type, label: type, singleton: true, words, ...over });
+const type = (name: string, extra: object = {}) => defineType({ name, version: 1, label: name, fields: { title: text({ label: 'T' }), photo: image({ label: 'P' }) }, preview: { title: 'title' }, orderBy: 'title', ...extra });
+const manifest = (structure: StructureNode[], types: ContentType[] = [type('home'), type('images'), type('news')]): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T' }, types, structure, site: {} });
+
+describe('a list with a view', () => {
+  it('keeps the view, the first item’s label and the words through withOptions', () => {
+    const cards = list(reference({ label: 'R', to: ['news'] }), { label: 'L', view: 'cards', words: { choose: 'a', replace: 'b', remove: 'c', search: 'd', none: 'e' } });
+    expect(cards.withOptions({ label: 'M' })).toMatchObject({ label: 'M', view: 'cards', words: { choose: 'a' } });
+    expect(list(text({ label: 'S' }), { label: 'L', view: 'lines', firstLabel: 'Fyrst' })).toMatchObject({ view: 'lines', firstLabel: 'Fyrst' });
+    expect(list(text({ label: 'S' }), { label: 'L' })).not.toHaveProperty('view');
+  });
+  it('refuses a view for items of another kind', () => {
+    expect(() => list(text({ label: 'S' }), { label: 'L', view: 'gallery' })).toThrow('view "gallery" is for a list of image fields, not text');
+    expect(() => list(image({ label: 'I' }), { label: 'L', view: 'cards' })).toThrow('is for a list of reference fields');
+    expect(() => list(group({ label: 'G', fields: { a: text({ label: 'A' }) } }), { label: 'L', view: 'lines' })).toThrow('is for a list of text fields');
+    expect(() => list(text({ label: 'S', multiline: true }), { label: 'L', view: 'lines' })).toThrow('one-line');
+    expect(() => list(text({ label: 'S' }), { label: 'L', view: 'grid' as never })).toThrow('unknown view');
+    expect(() => list(image({ label: 'I' }), { label: 'L', view: 'gallery', firstLabel: 'x' })).toThrow("only for view 'lines'");
+    expect(() => list(text({ label: 'S' }), { label: 'L', words: { choose: 'a', replace: 'b', remove: 'c', search: 'd', none: 'e' } })).toThrow("only for view 'cards'");
+  });
+});
+
+describe('an image with frames and a place', () => {
+  it('refuses frames without a shape or a name, and a place that says nothing', () => {
+    expect(() => image({ label: 'I', frames: [] })).toThrow('empty');
+    expect(() => image({ label: 'I', frames: [{ label: 'A', width: 0, height: 3 }] })).toThrow('above 0');
+    expect(() => image({ label: 'I', frames: [{ label: ' ', width: 4, height: 3 }] })).toThrow('no label');
+    expect(() => image({ label: 'I', slot: { page: 'Forsíða', empty: '' } })).toThrow('slot');
+  });
+});
+
+describe('what the editor shows is not the content', () => {
+  it('leaves the snapshot and the delivery types as they were', () => {
+    const plain = manifest([], [defineType({ name: 'home', version: 1, label: 'H', fields: { slides: list(image({ label: 'I' }), { label: 'S', max: 8 }) }, preview: { title: 'slides' }, orderBy: 'slides' })]);
+    const shown = manifest([], [defineType({ name: 'home', version: 1, label: 'H', fields: { slides: list(image({ label: 'I', frames: [{ label: 'A', width: 4, height: 3 }], slot: { page: 'P', empty: 'E' } }), { label: 'S', max: 8, view: 'gallery' }) }, preview: { title: 'slides' }, orderBy: 'slides', columns: 2 })]);
+    expect(moduleSnapshot(shown)).toEqual(moduleSnapshot(plain));
+    expect(generateDeliveryTypes(shown.types)).toBe(generateDeliveryTypes(plain.types));
+  });
+});
+
+describe('a workspace', () => {
+  const structure: StructureNode[] = [{ group: 'Vefurinn', items: [{ workspace: 'Uppsetning', items: [page('home'), page('images')] }] }, { type: 'news', label: 'Fréttir' }];
+  it('is flattened wherever types are listed, and found from each of its pages', () => {
+    const m = defineModule(manifest(structure));
+    expect(structureItems(m).map((i) => i.type)).toEqual(['home', 'images', 'news']);
+    expect(isSingleton(m, 'images')).toBe(true);
+    expect(workspaceOf(m, 'images')?.workspace).toBe('Uppsetning');
+    expect(workspaceOf(m, 'news')).toBeUndefined();
+  });
+  it('holds at least two single pages, each with its words, and no type twice', () => {
+    const of = (items: WorkspaceItem[], workspace = 'W') => () => defineModule(manifest([{ workspace, items }]));
+    expect(of([page('home'), page('images')], ' ')).toThrow('no label');
+    expect(of([page('home')])).toThrow('at least two');
+    expect(of([page('home'), page('news', { singleton: false as never })])).toThrow('"news" is not a singleton');
+    expect(of([page('home'), page('images', { words: { ...words, within: ' ' } })])).toThrow('needs its words');
+    expect(of([page('home'), page('home')])).toThrow('listed twice');
+  });
+});
+
+describe('a shortcut', () => {
+  const to = (shortcut: { after: string; type: string; field: string; label: string }) => () =>
+    defineModule(manifest([{ type: 'home', label: 'H', singleton: true }, { type: 'images', label: 'I', singleton: true }, { type: 'news', label: 'N' }], [type('home', { shortcuts: [shortcut] }), type('images'), type('news')]));
+  it('leads to an image field of a singleton, after a field of its own type', () => {
+    expect(to({ after: 'title', type: 'images', field: 'photo', label: 'L' })).not.toThrow();
+    expect(to({ after: 'title', type: 'images', field: 'title', label: 'L' })).toThrow('not an image field of a singleton');
+    expect(to({ after: 'title', type: 'news', field: 'photo', label: 'L' })).toThrow('not an image field of a singleton');
+    expect(to({ after: 'title', type: 'gone', field: 'photo', label: 'L' })).toThrow('not an image field of a singleton');
+    expect(to({ after: 'gone', type: 'images', field: 'photo', label: 'L' })).toThrow('not a field');
+  });
+});

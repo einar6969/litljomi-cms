@@ -58,6 +58,9 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
   const close = () => {
     if (!lockedRef.current) leave(giveFocusBack);
   };
+  // A dialog opened from this one (the library, from an image's panel) is its child to React, though it
+  // stands beside it in the page: React hands its events on to this one, and they are not this one's.
+  const own = (target: EventTarget) => dialog.current?.contains(target as Node) ?? false;
   // A click closes from the backdrop only when it also began there (not a selection dragged out).
   const downOnBackdrop = useRef(false);
 
@@ -83,13 +86,16 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
       aria-labelledby={sub ? `${titleId} ${subId}` : titleId}
       aria-describedby={describedBy}
       data-testid={testId}
-      onClose={close}
+      onClose={(e) => {
+        if (own(e.target)) close();
+      }}
       onCancel={(e) => {
+        if (!own(e.target)) return;
         e.preventDefault();
         close();
       }}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') {
+        if (e.key === 'Escape' && own(e.target)) {
           e.preventDefault();
           close();
         }

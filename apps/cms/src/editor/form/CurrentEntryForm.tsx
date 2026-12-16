@@ -3,8 +3,12 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ComponentProps } from 'react';
 import { t } from '@/i18n/is';
+import { Button } from '@/ui/Button';
 import { lastSeenVersion } from '../seen-versions';
 import { EntryForm } from './EntryForm';
+
+/** How long the page may take to be read again before the editor is offered to load it anew. */
+const PATIENCE_MS = 6000;
 
 /**
  * The entry's form, opened only on a draft that is not older than one this browser tab has saved or
@@ -23,6 +27,13 @@ export function CurrentEntryForm(props: ComponentProps<typeof EntryForm>) {
     if (current) setOpen(true);
     else router.refresh();
   }, [open, current, router]);
+  // A read that fails (no connection) answers nothing: the way on is then a plain reload.
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    if (current) return;
+    const timer = setTimeout(() => setLate(true), PATIENCE_MS);
+    return () => clearTimeout(timer);
+  }, [current]);
   if (current) return <EntryForm {...props} />;
   return (
     <div className="card empty m-12">
@@ -30,6 +41,11 @@ export function CurrentEntryForm(props: ComponentProps<typeof EntryForm>) {
       <p role="status" className="text-muted">
         {t.singleton.opening}
       </p>
+      {late ? (
+        <Button size="sm" onClick={() => window.location.reload()}>
+          {t.editor.reload}
+        </Button>
+      ) : null}
     </div>
   );
 }

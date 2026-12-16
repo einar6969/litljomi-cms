@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   user: { id: 'u1' } as { id: string } | null,
   tenant: null as Answer | null,
   list: null as Answer | null,
+  refs: null as Answer | null,
   queries: [] as { table: string; columns: string; calls: [string, ...unknown[]][] }[],
 }));
 
@@ -15,7 +16,7 @@ const fake = {
   from(table: string) {
     const query = { table, columns: '', calls: [] as [string, ...unknown[]][] };
     state.queries.push(query);
-    const answer = () => ({ data: null, error: null, ...(table === 'my_tenants' ? state.tenant : state.list) });
+    const answer = () => ({ data: null, error: null, ...(table === 'my_tenants' ? state.tenant : table === 'draft_asset_refs' ? state.refs : state.list) });
     const chain = {
       select: (columns: string) => ((query.columns = columns), chain),
       eq: (...a: unknown[]) => (query.calls.push(['eq', ...a]), chain),
@@ -35,7 +36,12 @@ const { MAX_REFERENCE_OPTIONS } = await import('@/editor/server/reference-option
 
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
 const SLUG = 'acme';
-const row = (n: number) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, type: 'event', title: `Viðburður ${n}`, status: 'published' });
+const row = (n: number) => ({ id: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, type: 'event', title: `Viðburður ${n}`, status: 'published', slug: `vidburdur-${n}`, preview_detail: null });
+/** A row as the route answers it: its fact, and the file of its picture. */
+const answered = (n: number, over: object = {}) => {
+  const { preview_detail: detail, ...rest } = row(n);
+  return { ...rest, detail, media: null, ...over };
+};
 const get = (types: string | null, slug = SLUG) =>
   GET(new Request(`http://localhost/t/${slug}/reference-options${types === null ? '' : `?types=${types}`}`), { params: Promise.resolve({ tenant: slug }) });
 
@@ -43,6 +49,7 @@ beforeEach(() => {
   state.users = 0;
   state.user = { id: 'u1' };
   state.queries = [];
+  state.refs = null;
   state.tenant = { data: { id: TENANT_ID, slug: SLUG, name: 'Acme', status: 'active' } };
   state.list = { data: [row(1), { ...row(2), title: null, status: 'draft' }] };
 });
@@ -52,13 +59,13 @@ describe('the reference-options route', () => {
     const response = await get('event,news');
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(await response.json()).toEqual({ options: [row(1), { ...row(2), title: null, status: 'draft' }], truncated: false });
+    expect(await response.json()).toEqual({ options: [answered(1), answered(2, { title: null, status: 'draft' })], truncated: false, facets: [] });
     expect(state.users).toBe(1);
     expect(state.queries.map((q) => q.table)).toEqual(['my_tenants', 'entry_list']);
     expect(state.queries[0]!.calls).toEqual([['eq', 'slug', SLUG]]);
     expect(state.queries[1]).toEqual({
       table: 'entry_list',
-      columns: 'id, type, title, status',
+      columns: 'id, type, title, status, slug, preview_detail',
       calls: [
         ['eq', 'tenant_id', TENANT_ID],
         ['in', 'type', ['event', 'news']],
@@ -68,6 +75,27 @@ describe('the reference-options route', () => {
         ['limit', MAX_REFERENCE_OPTIONS + 1],
       ],
     });
+  });
+
+  it("gives each entry its type's picture and fact, read in the same tenant, and the labels the fact is made of", async () => {
+    const media = '$."images"[0]."value"';
+    state.tenant = { data: { id: TENANT_ID, slug: 'dld', name: 'DLD', status: 'active' } };
+    state.list = { data: [{ ...row(1), type: 'project', preview_detail: 'Hönnun' }, { ...row(2), type: 'project', preview_detail: null }] };
+    state.refs = { data: [{ entry_id: row(1).id, asset_id: 'a1', type: 'project', path: media }, { entry_id: row(2).id, asset_id: 'a2', type: 'project', path: '$."heroVideo"."still"' }] };
+    const body = (await (await get('project', 'dld')).json()) as { options: unknown[]; facets: string[] };
+    expect(body.options).toEqual([answered(1, { type: 'project', detail: 'Hönnun', media: 'a1' }), answered(2, { type: 'project' })]);
+    expect(body.facets).toContain('Vöruhönnun');
+    const refs = state.queries.find((q) => q.table === 'draft_asset_refs')!;
+    expect(refs.calls).toEqual([['eq', 'tenant_id', TENANT_ID], ['in', 'type', ['project']], ['in', 'path', [media]], ['limit', 1000]]);
+  });
+
+  it('lists the entries without pictures when those cannot be read', async () => {
+    state.tenant = { data: { id: TENANT_ID, slug: 'dld', name: 'DLD', status: 'active' } };
+    state.list = { data: [{ ...row(1), type: 'project' }] };
+    state.refs = { error: { code: '57014' } };
+    const response = await get('project', 'dld');
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { options: unknown[] }).options).toEqual([answered(1, { type: 'project' })]);
   });
 
   it('returns at most the limit and says when there were more', async () => {

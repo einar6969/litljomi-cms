@@ -51,7 +51,7 @@ const ids = (result: { options: { id: string }[] }) => result.options.map((o) =>
 describe("the reference picker's query (listReferenceOptions)", () => {
   it("lists the editor's own tenant's entries of the allowed types, with title and status", async () => {
     const result = await listReferenceOptions(await apiClient('editor_demo'), TENANT.demo, ['event']);
-    expect(result.options).toContainEqual({ id: demoEvent, type: 'event', title: 'M2-08 viðburður', status: 'draft' });
+    expect(result.options).toContainEqual({ id: demoEvent, type: 'event', title: 'M2-08 viðburður', status: 'draft', slug: expect.stringMatching(/^m208-/), detail: null, media: null });
     expect(result.options.every((o) => o.type === 'event')).toBe(true);
   });
 

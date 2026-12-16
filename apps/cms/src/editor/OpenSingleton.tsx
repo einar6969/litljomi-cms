@@ -24,7 +24,8 @@ export function OpenSingleton({ tenantSlug, type }: { tenantSlug: string; type: 
   const open = useCallback(async () => {
     setState('opening');
     const result = await openSingletonAction(tenantSlug, type).catch(() => ({ ok: false as const, code: 'error' as const }));
-    if (result.ok) router.current.replace(entryHref(tenantSlug, type, { id: result.entryId }));
+    // With the part of the form the address asked for, if any (a shortcut from another form).
+    if (result.ok) router.current.replace(entryHref(tenantSlug, type, { id: result.entryId }) + window.location.hash);
     else setState(result.code === 'auth' ? 'auth' : 'failed');
   }, [tenantSlug, type]);
   useEffect(() => {

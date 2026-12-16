@@ -51,7 +51,9 @@ export function useAssetView(tenantSlug: string, id: string | null): { view: Ass
  * The CSS `object-position` the sites use for a focal point (the SDK's `focalPosition`): the same
  * percentages whatever the frame's shape, and the centre without one.
  */
-export const cropPosition = (focal: AssetView['focal']): string => (focal === null ? '50% 50%' : `${focal.x * 100}% ${focal.y * 100}%`);
+export const cropPosition = (focal: AssetView['focal']): string => (focal === null ? '50% 50%' : `${percent(focal.x)} ${percent(focal.y)}`);
+// Rounded to 0.1 %, as the SDK rounds it.
+const percent = (n: number) => `${Math.round(n * 1000) / 10}%`;
 
 type CropProps = {
   view: AssetView | null;

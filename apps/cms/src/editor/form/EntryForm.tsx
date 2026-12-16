@@ -310,93 +310,93 @@ export function EntryForm({
   return (
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
-      <EditorBar
-        back={back}
-        title={fixedHeading ?? title}
-        heading={heading}
-        publication={publication}
-        save={<SaveLine state={autosave.state} sky={sky} />}
-        blocked={blocked}
-        // Preview shows the saved draft (spec §7.5, M3-12).
-        preview={{ entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null }}
-        history={(lock) => (
-          <>
-            <PublicationSummary publication={publication} />
-            <RevisionHistory
-              tenantSlug={tenant.slug}
-              entryId={entryId}
-              revisions={revisions}
-              names={publisherNames}
-              onNames={setPublisherNames}
-              version={autosave.version}
-              disabled={blocked}
-              hasUnsaved={hasUnsaved}
-              onBusyChange={lock}
-            />
-          </>
-        )}
-        siteUrl={siteUrl}
-        unpublishQuestion={(close) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />}
-        // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
-        trashQuestion={
-          trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
-        }
-        notes={<PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
-        scope={
-          workspace && here
-            ? {
-                name: here.label,
-                publish: here.words.publish,
-                tabs: <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />,
-                others: <OthersWait pages={pages} current={workspace.current} publication={publication} />,
-              }
-            : undefined
-        }
-      />
-      <div className="ed-page">
-        {restored ? (
-          <Notice tone="success" role="status">
-            {t.editor.history.restored}
-          </Notice>
-        ) : null}
-        {autosave.state === 'conflict' ? (
-          <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
-        ) : autosave.state === 'restored' ? (
-          <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
-        ) : (
-          <SaveProblem state={autosave.state} retry={autosave.retry} />
-        )}
-        <form onSubmit={(e) => e.preventDefault()} className="ed-form">
- <div ref={heading} className={workspace ? 'ed-head sr-only' : 'ed-head'} data-field={titleField?.key} data-refused={titleField && refusedByKey.has(titleField.key) ? '' : undefined}>
-            <p className="ed-kicker">{kicker}</p>
-            {titleField ? (
-              <>
-                <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
-                {refusedByKey.get(titleField.key)?.map((p, i) => (
-                  <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
-                    <Icon name="alert" />
-                    {p.line}
-                  </p>
-                ))}
-              </>
-            ) : (
-              <h1>{workspace ? `${workspace.label}: ${fixedHeading ?? title}` : (fixedHeading ?? title)}</h1>
-            )}
-          </div>
-          {sections.map((part, i) =>
-            part.label === null ? (
-              <div key={i} className={columns ? `ed-sec ed-cols ed-cols-${columns}` : 'ed-sec'}>
-                {part.keys.map(field)}
-              </div>
-            ) : (
-              <section key={i} className="ed-sec" aria-labelledby={`sec-${i}`}>
-                <h2 id={`sec-${i}`}>{part.label}</h2>
-                {part.keys.map(field)}
-              </section>
-            ),
+        <EditorBar
+          back={back}
+          title={fixedHeading ?? title}
+          heading={heading}
+          publication={publication}
+          save={<SaveLine state={autosave.state} sky={sky} />}
+          blocked={blocked}
+          // Preview shows the saved draft (spec §7.5, M3-12).
+          preview={{ entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null }}
+          history={(lock) => (
+            <>
+              <PublicationSummary publication={publication} />
+              <RevisionHistory
+                tenantSlug={tenant.slug}
+                entryId={entryId}
+                revisions={revisions}
+                names={publisherNames}
+                onNames={setPublisherNames}
+                version={autosave.version}
+                disabled={blocked}
+                hasUnsaved={hasUnsaved}
+                onBusyChange={lock}
+              />
+            </>
           )}
-        </form>
-      </div>
+          siteUrl={siteUrl}
+          unpublishQuestion={(close) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />}
+          // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
+          trashQuestion={
+            trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
+          }
+          notes={<PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
+          scope={
+            workspace && here
+              ? {
+                  name: here.label,
+                  publish: here.words.publish,
+                  tabs: <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />,
+                  others: <OthersWait pages={pages} current={workspace.current} publication={publication} />,
+                }
+              : undefined
+          }
+        />
+        <div className="ed-page">
+          {restored ? (
+            <Notice tone="success" role="status">
+              {t.editor.history.restored}
+            </Notice>
+          ) : null}
+          {autosave.state === 'conflict' ? (
+            <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
+          ) : autosave.state === 'restored' ? (
+            <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
+          ) : (
+            <SaveProblem state={autosave.state} retry={autosave.retry} />
+          )}
+          <form onSubmit={(e) => e.preventDefault()} className="ed-form">
+            <div ref={heading} className={workspace ? 'ed-head sr-only' : 'ed-head'} data-field={titleField?.key} data-refused={titleField && refusedByKey.has(titleField.key) ? '' : undefined}>
+              <p className="ed-kicker">{kicker}</p>
+              {titleField ? (
+                <>
+                  <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+                  {refusedByKey.get(titleField.key)?.map((p, i) => (
+                    <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
+                      <Icon name="alert" />
+                      {p.line}
+                    </p>
+                  ))}
+                </>
+              ) : (
+                <h1>{workspace ? `${workspace.label}: ${fixedHeading ?? title}` : (fixedHeading ?? title)}</h1>
+              )}
+            </div>
+            {sections.map((part, i) =>
+              part.label === null ? (
+                <div key={i} className={columns ? `ed-sec ed-cols ed-cols-${columns}` : 'ed-sec'}>
+                  {part.keys.map(field)}
+                </div>
+              ) : (
+                <section key={i} className="ed-sec" aria-labelledby={`sec-${i}`}>
+                  <h2 id={`sec-${i}`}>{part.label}</h2>
+                  {part.keys.map(field)}
+                </section>
+              ),
+            )}
+          </form>
+        </div>
       </LeavingProvider>
     </EditorTenantProvider>
   );

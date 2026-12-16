@@ -258,14 +258,14 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
         <div className={panel ? 'imgf imgf-panel lib-preview' : 'imgf'}>
           {preview ? (
             <div className="flex flex-col gap-1">
-            <FocalPointPicker
-              id={id}
-              url={preview.url}
-              alt={image.alt}
-              focal={preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null}
-              onSave={(focal) => void updateAsset({ focal }, 'focalSaved')}
-              onImageError={previewFailed}
-            />
+              <FocalPointPicker
+                id={id}
+                url={preview.url}
+                alt={image.alt}
+                focal={preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null}
+                onSave={(focal) => void updateAsset({ focal }, 'focalSaved')}
+                onImageError={previewFailed}
+              />
               {panel ? <p className="help">{t.editor.gallery.focalShared}</p> : null}
             </div>
           ) : (
@@ -275,7 +275,8 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
             {panel && frames && preview ? (
               <figure className="crops">
                 <figcaption className="lab">{t.editor.gallery.crops}</figcaption>
-                <div className="crops-row">
+                {/* As wide as makes the frames 132 px high together, where the panel has that room. */}
+                <div className="crops-row" style={{ maxWidth: frames.reduce((sum, frame) => sum + (frame.width / frame.height) * 132 + 10, -10) }}>
                   {frames.map((frame) => (
                     <span key={frame.label} style={{ flexGrow: frame.width / frame.height }}>
                       <Crop ratio={frame.width / frame.height} view={{ url: preview.url, focal: preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null }} />

@@ -780,3 +780,63 @@ describe('session expiry loses no work (M2-17)', () => {
     await act(async () => root.unmount());
   });
 });
+
+describe('settle(): before the editor goes to another form of the workspace', () => {
+  it('saves what waits at once and answers that everything is saved', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ a: 1 });
+    await expect(c.settle()).resolves.toBe(true);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { a: 1 });
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+    // Nothing waits: nothing is sent, then or later.
+    await expect(c.settle()).resolves.toBe(true);
+    await pause();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for the save in flight and sends the edit made during it', async () => {
+    const finish: ((r: Result) => void)[] = [];
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => finish.push(resolve)));
+    const c = controllerFor(save);
+    c.schedule({ a: 1 });
+    await pause();
+    c.schedule({ a: 2 });
+    const settled = c.settle();
+    finish[0]!({ ok: true, version: 4 });
+    await pause(0);
+    finish[1]!({ ok: true, version: 5 });
+    await expect(settled).resolves.toBe(true);
+    expect(save.mock.calls.map((call) => call.slice(1))).toEqual([[3, { a: 1 }], [4, { a: 2 }]]);
+  });
+
+  it.each([
+    ['error', 'error'],
+    ['auth', 'signed_out'],
+    ['version_conflict', 'conflict'],
+  ] as const)('answers false when the save ends in %s, and keeps the changes', async (code, state) => {
+    const c = controllerFor(saveAnswering({ ok: false, code }));
+    c.schedule({ a: 1 });
+    await expect(c.settle()).resolves.toBe(false);
+    expect(c.getSnapshot().state).toBe(state);
+    expect(c.pendingData()).toEqual({ a: 1 });
+  });
+
+  it('never sends an edit held for a publish request: it waits for the hold to end', async () => {
+    const save = saveAnswering({ ok: true, version: 4 }, { ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ a: 1 });
+    const prepared = await c.prepareToPublish();
+    if (!prepared.ok) throw new Error('not prepared');
+    c.schedule({ a: 2 });
+    let answer: boolean | undefined;
+    void c.settle().then((saved) => (answer = saved));
+    await pause(5000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(answer).toBeUndefined();
+    prepared.release();
+    await pause(0);
+    expect(answer).toBe(true);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 4, { a: 2 });
+  });
+});

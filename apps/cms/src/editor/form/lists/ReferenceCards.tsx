@@ -59,12 +59,16 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
   const byId = useMemo(() => new Map(loaded?.options.map((option) => [option.id, option])), [loaded]);
   const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
 
-  /** The place being filled: an item's key, or null for a new one. */
-  const [picking, setPicking] = useState<{ key: string | null } | null>(null);
+  /**
+   * The place being filled: an item's key, or null for a new one. `opening` tells one opening of the
+   * picker from the next: a picker that is still closing is not the one just asked for.
+   */
+  const [picking, setPicking] = useState<{ key: string | null; opening: number } | null>(null);
+  const openings = useRef(0);
   const opener = useRef<HTMLElement | null>(null);
   const pick = (key: string | null, from: HTMLElement | null) => {
     opener.current = from;
-    setPicking({ key });
+    setPicking({ key, opening: (openings.current += 1) });
   };
   const cardOf = (key: string) => root.current?.querySelector<HTMLElement>(`:scope > [data-item-key="${CSS.escape(key)}"] .pic`) ?? null;
 
@@ -167,6 +171,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
       ) : null}
       {picking && loaded ? (
         <EntryPicker
+          key={picking.opening}
           title={picking.key === null ? words.choose : words.replace}
           sub={picking.key === null ? label : `${label}, ${nameFor(list.items.findIndex((item) => item._key === picking.key))}`}
           words={words}
@@ -176,7 +181,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
           taken={list.items.map((item) => refOf(item.value)).filter((ref): ref is string => ref !== null)}
           room={picking.key !== null || max === undefined ? 1 : max - list.items.length}
           returnFocus={opener}
-          onClosed={() => setPicking(null)}
+          onClosed={() => setPicking((now) => (now?.opening === picking.opening ? null : now))}
           onPick={(ids) => {
             const values = ids.map((ref): ReferenceValue => ({ _ref: ref, _kind: 'entry' }));
             if (picking.key !== null) list.replace(picking.key, values[0]!);
