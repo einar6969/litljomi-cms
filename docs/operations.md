@@ -391,10 +391,10 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 
 **Site 8d. The build starts without old releases.** Next.js keeps what it fetched in `.next/cache/fetch-cache` between builds, the pointer for up to an hour, and Vercel restores the build cache. A build soon after a withdrawal can then render the older release. The site's build script clears the folder first: `"build": "rm -rf .next/cache/fetch-cache && next build"`, as the third client's does.
 
-**Site 8e. Links open by one rule** (architecture §5.2). The site names its own addresses in one place, as in `apps/demo-site/src/lib/site.ts`, whole and with the scheme. `www.` needs no line of its own; a trial address, and the address the site is moving to, do. Then:
+**Site 8e. Links open by one rule** (decision 99, architecture §5.2). The site names its own addresses in one place, as in `apps/demo-site/src/lib/site.ts`, whole and with the scheme. `www.` needs no line of its own; a trial address, and the address the site is moving to, do. Then:
 
 - Every `<RichText>` gets them: `<RichText doc={…} siteUrls={SITE_URLS} />`. Without them, a link the editor pasted as the site's own full address opens in a new tab.
-- Every link the site renders itself from a link field or a video takes its attributes from `linkAttributes(href, SITE_URLS)`, as in `apps/demo-site/src/app/events/event.tsx`. A site that turns some blocks of a text into markup of its own uses it there too; otherwise two paragraphs of one article can behave differently, as they did on the first client's site until December 2026.
+- Every link the site renders itself from a link field or a video takes its attributes from `linkAttributes(href, SITE_URLS)`, as in `apps/demo-site/src/app/events/event.tsx`. A site that turns some blocks of a text into markup of its own uses it there too; otherwise two paragraphs of one article can behave differently, as the first client's site showed in December 2026. A component that sends everything but a path to a new tab is wrong too: `mailto:` and the site's own full address come from the same field.
 - A link written into the site's own code to another site has `target="_blank" rel="noopener noreferrer"`.
 
 **Site 9. Environment.**

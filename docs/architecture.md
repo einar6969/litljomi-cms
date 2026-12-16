@@ -394,7 +394,7 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 Everything else is refused, `javascript:`, `data:`, `//host` and relative addresses among them. An address is rendered with `rel="noopener noreferrer"`; a path is a plain link.
 
-**How a link opens** (Einar, 2026-12-16). The address alone decides, in rich text and in a site's own links from link and video fields alike; never the text's formatting, the block it stands in or the type of content. The rule is `linkAttributes` in `packages/rich-text`, which the renderer uses itself:
+**How a link opens** (decision 99). The address alone decides, in rich text and in a site's own links from link and video fields alike; never the text's formatting, the block it stands in or the type of content. The rule is `linkAttributes` in `packages/rich-text`, which the renderer uses itself:
 
 | Address | Opens |
 |---|---|
