@@ -246,8 +246,8 @@ export default defineModule({
   site: {
     lawyer: {
       path: lawyerPath,
-      // The home page shows only the lawyers `home` refers to, and a check can't see whom. So a published
-      // lawyer is not checked there; an unpublished one must be gone from it, whoever it was.
+      // A published lawyer is not checked on the home page: the site's new look shows no people there.
+      // An unpublished one must be gone from it all the same, whichever look the site has.
       checks(e, release) {
         const expect = expectOf(release, e);
         return [
@@ -257,7 +257,13 @@ export default defineModule({
         ];
       },
     },
-    staff: { checks: shownOn('/', '/starfsfolk') },
+    staff: {
+      // The home page as for a lawyer.
+      checks(e, release) {
+        const expect = expectOf(release, e);
+        return [{ path: '/starfsfolk', expect }, ...(expect === 'absent' ? [{ path: '/', expect }] : [])];
+      },
+    },
     'practice-area': { checks: shownOn('/', '/starfssvid') },
     home: { checks: shownOn('/') },
     about: { checks: shownOn('/um-tort') },
