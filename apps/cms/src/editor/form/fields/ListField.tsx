@@ -24,14 +24,20 @@ const summaryField = (of: FieldDescriptor | undefined): FieldDescriptor | undefi
 
 /**
  * A closed item's summary: that field's text, or the title of the entry it refers to; one that is gone
- * says so. Null when there is nothing to say yet, and the item's name stands alone.
+ * says so. While the reference is still to be chosen, the group's first text stands in. Null when there
+ * is nothing to say yet, and the item's name stands alone.
  */
-export function itemSummary(field: FieldDescriptor | undefined, value: unknown, loaded: LoadedReferences | null): string | null {
-  if (!field || typeof value !== 'object' || value === null) return null;
-  const own = (value as Record<string, unknown>)[field.key];
-  if (field.kind === 'text') return typeof own === 'string' && own.trim() !== '' ? own.trim() : null;
-  const ref = refOf(own);
-  if (ref === null || loaded === null) return null;
+export function itemSummary(of: FieldDescriptor | undefined, value: unknown, loaded: LoadedReferences | null): string | null {
+  const known = summaryField(of);
+  if (!known || typeof value !== 'object' || value === null) return null;
+  const data = value as Record<string, unknown>;
+  const ref = known.kind === 'reference' ? refOf(data[known.key]) : null;
+  if (ref === null) {
+    const first = of?.fields?.find((f) => f.kind === 'text');
+    const text = first ? data[first.key] : undefined;
+    return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
+  }
+  if (loaded === null) return null;
   const entry = loaded.byId.get(ref);
   if (entry) return entry.title ?? t.entries.untitled;
   return loaded.truncated ? null : t.editor.cards.missing;
@@ -132,8 +138,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
   const refusedItems = useRefusedItems();
   // Local state only. A new item, and one a refusal's link names, opens.
   const collapsible = of?.kind === 'group';
-  const known = summaryField(of);
-  const { loaded } = useReferenceOptions(known?.to ?? []);
+  const { loaded } = useReferenceOptions(summaryField(of)?.to ?? []);
   useEffect(() => {
     const ol = root.current;
     if (!ol || !collapsible) return;
@@ -171,7 +176,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
           const say = (s: string) => fill(s, { item: name });
           const closed = collapsible && !open.has(item._key);
           const bodyId = `${id}-${item._key}-body`;
-          const summary = itemSummary(known, item.value, loaded);
+          const summary = itemSummary(of, item.value, loaded);
           return (
             <li
               key={item._key}

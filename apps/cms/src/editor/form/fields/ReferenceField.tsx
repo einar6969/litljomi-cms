@@ -67,7 +67,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
                   <AssetCrop tenantSlug={tenant.slug} id={chosen.media ?? null} ratio={CARD_RATIO} />
                 </span>
               ) : null}
-              {chosen ? <EntryName option={chosen} shared={shared} withDetail lines={2} /> : <span className={`entry-name ${lost && !loaded!.truncated ? 'entry-gone' : 'entry-fact'}`}>{said ?? label}</span>}
+              {chosen ? <EntryName option={chosen} shared={shared} withDetail lines={2} /> : <span className={`entry-name ${lost && !loaded!.truncated ? 'entry-gone' : 'entry-fact'}`}>{said ?? '–'}</span>}
               <span className="refc-do" aria-hidden="true">
                 {words.replace}
               </span>

@@ -169,6 +169,8 @@ describe('ReferenceField', () => {
     expect($('[role="alert"]')?.textContent).toBe(t.editor.reference.loadError);
     expect(main().disabled).toBe(true);
     expect(describedText()).toEqual([t.editor.reference.loadError]);
+    // Nothing is claimed of what is stored.
+    expect($('.refc .entry-name')?.textContent).toBe('–');
     await click([...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.retry)!);
     expect(loadReferenceOptions).toHaveBeenCalledTimes(2);
     expect($('[role="alert"]')).toBeNull();

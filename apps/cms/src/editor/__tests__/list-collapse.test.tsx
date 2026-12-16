@@ -105,15 +105,16 @@ describe('a list of groups that start with a reference', () => {
     let finish!: (r: unknown) => void;
     loadReferenceOptions.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     await render(of, people);
-    expect(titles()).toEqual(['Lögmaður í hópi 1', 'Lögmaður í hópi 2', 'Lögmaður í hópi 3']);
+    expect(titles()).toEqual(['Lögmaður í hópi 1', 'Lögmaður í hópi 2', '2010']);
     await act(async () => finish({ ok: true, options: entries, truncated: false, facets: [] }));
-    expect(titles()).toEqual(['Elva Dögg', t.editor.cards.missing, 'Lögmaður í hópi 3']);
+    // The third has no lawyer yet: its note stands in.
+    expect(titles()).toEqual(['Elva Dögg', t.editor.cards.missing, '2010']);
   });
 
   it('does not call an entry gone when the entries were cut short', async () => {
     loadReferenceOptions.mockResolvedValue({ ok: true, options: entries, truncated: true, facets: [] });
     await render(of, people);
-    expect(titles()).toEqual(['Elva Dögg', 'Lögmaður í hópi 2', 'Lögmaður í hópi 3']);
+    expect(titles()).toEqual(['Elva Dögg', 'Lögmaður í hópi 2', '2010']);
   });
 
   it('reads no entries for a list without references', async () => {
@@ -124,10 +125,9 @@ describe('a list of groups that start with a reference', () => {
 
 describe('itemSummary', () => {
   it('is the text of the field the item is known by, filled in; otherwise null', () => {
-    const name = OF.fields![0];
-    expect(itemSummary(name, { name: ' Frumhönnun ' }, null)).toBe('Frumhönnun');
-    expect(itemSummary(name, { year: '2024' }, null)).toBeNull();
-    expect(itemSummary(name, 'a', null)).toBeNull();
+    expect(itemSummary(OF, { name: ' Frumhönnun ' }, null)).toBe('Frumhönnun');
+    expect(itemSummary(OF, { year: '2024' }, null)).toBeNull();
+    expect(itemSummary(OF, 'a', null)).toBeNull();
     expect(itemSummary(undefined, { name: 'a' }, null)).toBeNull();
   });
 });
