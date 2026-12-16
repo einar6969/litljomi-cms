@@ -4,7 +4,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 
 | | |
 |---|---|
-| Site | `https://dld.is`, since 2026-12-16. `https://dld.litljomi.is` is the same deployment, until it redirects |
+| Site | `https://dld.is`, since 2026-12-16 |
 | Site repository | `einar6969/dld` (private). Its `README.md` is the site's own reference, with the integration in "Litljómi CMS Hub" |
 | Local checkout | `~/litljomi-projects/projects/DLD/dld-is`. It can be stale: read the state from the remote |
 | Vercel project | `dld` |
@@ -12,7 +12,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 
 ## Rules
 
-- **Every push to the site's `main` is live at once** on the site and in the client's review frame. Work on a branch; the merge needs Einar's authorization. No site deployment for documentation alone.
+- **Every push to the site's `main` is live at once** on the client's live site. Work on a branch; the merge needs Einar's authorization. No site deployment for documentation alone.
 - **Their editors publish on production.** Try things on `demo`, never in `dld`.
 - **The client's copy is verbatim.** Nothing is reworded, corrected or translated.
 - **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, making a required field optional, adding a field or an option, and changing a label are free. The stored value of a category is never renamed.

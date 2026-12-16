@@ -40,9 +40,9 @@ What is being worked on now is in the open pull requests, and what is finished i
 
 ## Coming up
 
-### DLD's old address, `dld.litljomi.is`
+### DLD, after its launch
 
-DLD launched on `dld.is` on 2026-12-16, and the CMS's addresses moved the same day ([history.md](history.md)). **`dld.litljomi.is` keeps serving the site, with no redirect, for at least a day after that:** while it does, going back is one statement, approved by Einar with the move (`git show 647cb3cf:docs/plans/dld-address.md`, "Going back"). When it redirects is settled in DLD's workspace (`project/go-live-checklist.md`).
+DLD launched on `dld.is` on 2026-12-16, and the CMS's addresses moved the same day ([history.md](history.md)). The preview address, `dld.litljomi.is`, was deleted that day on Einar's word, so the way back written for the move no longer applies.
 
 **No run is recorded for this launch** of the checks under "To verify when the occasion comes" that name one, or of [environment.md](environment.md) section 4.
 
@@ -111,7 +111,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B3 | **Media delivery:** image sizes, caching, traffic and indexing, with a web-sized public copy of each image | A future initiative of its own: [plans/media-delivery.md](plans/media-delivery.md) |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
 | B5, B6 | Tags and folders in the library | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
-| A5 | Moving a site to another address, or retiring it, without SQL | DLD's move to `dld.is` was one SQL statement, 2026-12-16: `git show 647cb3cf:docs/plans/dld-address.md` |
+| A5 | Moving a site to another address, or retiring it, without SQL | DLD's move to `dld.is` was one SQL statement, 2026-12-16: `git show 647cb3cf:docs/plans/dld-address.md` (its way back needs the old address, which is deleted) |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
