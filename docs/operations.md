@@ -1894,15 +1894,24 @@ Stop, leave the hold on and ask Einar, when:
 
 **The rule.** Migrations and `production` advance together. `supabase db push` first, the push to `production` straight after. Merging to `main` deploys nothing. Only the `production` branch does ([environment.md](environment.md), section 7).
 
-**Before you start, read what's going out.** A migration that drops a function the old worker calls breaks the sweep until the new worker is live. Migrations are additive and forward-only (§8.4).
+**The release commit** is the newest merge of a pull request on `main`, which is what this prints:
 
 ```sh
 git fetch origin
-git diff --name-only origin/production origin/main -- supabase/migrations
-git diff --name-only origin/production origin/main -- supabase/migrations | xargs grep -inE '^[[:space:]]*drop[[:space:]]+(function|view|table)'
+git log -1 --merges --first-parent --format=%H origin/main
 ```
 
-The first line after `git fetch` lists the migrations. The second lists what they drop. Each drop in the list needs a look. If no migration is listed, the second prints nothing and `db push` has nothing to do.
+`<release>` below is that commit. Documentation pushed to `main` after it isn't part of the release and waits for the next one.
+
+**Before you start, read what's going out: everything since `production`, not only the last pull request.** Each pull request in the list has its review where one was called for, its browser checks and its approved look, and the authorization covers them all. If it doesn't cover one of them, ask. A migration that drops a function the old worker calls breaks the sweep until the new worker is live. Migrations are additive and forward-only (§8.4).
+
+```sh
+git log --first-parent --oneline 'origin/production..<release>'
+git diff --name-only origin/production '<release>' -- supabase/migrations
+git diff --name-only origin/production '<release>' -- supabase/migrations | xargs grep -inE '^[[:space:]]*drop[[:space:]]+(function|view|table)'
+```
+
+The second line lists the migrations, and the third what they drop. Each drop in the list needs a look. If no migration is listed, the third prints nothing and `db push` has nothing to do.
 
 **What to look for in a migration:**
 
@@ -1926,16 +1935,36 @@ Restart the stack between checkouts if `supabase/templates/` or `config.toml` di
 cat supabase/.temp/project-ref
 ```
 
-**CI on the commit you will push.** `production` has no CI run of its own: the commit you push is `origin/main`'s, and its `ci` run on `main` is the check (decision 93). Runs of earlier commits don't matter, failed or not, once this one passes.
+**CI on what you will push** (decision 98). The pull request's own run is enough when the release commit holds exactly the files that run tested. Three things show it:
+
+1. **The same files.** GitHub tests a pull request as a trial merge of its branch into `main`. When the branch already held everything that was on `main`, that trial merge, the branch and the real merge are the same files. Both commands must succeed, and then it prints `same files`:
+
+   ```sh
+   git merge-base --is-ancestor '<release>^1' '<release>^2' && git diff --quiet '<release>^2' '<release>' && echo 'same files'
+   ```
+
+2. **A run that passed on them.** A `pull_request` run of the branch's last commit, with `conclusion` `success`:
+
+   ```sh
+   gh run list --workflow ci --commit "$(git rev-parse '<release>^2')" --event pull_request --json databaseId,status,conclusion
+   gh run view <databaseId> --json jobs --jq '.jobs[] | .name + " " + .conclusion'
+   ```
+
+3. **The database suite, for everything since `production`.** That run's `database` job is `success`: it tested all the files, so also what was merged earlier and not deployed. A job that was `skipped` is enough only when this lists nothing but `.md`, `.css` and `apps/cms/public/fonts/` files. Then `production`'s own files were checked with the database, and nothing since can reach it:
+
+   ```sh
+   git diff --name-only --no-renames origin/production '<release>'
+   ```
+
+**If any of the three fails or is in doubt, `main`'s own run decides instead.** It is in doubt when, for example, `main` had moved before the merge, if only in `docs/`; when the pull request was pointed at another branch than `main` at any time, since changing that starts no new run; or when it wasn't merged with a merge commit. Then wait for the run of the release commit itself, whose `event` is `push` or `workflow_dispatch`:
 
 ```sh
-git rev-parse origin/main
-gh run list --workflow ci --commit <sha> --json databaseId,event,status,conclusion
-gh run view <databaseId> --json jobs --jq '.jobs[] | .name + " " + .conclusion'
-git diff --name-only --no-renames origin/production origin/main
+gh run list --workflow ci --commit '<release>' --json databaseId,event,status,conclusion
 ```
 
-Only a run whose `event` is `push` or `workflow_dispatch` counts: a `pull_request` run tested GitHub's merge of the branch, not this commit. Push only when that commit has such a run with `conclusion` `success`, and its `database` job is `success` too. A `database` job that was `skipped` (the push to `main` changed only Markdown, stylesheets or fonts) is enough only when the last command lists nothing but `.md`, `.css` and `apps/cms/public/fonts/` files: then `production`'s own commit was checked with the database, and nothing since can reach it. Otherwise, or when the commit has no run, start a full run of it, `gh workflow run ci --ref main`, and push when that run succeeds on the same commit (`gh run list --workflow ci --event workflow_dispatch`). If `main` moved meanwhile, start this check again with the new commit.
+It must end in `success`, and point 3 holds for its `database` job too. Where that job was skipped and may not be, or the commit has no run, start a full one, `gh workflow run ci --ref main`. That run tests `main` as it is then: push the commit it ran on. If `main` moved meanwhile, start this check again.
+
+**`main`'s run goes on as a second safeguard,** and a deploy that has the evidence above doesn't wait for it. But nothing is deployed while a failed run on `main` is unexplained: `gh run list --workflow ci --branch main --limit 5`. Who watches it, and what a failure asks for, is in [working.md](working.md), "Merging".
 
 **The two pushes.**
 
@@ -1943,25 +1972,40 @@ Only a run whose `event` is `push` or `workflow_dispatch` counts: a `pull_reques
 supabase db push --dry-run
 supabase db push            # a session without a terminal: supabase db push --yes
 supabase migration list
-git push origin origin/main:refs/heads/production
+git push origin '<release>:refs/heads/production'
 ```
 
 `supabase db push` lists what it will apply and asks to confirm; a session that runs it without a terminal passes `--yes`, after `supabase db push --dry-run` listed exactly the files read above. **Run each command on its own and read its result before the next:** never pipe `db push` through `tail`, `head` or `grep`, and never chain the `production` push after it with `;`. A pipe reports the last command's exit status, so a failed push looks like success ([history.md](history.md), 2026-12-04). Push `production` only when `db push` exited 0 and printed `Finished supabase db push.`, and `supabase migration list` shows the new version in both columns. A prompt for consent, or any other stop, is a failure. If `db push` fails, stop: don't push `production`, and report. One failure is the exception: a migration that fails on a lock timeout (`canceling statement due to lock timeout`) changed nothing, so run `supabase db push` again. Never `supabase config push` ([environment.md](environment.md), section 1).
 
 Never force the push to `production`. It must be a fast-forward.
 
-**Never roll the CMS back to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, roll forward soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
+**A deploy in the presentation lane** ([working.md](working.md)): when every commit between `origin/production` and the release commit is in the lane (a merged lane pull request whose look Einar approved, or documentation only), and so no migration goes out, the check is only this: the wait below says `LIVE` for `vefstjorn`, and the changed screens open and look right on `demo`. Every other deploy has the checks below.
 
-**A deploy in the presentation lane** ([working.md](working.md)): when every commit between `origin/production` and `origin/main` is in the lane (a merged lane pull request whose look Einar approved, or documentation only), and so no migration goes out, the check is only this: `vefstjorn` shows a new Ready deployment of the commit you pushed, and the changed screens open and look right on `demo`. Every other deploy has the checks below.
-
-**Verify:**
+**Verify. Wait for the deployments, by commit.** Run this whole, straight after the push, with five minutes or more as the tool's own limit. It finds each project's deployment of the commit, waits until it has finished, and checks that the public address serves it. It ends as soon as they have, normally within a minute of the push:
 
 ```sh
-vercel ls vefstjorn --prod
-vercel ls vefstjorn-demo --prod
+SHA='<release>'; SCOPE=einsi69420-1159s-projects
+for pair in vefstjorn:vefstjorn.is vefstjorn-demo:demo.vefstjorn.is; do
+  project="${pair%%:*}"; host="${pair#*:}"; url=''
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    url="$(vercel api "/v6/deployments?projectId=${project}&sha=${SHA}&target=production&limit=1" --scope "$SCOPE" 2>/dev/null | jq -r '.deployments[0].url // empty')"
+    [ -n "$url" ] && break
+    sleep 2
+  done
+  if [ -z "$url" ]; then echo "$project: NO DEPLOYMENT of $SHA"; continue; fi
+  if ! vercel inspect "https://$url" --wait --timeout 3m --scope "$SCOPE" >/dev/null 2>&1; then echo "$project: NOT READY $url"; continue; fi
+  live="$(vercel inspect "https://$host" --json --scope "$SCOPE" 2>/dev/null | jq -r '.url // empty')"
+  if [ "$live" = "$url" ]; then echo "$project: LIVE $url"; else echo "$project: READY, NOT LIVE $url ($host serves ${live:-unknown})"; fi
+done
 ```
 
-`vefstjorn` shows a new Ready deployment of the commit you pushed (the deployment's `meta.githubCommitSha`, or the Vercel connector's deployment list, names it). So does `vefstjorn-demo`, unless nothing it is built from changed: then Vercel may skip it, and its last Ready deployment stays in place. Name the project: `~/vercel-link/vefstjorn` was not linked when last checked, and a `--cwd` there then lists the team's latest deployment of any project.
+**Only `LIVE` is success,** and `vefstjorn` must say it.
+
+- **`NO DEPLOYMENT`, or `NOT READY` for one that was cancelled:** Vercel skips a project when nothing it is built from changed, and its last deployment stays in place. That is right for `vefstjorn-demo` when the release didn't touch what it is built from, and for `vefstjorn` only when the release changed nothing but documentation, tests or tools. Otherwise look the deployment up in Vercel.
+- **`NOT READY`:** the build failed, was cancelled, or took over three minutes. `vercel inspect '<deployment-url>' --logs` shows the build. The old deployment goes on serving.
+- **`READY, NOT LIVE`:** run it once more. If it stays, the project was rolled back and new deployments don't go live by themselves ("Rolling back", below).
+
+Don't write another wait in its place. `vercel ls` has made several run on for minutes after the release was live: in a pipe it gives only addresses on standard output, without a status, and its `--meta` filter lists every deployment while none matches, so the old release passes for the new one. `vercel inspect` piped into `head` goes on running for some 20 s. And a fixed `sleep` is either too long or too short.
 
 The editor timeout took effect. In the SQL editor, `rolconfig` must contain `statement_timeout=3s`:
 
@@ -1978,7 +2022,7 @@ notify pgrst, 'reload config';
 
 If the deploy brought a migration, read the project's security advisor ([environment.md](environment.md), section 5). Only the accepted notices listed there are expected; report any other.
 
-The sweep runs each minute. **First evidence, Vercel:** the CMS project's logs show `/api/cron/sweep` answering `200` each minute, from the new deployment. That shows the cron reached the deployment you pushed and it answered. Name the team and project: `vercel logs --scope einsi69420-1159s-projects --project vefstjorn --since 10m`.
+The sweep runs each minute. **First evidence, Vercel:** the CMS project's logs show `/api/cron/sweep` answering `200` each minute, from the new deployment. That shows the cron reached the deployment you pushed and it answered. Name the team and project: `vercel logs --scope einsi69420-1159s-projects --project vefstjorn --since 10m`. Do the other checks first: the first minutes after the push reach the logs meanwhile.
 
 **When Vercel's logs return nothing** (on 2026-12-15 they held no records at all for an hour, before the deploy and after it), **Supabase's API logs are the other evidence.** Read them with the Supabase connector's log query, from shortly before the push:
 
@@ -2008,6 +2052,53 @@ If the sweep fails for more than a minute or two, or at all after both are Ready
 When deploys follow each other within minutes, one check after the last covers them all. Name what was checked in the report or the pull request; there is no log to fill in.
 
 A client site in its own repository (DLD's, LABAK's) isn't affected: it deploys from its own repository's main branch.
+
+### Rolling back
+
+**HOSTED.** A rollback, and the promotion that ends it, need Einar's authorization, as every change of what production serves (`CLAUDE.md`). The session puts the target, the checks below and its recommendation to him in one message, then runs it on his word. The commands are Vercel's documented ones (read 2026-12-16). They haven't been run on the Hub yet.
+
+**What it is.** Vercel's Instant Rollback points the project's address at an earlier production deployment, within seconds and without a build. **The database stays as it is, and the `production` branch doesn't move:** it is never forced back. When the fault can be corrected about as fast, or the target fails a check below, correct it forward with an ordinary release instead.
+
+**1. Choose the target:** normally the deployment before the faulty one. Each line is an address, its commit and when it was made:
+
+```sh
+vercel api '/v6/deployments?projectId=vefstjorn&target=production&rollbackCandidate=true&limit=10' --scope einsi69420-1159s-projects 2>/dev/null | jq -r '.deployments[] | [.url, .meta.githubCommitSha, (.createdAt / 1000 | todate)] | @tsv'
+```
+
+Vercel keeps a production deployment for 30 days, and the latest ones longer.
+
+**2. Check that it can run today.** `<target>` is its commit:
+
+```sh
+git log --first-parent --oneline '<target>..origin/production'
+git diff --name-only '<target>' origin/production -- supabase/migrations
+git diff --stat '<target>' origin/production -- modules packages/schema packages/rich-text
+```
+
+- **The database.** Without migrations in between it is the one the target knew. With one, only the release just before it has been rehearsed on the newer database (step 4 of the rehearsal above). Further back, read each migration against the target's code, and tell Einar that it is untested. Never undo a migration to fit a rollback.
+- **What is stored.** The target refuses to publish a draft written at a newer version of its type (`draft_schema_ahead`), and may not know a new field, kind of content or client's module. If anything of the kind came in between, name what its editors would meet.
+- **The secrets.** A deployment keeps the values it was built with. If a secret was rotated after the target was built (sections 3 and 4) and the old one no longer works, the target can't do what needs it: **stop** when that is the database's key.
+- **What was fixed since comes back,** security faults included. **Never to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, go forward again soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
+
+**3. Roll back.** The same for `vefstjorn-demo`, only if the fault is there too:
+
+```sh
+vercel rollback 'https://<deployment-url>' --scope einsi69420-1159s-projects
+vercel rollback status vefstjorn --scope einsi69420-1159s-projects
+vercel inspect 'https://vefstjorn.is' --json --scope einsi69420-1159s-projects | jq -r '.url, .readyState'
+```
+
+**Verify:** the last command prints the target's address and `READY`. The fault is gone, the sweep answers as after a deploy (the cron is the target's too), and the sign-in page, the demo site and the clients' sites answer `200`.
+
+**4. Write it in [status.md](status.md) at once:** what is live, since when and why. **From now on `origin/production` names the faulty commit, not what is live, and a push to it builds but doesn't go live.**
+
+**5. Go forward again.** The correction is an ordinary release, by this section, and the authorization asked for it names the promotion too. After the push, the wait above says `READY, NOT LIVE` with the new deployment's address. Promote that one, which also lets later deployments go live by themselves again:
+
+```sh
+vercel promote 'https://<deployment-url>' --scope einsi69420-1159s-projects
+```
+
+**Verify:** the wait says `LIVE`, then the checks of an ordinary deploy. Take the line out of `status.md`.
 
 ## 9. Rehearsing a tenant locally
 

@@ -665,7 +665,7 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 
 The database is the main boundary, so most security tests run there: pgTAP against a local stack, impersonating each kind of user. **Guarantee.** These suites exist, and CI runs all but the browser suite, which runs locally before a merge that touches the editor (for a change of looks alone, decision 91 says when). **The database suite gates every migration and every deploy, and Supabase's security advisor is run alongside it.**
 
-- **What a deploy needs:** the suite passed on the commit that is deployed. A run that skipped it is enough only when that commit differs from the one in production by nothing but Markdown, stylesheets and the CMS's fonts, which can't reach the database (decision 93).
+- **What a deploy needs:** the suite passed on the files that are deployed: in a run of the commit itself, or in its pull request's run when the commit is shown to hold exactly the files that run tested (decision 98). Where that can't be shown, only a run of the commit counts. A run that skipped the suite is enough only when the commit differs from the one in production by nothing but Markdown, stylesheets and the CMS's fonts, which can't reach the database (decision 93).
 - **Alongside** means in the same run, on the same database: `pnpm db:test`, in CI as locally, fails on any warning or error the advisor gives. A local database can't show everything, so the production project's own advisor, which knows the exposed schemas and Auth's settings, is read after each deploy that brings a migration and each change to Auth's settings. A notice that isn't among the accepted ones ([environment.md](environment.md), section 5) is a finding, to be fixed or put to Einar (decision 97).
 
 | Suite | Covers |
@@ -758,7 +758,7 @@ The numbers (A1–A15) are cited by tests and by the `boundary-check` tool.
 | One shared project: a mistake in RLS or a grant could expose another tenant | Composite keys, no definer functions, the catalog and persona suites, security review of every change to the boundary |
 | The secret key opens every tenant | Held in two places only, by rule and by lint; rotatable |
 | Sign-in depends on hosted Auth settings that no migration holds | Verified after any change ([environment.md](environment.md), section 4); the hook fails closed |
-| One deployment updates every tenant, regressions included, with no staging | The full suite, the upgrade rehearsal, the demo tenant, a quick rollback of the `production` branch |
+| One deployment updates every tenant, regressions included, with no staging | The full suite, the upgrade rehearsal, the demo tenant, and a quick return to an earlier deployment of the code, never of the database ([operations.md](operations.md), section 8) |
 | The database can be lost back to its last daily backup, for every tenant at once, and a restore undoes revocations and withdrawals | Daily backups, 7 days; migrations rehearsed as upgrades; section 7 of [operations.md](operations.md), which has not been run on the hosted project |
 | A file lost from Storage can't be restored | The trash's 30 days. No backup of files exists |
 | An agent with repository and CLI access can reach production | Accepted (decisions 65 and 75); what needs Einar's word is in `CLAUDE.md` |
