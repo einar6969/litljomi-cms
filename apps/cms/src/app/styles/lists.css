@@ -414,7 +414,6 @@
     gap: 12px;
     min-height: 48px;
     padding: 8px 12px;
-    border-radius: 6px;
   }
 
   .entry-grid[data-plain] > .entry-card + .entry-card {
@@ -427,6 +426,7 @@
 
   .entry-grid[data-plain] > .entry-card:is(:focus-visible, [aria-selected='true']) {
     outline: 2px solid var(--ink);
+    border-radius: 6px;
     outline-offset: -2px;
   }
 
