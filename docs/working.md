@@ -74,6 +74,11 @@ A PASS names the commit that was reviewed. It holds for a later one as long as n
 
 **CI is the session's to watch, and what fails is its to fix.** Einar isn't asked to wait for it or to say that it is green, and no rule of this project says otherwise. If your environment doesn't let you wait for a run or poll it, look at the pull request's checks between other pieces of work; the wait still isn't Einar's.
 
+**`main`'s own run after the merge is watched by the session that merged,** also when the release didn't wait for it (decision 98): the work isn't finished before that run is. When it fails, read why before anything else is deployed:
+
+- **A fault in what was merged:** fix it at once. If it is already live, tell Einar what it does to editors or sites, with a recommendation: correct it forward, or roll back ([operations.md](operations.md), section 8).
+- **A test or a service that fails now and then:** show that it is that, then run it again, and fix the test or write it in [status.md](status.md). A second run that passes explains nothing by itself.
+
 Routine documentation may be pushed straight to `main`: a fact brought up to date, an issue added or closed, a line of history, a correction, a clearer sentence. **The substance decides.** A change to a guarantee, a security requirement, an architectural decision or an operational policy goes through a pull request and a review wherever it is written: a new rule in `onboarding.md`, say, or an accepted risk in `status.md`.
 
 `main-guard` can't judge that. It reads only which files changed: it lets a push through when every commit either belongs to a merged pull request or touches only `status.md`, `history.md`, `onboarding.md`, `design-system.md` and `docs/plans/`. So its passing doesn't show that a change was routine. Every other document goes through a pull request. The guard raises an alert and reverts nothing.
@@ -138,6 +143,8 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 - **Retries and the cron** can run a minute or two late.
 - **A CI job that fails within seconds, with no log,** is GitHub refusing to run it: read the annotations on the check. A private repository has a monthly allowance of Actions minutes.
 - **The local stack applies none of Auth's per-address limits:** it passes Auth no caller address. Measure one on a disposable Auth server with `GOTRUE_RATE_LIMIT_HEADER` set ([plans/link-verification.md](plans/link-verification.md)).
+- **`vercel ls` can't tell a script that a deploy is done:** in a pipe its standard output has no status, and `--meta` lists every deployment while none matches. Wait with the block in [operations.md](operations.md), section 8.
+- **zsh's `echo` turns `\n` inside JSON into line breaks,** so it no longer parses. Pipe a command straight into `jq`, or use `printf '%s'`.
 - **The Vercel connector** reports `live: false` for a project that is serving, and can't set a Production Branch.
 - **The Supabase connector's SQL** runs as the owner, so the `api` views that depend on a signed-in member show it no rows: read the `cms` tables.
 - **`demo.vefstjorn.is/` answers 404 by design.** Look at `/events`.

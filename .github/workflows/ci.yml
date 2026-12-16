@@ -2,9 +2,9 @@ name: ci
 
 on:
   # A branch with an open PR is tested by pull_request; push covers `main` only. `production` is
-  # always a commit of `main` that was tested there, so it gets no run of its own: the check before
-  # a deploy reads `main`'s run (docs/operations.md, section 8). workflow_dispatch is a full run of a
-  # branch's tip, for that check.
+  # always a commit of `main`, so it gets no run of its own: the check before a deploy reads the pull
+  # request's run, or `main`'s when that one doesn't show enough (decision 98; docs/operations.md,
+  # section 8). workflow_dispatch is a full run of a branch's tip, for that check.
   push:
     branches: [main]
   pull_request:
