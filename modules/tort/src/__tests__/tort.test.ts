@@ -232,8 +232,16 @@ describe('tort site checks', () => {
     ]);
   });
 
+  it('staff: published, the list only; withdrawn, the home page too', () => {
+    const e = entry('staff');
+    expect(tort.site.staff!.checks(e, release(e), null)).toEqual([{ path: '/starfsfolk', expect: 'present' }]);
+    expect(tort.site.staff!.checks(e, release(), release(e))).toEqual([
+      { path: '/starfsfolk', expect: 'absent' },
+      { path: '/', expect: 'absent' },
+    ]);
+  });
+
   const shared: [string, string[]][] = [
-    ['staff', ['/', '/starfsfolk']],
     ['practice-area', ['/', '/starfssvid']],
     ['home', ['/']],
     ['about', ['/um-tort']],
