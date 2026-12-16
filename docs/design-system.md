@@ -66,7 +66,7 @@ The platform console is the one dark surface (`.console`); there green may also 
 
 ### Shell
 
-A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, a workspace (several single pages in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
+A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, a workspace (several single pages, or several lists, in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
 
 ### The start page
 
@@ -79,6 +79,8 @@ The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: �
 - **A row:** the entry's picture when its type has one (a fixed box, so nothing moves when it arrives), the title, which wraps beside the picture and opens the entry as the picture does, and the type's contextual fact (a project's categories, a person's job title) beside it. A type ordered by a date shows that date in its own column. Status and the time of the last change close the row. **The list's own width decides its columns,** not the window's, since the sidebar takes 240 px from 1024 px: in a list narrower than 940 px the fact is a line under the title and the time a line under the status. A title always keeps room for its longest word and wraps only between words; where that word doesn't fit beside the picture on a phone, the title goes under the picture.
 - **Quiet actions** („Afrita slóð“, a preview) appear at the title's end when the row is hovered or focused, moving nothing; on touch, and in a hand-ordered list below 768 px, they are on the entry's page.
 - **A hand-ordered type** shows the order the site shows, with a handle and two move buttons, 44 px at every width; a dragged row shows where it will land. A new order reaches the site by itself.
+- **Lists in one place** (a workspace of lists) have their tabs under the page's bar, where a workspace of single pages has its own; the page's heading is the list in view, and the status tabs below belong to it.
+- **An introduction** stands between the heading and the list's bar: a card with its name, its state and „Meira“ on one line, and its one text under them, set as text (15/24 px, at most 760 px) and typed in place. A pencil at the text's end says so, and steps aside while it is written; a quiet ground does too, on hover and always on a touch screen. „Forskoða“ and „Birta …“ come when there is something to publish, in room the line already has; on a phone they come under the text, so nothing above what is typed moves. It stays while the list is searched.
 - **Coming back** from an entry, its row is scrolled into view and marked briefly.
 - **Empty:** „Engar færslur ennþá.“; no match: „Engar færslur passa við leitina.“ with „Hreinsa síu“. „Ný færsla“ stays in the heading.
 
