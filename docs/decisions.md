@@ -108,6 +108,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [96](#96) | A preview follows its entry's latest saved draft until its token expires | Active |  |
 | [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active | Point 7: what counts as the suite having passed is widened by 98 |
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
+| [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
 
 ## The decisions
 
@@ -1244,3 +1245,11 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     4. **A deployment is found by its commit and waited for with Vercel's own wait,** with a limit. It has succeeded when the public address serves it.
     5. **Rolling back is Vercel's Instant Rollback,** on Einar's word each time. The database and the branch stay where they are, and promoting the corrected release ends it.
     6. **What needs Einar's authorization is unchanged.**
+
+### 99
+
+*Active.*
+
+99. **How links open on the clients' sites (Einar, 2026-12-16).** A link to YouTube in an article of DLD's opened in the same tab, because the shared renderer named no tab for an address on another site. Einar's ruling, verbatim: "External HTTP(S) links open in a new tab across all Litljómi CMS client websites. Internal links, including absolute same-site addresses, remain in the same tab. Email and telephone links retain their native behaviour. Link behaviour is determined by the destination, regardless of formatting or content type."
+
+    Architecture §5.2, "How a link opens", has the rule by kind of address, and [operations.md](operations.md), section 2, Site 8e, what each site does for it.
