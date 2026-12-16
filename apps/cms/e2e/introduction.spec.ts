@@ -162,10 +162,13 @@ test('an introduction above its list, and two lists in one place', async ({ page
     const unread = (route: Route) => route.abort();
     const onEdge = async (frame: string) => {
       const line = page.locator(`${frame} .bar-progress`);
-      await expect(line).toBeVisible(DECIDED);
-      const [a, b] = [(await line.boundingBox())!, (await page.locator(frame).boundingBox())!];
-      expect(Math.abs(a.y + a.height - (b.y + b.height))).toBeLessThanOrEqual(2);
-      expect(Math.abs(a.x - b.x)).toBeLessThanOrEqual(2);
+      // At the first of the three steps it has no width yet, so it is measured, not looked for.
+      await expect(line).toBeAttached(DECIDED);
+      const place = (selector: string) => page.locator(selector).evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, bottom: r.bottom }; });
+      const [a, b] = [await place(`${frame} .bar-progress`), await place(frame)];
+      expect(Math.abs(a.bottom - b.bottom)).toBeLessThanOrEqual(2);
+      expect(Math.abs(a.left - b.left)).toBeLessThanOrEqual(2);
+      await expect(line).toHaveCSS('display', 'block');
     };
     await page.goto(AREAS);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
