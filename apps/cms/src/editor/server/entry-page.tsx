@@ -1,6 +1,7 @@
 import 'server-only';
 import { imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest, type StructureIntro } from '@litljomi/cms-schema';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { entryRowId, entrySiteUrl, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
@@ -135,12 +136,14 @@ export async function introEditor({ tenant, type, client, userId, intro, restore
   try {
     const id = await liveSingletonId(client, tenant.id, type.name);
     const loaded = id === null ? null : await loadEntry(tenant.slug, type.name, id);
-    if (!loaded || loaded.entry.status === 'archived') return <StartIntro tenantSlug={tenant.slug} type={type.name} label={intro.label} />;
+    // Only an entry marked a singleton is the page (as at its own address): else the action answers.
+    if (!loaded || loaded.entry.status === 'archived' || loaded.entry.singleton !== true) return <StartIntro tenantSlug={tenant.slug} type={type.name} label={intro.label} />;
     if (loaded.entry.schema_version < type.version) return <IntroNotOpen label={intro.label} href={href} />;
     const form = await readForm({ tenant, type, client, userId, loaded, restored });
     return <CurrentEntryForm key={loaded.id} {...form} fixedHeading={intro.label} inline={{ publish: intro.publish }} />;
   } catch (error) {
-    console.error('intro:', error instanceof Error ? error.message : 'unreadable');
+    unstable_rethrow(error);
+    console.error('[editor] the introduction could not be read:', error instanceof Error ? error.message : 'unknown error');
     return <IntroNotOpen label={intro.label} href={href} />;
   }
 }

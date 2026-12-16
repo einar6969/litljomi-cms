@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isManuallyOrdered, isSingleton, structureItems, supportsDocuments, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
+import { introducedBy, isManuallyOrdered, isSingleton, structureItems, supportsDocuments, workspaceOf, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import about from '../../fixtures/about.json';
 import contact from '../../fixtures/contact.json';
 import home from '../../fixtures/home.json';
@@ -36,7 +36,7 @@ describe('tort module', () => {
     expect(tort.locale).toBe('is');
     expect(tort.branding).toEqual({ name: 'TORT lögmenn', shortName: 'TORT' });
     expect(tort.types.map((t) => t.name)).toEqual(TYPES);
-    expect(structureItems(tort).map((s) => s.type)).toEqual(['lawyer', 'staff', 'practice-area', 'home', 'about', 'practice-page', 'privacy', 'contact']);
+    expect(structureItems(tort).map((s) => s.type)).toEqual(['lawyer', 'staff', 'practice-area', 'practice-page', 'home', 'about', 'privacy', 'contact']);
     expect(TYPES.filter((t) => isSingleton(tort, t))).toEqual(SINGLETONS);
   });
 
@@ -57,8 +57,14 @@ describe('tort module', () => {
 
   it('the menu and the form headings read as approved (Einar, 2026-12-15; the groups, 2026-12-16)', () => {
     expect(tort.structure.map((s) => ('group' in s ? [s.group, s.items.map((i) => ('workspace' in i ? i.workspace : i.label))] : s))).toEqual([
-      ['Efni', ['Lögmenn', 'Aðrir starfsmenn', 'Starfssvið']],
-      ['Vefurinn', ['Forsíða', 'Um TORT', 'Inngangur að starfssviðum', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']],
+      ['Efni', ['Starfsfólk', 'Starfssvið']],
+      ['Vefurinn', ['Uppsetning', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']],
+    ]);
+    expect(structureItems(tort).map((i) => i.label)).toEqual(['Lögmenn', 'Aðrir starfsmenn', 'Starfssvið', 'Inngangur að starfssviðum', 'Forsíða', 'Um TORT', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']);
+    expect(introducedBy(tort, 'practice-page')?.intro?.publish).toBe('Birta inngang');
+    expect(workspaceOf(tort, 'about')?.items.map((i) => Object.values(i.words))).toEqual([
+      ['Birta forsíðu', 'Forsíða hefur verið birt.', 'Forsíðu'],
+      ['Birta „Um TORT“', 'Síðan „Um TORT“ hefur verið birt.', '„Um TORT“'],
     ]);
     expect(type('lawyer').sections!.map((x) => x.label)).toEqual(['Grunnupplýsingar', 'Kynning og ferill']);
     expect(type('home').sections!.map((x) => x.label)).toEqual(['Inngangur', 'Þjónusta', 'Reynsla']);

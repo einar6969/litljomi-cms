@@ -16,7 +16,7 @@ import { closeAll, ownerQuery } from '../src/sql.ts';
 // tenant overview's screenshots in design.spec.ts; recovery-link <persona>, the confirm page's link for
 // auth.spec.ts (PW-03); invite-account, arrange-account and arrange-totp-admin, the accounts of
 // password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts;
-// arrange-workspace, the tenant and the editor of workspace.spec.ts; supersede-publish <entry>, the
+// arrange-workspace [slug], the tenant and the editor of workspace.spec.ts and introduction.spec.ts; supersede-publish <entry>, the
 // overview's longest message in design.spec.ts.
 
 const { id } = PERSONAS.platform_admin;
@@ -124,10 +124,10 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
   // The fixtures of workspace.spec.ts: the tenant whose module has a workspace, with no site, and an
   // editor of its own (the fixed personas stay editors of one tenant each). What an earlier run left in
   // its single pages and its projects is retired, so every run starts from nothing.
-  async 'arrange-workspace'() {
-    const email = 'editor-workspace@test.local';
-    await ownerQuery(`insert into cms.tenants (slug, name) select 'dld', 'Dagný Land Design' where not exists (select 1 from cms.tenants where slug = 'dld')`);
-    const [tenant] = await ownerQuery<{ id: string }>(`select id from cms.tenants where slug = 'dld'`);
+  async 'arrange-workspace'(slug = 'dld') {
+    const email = slug === 'dld' ? 'editor-workspace@test.local' : `editor-workspace-${slug}@test.local`;
+    await ownerQuery('insert into cms.tenants (slug, name) select $1, $1 where not exists (select 1 from cms.tenants where slug = $1)', [slug]);
+    const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     let [user] = await ownerQuery<{ id: string }>('select id from auth.users where email = $1', [email]);
     if (!user) {
       const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD } });

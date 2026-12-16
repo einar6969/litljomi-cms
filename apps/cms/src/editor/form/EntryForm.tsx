@@ -359,6 +359,10 @@ export function EntryForm({
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
+            {/* Only a sign that the text is edited here: the text itself is what is clicked, and its label names it. */}
+            <span className="intro-pencil">
+              <Icon name="pencil" />
+            </span>
           </form>
         </IntroFrame>
       </EditorTenantProvider>

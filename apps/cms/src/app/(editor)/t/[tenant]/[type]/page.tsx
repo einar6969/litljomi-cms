@@ -218,7 +218,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
         <div className="head">
           <div className="head-t">
             <h1>{heading}</h1>
-            {shownTotal !== null && (rows.length > 0 || filtered) ? <p className="lede">{entrySummary(rows.length, shownTotal, MAX_ROWS)}</p> : null}
+            {shownTotal !== null && (rows.length > 0 || filtered) ? <p className="lede" aria-live="polite">{entrySummary(rows.length, shownTotal, MAX_ROWS)}</p> : null}
           </div>
           {/* An empty list has its one action in the empty state. */}
           {rows.length === 0 && !filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
@@ -227,8 +227,11 @@ export default async function EntryListPage({ params, searchParams }: Props) {
         {rows.length === 0 && !filtered ? null : (
           <div className="list-bar">
             <StatusTabs label={t.entries.filter.status} tabs={statusTabs} />
-            {/* Within the page, so an introduction being written above stays as it is (next/form; a plain GET without JavaScript). */}
-            <Form role="search" aria-label={t.entries.filter.label} action={base} className="search list-search">
+            {/* A GET form that stays within the page (next/form), so an introduction being written above
+                keeps its text; without JavaScript it is a plain GET. The field starts anew with each
+                search, as it did when the page was loaded again: it shows what is in force, and a
+                phone's keyboard steps aside for the result. */}
+            <Form role="search" aria-label={t.entries.filter.label} action={base} prefetch={false} className="search list-search">
               <label htmlFor="entry-search" className="sr-only">
                 {t.entries.filter.search}
               </label>

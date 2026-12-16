@@ -207,10 +207,10 @@ export const is = {
     altLinkOne: 'Skoða myndina',
     altLinkMany: 'Skoða myndirnar',
   },
-  // A single page edited above the list it introduces (PROTOTYPE copy, not approved).
+  // A single page edited above the list it introduces (approved by Einar on 2026-12-16).
   intro: {
-    none: 'Enginn texti ennþá.',
-    start: 'Skrifa',
+    none: 'Enginn inngangur enn.',
+    start: 'Skrifa inngang',
     open: 'Opna',
   },
   singleton: {

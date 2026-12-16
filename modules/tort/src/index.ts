@@ -235,7 +235,7 @@ export default defineModule({
           workspace: 'Uppsetning',
           items: [
             { type: 'home', label: 'Forsíða', singleton: true, words: { publish: 'Birta forsíðu', published: 'Forsíða hefur verið birt.', within: 'Forsíðu' } },
-            { type: 'about', label: 'Um TORT', singleton: true, words: { publish: 'Birta Um TORT', published: 'Um TORT hefur verið birt.', within: 'Um TORT' } },
+            { type: 'about', label: 'Um TORT', singleton: true, words: { publish: 'Birta „Um TORT“', published: 'Síðan „Um TORT“ hefur verið birt.', within: '„Um TORT“' } },
           ],
         },
         { type: 'privacy', label: 'Persónuverndarstefna', singleton: true },

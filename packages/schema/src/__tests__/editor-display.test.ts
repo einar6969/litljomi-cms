@@ -1,7 +1,7 @@
 // What a module says of how its fields are edited: list views, image frames and places, columns,
 // shortcuts and workspaces. None of it is content, so none of it may reach the snapshot or the types.
 import { describe, expect, it } from 'vitest';
-import { defineModule, defineType, generateDeliveryTypes, group, image, isSingleton, list, moduleSnapshot, reference, structureItems, text, workspaceOf, type ContentType, type ModuleManifest, type StructureNode, type WorkspaceItem } from '../index.ts';
+import { defineModule, defineType, generateDeliveryTypes, group, image, introducedBy, isSingleton, list, listWorkspaceOf, moduleSnapshot, reference, structureItems, text, workspaceOf, type ContentType, type ModuleManifest, type StructureNode, type WorkspaceItem } from '../index.ts';
 
 const words = { publish: 'Birta', published: 'Birt.', within: 'Síðu' };
 const page = (type: string, over: Partial<WorkspaceItem> = {}): WorkspaceItem => ({ type, label: type, singleton: true, words, ...over });
@@ -60,9 +60,56 @@ describe('a workspace', () => {
     const of = (items: WorkspaceItem[], workspace = 'W') => () => defineModule(manifest([{ workspace, items }]));
     expect(of([page('home'), page('images')], ' ')).toThrow('no label');
     expect(of([page('home')])).toThrow('at least two');
-    expect(of([page('home'), page('news', { singleton: false as never })])).toThrow('"news" is not a singleton');
+    expect(of([page('home'), page('news', { singleton: false as never })])).toThrow('single pages or lists, not both');
     expect(of([page('home'), page('images', { words: { ...words, within: ' ' } })])).toThrow('needs its words');
     expect(of([page('home'), page('home')])).toThrow('listed twice');
+  });
+});
+
+describe('a workspace of lists', () => {
+  const structure: StructureNode[] = [{ group: 'Efni', items: [{ workspace: 'Starfsfólk', items: [{ type: 'home', label: 'Lögmenn' }, { type: 'news', label: 'Aðrir' }] }] }, { type: 'images', label: 'Myndir', singleton: true }];
+  it('is flattened as one of pages is, and its lists stay lists', () => {
+    const m = defineModule(manifest(structure));
+    expect(structureItems(m).map((i) => i.type)).toEqual(['home', 'news', 'images']);
+    expect(isSingleton(m, 'home')).toBe(false);
+    expect(listWorkspaceOf(m, 'news')?.workspace).toBe('Starfsfólk');
+    expect(listWorkspaceOf(m, 'images')).toBeUndefined();
+    // Not a workspace of pages: an entry of a list has no tabs over its form.
+    expect(workspaceOf(m, 'news')).toBeUndefined();
+  });
+  it('needs no words, at least two lists and no page among them, whichever comes first', () => {
+    const of = (items: unknown[]) => () => defineModule(manifest([{ workspace: 'W', items: items as WorkspaceItem[] }]));
+    expect(of([{ type: 'news', label: 'N' }])).toThrow('at least two');
+    expect(of([{ type: 'news', label: 'N' }, page('home')])).toThrow('single pages or lists, not both');
+    expect(of([{ type: 'news', label: 'N' }, { type: 'news', label: 'N' }])).toThrow('listed twice');
+  });
+});
+
+describe('an introduction', () => {
+  const one = (name: string, extra: object = {}) => defineType({ name, version: 1, label: name, fields: { text: text({ label: 'T', multiline: true }) }, preview: { title: 'text' }, orderBy: 'text', ...extra });
+  const intro = { type: 'lead', label: 'Inngangur', publish: 'Birta inngang' };
+  const of = (structure: StructureNode[], types: ContentType[] = [type('news'), type('home'), one('lead')]) => () => defineModule(manifest(structure, types));
+  it('is a single page that follows its list wherever types are listed', () => {
+    const m = of([{ type: 'news', label: 'Fréttir', intro }, { type: 'home', label: 'Forsíða', singleton: true }])();
+    expect(structureItems(m).map((i) => [i.type, i.label, i.singleton === true])).toEqual([['news', 'Fréttir', false], ['lead', 'Inngangur', true], ['home', 'Forsíða', true]]);
+    expect(isSingleton(m, 'lead')).toBe(true);
+    expect(introducedBy(m, 'lead')?.type).toBe('news');
+    expect(introducedBy(m, 'home')).toBeUndefined();
+  });
+  it('may introduce a list in a workspace', () => {
+    const m = of([{ workspace: 'W', items: [{ type: 'news', label: 'N', intro }, { type: 'home', label: 'H' }] }])();
+    expect(introducedBy(m, 'lead')?.type).toBe('news');
+    expect(structureItems(m).map((i) => i.type)).toEqual(['news', 'lead', 'home']);
+  });
+  it('is one text field, named once, with its publish words, over a list', () => {
+    const news = { type: 'news', label: 'N' };
+    expect(of([{ ...news, intro: { ...intro, type: 'home' } }])).toThrow('"home" is not a type with one text field');
+    expect(of([{ ...news, intro }], [type('news'), defineType({ name: 'lead', version: 1, label: 'L', fields: { photo: image({ label: 'P' }) }, preview: { title: 'photo' }, orderBy: 'photo' })])).toThrow('not a type with one text field');
+    expect(of([{ ...news, intro: { ...intro, type: 'gone' } }])).toThrow('unknown type "gone"');
+    expect(of([{ ...news, intro: { ...intro, publish: ' ' } }])).toThrow('needs its publish words');
+    expect(of([{ ...news, intro: { ...intro, label: '' } }])).toThrow('has no label');
+    expect(of([{ ...news, intro }, { type: 'lead', label: 'L', singleton: true }])).toThrow('listed twice');
+    expect(of([{ type: 'home', label: 'H', singleton: true, intro }])).toThrow('no list to introduce');
   });
 });
 
