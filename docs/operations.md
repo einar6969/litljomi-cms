@@ -391,6 +391,12 @@ pnpm --silent --filter ./tools/cli cli gen-types --module <tenant> --out <site>/
 
 **Site 8d. The build starts without old releases.** Next.js keeps what it fetched in `.next/cache/fetch-cache` between builds, the pointer for up to an hour, and Vercel restores the build cache. A build soon after a withdrawal can then render the older release. The site's build script clears the folder first: `"build": "rm -rf .next/cache/fetch-cache && next build"`, as the third client's does.
 
+**Site 8e. Links open by one rule** (architecture §5.2). The site names its own addresses in one place, as in `apps/demo-site/src/lib/site.ts`, whole and with the scheme. `www.` needs no line of its own; a trial address, and the address the site is moving to, do. Then:
+
+- Every `<RichText>` gets them: `<RichText doc={…} siteUrls={SITE_URLS} />`. Without them, a link the editor pasted as the site's own full address opens in a new tab.
+- Every link the site renders itself from a link field or a video takes its attributes from `linkAttributes(href, SITE_URLS)`, as in `apps/demo-site/src/app/events/event.tsx`. A site that turns some blocks of a text into markup of its own uses it there too; otherwise two paragraphs of one article can behave differently, as they did on the first client's site until December 2026.
+- A link written into the site's own code to another site has `target="_blank" rel="noopener noreferrer"`.
+
 **Site 9. Environment.**
 
 | Variable | Value | Read | Set in |
@@ -419,9 +425,12 @@ The first three are public. A build without the first two fails with `CMS_DELIVE
    - A new version: point `package.json` at the new file names, `git rm` the older tarballs the command named, and run `npm install`.
    - The same versions and the same SHA-256 values: nothing changed. Discard the diff.
    - The same version with another SHA-256: stop. Either the version rule below was skipped, or npm packs differently than it did. In the Hub, compare the two commits before going on: `git diff <old sourceCommit> <new sourceCommit> -- packages/sdk packages/rich-text`.
+   - **Only one of the two is wanted:** pack into a scratch folder instead, and copy that package's tarball. In the site's `litljomi-packages.json` change that package's entry alone and give it a `sourceCommit` of its own, since the one at the top still describes the other package.
 3. Generate the types again (Site 4) if the module changed. Then, in the site, run the checks under **Verify** and commit everything together.
 
 **From 0.3.0 to 0.4.0** a site adds two lines, as in `apps/demo-site`, and its build fails without them: `ended: () => redirect(PREVIEW_ENDED_PATH)` in the client's `preview` (`redirect` from `next/navigation`), and `disableDraftMode: async () => (await draftMode()).disable()` in the preview route.
+
+**The renderer 0.2.5** needs nothing changed to be taken: links to other sites in rich text open in a new tab at once. The site then passes `siteUrls` and looks at the links it renders itself (Site 8e).
 
 **The version rule.** A package's version names one set of shipped files.
 

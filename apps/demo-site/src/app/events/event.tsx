@@ -1,6 +1,7 @@
 import { CmsEntryMarker, type BundleEntry } from '@litljomi/cms-sdk';
-import { RichText } from '@litljomi/rich-text';
+import { RichText, linkAttributes } from '@litljomi/rich-text';
 import type { EventEntry } from '../../types/cms';
+import { SITE_URLS } from '../../lib/site';
 import { VideoLink } from '../figure';
 
 export type EventItem = BundleEntry<EventEntry>;
@@ -29,8 +30,8 @@ export function EventDetail({ event }: { event: EventItem }) {
         {data.endDate ? ` – ${data.endDate}` : null}
       </p>
       {data.location ? <p>{data.location}</p> : null}
-      {data.description ? <RichText doc={data.description} /> : null}
-      {data.registration && 'href' in data.registration ? <a href={data.registration.href}>Skráning</a> : null}
+      {data.description ? <RichText doc={data.description} siteUrls={SITE_URLS} /> : null}
+      {data.registration && 'href' in data.registration ? <a {...linkAttributes(data.registration.href, SITE_URLS)}>Skráning</a> : null}
       {data.program?.videos?.map((v) => (v.value === null ? null : <VideoLink key={v._key} video={v.value} />))}
     </article>
   );
