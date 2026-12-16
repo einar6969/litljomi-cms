@@ -1,4 +1,6 @@
+import { linkAttributes } from '@litljomi/rich-text';
 import Image from 'next/image';
+import { SITE_URLS } from '../lib/site';
 import type { PublicAsset, PublicVideo } from '../types/cms';
 
 /**
@@ -25,7 +27,7 @@ export function Figure({ image }: { image: PublicAsset }) {
 export function VideoLink({ video }: { video: PublicVideo }) {
   return (
     <section>
-      <a href={video.url}>{video.title}</a>
+      <a {...linkAttributes(video.url, SITE_URLS)}>{video.title}</a>
       {video.still ? <Figure image={video.still} /> : null}
     </section>
   );

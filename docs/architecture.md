@@ -394,6 +394,17 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 Everything else is refused, `javascript:`, `data:`, `//host` and relative addresses among them. An address is rendered with `rel="noopener noreferrer"`; a path is a plain link.
 
+**How a link opens** (Einar, 2026-12-16). The address alone decides, in rich text and in a site's own links from link and video fields alike; never the text's formatting, the block it stands in or the type of content. The rule is `linkAttributes` in `packages/rich-text`, which the renderer uses itself:
+
+| Address | Opens |
+|---|---|
+| `http(s)` on another site, a PDF of the library among them (its public copy is on the CMS's storage) | In a new tab |
+| A path on the site, an anchor, a file on the site | In the same tab |
+| `http(s)` on the site's own address, with or without `www.` | In the same tab, when the site has named its addresses (`siteUrls`). Otherwise it counts as another site |
+| `mailto:`, `tel:` | No tab is opened |
+
+Only the site knows its own addresses, so it names them, past and future ones too. They aren't in the content or the delivery.
+
 **`video`** is a YouTube or Vimeo address with a title and a still image, never an uploaded file. The provider and the video's id are derived from the address, not stored. Publishing requires an `https:` address of a known form, a title, and the still where the type requires one.
 
 ### 5.3 Schema evolution
