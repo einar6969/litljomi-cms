@@ -100,3 +100,6 @@ export const arrangeTotpAdmin = () => run<{ id: string; email: string; secret: s
 
 /** Earlier publications of a demo entry: by a named editor, Litljómi, one without a name and a deleted account, newest first. */
 export const arrangePublishers = (entryId: string) => run<{ ids: string[] }>('arrange-publishers', entryId);
+
+/** Records that an entry's latest publish was refused because its draft changed after „Birta“ (`superseded`). */
+export const supersedePublish = (entryId: string) => run<{ superseded: true }>('supersede-publish', entryId);

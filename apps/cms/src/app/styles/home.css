@@ -97,10 +97,13 @@
     flex-direction: column;
   }
 
+  /* A status that would leave the title no room goes on a line of its own under it, and the longest
+     message wraps there; a short one stays beside the title. */
   .wait-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 6px 12px;
     min-height: 56px;
     padding: 8px 0;
     border-top: 1px solid var(--muted);
@@ -109,7 +112,7 @@
   .wait-main {
     display: flex;
     flex-direction: column;
-    flex: 1;
+    flex: 1 1 64px;
     min-width: 0;
   }
 
@@ -219,8 +222,9 @@
     font-size: 14px;
   }
 
+  /* Its room beside a page's status, as in a waiting row above. */
   .side-t {
-    flex: 1;
+    flex: 1 1 64px;
     min-width: 0;
     padding: 8px 0;
     font-weight: 500;

@@ -16,7 +16,8 @@ import { closeAll, ownerQuery } from '../src/sql.ts';
 // tenant overview's screenshots in design.spec.ts; recovery-link <persona>, the confirm page's link for
 // auth.spec.ts (PW-03); invite-account, arrange-account and arrange-totp-admin, the accounts of
 // password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts;
-// arrange-workspace, the tenant and the editor of workspace.spec.ts.
+// arrange-workspace, the tenant and the editor of workspace.spec.ts; supersede-publish <entry>, the
+// overview's longest message in design.spec.ts.
 
 const { id } = PERSONAS.platform_admin;
 
@@ -255,6 +256,19 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
       );
     }
     return { ids };
+  },
+
+  // An entry's latest publish, refused because its draft changed after „Birta“, as the worker records
+  // it: the overview's longest message, for design.spec.ts.
+  async 'supersede-publish'(entryId) {
+    const rows = await ownerQuery(
+      `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, status, error)
+       select d.tenant_id, d.entry_id, 'publish', d.version, e.created_by, 'superseded', $2
+       from cms.drafts d join cms.entries e on e.tenant_id = d.tenant_id and e.id = d.entry_id where d.entry_id = $1 returning id`,
+      [entryId, { code: 'superseded' }],
+    );
+    if (rows.length !== 1) throw new Error('no such entry');
+    return { superseded: true };
   },
 
   // Decision 94: demo's invitations go, with the log rows the limit counts and the accounts they made.
