@@ -17,7 +17,7 @@ What is true now and no other source says: the clients, work that is prepared or
 
 | Client | Tenant | Site | State | More |
 |---|---|---|---|---|
-| **DLD** (Dagný Land Design) | `dld` | `dld.litljomi.is` | **Their editors publish here.** `dld.is` still serves their old WordPress site; the launch there is planned for 14–18 December 2026 | [modules/dld/README.md](../modules/dld/README.md) |
+| **DLD** (Dagný Land Design) | `dld` | `dld.is` | **Live on `dld.is` since 2026-12-16, and their editors publish here.** The CMS's three addresses are there since 15:07 UTC that day | [modules/dld/README.md](../modules/dld/README.md) |
 | **LABAK** (Landssamband bakarameistara) | `labak` | `labak.litljomi.is` | Live from the CMS. No LABAK editor is invited: the email, the invitation and the walkthrough are on hold at Einar's word | [modules/labak/README.md](../modules/labak/README.md) |
 | **TORT** (TORT lögmenn) | `tort` | `tort.litljomi.is` | **Onboarded: live from the CMS since 2026-12-15,** with 21 entries and 14 files. `noindex`, not launched. The firm's first editor was invited on 2026-12-16, with access from then (`provision editor`); whether they have signed in is read in Auth. **The rest of the handover is parked at Einar's word** (below) | [modules/tort/README.md](../modules/tort/README.md) |
 
@@ -30,9 +30,7 @@ What is being worked on now is in the open pull requests, and what is finished i
 | What | State | Starts when |
 |---|---|---|
 | **DLD's site on SDK 0.4.0** | TORT's and LABAK's sites and `demo` have it since 2026-12-15 (decision 96 and #201). Until DLD's does, a preview there follows later saves as everywhere, but one that has expired shows the published page, and one the CMS refuses fails on every page in that browser for up to ten minutes, with no way to leave it. Two lines and the new package ([operations.md](operations.md), section 2, „From 0.3.0 to 0.4.0“) | After DLD's launch, by Einar's word of 2026-12-15 |
-| **DLD's links, with the launch** | Links to other sites open in a new tab (decision 99) on LABAK's and TORT's sites since 2026-12-16. DLD has it on its release branch (`dld/cutover` at `79ec014`, the renderer 0.2.5 alone), frozen again; until the launch four links on `dld.litljomi.is` open in the same tab. | DLD's launch |
 | **TORT's handover** | Parked by Einar, 2026-12-15, but for the first editor's invitation, which he released and sent on 2026-12-16: the handbook, the contact form's mail settings, any other invitation, the walkthrough, deleting the site's older deployments, and the launch with the end of `noindex`. Tracked in TORT's workspace | Einar's word, for each |
-| **A5,** the CMS's addresses for DLD | Rehearsed and accepted: [plans/dld-address.md](plans/dld-address.md) | `dld.is` serves the new site, and Einar approves the exact SQL statement |
 | **S34,** limits on emailed links | A refined design, P2: [plans/link-verification.md](plans/link-verification.md) | Einar's word, after DLD's launch |
 | **Media delivery** | Evidence gathered: [plans/media-delivery.md](plans/media-delivery.md) | Einar's word |
 | **Account names** (#187) | Deployed. DLD's two editors were named on 2026-12-15 with `provision editor-name`, and Einar named his own account on the account page. An account without a name still shows „Aðgangur“ and „Góðan daginn.“ | Einar runs `provision editor-name` for any other account ([operations.md](operations.md), section 5), or its editor sets it on the account page |
@@ -42,11 +40,11 @@ What is being worked on now is in the open pull requests, and what is finished i
 
 ## Coming up
 
-### DLD's move to `dld.is`
+### DLD's old address, `dld.litljomi.is`
 
-Planned for 14–18 December 2026, and run from DLD's workspace (`project/go-live-checklist.md`, LB-7, LB-8). **The Hub's part is one SQL statement,** with its conditions, checks and way back in [plans/dld-address.md](plans/dld-address.md). The order is what matters, because the CMS follows no redirect: first `dld.is` serves the new site, then the statement, and only then may `dld.litljomi.is` redirect.
+DLD launched on `dld.is` on 2026-12-16, and the CMS's addresses moved the same day ([history.md](history.md)). **`dld.litljomi.is` keeps serving the site, with no redirect, for at least a day after that:** while it does, going back is one statement, approved by Einar with the move (`git show 647cb3cf:docs/plans/dld-address.md`, "Going back"). When it redirects is settled in DLD's workspace (`project/go-live-checklist.md`).
 
-**Before it,** the checks under "To verify when the occasion comes" that name a launch, and [environment.md](environment.md) section 4.
+**No run is recorded for this launch** of the checks under "To verify when the occasion comes" that name one, or of [environment.md](environment.md) section 4.
 
 ## Open issues
 
@@ -113,7 +111,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B3 | **Media delivery:** image sizes, caching, traffic and indexing, with a web-sized public copy of each image | A future initiative of its own: [plans/media-delivery.md](plans/media-delivery.md) |
 | B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
 | B5, B6 | Tags and folders in the library | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
-| A5 | Moving a site to another address, or retiring it, without SQL | Not needed for DLD's move to `dld.is`, which uses SQL once: [plans/dld-address.md](plans/dld-address.md) |
+| A5 | Moving a site to another address, or retiring it, without SQL | DLD's move to `dld.is` was one SQL statement, 2026-12-16: `git show 647cb3cf:docs/plans/dld-address.md` |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |

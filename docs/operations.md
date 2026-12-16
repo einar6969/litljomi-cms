@@ -1761,7 +1761,7 @@ printf '%s' "$SECRET" | vercel env add CMS_WEBHOOK_SECRETS production --sensitiv
 A site with a preview secret gets a new one in the same way (section 4). A site connected since the backup is provisioned again (section 2, step 11).
 
 - **Path A:** redeploy each site now (section 3, step 2) and see that it is Ready.
-- **Path B:** redeploy it in step 9, because a build may fail while the site is held. **And the sites' addresses went back too:** `select t.slug, s.base_url, s.revalidate_url, s.preview_url, s.active from cms.sites s join cms.tenants t on t.id = s.tenant_id;` must name the address each site has today. One that doesn't is changed by SQL that Einar approves, as in [plans/dld-address.md](plans/dld-address.md).
+- **Path B:** redeploy it in step 9, because a build may fail while the site is held. **And the sites' addresses went back too:** `select t.slug, s.base_url, s.revalidate_url, s.preview_url, s.active from cms.sites s join cms.tenants t on t.id = s.tenant_id;` must name the address each site has today. One that doesn't is changed by SQL that Einar approves, as DLD's was on 2026-12-16 (`git show 647cb3cf:docs/plans/dld-address.md`).
 
 **Step 8. Access, an hour after the hold at the earliest.** Until then a token from before may still be valid. Everybody's password is gone, so each person sets a new one through „Gleymt lykilorð?“, once the CMS is open.
 
