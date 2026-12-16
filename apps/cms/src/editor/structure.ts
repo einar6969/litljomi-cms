@@ -1,4 +1,4 @@
-import type { StructureNode } from '@litljomi/cms-schema';
+import { withIntro, type StructureNode } from '@litljomi/cms-schema';
 import { t } from '@/i18n/is';
 
 /** `types`: every type the item leads to, for a workspace, which is one item in the sidebar. */
@@ -13,12 +13,17 @@ const item = (node: { type: string; label: string; singleton?: boolean | undefin
   singleton: node.singleton === true,
 });
 
-/** A workspace's pages, each as an item of its own. */
-const pages = (node: Ungrouped): NavItem[] => ('workspace' in node ? node.items.map(item) : [item(node)]);
+const itemsIn = (node: Ungrouped) => ('workspace' in node ? node.items : [node]);
 
-/** A workspace as one item, which opens its first page. */
-const entrance = (node: Ungrouped): NavItem[] =>
-  'workspace' in node ? [{ type: node.items[0]!.type, label: node.workspace, singleton: true, types: node.items.map((i) => i.type) }] : [item(node)];
+/** A workspace's pages or lists, and a list's introduction, each as an item of its own. */
+const pages = (node: Ungrouped): NavItem[] => itemsIn(node).flatMap(withIntro).map(item);
+
+/** A workspace as one item, which opens its first page; a list and its introduction as the list. */
+const entrance = (node: Ungrouped): NavItem[] => {
+  const all = pages(node);
+  const first = all[0]!;
+  return [{ ...first, label: 'workspace' in node ? node.workspace : node.label, ...(all.length > 1 ? { types: all.map((i) => i.type) } : {}) }];
+};
 
 /**
  * Groups the module's structure into sections in declared order: each group is one section under

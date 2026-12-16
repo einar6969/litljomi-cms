@@ -36,7 +36,7 @@ export function CurrentEntryForm(props: ComponentProps<typeof EntryForm>) {
   }, [current]);
   if (current) return <EntryForm {...props} />;
   return (
-    <div className="card empty m-12">
+    <div className={props.inline ? 'intro intro-none' : 'card empty m-12'}>
       <span className="spin" />
       <p role="status" className="text-muted">
         {t.singleton.opening}

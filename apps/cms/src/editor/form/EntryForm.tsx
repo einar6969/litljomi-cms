@@ -25,6 +25,7 @@ import type { Workspace } from '../workspace';
 import { changedFields } from './conflict';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
+import { IntroFrame } from './IntroFrame';
 import { loadRevisions } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
@@ -79,6 +80,8 @@ type Props = {
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
   workspace?: (Workspace & { current: string }) | null;
+  /** The form stands above a list, in a compact frame (`StructureIntro`), with these words on its publish button. */
+  inline?: { publish: string };
   /** Ways to images that belong to another form (`TypeDefinition.shortcuts`). */
   shortcuts?: readonly FormShortcut[];
   /** Reads the history again after a request this page saw settle (`loadRevisions`). */
@@ -128,6 +131,7 @@ export function EntryForm({
   siteUrl = null,
   columns,
   workspace = null,
+  inline,
   shortcuts = [],
 }: Props) {
   const [data, setData] = useState<Record<string, unknown>>(initialData);
@@ -305,41 +309,74 @@ export function EntryForm({
     );
   };
 
+  // What the entry's bar holds, whichever frame the form is in.
+  const actions = {
+    publication,
+    save: <SaveLine state={autosave.state} sky={sky} />,
+    blocked,
+    // Preview shows the saved draft (spec §7.5, M3-12).
+    preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
+    history: (lock: (locked: boolean) => void) => (
+      <>
+        <PublicationSummary publication={publication} />
+        <RevisionHistory
+          tenantSlug={tenant.slug}
+          entryId={entryId}
+          revisions={revisions}
+          names={publisherNames}
+          onNames={setPublisherNames}
+          version={autosave.version}
+          disabled={blocked}
+          hasUnsaved={hasUnsaved}
+          onBusyChange={lock}
+        />
+      </>
+    ),
+    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
+    notes: <PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />,
+  };
+  const notices = (
+    <>
+      {restored ? (
+        <Notice tone="success" role="status">
+          {t.editor.history.restored}
+        </Notice>
+      ) : null}
+      {autosave.state === 'conflict' ? (
+        <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
+      ) : autosave.state === 'restored' ? (
+        <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
+      ) : (
+        <SaveProblem state={autosave.state} retry={autosave.retry} />
+      )}
+    </>
+  );
+
+  if (inline)
+    return (
+      <EditorTenantProvider value={tenant}>
+        <IntroFrame id={`intro-${entryId}`} entryId={entryId} name={fixedHeading ?? title} publish={inline.publish} unpublished={unpublished} {...actions} notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}>
+          <div className="intro-notices">{notices}</div>
+          <form onSubmit={(e) => e.preventDefault()} className="intro-form">
+            {fields.map((f) => field(f.key))}
+          </form>
+        </IntroFrame>
+      </EditorTenantProvider>
+    );
+
   return (
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
         <EditorBar
+          {...actions}
           back={back}
           title={fixedHeading ?? title}
           heading={heading}
-          publication={publication}
-          save={<SaveLine state={autosave.state} sky={sky} />}
-          blocked={blocked}
-          // Preview shows the saved draft (spec §7.5, M3-12).
-          preview={{ entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null }}
-          history={(lock) => (
-            <>
-              <PublicationSummary publication={publication} />
-              <RevisionHistory
-                tenantSlug={tenant.slug}
-                entryId={entryId}
-                revisions={revisions}
-                names={publisherNames}
-                onNames={setPublisherNames}
-                version={autosave.version}
-                disabled={blocked}
-                hasUnsaved={hasUnsaved}
-                onBusyChange={lock}
-              />
-            </>
-          )}
           siteUrl={siteUrl}
-          unpublishQuestion={(close) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />}
           // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
           trashQuestion={
             trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
           }
-          notes={<PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
           scope={
             workspace && here
               ? {
@@ -352,18 +389,7 @@ export function EntryForm({
           }
         />
         <div className="ed-page">
-          {restored ? (
-            <Notice tone="success" role="status">
-              {t.editor.history.restored}
-            </Notice>
-          ) : null}
-          {autosave.state === 'conflict' ? (
-            <ConflictNotice theirs={autosave.theirs} fields={fields} mine={data} retry={autosave.retry} keepMine={autosave.keepMine} reloadTheirs={reloadTheirs} />
-          ) : autosave.state === 'restored' ? (
-            <RestoredNotice save={autosave.saveRestored} discard={discardCopy} />
-          ) : (
-            <SaveProblem state={autosave.state} retry={autosave.retry} />
-          )}
+          {notices}
           <form onSubmit={(e) => e.preventDefault()} className="ed-form">
             <div ref={heading} className={workspace ? 'ed-head sr-only' : 'ed-head'} data-field={titleField?.key} data-refused={titleField && refusedByKey.has(titleField.key) ? '' : undefined}>
               <p className="ed-kicker">{kicker}</p>

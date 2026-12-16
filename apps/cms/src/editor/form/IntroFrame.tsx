@@ -1,0 +1,108 @@
+'use client';
+
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { t } from '@/i18n/is';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
+import { Icon } from '@/ui/Icon';
+import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { Notice } from '@/ui/Notice';
+import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
+import type { Publication } from '../publish/use-publication';
+import { PublicationState } from './EditorBar';
+
+type Props = {
+  /** The heading's id, which names the section. */
+  id: string;
+  /** The introduction's name, and its publish button's words („Birta inngang“). */
+  name: string;
+  publish: string;
+  publication: Publication;
+  save: ReactNode;
+  blocked: boolean;
+  /** Whether the introduction holds what the site does not: only then are there actions to show. */
+  unpublished: boolean;
+  preview: PreviewOptions;
+  history: (lock: (locked: boolean) => void) => ReactNode;
+  unpublishQuestion: (close: () => void) => ReactNode;
+  notes: ReactNode;
+  entryId: string;
+  /** The form, and what it has to say. */
+  children: ReactNode;
+};
+
+/**
+ * The frame of an introduction edited above its list: the editor bar's actions (EditorBar) for this one
+ * entry, in a line over its form. At rest it is the name and the state; „Forskoða“ and „Birta …“ come when there is
+ * something to publish, in room that is already there, and the rest is behind „Meira“.
+ */
+export function IntroFrame({ id, name, publish, publication, save, blocked, unpublished, preview, history, unpublishQuestion, notes, entryId, children }: Props) {
+  const [open, setOpen] = useState<'history' | 'unpublish' | null>(null);
+  const menuWrap = useRef<HTMLSpanElement>(null);
+  const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
+  const preview_ = usePreview(preview);
+  // The actions go once the site has confirmed: focus that was on them goes to the menu beside them.
+  const held = useRef(false);
+  useEffect(() => {
+    if (unpublished || !held.current) return;
+    held.current = false;
+    menuWrap.current?.querySelector('button')?.focus();
+  }, [unpublished]);
+  return (
+    <section className="intro" aria-labelledby={id} data-entry={entryId}>
+      <h2 id={id} className="intro-name">
+        {name}
+      </h2>
+      <span className="bar-status">
+        <PublicationState publication={publication} />
+        {save}
+      </span>
+      <span ref={menuWrap} className="intro-menu">
+        <Menu label={`${t.entries.bar.more}: ${name}`} triggerClassName="icbtn bar-icon">
+          <MenuItem onSelect={() => setOpen('history')}>{t.entries.bar.history}</MenuItem>
+          {publication.published ? (
+            <>
+              <MenuSeparator />
+              <MenuItem danger disabled={blocked || publication.inFlight} onSelect={() => setOpen('unpublish')}>
+                {t.publish.unpublishMenu}
+              </MenuItem>
+            </>
+          ) : null}
+        </Menu>
+      </span>
+      {preview_.notice || notes ? (
+        <div className="intro-notes">
+          {preview_.notice ? (
+            <Notice tone="error" role="alert">
+              {preview_.notice}
+            </Notice>
+          ) : null}
+          {notes}
+        </div>
+      ) : null}
+      {children}
+      {/* After the text, so Tab goes from what was written to what sends it. */}
+      {unpublished ? (
+        <span className="intro-acts" onFocus={() => (held.current = true)} onBlur={() => (held.current = false)}>
+          <Button variant="secondary" size="sm" disabled={blocked || preview_.busy} aria-label={`${preview_.busy ? t.preview.openingLabel : t.preview.openLabel}: ${name}`} onClick={() => void preview_.open()}>
+            {preview_.busy ? t.preview.opening : t.preview.open}
+            <Icon name="arrowUpRight" />
+          </Button>
+          <Button variant="primary" size="sm" aria-disabled={publication.inFlight || undefined} disabled={blocked} onClick={() => (publication.inFlight ? undefined : void publication.publishNow())}>
+            {publication.inFlight ? t.publish.publishing : publish}
+          </Button>
+        </span>
+      ) : null}
+      {open === 'history' ? (
+        <Dialog title={`${t.publish.heading}: ${name}`} shape="panel" onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="history-panel">
+          {(_close, lock) => history(lock)}
+        </Dialog>
+      ) : null}
+      {open === 'unpublish' ? (
+        <Dialog title={`${t.publish.unpublish}: ${name}`} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
+          {unpublishQuestion}
+        </Dialog>
+      ) : null}
+    </section>
+  );
+}

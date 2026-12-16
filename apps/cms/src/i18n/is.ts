@@ -207,6 +207,12 @@ export const is = {
     altLinkOne: 'Skoða myndina',
     altLinkMany: 'Skoða myndirnar',
   },
+  // A single page edited above the list it introduces (PROTOTYPE copy, not approved).
+  intro: {
+    none: 'Enginn texti ennþá.',
+    start: 'Skrifa',
+    open: 'Opna',
+  },
   singleton: {
     opening: 'Opna…',
     openFailed: 'Ekki tókst að opna færsluna. Reyndu aftur.',

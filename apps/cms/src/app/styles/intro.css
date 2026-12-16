@@ -1,0 +1,197 @@
+@layer components {
+  /* ---- a workspace of lists: its tabs under the page's bar, one hairline under both ---- */
+  .top:has(+ .top-tabs) {
+    border-bottom: 0;
+  }
+
+  .top-tabs {
+    flex: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .top-tabs ul {
+    gap: 24px;
+    width: 100%;
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+
+  .top-tabs .tab {
+    margin-bottom: 0;
+  }
+
+  /* ---- an introduction edited above its list (form/IntroFrame) ---- */
+  /* One line over the text: the name, the state, the actions and „Meira“. The line keeps the buttons'
+     height, so nothing moves when they come and go. */
+  .intro {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-rows: minmax(36px, auto);
+    grid-template-areas: 'name state acts more';
+    align-items: center;
+    column-gap: 12px;
+    padding: 12px 16px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--surface);
+    box-shadow: var(--sh-1);
+  }
+
+  .intro > * {
+    grid-column: 1 / -1;
+  }
+
+  .intro > .intro-name {
+    grid-area: name;
+    font: 600 14px/20px var(--display);
+    letter-spacing: -0.01em;
+  }
+
+  .intro > .bar-status {
+    grid-area: state;
+    align-self: center;
+    min-width: 0;
+  }
+
+  .intro > .intro-acts {
+    grid-area: acts;
+    display: flex;
+    gap: 8px;
+  }
+
+  .intro > .intro-menu {
+    grid-area: more;
+    display: inline-flex;
+    margin: 0 -6px 0 -4px;
+  }
+
+  /* At rest the pill says enough; Skýið comes when there is something to save. */
+  .intro .save {
+    transition: opacity var(--t-1) var(--ease-out);
+  }
+
+  .intro .save[data-sky='rest'] {
+    opacity: 0;
+  }
+
+  .intro [aria-disabled='true'] {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .intro-notices:empty {
+    display: none;
+  }
+
+  .intro-form {
+    padding-top: 4px;
+  }
+
+  /* The introduction's name says what its one field is. */
+  .intro-form .lab {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .intro-form .fld {
+    gap: 0;
+  }
+
+  /* Text typed in place, as tall as it is: it reads as the text it is, and a quiet ground says it can
+     be edited (on hover, and always on a touch screen). */
+  .intro-form textarea {
+    width: calc(100% + 16px);
+    max-width: 776px;
+    min-height: 0;
+    margin: 0 -8px;
+    padding: 6px 8px;
+    border-color: transparent;
+    background: transparent;
+    font: 400 15px/24px var(--body);
+    resize: none;
+    field-sizing: content;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .intro-form textarea:hover:not(:disabled, :focus-visible) {
+    border-color: transparent;
+    background: var(--muted);
+    transition-duration: var(--t-0);
+  }
+
+  .intro-notes:empty {
+    display: none;
+  }
+
+  .intro-notes:not(:empty) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 6px 0;
+  }
+
+  .intro .bar-strip {
+    margin: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--danger-line);
+    border-radius: 8px;
+    box-shadow: none;
+    clip-path: none;
+  }
+
+  .intro.intro-none {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+
+  .intro-none > :is(.btn, button) {
+    margin-left: auto;
+  }
+
+  @media (hover: none) {
+    .intro-form textarea {
+      background: var(--subtle);
+    }
+  }
+
+  @media (max-width: 1023px) {
+    .top-tabs ul {
+      padding-inline: 20px;
+    }
+  }
+
+  /* On a phone the actions are under the text: the line they come on is below what is being typed. */
+  @media (max-width: 767px) {
+    .top-tabs ul {
+      padding-inline: 16px;
+    }
+
+    .intro {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-rows: auto auto;
+      grid-template-areas:
+        'name more'
+        'state more';
+    }
+
+    .intro > .intro-acts {
+      grid-area: auto;
+      grid-column: 1 / -1;
+      padding-top: 12px;
+    }
+
+    .intro-acts .btn {
+      flex: 1;
+    }
+
+    .intro-acts .btn-go {
+      flex: 1.4;
+    }
+  }
+}

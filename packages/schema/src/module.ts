@@ -68,6 +68,20 @@ export interface StructureItem {
   type: string;
   label: string;
   singleton?: boolean;
+  /** On a list: the single page that introduces it on the site, edited in place above the list. */
+  intro?: StructureIntro;
+}
+
+/**
+ * A single page shown above a list, where it is edited in place. It stays an entry of its own, with
+ * its own address, draft, history, preview and publishing; only where the editor meets it changes. Its
+ * type has one text field.
+ */
+export interface StructureIntro {
+  type: string;
+  label: string;
+  /** The publish button, whole: „Birta inngang“. */
+  publish: string;
 }
 
 /**
@@ -95,27 +109,53 @@ export interface WorkspaceItem extends StructureItem {
   };
 }
 
+/**
+ * Lists the editor thinks of as one place: one item in the sidebar, and a tab for each list over
+ * every one of them. Each stays a list of its own, with its own type, entries and order.
+ */
+export interface StructureListWorkspace {
+  workspace: string;
+  items: StructureItem[];
+}
+
 /** A labelled group of navigation items. Groups do not nest. */
 export interface StructureGroup {
   group: string;
-  items: (StructureItem | StructureWorkspace)[];
+  items: (StructureItem | StructureWorkspace | StructureListWorkspace)[];
 }
 
-export type StructureNode = StructureItem | StructureWorkspace | StructureGroup;
+export type StructureNode = StructureItem | StructureWorkspace | StructureListWorkspace | StructureGroup;
 
 const isGroup = (node: StructureNode): node is StructureGroup => 'group' in node;
-const isWorkspace = (node: StructureItem | StructureWorkspace): node is StructureWorkspace => 'workspace' in node;
+type Ungrouped = Exclude<StructureNode, StructureGroup>;
+const isAnyWorkspace = (node: Ungrouped): node is StructureWorkspace | StructureListWorkspace => 'workspace' in node;
+/** A workspace holds single pages or lists, never both (`checkStructure`), so its first item says which. */
+const isWorkspace = (node: Ungrouped): node is StructureWorkspace => isAnyWorkspace(node) && node.items[0]?.singleton === true;
+const isListWorkspace = (node: Ungrouped): node is StructureListWorkspace => isAnyWorkspace(node) && node.items[0]?.singleton !== true;
 
-const ungrouped = (m: Pick<ModuleManifest, 'structure'>): (StructureItem | StructureWorkspace)[] => m.structure.flatMap((node) => (isGroup(node) ? node.items : [node]));
+const ungrouped = (m: Pick<ModuleManifest, 'structure'>): Ungrouped[] => m.structure.flatMap((node): Ungrouped[] => (isGroup(node) ? node.items : [node]));
 
-/** Every content type in the module's navigation, groups and workspaces flattened, in navigation order. */
+/** An item and, after a list, the single page that introduces it. */
+export const withIntro = (item: StructureItem): StructureItem[] => (item.intro ? [item, { type: item.intro.type, label: item.intro.label, singleton: true }] : [item]);
+
+/** Every content type in the module's navigation, groups, workspaces and introductions flattened, in navigation order. */
 export function structureItems(m: Pick<ModuleManifest, 'structure'>): StructureItem[] {
-  return ungrouped(m).flatMap((node) => (isWorkspace(node) ? node.items : [node]));
+  return ungrouped(m).flatMap((node) => (isAnyWorkspace(node) ? node.items : [node])).flatMap(withIntro);
 }
 
-/** The workspace a type's page is a tab of, or undefined when it stands alone. */
+/** The workspace a single page is a tab of, or undefined when it stands alone. */
 export function workspaceOf(m: Pick<ModuleManifest, 'structure'>, type: string): StructureWorkspace | undefined {
   return ungrouped(m).filter(isWorkspace).find((w) => w.items.some((item) => item.type === type));
+}
+
+/** The workspace a list is a tab of, or undefined when it stands alone. */
+export function listWorkspaceOf(m: Pick<ModuleManifest, 'structure'>, type: string): StructureListWorkspace | undefined {
+  return ungrouped(m).filter(isListWorkspace).find((w) => w.items.some((item) => item.type === type));
+}
+
+/** The list a single page introduces, or undefined when it introduces none. */
+export function introducedBy(m: Pick<ModuleManifest, 'structure'>, type: string): StructureItem | undefined {
+  return structureItems(m).find((item) => item.intro?.type === type);
 }
 
 /** True when the module's structure declares the type a singleton. */
@@ -143,6 +183,12 @@ export function supportsDocuments(m: Pick<ModuleManifest, 'types'>): boolean {
 
 const blank = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
 
+/** An introduction stands over its list, so it is one text: a page with more to it has its own place. */
+const isOneText = (type: ContentType | undefined): boolean => {
+  const fields = Object.values(type?.fields ?? {}) as { kind?: string }[];
+  return type === undefined || (fields.length === 1 && fields[0]!.kind === 'text');
+};
+
 /**
  * Checks the structure against the module's types: every item names a type of the module, no type
  * is listed twice (also across groups), groups have a label, are unique and are not empty.
@@ -157,16 +203,23 @@ function checkStructure(m: ModuleManifest): void {
     groups.add(node.group);
     if (node.items.length === 0) throw new Error(`structure: group "${node.group}" is empty`);
   }
-  for (const { workspace, items } of ungrouped(m).filter(isWorkspace)) {
+  for (const { workspace, items } of ungrouped(m).filter(isAnyWorkspace)) {
     if (blank(workspace)) throw new Error('structure: a workspace has no label');
     if (items.length < 2) throw new Error(`structure: workspace "${workspace}" needs at least two pages`);
-    for (const { type, singleton, words } of items) {
-      if (singleton !== true) throw new Error(`structure: workspace "${workspace}" holds single pages only; "${type}" is not a singleton`);
+    const single = items[0]!.singleton === true;
+    for (const item of items) {
+      const { type, singleton } = item;
+      if ((singleton === true) !== single) throw new Error(`structure: workspace "${workspace}" holds single pages or lists, not both`);
+      if (!single) continue;
+      const { words } = item as WorkspaceItem;
       if (blank(words?.publish) || blank(words?.published) || blank(words?.within)) throw new Error(`structure: type "${type}" needs its words in workspace "${workspace}"`);
     }
   }
   const seen = new Set<string>();
   for (const item of structureItems(m)) {
+    if (item.intro && item.singleton) throw new Error(`structure: type "${item.type}" is a single page, so it has no list to introduce`);
+    if (item.intro && blank(item.intro.publish)) throw new Error(`structure: the introduction "${item.intro.type}" needs its publish words`);
+    if (item.intro && !isOneText(m.types.find((t) => t.name === item.intro!.type))) throw new Error(`structure: the introduction "${item.intro.type}" is not a type with one text field`);
     if (!types.has(item.type)) throw new Error(`structure: unknown type "${item.type}"`);
     if (seen.has(item.type)) throw new Error(`structure: type "${item.type}" is listed twice`);
     seen.add(item.type);
