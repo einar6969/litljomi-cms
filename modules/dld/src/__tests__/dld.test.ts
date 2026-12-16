@@ -264,7 +264,7 @@ describe('dld module', () => {
       ['home', ['/']],
       ['contact', ['/', '/hafdu-samband']],
       ['services', ['/thjonusta']],
-      ['site-images', ['/']],
+      ['site-images', ['/', '/um-okkur']],
     ];
     for (const [t, paths] of cases) {
       it(`${t} is checked on ${paths.join(' and ')}, present or absent`, () => {
