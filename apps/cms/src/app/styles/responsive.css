@@ -155,11 +155,8 @@
       overflow: hidden;
     }
 
-    /* A long state gives way to Skýið: it cuts with an ellipsis (its whole label is its title). */
-    .bar-status {
-      position: relative;
-    }
-
+    /* A long state gives way to Skýið: it cuts with an ellipsis (its whole label is its title). The
+       status is not positioned: the progress line hangs on the bar's lower edge (.bar-progress). */
     .bar-state {
       min-width: 0;
     }

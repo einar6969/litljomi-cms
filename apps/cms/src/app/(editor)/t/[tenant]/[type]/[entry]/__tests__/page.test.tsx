@@ -53,6 +53,8 @@ const state = vi.hoisted(() => ({
   revisionsError: null as { code: string } | null,
   status: null as unknown,
   singleton: false,
+  /** The type is the introduction of the list „events“. */
+  introduces: false,
   typeKnown: true,
   /** Every call that reaches the database or Auth, in the order it started. */
   log: [] as string[],
@@ -118,7 +120,7 @@ vi.mock('@/lib/tenant', async (importOriginal) => ({
 }));
 vi.mock('@/modules/registry', () => ({
   getType: (_slug: string, name: string) => (state.typeKnown && name === 'news' ? { name: 'news', label: 'Frétt', version: 2, orderBy: 'date', preview: { title: 'title' }, fields: {} } : undefined),
-  getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: state.singleton }], site: {} }),
+  getModule: () => ({ branding: {}, structure: state.introduces ? [{ type: 'events', label: 'Viðburðir', intro: { type: 'news', label: 'Inngangur', publish: 'Birta' } }] : [{ type: 'news', label: 'Fréttir', singleton: state.singleton }], site: {} }),
 }));
 vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 
@@ -133,7 +135,7 @@ const render = async (entry = ENTRY_ID, searchParams: Record<string, string> = {
 beforeEach(() => {
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
-    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, revisions: [], revisionsError: null, status: null, singleton: false, typeKnown: true, log: [],
+    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, revisions: [], revisionsError: null, status: null, singleton: false, introduces: false, typeKnown: true, log: [],
   });
 });
 
@@ -264,7 +266,15 @@ describe('the entry page', () => {
     state.singleton = true;
     const html = await render();
     expect(html).toContain('data-trashable="false"');
-    expect(html).not.toContain('#e-');
+    expect(html).toContain('data-back="/t/acme"');
+  });
+
+  it('a list’s introduction keeps its own address, and goes back to the list it stands over', async () => {
+    state.introduces = true;
+    const html = await render();
+    expect(html).toContain(`data-form="${ENTRY_ID}"`);
+    expect(html).toContain('data-trashable="false"');
+    expect(html).toContain('data-back="/t/acme/events"');
   });
 });
 

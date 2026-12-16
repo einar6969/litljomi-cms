@@ -1,54 +1,43 @@
 import { Fragment, type ReactNode } from 'react';
+import { attributesFor, siteHosts } from './link-attributes.ts';
 import type { ProjectedBlock, ProjectedInline, ProjectedMark, ProjectedRichTextDoc } from './project.ts';
 
 // A pure node-to-element mapping. Text goes through React's escaping; there is no raw HTML path.
 
-// Decided from the parsed protocol, so `HTTPS:`, `Mailto:` and hrefs with stray tabs still count.
-// Relative paths (resolved entry links) do not parse and are internal.
-function isExternal(href: string): boolean {
-  try {
-    return ['https:', 'http:', 'mailto:'].includes(new URL(href).protocol);
-  } catch {
-    return false;
-  }
-}
+type Hosts = ReadonlySet<string>;
 
-function mark(m: ProjectedMark, children: ReactNode): ReactNode {
+function mark(m: ProjectedMark, children: ReactNode, own: Hosts): ReactNode {
   switch (m.type) {
     case 'bold':
       return <strong>{children}</strong>;
     case 'italic':
       return <em>{children}</em>;
     case 'link':
-      return isExternal(m.attrs.href) ? (
-        <a href={m.attrs.href} rel="noopener noreferrer">
-          {children}
-        </a>
-      ) : (
-        <a href={m.attrs.href}>{children}</a>
-      );
+      return <a {...attributesFor(m.attrs.href, own)}>{children}</a>;
   }
 }
 
-function inline(n: ProjectedInline, key: number): ReactNode {
+function inline(n: ProjectedInline, key: number, own: Hosts): ReactNode {
   if (n.type === 'hardBreak') return <br key={key} />;
   // The first mark is outermost.
-  const node = (n.marks ?? []).reduceRight<ReactNode>((acc, m) => mark(m, acc), n.text);
+  const node = (n.marks ?? []).reduceRight<ReactNode>((acc, m) => mark(m, acc, own), n.text);
   return <Fragment key={key}>{node}</Fragment>;
 }
 
-function block(b: ProjectedBlock, key: number): ReactNode {
+function block(b: ProjectedBlock, key: number, own: Hosts): ReactNode {
+  const text = (n: ProjectedInline, k: number) => inline(n, k, own);
+  const child = (c: ProjectedBlock, k: number) => block(c, k, own);
   switch (b.type) {
     case 'paragraph':
-      return <p key={key}>{b.content?.map(inline)}</p>;
+      return <p key={key}>{b.content?.map(text)}</p>;
     case 'heading':
-      return b.attrs.level === 2 ? <h2 key={key}>{b.content?.map(inline)}</h2> : <h3 key={key}>{b.content?.map(inline)}</h3>;
+      return b.attrs.level === 2 ? <h2 key={key}>{b.content?.map(text)}</h2> : <h3 key={key}>{b.content?.map(text)}</h3>;
     case 'bulletList':
-      return <ul key={key}>{b.content.map((i, k) => <li key={k}>{i.content.map(block)}</li>)}</ul>;
+      return <ul key={key}>{b.content.map((i, k) => <li key={k}>{i.content.map(child)}</li>)}</ul>;
     case 'orderedList':
-      return <ol key={key} start={b.attrs?.start}>{b.content.map((i, k) => <li key={k}>{i.content.map(block)}</li>)}</ol>;
+      return <ol key={key} start={b.attrs?.start}>{b.content.map((i, k) => <li key={k}>{i.content.map(child)}</li>)}</ol>;
     case 'blockquote':
-      return <blockquote key={key}>{b.content.map(block)}</blockquote>;
+      return <blockquote key={key}>{b.content.map(child)}</blockquote>;
     case 'image':
       return (
         <figure key={key}>
@@ -59,6 +48,11 @@ function block(b: ProjectedBlock, key: number): ReactNode {
   }
 }
 
-export function RichText({ doc }: { doc: ProjectedRichTextDoc }) {
-  return <>{doc.content.map(block)}</>;
+/**
+ * `siteUrls`: the site's own addresses (`https://example.is`), so that a link to one of them opens
+ * in the same tab, as a path does. Every other `http(s)` link opens in a new one (`linkAttributes`).
+ */
+export function RichText({ doc, siteUrls = [] }: { doc: ProjectedRichTextDoc; siteUrls?: readonly string[] | undefined }) {
+  const own = siteHosts(siteUrls);
+  return <>{doc.content.map((b, k) => block(b, k, own))}</>;
 }

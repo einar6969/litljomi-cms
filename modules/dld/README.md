@@ -4,7 +4,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 
 | | |
 |---|---|
-| Site | `https://dld.litljomi.is`, to move to `https://dld.is`, which still serves the client's old WordPress site |
+| Site | `https://dld.is`, since 2026-12-16 |
 | Site repository | `einar6969/dld` (private). Its `README.md` is the site's own reference, with the integration in "Litljómi CMS Hub" |
 | Local checkout | `~/litljomi-projects/projects/DLD/dld-is`. It can be stale: read the state from the remote |
 | Vercel project | `dld` |
@@ -12,7 +12,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 
 ## Rules
 
-- **Every push to the site's `main` is live at once** on the site and in the client's review frame. Work on a branch; the merge needs Einar's authorization. No site deployment for documentation alone.
+- **Every push to the site's `main` is live at once** on the client's live site. Work on a branch; the merge needs Einar's authorization. No site deployment for documentation alone.
 - **Their editors publish on production.** Try things on `demo`, never in `dld`.
 - **The client's copy is verbatim.** Nothing is reworded, corrected or translated.
 - **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, making a required field optional, adding a field or an option, and changing a label are free. The stored value of a category is never renamed.
@@ -29,7 +29,7 @@ Approved by Einar on 2026-11-12, with additions on 2026-12-03.
 - A **Christmas card** is a news post whose full date is stored and whose year alone is shown. The label on a post („Frétt“, „Verkefnapistill“, „Jólakveðja“) is derived by the site.
 - **`contact`** isn't called `settings`: a type shouldn't take a name the editor's own pages may want. The editor calls it „Upplýsingar“, not „Tengiliðaupplýsingar“, because it also holds the footer's text.
 - **`services`** holds up to three featured projects for each of eight services. A field's key is the service's slug on the site. **It is the site's only source of „Tengd verk“** (Einar, 2026-12-12): the 22 selections that were a fallback in the site's code were entered here in the same order (release 296), and the fallback was removed (`dld-is` PR #2). An empty list shows none.
-- **`site-images`** („Stakar myndir“) are optional: an empty one falls back to the site's own file. A publish is confirmed on `/` and on `/um-okkur`, so the site keeps the entry's marker on both, beside the video too. ⚠ Going back to a deployment of the site from before that marker (`dld` PR #3) makes every publish of the entry fail its check. `/` stays first: it is the page „Forskoða“ opens.
+- **`site-images`** („Stakar myndir“) are optional: an empty one falls back to the site's own file. A publish is confirmed on `/` and on `/um-okkur`, so the site keeps the entry's marker on both, beside the video too. ⚠ Going back to a deployment of the site from before that marker (`b4f6eea`, 2026-12-16) makes every publish of the entry fail its check. `/` stays first: it is the page „Forskoða“ opens.
 - **„Uppsetning“** (Einar, 2026-12-16) is a workspace of `home`, `services` and `site-images`: three tabs, three entries, each published by itself. The introduction's image shows on the home page but is an image of `site-images`, so Forsíða has a shortcut to it.
 - **The crops the editor shows** (`frames`) are the site's own boxes: the hero fills the window (`min-h-svh`, shown as 1440 × 900 and 390 × 664), the introduction is 4:3, the top of Um okkur 8:3 and below 768 px 3:2, all cut around the focal point. Checked against the site on 2026-12-16. **Change them when the site's layout changes.** The share image has none: the site sends it whole.
 - **PDF documents** (LB-32, Hub decision 90): the project's and the news post's `body` have `documents: true`, so editors upload PDFs to the library and link to them from the text. The site needs no change: it receives a plain link to the public copy.

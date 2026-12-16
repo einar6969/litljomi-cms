@@ -147,7 +147,7 @@ A module exports one typed manifest (`packages/schema/src/module.ts`):
 | `locale` | The content's locale, one per tenant. The editor's interface is Icelandic for every tenant |
 | `branding` | The tenant's name, an optional `shortName` for browser titles (`{page} \| {shortName} Vefstjórn`), and an optional `mark`: the tenant's brand mark as SVG markup, shown in place of its initial in the sidebar, the tenant chooser and the account page. `defineModule` accepts one `<svg>` with a `viewBox`, at most 8 KB, with no script, `foreignObject`, embedded image or event attribute; the editor shows it through an `<img>` of a data URI. Logos are Einar's: they live in the module, with no upload |
 | `types` | Content types: library types with overrides, and the tenant's own |
-| `structure` | Editor navigation: groups, order, singletons, and workspaces: single pages worked on side by side, one item in the sidebar and a tab for each page (§5.5) |
+| `structure` | Editor navigation: groups, order, singletons, and workspaces: single pages worked on side by side, or lists that belong together, one item in the sidebar and a tab for each (never pages and lists in one). A list may name its `intro`: a single page with one text field that is edited above it (§5.5) |
 | `site` | Per type shown on the site: `checks(entry, release, previousRelease)`, the pages where the entry must be present or absent (§7.4); and `path(entry)` for a type with a page of its own, which is also why its entries need a slug. A type shown only on shared pages has no `path`, and its entries need no slug |
 
 Operational settings (editors, site addresses, secrets, status) are in the database, not the manifest.
@@ -375,7 +375,7 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 **Sections.** A type may group its fields under headings for the editor's form (`sections`). They are the editor's alone: not in the content, the schema snapshot or the delivery, so they change with no version bump. Fields no section names follow the last one, without a heading.
 
-**How the editor shows a field** is the module's choice in the same way, and as little a part of the content: a list's `view` (`gallery` for images, `cards` for references, `lines` for one-line texts), an image's `frames` (the shapes the site cuts it to) and `slot` (its fixed place on the site, and what stands there while it is empty), a type's `columns`, and its `shortcuts` to an image of another single page. `frames` repeat what the site's own layout does, so a change there is a change in the module.
+**How the editor shows a field** is as little a part of the content. A list goes by what it holds, with nothing said in the module: images are a `gallery`, one-line texts are `lines`, references are `cards` when every type they may lead to has a list picture (`preview.media`), and any other list shows each item in a box (`editor/form/descriptors.ts`). A module names the `view` itself where words go with it (`firstLabel`, `words`). The rest is the module's choice: an image's `frames` (the shapes the site cuts it to) and `slot` (its fixed place on the site, and what stands there while it is empty), a type's `columns`, and its `shortcuts` to an image of another single page. `frames` repeat what the site's own layout does, so a change there is a change in the module.
 
 **Order.** `orderBy` names the field a type's entries are listed by; a date also fills `sort_at`. `orderBy: 'manual'` lets editors put the entries in order instead:
 
@@ -393,6 +393,17 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 - a **path on the site:** starting with exactly one `/`, with no backslash, no whitespace or control character, and, once resolved, still on the site's own origin **with a path that doesn't start with `//`** (so `/.//host` is refused).
 
 Everything else is refused, `javascript:`, `data:`, `//host` and relative addresses among them. An address is rendered with `rel="noopener noreferrer"`; a path is a plain link.
+
+**How a link opens** (decision 99). The address alone decides, in rich text and in a site's own links from link and video fields alike; never the text's formatting, the block it stands in or the type of content. The rule is `linkAttributes` in `packages/rich-text`, which the renderer uses itself:
+
+| Address | Opens |
+|---|---|
+| `http(s)` on another site, a PDF of the library among them (its public copy is on the CMS's storage) | In a new tab |
+| A path on the site, an anchor, a file on the site | In the same tab |
+| `http(s)` on the site's own address, with or without `www.` | In the same tab, when the site has named its addresses (`siteUrls`). Otherwise it counts as another site |
+| `mailto:`, `tel:` | No tab is opened |
+
+Only the site knows its own addresses, so it names them, past and future ones too. They aren't in the content or the delivery.
 
 **`video`** is a YouTube or Vimeo address with a title and a still image, never an uploaded file. The provider and the video's id are derived from the address, not stored. Publishing requires an `https:` address of a known form, a title, and the still where the type requires one.
 
@@ -424,7 +435,9 @@ There is one draft per entry and no history inside it. History is the published 
 
 **A workspace's pages stay entries of their own:** each has its address, draft, version, history, preview and publishing, and nothing publishes or previews two of them together. Going from one tab to another saves first and then goes; a save that fails keeps the editor where they are, and a second click goes all the same, with the changes kept in the browser tab (`editor/form/leaving.tsx`). Edits held for a publish request are waited for, never sent early.
 
-**A page the browser brings back** (Back, Forward) comes from Next.js's cache as it was when it was left. Its form opens only once its draft is no older than one this browser tab has saved or read; otherwise the page is read again first (`editor/form/CurrentEntryForm.tsx`). This spares the editor a false conflict; what a save may replace is still the database's decision alone.
+**A list's introduction is an entry of its own too** (`intro`, §3.2). The list's page shows that entry's own form above the rows, in a compact frame (`editor/form/IntroFrame.tsx`): the same saving, conflicts, history, preview and publishing as at its own address, which goes on working. Publishing it publishes nothing of the list. The list's links leave it as any link leaves a form: the last edits are sent, and a save that then fails is kept in the browser tab. Opening the list creates nothing; an introduction without an entry is made when the editor asks for it. One that can't be read leaves the list as it is.
+
+**A page the browser brings back** (Back, Forward) comes from Next.js's cache as it was when it was left. Its form opens only once its draft is no older than one this browser tab has saved or read, and no save of it is on its way from this tab; otherwise the page is read again first (`editor/form/CurrentEntryForm.tsx`). This spares the editor a false conflict; what a save may replace is still the database's decision alone.
 
 **Publishing while the autosave has work to do** (2026-12-11). „Birta“ first saves what is waiting or being saved, and the request carries the version that save got back, never one older than the screen. If that save fails (an error, a conflict, a lost session), nothing is requested and the save's own notice says why. Edits made after the click are kept, on the screen and in the tab's copy, but not sent until the worker has decided the request, or for 30 s at most: a save during the commit would make it end `superseded` (§6.2). Leaving the page sends them at once, so nothing is lost, and the request may then end `superseded`. The button sends one request however often it is pressed (`editor/autosave.ts`, `prepareToPublish`).
 

@@ -1,7 +1,7 @@
 import type { StructureNode } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { getModule } from '@/modules/registry';
-import { navSections, sidebarSections, structureLabel } from '../structure';
+import { editingHref, navSections, sidebarSections, structureLabel } from '../structure';
 
 const words = { publish: 'p', published: 'q', within: 'r' };
 const structure: StructureNode[] = [
@@ -28,13 +28,42 @@ describe('a workspace in the navigation', () => {
   });
 });
 
-// What Einar approved on 2026-12-16; `demo` stays as it was.
+describe('lists in one place, and a list with an introduction', () => {
+  const lists: StructureNode[] = [
+    {
+      group: 'Efni',
+      items: [
+        { workspace: 'Starfsfólk', items: [{ type: 'lawyer', label: 'Lögmenn' }, { type: 'staff', label: 'Aðrir starfsmenn' }] },
+        { type: 'area', label: 'Starfssvið', intro: { type: 'lead', label: 'Inngangur', publish: 'Birta inngang' } },
+      ],
+    },
+  ];
+  it('are one item each in the sidebar, marked on every address they lead to', () => {
+    expect(sidebarSections(lists)[0]!.items).toEqual([
+      { type: 'lawyer', label: 'Starfsfólk', singleton: false, types: ['lawyer', 'staff'] },
+      { type: 'area', label: 'Starfssvið', singleton: false, types: ['area', 'lead'] },
+    ]);
+  });
+  it('are listed and named by themselves everywhere else, the introduction as a single page', () => {
+    expect(navSections(lists)[0]!.items.map((i) => [i.label, i.singleton])).toEqual([['Lögmenn', false], ['Aðrir starfsmenn', false], ['Starfssvið', false], ['Inngangur', true]]);
+    expect(structureLabel(lists, 'lead')).toBe('Inngangur');
+  });
+  it('the start page leads to an introduction above its list, and to everything else at its own address', () => {
+    const entry = { id: '00000000-0000-4000-8000-0000000000e1' };
+    expect(editingHref(lists, 'acme', 'lead', entry)).toBe('/t/acme/area');
+    expect(editingHref(lists, 'acme', 'lead', null)).toBe('/t/acme/area');
+    expect(editingHref(lists, 'acme', 'area', entry)).toBe(`/t/acme/area/${entry.id}`);
+    expect(editingHref(structure, 'acme', 'home', null)).toBe('/t/acme/home');
+  });
+});
+
+// What Einar approved on 2026-12-16; `demo`, which a new client's module starts from, is grouped as theirs are.
 describe('the sidebars of the tenants', () => {
   const shown = (slug: string) => sidebarSections(getModule(slug)!.structure).map((s) => [s.heading, ...s.items.map((i) => i.label)]);
   it('are grouped as approved', () => {
     expect(shown('dld')).toEqual([['Efni', 'Verk', 'Fréttir', 'Starfsfólk'], ['Vefurinn', 'Uppsetning', 'Upplýsingar']]);
-    expect(shown('tort')).toEqual([['Efni', 'Lögmenn', 'Aðrir starfsmenn', 'Starfssvið'], ['Vefurinn', 'Forsíða', 'Um TORT', 'Inngangur að starfssviðum', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']]);
+    expect(shown('tort')).toEqual([['Efni', 'Starfsfólk', 'Starfssvið'], ['Vefurinn', 'Uppsetning', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']]);
     expect(shown('labak')).toEqual([['Efni', 'Fréttir', 'Kaka ársins'], ['Sambandið', 'Félagsmenn', 'Stjórn', 'Tengiliðaupplýsingar']]);
-    expect(shown('demo')).toEqual([['Content', 'Events', 'Partners'], ['Efnisflokkar', 'Site info', 'Events page']]);
+    expect(shown('demo')).toEqual([['Content', 'Events', 'Partners'], ['Website', 'Site info', 'Events page']]);
   });
 });

@@ -15,6 +15,9 @@ export function matchOptions(options: readonly ReferenceOption[], query: string,
   });
 }
 
+/** Whether the entries are shown with pictures: a type without a list picture gives none, and a row of empty frames says nothing. */
+export const hasPictures = (options: readonly ReferenceOption[]): boolean => options.some((option) => Boolean(option.media));
+
 /** The titles more than one entry has: those entries also show their address. */
 export function sharedTitles(options: readonly ReferenceOption[]): ReadonlySet<string> {
   const seen = new Set<string>();

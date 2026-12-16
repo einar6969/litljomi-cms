@@ -118,6 +118,7 @@ export function WorkspaceTabs({ label, pages, current, unpublished, userId }: Ta
 export function OthersWait({ pages, current, live }: { pages: readonly WorkspacePage[]; current: string; live: boolean }) {
   const here = pages.find((page) => page.type === current);
   const waiting = pages.filter((page) => page.type !== current && hasUnpublished(page));
+  const before = (page: WorkspacePage | undefined) => page && (page.words.before ?? t.editor.workspace.in);
   const said = live && here !== undefined && waiting.length > 0;
   return (
     <div className="bar-others" aria-live="polite" data-testid="others-wait">
@@ -129,6 +130,8 @@ export function OthersWait({ pages, current, live }: { pages: readonly Workspace
             {waiting.map((page, i) => (
               <Fragment key={page.type}>
                 {i === 0 ? '' : i === waiting.length - 1 ? ` ${t.editor.workspace.and} ` : ', '}
+                {/* Said once for the names that share it: „í Þjónustu og Stökum myndum“. */}
+                {before(page) === before(waiting[i - 1]) ? '' : `${before(page)} `}
                 <FormLink href={page.href}>{page.words.within}</FormLink>
               </Fragment>
             ))}

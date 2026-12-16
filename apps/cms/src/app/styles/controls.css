@@ -270,6 +270,15 @@
     letter-spacing: -0.02em;
   }
 
+  /* One line of text that wraps (ui/OneLine): as tall as its text. */
+  textarea.one-line {
+    display: block;
+    min-height: 0;
+    overflow: hidden;
+    resize: none;
+    field-sizing: content;
+  }
+
   .seg {
     position: relative;
     display: inline-grid;
@@ -1008,11 +1017,6 @@
   }
 
   /* A list of groups: each item closes to its summary. */
-  .li-all {
-    align-self: flex-end;
-    margin-bottom: -4px;
-  }
-
   .li-sum {
     display: flex;
     flex: 1;
@@ -1045,5 +1049,26 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  /* On a phone a row says its whole name. Inside another list's item there is no room for it beside the
+     buttons, so they go on a line of their own. */
+  @media (max-width: 767px) {
+    .li-title {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .li .li-head:has(> .li-sum) {
+      align-items: flex-start;
+    }
+
+    .li .li > .li-head:has(> .li-sum) {
+      flex-wrap: wrap;
+    }
+
+    .li .li > .li-head > .li-sum {
+      flex: 1 1 calc(100% - 60px);
+    }
   }
 }

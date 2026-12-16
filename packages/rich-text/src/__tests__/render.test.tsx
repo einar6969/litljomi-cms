@@ -2,14 +2,14 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it } from 'vitest';
 import { RichText } from '../render.tsx';
-import type { ProjectedRichTextDoc } from '../project.ts';
+import type { ProjectedBlock, ProjectedInline, ProjectedRichTextDoc } from '../project.ts';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-async function html(doc: ProjectedRichTextDoc): Promise<string> {
+async function html(doc: ProjectedRichTextDoc, siteUrls?: readonly string[]): Promise<string> {
   const container = document.createElement('div');
   await act(async () => {
-    createRoot(container).render(<RichText doc={doc} />);
+    createRoot(container).render(<RichText doc={doc} siteUrls={siteUrls} />);
   });
   return container.innerHTML;
 }
@@ -45,7 +45,7 @@ it('maps nodes and marks to elements', async () => {
   expect(out).toContain('<h2>H</h2>');
   expect(out).toContain('<strong><em>b</em></strong>');
   expect(out).toContain('<br>');
-  expect(out).toContain('<a href="https://example.com" rel="noopener noreferrer">ext</a>');
+  expect(out).toContain('<a href="https://example.com" target="_blank" rel="noopener noreferrer">ext</a>');
   expect(out).toContain('<a href="/frettir/x">int</a>');
   expect(out).toContain('<ul><li><p>li</p></li></ul>');
   expect(out).toContain('<blockquote>');
@@ -84,7 +84,7 @@ it('renders a path on the site as a plain link: no rel, no target', async () => 
     type: 'doc',
     content: [{ type: 'paragraph', content: [{ type: 'text', text: 't', marks: [{ type: 'link', attrs: { href: 'https://example.com/' } }] }] }],
   });
-  expect(external).toBe('<p><a href="https://example.com/" rel="noopener noreferrer">t</a></p>');
+  expect(external).toBe('<p><a href="https://example.com/" target="_blank" rel="noopener noreferrer">t</a></p>');
 });
 
 it('renders an ordered list start as <ol start>', async () => {
@@ -99,4 +99,43 @@ it('renders an ordered list start as <ol start>', async () => {
     ],
   });
   expect(out).toContain('<ol start="3">');
+});
+
+// The defect of December 2026: whether a link opened in a new tab went by what stood around it. The
+// address alone decides, so each address must give one and the same <a> in every block and format.
+it('opens a link by its address alone, whatever the block, the marks and the text around it', async () => {
+  const cases: [href: string, attributes: string][] = [
+    ['https://www.youtube.com/watch?v=x', ' target="_blank" rel="noopener noreferrer"'],
+    ['https://example.is/frettir', ' rel="noopener noreferrer"'],
+    ['/frettir/x', ''],
+    ['mailto:a@b.is', ' rel="noopener noreferrer"'],
+  ];
+  const paragraph = (content: ProjectedInline[]): ProjectedBlock => ({ type: 'paragraph', content });
+  for (const [href, attributes] of cases) {
+    const link = { type: 'link' as const, attrs: { href } };
+    const t = (...marks: NonNullable<Extract<ProjectedInline, { type: 'text' }>['marks']>): ProjectedInline => ({ type: 'text', text: 'Hér', marks });
+    const plain = paragraph([t(link)]);
+    const blocks: ProjectedBlock[] = [
+      plain,
+      paragraph([t(link), { type: 'text', text: ' má sjá' }, { type: 'hardBreak' }]),
+      paragraph([t(link, { type: 'bold' }, { type: 'italic' })]),
+      paragraph([t({ type: 'bold' }, { type: 'italic' }, link)]),
+      { type: 'heading', attrs: { level: 2 }, content: [t(link)] },
+      { type: 'heading', attrs: { level: 3 }, content: [t(link)] },
+      { type: 'bulletList', content: [{ type: 'listItem', content: [plain] }] },
+      { type: 'orderedList', content: [{ type: 'listItem', content: [plain] }] },
+      { type: 'blockquote', content: [plain, { type: 'bulletList', content: [{ type: 'listItem', content: [plain] }] }] },
+    ];
+    for (const b of blocks) {
+      const out = await html({ type: 'doc', content: [b] }, ['https://example.is']);
+      const opened = out.match(/<a [^>]*>/g) ?? [];
+      expect(opened.length, out).toBeGreaterThan(0);
+      expect(new Set(opened), out).toEqual(new Set([`<a href="${href}"${attributes}>`]));
+    }
+  }
+});
+
+it('fails at once on a site address that is not a whole one, also in a text without links', () => {
+  const doc: ProjectedRichTextDoc = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x' }] }] };
+  expect(() => RichText({ doc, siteUrls: ['example.is'] })).toThrow();
 });

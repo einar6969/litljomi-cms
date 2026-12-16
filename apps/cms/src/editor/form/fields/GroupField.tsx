@@ -5,6 +5,7 @@ import { t } from '@/i18n/is';
 import { describedByOf, FieldGroup } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { FieldInput } from '../FieldInput';
+import { ListHeading } from '../lists/ListFrame';
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -38,9 +39,11 @@ export function GroupField({ id, label, required, value, onChange, fields = [] }
   return (
     <FieldGroup id={id} label={label} required={required} error={error} describedBy={describedByOf(id, { error })}>
       <div className="grp">
-        {fields.map((field) => (
-          <FieldInput key={field.key} field={field} id={`${id}-${field.key}`} value={current[field.key]} onChange={(next) => change(field.key, next)} />
-        ))}
+        <ListHeading.Provider value="span">
+          {fields.map((field) => (
+            <FieldInput key={field.key} field={field} id={`${id}-${field.key}`} value={current[field.key]} onChange={(next) => change(field.key, next)} />
+          ))}
+        </ListHeading.Provider>
       </div>
     </FieldGroup>
   );

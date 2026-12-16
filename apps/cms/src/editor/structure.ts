@@ -1,5 +1,6 @@
-import type { StructureNode } from '@litljomi/cms-schema';
+import { introducedBy, withIntro, type StructureNode } from '@litljomi/cms-schema';
 import { t } from '@/i18n/is';
+import { entryHref, type EntryAddress } from './entry-url';
 
 /** `types`: every type the item leads to, for a workspace, which is one item in the sidebar. */
 export type NavItem = { type: string; label: string; singleton: boolean; types?: string[] };
@@ -13,12 +14,17 @@ const item = (node: { type: string; label: string; singleton?: boolean | undefin
   singleton: node.singleton === true,
 });
 
-/** A workspace's pages, each as an item of its own. */
-const pages = (node: Ungrouped): NavItem[] => ('workspace' in node ? node.items.map(item) : [item(node)]);
+const itemsIn = (node: Ungrouped) => ('workspace' in node ? node.items : [node]);
 
-/** A workspace as one item, which opens its first page. */
-const entrance = (node: Ungrouped): NavItem[] =>
-  'workspace' in node ? [{ type: node.items[0]!.type, label: node.workspace, singleton: true, types: node.items.map((i) => i.type) }] : [item(node)];
+/** A workspace's pages or lists, and a list's introduction, each as an item of its own. */
+const pages = (node: Ungrouped): NavItem[] => itemsIn(node).flatMap(withIntro).map(item);
+
+/** A workspace as one item, which opens its first page; a list and its introduction as the list. */
+const entrance = (node: Ungrouped): NavItem[] => {
+  const all = pages(node);
+  const first = all[0]!;
+  return [{ ...first, label: 'workspace' in node ? node.workspace : node.label, ...(all.length > 1 ? { types: all.map((i) => i.type) } : {}) }];
+};
 
 /**
  * Groups the module's structure into sections in declared order: each group is one section under
@@ -40,6 +46,17 @@ export const navSections = (structure: StructureNode[]): NavSection[] => section
 
 /** The sidebar's sections: the same, with each workspace as one item. */
 export const sidebarSections = (structure: StructureNode[]): NavSection[] => sectionsOf(structure, entrance);
+
+/**
+ * Where the start page sends the editor to edit an entry: its own address, or for the single page that
+ * introduces a list, that list, where it is edited in place. Its own address goes on working. Without
+ * an entry (a single page not yet opened), the type's address.
+ */
+export function editingHref(structure: StructureNode[], tenantSlug: string, type: string, entry: EntryAddress | null): string {
+  const list = introducedBy({ structure }, type);
+  if (entry && !list) return entryHref(tenantSlug, type, entry);
+  return `/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(list?.type ?? type)}`;
+}
 
 /** What the structure calls a content type ("Fréttir"), which is the plural the type's label is not. */
 export function structureLabel(structure: StructureNode[], type: string): string | undefined {

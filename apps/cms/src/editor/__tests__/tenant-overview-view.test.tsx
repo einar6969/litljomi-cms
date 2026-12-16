@@ -251,6 +251,14 @@ describe('the tenant overview', () => {
     expect(html).toContain(t.entries.statuses.changed);
   });
 
+  it('leads to a list’s introduction where it is edited, above the list, from every place that names it', () => {
+    const lead = { id: 'i1', type: 'lead', title: 'Um svið', status: 'changed' as const, updated_at: '2026-11-05T14:32:00Z' };
+    const html = render({ recent: { ok: true, value: [lead] }, waiting: { ok: true, value: [lead] }, waitingTotal: 1, pages: [{ type: 'lead', label: 'Inngangur', entry: lead }] }, [{ type: 'news', label: 'Fréttir', intro: { type: 'lead', label: 'Inngangur', publish: 'Birta' } }]);
+    expect(html).not.toContain('/t/acme/lead');
+    // The content type's own row, the waiting row, the recent row and the page's.
+    expect(html.match(/href="\/t\/acme\/news"/g)).toHaveLength(4);
+  });
+
   it('prefetches neither the recent entries nor the pages, whose addresses read an entry when rendered', () => {
     prefetched.clear();
     render({ pages: [{ type: 'about', label: 'Um okkur', entry: null }] }, [{ type: 'about', label: 'Um okkur', singleton: true }]);

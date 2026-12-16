@@ -139,8 +139,13 @@ export default defineModule({
         { type: 'partner', label: 'Partners' },
       ],
     },
-    { type: 'site-info', label: 'Site info', singleton: true },
-    { type: 'events-page', label: 'Events page', singleton: true },
+    {
+      group: 'Website',
+      items: [
+        { type: 'site-info', label: 'Site info', singleton: true },
+        { type: 'events-page', label: 'Events page', singleton: true },
+      ],
+    },
   ],
   site: {
     event: {

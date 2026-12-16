@@ -1,5 +1,6 @@
-import { isManuallyOrdered, isSingleton, previewMediaPath } from '@litljomi/cms-schema';
+import { isManuallyOrdered, isSingleton, listWorkspaceOf, previewMediaPath, structureItems } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
+import Form from 'next/form';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
@@ -10,7 +11,8 @@ import { OrderedEntryTable } from '@/editor/OrderedEntryTable';
 import { ReturnMark } from '@/editor/ReturnMark';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
-import { entryEditor, loadEntry } from '@/editor/server/entry-page';
+import { ListWorkspaceTabs } from '@/editor/ListWorkspaceTabs';
+import { entryEditor, introEditor, liveSingletonId, loadEntry } from '@/editor/server/entry-page';
 import { loadPublishProof } from '@/editor/server/tenant-overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { SearchShortcut } from '@/editor/SearchShortcut';
@@ -60,20 +62,6 @@ const typeHeading = (tenantSlug: string, typeName: string): string | null => {
   return type ? (structureLabel(getModule(tenantSlug)!.structure, type.name) ?? type.label) : null;
 };
 
-/**
- * The id of the one live entry of a singleton type, or null when it has none or several.
- * `api.entry_list` under the editor's session, by tenant, type and `archived_at is null`, as
- * `api.create_singleton_entry` finds it. The view does not say whether the entry is marked a
- * singleton; `api.entry_detail_by_id` does, and the page checks it there. A database error is
- * thrown with its code only.
- */
-async function liveSingletonId(client: SupabaseClient, tenantId: string, type: string): Promise<string | null> {
-  const { data, error } = await client.from('entry_list').select('id').eq('tenant_id', tenantId).eq('type', type).is('archived_at', null).limit(2);
-  if (error) throw new Error(`entry_list: ${error.code}`);
-  const live = (data ?? []) as { id: string }[];
-  return live.length === 1 ? live[0]!.id : null;
-}
-
 // For a singleton type too, the title is the label alone: it never reads the entry.
 export async function generateMetadata({ params }: Pick<Props, 'params'>): Promise<Metadata> {
   const { tenant, type } = await params;
@@ -101,7 +89,13 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const manifest = getModule(tenant.slug)!;
   const heading = typeHeading(tenant.slug, type.name)!;
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
-  const bar = <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: heading }]} />;
+  const place = listWorkspaceOf(manifest, type.name);
+  const bar = (
+    <>
+      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: place?.workspace ?? heading }]} />
+      {place ? <ListWorkspaceTabs label={place.workspace} tabs={place.items.map((item) => ({ label: item.label, href: `${tenantPath}/${encodeURIComponent(item.type)}`, current: item.type === type.name }))} /> : null}
+    </>
+  );
   if (isSingleton(manifest, type.name)) {
     const client = await createEditorClient();
     // Auth's check of the editor, for the form, runs beside the lookup. It is looked at only when
@@ -129,6 +123,12 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     );
   }
   const client = await createEditorClient();
+  // The single page that introduces this list on the site, edited here above its rows.
+  const intro = structureItems(manifest).find((item) => item.type === type.name)?.intro;
+  const introType = intro && getType(tenant.slug, intro.type);
+  const introRead =
+    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM] === '1' })) : null;
+  introRead?.catch(() => undefined);
   const list = client
     .from('entry_list')
     .select('id, slug, first_published_at, archived_at, title, sort_at, status, updated_at, preview_detail')
@@ -167,6 +167,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     media,
   ]);
   if (error) throw new Error(`entry_list: ${error.code}`);
+  const introduction = await introRead;
   const rows = (data ?? []) as Row[];
   const counts = new Map(STATUS_FILTERS.map((status, i) => [status, counted[i]] as const));
   const all = counted.every((n) => n !== null) ? counted.reduce<number>((sum, n) => sum + (n ?? 0), 0) : null;
@@ -217,25 +218,30 @@ export default async function EntryListPage({ params, searchParams }: Props) {
         <div className="head">
           <div className="head-t">
             <h1>{heading}</h1>
-            {shownTotal !== null && (rows.length > 0 || filtered) ? <p className="lede">{entrySummary(rows.length, shownTotal, MAX_ROWS)}</p> : null}
+            {shownTotal !== null && (rows.length > 0 || filtered) ? <p className="lede" aria-live="polite">{entrySummary(rows.length, shownTotal, MAX_ROWS)}</p> : null}
           </div>
           {/* An empty list has its one action in the empty state. */}
           {rows.length === 0 && !filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
         </div>
+        {introduction}
         {rows.length === 0 && !filtered ? null : (
           <div className="list-bar">
             <StatusTabs label={t.entries.filter.status} tabs={statusTabs} />
-            <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="search list-search">
+            {/* A GET form that stays within the page (next/form), so an introduction being written above
+                keeps its text; without JavaScript it is a plain GET. The field starts anew with each
+                search, as it did when the page was loaded again: it shows what is in force, and a
+                phone's keyboard steps aside for the result. */}
+            <Form role="search" aria-label={t.entries.filter.label} action={base} prefetch={false} className="search list-search">
               <label htmlFor="entry-search" className="sr-only">
                 {t.entries.filter.search}
               </label>
               <Icon name="search" />
-              <input id="entry-search" name="q" type="search" enterKeyHint="search" placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} />
+              <input key={filter.q} id="entry-search" name="q" type="search" enterKeyHint="search" placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} />
               {filter.status ? <input type="hidden" name="status" value={filter.status} /> : null}
               <span className="kbd" aria-hidden="true">
                 /
               </span>
-            </form>
+            </Form>
             {filtered ? (
               <Link href={base} className="list-clear">
                 {t.entries.filter.clear}

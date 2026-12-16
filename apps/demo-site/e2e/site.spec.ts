@@ -60,6 +60,12 @@ describe.each(SITE_BUILDS)('demo site (%s) against the fixture bundle', (build) 
     expect(figcaption).toContain('Anna Önnudóttir');
     expect(html).toContain('alt="Kyrrmynd úr upptökunni"');
   });
+  it('/events/x opens its links to other sites in a new tab, from a link field and from a video', async () => {
+    const html = await (await get('/events/x')).text();
+    for (const href of ['https://example.is/skraning', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']) {
+      expect(html).toContain(`<a href="${href}" target="_blank" rel="noopener noreferrer">`);
+    }
+  });
   it('/events lists every event with its marker', async () => {
     expect(events.length, 'the listing needs more than one event to prove anything').toBeGreaterThan(1);
     const res = await get('/events');

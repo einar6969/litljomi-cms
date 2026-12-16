@@ -8,9 +8,11 @@ import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions: vi.fn(async () => ({ ok: true, options: [], truncated: false })) }));
+const loadReferenceOptions = vi.hoisted(() => vi.fn());
+vi.mock('@/editor/form/reference-loader', () => ({ loadReferenceOptions }));
 
 const { ListField, itemSummary } = await import('../form/fields/ListField');
+const { EditorTenantProvider } = await import('../form/tenant-context');
 const { OPEN_ITEM_EVENT } = await import('../form/refused-items');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,6 +39,7 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
+  loadReferenceOptions.mockReset().mockResolvedValue({ ok: true, options: [], truncated: false, facets: [] });
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -47,9 +50,14 @@ const toggles = () => [...container.querySelectorAll<HTMLButtonElement>('.li-sum
 const bodies = () => [...container.querySelectorAll<HTMLElement>('[data-item-body]')];
 const button = (text: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === text);
 
-async function render(onChange = vi.fn()) {
-  let value: unknown = VALUE;
-  const rerender = async () => root.render(<ListField id="field-parts" label="Verkþættir" required={false} of={OF} value={value} onChange={(next) => ((value = next), onChange(next), void rerender())} />);
+async function render(of = OF, initial: unknown = VALUE) {
+  let value = initial;
+  const rerender = async () =>
+    root.render(
+      <EditorTenantProvider value={{ id: 't', slug: 'acme' }}>
+        <ListField id="field-parts" label="Verkþættir" required={false} of={of} value={value} onChange={(next) => ((value = next), void rerender())} />
+      </EditorTenantProvider>,
+    );
   await act(rerender);
 }
 
@@ -82,10 +90,44 @@ describe('a list of groups closes its items', () => {
   });
 });
 
+describe('a list of groups that start with a reference', () => {
+  const of: FieldDescriptor = { ...OF, label: 'Lögmaður í hópi', fields: [{ key: 'lawyer', kind: 'reference', label: 'Lögmaður', required: true, to: ['lawyer'] }, { key: 'note', kind: 'text', label: 'Athugasemd', required: false }] };
+  const to = (id: string) => ({ _ref: id, _kind: 'entry' });
+  const people = [
+    { _key: 'a', value: { lawyer: to('1'), note: '2000–2002' } },
+    { _key: 'b', value: { lawyer: to('9') } },
+    { _key: 'c', value: { note: '2010' } },
+  ];
+  const titles = () => toggles().map((b) => b.querySelector('.li-title')?.textContent);
+  const entries = [{ id: '1', type: 'lawyer', title: 'Elva Dögg', status: 'published', slug: 'elva', detail: null, media: null }];
+
+  it('names each closed row by its entry, once the entries are there, and says when one is gone', async () => {
+    let finish!: (r: unknown) => void;
+    loadReferenceOptions.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await render(of, people);
+    expect(titles()).toEqual(['Lögmaður í hópi 1', 'Lögmaður í hópi 2', '2010']);
+    await act(async () => finish({ ok: true, options: entries, truncated: false, facets: [] }));
+    // The third has no lawyer yet: its note stands in.
+    expect(titles()).toEqual(['Elva Dögg', t.editor.cards.missing, '2010']);
+  });
+
+  it('does not call an entry gone when the entries were cut short', async () => {
+    loadReferenceOptions.mockResolvedValue({ ok: true, options: entries, truncated: true, facets: [] });
+    await render(of, people);
+    expect(titles()).toEqual(['Elva Dögg', 'Lögmaður í hópi 2', '2010']);
+  });
+
+  it('reads no entries for a list without references', async () => {
+    await render();
+    expect(loadReferenceOptions).not.toHaveBeenCalled();
+  });
+});
+
 describe('itemSummary', () => {
-  it('is the first text field of a group, filled in; otherwise null', () => {
-    expect(itemSummary(OF, { name: ' Frumhönnun ' })).toBe('Frumhönnun');
-    expect(itemSummary(OF, { year: '2024' })).toBeNull();
-    expect(itemSummary({ key: 'x', kind: 'text', label: 'T', required: true }, 'a')).toBeNull();
+  it('is the text of the field the item is known by, filled in; otherwise null', () => {
+    expect(itemSummary(OF, { name: ' Frumhönnun ' }, null)).toBe('Frumhönnun');
+    expect(itemSummary(OF, { year: '2024' }, null)).toBeNull();
+    expect(itemSummary(OF, 'a', null)).toBeNull();
+    expect(itemSummary(undefined, { name: 'a' }, null)).toBeNull();
   });
 });

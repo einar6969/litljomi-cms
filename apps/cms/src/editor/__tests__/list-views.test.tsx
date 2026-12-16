@@ -48,9 +48,9 @@ const all = <T extends HTMLElement>(selector: string) => [...container.querySele
 const button = (name: string | RegExp) => all<HTMLButtonElement>('button').find((b) => (typeof name === 'string' ? (b.getAttribute('aria-label') ?? b.textContent) === name : name.test(b.getAttribute('aria-label') ?? b.textContent ?? '')))!;
 const press = (el: Element, key: string, more: KeyboardEventInit = {}) => act(async () => void el.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...more })));
 const click = (el: Element) => act(async () => void el.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true })));
-const type = (input: HTMLInputElement, text: string) =>
+const type = (input: HTMLTextAreaElement, text: string) =>
   act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, text);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 const values = () => ((stored as Item[] | undefined) ?? []).map((i) => i.value);
@@ -60,7 +60,7 @@ const said = () => container.querySelector('[data-testid="list-announcement"]')!
 describe("view: 'lines'", () => {
   const field = { key: 'x', kind: 'list', label: 'Slagorð á forsíðu', required: false, max: 4, view: 'lines', firstLabel: 'Aðalfyrirsögn', of: { key: 'x', kind: 'text', label: 'Slagorð', required: true, max: 30 } };
   const three = [{ _key: 'a', value: 'Eitt' }, { _key: 'b', value: 'Tvö' }, { _key: 'c', value: 'Þrjú' }];
-  const inputs = () => all<HTMLInputElement>('.lines input');
+  const inputs = () => all<HTMLTextAreaElement>('.lines textarea');
 
   it('marks whichever line is first, for the eye and for a screen reader, and the mark stays when the order changes', async () => {
     await render(field, three);
@@ -85,6 +85,12 @@ describe("view: 'lines'", () => {
     // A line with words in it loses a letter, not itself.
     await press(inputs()[0]!, 'Backspace');
     expect(values()).toHaveLength(3);
+  });
+
+  it('keeps a line one line: a line break that is pasted becomes a space', async () => {
+    await render(field, [{ _key: 'a', value: 'Torg' }]);
+    await type(inputs()[0]!, 'Torg\nog garðar');
+    expect(values()).toEqual(['Torg og garðar']);
   });
 
   it('stores a cleared line as empty, which a publish then names, and an emptied list as nothing', async () => {

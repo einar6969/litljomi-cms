@@ -54,7 +54,9 @@ export { newsType } from './library/news.ts';
 export {
   BRAND_MARK_MAX_BYTES,
   defineModule,
+  introducedBy,
   isSingleton,
+  listWorkspaceOf,
   RESERVED_TYPE_NAMES,
   TYPE_NAME,
   structureItems,
@@ -66,10 +68,13 @@ export {
   type SiteEntry,
   type SiteIntegration,
   type StructureGroup,
+  type StructureIntro,
   type StructureItem,
+  type StructureListWorkspace,
   type StructureNode,
   type StructureWorkspace,
   type WorkspaceItem,
+  withIntro,
   workspaceOf,
 } from './module.ts';
 export {

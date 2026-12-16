@@ -3,7 +3,7 @@
 import { useRef, useState } from 'react';
 import { AssetCrop } from '@/editor/media/asset-view';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
-import { imageValueOf, noRoomLine, type ImageValue } from '@/editor/media/picker-selection';
+import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -20,7 +20,8 @@ import { fill, useListItems } from './list-items';
 const DEFAULT_RATIO = 4 / 3;
 
 /**
- * A list of images as a gallery (`view: 'gallery'`): each image in the site's own crop, numbered, with
+ * A list of images as a gallery (`view: 'gallery'`): each image in the site's own crop, or in 4:3 where the
+ * module names none, numbered, with
  * a mark when it has no alt text, and a place for the next one while there is room. An image opens in
  * a panel, which steps through the others. Images are put in order by dragging (the whole picture with
  * a mouse, the handle with a finger), by the handle's arrow keys, or from the panel.
@@ -37,7 +38,6 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   // Tells one opening of the panel from the next: one that is still closing is not the one just asked for.
   const [opening, setOpening] = useState(0);
   const [picking, setPicking] = useState(false);
-  const [noRoom, setNoRoom] = useState<string | null>(null);
   const opener = useRef<HTMLElement | null>(null);
   const addButton = useRef<HTMLButtonElement>(null);
 
@@ -112,9 +112,9 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
         )}
       </ol>
       {drag.layer}
-      {noRoom ? (
+      {list.noRoom ? (
         <Notice tone="warning" data-testid="list-no-room">
-          {noRoom}
+          {list.noRoom}
         </Notice>
       ) : null}
       {shown ? (
@@ -161,7 +161,6 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
           onClose={() => setPicking(false)}
           onPick={(files) => {
             const keys = list.add(files.map((file) => imageValueOf(file)));
-            setNoRoom(keys.length < files.length ? noRoomLine(keys.length) : null);
             // A list it filled has no add button for the picker to give the focus back to.
             if (keys[0] !== undefined && max !== undefined && list.items.length + keys.length >= max) focusItem(keys[0], '.pic');
           }}

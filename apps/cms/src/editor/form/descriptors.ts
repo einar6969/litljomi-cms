@@ -35,7 +35,7 @@ export type FieldDescriptor = {
   images?: true;
   /** A rich-text field whose text may link to PDFs of the library (LB-32); present only when on. */
   documents?: true;
-  /** How a list shows its items (`view`), and the words that go with it; present only when the list names one. */
+  /** How a list shows its items: the module's `view`, else the one made for its kind of item (`defaultView`); absent for boxes. */
   view?: ListView;
   firstLabel?: string;
   words?: ListWords;
@@ -51,12 +51,28 @@ const isChoice = (x: unknown): x is SelectChoice =>
 const isKind = (x: unknown): x is AnyFieldKind =>
   typeof x === 'object' && x !== null && typeof (x as AnyFieldKind).kind === 'string' && typeof (x as AnyFieldKind).label === 'string';
 
+/** Whether a content type has a list picture (`preview.media`). */
+type HasPicture = (type: string) => boolean;
+
+/**
+ * How a list shows its items when its module names no `view`: images as a gallery, one-line texts as
+ * lines, and references as cards where every type they may lead to has a picture. Any other list
+ * shows each item in a box of its own.
+ */
+function defaultView(of: unknown, hasPicture: HasPicture): ListView | undefined {
+  const { kind, multiline, to } = (of ?? {}) as { kind?: string; multiline?: boolean; to?: readonly string[] };
+  if (kind === 'image') return 'gallery';
+  if (kind === 'text' && multiline !== true) return 'lines';
+  if (kind === 'reference' && to !== undefined && to.length > 0 && to.every(hasPicture)) return 'cards';
+  return undefined;
+}
+
 /** The descriptor of one field, nested fields included (a list's item field, a group's fields). */
-function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
+function describeField(key: string, field: AnyFieldKind, hasPicture: HasPicture): FieldDescriptor {
   // Kind-specific options: `max` on text, number and list fields, `multiline` on text, `min` on
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
   // `fields` on group, `still` on video, `images` on rich text. Each is passed only when the field has it.
-  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, view, firstLabel, words, frames, slot } = field as {
+  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, view: named, firstLabel, words, frames, slot } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -74,6 +90,7 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     frames?: readonly ImageFrame[];
     slot?: ImageSlot;
   };
+  const view = field.kind === 'list' ? (named ?? defaultView(of, hasPicture)) : undefined;
   return {
     key,
     kind: field.kind,
@@ -90,13 +107,13 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     ...(field.kind === 'reference' && Array.isArray(to) ? { to: to.filter((x): x is string => typeof x === 'string') } : {}),
     // On publish a list refuses an empty item whatever its item field's own flag, so each item is
     // marked required.
-    ...(field.kind === 'list' && isKind(of) ? { of: { ...describeField(key, of), required: true } } : {}),
-    ...(field.kind === 'group' && typeof fields === 'object' && fields !== null ? { fields: describeFieldSet(fields as Record<string, AnyFieldKind>) } : {}),
+    ...(field.kind === 'list' && isKind(of) ? { of: { ...describeField(key, of, hasPicture), required: true } } : {}),
+    ...(field.kind === 'group' && typeof fields === 'object' && fields !== null ? { fields: describeFieldSet(fields as Record<string, AnyFieldKind>, hasPicture) } : {}),
     ...(field.kind === 'video' ? { still: still === 'required' ? ('required' as const) : ('optional' as const) } : {}),
     // Only when on: a rich-text field without the option is described exactly as before it existed.
     ...(field.kind === 'richText' && images === true ? { images: true as const } : {}),
     ...(field.kind === 'richText' && documents === true ? { documents: true as const } : {}),
-    ...(field.kind === 'list' && view ? { view } : {}),
+    ...(view ? { view } : {}),
     ...(field.kind === 'list' && firstLabel ? { firstLabel } : {}),
     ...(field.kind === 'list' && words ? { words: { ...words } } : {}),
     ...(field.kind === 'image' && frames ? { frames: frames.map(({ label, width, height }) => ({ label, width, height })) } : {}),
@@ -104,12 +121,13 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
   };
 }
 
-function describeFieldSet(fields: Record<string, AnyFieldKind>): FieldDescriptor[] {
-  return Object.entries<AnyFieldKind>(fields).map(([key, field]) => describeField(key, field));
+function describeFieldSet(fields: Record<string, AnyFieldKind>, hasPicture: HasPicture): FieldDescriptor[] {
+  return Object.entries<AnyFieldKind>(fields).map(([key, field]) => describeField(key, field, hasPicture));
 }
 
-export function describeFields(type: ContentType): FieldDescriptor[] {
-  return describeFieldSet(type.fields);
+/** The type's fields for the form. `hasPicture` speaks for the module's types: lists of references are shown as cards by it. */
+export function describeFields(type: ContentType, hasPicture: HasPicture = () => false): FieldDescriptor[] {
+  return describeFieldSet(type.fields, hasPicture);
 }
 
 /** One part of the entry form: its heading (null: none) and the keys of its fields, in order. */

@@ -1,5 +1,5 @@
 @layer components {
-  /* ---- lists with a view of their own (editor/form/lists): a gallery, cards, lines ---- */
+  /* ---- lists (editor/form/lists): their frame, and a gallery, cards and lines ---- */
   .lv {
     display: flex;
     flex-direction: column;
@@ -18,6 +18,18 @@
   .lv-title {
     font: 600 16px/24px var(--display);
     letter-spacing: -0.01em;
+  }
+
+  /* Under its section's heading, or side by side with others: a step smaller. */
+  h3.lv-title,
+  .ed-cols .lv-title {
+    font: 600 14px/20px var(--display);
+  }
+
+  /* Inside a group or another list's item, a label as its neighbours'. */
+  span.lv-title {
+    font: 500 14px/20px var(--body);
+    letter-spacing: 0;
   }
 
   .lv-count {
@@ -389,6 +401,114 @@
     opacity: 0.5;
   }
 
+  /* No entry has a picture: rows of words, each with its mark at the end. */
+  .entry-grid[data-plain] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .entry-grid[data-plain] > .entry-card {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 8px 12px;
+  }
+
+  .entry-grid[data-plain] > .entry-card + .entry-card {
+    border-top: 1px solid var(--muted);
+  }
+
+  .entry-grid[data-plain] > .entry-card:hover {
+    background: var(--subtle);
+  }
+
+  .entry-grid[data-plain] > .entry-card:is(:focus-visible, [aria-selected='true']) {
+    outline: 2px solid var(--ink);
+    border-radius: 6px;
+    outline-offset: -2px;
+  }
+
+  .entry-grid[data-plain] .entry-picture {
+    flex: none;
+    outline: 0;
+  }
+
+  .entry-grid[data-plain] :is(.picker-mark, .entry-taken) {
+    position: static;
+  }
+
+  /* ---- one reference: its entry as a card that opens the picker ---- */
+  .refc {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .refc[data-empty] {
+    border: 1px dashed var(--control);
+    background: none;
+  }
+
+  .refc-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .refc[data-empty] > .refc-main {
+    justify-content: center;
+    gap: 6px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
+  }
+
+  .refc-main:hover:not(:disabled) {
+    background: var(--subtle);
+    color: var(--ink);
+    transition-duration: var(--t-0);
+  }
+
+  .refc-picture {
+    flex: none;
+    width: 72px;
+  }
+
+  .refc-do {
+    flex: none;
+    margin-left: auto;
+    padding-right: 6px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
+  }
+
+  [data-refused] > .fld .refc {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+
+  @media (max-width: 767px) {
+    .refc-do {
+      display: none;
+    }
+  }
+
   .entry-taken {
     position: absolute;
     left: 6px;
@@ -416,6 +536,10 @@
 
   .lines > li + li {
     border-top: 1px solid var(--muted);
+  }
+
+  .lines > li + li:is(.grp *, .li *) {
+    border-top-color: var(--border);
   }
 
   .lines > li:hover {
@@ -455,19 +579,18 @@
     opacity: 0;
   }
 
-  .lines input[type='text'] {
+  textarea.line-text {
     flex: 1;
     min-width: 0;
     min-height: 40px;
-    padding: 8px 10px;
+    padding: 10px;
     border-color: transparent;
     background: transparent;
     font: 400 14px/20px var(--body);
     letter-spacing: 0;
-    text-overflow: ellipsis;
   }
 
-  .lines input[type='text']:focus-visible {
+  textarea.line-text:focus-visible {
     background: var(--canvas);
     outline-offset: -2px;
   }
@@ -477,7 +600,7 @@
     min-height: 52px;
   }
 
-  .lines > li[data-first] input[type='text'] {
+  .lines > li[data-first] textarea.line-text {
     font: 600 16px/24px var(--display);
     letter-spacing: -0.01em;
   }
@@ -509,9 +632,9 @@
       opacity: 1;
     }
 
-    .lines input[type='text'] {
+    textarea.line-text {
       min-height: 44px;
-      padding-inline: 6px;
+      padding: 12px 6px;
     }
   }
 
@@ -673,10 +796,6 @@
   .ed-cols {
     display: grid;
     gap: 32px 40px;
-  }
-
-  .ed-cols .lv-title {
-    font: 600 14px/20px var(--display);
   }
 
   @media (min-width: 1024px) {

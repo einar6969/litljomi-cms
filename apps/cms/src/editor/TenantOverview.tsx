@@ -4,10 +4,10 @@ import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
-import { entryHref } from './entry-url';
 import { EntryThumb } from './EntryThumb';
 import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, overviewTypes, type OverviewEntry, type Read, type StatusSummary } from './overview';
 import type { TenantOverviewData } from './server/tenant-overview';
+import { editingHref } from './structure';
 import { StructureNav } from './StructureNav';
 import { LinkPending } from '@/ui/LinkPending';
 
@@ -68,7 +68,7 @@ function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { 
           return (
             <tr key={row.id} role="row">
               <td role="cell">
-                <Link href={entryHref(tenantSlug, row.type, row)} prefetch={false} className={row.title || named ? 't' : 't text-muted'}>
+                <Link href={editingHref(structure, tenantSlug, row.type, row)} prefetch={false} className={row.title || named ? 't' : 't text-muted'}>
                   {row.title || named || t.entries.untitled}
                   <LinkPending />
                 </Link>
@@ -92,14 +92,14 @@ function RecentTable({ rows, tenantSlug, structure, typeLabel, status, now }: { 
 const siteLabel = (url: string): string => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 /** One waiting entry: its picture, its title, type and time, and its pill. */
-function WaitingRow({ row, tenantSlug, label, singleton, thumb, status, now }: { row: OverviewEntry; tenantSlug: string; label: string | undefined; singleton: boolean; thumb: string | null | undefined; status: Read<StatusSummary>; now: Date }) {
+function WaitingRow({ row, href, tenantSlug, label, singleton, thumb, status, now }: { row: OverviewEntry; href: string; tenantSlug: string; label: string | undefined; singleton: boolean; thumb: string | null | undefined; status: Read<StatusSummary>; now: Date }) {
   // A singleton with no stored title is named by its type, as in the recent table.
   const named = !row.title && singleton && label ? label : null;
   return (
     <li className="wait-row">
       {thumb !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={thumb} /> : null}
       <span className="wait-main">
-        <Link href={entryHref(tenantSlug, row.type, row)} prefetch={false} className={row.title || named ? 't' : 't text-muted'}>
+        <Link href={href} prefetch={false} className={row.title || named ? 't' : 't text-muted'}>
           {row.title || named || t.entries.untitled}
           <LinkPending />
         </Link>
@@ -166,7 +166,7 @@ export function TenantOverview({ tenantSlug, tenantName, givenName, structure, t
             ) : listed.length > 0 ? (
               <ul className="wait-list" data-testid="waiting">
                 {listed.map((row) => (
-                  <WaitingRow key={row.id} row={row} tenantSlug={tenantSlug} label={typeLabel(row.type)} singleton={singletons.has(row.type)} thumb={thumbs.get(row.id)} status={status} now={now} />
+                  <WaitingRow key={row.id} row={row} href={editingHref(structure, tenantSlug, row.type, row)} tenantSlug={tenantSlug} label={typeLabel(row.type)} singleton={singletons.has(row.type)} thumb={thumbs.get(row.id)} status={status} now={now} />
                 ))}
               </ul>
             ) : null}
@@ -206,7 +206,7 @@ export function TenantOverview({ tenantSlug, tenantName, givenName, structure, t
               <ul className="side-list">
                 {pages.map(({ type, label, entry }) => (
                   <li key={type} className="side-row pg-row">
-                    <Link href={`${base}/${encodeURIComponent(type)}`} prefetch={false} className="side-t">
+                    <Link href={editingHref(structure, tenantSlug, type, null)} prefetch={false} className="side-t">
                       {label}
                       <LinkPending />
                     </Link>

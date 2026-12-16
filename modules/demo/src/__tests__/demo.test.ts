@@ -12,7 +12,7 @@ describe('demo module', () => {
     expect(demo.tenant).toBe('demo');
     expect(demo.types.map((t) => t.name)).toEqual(['event', 'notice', 'site-info', 'events-page', 'partner']);
     expect(structureItems(demo).map((s) => s.type)).toEqual(['event', 'partner', 'site-info', 'events-page']);
-    expect(demo.structure[0]).toMatchObject({ group: 'Content' });
+    expect(demo.structure).toMatchObject([{ group: 'Content' }, { group: 'Website' }]);
     expect(isSingleton(demo, 'site-info')).toBe(true);
     expect(isSingleton(demo, 'event')).toBe(false);
     expect(demo.site['site-info']).toBeUndefined();

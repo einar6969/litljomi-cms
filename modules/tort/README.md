@@ -8,15 +8,15 @@ The tenant `tort`, TORT lögmenn (TORT ehf.), a law firm in Reykjavík specialis
 | Site repository | `einar6969/tort-logmenn` (private). Its `README.md` is the site's own reference |
 | Local checkout | `~/litljomi-projects/projects/tort-logmenn/tort-logmenn`. Read the state from the remote |
 | Vercel project | `tort-logmenn`. **Connected to GitHub** since 2026-12-15, and kept so by Einar's decision: a push to the site's `main` goes live, and a push to any other branch makes a public `noindex` preview |
-| State | Live from the CMS since 2026-12-15. Not launched, and nobody from the firm is an editor: [status.md](../../docs/status.md) |
+| State | Live from the CMS since 2026-12-15. Not launched. The firm's first editor was invited on 2026-12-16: [status.md](../../docs/status.md) |
 | **Client workspace** | `~/litljomi-projects/projects/tort-logmenn`. Start with its `CLAUDE.md`. The plan, the model and the contract with the website are the `project/cms-*.md` files there |
 
 ## Rules
 
 - **The site's `main` deploys `tort.litljomi.is`.** Work on a branch; the merge needs Einar's authorization.
-- **The handover is parked at Einar's word** (2026-12-15): the handbook, the contact form's mail settings, invitations, the walkthrough, deleting the site's older deployments, and the launch. No contact with the firm until he says so. **The older deployments hold the content in their code,** texts and portraits, at public addresses of their own, where a withdrawal in the CMS doesn't reach.
+- **The handover is parked at Einar's word** (2026-12-15), but for the first editor's invitation, sent on 2026-12-16: the handbook, the contact form's mail settings, any other invitation, the walkthrough, deleting the site's older deployments, and the launch. No contact with the firm until he says so. **The older deployments hold the content in their code,** texts and portraits, at public addresses of their own, where a withdrawal in the CMS doesn't reach.
 - **The site has no Vercel protection on any address, by Einar's decision** (2026-12-15). [operations.md](../../docs/operations.md), step 11a, says Standard Protection: it doesn't apply here and must not be introduced.
-- **The address is `tort.litljomi.is`.** `tortlogmenn.is` isn't registered: don't use it in configuration or content until Einar says so.
+- **The address is `tort.litljomi.is`, and at the launch it becomes `tortlogmenn.is`** (Einar, 2026-12-16). The domain is registered (ISNIC's register, the same day). Until then don't use `tortlogmenn.is` in configuration or content. **`tort.is` is the firm's older site and stays a site of its own:** the new one treats it as another site, so links to it open in a new tab (decision 99).
 - **Names are final:** the tenant's slug, type and field names, and each field's kind. Loosening a limit, making a required field optional, adding a field and changing a label are free.
 - The client's copy is verbatim. What the firm has yet to confirm is listed in the workspace and holds nothing up.
 - The vendored packages and the generated types are refreshed from here ([operations.md](../../docs/operations.md), section 2), never edited in the site.
@@ -26,6 +26,7 @@ The tenant `tort`, TORT lögmenn (TORT ehf.), a law firm in Reykjavík specialis
 Approved by Einar on 2026-12-15.
 
 - **`lawyer` and `staff` are two types.** Only lawyers have a page, a CV and a place in the home page's groups. It couldn't be one type: a type either has pages or it doesn't, and a site check sees only an entry's id, type, slug and date. Someone who moves from one to the other becomes a new entry.
+- **The menu** (Einar, 2026-12-16): `lawyer` and `staff` are two tabs of „Starfsfólk“, `home` and `about` two tabs of „Uppsetning“, and `practice-page` is edited above the practice areas it introduces. Only where an editor meets them: the types, their addresses and what publishes are as they were.
 - **`home.experience`** is groups of references, so a person is written once. It is optional: its claims about named lawyers are the firm's to withdraw. An unpublished lawyer arrives as `null`, and the site drops the person, a group with nobody left, and the section with no group left. `home` can't be published again until that person is taken out of the group. One lawyer is in no group on purpose.
 - **A published lawyer isn't checked on the home page,** because a check can't see whom `home` refers to. A withdrawn one must be gone from it, whoever it was.
 - **`practice-area.name` holds 40 characters,** since the site sizes it to fill the page's width and a longer one is too small to read on a phone. `summary` and `body` are separate because the home page shows only the first.

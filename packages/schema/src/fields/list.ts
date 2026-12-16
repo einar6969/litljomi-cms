@@ -11,8 +11,11 @@ export interface ListOptions {
   /** Most items, inclusive; drafts too. */
   max?: number;
   /**
-   * How the editor shows the items; without it, each in a box of its own. For the editor only: not
-   * in the content, the schema snapshot or the delivery, so it is changed without a version bump.
+   * How the editor shows the items. Without it the editor goes by what they are: images as a
+   * `gallery`, one-line texts as `lines`, references as `cards` when every type they may lead to has a
+   * list picture (`preview.media`), and anything else each in a box of its own. Named where
+   * `firstLabel` or `words` goes with it. For the editor only: not in the content, the schema
+   * snapshot or the delivery, so it is changed without a version bump.
    * `gallery`: a list of images as a picture gallery. `cards`: a list of references as cards with the
    * entries' pictures, chosen in a visual picker. `lines`: a list of one-line texts as lines.
    */

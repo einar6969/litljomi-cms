@@ -1,6 +1,7 @@
 import 'server-only';
-import { imageFieldPath, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest } from '@litljomi/cms-schema';
+import { imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest, type StructureIntro } from '@litljomi/cms-schema';
 import Link from 'next/link';
+import { unstable_rethrow } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { entryRowId, entrySiteUrl, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
@@ -8,6 +9,7 @@ import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
 import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
+import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import { usableSiteUrl } from '@/editor/overview';
 import { structureLabel } from '@/editor/structure';
@@ -94,6 +96,72 @@ type EditorProps = {
   restored: boolean;
 };
 
+/** What an entry's form needs wherever it is shown: the draft, its history and its publishing state. */
+async function readForm({ tenant, type, client, userId, loaded, restored }: EditorProps) {
+  const { id: entryId, entry } = loaded;
+  const [revisions, initialStatus, siteBase] = await Promise.all([
+    loadRevisionHistory(client, tenant.id, entryId, userId),
+    readPublicationStatus(client, tenant.id, entryId),
+    readSiteBase(client, tenant.id),
+  ]);
+  const published = entry.status === 'published' || entry.status === 'changed';
+  return {
+    tenant: { id: tenant.id, slug: tenant.slug },
+    userId,
+    entryId,
+    fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined),
+    titleKey: type.preview.title,
+    initialData: storedData(entry),
+    initialVersion: entry.draft_version,
+    published,
+    publishedVersion: entry.published_draft_version ?? null,
+    sameAsPublished: entry.status === 'published' && entry.draft_version !== entry.published_draft_version,
+    revisions,
+    restored,
+    initialStatus,
+    // „Afrita slóð“: the entry's own address on the site, for an entry the page found published (a
+    // draft has no address yet); the menu offers it only while it is published.
+    siteUrl: !published ? null : entrySiteUrl(siteBase, getModule(tenant.slug)!.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null }),
+  };
+}
+
+/**
+ * The single page that introduces a list, as the list's page shows it above the rows: the entry's own
+ * form (the same saving, conflicts, history, preview and publishing as at its own address) in a
+ * compact frame. Nothing is created by looking: without an entry it offers to start one. A read that
+ * fails leaves the list as it is, with a way to the introduction's own page.
+ */
+export async function introEditor({ tenant, type, client, userId, intro, restored }: Omit<EditorProps, 'loaded'> & { intro: StructureIntro }): Promise<ReactElement> {
+  const href = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
+  try {
+    const id = await liveSingletonId(client, tenant.id, type.name);
+    const loaded = id === null ? null : await loadEntry(tenant.slug, type.name, id);
+    // Only an entry marked a singleton is the page (as at its own address): else the action answers.
+    if (!loaded || loaded.entry.status === 'archived' || loaded.entry.singleton !== true) return <StartIntro tenantSlug={tenant.slug} type={type.name} label={intro.label} />;
+    if (loaded.entry.schema_version < type.version) return <IntroNotOpen label={intro.label} href={href} />;
+    const form = await readForm({ tenant, type, client, userId, loaded, restored });
+    return <CurrentEntryForm key={loaded.id} {...form} fixedHeading={intro.label} inline={{ publish: intro.publish }} />;
+  } catch (error) {
+    unstable_rethrow(error);
+    console.error('[editor] the introduction could not be read:', error instanceof Error ? error.message : 'unknown error');
+    return <IntroNotOpen label={intro.label} href={href} />;
+  }
+}
+
+/**
+ * The id of the one live entry of a singleton type, or null when it has none or several.
+ * `api.entry_list` under the editor's session, by tenant, type and `archived_at is null`, as
+ * `api.create_singleton_entry` finds it. The view does not say whether the entry is marked a
+ * singleton; `api.entry_detail_by_id` does, and the page checks it there. A database error is
+ * thrown with its code only.
+ */
+export async function liveSingletonId(client: SupabaseClient, tenantId: string, type: string): Promise<string | null> {
+  const { data, error } = await client.from('entry_list').select('id').eq('tenant_id', tenantId).eq('type', type).is('archived_at', null).limit(2);
+  if (error) throw new Error(`entry_list: ${error.code}`);
+  const live = (data ?? []) as { id: string }[];
+  return live.length === 1 ? live[0]!.id : null;
+}
+
 /**
  * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older
  * version, what is shown instead. Nothing here depends on the address it is shown at.
@@ -106,17 +174,15 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
   const manifest = getModule(tenant.slug)!;
-  const [revisions, initialStatus, siteBase, workspace, shortcuts] = outdated || trashed
-    ? [[], undefined, null, null, []]
+  const [form, workspace, shortcuts] = outdated || trashed
+    ? [null, null, []]
     : await Promise.all([
-        loadRevisionHistory(client, tenant.id, entryId, userId),
-        readPublicationStatus(client, tenant.id, entryId),
-        readSiteBase(client, tenant.id),
+        readForm({ tenant, type, client, userId, loaded, restored }),
         readWorkspace(client, tenant, manifest, type.name),
         readShortcuts(client, tenant, manifest, type),
       ]);
   const published = entry.status === 'published' || entry.status === 'changed';
-  const fields = describeFields(type);
+  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);
   const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   // A singleton has no list to go back to: its type's page shows this entry.
   const singleton = isSingleton(manifest, type.name);
@@ -125,8 +191,10 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const stored = storedData(entry);
   const title = previewTitle(type, stored);
   // Back to the list at this entry's row (#e-<id>, ReturnMark); a singleton goes home.
-  const backTo = singleton ? tenantPath : `${tenantPath}/${encodeURIComponent(type.name)}#${entryRowId(entryId)}`;
-  const backName = singleton ? t.entries.backHome : t.entries.back;
+  // A page that introduces a list goes back to that list, where it is shown too.
+  const list = introducedBy(manifest, type.name);
+  const backTo = list ? `${tenantPath}/${encodeURIComponent(list.type)}` : singleton ? tenantPath : `${tenantPath}/${encodeURIComponent(type.name)}#${entryRowId(entryId)}`;
+  const backName = singleton && !list ? t.entries.backHome : t.entries.back;
   const crumbs: Crumb[] = singleton
     ? [{ label: tenant.name, href: tenantPath, name: backName }, { label: listLabel }]
     : [{ label: tenant.name, href: tenantPath }, { label: listLabel, href: backTo, name: backName }, { label: title }];
@@ -137,39 +205,23 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
       <LinkPending />
     </Link>
   );
-  if (!outdated && !trashed) {
+  if (form) {
     // The title is the page's heading, edited in place, when it is one line of text; a single page
     // keeps its name as its heading, and its title field stays in the form.
-    const titleField = describeFields(type).find((f) => f.key === type.preview.title);
+    const titleField = form.fields.find((f) => f.key === type.preview.title);
     const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
-    // „Afrita slóð“: the entry's own address on the site, for an entry the page found published (a
-    // draft has no address yet); the menu offers it only while it is published.
-    const siteUrl = !published ? null : entrySiteUrl(siteBase, manifest.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null });
     return (
       // data-entry: which entry this address shows; a singleton's type address does not carry the id.
       <main className={workspace || type.columns ? 'page page-ed page-wide' : 'page page-ed'} data-entry={entryId}>
         <CurrentEntryForm
           // One form per entry: an address that comes to show another entry starts a new form.
           key={entryId}
-          tenant={{ id: tenant.id, slug: tenant.slug }}
-          userId={userId}
-          entryId={entryId}
-          fields={fields}
-          titleKey={type.preview.title}
-          initialData={stored}
-          initialVersion={entry.draft_version}
-          published={published}
-          publishedVersion={entry.published_draft_version ?? null}
-          sameAsPublished={entry.status === 'published' && entry.draft_version !== entry.published_draft_version}
+          {...form}
           trashable={!singleton}
-          revisions={revisions}
-          restored={restored}
-          initialStatus={initialStatus}
-          back={{ href: backTo, label: singleton ? tenant.name : listLabel, name: backName }}
+          back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName }}
           kicker={type.label}
           fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
           sections={formSections(type, titleInHeading ? type.preview.title : '')}
-          siteUrl={siteUrl}
           columns={type.columns}
           workspace={workspace && { ...workspace, current: type.name }}
           shortcuts={shortcuts}
