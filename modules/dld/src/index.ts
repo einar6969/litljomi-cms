@@ -381,7 +381,11 @@ export default defineModule({
     'site-images': {
       checks(e, release) {
         const expect: LiveCheck['expect'] = has(release.entries('site-images'), e) ? 'present' : 'absent';
-        return [{ path: '/', expect }];
+        // The home page first: „Forskoða“ opens the first page named here (§7.5).
+        return [
+          { path: '/', expect },
+          { path: '/um-okkur', expect },
+        ];
       },
     },
   },
