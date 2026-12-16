@@ -52,14 +52,15 @@ export type ListItems<T> = {
   add: (values: readonly (T | null)[], at?: number) => string[];
   /** The last removal, until the list changes again: what was said of it, and the way back. */
   removed: { line: string; key: string; undo: () => void } | null;
+  /** What the last addition had no room for, until the list changes again. */
+  noRoom: string | null;
   /** What a screen reader is told of the last change. */
   announcement: string;
 };
 
 /**
- * A stored list for the editors that show it their own way (`view`): changed as `ListField` changes
- * it, so each item's `_key` stays with it, a new item gets a fresh one and an empty list is cleared.
- * Two changes before a render both land.
+ * A stored list for the editors that show it, each its own way: each item's `_key` stays with it, a
+ * new item gets a fresh one and an empty list is cleared. Two changes before a render both land.
  */
 export function useListItems<T>({ value, onChange, max, label }: { value: unknown; onChange: (value: unknown) => void; max?: number; label: string }): ListItems<T> {
   const stored = itemsOf(value) as ListItem<T>[] | null;
@@ -69,12 +70,14 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
   }, [value]);
   const [announcement, setAnnouncement] = useState('');
   const [last, setLast] = useState<{ line: string; key: string; before: ListItem<T>[] } | null>(null);
+  const [noRoom, setNoRoom] = useState<string | null>(null);
   const items = stored ?? [];
   const nameOf = useCallback((index: number) => fill(t.editor.list.item, { label, n: index + 1 }), [label]);
 
   const commit = (next: ListItem<T>[]) => {
     latest.current = next;
     setLast(null);
+    setNoRoom(null);
     onChange(next.length === 0 ? undefined : next);
   };
 
@@ -83,6 +86,7 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
     invalid: stored === null,
     full: max !== undefined && items.length >= max,
     nameOf,
+    noRoom,
     announcement,
     move(from, to) {
       const current = latest.current;
@@ -107,6 +111,11 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
       const next = [...latest.current];
       next.splice(at, 0, ...fresh);
       commit(next);
+      if (fresh.length < values.length) {
+        const line = fill(t.editor.list.noRoom, { n: fresh.length });
+        setNoRoom(line);
+        setAnnouncement(line);
+      }
       return fresh.map((item) => item._key);
     },
     removed: last && {

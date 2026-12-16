@@ -314,11 +314,6 @@
   /* The title is the heading: the field itself, borderless. A hairline on hover (always on a touch
      screen) says it can be edited. */
   textarea.ed-title {
-    display: block;
-    min-height: 0;
-    overflow: hidden;
-    resize: none;
-    field-sizing: content;
     padding: 4px 0;
     border: 0;
     border-bottom: 1px solid transparent;

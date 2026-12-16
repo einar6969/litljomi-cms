@@ -69,7 +69,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
       await page.getByRole('button', { name: t.entries.new }).click();
       await page.waitForURL(/\/t\/dld\/project\/[0-9a-f-]{36}$/);
       await page.getByLabel('Titill', { exact: true }).fill(title);
-      await page.getByRole('button', { name: t.editor.list.addFromLibrary }).click();
+      await page.getByRole('button', { name: t.editor.gallery.add }).click();
       const picker = page.getByTestId('library-picker');
       await picker.locator('input[type="file"]').setInputFiles({ name: `verk-${run}-${i}.jpg`, mimeType: 'image/jpeg', buffer: JPEG });
       await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedOne.replace('{n}', '1'), UPLOADED);

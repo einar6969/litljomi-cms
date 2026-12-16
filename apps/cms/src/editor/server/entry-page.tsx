@@ -116,7 +116,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
         readShortcuts(client, tenant, manifest, type),
       ]);
   const published = entry.status === 'published' || entry.status === 'changed';
-  const fields = describeFields(type);
+  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined);
   const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   // A singleton has no list to go back to: its type's page shows this entry.
   const singleton = isSingleton(manifest, type.name);
@@ -140,7 +140,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   if (!outdated && !trashed) {
     // The title is the page's heading, edited in place, when it is one line of text; a single page
     // keeps its name as its heading, and its title field stays in the form.
-    const titleField = describeFields(type).find((f) => f.key === type.preview.title);
+    const titleField = fields.find((f) => f.key === type.preview.title);
     const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
     // „Afrita slóð“: the entry's own address on the site, for an entry the page found published (a
     // draft has no address yet); the menu offers it only while it is published.

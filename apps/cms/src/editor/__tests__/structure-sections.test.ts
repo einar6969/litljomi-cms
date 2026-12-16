@@ -28,13 +28,13 @@ describe('a workspace in the navigation', () => {
   });
 });
 
-// What Einar approved on 2026-12-16; `demo` stays as it was.
+// What Einar approved on 2026-12-16; `demo`, which a new client's module starts from, is grouped as theirs are.
 describe('the sidebars of the tenants', () => {
   const shown = (slug: string) => sidebarSections(getModule(slug)!.structure).map((s) => [s.heading, ...s.items.map((i) => i.label)]);
   it('are grouped as approved', () => {
     expect(shown('dld')).toEqual([['Efni', 'Verk', 'Fréttir', 'Starfsfólk'], ['Vefurinn', 'Uppsetning', 'Upplýsingar']]);
     expect(shown('tort')).toEqual([['Efni', 'Lögmenn', 'Aðrir starfsmenn', 'Starfssvið'], ['Vefurinn', 'Forsíða', 'Um TORT', 'Inngangur að starfssviðum', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']]);
     expect(shown('labak')).toEqual([['Efni', 'Fréttir', 'Kaka ársins'], ['Sambandið', 'Félagsmenn', 'Stjórn', 'Tengiliðaupplýsingar']]);
-    expect(shown('demo')).toEqual([['Content', 'Events', 'Partners'], ['Efnisflokkar', 'Site info', 'Events page']]);
+    expect(shown('demo')).toEqual([['Content', 'Events', 'Partners'], ['Website', 'Site info', 'Events page']]);
   });
 });

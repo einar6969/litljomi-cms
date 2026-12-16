@@ -2,6 +2,7 @@
 // M2-15: the editor inputs for `list` and `group` (spec §5.2): add, remove and reorder (keyboard,
 // move buttons and drag), nested fields rendered through the registry, nested validation messages
 // that point at the right item, and the autosave of a reordered list.
+import { defineType, group, image, reference } from '@litljomi/cms-schema';
 import { list } from '@litljomi/cms-schema/src/fields/list.ts';
 import { text } from '@litljomi/cms-schema/src/fields/text.ts';
 import { act, type ReactElement } from 'react';
@@ -143,12 +144,40 @@ describe('the field registry', () => {
         },
         // A11: the video kind inside a list inside a group.
         { key: 'videos', kind: 'list', label: 'Videos', required: false, max: 3, of: { key: 'videos', kind: 'video', label: 'Video', required: true, still: 'optional' } },
-        // Media library L6: a list of images, the bulk add's case.
-        { key: 'gallery', kind: 'list', label: 'Gallery', required: false, max: 12, of: { key: 'gallery', kind: 'image', label: 'Photo', required: true } },
+        // Media library L6: a list of images, shown as a gallery though the module names no view.
+        { key: 'gallery', kind: 'list', label: 'Gallery', required: false, max: 12, view: 'gallery', of: { key: 'gallery', kind: 'image', label: 'Photo', required: true } },
       ],
     });
     // Only plain data crosses to the client.
     expect(JSON.parse(JSON.stringify(program))).toEqual(program);
+  });
+
+  it('shows a list by its kind of item where the module names no view', () => {
+    const entry = (to: string[]) => list(reference({ label: 'Færsla', to }), { label: 'Færslur' });
+    const type = defineType({
+      name: 'page',
+      version: 1,
+      label: 'Síða',
+      fields: {
+        title: text({ label: 'Titill' }),
+        images: list(image({ label: 'Mynd' }), { label: 'Myndir' }),
+        names: list(text({ label: 'Nafn' }), { label: 'Nöfn' }),
+        paragraphs: list(text({ label: 'Efnisgrein', multiline: true }), { label: 'Efnisgreinar' }),
+        pictured: entry(['project']),
+        mixed: entry(['project', 'note']),
+        parts: list(group({ label: 'Hluti', fields: { lines: list(text({ label: 'Atriði' }), { label: 'Atriði' }) } }), { label: 'Hlutar' }),
+        slogans: list(text({ label: 'Slagorð' }), { label: 'Slagorð', view: 'lines', firstLabel: 'Aðalfyrirsögn' }),
+      },
+      preview: { title: 'title' },
+      orderBy: 'title',
+    });
+    const fields = Object.fromEntries(describeFields(type, (name) => name === 'project').map((f) => [f.key, f]));
+    const views = Object.fromEntries(Object.entries(fields).map(([key, f]) => [key, f.view]));
+    expect(views).toEqual({ title: undefined, images: 'gallery', names: 'lines', paragraphs: undefined, pictured: 'cards', mixed: undefined, parts: undefined, slogans: 'lines' });
+    expect(fields.parts!.of!.fields![0]!.view).toBe('lines');
+    expect(fields.slogans!.firstLabel).toBe('Aðalfyrirsögn');
+    // Nothing is said of pictures: references stay in boxes.
+    expect(describeFields(type).find((f) => f.key === 'pictured')!.view).toBeUndefined();
   });
 });
 
@@ -161,7 +190,8 @@ describe('ListField', () => {
     // An item is required on publish, so its label carries the (aria-hidden) required marker (A10).
     expect($('label[for="field-tags-k1"]')?.textContent).toBe(`${itemName(2)}*`);
     expect($('label[for="field-tags-k1"] [data-required-marker]')?.getAttribute('aria-hidden')).toBe('true');
-    expect($('legend')?.textContent).toBe('Merki');
+    expect($('[role="group"]')?.getAttribute('aria-labelledby')).toBe('field-tags-label');
+    expect($('h2#field-tags-label')?.textContent).toBe('Merki');
   });
 
   it('adds an empty item with a fresh key and focuses its control; typing fills it in', async () => {
@@ -200,6 +230,23 @@ describe('ListField', () => {
     expect(value()).toBeUndefined();
     expect(container.textContent).toContain(t.editor.list.empty);
     expect(document.activeElement?.textContent).toBe(t.editor.list.add);
+  });
+
+  it('says how many of how many, and brings the last removal back with its key and place until the list changes again', async () => {
+    const { value } = await renderList([{ _key: 'a', value: 1 }, { _key: 'b', value: 2 }, { _key: 'c', value: 3 }], { of: numberItem, label: 'Stig', max: 5 });
+    expect($('.lv-count')?.textContent).toBe('3 af 5');
+    await click(buttonNamed(t.editor.list.remove.replace('{item}', itemName(2, 'Stig')))!);
+    expect($('.lv-count')?.textContent).toBe('2 af 5');
+    expect($('.lv-removed')?.textContent).toContain(t.editor.list.gone.replace('{item}', itemName(2, 'Stig')));
+    await click(buttonNamed(t.editor.list.undo)!);
+    expect(value()).toEqual([{ _key: 'a', value: 1 }, { _key: 'b', value: 2 }, { _key: 'c', value: 3 }]);
+    expect(document.activeElement).toBe(handleOf(itemEls()[1]!));
+    expect($('.lv-removed')).toBeNull();
+    // A later change: undoing then would take that change back too, so it is no longer offered.
+    await click(buttonNamed(t.editor.list.remove.replace('{item}', itemName(3, 'Stig')))!);
+    await type($<HTMLInputElement>('#field-tags-a')!, '7');
+    expect($('.lv-removed')).toBeNull();
+    expect(value()).toEqual([{ _key: 'a', value: 7 }, { _key: 'b', value: 2 }]);
   });
 
   it('reorders by keyboard: the arrow keys on the handle move the item, focus stays on it, and the move is announced', async () => {
@@ -255,6 +302,15 @@ describe('ListField', () => {
     expect(listHelp({})).toBeNull();
   });
 
+  it('takes another item once its only one is removed', async () => {
+    const { value } = await renderList(items('a'), { max: 1 });
+    expect(buttonNamed(t.editor.list.add)?.disabled).toBe(true);
+    await click(buttonNamed(t.editor.list.remove.replace('{item}', itemName(1)))!);
+    expect(document.activeElement).toBe(buttonNamed(t.editor.list.add));
+    await click(buttonNamed(t.editor.list.add)!);
+    expect((value() as { value: unknown }[]).map((i) => i.value)).toEqual([null]);
+  });
+
   it('names a stored value that is not a list in an error, and replaces it only when an item is added', async () => {
     const { changes } = await renderList('ekki listi');
     expect($(`#${fieldErrorId('field-tags')}`)?.textContent).toBe(t.editor.invalidStored);
@@ -304,9 +360,11 @@ describe('a list of images (media library L6)', () => {
     assetActions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [1, 2, 3, 4].map(libraryFile) });
   });
 
-  /** Opens "Bæta við úr safni", selects the library's files by number in that order and confirms. */
+  const props = { of: imageItem, label: 'Myndir', view: 'gallery' } as const;
+
+  /** Opens the library, selects its files by number in that order and confirms. */
   async function pick(...numbers: number[]) {
-    await click(buttonNamed(t.editor.list.addFromLibrary)!);
+    await click(buttonNamed(t.editor.gallery.add)!);
     expect(dialog()).not.toBeNull();
     await act(async () => vi.waitFor(() => expect(dialog()!.querySelectorAll('[role="option"]')).toHaveLength(4)));
     const options = [...dialog()!.querySelectorAll<HTMLElement>('[role="option"]')];
@@ -315,18 +373,8 @@ describe('a list of images (media library L6)', () => {
     expect(dialog()).toBeNull();
   }
 
-  it('offers "Bæta við úr safni" beside "Bæta við" for a list of images only', async () => {
-    await renderList([], { of: imageItem, label: 'Myndir' });
-    expect(buttonNamed(t.editor.list.add)).toBeDefined();
-    expect(buttonNamed(t.editor.list.addFromLibrary)).toBeDefined();
-    await act(async () => root.unmount());
-    root = createRoot(container);
-    await renderList(items('a'));
-    expect(buttonNamed(t.editor.list.addFromLibrary)).toBeUndefined();
-  });
-
   it('appends the chosen files in the order chosen, each a new item with its default alt text', async () => {
-    const { value } = await renderList([stored(9, 'Fyrir')], { of: imageItem, label: 'Myndir' });
+    const { value } = await renderList([stored(9, 'Fyrir')], props);
     await pick(3, 2, 1);
     const list = value() as { _key: string; value: unknown }[];
     expect(list.map((i) => i.value)).toEqual([
@@ -342,26 +390,30 @@ describe('a list of images (media library L6)', () => {
   });
 
   it("takes what fits under the list's max and says how many there was room for", async () => {
-    const { value } = await renderList([stored(9)], { of: imageItem, label: 'Myndir', max: 3 });
+    const { value } = await renderList([stored(9)], { ...props, max: 3 });
     await pick(1, 2, 3, 4);
     expect((value() as { value: { _ref: string } }[]).map((i) => i.value._ref)).toEqual([id(9), id(1), id(2)]);
     const said = t.editor.list.noRoom.replace('{n}', '2');
     expect($('[data-testid="list-no-room"]')?.textContent).toBe(said);
     expect($('[data-testid="list-announcement"]')?.textContent).toBe(said);
-    // Full now: neither way of adding is offered.
-    expect(buttonNamed(t.editor.list.addFromLibrary)?.disabled).toBe(true);
-    expect(buttonNamed(t.editor.list.add)?.disabled).toBe(true);
+    // Full now: no place for another.
+    expect(buttonNamed(t.editor.gallery.add)).toBeUndefined();
+    // Said of that addition only: gone once the list changes.
+    await press(handleOf(itemEls()[0]!), 'ArrowRight');
+    expect($('[data-testid="list-no-room"]')).toBeNull();
+    expect($('[data-testid="list-announcement"]')?.textContent).toBe(t.editor.list.moved.replace('{item}', 'Mynd 1').replace('{n}', '2').replace('{total}', '3'));
   });
 
   it('removes the item when its image is removed, instead of leaving an empty item (probe section 14, item 6)', async () => {
-    const { value } = await renderList([stored(1), stored(2)], { of: imageItem, label: 'Myndir' });
-    const removeImage = $$<HTMLButtonElement>('button').filter((b) => b.textContent === t.editor.image.remove);
-    expect(removeImage).toHaveLength(2);
-    await click(removeImage[0]!);
+    const { value } = await renderList([stored(1), stored(2)], props);
+    const removeFirst = async () => {
+      await click($<HTMLButtonElement>('li[data-item-key] .pic')!);
+      await click([...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === t.editor.image.remove)!);
+    };
+    await removeFirst();
     expect(value()).toEqual([stored(2)]);
     expect($('[data-testid="list-announcement"]')?.textContent).toBe(t.editor.list.removed.replace('{item}', 'Mynd 1'));
-    expect(document.activeElement).toBe(handleOf(itemEls()[0]!));
-    await click($$<HTMLButtonElement>('button').find((b) => b.textContent === t.editor.image.remove)!);
+    await removeFirst();
     expect(value()).toBeUndefined();
   });
 });
@@ -424,6 +476,32 @@ describe('GroupField', () => {
     await renderGroup(['x']);
     expect($(`#${fieldErrorId('field-info')}`)?.textContent).toBe(t.editor.invalidStored);
     expect($('#field-info')?.getAttribute('aria-describedby')).toBe(fieldErrorId('field-info'));
+  });
+});
+
+describe('a list inside another field', () => {
+  it('is named as a label, where a list of the form itself is named as a heading', async () => {
+    const inner: FieldDescriptor = { key: 'lines', kind: 'list', label: 'Atriði', required: false, view: 'lines', of: { key: 'lines', kind: 'text', label: 'Atriði', required: true } };
+    const part: FieldDescriptor = { key: 'parts', kind: 'group', label: 'Hluti', required: true, fields: [inner] };
+    await renderList([{ _key: 'p', value: { lines: items('a') } }], { of: part, label: 'Hlutar' });
+    expect($('#field-tags-label')?.tagName).toBe('H2');
+    expect($('#field-tags-p-lines-label')?.tagName).toBe('SPAN');
+  });
+
+  it('brings its own removal back, and leaves the list around it as it is', async () => {
+    const inner: FieldDescriptor = { key: 'scores', kind: 'list', label: 'Stig', required: false, of: numberItem };
+    const part: FieldDescriptor = { key: 'parts', kind: 'group', label: 'Hluti', required: true, fields: [{ key: 'name', kind: 'text', label: 'Nafn', required: false }, inner] };
+    const before = [
+      { _key: 'p', value: { name: 'A', scores: [{ _key: 'a', value: 1 }, { _key: 'b', value: 2 }] } },
+      { _key: 'q', value: { name: 'B' } },
+    ];
+    const { value } = await renderList(before, { of: part, label: 'Hlutar' });
+    await click(buttonNamed(t.editor.list.remove.replace('{item}', itemName(1, 'Stig')))!);
+    expect((value() as typeof before)[0]!.value.scores).toEqual([{ _key: 'b', value: 2 }]);
+    // An edit beside it, in the other item, is kept by the undo.
+    await type($<HTMLInputElement>('#field-tags-q-name')!, 'C');
+    await click(buttonNamed(t.editor.list.undo)!);
+    expect(value()).toEqual([before[0], { _key: 'q', value: { name: 'C' } }]);
   });
 });
 
