@@ -105,6 +105,45 @@ describe('useWorkspacePages', () => {
     expect(text()).toBe('home:published services:changed images:published true');
   });
 
+  // This page is confirmed on the site, and the editor comes back to the browser tab while the read
+  // made after that is still on its way: two reads, both from after the confirmation.
+  const twoAfterLive = async () => {
+    const answers: ((rows: Rows) => void)[] = [];
+    const read = vi.fn(() => new Promise<Rows>((resolve) => answers.push(resolve)));
+    await render(<Shown live={false} read={read} />);
+    await render(<Shown live read={read} />);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+    expect(read).toHaveBeenCalledTimes(3);
+    return (n: number, rows: Rows) => act(async () => answers[n]!(rows));
+  };
+  const waiting = () => [row('home', 'published'), row('services', 'changed'), row('images', 'published')];
+
+  it('a read that a newer one overtook still counts when the newer one fails', async () => {
+    for (const order of [[1, 2], [2, 1]]) {
+      const answer = await twoAfterLive();
+      for (const n of order) await answer(n, n === 1 ? waiting() : null);
+      expect(text()).toBe('home:published services:changed images:published true');
+      await render(<></>);
+    }
+  });
+
+  it('a newer read is enough when the one made at the confirmation fails', async () => {
+    const answer = await twoAfterLive();
+    await answer(1, null);
+    expect(text()).toContain('false');
+    await answer(2, waiting());
+    expect(text()).toBe('home:published services:changed images:published true');
+  });
+
+  it('a read from before the confirmation that answers after it is not enough', async () => {
+    const answer = await twoAfterLive();
+    await answer(0, waiting());
+    expect(text()).toBe('home:published services:changed images:published false');
+    await answer(1, null);
+    await answer(2, null);
+    expect(text()).toContain('false');
+  });
+
   it('keeps what it has when a read fails, and does not speak of the others from it', async () => {
     await render(<Shown live read={async () => null} />);
     expect(text()).toBe('home:published services:published images:published false');

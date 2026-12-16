@@ -355,7 +355,7 @@ export const is = {
       closeAll: 'Loka öllum',
       openItem: 'Opna {item}',
       closeItem: 'Loka {item}',
-      // The editorial workspace's copy batch (DRAFT until Einar's look): lists with a view of their own.
+      // The editorial workspace's copy batch (approved by Einar, 2026-12-16): lists with a view of their own.
       count: '{n} af {max}',
       gone: 'Fjarlægt: {item}.',
       undo: 'Afturkalla',
@@ -366,7 +366,7 @@ export const is = {
       first: 'Færa fremst',
       more: 'Fleiri aðgerðir: {item}',
     },
-    // DRAFT, as above: a list of images as a gallery, and the panel that edits one.
+    // The same batch: a list of images as a gallery, and the panel that edits one.
     gallery: {
       add: 'Bæta við mynd',
       altMissing: '{n} án alt-texta',
@@ -378,7 +378,7 @@ export const is = {
       focalShared: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum næst þegar eitthvað er birt.',
       edit: 'Breyta',
     },
-    // DRAFT, as above: the tabs of a workspace (several single pages edited side by side).
+    // The same batch: the tabs of a workspace (several single pages edited side by side).
     workspace: {
       // Beside a tab whose page has changes that are not on the site.
       unpublished: 'Óbirt',
@@ -388,7 +388,7 @@ export const is = {
       othersWait: 'Óbirtar breytingar eru enn í',
       and: 'og',
     },
-    // DRAFT, as above: a list of references as cards. A module may give its own words (`words`).
+    // The same batch: a list of references as cards. A module may give its own words (`words`).
     cards: {
       words: {
         choose: 'Velja færslu',

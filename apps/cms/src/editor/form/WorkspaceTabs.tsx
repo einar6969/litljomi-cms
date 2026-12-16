@@ -19,39 +19,36 @@ const readStatuses: Read = async (tenantId, types) => {
 /**
  * The pages of the workspace as they are now: as the server read them, and read again as the form opens
  * (the browser's Back brings a page as it was when it was left), when the editor comes back to the
- * browser tab, and once this page's own publication has been confirmed. The newest read wins; one that
- * fails keeps what is shown. `afterLive`: the read made after that confirmation has answered, so what
- * is said of the others then is not from before it.
+ * browser tab, and once this page's own publication has been confirmed. An answer is shown unless one to
+ * a later read is already there, so a read that fails takes nothing from the one it overtook.
+ * `afterLive`: what is shown comes from a read made after that confirmation, so what is said of the
+ * others then is not from before it.
  */
 export function useWorkspacePages({ workspace, tenantId, live, read = readStatuses }: { workspace: Workspace | null; tenantId: string; live: boolean; read?: Read }): { pages: WorkspacePage[]; afterLive: boolean } {
-  const [pages, setPages] = useState<WorkspacePage[]>(workspace?.pages ?? []);
-  const [afterLive, setAfterLive] = useState(false);
-  const newest = useRef(0);
-  const refresh = useCallback(async () => {
-    if (workspace === null) return false;
-    const mine = (newest.current += 1);
-    const rows = await read(tenantId, workspace.pages.map((page) => page.type)).catch(() => null);
-    if (rows !== null && mine === newest.current) setPages(withStatuses(workspace.pages, rows));
-    return rows !== null;
+  // Reads are numbered in the order they are made; 0 is what the server read.
+  const [shown, setShown] = useState<{ pages: WorkspacePage[]; from: number }>({ pages: workspace?.pages ?? [], from: 0 });
+  const [liveFrom, setLiveFrom] = useState<number | null>(null);
+  const made = useRef(0);
+  const refresh = useCallback((): number => {
+    const from = (made.current += 1);
+    if (workspace !== null)
+      void read(tenantId, workspace.pages.map((page) => page.type))
+        .catch(() => null)
+        .then((rows) => {
+          if (rows !== null) setShown((was) => (from > was.from ? { pages: withStatuses(workspace.pages, rows), from } : was));
+        });
+    return from;
   }, [workspace, tenantId, read]);
   useEffect(() => {
-    void refresh();
+    refresh();
     const look = () => {
-      if (document.visibilityState === 'visible') void refresh();
+      if (document.visibilityState === 'visible') refresh();
     };
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   }, [refresh]);
-  useEffect(() => {
-    setAfterLive(false);
-    if (!live) return;
-    let here = true;
-    void refresh().then((answered) => here && setAfterLive(answered));
-    return () => {
-      here = false;
-    };
-  }, [live, refresh]);
-  return { pages, afterLive };
+  useEffect(() => setLiveFrom(live ? refresh() : null), [live, refresh]);
+  return { pages: shown.pages, afterLive: liveFrom !== null && shown.from >= liveFrom };
 }
 
 type TabsProps = {
