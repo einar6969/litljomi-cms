@@ -106,6 +106,8 @@ export interface WorkspaceItem extends StructureItem {
     published: string;
     /** The name after „í“, where unpublished changes are said to be: „Forsíðu“. */
     within: string;
+    /** What stands before `within` where it isn't „í“: „á síðunni“. */
+    before?: string;
   };
 }
 
@@ -212,7 +214,7 @@ function checkStructure(m: ModuleManifest): void {
       if ((singleton === true) !== single) throw new Error(`structure: workspace "${workspace}" holds single pages or lists, not both`);
       if (!single) continue;
       const { words } = item as WorkspaceItem;
-      if (blank(words?.publish) || blank(words?.published) || blank(words?.within)) throw new Error(`structure: type "${type}" needs its words in workspace "${workspace}"`);
+      if (blank(words?.publish) || blank(words?.published) || blank(words?.within) || (words.before !== undefined && blank(words.before))) throw new Error(`structure: type "${type}" needs its words in workspace "${workspace}"`);
     }
   }
   const seen = new Set<string>();

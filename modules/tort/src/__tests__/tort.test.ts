@@ -64,7 +64,7 @@ describe('tort module', () => {
     expect(introducedBy(tort, 'practice-page')?.intro?.publish).toBe('Birta inngang');
     expect(workspaceOf(tort, 'about')?.items.map((i) => Object.values(i.words))).toEqual([
       ['Birta forsíðu', 'Forsíða hefur verið birt.', 'Forsíðu'],
-      ['Birta „Um TORT“', 'Síðan „Um TORT“ hefur verið birt.', '„Um TORT“'],
+      ['Birta „Um TORT“', 'Síðan „Um TORT“ hefur verið birt.', 'á síðunni', '„Um TORT“'],
     ]);
     expect(type('lawyer').sections!.map((x) => x.label)).toEqual(['Grunnupplýsingar', 'Kynning og ferill']);
     expect(type('home').sections!.map((x) => x.label)).toEqual(['Inngangur', 'Þjónusta', 'Reynsla']);

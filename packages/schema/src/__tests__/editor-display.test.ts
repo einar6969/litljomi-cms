@@ -62,6 +62,8 @@ describe('a workspace', () => {
     expect(of([page('home')])).toThrow('at least two');
     expect(of([page('home'), page('news', { singleton: false as never })])).toThrow('single pages or lists, not both');
     expect(of([page('home'), page('images', { words: { ...words, within: ' ' } })])).toThrow('needs its words');
+    expect(of([page('home'), page('images', { words: { ...words, before: ' ' } })])).toThrow('needs its words');
+    expect(of([page('home'), page('images', { words: { ...words, before: 'á síðunni' } })])).not.toThrow();
     expect(of([page('home'), page('home')])).toThrow('listed twice');
   });
 });

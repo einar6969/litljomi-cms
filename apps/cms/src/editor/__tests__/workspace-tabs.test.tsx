@@ -67,6 +67,19 @@ describe('OthersWait', () => {
     expect(text()).toBe('Forsíða hefur verið birt. Óbirtar breytingar eru enn í Þjónustu og Stökum myndum.');
   });
 
+  it('puts a page’s own words before its name, and says shared ones once', async () => {
+    const [home, services, images] = pages('published', 'changed', 'changed') as [WorkspacePage, WorkspacePage, WorkspacePage];
+    const about = { ...images, words: { ...images.words, before: 'á síðunni', within: '„Um okkur“' } };
+    await show([home, about], true);
+    expect(text()).toBe('Forsíða hefur verið birt. Óbirtar breytingar eru enn á síðunni „Um okkur“.');
+    // The name alone is the link.
+    expect(container.querySelector('a')!.textContent).toBe('„Um okkur“');
+    await show([home, services, about], true);
+    expect(text()).toBe('Forsíða hefur verið birt. Óbirtar breytingar eru enn í Þjónustu og á síðunni „Um okkur“.');
+    await show([home, about, services], true);
+    expect(text()).toBe('Forsíða hefur verið birt. Óbirtar breytingar eru enn á síðunni „Um okkur“ og í Þjónustu.');
+  });
+
   it('says nothing before this page saw its own publication confirmed, nor when nothing else waits', async () => {
     await show(pages('published', 'changed', 'published'), false);
     expect(text()).toBe('');
