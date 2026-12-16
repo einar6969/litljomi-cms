@@ -10,6 +10,9 @@ import { PERSONA_PASSWORD } from './support/personas';
 import { submitSignIn } from './support/sign-in';
 import { expect, test } from './support/test';
 
+// One test of many steps: a control that never comes fails its step, not the whole four minutes.
+test.use({ actionTimeout: 20_000 });
+
 const SAVED = { timeout: 15_000 };
 const DECIDED = { timeout: 60_000 };
 const run = randomBytes(3).toString('hex');
@@ -185,10 +188,13 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await page.route('**/rest/v1/publication_status*', unread);
     await publish(page).click();
     await onEdge('.intro');
+    await page.unroute('**/rest/v1/publication_status*', unread);
     // The full editor's bar, which lost it in December: the line is the bar's, not the status's.
     await page.goto(OWN);
+    await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, DECIDED);
     await page.getByRole('textbox', { name: 'Inngangur' }).fill(`Í síma, aftur ${run}`);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    await page.route('**/rest/v1/publication_status*', unread);
     await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await onEdge('.bar');
     await page.unroute('**/rest/v1/publication_status*', unread);
