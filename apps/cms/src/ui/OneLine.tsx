@@ -30,7 +30,8 @@ export function OneLine({ value, onChange, onKeyDown, className = '', ...props }
       className={`one-line ${className}`.trim()}
       value={value}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') e.preventDefault();
+        // Enter that ends a composed character belongs to the keyboard's own input method.
+        if (e.key === 'Enter' && !e.nativeEvent.isComposing) e.preventDefault();
         onKeyDown?.(e);
       }}
       onChange={(e) => onChange(e.target.value.replace(/[\r\n]+/g, ' '))}

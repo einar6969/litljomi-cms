@@ -302,6 +302,15 @@ describe('ListField', () => {
     expect(listHelp({})).toBeNull();
   });
 
+  it('takes another item once its only one is removed', async () => {
+    const { value } = await renderList(items('a'), { max: 1 });
+    expect(buttonNamed(t.editor.list.add)?.disabled).toBe(true);
+    await click(buttonNamed(t.editor.list.remove.replace('{item}', itemName(1)))!);
+    expect(document.activeElement).toBe(buttonNamed(t.editor.list.add));
+    await click(buttonNamed(t.editor.list.add)!);
+    expect((value() as { value: unknown }[]).map((i) => i.value)).toEqual([null]);
+  });
+
   it('names a stored value that is not a list in an error, and replaces it only when an item is added', async () => {
     const { changes } = await renderList('ekki listi');
     expect($(`#${fieldErrorId('field-tags')}`)?.textContent).toBe(t.editor.invalidStored);
@@ -477,6 +486,22 @@ describe('a list inside another field', () => {
     await renderList([{ _key: 'p', value: { lines: items('a') } }], { of: part, label: 'Hlutar' });
     expect($('#field-tags-label')?.tagName).toBe('H2');
     expect($('#field-tags-p-lines-label')?.tagName).toBe('SPAN');
+  });
+
+  it('brings its own removal back, and leaves the list around it as it is', async () => {
+    const inner: FieldDescriptor = { key: 'scores', kind: 'list', label: 'Stig', required: false, of: numberItem };
+    const part: FieldDescriptor = { key: 'parts', kind: 'group', label: 'Hluti', required: true, fields: [{ key: 'name', kind: 'text', label: 'Nafn', required: false }, inner] };
+    const before = [
+      { _key: 'p', value: { name: 'A', scores: [{ _key: 'a', value: 1 }, { _key: 'b', value: 2 }] } },
+      { _key: 'q', value: { name: 'B' } },
+    ];
+    const { value } = await renderList(before, { of: part, label: 'Hlutar' });
+    await click(buttonNamed(t.editor.list.remove.replace('{item}', itemName(1, 'Stig')))!);
+    expect((value() as typeof before)[0]!.value.scores).toEqual([{ _key: 'b', value: 2 }]);
+    // An edit beside it, in the other item, is kept by the undo.
+    await type($<HTMLInputElement>('#field-tags-q-name')!, 'C');
+    await click(buttonNamed(t.editor.list.undo)!);
+    expect(value()).toEqual([before[0], { _key: 'q', value: { name: 'C' } }]);
   });
 });
 
