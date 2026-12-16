@@ -401,6 +401,114 @@
     opacity: 0.5;
   }
 
+  /* No entry has a picture: rows of words, each with its mark at the end. */
+  .entry-grid[data-plain] {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .entry-grid[data-plain] > .entry-card {
+    flex-direction: row-reverse;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 48px;
+    padding: 8px 12px;
+    border-radius: 6px;
+  }
+
+  .entry-grid[data-plain] > .entry-card + .entry-card {
+    border-top: 1px solid var(--muted);
+  }
+
+  .entry-grid[data-plain] > .entry-card:hover {
+    background: var(--subtle);
+  }
+
+  .entry-grid[data-plain] > .entry-card:is(:focus-visible, [aria-selected='true']) {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+
+  .entry-grid[data-plain] .entry-picture {
+    flex: none;
+    outline: 0;
+  }
+
+  .entry-grid[data-plain] :is(.picker-mark, .entry-taken) {
+    position: static;
+  }
+
+  /* ---- one reference: its entry as a card that opens the picker ---- */
+  .refc {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    min-width: 0;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+  }
+
+  .refc[data-empty] {
+    border: 1px dashed var(--control);
+    background: none;
+  }
+
+  .refc-main {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .refc[data-empty] > .refc-main {
+    justify-content: center;
+    gap: 6px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
+  }
+
+  .refc-main:hover:not(:disabled) {
+    background: var(--subtle);
+    color: var(--ink);
+    transition-duration: var(--t-0);
+  }
+
+  .refc-picture {
+    flex: none;
+    width: 72px;
+  }
+
+  .refc-do {
+    flex: none;
+    margin-left: auto;
+    padding-right: 6px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
+  }
+
+  [data-refused] > .fld .refc {
+    border-color: var(--danger);
+    background: var(--danger-bg);
+  }
+
+  @media (max-width: 767px) {
+    .refc-do {
+      display: none;
+    }
+  }
+
   .entry-taken {
     position: absolute;
     left: 6px;

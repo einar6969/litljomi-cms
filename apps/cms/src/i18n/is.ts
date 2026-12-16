@@ -474,7 +474,6 @@ export const is = {
       },
     },
     reference: {
-      none: '— Engin færsla valin —',
       loading: 'Sæki færslur…',
       // H2 (DRAFT): the archive is gone; a deleted entry is in the trash or deleted for good.
       missing: 'Valin færsla finnst ekki (henni hefur verið eytt)',

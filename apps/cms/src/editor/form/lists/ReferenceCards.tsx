@@ -1,15 +1,13 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { AssetCrop } from '@/editor/media/asset-view';
-import type { ReferenceOption } from '@/editor/server/reference-options';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
-import { loadReferenceOptions } from '../reference-loader';
 import { useRefusedItems } from '../refused-items';
 import { useEditorTenant } from '../tenant-context';
 import { Grip, useDragOrder, useSettle } from './drag-order';
@@ -17,11 +15,7 @@ import { CARD_RATIO, EntryName, EntryPicker } from './EntryPicker';
 import { ListFrame, useFocusItem } from './ListFrame';
 import { fill, useListItems } from './list-items';
 import { sharedTitles } from './reference-cards';
-
-type ReferenceValue = { _ref: string; _kind: 'entry' };
-type Loaded = { options: ReferenceOption[]; truncated: boolean; facets: string[] };
-
-const refOf = (value: unknown): string | null => (typeof value === 'object' && value !== null && (value as ReferenceValue)._kind === 'entry' ? (value as ReferenceValue)._ref : null);
+import { refOf, useReferenceOptions, type ReferenceValue } from './use-reference-options';
 
 /**
  * A list of references as cards (`view: 'cards'`): each entry's picture, title and place, and an empty
@@ -40,23 +34,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();
 
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [failure, setFailure] = useState<'auth' | 'error' | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  const types = (of?.to ?? []).join(',');
-  useEffect(() => {
-    let live = true;
-    setFailure(null);
-    void loadReferenceOptions(tenant.slug, types === '' ? [] : types.split(',')).then((result) => {
-      if (!live) return;
-      if (result.ok) setLoaded({ options: result.options, truncated: result.truncated, facets: result.facets });
-      else setFailure(result.code === 'auth' ? 'auth' : 'error');
-    });
-    return () => {
-      live = false;
-    };
-  }, [tenant.slug, types, attempt]);
-  const byId = useMemo(() => new Map(loaded?.options.map((option) => [option.id, option])), [loaded]);
+  const { loaded, failure, retry } = useReferenceOptions(of?.to ?? []);
   const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
 
   /**
@@ -74,7 +52,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
 
   const nameFor = (index: number): string => {
     const ref = refOf(list.items[index]?.value);
-    const option = ref === null ? undefined : byId.get(ref);
+    const option = ref === null ? undefined : loaded?.byId.get(ref);
     return option ? `${list.nameOf(index)}: ${option.title ?? t.entries.untitled}` : list.nameOf(index);
   };
   const remove = (index: number) => {
@@ -89,7 +67,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
       <ol ref={root} className="pics pics-cards" data-places={max}>
         {list.items.map((item, index) => {
           const ref = refOf(item.value);
-          const option = ref === null ? undefined : byId.get(ref);
+          const option = ref === null ? undefined : loaded?.byId.get(ref);
           const gone = loaded !== null && ref !== null && !option;
           return (
             <li
@@ -163,7 +141,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
         <Notice as="div" tone="error" role="alert">
           <p>{failure === 'auth' ? t.editor.signedOut : t.editor.reference.loadError}</p>
           <div className="note-acts">
-            <Button size="sm" onClick={() => setAttempt((n) => n + 1)}>
+            <Button size="sm" onClick={retry}>
               {t.editor.retry}
             </Button>
           </div>

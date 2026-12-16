@@ -13,17 +13,28 @@ import { ListFrame, ListHeading } from '../lists/ListFrame';
 import { fill, useListItems } from '../lists/list-items';
 import { ReferenceCards } from '../lists/ReferenceCards';
 import { TextLines } from '../lists/TextLines';
+import { refOf, useReferenceOptions, type LoadedReferences } from '../lists/use-reference-options';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems, useRefusedItems } from '../refused-items';
 
 /**
- * A closed item's summary (Phase C, Reitir): the value of its first text field, when the item is a
- * group that has one and it is filled in; otherwise nothing, and the item's name stands alone.
+ * What a closed item is known by: the first of its group's fields that is a text or a reference
+ * (Phase C, Reitir). A reference is known by its entry's title, so the entries are read for it.
  */
-export function itemSummary(of: FieldDescriptor | undefined, value: unknown): string | null {
-  if (of?.kind !== 'group' || typeof value !== 'object' || value === null) return null;
-  const first = of.fields?.find((f) => f.kind === 'text');
-  const text = first ? (value as Record<string, unknown>)[first.key] : undefined;
-  return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
+const summaryField = (of: FieldDescriptor | undefined): FieldDescriptor | undefined => (of?.kind === 'group' ? of.fields?.find((f) => f.kind === 'text' || f.kind === 'reference') : undefined);
+
+/**
+ * A closed item's summary: that field's text, or the title of the entry it refers to; one that is gone
+ * says so. Null when there is nothing to say yet, and the item's name stands alone.
+ */
+export function itemSummary(field: FieldDescriptor | undefined, value: unknown, loaded: LoadedReferences | null): string | null {
+  if (!field || typeof value !== 'object' || value === null) return null;
+  const own = (value as Record<string, unknown>)[field.key];
+  if (field.kind === 'text') return typeof own === 'string' && own.trim() !== '' ? own.trim() : null;
+  const ref = refOf(own);
+  if (ref === null || loaded === null) return null;
+  const entry = loaded.byId.get(ref);
+  if (entry) return entry.title ?? t.entries.untitled;
+  return loaded.truncated ? null : t.editor.cards.missing;
 }
 
 /** After a render: focus an item's handle, a new item's first control, or the add button. */
@@ -121,6 +132,8 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
   const refusedItems = useRefusedItems();
   // Local state only. A new item, and one a refusal's link names, opens.
   const collapsible = of?.kind === 'group';
+  const known = summaryField(of);
+  const { loaded } = useReferenceOptions(known?.to ?? []);
   useEffect(() => {
     const ol = root.current;
     if (!ol || !collapsible) return;
@@ -158,7 +171,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
           const say = (s: string) => fill(s, { item: name });
           const closed = collapsible && !open.has(item._key);
           const bodyId = `${id}-${item._key}-body`;
-          const summary = collapsible ? itemSummary(of, item.value) : null;
+          const summary = itemSummary(known, item.value, loaded);
           return (
             <li
               key={item._key}

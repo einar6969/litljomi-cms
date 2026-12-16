@@ -1,90 +1,123 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import type { ReferenceOption } from '@/editor/server/reference-options';
+import { useMemo, useRef, useState } from 'react';
+import { AssetCrop } from '@/editor/media/asset-view';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
-import { Field, fieldErrorId, fieldHelpId } from '@/ui/Field';
+import { describedByOf, fieldErrorId, fieldHelpId, RequiredMarker } from '@/ui/Field';
+import { Icon } from '@/ui/Icon';
 import type { FieldProps } from '../field-registry';
-import { loadReferenceOptions } from '../reference-loader';
+import { CARD_RATIO, EntryName, EntryPicker } from '../lists/EntryPicker';
+import { hasPictures, sharedTitles } from '../lists/reference-cards';
+import { refOf, useReferenceOptions, type ReferenceValue } from '../lists/use-reference-options';
 import { useEditorTenant } from '../tenant-context';
 
-/** The stored value of a reference field: the standard entry reference (§4.3). */
-type ReferenceValue = { _ref: string; _kind: 'entry' };
-
-type Loaded = { options: ReferenceOption[]; truncated: boolean };
-type Failure = 'error' | 'auth';
-
-const refOf = (value: unknown): string | null => {
-  if (typeof value !== 'object' || value === null) return null;
-  const { _ref, _kind } = value as Partial<ReferenceValue>;
-  return typeof _ref === 'string' && _kind === 'entry' ? _ref : null;
-};
-
-const optionText = (option: ReferenceOption): string =>
-  `${option.title ?? t.entries.untitled} (${t.entries.statuses[option.status] ?? option.status})`;
-
 /**
- * A reference to another entry (§5.2): a picker over the entries of the field's allowed types in
- * the editor's own tenant, read with the editor's session (`loadReferenceOptions`: the tenant's reference-options route, §4.5), each
- * shown with its title and status. Choosing one stores `{ _ref, _kind: 'entry' }`; choosing none
- * clears the field. A chosen entry that is not published gets a hint: publishing refuses a
- * reference to an unpublished entry (§6.2 step 5). A stored reference the list does not hold
- * (archived, deleted, or past the list's limit) stays as it is until the editor picks another. A failed load shows the error
- * and a retry; the picker stays disabled until the list is there.
+ * A reference to another entry (§5.2): the chosen entry as a card, with its picture when its type has
+ * one, which opens the picker the lists of references use. Choosing one stores
+ * `{ _ref, _kind: 'entry' }`; taking it out clears the field. A chosen entry that is not published gets
+ * a hint: publishing refuses a reference to an unpublished entry (§6.2 step 5). A stored reference the
+ * entries do not hold (deleted, or past the read's limit) says so and stays until the editor decides.
+ * A failed read shows the error and a retry; nothing can be chosen until the entries are there.
  */
 export function ReferenceField({ id, label, required, value, onChange, to = [] }: FieldProps) {
   const tenant = useEditorTenant();
+  const words = t.editor.cards.words;
   const ref = refOf(value);
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
-  const [failure, setFailure] = useState<Failure | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  // The allowed types as a stable dependency (the descriptor's array is a new one each render).
-  const types = to.join(',');
+  const { loaded, failure, retry } = useReferenceOptions(to);
+  const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
+  const [picking, setPicking] = useState(false);
+  // One button, whether the field is empty or not, so the focus stays on it as that changes.
+  const button = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    let live = true;
-    setFailure(null);
-    loadReferenceOptions(tenant.slug, types === '' ? [] : types.split(','))
-      .then((result) => {
-        if (!live) return;
-        if (result.ok) setLoaded({ options: result.options, truncated: result.truncated });
-        else setFailure(result.code === 'auth' ? 'auth' : 'error');
-      })
-      .catch(() => live && setFailure('error'));
-    return () => {
-      live = false;
-    };
-  }, [tenant.slug, types, attempt]);
-
-  const chosen = ref === null ? null : (loaded?.options.find((o) => o.id === ref) ?? null);
-  // Archived entries are not listed, so a listed entry that is not published is a draft.
-  const unpublished = chosen?.status === 'draft';
-  const help = loaded === null ? (failure === null ? t.editor.reference.loading : null) : unpublished ? t.editor.reference.unpublished : loaded.truncated ? t.editor.reference.truncated : null;
-  const describedBy = [help ? fieldHelpId(id) : null, failure ? fieldErrorId(id) : null].filter(Boolean).join(' ') || undefined;
-
-  const change = (next: string) => {
-    if (next === '') onChange(undefined);
-    else onChange({ _ref: next, _kind: 'entry' } satisfies ReferenceValue);
-  };
+  const chosen = ref === null ? undefined : loaded?.byId.get(ref);
+  const lost = ref === null || loaded === null || chosen ? null : loaded.truncated ? t.editor.reference.notListed : t.editor.reference.missing;
+  const waiting = loaded === null && failure === null;
+  const help = chosen?.status === 'draft' ? t.editor.reference.unpublished : null;
+  const error = failure === null ? null : failure === 'auth' ? t.editor.signedOut : t.editor.reference.loadError;
+  const said = chosen ? (chosen.title ?? t.entries.untitled) : (lost ?? (waiting ? t.editor.reference.loading : null));
 
   return (
-    <div className="flex flex-col gap-2">
-      <Field label={label} htmlFor={id} required={required} help={help} error={failure ? (failure === 'auth' ? t.editor.signedOut : t.editor.reference.loadError) : null}>
-        <select id={id} name={id} required={required} value={ref ?? ''} disabled={loaded === null} aria-describedby={describedBy} onChange={(e) => change(e.target.value)}>
-          <option value="">{t.editor.reference.none}</option>
-          {ref !== null && chosen === null ? <option value={ref}>{loaded === null ? t.editor.reference.loading : loaded.truncated ? t.editor.reference.notListed : t.editor.reference.missing}</option> : null}
-          {loaded?.options.map((option) => (
-            <option key={option.id} value={option.id}>
-              {optionText(option)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {failure ? (
-        <Button size="sm" className="self-start" onClick={() => setAttempt((n) => n + 1)}>
-          {t.editor.retry}
-        </Button>
+    <div className="fld" role="group" aria-labelledby={`${id}-label`}>
+      <span id={`${id}-label`} className="lab">
+        {label}
+        {required ? <RequiredMarker /> : null}
+      </span>
+      <div className="refc" data-empty={ref === null ? '' : undefined}>
+        <button
+          ref={button}
+          id={id}
+          type="button"
+          className="refc-main"
+          aria-haspopup="dialog"
+          aria-label={[`${label}: ${ref === null ? words.choose : (said ?? words.replace)}`, ...(ref === null || said === null ? [] : [words.replace])].join('. ')}
+          aria-describedby={describedByOf(id, { help, error })}
+          disabled={loaded === null}
+          onClick={() => setPicking(true)}
+        >
+          {ref === null ? (
+            <>
+              <Icon name="plus" />
+              {waiting ? t.editor.reference.loading : words.choose}
+            </>
+          ) : (
+            <>
+              {chosen && hasPictures(loaded!.options) ? (
+                <span className="refc-picture">
+                  <AssetCrop tenantSlug={tenant.slug} id={chosen.media ?? null} ratio={CARD_RATIO} />
+                </span>
+              ) : null}
+              {chosen ? <EntryName option={chosen} shared={shared} withDetail lines={2} /> : <span className={`entry-name ${lost && !loaded!.truncated ? 'entry-gone' : 'entry-fact'}`}>{said ?? label}</span>}
+              <span className="refc-do" aria-hidden="true">
+                {words.replace}
+              </span>
+            </>
+          )}
+        </button>
+        {ref === null ? null : (
+          <button
+            type="button"
+            className="icbtn"
+            aria-label={`${words.remove}: ${label}`}
+            title={words.remove}
+            onClick={() => {
+              onChange(undefined);
+              button.current?.focus();
+            }}
+          >
+            <Icon name="close" />
+          </button>
+        )}
+      </div>
+      {help ? (
+        <span id={fieldHelpId(id)} className="help">
+          {help}
+        </span>
+      ) : null}
+      {error ? (
+        <>
+          <span id={fieldErrorId(id)} role="alert" className="err">
+            {error}
+          </span>
+          <Button size="sm" className="self-start" onClick={retry}>
+            {t.editor.retry}
+          </Button>
+        </>
+      ) : null}
+      {picking && loaded ? (
+        <EntryPicker
+          title={ref === null ? words.choose : words.replace}
+          sub={label}
+          words={words}
+          options={loaded.options}
+          facets={loaded.facets}
+          truncated={loaded.truncated}
+          taken={ref === null ? [] : [ref]}
+          room={1}
+          returnFocus={button}
+          onClosed={() => setPicking(false)}
+          onPick={([next]) => onChange({ _ref: next!, _kind: 'entry' } satisfies ReferenceValue)}
+        />
       ) : null}
     </div>
   );

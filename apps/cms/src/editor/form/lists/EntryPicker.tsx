@@ -11,7 +11,7 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { useEditorTenant } from '../tenant-context';
 import { fill } from './list-items';
-import { matchOptions, sharedTitles } from './reference-cards';
+import { hasPictures, matchOptions, sharedTitles } from './reference-cards';
 
 /** An entry's picture is cut as its card is. */
 export const CARD_RATIO = 4 / 3;
@@ -34,8 +34,8 @@ type Props = {
 };
 
 /**
- * A visual picker of entries, in the library picker's frame: each with its picture, title and fact, a
- * search over all three, and the fact's own labels to narrow by. The entries are a listbox with one tab
+ * A visual picker of entries, in the library picker's frame: each with its picture, title and fact, or,
+ * where no entry has a picture, as a row of words; a search over all three, and the fact's own labels to narrow by. The entries are a listbox with one tab
  * stop: the arrow keys, Home and End move, Space or a click chooses, Enter confirms. With room for
  * several, they go to the list in the order chosen.
  */
@@ -48,6 +48,7 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
   const list = useRef<HTMLUListElement>(null);
   const found = useMemo(() => matchOptions(options, query, facet), [options, query, facet]);
   const shared = useMemo(() => sharedTitles(options), [options]);
+  const pictured = hasPictures(options);
   const one = room === 1;
   const isTaken = (id: string) => taken.includes(id);
 
@@ -131,7 +132,7 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
               <p className="help" role="note" hidden={found.length > 0}>
                 {words.none}
               </p>
-              <ul ref={list} role="listbox" aria-label={title} aria-multiselectable={one ? undefined : true} className="entry-grid" onKeyDown={(e) => onKeyDown(e, close)}>
+              <ul ref={list} role="listbox" aria-label={title} aria-multiselectable={one ? undefined : true} className="entry-grid" data-plain={pictured ? undefined : ''} onKeyDown={(e) => onKeyDown(e, close)}>
                 {found.map((option, index) => {
                   const place = chosen.indexOf(option.id);
                   const out = isTaken(option.id);
@@ -148,7 +149,7 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
                       onDoubleClick={() => one && confirm([option.id], close)}
                     >
                       <span className="entry-picture">
-                        <AssetCrop tenantSlug={tenant.slug} id={option.media} ratio={CARD_RATIO} />
+                        {pictured ? <AssetCrop tenantSlug={tenant.slug} id={option.media} ratio={CARD_RATIO} /> : null}
                         {place !== -1 ? (
                           <span className="picker-mark" aria-hidden="true">
                             {one ? <Icon name="check" /> : place + 1}
