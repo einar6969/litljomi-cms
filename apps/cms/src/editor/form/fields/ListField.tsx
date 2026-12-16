@@ -13,41 +13,11 @@ import { describedByOf, FieldGroup } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { FieldInput } from '../FieldInput';
 import type { FieldDescriptor } from '../descriptors';
+import { GalleryList } from '../lists/GalleryList';
+import { itemsOf, listHelp, moveItem } from '../lists/list-items';
+import { ReferenceCards } from '../lists/ReferenceCards';
+import { TextLines } from '../lists/TextLines';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems, useRefusedItems } from '../refused-items';
-
-const ITEM_KEY = /^[A-Za-z0-9_-]{1,64}$/;
-
-/** The stored items, or null when the value is not a list of `{ _key, value }` with unique keys. */
-function itemsOf(value: unknown): ListItem[] | null {
-  if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) return null;
-  const keys = new Set<string>();
-  for (const item of value as unknown[]) {
-    if (typeof item !== 'object' || item === null || Array.isArray(item)) return null;
-    const key = (item as { _key?: unknown })._key;
-    if (typeof key !== 'string' || !ITEM_KEY.test(key) || keys.has(key)) return null;
-    keys.add(key);
-  }
-  return value as ListItem[];
-}
-
-/** The list's rule in words: "Mest 10 atriði." */
-export function listHelp({ min, max }: { min?: number; max?: number }): string | null {
-  const l = t.editor.list;
-  const fill = (s: string) => s.replace('{min}', String(min ?? 0)).replace('{max}', String(max ?? 0));
-  if (min !== undefined && min > 0 && max !== undefined) return fill(l.range);
-  if (min !== undefined && min > 0) return fill(l.atLeast);
-  if (max !== undefined) return fill(l.atMost);
-  return null;
-}
-
-/** `items` with the item at `from` moved to `to`. */
-export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
-  const next = [...items];
-  const [item] = next.splice(from, 1);
-  next.splice(to, 0, item!);
-  return next;
-}
 
 /**
  * A closed item's summary (Phase C, Reitir): the value of its first text field, when the item is a
@@ -79,8 +49,24 @@ const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([
  * við úr safni": the library in pick mode for several files, appended in the order chosen, each
  * with its default alt text, as many as `max` leaves room for; the rest are counted out in words.
  * Removing an item's image removes the item, so no empty item is left to block publishing.
+ *
+ * A list whose module names a `view` is shown by that view's own editor instead (`../lists/`): the
+ * same stored value, the same keys.
  */
-export function ListField({ id, label, required, value, onChange, of, min, max }: FieldProps) {
+export function ListField(props: FieldProps) {
+  switch (props.view) {
+    case 'gallery':
+      return <GalleryList {...props} />;
+    case 'cards':
+      return <ReferenceCards {...props} />;
+    case 'lines':
+      return <TextLines {...props} />;
+    default:
+      return <BoxedList {...props} />;
+  }
+}
+
+function BoxedList({ id, label, required, value, onChange, of, min, max }: FieldProps) {
   const l = t.editor.list;
   const stored = itemsOf(value);
   const [storedInvalid, setStoredInvalid] = useState(stored === null);

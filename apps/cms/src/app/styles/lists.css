@@ -1,0 +1,806 @@
+@layer components {
+  /* ---- lists with a view of their own (editor/form/lists): a gallery, cards, lines ---- */
+  .lv {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .lv-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 10px;
+    min-height: 32px;
+  }
+
+  .lv-title {
+    font: 600 16px/24px var(--display);
+    letter-spacing: -0.01em;
+  }
+
+  .lv-count {
+    color: var(--ink-subtle);
+    font: 400 12px/16px var(--mono);
+  }
+
+  .lv-head .alt-missing {
+    align-self: center;
+  }
+
+  .lv-removed {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .lv-acts {
+    margin-left: auto;
+  }
+
+  /* Whole lists under one another are parts of the page: a hairline between them, as between sections. */
+  .ed-sec:not(.ed-cols) > [data-field]:has(> .lv) + [data-field]:has(> .lv) {
+    margin-top: 12px;
+    padding-top: 28px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* A picture cut to a frame as the site cuts it. */
+  .crop {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 100%;
+    overflow: hidden;
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--ink-subtle);
+  }
+
+  .crop > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .crop::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
+    pointer-events: none;
+  }
+
+  /* ---- pictures in order ---- */
+  .pics {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .pics-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  }
+
+  .pics-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
+  }
+
+  /* A list of at most three keeps its three places side by side, however narrow. */
+  .pics-cards[data-places='3'] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .pics > li {
+    position: relative;
+    min-width: 0;
+  }
+
+  .pics > li[data-dragging],
+  .lines > li[data-dragging] {
+    opacity: 0.35;
+  }
+
+  .pic {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--ink);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .pic .crop {
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color var(--t-0-out) var(--ease-out);
+  }
+
+  .pic:hover:not(:disabled) .crop {
+    outline-color: var(--border-strong);
+    transition-duration: var(--t-0);
+  }
+
+  .pic:focus-visible {
+    outline: 0;
+  }
+
+  .pic:focus-visible .crop {
+    outline-color: var(--focus);
+  }
+
+  .pics > li[data-refused] .crop,
+  .lines > li[data-refused] {
+    outline: 2px solid var(--danger);
+    outline-offset: 1px;
+  }
+
+  .pics > li[data-refused],
+  .lines > li[data-refused] {
+    scroll-margin-top: 120px;
+  }
+
+  .pic-n,
+  .pic-alt {
+    position: absolute;
+    z-index: 1;
+    left: 6px;
+    display: grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    border-radius: 6px;
+  }
+
+  .pic-n {
+    top: 6px;
+    padding: 0 6px;
+    background: var(--canvas);
+    box-shadow: var(--sh-1);
+    color: var(--ink);
+    font: 500 12px/1 var(--body);
+  }
+
+  .pic-alt {
+    bottom: 6px;
+    background: var(--warn-bg);
+    box-shadow: inset 0 0 0 1px var(--warn-line);
+    color: var(--warn);
+  }
+
+  .pic-alt .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  .pic-new {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: 100%;
+    min-height: 44px;
+    padding: 4px;
+    border: 1px dashed var(--control);
+    border-radius: 6px;
+    background: none;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
+    text-align: center;
+    transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  .pic-new:hover:not(:disabled) {
+    border-color: var(--ink);
+    background: var(--subtle);
+    color: var(--ink);
+  }
+
+  /* What a picture's corner offers: on hover and focus with a pointer, always on a touch screen. */
+  .pic-grip,
+  .pic-tools {
+    position: absolute;
+    z-index: 2;
+    top: 6px;
+    right: 6px;
+    border-radius: 6px;
+    background: var(--canvas);
+    box-shadow: var(--sh-1);
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .pic-tools {
+    display: flex;
+  }
+
+  .pic-grip,
+  .pic-tools .icbtn {
+    width: 28px;
+    height: 28px;
+    color: var(--ink);
+  }
+
+  .pics > li:is(:hover, :focus-within) > :is(.pic-grip, .pic-tools),
+  .pic-tools:has([data-state='open']) {
+    opacity: 1;
+  }
+
+  /* 28 px to look at, 44 px to touch. */
+  @media (pointer: coarse), (max-width: 767px) {
+    .pic-grip,
+    .pic-tools {
+      opacity: 1;
+    }
+
+    .pic-grip::before,
+    .pic-tools .icbtn::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+    }
+
+    .pic-tools .icbtn {
+      position: relative;
+    }
+  }
+
+  /* Cards this narrow have no room for the handle beside the menu, which moves them too. */
+  @media (max-width: 767px) {
+    .pic-tools .grip {
+      display: none;
+    }
+  }
+
+  .grip {
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .is-dragging,
+  .is-dragging * {
+    cursor: grabbing !important;
+    user-select: none;
+  }
+
+  .drag-picture {
+    position: fixed;
+    z-index: 30;
+    left: 0;
+    top: 0;
+    pointer-events: none;
+  }
+
+  .drag-picture > * {
+    border-radius: 6px;
+    background: var(--canvas);
+    box-shadow: var(--sh-3);
+  }
+
+  .drag-mark {
+    position: fixed;
+    z-index: 29;
+    border-radius: 2px;
+    background: var(--ink);
+    pointer-events: none;
+  }
+
+  /* ---- an entry's name under its picture ---- */
+  .entry-name {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .entry-title {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    max-width: 100%;
+    font: 500 13px/18px var(--body);
+    overflow-wrap: anywhere;
+  }
+
+  .entry-fact {
+    color: var(--ink-muted);
+    font: 400 12px/16px var(--body);
+  }
+
+  .entry-gone {
+    color: var(--danger-text);
+    font: 500 13px/18px var(--body);
+  }
+
+  .entry-draft {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--warn);
+    font: 500 12px/16px var(--body);
+  }
+
+  .entry-draft .dot,
+  .tab-note .dot {
+    width: 6px;
+    height: 6px;
+    background: var(--warn-dot);
+  }
+
+  /* ---- the entry picker, in the library picker's frame ---- */
+  .picker-facet {
+    width: auto;
+    max-width: 280px;
+    margin: 4px 0;
+  }
+
+  .entry-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 18px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .entry-card {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .entry-picture {
+    position: relative;
+    border-radius: 6px;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color var(--t-0-out) var(--ease-out);
+  }
+
+  .entry-card:hover .entry-picture {
+    outline-color: var(--border-strong);
+  }
+
+  .entry-card:is(:focus-visible, [aria-selected='true']) .entry-picture {
+    outline-color: var(--ink);
+  }
+
+  .entry-card[aria-disabled] {
+    cursor: default;
+  }
+
+  .entry-card[aria-disabled] :is(.crop, .entry-title) {
+    opacity: 0.5;
+  }
+
+  .entry-taken {
+    position: absolute;
+    left: 6px;
+    bottom: 6px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: var(--canvas);
+    box-shadow: var(--sh-1);
+    font: 500 12px/16px var(--body);
+  }
+
+  /* ---- lines of text ---- */
+  .lines {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .lines > li {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  .lines > li + li {
+    border-top: 1px solid var(--muted);
+  }
+
+  .lines > li:hover {
+    background: var(--subtle);
+  }
+
+  /* The number and the handle share a place: the number at rest, the handle when the line is in hand. */
+  .line-n {
+    position: absolute;
+    left: 0;
+    color: var(--ink-subtle);
+    font: 400 12px/16px var(--mono);
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .lines .icbtn {
+    flex: none;
+    width: 32px;
+    height: 32px;
+  }
+
+  .lines .grip {
+    width: 28px;
+    margin-left: -4px;
+  }
+
+  .lines > li :is(.grip, .line-x) {
+    opacity: 0;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .lines > li:is(:hover, :focus-within) :is(.grip, .line-x) {
+    opacity: 1;
+  }
+
+  .lines > li:is(:hover, :focus-within) .line-n {
+    opacity: 0;
+  }
+
+  .lines input[type='text'] {
+    flex: 1;
+    min-width: 0;
+    min-height: 40px;
+    padding: 8px 10px;
+    border-color: transparent;
+    background: transparent;
+    font: 400 14px/20px var(--body);
+    letter-spacing: 0;
+    text-overflow: ellipsis;
+  }
+
+  .lines input[type='text']:focus-visible {
+    background: var(--canvas);
+    outline-offset: -2px;
+  }
+
+  /* The first line, where the site gives it a place of its own: in the heading's weight, and named. */
+  .lines > li[data-first] {
+    min-height: 52px;
+  }
+
+  .lines > li[data-first] input[type='text'] {
+    font: 600 16px/24px var(--display);
+    letter-spacing: -0.01em;
+  }
+
+  .line-first {
+    flex: none;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--ink);
+    font: 500 12px/18px var(--body);
+  }
+
+  .line-left {
+    flex: none;
+    color: var(--ink-subtle);
+    font: 400 12px/16px var(--mono);
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .line-n {
+      display: none;
+    }
+
+    .lines > li :is(.grip, .line-x) {
+      width: 40px;
+      height: 44px;
+      margin: 0;
+      opacity: 1;
+    }
+
+    .lines input[type='text'] {
+      min-height: 44px;
+      padding-inline: 6px;
+    }
+  }
+
+  /* On a phone the name of the first line goes over it, so the line keeps its width. */
+  @media (max-width: 767px) {
+    .lines > li[data-first] {
+      flex-wrap: wrap;
+      padding-top: 6px;
+    }
+
+    .lines > li[data-first] .line-first {
+      order: -1;
+      margin: 0 calc(100% - 40px - 14ch) 0 40px;
+      white-space: nowrap;
+    }
+  }
+
+  /* ---- an image with a fixed place, and the way to one from another form ---- */
+  .slot {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    scroll-margin-top: 120px;
+  }
+
+  .slot-head h2 {
+    font: 600 14px/20px var(--display);
+  }
+
+  .slot .crop[data-empty] {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px;
+    color: var(--ink-muted);
+  }
+
+  .slot-empty {
+    color: var(--ink);
+    font: 500 13px/18px var(--body);
+    text-align: center;
+  }
+
+  .shortcut {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: fit-content;
+    max-width: 100%;
+    margin-top: 12px;
+    padding: 6px 14px 6px 6px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    font: 500 13px/18px var(--body);
+    text-decoration: none;
+    transition: border-color var(--t-0-out) var(--ease-out);
+  }
+
+  .shortcut:hover {
+    border-color: var(--border-strong);
+  }
+
+  .shortcut .crop {
+    flex: none;
+    width: 64px;
+    border-radius: 4px;
+  }
+
+  .shortcut-t {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .shortcut > .ic {
+    color: var(--ink-muted);
+  }
+
+  /* ---- one image's controls in a panel ---- */
+  .dlg-image.dlg-panel {
+    width: min(400px, 100vw);
+  }
+
+  .imgf.imgf-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .imgf-panel .focal-image img {
+    max-height: 260px;
+  }
+
+  .lib-preview.imgf-panel .btn {
+    width: auto;
+    border-radius: 6px;
+  }
+
+  /* The default alt text is offered only once there is one to keep. */
+  .imgf-panel .btn-quiet.whitespace-normal:disabled {
+    display: none;
+  }
+
+  .panel-step {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: -8px -8px -6px;
+    color: var(--ink-muted);
+    font: 400 13px/18px var(--body);
+  }
+
+  .panel-step .icbtn:disabled {
+    opacity: 0.3;
+  }
+
+  .crops {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0 0 6px;
+  }
+
+  /* The frames stand at one height, each as wide as its shape makes it. */
+  .crops-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    max-width: 320px;
+  }
+
+  .crops-row > span {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  /* ---- a wide form, and its fields side by side ---- */
+  .page-wide .bar-row,
+  .page-wide .bar-notes,
+  .page-wide .ed-page {
+    max-width: 1136px;
+  }
+
+  .page-wide .ed-page {
+    padding-top: 28px;
+  }
+
+  .ed-head.sr-only + .ed-sec {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+  }
+
+  .ed-cols {
+    display: grid;
+    gap: 32px 40px;
+  }
+
+  .ed-cols .lv-title {
+    font: 600 14px/20px var(--display);
+  }
+
+  @media (min-width: 1024px) {
+    .ed-cols-2 {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .ed-cols-3 {
+      display: flex;
+      flex-direction: row;
+      align-items: flex-start;
+      gap: 28px;
+    }
+
+    .ed-cols-3 > [data-field] {
+      flex: var(--share, 1) 1 0;
+      min-width: 0;
+    }
+  }
+
+  /* ---- a workspace's tabs, in the bar ---- */
+  .bar-scoped .bar-row {
+    padding-bottom: 0;
+  }
+
+  .bar-scoped .bar-name {
+    flex: 0 1 auto;
+  }
+
+  .bar-scoped .bar-notes:empty {
+    display: none;
+  }
+
+  .bar-tabs {
+    max-width: 1136px;
+    margin: 0 auto;
+    padding: 0 48px;
+  }
+
+  .bar-tabs ul {
+    gap: 24px;
+  }
+
+  .bar-tabs .tab {
+    gap: 8px;
+    margin-bottom: 0;
+  }
+
+  .tab-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--warn-bg);
+    color: var(--warn);
+    font: 500 12px/18px var(--body);
+  }
+
+  .tab-note[data-tone='error'] {
+    background: var(--danger-bg);
+    color: var(--danger-text);
+  }
+
+  .tab-note[data-tone='error'] .dot {
+    background: var(--danger);
+  }
+
+  .bar-others > p {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    max-width: 1136px;
+    margin: 0 auto;
+    padding: 10px 48px;
+    box-shadow:
+      0 0 0 100vmax var(--subtle),
+      0 -1px 0 100vmax var(--border);
+    clip-path: inset(-1px -100vmax 0);
+    background: var(--subtle);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .bar-others .ic {
+    margin-top: 1px;
+    color: var(--ink-muted);
+  }
+
+  @media (max-width: 1023px) {
+    .bar-scoped .bar-row {
+      padding-bottom: 0;
+    }
+
+    .bar-tabs {
+      padding: 0 20px;
+    }
+
+    .bar-others > p {
+      padding-inline: 20px;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .pics-gallery,
+    .pics-cards {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pics-cards[data-places='3'] {
+      gap: 8px;
+    }
+
+    .pics-cards[data-places='3'] .entry-title {
+      font-size: 12px;
+      line-height: 16px;
+    }
+
+    .entry-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .picker-facet {
+      order: -1;
+      flex: 1 1 100%;
+      max-width: none;
+    }
+  }
+}

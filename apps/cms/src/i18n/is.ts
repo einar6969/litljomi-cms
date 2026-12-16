@@ -355,6 +355,55 @@ export const is = {
       closeAll: 'Loka öllum',
       openItem: 'Opna {item}',
       closeItem: 'Loka {item}',
+      // The editorial workspace's copy batch (DRAFT until Einar's look): lists with a view of their own.
+      count: '{n} af {max}',
+      gone: 'Fjarlægt: {item}.',
+      undo: 'Afturkalla',
+      undone: 'Afturkallað.',
+      grip: 'Færa {item}: dragðu, eða notaðu örvalyklana',
+      forward: 'Færa framar',
+      back: 'Færa aftar',
+      first: 'Færa fremst',
+      more: 'Fleiri aðgerðir: {item}',
+    },
+    // DRAFT, as above: a list of images as a gallery, and the panel that edits one.
+    gallery: {
+      add: 'Bæta við mynd',
+      altMissing: '{n} án alt-texta',
+      previous: 'Fyrri mynd',
+      next: 'Næsta mynd',
+      crops: 'Svona sker vefurinn myndina',
+      cropsVary: 'Skurðurinn fer eftir stærð skjásins; þetta eru dæmi.',
+      // The focal point belongs to the file and reaches the site with the next publish of anything.
+      focalShared: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum næst þegar eitthvað er birt.',
+      edit: 'Breyta',
+    },
+    // DRAFT, as above: the tabs of a workspace (several single pages edited side by side).
+    workspace: {
+      // Beside a tab whose page has changes that are not on the site.
+      unpublished: 'Óbirt',
+      // Beside a tab whose page has changes this browser tab still holds: the save did not go through.
+      unsaved: 'Óvistað',
+      // After a page is confirmed on the site. `{names}` is the module's own form of the names, after „í“.
+      othersWait: 'Óbirtar breytingar eru enn í',
+      and: 'og',
+    },
+    // DRAFT, as above: a list of references as cards. A module may give its own words (`words`).
+    cards: {
+      words: {
+        choose: 'Velja færslu',
+        replace: 'Skipta um færslu',
+        remove: 'Fjarlægja',
+        search: 'Leita',
+        none: 'Engin færsla passar við leitina.',
+      },
+      unpublished: 'Óbirt',
+      taken: 'Þegar valið',
+      missing: 'Færslan finnst ekki',
+      missingHelp: 'Henni hefur verið eytt. Veldu aðra eða fjarlægðu hana.',
+      allFacets: 'Allir flokkar',
+      facet: 'Flokkur',
+      chosen: '{n} af {max} valin',
     },
     outdated: {
       title: 'Uppkastið er á eldri útgáfu efnisflokksins',

@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState, type DragEvent } from 'react';
+import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { registerAssetAction, updateAssetAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { MAX_ALT_LENGTH, type AssetChange } from '@/editor/media/asset-metadata';
+import { announceFocal, Crop } from '@/editor/media/asset-view';
 import { FocalPointPicker } from '@/editor/media/FocalPointPicker';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
@@ -11,6 +12,7 @@ import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { prepareUpload, uploadOriginal } from '../../upload';
 import type { FieldProps } from '../field-registry';
+import { ImageCard } from '../lists/ImageCard';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -71,8 +73,23 @@ const imageOf = (value: unknown): ImageValue | null => {
  * chosen file arrives with its default alt text. A file dropped on the empty field's dashed box is
  * uploaded as a chosen one is. Replacing an image, by upload or from the library, keeps the alt
  * text this use already has.
+ *
+ * An image with a fixed place on the site (`slot`) is a card that opens these controls in a panel.
  */
-export function ImageField({ id, label, required, help, value, onChange }: FieldProps) {
+export function ImageField(props: FieldProps) {
+  return props.slot ? <ImageCard {...props} slot={props.slot} /> : <ImageControls {...props} />;
+}
+
+type ControlsProps = FieldProps & {
+  /** In a panel of its own: one column, the label left to the panel's heading, and how the site cuts the image. */
+  panel?: boolean;
+  /** The editor's word for removing the image, where it has one. */
+  removeLabel?: string;
+  /** More to do with the image, after the field's own buttons. */
+  actions?: ReactNode;
+};
+
+export function ImageControls({ id, label, required, help, value, onChange, frames, panel = false, removeLabel, actions }: ControlsProps) {
   const tenant = useEditorTenant();
   const image = imageOf(value);
   const ref = image?._ref ?? null;
@@ -156,6 +173,7 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
     try {
       const result = await updateAssetAction(image._ref, change);
       if (result.ok) {
+        if (change.focal !== undefined) announceFocal(image._ref, change.focal);
         setPreview((p) =>
           p === null
             ? p
@@ -229,7 +247,7 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
   );
   return (
     <fieldset className="fld" aria-describedby={help ? fieldHelpId(id) : undefined}>
-      <legend className="lab mb-1.5">{label}</legend>
+      <legend className={panel ? 'sr-only' : 'lab mb-1.5'}>{label}</legend>
       {/* The module's help text (FieldKind.help), in Field's help slot and style, under the label. */}
       {help ? (
         <span id={fieldHelpId(id)} className="help mb-1.5">
@@ -237,8 +255,9 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
         </span>
       ) : null}
       {image ? (
-        <div className="imgf">
+        <div className={panel ? 'imgf imgf-panel lib-preview' : 'imgf'}>
           {preview ? (
+            <div className="flex flex-col gap-1">
             <FocalPointPicker
               id={id}
               url={preview.url}
@@ -247,10 +266,26 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
               onSave={(focal) => void updateAsset({ focal }, 'focalSaved')}
               onImageError={previewFailed}
             />
+              {panel ? <p className="help">{t.editor.gallery.focalShared}</p> : null}
+            </div>
           ) : (
             <div className="thumb" />
           )}
           <div className="fld gap-2.5">
+            {panel && frames && preview ? (
+              <figure className="crops">
+                <figcaption className="lab">{t.editor.gallery.crops}</figcaption>
+                <div className="crops-row">
+                  {frames.map((frame) => (
+                    <span key={frame.label} style={{ flexGrow: frame.width / frame.height }}>
+                      <Crop ratio={frame.width / frame.height} view={{ url: preview.url, focal: preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null }} />
+                      <span className="help">{frame.label}</span>
+                    </span>
+                  ))}
+                </div>
+                {frames.length > 1 ? <p className="help">{t.editor.gallery.cropsVary}</p> : null}
+              </figure>
+            ) : null}
             {image.alt.trim() === '' ? <AltMissing /> : null}
             <Field label={t.editor.image.alt} htmlFor={`${id}-alt`} help={image.alt.trim() === '' ? t.editor.image.altMissingHelp : undefined}>
               <input
@@ -267,8 +302,9 @@ export function ImageField({ id, label, required, help, value, onChange }: Field
               {picker}
               {fromLibrary}
               <Button variant="danger" size="sm" onClick={() => onChange(undefined)}>
-                {t.editor.image.remove}
+                {removeLabel ?? t.editor.image.remove}
               </Button>
+              {actions}
             </div>
             <div className="acts">
               <Button

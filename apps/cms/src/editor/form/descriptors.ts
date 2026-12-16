@@ -1,4 +1,4 @@
-import type { AnyFieldKind, ContentType } from '@litljomi/cms-schema';
+import type { AnyFieldKind, ContentType, ImageFrame, ImageSlot, ListView, ListWords } from '@litljomi/cms-schema';
 
 /** One choice of a `select` field, as the form shows and stores it. */
 export type SelectChoice = { value: string; label: string };
@@ -35,6 +35,14 @@ export type FieldDescriptor = {
   images?: true;
   /** A rich-text field whose text may link to PDFs of the library (LB-32); present only when on. */
   documents?: true;
+  /** How a list shows its items (`view`), and the words that go with it; present only when the list names one. */
+  view?: ListView;
+  firstLabel?: string;
+  words?: ListWords;
+  /** The shapes the site cuts an image to, the main one first; present only when the field has them. */
+  frames?: readonly ImageFrame[];
+  /** An image's fixed place on the site, shown as a card; present only when the field has one. */
+  slot?: ImageSlot;
 };
 
 const isChoice = (x: unknown): x is SelectChoice =>
@@ -48,7 +56,7 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
   // Kind-specific options: `max` on text, number and list fields, `multiline` on text, `min` on
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
   // `fields` on group, `still` on video, `images` on rich text. Each is passed only when the field has it.
-  const { max, multiline, min, integer, options, to, of, fields, still, images, documents } = field as {
+  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, view, firstLabel, words, frames, slot } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -60,6 +68,11 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     still?: unknown;
     images?: unknown;
     documents?: unknown;
+    view?: ListView;
+    firstLabel?: string;
+    words?: ListWords;
+    frames?: readonly ImageFrame[];
+    slot?: ImageSlot;
   };
   return {
     key,
@@ -83,6 +96,11 @@ function describeField(key: string, field: AnyFieldKind): FieldDescriptor {
     // Only when on: a rich-text field without the option is described exactly as before it existed.
     ...(field.kind === 'richText' && images === true ? { images: true as const } : {}),
     ...(field.kind === 'richText' && documents === true ? { documents: true as const } : {}),
+    ...(field.kind === 'list' && view ? { view } : {}),
+    ...(field.kind === 'list' && firstLabel ? { firstLabel } : {}),
+    ...(field.kind === 'list' && words ? { words: { ...words } } : {}),
+    ...(field.kind === 'image' && frames ? { frames: frames.map(({ label, width, height }) => ({ label, width, height })) } : {}),
+    ...(field.kind === 'image' && slot ? { slot: { ...slot } } : {}),
   };
 }
 

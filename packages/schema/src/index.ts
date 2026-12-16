@@ -14,7 +14,7 @@ export {
 } from './projection.ts';
 export { canonicalJson, contentHash, entryContentHash } from './content-hash.ts';
 export { generateDeliveryTypes } from './codegen.ts';
-export { defineType, isManuallyOrdered, MANUAL_ORDER, previewMediaPath, type ContentType, type TypeDefinition, type TypeSection, type AnyFieldKind } from './define-type.ts';
+export { defineType, imageFieldPath, isManuallyOrdered, MANUAL_ORDER, previewMediaPath, type ContentType, type TypeDefinition, type TypeSection, type TypeShortcut, type AnyFieldKind } from './define-type.ts';
 export {
   DRAFT_OUTDATED,
   DRAFT_SCHEMA_AHEAD,
@@ -32,7 +32,7 @@ export { number, type NumberOptions, type NumberField } from './fields/number.ts
 export { boolean, type BooleanOptions } from './fields/boolean.ts';
 export { select, type SelectOption, type SelectOptions, type SelectField } from './fields/select.ts';
 export { link, type LinkOptions, type LinkValue, type LinkProjected, type LinkField } from './fields/link.ts';
-export { image, type ImageOptions, type ImageValue } from './fields/image.ts';
+export { image, type ImageField, type ImageFrame, type ImageOptions, type ImageSlot, type ImageValue } from './fields/image.ts';
 export {
   MAX_VIDEO_TITLE_LENGTH,
   normaliseVideoUrl,
@@ -48,7 +48,7 @@ export {
 export { richText, type RichTextField, type RichTextOptions } from './fields/rich-text.ts';
 export { reference, type ReferenceOptions, type ReferenceValue, type ReferenceField } from './fields/reference.ts';
 export { group, type GroupOptions, type GroupField } from './fields/group.ts';
-export { list, newItemKey, type ListOptions, type ListField, type ListItem, type ProjectedListItem } from './fields/list.ts';
+export { list, newItemKey, type ListOptions, type ListField, type ListItem, type ListView, type ListWords, type ProjectedListItem } from './fields/list.ts';
 export { slugify } from './slugify.ts';
 export { newsType } from './library/news.ts';
 export {
@@ -68,6 +68,9 @@ export {
   type StructureGroup,
   type StructureItem,
   type StructureNode,
+  type StructureWorkspace,
+  type WorkspaceItem,
+  workspaceOf,
 } from './module.ts';
 export {
   compareSchema,

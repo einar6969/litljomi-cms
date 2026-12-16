@@ -124,6 +124,11 @@ type BarProps = {
   trashQuestion: ((close: () => void, lock: (locked: boolean) => void) => ReactNode) | null;
   /** What the bar's actions have to say (a refusal, a notice), under it. */
   notes: ReactNode;
+  /**
+   * For a page of a workspace: the page's name, always in view, since the bar's actions are that
+   * page's alone; the publish button's words („Birta forsíðu“); the tabs, and what is said under them.
+   */
+  scope?: { name: string; publish: string; tabs: ReactNode; others: ReactNode };
 };
 
 type Open = 'history' | 'unpublish' | 'trash' | null;
@@ -134,7 +139,7 @@ type Open = 'history' | 'unpublish' | 'trash' | null;
  * Meira, Forskoða and Birta. Below 1024 px it is one 60 px bar at the top (the way back, the name,
  * the state, Skýið, the history and Meira) and Forskoða and Birta pinned at the bottom.
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope }: BarProps) {
   const { published, inFlight, publishNow } = publication;
   const [open, setOpen] = useState<Open>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
@@ -181,17 +186,19 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   const ask = (which: Open) => () => setOpen(which);
 
   const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
+  /** A dialog's title, naming the page it is about where several are side by side. */
+  const about = (title: string) => (scope ? `${title}: ${scope.name}` : title);
 
   return (
-    <header className="bar" data-scrolled={scrolled ? '' : undefined}>
+    <header className={scope ? 'bar bar-scoped' : 'bar'} data-scrolled={scrolled || scope ? '' : undefined}>
       <div className="bar-row">
         <Link href={back.href} className="bar-back" aria-label={back.name} title={back.name}>
           <Icon name="chevronLeft" />
           <span className="bar-back-label">{back.label}</span>
           <LinkPending />
         </Link>
-        <span className="bar-name" aria-hidden={scrolled ? undefined : true}>
-          <span className="bar-title">{scrolled ? title : back.label}</span>
+        <span className="bar-name" aria-hidden={scrolled || scope ? undefined : true}>
+          <span className="bar-title">{scope ? scope.name : scrolled ? title : back.label}</span>
         </span>
         <span className="bar-sep" aria-hidden="true" />
         <span className="bar-status">
@@ -239,10 +246,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
             <Icon name="arrowUpRight" />
           </Button>
           <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
-            {inFlight ? t.publish.publishing : t.publish.publish}
+            {inFlight ? t.publish.publishing : (scope?.publish ?? t.publish.publish)}
           </Button>
         </span>
       </div>
+      {scope?.tabs}
       {preview_.notice || notes ? (
         <div className="bar-notes">
           {preview_.notice ? (
@@ -253,13 +261,14 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
           {notes}
         </div>
       ) : null}
+      {scope?.others}
       {open === 'history' ? (
-        <Dialog title={t.publish.heading} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">
+        <Dialog title={about(t.publish.heading)} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">
           {(_close, lock) => history(lock)}
         </Dialog>
       ) : null}
       {open === 'unpublish' ? (
-        <Dialog title={t.publish.unpublish} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
+        <Dialog title={about(t.publish.unpublish)} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}
         </Dialog>
       ) : null}

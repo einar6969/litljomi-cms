@@ -10,7 +10,32 @@ export interface ListOptions {
   min?: number;
   /** Most items, inclusive; drafts too. */
   max?: number;
+  /**
+   * How the editor shows the items; without it, each in a box of its own. For the editor only: not
+   * in the content, the schema snapshot or the delivery, so it is changed without a version bump.
+   * `gallery`: a list of images as a picture gallery. `cards`: a list of references as cards with the
+   * entries' pictures, chosen in a visual picker. `lines`: a list of one-line texts as lines.
+   */
+  view?: ListView;
+  /** With `view: 'lines'`: what the first item is on the site („Aðalfyrirsögn“), said beside whichever item is first. */
+  firstLabel?: string;
+  /**
+   * With `view: 'cards'`: what the editor says of the entries chosen, in the module's words
+   * („Velja verk“). Without them it speaks of „færsla“.
+   */
+  words?: ListWords;
 }
+
+/** Whole phrases, so that no name is ever declined by the core. */
+export interface ListWords {
+  choose: string;
+  replace: string;
+  remove: string;
+  search: string;
+  none: string;
+}
+
+export type ListView = 'gallery' | 'cards' | 'lines';
 
 /** One stored item: a stable `_key` for reordering and the item's value as its field kind stores it (empty only in drafts). */
 export type ListItem<T = unknown> = { _key: string; value: T | null };
@@ -22,6 +47,9 @@ export type ListField<T = unknown, P = unknown> = Omit<FieldKind<ListItem<T>[], 
   of: FieldKind<T, P>;
   min?: number;
   max?: number;
+  view?: ListView;
+  firstLabel?: string;
+  words?: ListWords;
   withOptions(o: FieldOptionOverrides): ListField<T, P>;
 };
 
@@ -38,6 +66,19 @@ export function newItemKey(): string {
 
 function assertBound(name: 'min' | 'max', v: number | undefined): void {
   if (v !== undefined && (!Number.isSafeInteger(v) || v < 0)) throw new Error(`list: ${name} must be a whole number of at least 0`);
+}
+
+/** The item field each view is for. */
+const VIEW_KIND: Record<ListView, string> = { gallery: 'image', cards: 'reference', lines: 'text' };
+
+/** Refuses a view made for items of another kind, early, instead of a form that can't show them. */
+function assertView(of: FieldKind<any, any>, o: ListOptions): void {
+  if (o.firstLabel !== undefined && o.view !== 'lines') throw new Error("list: firstLabel is only for view 'lines'");
+  if (o.words !== undefined && o.view !== 'cards') throw new Error("list: words are only for view 'cards'");
+  if (o.view === undefined) return;
+  if (!Object.hasOwn(VIEW_KIND, o.view)) throw new Error(`list: unknown view "${String(o.view)}"`);
+  if (of.kind !== VIEW_KIND[o.view]) throw new Error(`list: view "${o.view}" is for a list of ${VIEW_KIND[o.view]} fields, not ${of.kind}`);
+  if (o.view === 'lines' && (of as { multiline?: boolean }).multiline === true) throw new Error("list: view 'lines' is for one-line texts");
 }
 
 function uniqueKeys(items: ReadonlyArray<{ _key: string }>, ctx: z.RefinementCtx): void {
@@ -63,6 +104,7 @@ export function list<T, P>(of: FieldKind<T, P>, o: ListOptions): ListField<T, P>
   assertBound('min', o.min);
   assertBound('max', o.max);
   if (o.min !== undefined && o.max !== undefined && o.min > o.max) throw new Error(`list: min (${o.min}) is greater than max (${o.max})`);
+  assertView(of, o);
   const items = (value: z.ZodType) => {
     let a = z.array(z.object({ _key: z.string().regex(ITEM_KEY, 'not a valid item key'), value }));
     if (o.max !== undefined) a = a.max(o.max);
@@ -80,6 +122,9 @@ export function list<T, P>(of: FieldKind<T, P>, o: ListOptions): ListField<T, P>
     of,
     min: o.min,
     max: o.max,
+    ...(o.view ? { view: o.view } : {}),
+    ...(o.firstLabel ? { firstLabel: o.firstLabel } : {}),
+    ...(o.words ? { words: o.words } : {}),
     draftSchema: () => draftBase.nullish() as unknown as z.ZodType<ListItem<T>[] | null | undefined>,
     publishSchema: () => publishOf(publishArray as unknown as z.ZodType<ListItem<T>[]>, required),
     project: (v, ctx) =>

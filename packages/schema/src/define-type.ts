@@ -32,6 +32,25 @@ export interface TypeDefinition<F extends Record<string, AnyFieldKind>> {
    * without sections is one untitled section.
    */
   sections?: readonly TypeSection[];
+  /**
+   * The editor sets the form's fields side by side, in this many columns, where the window has room:
+   * for a type whose fields are alike and short. For the editor only, as `sections` is.
+   */
+  columns?: 2 | 3;
+  /**
+   * Ways from this form to an image that shows on the same page of the site but belongs to another
+   * singleton: after the field `after`, a link with the image's picture that opens its editor. For the
+   * editor only; `defineModule` checks that each leads to an image field of a singleton.
+   */
+  shortcuts?: readonly TypeShortcut[];
+}
+
+/** A link from one form to an image field of another singleton (`TypeDefinition.shortcuts`). */
+export interface TypeShortcut {
+  after: string;
+  type: string;
+  field: string;
+  label: string;
 }
 
 /** One heading of the editor's form and the fields under it (`TypeDefinition.sections`). */
@@ -88,6 +107,10 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
     throw new Error(`defineType: type "${d.name}" is ordered manually and has a field named "${MANUAL_ORDER}"`);
   }
   assertSections(d.name, d.fields, d.sections);
+  for (const { after, label } of d.shortcuts ?? []) {
+    if (!Object.hasOwn(d.fields, after)) throw new Error(`defineType: type "${d.name}" has a shortcut after "${after}", which is not a field`);
+    if (typeof label !== 'string' || label.trim() === '') throw new Error(`defineType: type "${d.name}" has a shortcut without a label`);
+  }
   const shapes = fieldShapes(d.fields);
   const column = (data: unknown, key: string): string | null => {
     if (typeof data !== 'object' || data === null) return null;
@@ -169,6 +192,11 @@ function mediaPathOf(fields: Record<string, AnyFieldKind>, key: string): string 
   if (field?.kind === 'image') return `$."${key}"`;
   if (field?.kind === 'list' && field.of?.kind === 'image') return `$."${key}"[0]."value"`;
   return null;
+}
+
+/** The reference path of one of a type's image fields (`TypeShortcut`), or null when the field is no image. */
+export function imageFieldPath(type: Pick<TypeDefinition<Record<string, AnyFieldKind>>, 'fields'>, key: string): string | null {
+  return mediaPathOf(type.fields, key);
 }
 
 /** The reference path of a type's list picture (`preview.media`), or null when it has none. */

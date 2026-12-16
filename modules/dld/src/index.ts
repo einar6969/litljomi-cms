@@ -33,8 +33,17 @@ export const CATEGORIES = [
   { value: 'throunarverkefni', label: 'Þróunarverkefni, sýningar og innsetningar' },
 ] as const;
 
+/** What the editor says where projects are chosen. */
+const PROJECT_WORDS = {
+  choose: 'Velja verk',
+  replace: 'Skipta um verk',
+  remove: 'Fjarlægja verk',
+  search: 'Leita að verki',
+  none: 'Ekkert verk passar við leitina.',
+};
+
 /** One service's featured works: up to three projects, none required. */
-const serviceWorks = (label: string) => list(reference({ label: 'Verk', to: ['project'] }), { label, max: 3 });
+const serviceWorks = (label: string) => list(reference({ label: 'Verk', to: ['project'] }), { label, max: 3, view: 'cards', words: PROJECT_WORDS });
 
 const projectType = defineType({
   name: 'project',
@@ -136,16 +145,29 @@ const personType = defineType({
   orderBy: 'manual',
 });
 
+/**
+ * The shapes the site cuts a slide to: the hero fills the window (`min-h-svh`, `object-cover`, at the
+ * focal point), so these are two windows, a laptop's and a phone's with the browser's bars in view.
+ * Measured on the site, 2026-12-16; a change of the hero there is a change here.
+ */
+const HERO_FRAMES = [
+  { label: 'Tölva', width: 1440, height: 900 },
+  { label: 'Sími', width: 390, height: 664 },
+] as const;
+
 /** A singleton. `preview` and `orderBy` name a field only because a type needs them. */
 const homeType = defineType({
   name: 'home',
   version: 1,
   label: 'Forsíða',
   fields: {
-    slides: list(image({ label: 'Mynd' }), { label: 'Myndir efst á forsíðu', min: 1, max: 8 }),
-    featured: list(reference({ label: 'Verk', to: ['project'] }), { label: 'Verk á forsíðu', max: 6 }),
-    slogans: list(text({ label: 'Slagorð', max: 120 }), { label: 'Slagorð á forsíðu', max: 12 }),
+    slides: list(image({ label: 'Mynd', frames: HERO_FRAMES }), { label: 'Myndir efst á forsíðu', min: 1, max: 8, view: 'gallery' }),
+    featured: list(reference({ label: 'Verk', to: ['project'] }), { label: 'Verk á forsíðu', max: 6, view: 'cards', words: PROJECT_WORDS }),
+    // The site's h1 is the first slogan; the others take turns in its place.
+    slogans: list(text({ label: 'Slagorð', max: 120 }), { label: 'Slagorð á forsíðu', max: 12, view: 'lines', firstLabel: 'Aðalfyrirsögn' }),
   },
+  // On the same page of the site, under the hero, but an image of `site-images`.
+  shortcuts: [{ after: 'slides', type: 'site-images', field: 'homeIntro', label: 'Mynd við kynningu' }],
   preview: { title: 'slogans' },
   orderBy: 'slogans',
 });
@@ -157,7 +179,8 @@ const homeType = defineType({
 const servicesType = defineType({
   name: 'services',
   version: 1,
-  label: 'Þjónusta – tengd verk',
+  label: 'Þjónusta',
+  columns: 2,
   fields: {
     thatttokuhonnun: serviceWorks('Þátttökuhönnun'),
     skipulag: serviceWorks('Skipulag'),
@@ -179,15 +202,32 @@ const servicesType = defineType({
 const siteImagesType = defineType({
   name: 'site-images',
   version: 1,
-  label: 'Myndir á vefnum',
+  label: 'Stakar myndir',
+  columns: 3,
+  // The frames are the site's own boxes (Home/Intro, UmOkkur/Intro).
   fields: {
-    homeIntro: image({ label: 'Forsíða – mynd við kynningu' }),
-    // The site shows this image in place of the Um okkur video (copy approved by Einar, 2026-12-03).
-    aboutIntro: image({
-      label: 'Um okkur – mynd efst',
-      help: 'Ef mynd er valin hér kemur hún í stað myndbandsins efst á Um okkur. Annars birtist myndbandið.',
+    homeIntro: image({
+      label: 'Mynd við kynningu',
+      help: 'Sést við kynningartextann á forsíðunni.',
+      frames: [{ label: 'Tölva og sími', width: 4, height: 3 }],
+      slot: { page: 'Forsíða', empty: 'Sjálfgefin mynd vefsins birtist hér.' },
     }),
-    shareImage: image({ label: 'Deilimynd (helst 1200 × 630)' }),
+    // The site shows this image in place of the Um okkur video (Einar, 2026-12-03).
+    aboutIntro: image({
+      label: 'Mynd efst',
+      help: 'Kemur í stað myndbandsins efst á Um okkur.',
+      frames: [
+        { label: 'Tölva', width: 8, height: 3 },
+        { label: 'Sími', width: 3, height: 2 },
+      ],
+      slot: { page: 'Um okkur', empty: 'Myndbandið birtist hér.', emptyKind: 'video', remove: 'Nota myndbandið aftur' },
+    }),
+    // No frames: the site sends the whole image, and each service that shows it cuts it in its own way.
+    shareImage: image({
+      label: 'Deilimynd',
+      help: 'Sést þegar síðum vefsins er deilt. Verk og fréttir nota sína eigin mynd. Helst 1200 × 630.',
+      slot: { page: 'Allar síður', empty: 'Sjálfgefin mynd vefsins birtist hér.' },
+    }),
   },
   preview: { title: 'homeIntro' },
   orderBy: 'homeIntro',
@@ -197,7 +237,7 @@ const siteImagesType = defineType({
 const contactType = defineType({
   name: 'contact',
   version: 1,
-  label: 'Tengiliðaupplýsingar',
+  label: 'Upplýsingar',
   fields: {
     email: text({ label: 'Netfang', required: true, max: 200 }),
     phone: text({ label: 'Sími', max: 40 }),
@@ -258,13 +298,29 @@ export default defineModule({
   branding: { name: 'Dagný Land Design', shortName: 'DLD', mark: { svg: DLD_MARK } },
   types: [projectType, newsType, personType, homeType, contactType, servicesType, siteImagesType],
   structure: [
-    { type: 'project', label: 'Verk' },
-    { type: 'news', label: 'Fréttir' },
-    { type: 'person', label: 'Starfsfólk' },
-    { type: 'home', label: 'Forsíða', singleton: true },
-    { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
-    { type: 'services', label: 'Þjónusta – tengd verk', singleton: true },
-    { type: 'site-images', label: 'Myndir á vefnum', singleton: true },
+    {
+      group: 'Efni',
+      items: [
+        { type: 'project', label: 'Verk' },
+        { type: 'news', label: 'Fréttir' },
+        { type: 'person', label: 'Starfsfólk' },
+      ],
+    },
+    {
+      group: 'Vefurinn',
+      items: [
+        {
+          workspace: 'Uppsetning',
+          items: [
+            { type: 'home', label: 'Forsíða', singleton: true, words: { publish: 'Birta forsíðu', published: 'Forsíða hefur verið birt.', within: 'Forsíðu' } },
+            { type: 'services', label: 'Þjónusta', singleton: true, words: { publish: 'Birta þjónustu', published: 'Þjónusta hefur verið birt.', within: 'Þjónustu' } },
+            { type: 'site-images', label: 'Stakar myndir', singleton: true, words: { publish: 'Birta stakar myndir', published: 'Stakar myndir hafa verið birtar.', within: 'Stökum myndum' } },
+          ],
+        },
+        // Not „Tengiliðaupplýsingar“: the entry also holds the social links and the footer's text.
+        { type: 'contact', label: 'Upplýsingar', singleton: true },
+      ],
+    },
   ],
   site: {
     project: {

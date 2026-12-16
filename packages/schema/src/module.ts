@@ -70,19 +70,52 @@ export interface StructureItem {
   singleton?: boolean;
 }
 
+/**
+ * Single pages the editor works on side by side: one item in the sidebar, and a tab for each page at
+ * the top of every one of them. Only the way between them is shared. Each stays an entry of its own,
+ * with its own address, draft, history, preview and publishing, so what „Birta“ sends is said by name:
+ * `words`.
+ */
+export interface StructureWorkspace {
+  /** The sidebar's word for it („Uppsetning“). */
+  workspace: string;
+  items: WorkspaceItem[];
+}
+
+export interface WorkspaceItem extends StructureItem {
+  singleton: true;
+  /** What the editor says of this page, whole, so that no name is ever declined by the core. */
+  words: {
+    /** The publish button: „Birta forsíðu“. */
+    publish: string;
+    /** Once it is confirmed on the site: „Forsíða hefur verið birt.“ */
+    published: string;
+    /** The name after „í“, where unpublished changes are said to be: „Forsíðu“. */
+    within: string;
+  };
+}
+
 /** A labelled group of navigation items. Groups do not nest. */
 export interface StructureGroup {
   group: string;
-  items: StructureItem[];
+  items: (StructureItem | StructureWorkspace)[];
 }
 
-export type StructureNode = StructureItem | StructureGroup;
+export type StructureNode = StructureItem | StructureWorkspace | StructureGroup;
 
 const isGroup = (node: StructureNode): node is StructureGroup => 'group' in node;
+const isWorkspace = (node: StructureItem | StructureWorkspace): node is StructureWorkspace => 'workspace' in node;
 
-/** Every navigation item of the module, groups flattened, in navigation order. */
+const ungrouped = (m: Pick<ModuleManifest, 'structure'>): (StructureItem | StructureWorkspace)[] => m.structure.flatMap((node) => (isGroup(node) ? node.items : [node]));
+
+/** Every content type in the module's navigation, groups and workspaces flattened, in navigation order. */
 export function structureItems(m: Pick<ModuleManifest, 'structure'>): StructureItem[] {
-  return m.structure.flatMap((node) => (isGroup(node) ? node.items : [node]));
+  return ungrouped(m).flatMap((node) => (isWorkspace(node) ? node.items : [node]));
+}
+
+/** The workspace a type's page is a tab of, or undefined when it stands alone. */
+export function workspaceOf(m: Pick<ModuleManifest, 'structure'>, type: string): StructureWorkspace | undefined {
+  return ungrouped(m).filter(isWorkspace).find((w) => w.items.some((item) => item.type === type));
 }
 
 /** True when the module's structure declares the type a singleton. */
@@ -124,12 +157,31 @@ function checkStructure(m: ModuleManifest): void {
     groups.add(node.group);
     if (node.items.length === 0) throw new Error(`structure: group "${node.group}" is empty`);
   }
+  for (const { workspace, items } of ungrouped(m).filter(isWorkspace)) {
+    if (blank(workspace)) throw new Error('structure: a workspace has no label');
+    if (items.length < 2) throw new Error(`structure: workspace "${workspace}" needs at least two pages`);
+    for (const { type, singleton, words } of items) {
+      if (singleton !== true) throw new Error(`structure: workspace "${workspace}" holds single pages only; "${type}" is not a singleton`);
+      if (blank(words?.publish) || blank(words?.published) || blank(words?.within)) throw new Error(`structure: type "${type}" needs its words in workspace "${workspace}"`);
+    }
+  }
   const seen = new Set<string>();
   for (const item of structureItems(m)) {
     if (!types.has(item.type)) throw new Error(`structure: unknown type "${item.type}"`);
     if (seen.has(item.type)) throw new Error(`structure: type "${item.type}" is listed twice`);
     seen.add(item.type);
     if (blank(item.label)) throw new Error(`structure: type "${item.type}" has no label`);
+  }
+}
+
+/** Every shortcut of a type leads to an image field of one of the module's singletons. */
+function checkShortcuts(m: ModuleManifest): void {
+  for (const type of m.types) {
+    for (const { type: to, field } of type.shortcuts ?? []) {
+      const target = m.types.find((t) => t.name === to);
+      const kind = (target?.fields as Record<string, { kind?: string }> | undefined)?.[field]?.kind;
+      if (!target || !isSingleton(m, to) || kind !== 'image') throw new Error(`types: type "${type.name}" has a shortcut to "${to}.${field}", which is not an image field of a singleton`);
+    }
   }
 }
 
@@ -181,5 +233,6 @@ export function defineModule(m: ModuleManifest): ModuleManifest {
   checkMark(m.branding.mark);
   checkTypeNames(m);
   checkStructure(m);
+  checkShortcuts(m);
   return m;
 }
