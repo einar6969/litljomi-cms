@@ -228,8 +228,15 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
   await test.step('the browser’s Back opens the draft as it is, not as it was, and saves on it', async () => {
     await slogans.getByRole('textbox').nth(1).fill(`Til baka ${run}`);
     await go(page, 'Þjónusta', 'services');
+    // Changed after Forsíða was left, so the page Back brings knows nothing of it.
+    await list(page, 'Torg og bæjarrými').getByRole('button', { name: 'Torg og bæjarrými: Velja verk' }).click();
+    await page.getByTestId('entry-picker').locator('[role="option"]', { hasText: titles[0] }).click();
+    await page.getByTestId('entry-picker').getByRole('button', { name: 'Velja verk' }).click();
+    await page.getByRole('button', { name: 'Birta þjónustu' }).click();
+    await expect(state(page)).toHaveText(t.publish.noSite, DECIDED);
     await page.goBack();
     await page.waitForURL('**/t/dld/home');
+    await expect(tab(page, 'Þjónusta')).not.toContainText(t.editor.workspace.unpublished);
     await expect(slogans.getByRole('textbox').nth(1)).toHaveValue(`Til baka ${run}`);
     await slogans.getByRole('textbox').nth(1).fill(`Aftur ${run}`);
     await saved(page);
@@ -273,12 +280,21 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     await saved(page);
   });
 
-  await test.step('at 375 px nothing scrolls sideways, and the menu moves a card', async () => {
+  await test.step('at 375 px nothing scrolls sideways, and order and choice are within reach', async () => {
     await page.setViewportSize({ width: 375, height: 812 });
     for (const path of ['home', 'services', 'site-images']) {
       await page.goto(`/t/dld/${path}`);
       await expect(tabs(page)).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     }
+    await page.goto('/t/dld/home');
+    const [first, second] = await keysOf(gallery);
+    await gallery.locator(`[data-item-key="${second}"] [data-handle]`).focus();
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => keysOf(gallery)).toEqual([second, first, expect.any(String)]);
+    // A card's menu does what its handle, which has no room here, does elsewhere.
+    await items(featured).first().getByRole('button', { name: /^Fleiri aðgerðir/ }).click();
+    await page.getByRole('menuitem', { name: 'Skipta um verk' }).click();
+    await expect(page.getByTestId('entry-picker')).toBeVisible();
   });
 });

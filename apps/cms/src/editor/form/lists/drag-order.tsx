@@ -27,10 +27,10 @@ export type DragOrder = {
 const itemsIn = (root: HTMLElement | null): HTMLElement[] => [...(root?.querySelectorAll<HTMLElement>(':scope > [data-item-key]') ?? [])];
 
 /**
- * Reordering by dragging, with pointer events, so with a mouse, a pen and a finger alike. The item
+ * Reordering by dragging, with pointer events. The item
  * stays where it is and dims; its picture (`data-drag-picture`) follows the pointer, and a line shows
  * where it will land. Nothing on the page moves until it is dropped, and Escape leaves the order as it
- * was. A mouse may drag the whole card; a finger, which scrolls the page, only the handle.
+ * was. A mouse may drag the whole card; a finger, which scrolls the page, and a pen only the handle.
  */
 export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTMLElement | null>; axis: 'grid' | 'list'; gap: number; onMove: (from: number, to: number) => void }): DragOrder {
   const [dragging, setDragging] = useState<string | null>(null);
@@ -121,7 +121,10 @@ export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTML
         setTimeout(() => (ended.current = false), 0);
         setDragging(null);
         setMark(null);
-        if (dropped && target !== null) move.current(index, target > index ? target - 1 : target);
+        if (!dropped || target === null) return;
+        // Where the item stands now: the list may have changed under the drag.
+        const now = itemsIn(root.current).findIndex((el) => el.dataset.itemKey === item.dataset.itemKey);
+        if (now !== -1) move.current(now, target > now ? target - 1 : target);
       };
       const onUp = (ev: PointerEvent) => ev.pointerId === pointer && end(true);
       const onCancel = (ev: PointerEvent) => ev.pointerId === pointer && end(false);

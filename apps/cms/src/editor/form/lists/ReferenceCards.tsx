@@ -85,7 +85,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
   };
 
   return (
-    <ListFrame id={id} label={label} required={required} min={min} max={max} list={list as never}>
+    <ListFrame id={id} label={label} required={required} min={min} max={max} list={list} focusItem={(key) => focusItem(key, '.pic')}>
       <ol ref={root} className="pics pics-cards" data-places={max}>
         {list.items.map((item, index) => {
           const ref = refOf(item.value);

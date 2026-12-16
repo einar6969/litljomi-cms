@@ -4,7 +4,6 @@ import { act, createElement, type ComponentProps, type ReactElement } from 'reac
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
-import type { Publication } from '../publish/use-publication';
 import { unsavedStore } from '../unsaved';
 import { withStatuses, type Workspace, type WorkspacePage } from '../workspace';
 
@@ -23,7 +22,6 @@ const { noteVersion } = await import('../seen-versions');
 const USER = '00000000-0000-4000-8000-0000000000b1';
 const page = (type: string, label: string, within: string, status: string | null): WorkspacePage => ({ type, label, href: `/t/acme/${type}`, entryId: status === null ? null : `e-${type}`, status, words: { publish: `Birta ${type}`, published: `${label} hefur verið birt.`, within } });
 const pages = (home: string, services: string | null, images: string | null) => [page('home', 'Forsíða', 'Forsíðu', home), page('services', 'Þjónusta', 'Þjónustu', services), page('images', 'Stakar myndir', 'Stökum myndum', images)];
-const publication = (check?: 'draw' | 'still') => ({ check }) as Publication;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -60,41 +58,56 @@ describe('WorkspaceTabs', () => {
 });
 
 describe('OthersWait', () => {
-  const show = (p: WorkspacePage[], check?: 'draw' | 'still') => render(<OthersWait pages={p} current="home" publication={publication(check)} />);
+  const show = (p: WorkspacePage[], live: boolean) => render(<OthersWait pages={p} current="home" live={live} />);
 
   it('names what went out and where changes wait, in the module’s own forms', async () => {
-    await show(pages('published', 'changed', 'published'), 'draw');
+    await show(pages('published', 'changed', 'published'), true);
     expect(text()).toBe('Forsíða hefur verið birt. Óbirtar breytingar eru enn í Þjónustu.');
-    await show(pages('published', 'changed', 'draft'), 'draw');
+    await show(pages('published', 'changed', 'draft'), true);
     expect(text()).toBe('Forsíða hefur verið birt. Óbirtar breytingar eru enn í Þjónustu og Stökum myndum.');
   });
 
   it('says nothing before this page saw its own publication confirmed, nor when nothing else waits', async () => {
-    await show(pages('published', 'changed', 'published'));
+    await show(pages('published', 'changed', 'published'), false);
     expect(text()).toBe('');
-    await show(pages('published', 'changed', 'published'), 'still');
-    expect(text()).toBe('');
-    await show(pages('published', 'published', null), 'draw');
+    await show(pages('published', 'published', null), true);
     expect(text()).toBe('');
   });
 });
 
 describe('useWorkspacePages', () => {
-  const workspace: Workspace = { label: 'Uppsetning', pages: pages('published', 'changed', 'published') };
-  function Shown({ live, read }: { live: boolean; read: () => Promise<never> }) {
-    return <p>{useWorkspacePages({ workspace, tenantId: 't', live, read }).map((p) => `${p.type}:${p.status}`).join(' ')}</p>;
+  const workspace: Workspace = { label: 'Uppsetning', pages: pages('published', 'published', 'published') };
+  type Rows = { id: string; type: string; status: string }[] | null;
+  const row = (type: string, status: string) => ({ id: `e-${type}`, type, status });
+  function Shown({ live, read }: { live: boolean; read: () => Promise<Rows> }) {
+    const { pages: now, afterLive } = useWorkspacePages({ workspace, tenantId: 't', live, read });
+    return <p>{`${now.map((p) => `${p.type}:${p.status}`).join(' ')} ${afterLive}`}</p>;
   }
-  it('reads the other pages again once this one is confirmed, and keeps what it has when that fails', async () => {
-    const read = vi.fn(async () => [{ id: 'e-home', type: 'home', status: 'published' }, { id: 'e-services', type: 'services', status: 'published' }] as never);
+
+  it('reads the other pages as the form opens: a page the browser brought back holds old statuses', async () => {
+    const read = vi.fn(async (): Promise<Rows> => [row('home', 'published'), row('services', 'changed'), row('images', 'published')]);
     await render(<Shown live={false} read={read} />);
-    expect(read).not.toHaveBeenCalled();
-    await render(<Shown live read={read} />);
     expect(read).toHaveBeenCalledExactlyOnceWith('t', ['home', 'services', 'images']);
-    expect(text()).toBe('home:published services:published images:null');
-    const failing = vi.fn(async () => null as never);
-    await render(<Shown live read={failing} />);
-    expect(failing).toHaveBeenCalled();
-    expect(text()).toBe('home:published services:published images:null');
+    expect(text()).toBe('home:published services:changed images:published false');
+  });
+
+  it('once this page is live, speaks of the others only when they have been read after it', async () => {
+    const answers: ((rows: Rows) => void)[] = [];
+    const read = vi.fn(() => new Promise<Rows>((resolve) => answers.push(resolve)));
+    await render(<Shown live={false} read={read} />);
+    await render(<Shown live read={read} />);
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(text()).toContain('false');
+    await act(async () => answers[1]!([row('home', 'published'), row('services', 'changed'), row('images', 'published')]));
+    expect(text()).toBe('home:published services:changed images:published true');
+    // The older read answers last, and changes nothing.
+    await act(async () => answers[0]!([row('home', 'changed'), row('services', 'published'), row('images', 'published')]));
+    expect(text()).toBe('home:published services:changed images:published true');
+  });
+
+  it('keeps what it has when a read fails', async () => {
+    await render(<Shown live read={async () => null} />);
+    expect(text()).toBe('home:published services:published images:published true');
   });
   it('a type with no entry has no status', () => {
     expect(withStatuses(workspace.pages, []).map((p) => [p.entryId, p.status])).toEqual([[null, null], [null, null], [null, null]]);

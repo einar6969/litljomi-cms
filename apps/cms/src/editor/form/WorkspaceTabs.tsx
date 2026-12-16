@@ -4,7 +4,6 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Icon } from '@/ui/Icon';
-import type { Publication } from '../publish/use-publication';
 import { unsavedStore } from '../unsaved';
 import { hasUnpublished, WORKSPACE_COLUMNS, withStatuses, type Workspace, type WorkspacePage, type WorkspaceRow } from '../workspace';
 import { FormLink } from './leaving';
@@ -18,29 +17,40 @@ const readStatuses: Read = async (tenantId, types) => {
 };
 
 /**
- * The other pages of the workspace as they are now: as the server read them, read again when the
- * editor comes back to the browser tab and once this page's own publication has been confirmed, so
- * what is said of them then is not from before. A read that fails keeps what is shown.
+ * The pages of the workspace as they are now: as the server read them, and read again as the form opens
+ * (the browser's Back brings a page as it was when it was left), when the editor comes back to the
+ * browser tab, and once this page's own publication has been confirmed. The newest read wins; one that
+ * fails keeps what is shown. `afterLive`: the read made after that confirmation has answered, so what
+ * is said of the others then is not from before it.
  */
-export function useWorkspacePages({ workspace, tenantId, live, read = readStatuses }: { workspace: Workspace | null; tenantId: string; live: boolean; read?: Read }): WorkspacePage[] {
+export function useWorkspacePages({ workspace, tenantId, live, read = readStatuses }: { workspace: Workspace | null; tenantId: string; live: boolean; read?: Read }): { pages: WorkspacePage[]; afterLive: boolean } {
   const [pages, setPages] = useState<WorkspacePage[]>(workspace?.pages ?? []);
-  const refresh = useCallback(() => {
+  const [afterLive, setAfterLive] = useState(false);
+  const newest = useRef(0);
+  const refresh = useCallback(async () => {
     if (workspace === null) return;
-    read(tenantId, workspace.pages.map((page) => page.type))
-      .then((rows) => rows && setPages(withStatuses(workspace.pages, rows)))
-      .catch(() => undefined);
+    const mine = (newest.current += 1);
+    const rows = await read(tenantId, workspace.pages.map((page) => page.type)).catch(() => null);
+    if (rows !== null && mine === newest.current) setPages(withStatuses(workspace.pages, rows));
   }, [workspace, tenantId, read]);
   useEffect(() => {
+    void refresh();
     const look = () => {
-      if (document.visibilityState === 'visible') refresh();
+      if (document.visibilityState === 'visible') void refresh();
     };
     document.addEventListener('visibilitychange', look);
     return () => document.removeEventListener('visibilitychange', look);
   }, [refresh]);
   useEffect(() => {
-    if (live) refresh();
+    setAfterLive(false);
+    if (!live) return;
+    let here = true;
+    void refresh().then(() => here && setAfterLive(true));
+    return () => {
+      here = false;
+    };
   }, [live, refresh]);
-  return pages;
+  return { pages, afterLive };
 }
 
 type TabsProps = {
@@ -104,13 +114,13 @@ export function WorkspaceTabs({ label, pages, current, unpublished, userId }: Ta
 }
 
 /**
- * Said under the bar once this page is confirmed on the site (`publication.check`, so never before its
- * proof) while others still wait: what went out, by name, and where there are changes that did not.
+ * Said under the bar once this page has seen its own publication confirmed on the site (`live`, so never
+ * before its proof) while others still wait: what went out, by name, and where there are changes that did not.
  */
-export function OthersWait({ pages, current, publication }: { pages: readonly WorkspacePage[]; current: string; publication: Publication }) {
+export function OthersWait({ pages, current, live }: { pages: readonly WorkspacePage[]; current: string; live: boolean }) {
   const here = pages.find((page) => page.type === current);
   const waiting = pages.filter((page) => page.type !== current && hasUnpublished(page));
-  const said = publication.check === 'draw' && here !== undefined && waiting.length > 0;
+  const said = live && here !== undefined && waiting.length > 0;
   return (
     <div className="bar-others" aria-live="polite" data-testid="others-wait">
       {said ? (

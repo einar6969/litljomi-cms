@@ -7,7 +7,9 @@ import type { FieldProps } from '../field-registry';
 import { fill, listHelp, type ListItems } from './list-items';
 
 type Props = Pick<FieldProps, 'id' | 'label' | 'required' | 'min' | 'max'> & {
-  list: ListItems<never>;
+  list: Pick<ListItems<unknown>, 'items' | 'invalid' | 'removed' | 'announcement'>;
+  /** Puts the focus on an item an undone removal has brought back. */
+  focusItem: (key: string) => void;
   /** Beside the count: what the items lack. */
   aside?: ReactNode;
   /** At the end of the heading's line. */
@@ -20,7 +22,8 @@ type Props = Pick<FieldProps, 'id' | 'label' | 'required' | 'min' | 'max'> & {
  * removal with its way back, the items, and the live region that says each change. The count stands in
  * for the list's rule, which stays the group's description for a screen reader.
  */
-export function ListFrame({ id, label, required, min, max, list, aside, actions, children }: Props) {
+export function ListFrame({ id, label, required, min, max, list, focusItem, aside, actions, children }: Props) {
+  const { removed } = list;
   const help = listHelp({ min, max });
   const error = list.invalid ? t.editor.invalidStored : null;
   const count = { n: list.items.length, max: max ?? 0 };
@@ -41,10 +44,17 @@ export function ListFrame({ id, label, required, min, max, list, aside, actions,
           </span>
         ) : null}
         {aside}
-        {list.removed ? (
+        {removed ? (
           <span className="lv-removed">
-            {list.removed.line}{' '}
-            <button type="button" className="lnk" onClick={list.removed.undo}>
+            {removed.line}{' '}
+            <button
+              type="button"
+              className="lnk"
+              onClick={() => {
+                removed.undo();
+                focusItem(removed.key);
+              }}
+            >
               {t.editor.list.undo}
             </button>
           </span>

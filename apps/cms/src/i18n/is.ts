@@ -384,7 +384,7 @@ export const is = {
       unpublished: 'Óbirt',
       // Beside a tab whose page has changes this browser tab still holds: the save did not go through.
       unsaved: 'Óvistað',
-      // After a page is confirmed on the site. `{names}` is the module's own form of the names, after „í“.
+      // After a page is confirmed on the site: the module's forms of the other pages' names follow, joined by `and`.
       othersWait: 'Óbirtar breytingar eru enn í',
       and: 'og',
     },

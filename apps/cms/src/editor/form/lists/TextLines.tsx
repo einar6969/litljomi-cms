@@ -26,6 +26,7 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
   useSettle(root, list.items.map((item) => item._key).join());
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();
+  const addButton = useRef<HTMLButtonElement>(null);
   const add = (at?: number) => {
     const [key] = list.add([null], at);
     if (key !== undefined) focusItem(key, 'input');
@@ -34,6 +35,7 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
     const neighbour = list.items[index - 1] ?? list.items[index + 1];
     list.remove(index);
     if (neighbour) focusItem(neighbour._key, 'input');
+    else addButton.current?.focus();
   };
   return (
     <ListFrame
@@ -42,9 +44,10 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
       required={required}
       min={min}
       max={max}
-      list={list as never}
+      list={list}
+      focusItem={(key) => focusItem(key, 'input')}
       actions={
-        <Button size="sm" disabled={list.full} onClick={() => add()}>
+        <Button ref={addButton} size="sm" disabled={list.full} onClick={() => add()}>
           <Icon name="plus" />
           {t.editor.list.add}
         </Button>

@@ -75,6 +75,7 @@ const VIEW_KIND: Record<ListView, string> = { gallery: 'image', cards: 'referenc
 function assertView(of: FieldKind<any, any>, o: ListOptions): void {
   if (o.firstLabel !== undefined && o.view !== 'lines') throw new Error("list: firstLabel is only for view 'lines'");
   if (o.words !== undefined && o.view !== 'cards') throw new Error("list: words are only for view 'cards'");
+  if (o.words !== undefined && Object.values(o.words).some((word) => typeof word !== 'string' || word.trim() === '')) throw new Error('list: a word is blank');
   if (o.view === undefined) return;
   if (!Object.hasOwn(VIEW_KIND, o.view)) throw new Error(`list: unknown view "${String(o.view)}"`);
   if (of.kind !== VIEW_KIND[o.view]) throw new Error(`list: view "${o.view}" is for a list of ${VIEW_KIND[o.view]} fields, not ${of.kind}`);

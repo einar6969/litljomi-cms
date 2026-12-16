@@ -203,15 +203,11 @@ export function EntryForm({
     onSiteChange: trashable ? setOnSite : undefined,
     initialStatus,
   });
-  const pages = useWorkspacePages({ workspace, tenantId: tenant.id, live: publication.check === 'draw' });
+  const { pages, afterLive } = useWorkspacePages({ workspace, tenantId: tenant.id, live: publication.check === 'draw' });
   const here = workspace?.pages.find((page) => page.type === workspace.current);
-  // Whether this form holds what the site does not: changed since it was published, refused, still on
-  // its way (nothing is claimed before its proof), or never published at all.
-  const unpublished =
-    publication.inFlight ||
-    publication.state?.label === t.publish.changed ||
-    publication.state?.tone === 'error' ||
-    (!publication.published && (publication.state !== null || Object.keys(data).length > 0));
+  // Whether this form holds what the site does not: typed and not yet saved, changed since it was
+  // published, refused, still on its way (nothing is claimed before its proof), or never published.
+  const unpublished = !publication.published || publication.inFlight || publication.state?.label === t.publish.changed || publication.state?.tone === 'error' || pendingData() !== null;
   const stuck = blocked || autosave.state === 'error';
   const leaving = useMemo(() => ({ settle, stuck }), [settle, stuck]);
   const heading = useRef<HTMLDivElement>(null);
@@ -348,7 +344,7 @@ export function EntryForm({
                   name: here.label,
                   publish: here.words.publish,
                   tabs: <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />,
-                  others: <OthersWait pages={pages} current={workspace.current} publication={publication} />,
+                  others: <OthersWait pages={pages} current={workspace.current} live={publication.check === 'draw' && afterLive} />,
                 }
               : undefined
           }

@@ -21,10 +21,10 @@ export function itemsOf(value: unknown): ListItem[] | null {
 /** The list's rule in words: "Mest 10 atriði." */
 export function listHelp({ min, max }: { min?: number; max?: number }): string | null {
   const l = t.editor.list;
-  const fill = (s: string) => s.replace('{min}', String(min ?? 0)).replace('{max}', String(max ?? 0));
-  if (min !== undefined && min > 0 && max !== undefined) return fill(l.range);
-  if (min !== undefined && min > 0) return fill(l.atLeast);
-  if (max !== undefined) return fill(l.atMost);
+  const say = (s: string) => fill(s, { min: min ?? 0, max: max ?? 0 });
+  if (min !== undefined && min > 0 && max !== undefined) return say(l.range);
+  if (min !== undefined && min > 0) return say(l.atLeast);
+  if (max !== undefined) return say(l.atMost);
   return null;
 }
 
@@ -51,7 +51,7 @@ export type ListItems<T> = {
   /** Adds the values at `at` (the end by default) as far as there is room; answers the new keys. */
   add: (values: readonly (T | null)[], at?: number) => string[];
   /** The last removal, until the list changes again: what was said of it, and the way back. */
-  removed: { line: string; undo: () => void } | null;
+  removed: { line: string; key: string; undo: () => void } | null;
   /** What a screen reader is told of the last change. */
   announcement: string;
 };
@@ -68,7 +68,7 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
     latest.current = (itemsOf(value) as ListItem<T>[] | null) ?? [];
   }, [value]);
   const [announcement, setAnnouncement] = useState('');
-  const [last, setLast] = useState<{ line: string; before: ListItem<T>[] } | null>(null);
+  const [last, setLast] = useState<{ line: string; key: string; before: ListItem<T>[] } | null>(null);
   const items = stored ?? [];
   const nameOf = useCallback((index: number) => fill(t.editor.list.item, { label, n: index + 1 }), [label]);
 
@@ -94,7 +94,7 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
       const before = latest.current;
       if (index < 0 || index >= before.length) return;
       commit(before.filter((_, i) => i !== index));
-      setLast({ line: fill(t.editor.list.gone, { item: nameOf(index) }), before });
+      setLast({ line: fill(t.editor.list.gone, { item: nameOf(index) }), key: before[index]!._key, before });
       setAnnouncement(fill(t.editor.list.removed, { item: nameOf(index) }));
     },
     replace(key, next) {
@@ -111,6 +111,7 @@ export function useListItems<T>({ value, onChange, max, label }: { value: unknow
     },
     removed: last && {
       line: last.line,
+      key: last.key,
       undo: () => {
         commit(last.before);
         setAnnouncement(t.editor.list.undone);

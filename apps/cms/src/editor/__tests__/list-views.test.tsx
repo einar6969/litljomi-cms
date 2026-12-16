@@ -93,6 +93,7 @@ describe("view: 'lines'", () => {
     expect(stored).toEqual([{ _key: 'a', value: null }]);
     await click(button('Fjarlægja Slagorð 1'));
     expect(stored).toBeUndefined();
+    expect(document.activeElement).toBe(button(t.editor.list.add));
   });
 
   it('brings the last removal back with its key and place, and offers it no longer once the list changes', async () => {
@@ -101,6 +102,7 @@ describe("view: 'lines'", () => {
     expect(container.textContent).toContain('Fjarlægt: Slagorð 2.');
     await click(button(t.editor.list.undo));
     expect(stored).toEqual(three);
+    expect(document.activeElement).toBe(inputs()[1]);
     await click(button('Fjarlægja Slagorð 2'));
     await type(inputs()[0]!, 'Breytt');
     expect(button(t.editor.list.undo)).toBeUndefined();

@@ -92,7 +92,7 @@
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 148px), 1fr));
   }
 
-  /* A list of at most three keeps its three places side by side, however narrow. */
+  /* A list of three keeps its places side by side, however narrow. */
   .pics-cards[data-places='3'] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
@@ -503,7 +503,7 @@
     }
 
     .lines > li :is(.grip, .line-x) {
-      width: 40px;
+      width: 44px;
       height: 44px;
       margin: 0;
       opacity: 1;
@@ -518,13 +518,16 @@
   /* On a phone the name of the first line goes over it, so the line keeps its width. */
   @media (max-width: 767px) {
     .lines > li[data-first] {
-      flex-wrap: wrap;
-      padding-top: 6px;
+      padding-top: 30px;
     }
 
-    .lines > li[data-first] .line-first {
-      order: -1;
-      margin: 0 calc(100% - 40px - 14ch) 0 40px;
+    .line-first {
+      position: absolute;
+      top: 6px;
+      left: 44px;
+      max-width: calc(100% - 44px);
+      overflow: hidden;
+      text-overflow: ellipsis;
       white-space: nowrap;
     }
   }

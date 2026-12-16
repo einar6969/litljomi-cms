@@ -62,7 +62,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   };
 
   return (
-    <ListFrame id={id} label={label} required={required} min={min} max={max} list={list as never} aside={withoutAlt > 0 ? <span className="alt-missing">{fill(t.editor.gallery.altMissing, { n: withoutAlt })}</span> : null}>
+    <ListFrame id={id} label={label} required={required} min={min} max={max} list={list} focusItem={(key) => focusItem(key, '.pic')} aside={withoutAlt > 0 ? <span className="alt-missing">{fill(t.editor.gallery.altMissing, { n: withoutAlt })}</span> : null}>
       <ol ref={root} className="pics pics-gallery">
         {list.items.map((item, index) => {
           const name = list.nameOf(index);

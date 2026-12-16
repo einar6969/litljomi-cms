@@ -21,8 +21,9 @@ const MAX_RESIGNS = 3;
  */
 export function useAssetView(tenantSlug: string, id: string | null): { view: AssetView | null; failed: () => void } {
   const [view, setView] = useState<AssetView | null>(null);
-  const [resigns, setResigns] = useState(0);
-  useEffect(() => setResigns(0), [id]);
+  // Counted per file, so that another file starts anew without a second read of it.
+  const [signed, setSigned] = useState<{ id: string | null; again: number }>({ id, again: 0 });
+  const resigns = signed.id === id ? signed.again : 0;
   useEffect(() => {
     if (id === null) {
       setView(null);
@@ -43,7 +44,7 @@ export function useAssetView(tenantSlug: string, id: string | null): { view: Ass
       setView(null);
     };
   }, [tenantSlug, id, resigns]);
-  const failed = useCallback(() => setResigns((n) => Math.min(n + 1, MAX_RESIGNS)), []);
+  const failed = useCallback(() => setSigned((was) => ({ id, again: Math.min((was.id === id ? was.again : 0) + 1, MAX_RESIGNS) })), [id]);
   return { view, failed };
 }
 

@@ -23,6 +23,7 @@ describe('a list with a view', () => {
     expect(() => list(text({ label: 'S' }), { label: 'L', view: 'grid' as never })).toThrow('unknown view');
     expect(() => list(image({ label: 'I' }), { label: 'L', view: 'gallery', firstLabel: 'x' })).toThrow("only for view 'lines'");
     expect(() => list(text({ label: 'S' }), { label: 'L', words: { choose: 'a', replace: 'b', remove: 'c', search: 'd', none: 'e' } })).toThrow("only for view 'cards'");
+    expect(() => list(reference({ label: 'R', to: ['news'] }), { label: 'L', view: 'cards', words: { choose: ' ', replace: 'b', remove: 'c', search: 'd', none: 'e' } })).toThrow('a word is blank');
   });
 });
 
@@ -32,13 +33,15 @@ describe('an image with frames and a place', () => {
     expect(() => image({ label: 'I', frames: [{ label: 'A', width: 0, height: 3 }] })).toThrow('above 0');
     expect(() => image({ label: 'I', frames: [{ label: ' ', width: 4, height: 3 }] })).toThrow('no label');
     expect(() => image({ label: 'I', slot: { page: 'Forsíða', empty: '' } })).toThrow('slot');
+    const placed = image({ label: 'I', slot: { page: 'Forsíða', empty: 'Autt' }, frames: [{ label: 'A', width: 4, height: 3 }] });
+    expect(placed.withOptions({ label: 'J' })).toMatchObject({ label: 'J', slot: { page: 'Forsíða' }, frames: [{ width: 4 }] });
   });
 });
 
 describe('what the editor shows is not the content', () => {
   it('leaves the snapshot and the delivery types as they were', () => {
-    const plain = manifest([], [defineType({ name: 'home', version: 1, label: 'H', fields: { slides: list(image({ label: 'I' }), { label: 'S', max: 8 }) }, preview: { title: 'slides' }, orderBy: 'slides' })]);
-    const shown = manifest([], [defineType({ name: 'home', version: 1, label: 'H', fields: { slides: list(image({ label: 'I', frames: [{ label: 'A', width: 4, height: 3 }], slot: { page: 'P', empty: 'E' } }), { label: 'S', max: 8, view: 'gallery' }) }, preview: { title: 'slides' }, orderBy: 'slides', columns: 2 })]);
+    const plain = manifest([], [defineType({ name: 'home', version: 1, label: 'H', fields: { slides: list(image({ label: 'I' }), { label: 'S', max: 8 }), photo: image({ label: 'P' }) }, preview: { title: 'slides' }, orderBy: 'slides' })]);
+    const shown = manifest([], [defineType({ name: 'home', version: 1, label: 'H', fields: { slides: list(image({ label: 'I', frames: [{ label: 'A', width: 4, height: 3 }], slot: { page: 'P', empty: 'E' } }), { label: 'S', max: 8, view: 'gallery' }), photo: image({ label: 'P', frames: [{ label: 'A', width: 4, height: 3 }], slot: { page: 'P', empty: 'E' } }) }, preview: { title: 'slides' }, orderBy: 'slides', columns: 2 })]);
     expect(moduleSnapshot(shown)).toEqual(moduleSnapshot(plain));
     expect(generateDeliveryTypes(shown.types)).toBe(generateDeliveryTypes(plain.types));
   });
