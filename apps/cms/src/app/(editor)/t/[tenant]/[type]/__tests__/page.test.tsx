@@ -136,7 +136,7 @@ beforeEach(() => {
   structure.dated = false;
   structure.media = false;
   structure.detail = false;
-  rows.counts = { draft: 0, published: 0, changed: 0, unpublished: 0 };
+  rows.counts = { draft: 0, published: 0, changed: 1, unpublished: 0 };
   rows.countCalls = [];
   rows.media = [];
   rows.mediaCalls = [];
@@ -316,7 +316,12 @@ describe('the entry list search and status filter (M2-10)', () => {
   it('is a GET search form back to the list, showing the URL\'s state', async () => {
     const html = await render({ q: 'Brauð "ársins"', status: 'changed' });
     const form = html.match(/<form[^>]*>/)?.[0] ?? '';
-    for (const attr of ['role="search"', 'aria-label="Leit og sía"', 'method="get"', 'action="/t/acme/news"']) expect(form).toContain(attr);
+    for (const attr of ['role="search"', 'aria-label="Leit og sía"', 'action="/t/acme/news"']) expect(form).toContain(attr);
+    // Without a method a form is a GET, so it searches before the page's JavaScript has loaded; with it,
+    // the search stays within the page (next/form; e2e/list-search.spec.ts).
+    expect(form).not.toContain('method=');
+    // How many matched is said when the page does not load again.
+    expect(html).toMatch(/<p class="lede" aria-live="polite">1 færsla<\/p>/);
     expect(html).toMatch(/<label for="entry-search"[^>]*>Leita í titlum<\/label>/);
     const input = html.match(/<input id="entry-search"[^>]*>/)?.[0] ?? '';
     for (const attr of ['name="q"', 'type="search"', 'value="Brauð &quot;ársins&quot;"']) expect(input).toContain(attr);
@@ -442,21 +447,21 @@ describe('the status tabs\' counts and the summary line', () => {
 
   it('says how many entries the list holds, in the singular for 1, 21 …, and how many it shows when cut', async () => {
     rows.counts = { draft: 1, published: 0, changed: 0, unpublished: 0 };
-    expect(await render()).toContain('<p class="lede">1 færsla</p>');
+    expect(await render()).toContain('<p class="lede" aria-live="polite">1 færsla</p>');
     rows.counts = { draft: 0, published: 14, changed: 0, unpublished: 0 };
-    expect(await render()).toContain('<p class="lede">14 færslur</p>');
+    expect(await render()).toContain('<p class="lede" aria-live="polite">14 færslur</p>');
     // A count a moment apart from the rows is not a cut list.
     rows.counts = { draft: 0, published: 2, changed: 0, unpublished: 0 };
-    expect(await render()).toContain('<p class="lede">2 færslur</p>');
+    expect(await render()).toContain('<p class="lede" aria-live="polite">2 færslur</p>');
     // Under a status, the summary is that status's count.
     rows.counts = { draft: 5, published: 14, changed: 0, unpublished: 0 };
-    expect(await render({ status: 'draft' })).toContain('<p class="lede">5 færslur</p>');
+    expect(await render({ status: 'draft' })).toContain('<p class="lede" aria-live="polite">5 færslur</p>');
     // The list's 200 rows, of more.
     rows.data = Array.from({ length: 200 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, slug: null, title: `F${i}`, status: 'published', updated_at: '2026-11-03T12:00:00Z' }));
     rows.counts = { draft: 3, published: 240, changed: 0, unpublished: 0 };
-    expect(await render()).toContain('<p class="lede">Sýni 200 af 243 færslum</p>');
+    expect(await render()).toContain('<p class="lede" aria-live="polite">Sýni 200 af 243 færslum</p>');
     rows.counts = { draft: 1, published: 240, changed: 0, unpublished: 0 };
-    expect(await render()).toContain('<p class="lede">Sýni 200 af 241 færslu</p>');
+    expect(await render()).toContain('<p class="lede" aria-live="polite">Sýni 200 af 241 færslu</p>');
   });
 
   it('shows no count and no summary when a count fails', async () => {

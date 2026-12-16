@@ -218,17 +218,26 @@ export default defineModule({
     {
       group: 'Efni',
       items: [
-        { type: 'lawyer', label: 'Lögmenn' },
-        { type: 'staff', label: 'Aðrir starfsmenn' },
-        { type: 'practice-area', label: 'Starfssvið' },
+        {
+          workspace: 'Starfsfólk',
+          items: [
+            { type: 'lawyer', label: 'Lögmenn' },
+            { type: 'staff', label: 'Aðrir starfsmenn' },
+          ],
+        },
+        { type: 'practice-area', label: 'Starfssvið', intro: { type: 'practice-page', label: 'Inngangur að starfssviðum', publish: 'Birta inngang' } },
       ],
     },
     {
       group: 'Vefurinn',
       items: [
-        { type: 'home', label: 'Forsíða', singleton: true },
-        { type: 'about', label: 'Um TORT', singleton: true },
-        { type: 'practice-page', label: 'Inngangur að starfssviðum', singleton: true },
+        {
+          workspace: 'Uppsetning',
+          items: [
+            { type: 'home', label: 'Forsíða', singleton: true, words: { publish: 'Birta forsíðu', published: 'Forsíða hefur verið birt.', within: 'Forsíðu' } },
+            { type: 'about', label: 'Um TORT', singleton: true, words: { publish: 'Birta „Um TORT“', published: 'Síðan „Um TORT“ hefur verið birt.', before: 'á síðunni', within: '„Um TORT“' } },
+          ],
+        },
         { type: 'privacy', label: 'Persónuverndarstefna', singleton: true },
         { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
       ],

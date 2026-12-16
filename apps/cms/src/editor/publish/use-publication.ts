@@ -145,6 +145,8 @@ export type Publication = {
   notice: string | null;
   /** The entry has a published revision now. */
   published: boolean;
+  /** The saved draft differs from the published revision, whatever `state` has to say of the last request. */
+  changed: boolean;
   /** A request is being sent or is on its way: no control may start another. */
   inFlight: boolean;
   /** Saves what is pending (`prepare`), then asks to publish the version saved. */
@@ -419,10 +421,12 @@ export function usePublication({
   // The sweep's own check of an entry published before its site was connected is no request of the
   // editor's: it keeps being polled, but holds back neither button.
   const inFlight = busy || (requestState !== null && !isFinal(requestState) && !requestState.reconciling);
-  // Live, but the draft has saved changes since the published version (probe §14, 11), unless the
-  // database found its content to be the published content again (an edit undone).
+  // The draft has saved changes since the published version (probe §14, 11), unless the database found
+  // its content to be the published content again (an edit undone).
+  const changed = publishedVersion !== null && version !== publishedVersion && sameAsPublishedAt !== version;
+  // Said in place of „Birt á vef“ alone: any other state has more to say.
   const state: DisplayState | null =
-    requestState?.tone === 'ok' && publishedVersion !== null && version !== publishedVersion && sameAsPublishedAt !== version
+    requestState?.tone === 'ok' && changed
       ? { label: t.publish.changed, tone: 'warning', detail: t.publish.changedDetail }
       : requestState;
   const onSite = published || inFlight;
@@ -441,5 +445,5 @@ export function usePublication({
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
   const unpublishNow = useCallback(() => send(() => unpublish(entryId), null), [send, unpublish, entryId]);
-  return { state, label, track, check, answering, titles, loadFailed, notice, published, inFlight, publishNow, unpublishNow };
+  return { state, label, track, check, answering, titles, loadFailed, notice, published, changed, inFlight, publishNow, unpublishNow };
 }

@@ -207,6 +207,12 @@ export const is = {
     altLinkOne: 'Skoða myndina',
     altLinkMany: 'Skoða myndirnar',
   },
+  // A single page edited above the list it introduces (approved by Einar on 2026-12-16).
+  intro: {
+    none: 'Enginn inngangur enn.',
+    start: 'Skrifa inngang',
+    open: 'Opna',
+  },
   singleton: {
     opening: 'Opna…',
     openFailed: 'Ekki tókst að opna færsluna. Reyndu aftur.',
@@ -383,8 +389,10 @@ export const is = {
       unpublished: 'Óbirt',
       // Beside a tab whose page has changes this browser tab still holds: the save did not go through.
       unsaved: 'Óvistað',
-      // After a page is confirmed on the site: the module's forms of the other pages' names follow, joined by `and`.
-      othersWait: 'Óbirtar breytingar eru enn í',
+      // After a page is confirmed on the site: the module's forms of the other pages' names follow, joined
+      // by `and`, each after `in` unless the module gives that page words of its own („á síðunni“).
+      othersWait: 'Óbirtar breytingar eru enn',
+      in: 'í',
       and: 'og',
     },
     // The same batch: a list of references as cards. A module may give its own words (`words`).
