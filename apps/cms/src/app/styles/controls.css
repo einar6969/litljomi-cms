@@ -270,6 +270,15 @@
     letter-spacing: -0.02em;
   }
 
+  /* One line of text that wraps (ui/OneLine): as tall as its text. */
+  textarea.one-line {
+    display: block;
+    min-height: 0;
+    overflow: hidden;
+    resize: none;
+    field-sizing: content;
+  }
+
   .seg {
     position: relative;
     display: inline-grid;

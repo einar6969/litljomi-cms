@@ -4,6 +4,7 @@ import { useRef } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { OneLine } from '@/ui/OneLine';
 import type { FieldProps } from '../field-registry';
 import { useRefusedItems } from '../refused-items';
 import { Grip, useDragOrder, useSettle } from './drag-order';
@@ -14,7 +15,7 @@ import { fill, useListItems } from './list-items';
 const NEAR = 20;
 
 /**
- * A list of one-line texts as lines (`view: 'lines'`), typed in place. Enter adds the next line, and
+ * A list of one-line texts as lines (`view: 'lines'`), typed in place; a long one wraps. Enter adds the next line, and
  * Backspace in an empty one takes it away. A line moves by its handle, by dragging or with the arrow
  * keys, or with Alt and an arrow while typing. `firstLabel` says what the first line is on the site, and
  * stands by whichever line is first.
@@ -29,12 +30,12 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
   const addButton = useRef<HTMLButtonElement>(null);
   const add = (at?: number) => {
     const [key] = list.add([null], at);
-    if (key !== undefined) focusItem(key, 'input');
+    if (key !== undefined) focusItem(key, '.line-text');
   };
   const remove = (index: number) => {
     const neighbour = list.items[index - 1] ?? list.items[index + 1];
     list.remove(index);
-    if (neighbour) focusItem(neighbour._key, 'input');
+    if (neighbour) focusItem(neighbour._key, '.line-text');
     else addButton.current?.focus();
   };
   return (
@@ -45,7 +46,7 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
       min={min}
       max={max}
       list={list}
-      focusItem={(key) => focusItem(key, 'input')}
+      focusItem={(key) => focusItem(key, '.line-text')}
       actions={
         <Button ref={addButton} size="sm" disabled={list.full} onClick={() => add()}>
           <Icon name="plus" />
@@ -65,13 +66,13 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
                 {index + 1}
               </span>
               <Grip name={name} index={index} drag={drag} move={list.move} />
-              <input
-                type="text"
+              <OneLine
+                className="line-text"
                 data-drag-picture=""
                 aria-label={first ? `${name}, ${firstLabel}` : name}
                 maxLength={of?.max}
                 value={text}
-                onChange={(e) => list.replace(item._key, e.target.value === '' ? null : e.target.value)}
+                onChange={(next) => list.replace(item._key, next === '' ? null : next)}
                 onKeyDown={(e) => {
                   if (e.nativeEvent.isComposing) return;
                   if (e.key === 'Enter') {
@@ -83,7 +84,7 @@ export function TextLines({ id, label, required, value, onChange, of, min, max, 
                   } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
                     e.preventDefault();
                     list.move(index, index + (e.key === 'ArrowUp' ? -1 : 1));
-                    focusItem(item._key, 'input');
+                    focusItem(item._key, '.line-text');
                   }
                 }}
               />

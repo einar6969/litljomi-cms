@@ -9,6 +9,7 @@ import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
+import { OneLine } from '@/ui/OneLine';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { SignOutForm } from '@/ui/SignOutForm';
@@ -407,43 +408,21 @@ export function EntryForm({
 function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value: unknown; onChange: (value: unknown) => void }) {
   const id = `field-${field.key}`;
   const text = typeof value === 'string' ? value : '';
-  const box = useRef<HTMLTextAreaElement>(null);
-  // One line of text that wraps like a heading: a textarea as tall as its text (CSS
-  // `field-sizing: content`, and here where a browser lacks it). A line break is never typed.
-  useLayoutEffect(() => {
-    const element = box.current;
-    if (!element || (typeof CSS !== 'undefined' && CSS.supports?.('field-sizing', 'content'))) return;
-    const fit = () => {
-      element.style.height = 'auto';
-      element.style.height = `${element.scrollHeight}px`;
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    return () => window.removeEventListener('resize', fit);
-  }, [text]);
   return (
     <div className="fld" data-title-field="">
       <label htmlFor={id} className="sr-only">
         {field.label}
       </label>
-      <textarea
-        ref={box}
+      <OneLine
         id={id}
         name={id}
         className="ed-title"
-        rows={1}
         value={text}
         required={field.required}
         maxLength={field.max}
         placeholder={t.entries.untitled}
         autoComplete="off"
-        onKeyDown={(e) => {
-          if (e.key === 'Enter') e.preventDefault();
-        }}
-        onChange={(e) => {
-          const next = e.target.value.replace(/[\r\n]+/g, ' ');
-          onChange(next === '' ? undefined : next);
-        }}
+        onChange={(next) => onChange(next === '' ? undefined : next)}
       />
     </div>
   );

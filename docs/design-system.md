@@ -99,7 +99,7 @@ The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: �
 - **Every list's heading** carries the count („6 af 8“) and, after a removal, „Fjarlægt: Mynd 3. Afturkalla“, until the list changes again.
 - **A gallery** shows each image in the site's main crop, or in 4:3 where the module names none, numbered, with a mark when alt text is missing. An image opens in the side panel: the whole image with its focal point, how the site cuts it, the alt text, and the way to the next. The crops are shown only where the site really cuts the image so.
 - **Cards** show an entry's picture and title. A card opens the picker (pictures, a search, the categories); „…“ moves it and takes it out. Two entries of one title also show their address; an unpublished one says „Óbirt“; one that is gone says so and stays until the editor decides.
-- **Lines** are typed in place: Enter adds, Backspace in an empty one removes. Where the site gives the first a place of its own, whichever line is first is set larger and named („Aðalfyrirsögn“).
+- **Lines** are typed in place, and a long one wraps: Enter adds, Backspace in an empty one removes. Where the site gives the first a place of its own, whichever line is first is set larger and named („Aðalfyrirsögn“).
 - **An image with a fixed place** is a card named by its page, in that page's crop; while it is empty it says what the site shows there („Myndbandið birtist hér.“).
 - **Order** is changed by dragging, by the handle's arrow keys, or from the menu or panel, so never by dragging alone. With a mouse the whole picture drags; a finger drags only the handle. Nothing moves until it is dropped: a 2 px line shows where.
 

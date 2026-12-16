@@ -471,19 +471,18 @@
     opacity: 0;
   }
 
-  .lines input[type='text'] {
+  textarea.line-text {
     flex: 1;
     min-width: 0;
     min-height: 40px;
-    padding: 8px 10px;
+    padding: 10px;
     border-color: transparent;
     background: transparent;
     font: 400 14px/20px var(--body);
     letter-spacing: 0;
-    text-overflow: ellipsis;
   }
 
-  .lines input[type='text']:focus-visible {
+  textarea.line-text:focus-visible {
     background: var(--canvas);
     outline-offset: -2px;
   }
@@ -493,7 +492,7 @@
     min-height: 52px;
   }
 
-  .lines > li[data-first] input[type='text'] {
+  .lines > li[data-first] textarea.line-text {
     font: 600 16px/24px var(--display);
     letter-spacing: -0.01em;
   }
@@ -525,9 +524,9 @@
       opacity: 1;
     }
 
-    .lines input[type='text'] {
+    textarea.line-text {
       min-height: 44px;
-      padding-inline: 6px;
+      padding: 12px 6px;
     }
   }
 
