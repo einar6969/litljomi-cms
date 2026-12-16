@@ -105,9 +105,9 @@ describe('useWorkspacePages', () => {
     expect(text()).toBe('home:published services:changed images:published true');
   });
 
-  it('keeps what it has when a read fails', async () => {
+  it('keeps what it has when a read fails, and does not speak of the others from it', async () => {
     await render(<Shown live read={async () => null} />);
-    expect(text()).toBe('home:published services:published images:published true');
+    expect(text()).toBe('home:published services:published images:published false');
   });
   it('a type with no entry has no status', () => {
     expect(withStatuses(workspace.pages, []).map((p) => [p.entryId, p.status])).toEqual([[null, null], [null, null], [null, null]]);

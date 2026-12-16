@@ -28,10 +28,11 @@ export function useWorkspacePages({ workspace, tenantId, live, read = readStatus
   const [afterLive, setAfterLive] = useState(false);
   const newest = useRef(0);
   const refresh = useCallback(async () => {
-    if (workspace === null) return;
+    if (workspace === null) return false;
     const mine = (newest.current += 1);
     const rows = await read(tenantId, workspace.pages.map((page) => page.type)).catch(() => null);
     if (rows !== null && mine === newest.current) setPages(withStatuses(workspace.pages, rows));
+    return rows !== null;
   }, [workspace, tenantId, read]);
   useEffect(() => {
     void refresh();
@@ -45,7 +46,7 @@ export function useWorkspacePages({ workspace, tenantId, live, read = readStatus
     setAfterLive(false);
     if (!live) return;
     let here = true;
-    void refresh().then(() => here && setAfterLive(true));
+    void refresh().then((answered) => here && setAfterLive(answered));
     return () => {
       here = false;
     };

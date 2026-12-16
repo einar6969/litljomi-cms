@@ -524,8 +524,8 @@
     .line-first {
       position: absolute;
       top: 6px;
-      left: 44px;
-      max-width: calc(100% - 44px);
+      left: 52px;
+      max-width: calc(100% - 52px);
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
