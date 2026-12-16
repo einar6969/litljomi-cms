@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { ensureDemoSite, newDemoEvent, TITLE } from './support/demo-release';
-import { createEvent } from './support/editor';
+import { createEvent, pickReference, referenceButton } from './support/editor';
 import { openHistory, unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
@@ -93,9 +93,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await saved(page);
 
     await newDemoEvent(page, `Vísar í óbirt ${run()}`);
-    const picker = page.getByLabel(RELATED);
-    await expect(picker).toBeEnabled();
-    await picker.selectOption({ label: `${target} (${t.entries.statuses.draft})` });
+    await pickReference(page, page, RELATED, target);
     await saved(page);
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(`${t.publish.invalid} ${RELATED}`, CONFIRMED);
@@ -104,7 +102,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await expect(strip).toContainText(t.publish.refusal.countOne.replace('{n}', '1'));
     await expect(page.getByTestId('refusal-related')).toHaveText(`${RELATED}: „${target}“ ${t.publish.reference.unpublished}`);
     await strip.getByRole('link', { name: RELATED }).click();
-    await expect(picker).toBeFocused();
+    await expect(referenceButton(page, RELATED)).toBeFocused();
   });
 
   test('R16: a refused publish names each field to fix, and a link takes the editor there', async ({ page }) => {

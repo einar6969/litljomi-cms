@@ -11,7 +11,7 @@ import type { Locator } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { demoPointer, getJson, newDemoEvent } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
-import { createEvent } from './support/editor';
+import { createEvent, pickReference, referenceButton } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { SUPABASE_URL } from './support/local';
 import { sessionState } from './support/session';
@@ -26,13 +26,12 @@ const fill = (s: string, n: number) => s.replace('{item}', item(n));
 test('a group with a list: add, fill in, reorder by keyboard and remove, each autosaved', async ({ page }) => {
   // Fresh titles per run: the local database keeps earlier runs' entries.
   const run = randomBytes(4).toString('hex');
-  const ids: Record<string, string> = {};
   for (const name of ['Fyrsti', 'Annar']) {
-    ids[name] = await createEvent(page);
+    await createEvent(page);
     await page.getByLabel('Title').fill(`${name} ${run}`);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   }
-  const option = (name: string) => ({ label: `${name} ${run} (${t.entries.statuses.draft})` });
+  const title = (name: string) => `${name} ${run}`;
 
   await createEvent(page);
   await page.getByLabel('Title').fill(`Dagskrá ${run}`);
@@ -44,19 +43,17 @@ test('a group with a list: add, fill in, reorder by keyboard and remove, each au
 
   await test.step('add two items and pick an event in each', async () => {
     await highlights.getByRole('button', { name: t.editor.list.add }).click();
-    await expect(highlights.getByRole('combobox', { name: item(1), exact: true })).toBeEnabled();
-    await highlights.getByRole('combobox', { name: item(1), exact: true }).selectOption(option('Fyrsti'));
+    await pickReference(page, highlights, item(1), title('Fyrsti'));
     await highlights.getByRole('button', { name: t.editor.list.add }).click();
-    await expect(highlights.getByRole('combobox', { name: item(2), exact: true })).toBeEnabled();
-    await highlights.getByRole('combobox', { name: item(2), exact: true }).selectOption(option('Annar'));
+    await pickReference(page, highlights, item(2), title('Annar'));
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   });
 
   await test.step('move the second item up with the arrow key on its handle', async () => {
     await highlights.getByRole('button', { name: fill(t.editor.list.handle, 2) }).focus();
     await page.keyboard.press('ArrowUp');
-    await expect(highlights.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Annar!);
-    await expect(highlights.getByRole('combobox', { name: item(2), exact: true })).toHaveValue(ids.Fyrsti!);
+    await expect(referenceButton(highlights, item(1))).toContainText(title('Annar'));
+    await expect(referenceButton(highlights, item(2))).toContainText(title('Fyrsti'));
     // Focus stays on the moved item's handle.
     await expect(highlights.getByRole('button', { name: fill(t.editor.list.handle, 1) })).toBeFocused();
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
@@ -64,27 +61,25 @@ test('a group with a list: add, fill in, reorder by keyboard and remove, each au
 
   await page.reload();
   await expect(page.getByLabel('Introduction')).toHaveValue('Kvöldið hefst klukkan átta.');
-  await expect(page.getByRole('combobox', { name: item(1), exact: true })).toBeEnabled();
-  await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Annar!);
-  await expect(page.getByRole('combobox', { name: item(2), exact: true })).toHaveValue(ids.Fyrsti!);
+  await expect(referenceButton(highlights, item(1))).toContainText(title('Annar'));
+  await expect(referenceButton(highlights, item(2))).toContainText(title('Fyrsti'));
 
   await test.step('remove the first item, bring it back where it was, and remove it again', async () => {
     const first = page.getByRole('button', { name: fill(t.editor.list.remove, 1) });
     await first.click();
     await expect(highlights.getByText('1 af 10')).toBeVisible();
     await highlights.getByRole('button', { name: t.editor.list.undo }).click();
-    await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Annar!);
+    await expect(referenceButton(highlights, item(1))).toContainText(title('Annar'));
     await expect(highlights.getByRole('button', { name: fill(t.editor.list.handle, 1) })).toBeFocused();
     await first.click();
-    await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Fyrsti!);
-    await expect(page.getByRole('combobox', { name: item(2), exact: true })).toHaveCount(0);
+    await expect(referenceButton(highlights, item(1))).toContainText(title('Fyrsti'));
+    await expect(highlights.locator('[data-item-key]')).toHaveCount(1);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   });
 
   await page.reload();
-  await expect(page.getByRole('combobox', { name: item(1), exact: true })).toBeEnabled();
-  await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Fyrsti!);
-  await expect(page.getByRole('combobox', { name: item(2), exact: true })).toHaveCount(0);
+  await expect(referenceButton(highlights, item(1))).toContainText(title('Fyrsti'));
+  await expect(highlights.locator('[data-item-key]')).toHaveCount(1);
 });
 
 const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'));

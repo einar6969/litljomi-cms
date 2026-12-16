@@ -1050,4 +1050,25 @@
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  /* On a phone a row says its whole name. Inside another list's item there is no room for it beside the
+     buttons, so they go on a line of their own. */
+  @media (max-width: 767px) {
+    .li-title {
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    .li .li-head:has(> .li-sum) {
+      align-items: flex-start;
+    }
+
+    .li .li > .li-head:has(> .li-sum) {
+      flex-wrap: wrap;
+    }
+
+    .li .li > .li-head > .li-sum {
+      flex: 1 1 calc(100% - 60px);
+    }
+  }
 }
