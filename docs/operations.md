@@ -1988,7 +1988,7 @@ Never force the push to `production`. It must be a fast-forward.
 SHA='<release>'; SCOPE=einsi69420-1159s-projects
 for pair in vefstjorn:vefstjorn.is vefstjorn-demo:demo.vefstjorn.is; do
   project="${pair%%:*}"; host="${pair#*:}"; url=''; state='NOT READY'
-  for try in $(seq 10); do
+  for try in $(seq 8); do
     url="$(timeout 10 vercel api "/v6/deployments?projectId=${project}&sha=${SHA}&target=production&limit=1" --scope "$SCOPE" 2>/dev/null | jq -r '.deployments[0].url // empty')"
     [ -n "$url" ] && break
     sleep 2
@@ -1998,14 +1998,17 @@ for pair in vefstjorn:vefstjorn.is vefstjorn-demo:demo.vefstjorn.is; do
     timeout 25 vercel inspect "https://$url" --wait --timeout 20s --scope "$SCOPE" >/dev/null 2>&1 && state='READY' && break
   done
   if [ "$state" != 'READY' ]; then echo "$project: NOT READY $url"; continue; fi
-  live="$(timeout 15 vercel inspect "https://$host" --json --scope "$SCOPE" 2>/dev/null | jq -r '.url // empty')"
+  for try in $(seq 3); do
+    live="$(timeout 15 vercel inspect "https://$host" --json --scope "$SCOPE" 2>/dev/null | jq -r '.url // empty')"
+    [ "$live" = "$url" ] && break
+  done
   if [ "$live" = "$url" ]; then echo "$project: LIVE $url"; else echo "$project: READY, NOT LIVE $url ($host serves ${live:-unknown})"; fi
 done
 ```
 
 **Only `LIVE` is success,** and `vefstjorn` must say it.
 
-- **`NO DEPLOYMENT`:** Vercel showed none of this commit in some 25 s or more; they normally appear within five. Look in Vercel. It can leave a project out when nothing it is built from changed, and the last deployment then stays in place. It can also record one and cancel it, which reads `NOT READY`. Either is right for `vefstjorn-demo` when the release didn't touch what it is built from, and for `vefstjorn` only when the release changed nothing but documentation, tests or tools.
+- **`NO DEPLOYMENT`:** Vercel showed none of this commit in some 20 s or more; they normally appear within five. Look in Vercel. It can leave a project out when nothing it is built from changed, and the last deployment then stays in place. It can also record one and cancel it, which reads `NOT READY`. Either is right for `vefstjorn-demo` when the release didn't touch what it is built from, and for `vefstjorn` only when the release changed nothing but documentation, tests or tools.
 - **`NOT READY`:** the build failed, was cancelled, or took over two minutes (the longest until now took one). If it is still building, run it again. `vercel inspect '<deployment-url>' --logs` shows the build. The old deployment goes on serving.
 - **`READY, NOT LIVE`:** run it once more. If it stays, the project was rolled back and new deployments don't go live by themselves ("Rolling back", below).
 
