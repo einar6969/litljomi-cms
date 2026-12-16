@@ -16,7 +16,7 @@ vi.mock('@/editor/form/EntryForm', () => ({ EntryForm }));
 const { OthersWait, useWorkspacePages, WorkspaceTabs } = await import('../form/WorkspaceTabs');
 const { FormLink, LeavingProvider } = await import('../form/leaving');
 const { CurrentEntryForm } = await import('../form/CurrentEntryForm');
-const { noteVersion } = await import('../seen-versions');
+const { noteSave, noteVersion } = await import('../seen-versions');
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const USER = '00000000-0000-4000-8000-0000000000b1';
@@ -199,6 +199,41 @@ describe('CurrentEntryForm', () => {
     expect(router.refresh).toHaveBeenCalledOnce();
     await form('back', 5);
     expect(text()).toBe('form 5');
+  });
+  it('reads it once more when a save landed after the page was read again', async () => {
+    noteVersion('raced', 5);
+    await form('raced', 3);
+    noteVersion('raced', 6);
+    await form('raced', 5);
+    expect(text()).toBe(t.singleton.opening);
+    expect(router.refresh).toHaveBeenCalledTimes(2);
+    await form('raced', 6);
+    expect(text()).toBe('form 6');
+  });
+  it('waits for a save this tab is sending, then reads the page again for it', async () => {
+    let answer!: () => void;
+    const save = noteSave('sending', new Promise<void>((resolve) => (answer = resolve)).then(() => noteVersion('sending', 4)));
+    await form('sending', 3);
+    expect(text()).toBe(t.singleton.opening);
+    expect(router.refresh).not.toHaveBeenCalled();
+    await act(async () => {
+      answer();
+      await save;
+    });
+    expect(router.refresh).toHaveBeenCalledOnce();
+    await form('sending', 4);
+    expect(text()).toBe('form 4');
+  });
+  it('opens on the draft there is when that save was refused', async () => {
+    let fail!: (error: Error) => void;
+    const save = noteSave('refused', new Promise<void>((_, reject) => (fail = reject)));
+    await form('refused', 3);
+    expect(text()).toBe(t.singleton.opening);
+    await act(async () => {
+      fail(new Error('offline'));
+      await save.catch(() => undefined);
+    });
+    expect(text()).toBe('form 3');
   });
   it('offers to load the page anew when it cannot be read again', async () => {
     vi.useFakeTimers();

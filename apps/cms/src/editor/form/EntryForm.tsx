@@ -19,7 +19,7 @@ import { refusalCount, refusedFields, renumbered, type RefusedField } from '../p
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
 import { usePublication, type Publication } from '../publish/use-publication';
 import type { RevisionSummary } from '../revisions';
-import { noteVersion } from '../seen-versions';
+import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { Workspace } from '../workspace';
 import { changedFields } from './conflict';
@@ -147,12 +147,16 @@ export function EntryForm({
     setGeneration((g) => g + 1);
   }, []);
   const [store] = useState(() => unsavedStore(userId));
-  const [save] = useState<SaveDraft>(() => async (id: string, version: number, values: unknown) => {
-    const result = await saveDraftAction(id, version, values, userId);
-    // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
-    if (result.ok) noteVersion(id, result.version);
-    return result;
-  });
+  const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown) =>
+    noteSave(
+      id,
+      saveDraftAction(id, version, values, userId).then((result) => {
+        // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
+        if (result.ok) noteVersion(id, result.version);
+        return result;
+      }),
+    ),
+  );
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
   const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, onRestore: replaceValues });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle } = autosave;
