@@ -25,9 +25,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const x = (n: number) => 'x'.repeat(n);
 const items = (n: number, value: unknown) => Array.from({ length: n }, (_, i) => ({ _key: `k${i}`, value }));
 
-const person = { lawyer: { _ref: id(1), _kind: 'entry' } };
 const cvSection = { heading: 'H', items: items(1, 'A') };
-const group = { heading: 'H', people: items(1, person) };
 const policySection = privacy.sections[0]!.value;
 
 describe('tort module', () => {
@@ -46,7 +44,7 @@ describe('tort module', () => {
       lawyer: ['name*', 'jobTitle*', 'email', 'portrait*', 'intro', 'cv'],
       staff: ['name*', 'jobTitle*', 'email', 'portrait*'],
       'practice-area': ['name*', 'summary*', 'body'],
-      home: ['headline*', 'introShort*', 'introLead*', 'servicesHeading*', 'services*', 'experienceHeading*', 'experience'],
+      home: ['headline*', 'introShort*', 'introLead*', 'servicesHeading*', 'services*'],
       about: ['lead*', 'body*', 'factsHeading*', 'facts*'],
       'practice-page': ['intro*'],
       contact: ['phone*', 'email*', 'address*', 'hours*', 'mapUrl*'],
@@ -67,7 +65,7 @@ describe('tort module', () => {
       ['Birta „Um TORT“', 'Síðan „Um TORT“ hefur verið birt.', 'á síðunni', '„Um TORT“'],
     ]);
     expect(type('lawyer').sections!.map((x) => x.label)).toEqual(['Grunnupplýsingar', 'Kynning og ferill']);
-    expect(type('home').sections!.map((x) => x.label)).toEqual(['Inngangur', 'Þjónusta', 'Reynsla']);
+    expect(type('home').sections!.map((x) => x.label)).toEqual(['Inngangur', 'Þjónusta']);
     // Where enquiries are sent is not in the CMS, so the label says what this address is.
     expect(field('contact', 'email').label).toBe('Netfang sem birtist á vefnum');
   });
@@ -90,7 +88,6 @@ describe('tort module', () => {
     const without = (value: Record<string, unknown>, k: string) => ({ ...value, [k]: undefined });
     const parts: [string, Record<string, unknown>, (value: unknown) => boolean][] = [
       ['CV section', cvSection, (v) => ok('lawyer', { cv: items(1, v) })],
-      ['group', group, (v) => ok('home', { experience: items(1, v) })],
       ['fact', { label: 'A', text: 'B' }, (v) => ok('about', { facts: items(1, v) })],
       ['address', contact.address, (v) => ok('contact', { address: v })],
       ['policy section', policySection, (v) => ok('privacy', { sections: items(1, v) })],
@@ -108,7 +105,7 @@ describe('tort module', () => {
       ['staff', 'name', 120], ['staff', 'jobTitle', 120], ['staff', 'email', 200],
       // The site sizes the name to fill the page's width; a longer one is too small on a phone.
       ['practice-area', 'name', 40], ['practice-area', 'summary', 600],
-      ['home', 'headline', 120], ['home', 'introShort', 400], ['home', 'introLead', 400], ['home', 'servicesHeading', 80], ['home', 'experienceHeading', 80],
+      ['home', 'headline', 120], ['home', 'introShort', 400], ['home', 'introLead', 400], ['home', 'servicesHeading', 80],
       ['about', 'lead', 200], ['about', 'factsHeading', 80],
       ['practice-page', 'intro', 400],
       ['contact', 'phone', 40], ['contact', 'email', 200], ['contact', 'hours', 120],
@@ -125,8 +122,6 @@ describe('tort module', () => {
       ['CV sections', 6, (n) => ok('lawyer', { cv: items(n, cvSection) })],
       ['CV items', 20, (n) => ok('lawyer', { cv: items(1, { ...cvSection, items: items(n, 'A') }) })],
       ['services', 10, (n) => ok('home', { services: items(n, 'A') })],
-      ['groups', 6, (n) => ok('home', { experience: items(n, group) })],
-      ['people in a group', 14, (n) => ok('home', { experience: items(1, { ...group, people: items(n, person) }) })],
       ['facts', 8, (n) => ok('about', { facts: items(n, { label: 'A', text: 'B' }) })],
       ['policy sections', 20, (n) => ok('privacy', { sections: items(n, policySection) })],
     ];
@@ -141,8 +136,6 @@ describe('tort module', () => {
       ['CV heading', 80, (s) => ok('lawyer', { cv: items(1, { ...cvSection, heading: s }) })],
       ['CV item', 300, (s) => ok('lawyer', { cv: items(1, { ...cvSection, items: items(1, s) }) })],
       ['service', 80, (s) => ok('home', { services: items(1, s) })],
-      ['group heading', 120, (s) => ok('home', { experience: items(1, { ...group, heading: s }) })],
-      ['note', 40, (s) => ok('home', { experience: items(1, { ...group, people: items(1, { ...person, note: s }) }) })],
       ['fact label', 40, (s) => ok('about', { facts: items(1, { label: s, text: 'B' }) })],
       ['fact text', 200, (s) => ok('about', { facts: items(1, { label: 'A', text: s }) })],
       ['address line 1', 120, (s) => ok('contact', { address: { line1: s, line2: 'B' } })],
@@ -155,21 +148,19 @@ describe('tort module', () => {
     }
   });
 
-  it('home: the experience section can be taken down, but a group that is there is complete', () => {
-    expect(ok('home', { experience: [] })).toBe(true);
-    expect(ok('home', { experience: items(1, { heading: 'H', people: [] }) })).toBe(false);
-    expect(ok('home', { experience: items(1, { people: items(1, person) }) })).toBe(false);
-    expect(ok('home', { experience: items(1, { heading: 'H', people: items(1, { note: '2000' }) }) })).toBe(false);
-  });
-
-  it('home: a group refers to lawyers only, and the note is optional', () => {
-    const people = (value: unknown) => ok('home', { experience: items(1, { heading: 'H', people: items(1, value) }) });
-    expect(people(person)).toBe(true);
-    expect(people({ ...person, note: null })).toBe(true);
-    expect(people({ lawyer: { _ref: id(1), _kind: 'asset' } })).toBe(false);
-    expect(people({ lawyer: null })).toBe(false);
-    const groups = field('home', 'experience') as unknown as { of: { fields: { people: { of: { fields: { lawyer: AnyFieldKind } } } } } };
-    expect(groups.of.fields.people.of.fields.lawyer).toMatchObject({ kind: 'reference', to: ['lawyer'] });
+  it('home, from version 1: „Reynsla“ is dropped and every other field is kept as it was', () => {
+    expect(type('home').version).toBe(2);
+    const reynsla = { experienceHeading: 'Reynsla', experience: items(1, { heading: 'H', people: items(1, { lawyer: { _ref: id(1), _kind: 'entry' }, note: '2000' }) }) };
+    // As TORT's own stored versions are: every field filled in.
+    const stored = { ...home, ...reynsla };
+    const before = structuredClone(stored);
+    expect(type('home').upcast(stored, 1)).toEqual(home);
+    expect(stored).toEqual(before);
+    expect(ok('home', type('home').upcast(stored, 1) as Record<string, unknown>)).toBe(true);
+    // A draft half done, or with the section taken down, comes through as it is.
+    expect(type('home').upcast({ headline: 'A', introShort: null, experience: [] }, 1)).toEqual({ headline: 'A', introShort: null });
+    expect(type('home').upcast({}, 1)).toEqual({});
+    expect(type('home').upcast(home, 2)).toEqual(home);
   });
 
   it('home: the headline opens the form, and every field is under a heading', () => {

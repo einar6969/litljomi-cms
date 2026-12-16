@@ -96,8 +96,10 @@
       "retired": {}
     },
     "home": {
-      "version": 1,
-      "transforms": [],
+      "version": 2,
+      "transforms": [
+        1
+      ],
       "fields": {
         "headline": {
           "kind": "text",
@@ -133,56 +135,18 @@
             "max": 80,
             "multiline": false
           }
-        },
-        "experienceHeading": {
-          "kind": "text",
-          "required": true,
-          "max": 80,
-          "multiline": false
-        },
-        "experience": {
-          "kind": "list",
-          "required": false,
-          "max": 6,
-          "of": {
-            "kind": "group",
-            "required": false,
-            "fields": {
-              "heading": {
-                "kind": "text",
-                "required": true,
-                "max": 120,
-                "multiline": false
-              },
-              "people": {
-                "kind": "list",
-                "required": true,
-                "max": 14,
-                "of": {
-                  "kind": "group",
-                  "required": false,
-                  "fields": {
-                    "lawyer": {
-                      "kind": "reference",
-                      "required": true,
-                      "to": [
-                        "lawyer"
-                      ]
-                    },
-                    "note": {
-                      "kind": "text",
-                      "required": false,
-                      "max": 40,
-                      "multiline": false
-                    }
-                  }
-                }
-              }
-            }
-          }
         }
       },
-      "retired": {}
+      "retired": {
+        "experience": "list",
+        "experienceHeading": "text",
+        "experience[]": "group",
+        "experience[].heading": "text",
+        "experience[].people": "list",
+        "experience[].people[]": "group",
+        "experience[].people[].lawyer": "reference",
+        "experience[].people[].note": "text"
+      }
     },
     "lawyer": {
       "version": 1,
