@@ -106,7 +106,7 @@ it('renders an ordered list start as <ol start>', async () => {
 it('opens a link by its address alone, whatever the block, the marks and the text around it', async () => {
   const cases: [href: string, attributes: string][] = [
     ['https://www.youtube.com/watch?v=x', ' target="_blank" rel="noopener noreferrer"'],
-    ['https://example.is/frettir', ''],
+    ['https://example.is/frettir', ' rel="noopener noreferrer"'],
     ['/frettir/x', ''],
     ['mailto:a@b.is', ' rel="noopener noreferrer"'],
   ];

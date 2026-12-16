@@ -27,7 +27,7 @@ it('opens an http(s) address on another site in a new tab, with rel', () => {
   }
 });
 
-it("keeps the site's own addresses in the same tab, whatever the scheme and www.", () => {
+it("keeps the site's own addresses in the same tab, with rel, whatever the scheme and www.", () => {
   for (const href of [
     'https://example.is',
     'https://example.is/verk/x?a=1#b',
@@ -38,9 +38,9 @@ it("keeps the site's own addresses in the same tab, whatever the scheme and www.
     'https://example.is/skjol/a.pdf',
     'https://old.example.com/verk',
   ]) {
-    expect(linkAttributes(href, SITE), href).toEqual({ href });
+    expect(linkAttributes(href, SITE), href).toEqual({ href, rel: NEW_TAB.rel });
   }
-  expect(linkAttributes('https://example.is/', ['https://www.example.is/'])).toEqual({ href: 'https://example.is/' });
+  expect(linkAttributes('https://example.is/', ['https://www.example.is/'])).toEqual({ href: 'https://example.is/', rel: NEW_TAB.rel });
 });
 
 it('keeps paths, files on the site and anchors in the same tab, with or without site addresses', () => {

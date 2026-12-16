@@ -23,7 +23,7 @@ export function siteHosts(siteUrls: readonly string[]): ReadonlySet<string> {
     if (host === '') throw new TypeError(`siteUrls: "${url}" is not a whole address such as https://example.is`);
     return host;
   });
-  return new Set([THIS_SITE, ...hosts]);
+  return new Set(hosts);
 }
 
 export function attributesFor(href: string, ownHosts: ReadonlySet<string>): LinkAttributes {
@@ -34,9 +34,11 @@ export function attributesFor(href: string, ownHosts: ReadonlySet<string>): Link
   } catch {
     return { href };
   }
-  if (url.protocol === 'mailto:') return { href, rel: 'noopener noreferrer' };
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return { href };
-  return ownHosts.has(siteHost(url.href)) ? { href } : { href, target: '_blank', rel: 'noopener noreferrer' };
+  // Every address has `rel`, whichever tab it opens in; a path on the site is a plain link (§5.2).
+  const rel = 'noopener noreferrer';
+  if (url.protocol === 'mailto:') return { href, rel };
+  if ((url.protocol !== 'https:' && url.protocol !== 'http:') || url.host === THIS_SITE) return { href };
+  return ownHosts.has(siteHost(url.href)) ? { href, rel } : { href, target: '_blank', rel };
 }
 
 /**
