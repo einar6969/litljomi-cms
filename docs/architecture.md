@@ -147,7 +147,7 @@ A module exports one typed manifest (`packages/schema/src/module.ts`):
 | `locale` | The content's locale, one per tenant. The editor's interface is Icelandic for every tenant |
 | `branding` | The tenant's name, an optional `shortName` for browser titles (`{page} \| {shortName} Vefstjórn`), and an optional `mark`: the tenant's brand mark as SVG markup, shown in place of its initial in the sidebar, the tenant chooser and the account page. `defineModule` accepts one `<svg>` with a `viewBox`, at most 8 KB, with no script, `foreignObject`, embedded image or event attribute; the editor shows it through an `<img>` of a data URI. Logos are Einar's: they live in the module, with no upload |
 | `types` | Content types: library types with overrides, and the tenant's own |
-| `structure` | Editor navigation: groups, order, singletons |
+| `structure` | Editor navigation: groups, order, singletons, and workspaces: single pages worked on side by side, one item in the sidebar and a tab for each page (§5.5) |
 | `site` | Per type shown on the site: `checks(entry, release, previousRelease)`, the pages where the entry must be present or absent (§7.4); and `path(entry)` for a type with a page of its own, which is also why its entries need a slug. A type shown only on shared pages has no `path`, and its entries need no slug |
 
 Operational settings (editors, site addresses, secrets, status) are in the database, not the manifest.
@@ -375,6 +375,8 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 **Sections.** A type may group its fields under headings for the editor's form (`sections`). They are the editor's alone: not in the content, the schema snapshot or the delivery, so they change with no version bump. Fields no section names follow the last one, without a heading.
 
+**How the editor shows a field** is the module's choice in the same way, and as little a part of the content: a list's `view` (`gallery` for images, `cards` for references, `lines` for one-line texts), an image's `frames` (the shapes the site cuts it to) and `slot` (its fixed place on the site, and what stands there while it is empty), a type's `columns`, and its `shortcuts` to an image of another single page. `frames` repeat what the site's own layout does, so a change there is a change in the module.
+
 **Order.** `orderBy` names the field a type's entries are listed by; a date also fills `sort_at`. `orderBy: 'manual'` lets editors put the entries in order instead:
 
 - The order is `entries.order_key`: not in the document, not versioned, changed only by `move_entry`. A move writes one row, a number strictly between its new neighbours, so nothing is ever renumbered. Moves of a type are serialized.
@@ -419,6 +421,10 @@ Inserting images in the editor is opted into per field (`richText({ images: true
 **Guarantee.** A stale save is refused. The editor shows that someone else changed the entry, and local changes are kept until the editor resolves it. Restoring a revision copies its data into the draft as an ordinary save; the revision isn't touched.
 
 There is one draft per entry and no history inside it. History is the published revisions.
+
+**A workspace's pages stay entries of their own:** each has its address, draft, version, history, preview and publishing, and nothing publishes or previews two of them together. Going from one tab to another saves first and then goes; a save that fails keeps the editor where they are, and a second click goes all the same, with the changes kept in the browser tab (`editor/form/leaving.tsx`). Edits held for a publish request are waited for, never sent early.
+
+**A page the browser brings back** (Back, Forward) comes from Next.js's cache as it was when it was left. Its form opens only once its draft is no older than one this browser tab has saved or read; otherwise the page is read again first (`editor/form/CurrentEntryForm.tsx`). This spares the editor a false conflict; what a save may replace is still the database's decision alone.
 
 **Publishing while the autosave has work to do** (2026-12-11). „Birta“ first saves what is waiting or being saved, and the request carries the version that save got back, never one older than the screen. If that save fails (an error, a conflict, a lost session), nothing is requested and the save's own notice says why. Edits made after the click are kept, on the screen and in the tab's copy, but not sent until the worker has decided the request, or for 30 s at most: a save during the commit would make it end `superseded` (§6.2). Leaving the page sends them at once, so nothing is lost, and the request may then end `superseded`. The button sends one request however often it is pressed (`editor/autosave.ts`, `prepareToPublish`).
 

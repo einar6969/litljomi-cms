@@ -36,7 +36,7 @@ describe('tort module', () => {
     expect(tort.locale).toBe('is');
     expect(tort.branding).toEqual({ name: 'TORT lögmenn', shortName: 'TORT' });
     expect(tort.types.map((t) => t.name)).toEqual(TYPES);
-    expect(structureItems(tort).map((s) => s.type)).toEqual(TYPES);
+    expect(structureItems(tort).map((s) => s.type)).toEqual(['lawyer', 'staff', 'practice-area', 'home', 'about', 'practice-page', 'privacy', 'contact']);
     expect(TYPES.filter((t) => isSingleton(tort, t))).toEqual(SINGLETONS);
   });
 
@@ -55,8 +55,11 @@ describe('tort module', () => {
     });
   });
 
-  it('the menu and the form headings read as approved (Einar, 2026-12-15)', () => {
-    expect(structureItems(tort).map((i) => i.label)).toEqual(['Lögmenn', 'Aðrir starfsmenn', 'Starfssvið', 'Forsíða', 'Um TORT', 'Starfssvið – inngangur', 'Tengiliðaupplýsingar', 'Persónuverndarstefna']);
+  it('the menu and the form headings read as approved (Einar, 2026-12-15; the groups, 2026-12-16)', () => {
+    expect(tort.structure.map((s) => ('group' in s ? [s.group, s.items.map((i) => ('workspace' in i ? i.workspace : i.label))] : s))).toEqual([
+      ['Efni', ['Lögmenn', 'Aðrir starfsmenn', 'Starfssvið']],
+      ['Vefurinn', ['Forsíða', 'Um TORT', 'Inngangur að starfssviðum', 'Persónuverndarstefna', 'Tengiliðaupplýsingar']],
+    ]);
     expect(type('lawyer').sections!.map((x) => x.label)).toEqual(['Grunnupplýsingar', 'Kynning og ferill']);
     expect(type('home').sections!.map((x) => x.label)).toEqual(['Inngangur', 'Þjónusta', 'Reynsla']);
     // Where enquiries are sent is not in the CMS, so the label says what this address is.

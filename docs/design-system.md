@@ -59,14 +59,14 @@ The platform console is the one dark surface (`.console`); there green may also 
 - **Saving is automatic.** Skýið reports it; nothing asks to save. „Birta“ pressed while typing saves first and publishes what was typed.
 - **Errors.** Field errors are said under their field in one line, from the problem's code, never a validator's raw message. A refused publish lists the fields with a link to each. A failure keeps the editor's work and says so.
 - **Destruction.** Deleting an entry or a file, taking an entry off the site, and deleting from the trash for good each ask in a dialog that says what will happen. Deleting moves to the trash for 30 days; restoring acts at once.
-- **Touch.** Touch screens can't hover: what a pointer finds on hover is shown on touch, or kept on the entry's page. Checkboxes and handles are 44 px. A drag starts only on a handle.
+- **Touch.** Touch screens can't hover: what a pointer finds on hover is shown on touch, or kept on the entry's page. Checkboxes and handles are 44 px. A finger's drag starts only on a handle.
 - **Announcements.** Status that changes on its own (saving, publishing, a copied link, a moved entry, a changed password) is announced to a screen reader without moving the focus.
 
 ## Interface patterns
 
 ### Shell
 
-A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
+A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, a workspace (several single pages in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
 
 ### The start page
 
@@ -90,6 +90,17 @@ The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: �
 - **A refusal** is a red strip under the bar: how many fields need fixing and a link to each; each field named is marked and says in one line what to fix. On a phone the bar says just „Ekki hægt að birta“.
 - **„Meira“** holds the secondary actions (Afrita slóð, Taka af vef…, Eyða færslu…); those that destroy ask in a dialog. The history opens as a side panel, a bottom sheet below 768 px: each publication's date and time, and under it, muted, who published, in the nominative and without „af“, so that no name is declined. It reads like a log: rows close together between hairlines, and restoring one is a borderless icon at the right, 44 px at every width.
 - **Fields:** an optional yes/no is a switch (a required one keeps Já and Nei); an image without alt text gets `ui/AltMissing`, a nudge, never a block; a recognised video address is a card; a list of groups closes its items to their first text, with „Opna alla“.
+
+### A workspace, and lists that show what they hold
+
+- **Tabs** under the bar's row, one per page, on a 1040 px column. A tab is one entry, and everything in the bar is that entry's: its name stands beside the way back, and the publish button says what it sends („Birta forsíðu“). A page with changes that are not on the site says „Óbirt“ beside its name, and one whose changes are only in this browser tab „Óvistað“: words, not a dot alone.
+- **After a publication is confirmed,** a line under the bar names what went out and where changes still wait, each a link: „Forsíða hefur verið birt. Óbirtar breytingar eru enn í Þjónustu.“ Never before the proof, and nothing when nothing waits.
+- **A list's heading** carries the count („6 af 8“) and, after a removal, „Fjarlægt: Mynd 3. Afturkalla“, until the list changes again.
+- **A gallery** shows each image in the site's main crop, numbered, with a mark when alt text is missing. An image opens in the side panel: the whole image with its focal point, how the site cuts it, the alt text, and the way to the next. The crops are shown only where the site really cuts the image so.
+- **Cards** show an entry's picture and title. A card opens the picker (pictures, a search, the categories); „…“ moves it and takes it out. Two entries of one title also show their address; an unpublished one says „Óbirt“; one that is gone says so and stays until the editor decides.
+- **Lines** are typed in place: Enter adds, Backspace in an empty one removes. Where the site gives the first a place of its own, whichever line is first is set larger and named („Aðalfyrirsögn“).
+- **An image with a fixed place** is a card named by its page, in that page's crop; while it is empty it says what the site shows there („Myndbandið birtist hér.“).
+- **Order** is changed by dragging, by the handle's arrow keys, or from the menu or panel, so never by dragging alone. With a mouse the whole picture drags; a finger drags only the handle. Nothing moves until it is dropped: a 2 px line shows where.
 
 ### The media library and the picker
 

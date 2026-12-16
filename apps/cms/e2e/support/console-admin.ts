@@ -43,6 +43,9 @@ export const setDemoSiteActive = (active: boolean) => run<{ active: boolean }>('
 /** Withdraws the demo tenant's live singleton entry of a type and moves it to the trash, so the type's next open is a first open. */
 export const retireSingleton = (type: string) => run<{ retired: number }>('retire-singleton', type);
 
+/** Makes the workspace tenant and its editor, and retires what an earlier run left there; answers the editor's address. */
+export const arrangeWorkspace = () => run<{ email: string }>('arrange-workspace');
+
 /** Takes SELECT on api.publication_status from editors on the local database, so the read really fails. */
 export const revokeStatusRead = () => run<{ revoked: true }>('revoke-status-read');
 

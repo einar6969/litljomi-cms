@@ -1,3 +1,4 @@
+import type { ImageFrame, ImageSlot, ListView, ListWords } from '@litljomi/cms-schema';
 import type { ComponentType } from 'react';
 import type { FieldDescriptor, SelectChoice } from './descriptors';
 import { BooleanField } from './fields/BooleanField';
@@ -42,6 +43,16 @@ export type FieldProps = {
   images?: boolean;
   /** A rich-text field's text may link to PDFs of the library (LB-32). */
   documents?: boolean;
+  /** How a list shows its items; without it, each in a box of its own. */
+  view?: ListView;
+  /** What the first item of a list of lines is on the site. */
+  firstLabel?: string;
+  /** What a list of cards says of the entries chosen. */
+  words?: ListWords;
+  /** The shapes the site cuts an image to, the main one first. */
+  frames?: readonly ImageFrame[];
+  /** An image's fixed place on the site: the field is shown as a card. */
+  slot?: ImageSlot;
 };
 
 /**

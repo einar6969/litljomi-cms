@@ -1,7 +1,7 @@
 import type { ReferenceOption } from '@/editor/server/reference-options';
 import { readJson } from '../read-fetch';
 
-export type ReferenceOptionsResult = { ok: true; options: ReferenceOption[]; truncated: boolean } | { ok: false; code: 'invalid' | 'auth' | 'error' };
+export type ReferenceOptionsResult = { ok: true; options: ReferenceOption[]; truncated: boolean; facets: string[] } | { ok: false; code: 'invalid' | 'auth' | 'error' };
 
 /** The reference-options route of a tenant, for the given content types. */
 export const referenceOptionsUrl = (tenantSlug: string, types: readonly string[]): string =>
@@ -13,9 +13,9 @@ const inFlight = new Map<string, Promise<ReferenceOptionsResult>>();
 async function request(url: string): Promise<ReferenceOptionsResult> {
   const answer = await readJson(url);
   if (!answer.ok) return answer;
-  const { options, truncated } = (answer.body ?? {}) as { options?: unknown; truncated?: unknown };
+  const { options, truncated, facets } = (answer.body ?? {}) as { options?: unknown; truncated?: unknown; facets?: unknown };
   if (!Array.isArray(options) || typeof truncated !== 'boolean') return { ok: false, code: 'error' };
-  return { ok: true, options: options as ReferenceOption[], truncated };
+  return { ok: true, options: options as ReferenceOption[], truncated, facets: Array.isArray(facets) ? facets.filter((f) => typeof f === 'string') : [] };
 }
 
 /**

@@ -8,7 +8,39 @@ export interface ImageOptions {
   required?: boolean;
   /** Help text the editor shows under the field's label (`FieldKind.help`). */
   help?: string;
+  /**
+   * The shapes the site cuts the image to, the main one first: the editor shows the image in the
+   * first one, and all of them beside its focal point. Only for a place where the site crops as the
+   * editor then shows it: filled (`object-fit: cover`) around the focal point (the SDK's
+   * `focalPosition`). Like `slot`, for the editor only: not in the content, the schema snapshot or
+   * the delivery.
+   */
+  frames?: readonly ImageFrame[];
+  /**
+   * A fixed place on the site, shown as a card: the page it is on, and what the site shows while the
+   * field is empty.
+   */
+  slot?: ImageSlot;
 }
+
+/** One shape the site cuts an image to: its name in the editor („Tölva“), its width and its height. */
+export interface ImageFrame {
+  label: string;
+  width: number;
+  height: number;
+}
+
+export interface ImageSlot {
+  /** The page or pages the image is on („Um okkur“). */
+  page: string;
+  /** What stands there without an image („Myndbandið birtist hér.“), and whether that is a video. */
+  empty: string;
+  emptyKind?: 'image' | 'video';
+  /** The editor's word for removing the image, where what comes back has a name („Nota myndbandið aftur“). */
+  remove?: string;
+}
+
+export type ImageField = FieldKind<ImageValue, PublicAsset> & { frames?: readonly ImageFrame[]; slot?: ImageSlot };
 
 /** `{ _ref, _kind: 'asset', alt }`: an asset reference with the alt text for this use (spec §4.3, §5.1). */
 export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
@@ -21,13 +53,29 @@ export const imageValueSchema: z.ZodType<ImageValue> = z.strictObject({
 }) as unknown as z.ZodType<ImageValue>;
 const base = imageValueSchema;
 
-export function image(o: ImageOptions): FieldKind<ImageValue, PublicAsset> {
+const blank = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
+
+function assertDisplay({ frames, slot }: ImageOptions): void {
+  if (frames !== undefined) {
+    if (frames.length === 0) throw new Error('image: `frames` is empty; leave it out instead');
+    for (const f of frames) {
+      if (blank(f.label)) throw new Error('image: a frame has no label');
+      if (!(f.width > 0 && f.height > 0 && Number.isFinite(f.width / f.height))) throw new Error(`image: frame "${f.label}" needs a width and a height above 0`);
+    }
+  }
+  if (slot !== undefined && (blank(slot.page) || blank(slot.empty))) throw new Error('image: a slot needs its page and what stands there without an image');
+}
+
+export function image(o: ImageOptions): ImageField {
   const required = o.required ?? false;
+  assertDisplay(o);
   return {
     kind: 'image',
     label: o.label,
     required,
     ...(o.help ? { help: o.help } : {}),
+    ...(o.frames ? { frames: o.frames } : {}),
+    ...(o.slot ? { slot: o.slot } : {}),
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),
     // The use's own alt text replaces the asset's default alt, even when it is empty (an empty alt

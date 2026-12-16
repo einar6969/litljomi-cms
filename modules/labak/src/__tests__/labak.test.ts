@@ -126,11 +126,21 @@ const ent = (type: string, n: number): SiteEntry => ({ ...entry(n), type, slug: 
 describe('labak menu and types', () => {
   it('lists the menu in the approved order, singletons marked', () => {
     expect(labak.structure).toEqual([
-      { type: 'news', label: 'Fréttir' },
-      { type: 'member', label: 'Félagsmenn' },
-      { type: 'cake', label: 'Kaka ársins' },
-      { type: 'board', label: 'Stjórn', singleton: true },
-      { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+      {
+        group: 'Efni',
+        items: [
+          { type: 'news', label: 'Fréttir' },
+          { type: 'cake', label: 'Kaka ársins' },
+        ],
+      },
+      {
+        group: 'Sambandið',
+        items: [
+          { type: 'member', label: 'Félagsmenn' },
+          { type: 'board', label: 'Stjórn', singleton: true },
+          { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+        ],
+      },
     ]);
   });
   it('labels the types; member is at version 2 (the copy batch), the rest at 1', () => {

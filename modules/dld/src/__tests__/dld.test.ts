@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSingleton, newsType as libraryNews, structureItems, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
+import { isSingleton, newsType as libraryNews, structureItems, workspaceOf, type AnyFieldKind, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import project from '../../fixtures/project.json';
 import news from '../../fixtures/news.json';
 import person from '../../fixtures/person.json';
@@ -28,9 +28,23 @@ describe('dld module', () => {
     expect(dld.locale).toBe('is');
     expect(dld.branding.name).toBe('Dagný Land Design');
     expect(dld.types.map((t) => t.name)).toEqual(['project', 'news', 'person', 'home', 'contact', 'services', 'site-images']);
-    expect(structureItems(dld).map((s) => s.type)).toEqual(['project', 'news', 'person', 'home', 'contact', 'services', 'site-images']);
+    expect(structureItems(dld).map((s) => s.type)).toEqual(['project', 'news', 'person', 'home', 'services', 'site-images', 'contact']);
     for (const t of ['home', 'contact', 'services', 'site-images']) expect(isSingleton(dld, t)).toBe(true);
     for (const t of ['project', 'news', 'person']) expect(isSingleton(dld, t)).toBe(false);
+  });
+
+  it('the menu reads as approved (Einar, 2026-12-16): two groups, and Uppsetning with three pages that publish by name', () => {
+    expect(dld.structure.map((s) => ('group' in s ? [s.group, s.items.map((i) => ('workspace' in i ? i.workspace : i.label))] : s))).toEqual([
+      ['Efni', ['Verk', 'Fréttir', 'Starfsfólk']],
+      ['Vefurinn', ['Uppsetning', 'Upplýsingar']],
+    ]);
+    const pages = workspaceOf(dld, 'home')!;
+    expect(pages.items.map((i) => [i.type, i.label, i.words?.publish])).toEqual([
+      ['home', 'Forsíða', 'Birta forsíðu'],
+      ['services', 'Þjónusta', 'Birta þjónustu'],
+      ['site-images', 'Stakar myndir', 'Birta stakar myndir'],
+    ]);
+    expect(workspaceOf(dld, 'contact')).toBeUndefined();
   });
 
   it('validates every fixture with the publish validator', () => {
@@ -126,7 +140,7 @@ describe('dld module', () => {
 
   it('services: eight optional lists of at most three project references, labelled by service', () => {
     const keys = { thatttokuhonnun: 'Þátttökuhönnun', skipulag: 'Skipulag', utivistarsvaedi: 'Útivist og ferðaþjónusta', leiksvaedi: 'Leiksvæði', torg: 'Torg og bæjarrými', einkalodir: 'Einkalóðir', throunarverkefni: 'Þróunarverkefni, sýningar og landlist', voruhonnun: 'Vöruhönnun' };
-    expect(type('services').label).toBe('Þjónusta – tengd verk');
+    expect(type('services').label).toBe('Þjónusta');
     expect(Object.keys(type('services').fields)).toEqual(Object.keys(keys));
     for (const [k, label] of Object.entries(keys)) {
       expect(field('services', k)).toMatchObject({ kind: 'list', required: false, max: 3, label });
@@ -141,7 +155,7 @@ describe('dld module', () => {
   });
 
   it('site-images: three optional images, each with its own alt text', () => {
-    expect(type('site-images').label).toBe('Myndir á vefnum');
+    expect(type('site-images').label).toBe('Stakar myndir');
     expect(Object.keys(type('site-images').fields)).toEqual(['homeIntro', 'aboutIntro', 'shareImage']);
     for (const k of ['homeIntro', 'aboutIntro', 'shareImage']) expect(field('site-images', k)).toMatchObject({ kind: 'image', required: false });
     expect(ok('site-images', {})).toBe(true);

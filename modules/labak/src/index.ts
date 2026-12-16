@@ -264,11 +264,21 @@ export default defineModule({
     contactType,
   ],
   structure: [
-    { type: 'news', label: 'Fréttir' },
-    { type: 'member', label: 'Félagsmenn' },
-    { type: 'cake', label: 'Kaka ársins' },
-    { type: 'board', label: 'Stjórn', singleton: true },
-    { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+    {
+      group: 'Efni',
+      items: [
+        { type: 'news', label: 'Fréttir' },
+        { type: 'cake', label: 'Kaka ársins' },
+      ],
+    },
+    {
+      group: 'Sambandið',
+      items: [
+        { type: 'member', label: 'Félagsmenn' },
+        { type: 'board', label: 'Stjórn', singleton: true },
+        { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+      ],
+    },
   ],
   site: {
     news: {

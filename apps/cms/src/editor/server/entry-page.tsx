@@ -1,14 +1,17 @@
 import 'server-only';
-import { isSingleton, type ContentType } from '@litljomi/cms-schema';
+import { imageFieldPath, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { cache, type ReactElement } from 'react';
 import { entryRowId, entrySiteUrl, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
-import { EntryForm } from '@/editor/form/EntryForm';
+import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
+import type { FormShortcut } from '@/editor/form/ImageShortcut';
+import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import { usableSiteUrl } from '@/editor/overview';
 import { structureLabel } from '@/editor/structure';
+import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
@@ -102,14 +105,20 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
   // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
-  const [revisions, initialStatus, siteBase] = outdated || trashed
-    ? [[], undefined, null]
-    : await Promise.all([loadRevisionHistory(client, tenant.id, entryId, userId), readPublicationStatus(client, tenant.id, entryId), readSiteBase(client, tenant.id)]);
+  const manifest = getModule(tenant.slug)!;
+  const [revisions, initialStatus, siteBase, workspace, shortcuts] = outdated || trashed
+    ? [[], undefined, null, null, []]
+    : await Promise.all([
+        loadRevisionHistory(client, tenant.id, entryId, userId),
+        readPublicationStatus(client, tenant.id, entryId),
+        readSiteBase(client, tenant.id),
+        readWorkspace(client, tenant, manifest, type.name),
+        readShortcuts(client, tenant, manifest, type),
+      ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   const fields = describeFields(type);
   const fieldLabels = Object.fromEntries(fields.map((f) => [f.key, f.label]));
   // A singleton has no list to go back to: its type's page shows this entry.
-  const manifest = getModule(tenant.slug)!;
   const singleton = isSingleton(manifest, type.name);
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const listLabel = structureLabel(manifest.structure, type.name) ?? type.label;
@@ -138,8 +147,8 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
     const siteUrl = !published ? null : entrySiteUrl(siteBase, manifest.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null });
     return (
       // data-entry: which entry this address shows; a singleton's type address does not carry the id.
-      <main className="page page-ed" data-entry={entryId}>
-        <EntryForm
+      <main className={workspace || type.columns ? 'page page-ed page-wide' : 'page page-ed'} data-entry={entryId}>
+        <CurrentEntryForm
           // One form per entry: an address that comes to show another entry starts a new form.
           key={entryId}
           tenant={{ id: tenant.id, slug: tenant.slug }}
@@ -161,6 +170,9 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
           fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
           sections={formSections(type, titleInHeading ? type.preview.title : '')}
           siteUrl={siteUrl}
+          columns={type.columns}
+          workspace={workspace && { ...workspace, current: type.name }}
+          shortcuts={shortcuts}
         />
       </main>
     );
@@ -190,4 +202,37 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
 async function readSiteBase(client: SupabaseClient, tenantId: string): Promise<string | null> {
   const { data } = await client.from('tenant_sites').select('base_url').eq('tenant_id', tenantId).eq('active', true).order('base_url').limit(1);
   return usableSiteUrl(((data ?? []) as { base_url: string }[])[0]?.base_url ?? '');
+}
+
+/**
+ * The workspace the type's page is a tab of, with the status of each page's entry, read with the
+ * editor's session (RLS) as the entry list reads its own; null for a page that stands alone. When the
+ * statuses can't be read the tabs are there all the same, and say nothing.
+ */
+async function readWorkspace(client: SupabaseClient, tenant: MyTenant, manifest: ModuleManifest, typeName: string): Promise<Workspace | null> {
+  const workspace = workspaceOf(manifest, typeName);
+  if (!workspace) return null;
+  const { data } = await client.from('entry_list').select(WORKSPACE_COLUMNS).eq('tenant_id', tenant.id).in('type', workspace.items.map((item) => item.type)).is('archived_at', null);
+  const pages = workspace.items.map(({ type, label, words }) => ({ type, label, words, href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type)}`, entryId: null, status: null }));
+  return { label: workspace.workspace, pages: withStatuses(pages, (data ?? []) as WorkspaceRow[]) };
+}
+
+/** The type's shortcuts, each with the image its field holds now, as a draft's reference (`api.draft_asset_refs`). */
+async function readShortcuts(client: SupabaseClient, tenant: MyTenant, manifest: ModuleManifest, type: ContentType): Promise<FormShortcut[]> {
+  return Promise.all(
+    (type.shortcuts ?? []).map(async ({ after, type: to, field, label }) => {
+      const target = getType(tenant.slug, to)!;
+      const path = imageFieldPath(target, field);
+      const { data } = await client.from('draft_asset_refs').select('asset_id').eq('tenant_id', tenant.id).eq('type', to).eq('path', path ?? '').limit(1);
+      const frame = (target.fields as Record<string, { frames?: readonly ImageFrame[] }>)[field]?.frames?.[0];
+      return {
+        after,
+        label,
+        where: structureLabel(manifest.structure, to) ?? target.label,
+        href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(to)}#${imageAnchor(field)}`,
+        asset: ((data ?? []) as { asset_id: string }[])[0]?.asset_id ?? null,
+        ratio: frame ? frame.width / frame.height : 4 / 3,
+      };
+    }),
+  );
 }

@@ -15,7 +15,8 @@ import { closeAll, ownerQuery } from '../src/sql.ts';
 // set-demo-site <on|off>, revoke-status-read and grant-status-read, those of the
 // tenant overview's screenshots in design.spec.ts; recovery-link <persona>, the confirm page's link for
 // auth.spec.ts (PW-03); invite-account, arrange-account and arrange-totp-admin, the accounts of
-// password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts.
+// password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts;
+// arrange-workspace, the tenant and the editor of workspace.spec.ts.
 
 const { id } = PERSONAS.platform_admin;
 
@@ -117,6 +118,24 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
       [TENANT.demo, type],
     );
     return { retired: retired.length };
+  },
+
+  // The fixtures of workspace.spec.ts: the tenant whose module has a workspace, with no site, and an
+  // editor of its own (the fixed personas stay editors of one tenant each). What an earlier run left in
+  // its single pages and its projects is retired, so every run starts from nothing.
+  async 'arrange-workspace'() {
+    const email = 'editor-workspace@test.local';
+    await ownerQuery(`insert into cms.tenants (slug, name) select 'dld', 'Dagný Land Design' where not exists (select 1 from cms.tenants where slug = 'dld')`);
+    const [tenant] = await ownerQuery<{ id: string }>(`select id from cms.tenants where slug = 'dld'`);
+    let [user] = await ownerQuery<{ id: string }>('select id from auth.users where email = $1', [email]);
+    if (!user) {
+      const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD } });
+      if (created.status !== 200) throw new Error(`creating the editor answered ${brief(created)}`);
+      user = { id: created.json.id as string };
+    }
+    await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2) on conflict do nothing', [tenant!.id, user.id]);
+    await ownerQuery('update cms.entries set published_rev_id = null, published_draft_version = null, archived_at = now() where tenant_id = $1 and archived_at is null', [tenant!.id]);
+    return { email };
   },
 
   // A real failed read for the overview, which reads on the server, where a browser route cannot

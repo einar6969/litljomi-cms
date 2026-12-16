@@ -188,9 +188,10 @@ describe('ImageField', () => {
 
   it('gets its help text from the module through the form\'s descriptors (DLD\'s aboutIntro)', () => {
     const fields = describeFields(getType('dld', 'site-images')!);
-    expect(fields.find((f) => f.key === 'aboutIntro')).toMatchObject({ kind: 'image', label: 'Um okkur – mynd efst', help: expect.stringContaining('myndbandsins') });
-    // A field without help is described exactly as before.
-    expect(fields.find((f) => f.key === 'homeIntro')).not.toHaveProperty('help');
+    expect(fields.find((f) => f.key === 'aboutIntro')).toMatchObject({ kind: 'image', label: 'Mynd efst', help: expect.stringContaining('myndbandsins'), slot: { page: 'Um okkur' } });
+    // A field without help, frames or a place is described exactly as before.
+    const plain = describeFields(getType('dld', 'person')!).find((f) => f.key === 'portrait')!;
+    expect(Object.keys(plain)).toEqual(['key', 'kind', 'label', 'required']);
   });
 
   it('rejects a HEIC or a PDF before upload, with its message', async () => {

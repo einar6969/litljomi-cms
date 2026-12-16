@@ -69,8 +69,9 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
                 <p className="navh">{section.heading}</p>
                 <ul className="nav">
                   {section.items.map((item) => {
-                    const href = `${base}/${encodeURIComponent(item.type)}`;
-                    const here = pathname === href || pathname.startsWith(`${href}/`);
+                    const pathOf = (type: string) => `${base}/${encodeURIComponent(type)}`;
+                    const href = pathOf(item.type);
+                    const here = (item.types ?? [item.type]).map(pathOf).some((path) => pathname === path || pathname.startsWith(`${path}/`));
                     return (
                       <li key={item.type}>
                         <NavLink href={href} here={here}>

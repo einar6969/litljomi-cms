@@ -92,6 +92,8 @@ export class AutosaveController {
   /** Later edits are held while a publish request is being decided (prepareToPublish). */
   private holdId = 0;
   private holdTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Who waits for that hold to end (`settle`). */
+  private holdWaiters: (() => void)[] = [];
   private readonly listeners = new Set<() => void>();
 
   constructor(private readonly o: AutosaveOptions) {
@@ -282,6 +284,30 @@ export class AutosaveController {
     return { ok: false };
   }
 
+  /**
+   * Before the editor goes to another form of the same workspace: saves what waits now, and answers
+   * whether everything on the screen is saved. Edits held for a publish request are not sent early,
+   * which would supersede it (§6.2): it waits for the hold to end. False when a save fails or the state
+   * needs the editor's choice; the form's notice says so, and nothing is dropped.
+   */
+  async settle(): Promise<boolean> {
+    // An editor who goes on typing meanwhile starts a save a round; a few are waited for, no more.
+    for (let round = 0; round < 10 && this.pending !== null; round += 1) {
+      if (this.closed || this.blockedState()) return false;
+      if (this.running) {
+        await this.running;
+      } else if (this.holdTimer !== null) {
+        await new Promise<void>((resolve) => this.holdWaiters.push(resolve));
+      } else {
+        const before = this.savedSeq;
+        this.clearTimer();
+        await this.flush();
+        if (this.savedSeq === before) return false;
+      }
+    }
+    return this.pending === null;
+  }
+
   /** Called when the form unmounts: edits still waiting for the debounce, or held, are sent once, now. */
   dispose(): void {
     const waiting = this.timer !== null || (this.holdTimer !== null && this.pending !== null);
@@ -310,6 +336,7 @@ export class AutosaveController {
   private clearHoldTimer(): void {
     if (this.holdTimer !== null) clearTimeout(this.holdTimer);
     this.holdTimer = null;
+    for (const resolve of this.holdWaiters.splice(0)) resolve();
   }
 
   private clearTimer(): void {
@@ -438,6 +465,7 @@ export type AutosaveActions = {
   takeTheirs: () => Record<string, unknown> | null;
   pendingData: () => unknown;
   prepareToPublish: () => Promise<PublishPreparation>;
+  settle: () => Promise<boolean>;
 };
 
 export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActions {
@@ -478,6 +506,7 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
       takeTheirs: () => controller.takeTheirs(),
       pendingData: () => controller.pendingData(),
       prepareToPublish: () => controller.prepareToPublish(),
+      settle: () => controller.settle(),
     }),
     [controller],
   );

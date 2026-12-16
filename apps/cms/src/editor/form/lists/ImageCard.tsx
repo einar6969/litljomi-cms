@@ -1,0 +1,94 @@
+'use client';
+
+import type { ImageSlot } from '@litljomi/cms-schema';
+import { useEffect, useRef, useState } from 'react';
+import { AssetCrop } from '@/editor/media/asset-view';
+import { LibraryPicker } from '@/editor/media/LibraryPicker';
+import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
+import { t } from '@/i18n/is';
+import { AltMissing } from '@/ui/AltMissing';
+import { Button } from '@/ui/Button';
+import { fieldHelpId } from '@/ui/Field';
+import type { FieldProps } from '../field-registry';
+import { useEditorTenant } from '../tenant-context';
+import { imageAnchor } from './image-anchor';
+import { ImagePanel } from './ImagePanel';
+
+/**
+ * An image the module names no frame for is not cut by the site but by whoever shows it, as a shared
+ * link's image is: here as most of them do, around the middle of 1200 × 630.
+ */
+const DEFAULT_RATIO = 1200 / 630;
+
+const imageOf = (value: unknown): ImageValue | null => (typeof value === 'object' && value !== null && (value as ImageValue)._kind === 'asset' ? (value as ImageValue) : null);
+
+/**
+ * An image with a fixed place on the site (`slot`) as a card: the page it is on, the image in that
+ * page's crop, and while the field is empty, what the site shows there instead. The card opens the
+ * image's controls in a panel, or, while it is empty, the library.
+ */
+export function ImageCard({ id, label, help, value, onChange, frames, slot }: FieldProps & { slot: ImageSlot }) {
+  const tenant = useEditorTenant();
+  const image = imageOf(value);
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const card = useRef<HTMLButtonElement>(null);
+  const frame = frames?.[0];
+  const ratio = frame ? frame.width / frame.height : DEFAULT_RATIO;
+  const anchor = imageAnchor(id.replace(/^field-/, ''));
+
+  // Opened by a shortcut from another form: straight to this image.
+  useEffect(() => {
+    if (window.location.hash !== `#${anchor}`) return;
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    card.current?.scrollIntoView({ block: 'center' });
+    card.current?.focus();
+    if (image !== null) setOpen(true);
+    // Once, as the form opens.
+  }, []);
+
+  const edit = () => (image ? setOpen(true) : setPicking(true));
+  return (
+    <div className="slot" id={anchor} role="group" aria-labelledby={`${id}-label`} aria-describedby={help ? fieldHelpId(id) : undefined}>
+      <div className="slot-head">
+        <span className="help">{slot.page}</span>
+        <h2 id={`${id}-label`}>{label}</h2>
+      </div>
+      <button ref={card} id={id} type="button" className="pic" aria-haspopup="dialog" aria-label={`${slot.page}, ${label}: ${image ? t.editor.gallery.edit : t.picker.confirmOne}`} onClick={edit}>
+        <AssetCrop tenantSlug={tenant.slug} id={image?._ref ?? null} ratio={ratio} centred={!frame} empty={slot.emptyKind === 'video' ? 'play' : 'image'}>
+          {image ? null : <span className="slot-empty">{slot.empty}</span>}
+        </AssetCrop>
+      </button>
+      {image && !image.alt?.trim() ? <AltMissing /> : null}
+      {help ? (
+        <span id={fieldHelpId(id)} className="help">
+          {help}
+        </span>
+      ) : null}
+      <div className="acts">
+        <Button size="sm" aria-haspopup="dialog" aria-describedby={`${id}-label`} onClick={edit}>
+          {image ? t.editor.gallery.edit : t.picker.confirmOne}
+        </Button>
+      </div>
+      {open && image ? (
+        <ImagePanel
+          id={`${id}-panel`}
+          label={label}
+          sub={slot.page}
+          value={image}
+          frames={frames}
+          returnFocus={card}
+          removeLabel={slot.remove}
+          onClosed={() => setOpen(false)}
+          onChange={(next) => {
+            if (next === undefined) setOpen(false);
+            onChange(next);
+          }}
+        />
+      ) : null}
+      {picking ? (
+        <LibraryPicker mode="one" fieldLabel={`${slot.page}, ${label}`} returnFocus={card} onClose={() => setPicking(false)} onPick={([file]) => file && onChange(imageValueOf(file))} />
+      ) : null}
+    </div>
+  );
+}

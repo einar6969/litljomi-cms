@@ -220,6 +220,15 @@
     flex-direction: column;
   }
 
+  /* A strip under an entry's bar is drawn far past its column to reach the work area's edges
+     (entry.css); beside the sidebar it stops there. `clip` makes no scroll container, so the bar
+     stays sticky. */
+  @media (min-width: 1024px) {
+    .work {
+      overflow-x: clip;
+    }
+  }
+
   .top {
     display: flex;
     align-items: center;

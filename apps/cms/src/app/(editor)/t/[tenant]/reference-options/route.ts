@@ -1,6 +1,8 @@
+import { previewMediaPath } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { answering, badRequest, readAnswer, readRouteAccess } from '@/editor/server/read-route';
 import { listReferenceOptions } from '@/editor/server/reference-options';
+import { getType } from '@/modules/registry';
 
 // The reference picker's list (spec §5.2): `?types=` holds 1 to 20 content type names, separated by
 // commas, and the answer is the entries of those types in the tenant of the address that a
@@ -24,7 +26,20 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
   return answering(async () => {
     const access = await readRouteAccess(req, (await ctx.params).tenant);
     if (access instanceof Response) return access;
-    const { options, truncated } = await listReferenceOptions(access.client, access.tenant.id, types.data);
-    return readAnswer({ options, truncated });
+    const typeOf = (name: string) => getType(access.tenant.slug, name);
+    const { options, truncated } = await listReferenceOptions(access.client, access.tenant.id, types.data, (name) => {
+      const type = typeOf(name);
+      return type ? previewMediaPath(type) : null;
+    });
+    return readAnswer({ options, truncated, facets: [...new Set(types.data.flatMap((name) => facetsOf(typeOf(name))))] });
   });
+}
+
+type Choices = { options?: readonly { label: string }[]; of?: Choices };
+
+/** What a visual picker can narrow the entries by: the labels a type's short fact (`preview.detail`) is made of, when it is chosen from a list. */
+function facetsOf(type: ReturnType<typeof getType>): string[] {
+  const key = type?.preview.detail;
+  const field = key === undefined ? undefined : (type!.fields as Record<string, Choices>)[key];
+  return (field?.options ?? field?.of?.options ?? []).map((o) => o.label);
 }

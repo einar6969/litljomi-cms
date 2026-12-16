@@ -27,7 +27,8 @@ vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => assetActions);
 const loader = vi.hoisted(() => ({ loadAssetPreview: vi.fn() }));
 vi.mock('@/editor/media/preview-loader', () => loader);
 
-const { ListField, listHelp, moveItem } = await import('../form/fields/ListField');
+const { ListField } = await import('../form/fields/ListField');
+const { listHelp, moveItem } = await import('../form/lists/list-items');
 const { GroupField } = await import('../form/fields/GroupField');
 const { EntryForm } = await import('../form/EntryForm');
 const { describeFields } = await import('../form/descriptors');

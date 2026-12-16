@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadReferenceOptions } from '../form/reference-loader';
 
-const OPTIONS = [{ id: '00000000-0000-4000-8000-0000000000a1', type: 'event', title: 'Tónleikar', status: 'published' }];
+const OPTIONS = [{ id: '00000000-0000-4000-8000-0000000000a1', type: 'event', title: 'Tónleikar', status: 'published', slug: 'tonleikar', detail: null, media: null }];
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
 let answer: () => Response | Promise<Response>;
@@ -16,7 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 describe('loadReferenceOptions', () => {
   it("reads the tenant's reference-options route with a plain same-origin request", async () => {
-    await expect(loadReferenceOptions('acme', ['event', 'news'])).resolves.toEqual({ ok: true, options: OPTIONS, truncated: false });
+    await expect(loadReferenceOptions('acme', ['event', 'news'])).resolves.toEqual({ ok: true, options: OPTIONS, truncated: false, facets: [] });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]![0]).toBe('/t/acme/reference-options?types=event,news');
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
@@ -29,6 +29,11 @@ describe('loadReferenceOptions', () => {
     expect(other).toMatchObject({ ok: true });
     await loadReferenceOptions('acme', ['event']);
     expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('passes on the labels a visual picker can narrow by, and drops what is not one', async () => {
+    answer = () => json({ options: OPTIONS, truncated: false, facets: ['Hönnun', 7, null] });
+    await expect(loadReferenceOptions('acme', ['event'])).resolves.toMatchObject({ ok: true, facets: ['Hönnun'] });
   });
 
   it('answers auth for 401 or a redirect to the sign-in page, and the generic error for anything else', async () => {

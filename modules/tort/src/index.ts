@@ -143,7 +143,7 @@ const aboutType = defineType({
 const practicePageType = defineType({
   name: 'practice-page',
   version: 1,
-  label: 'Starfssvið – inngangur',
+  label: 'Inngangur að starfssviðum',
   fields: { intro: text({ label: 'Inngangur', required: true, multiline: true, max: 400 }) },
   preview: { title: 'intro' },
   orderBy: 'intro',
@@ -215,14 +215,24 @@ export default defineModule({
   branding: { name: 'TORT lögmenn', shortName: 'TORT' },
   types: [lawyerType, staffType, practiceAreaType, homeType, aboutType, practicePageType, contactType, privacyType],
   structure: [
-    { type: 'lawyer', label: 'Lögmenn' },
-    { type: 'staff', label: 'Aðrir starfsmenn' },
-    { type: 'practice-area', label: 'Starfssvið' },
-    { type: 'home', label: 'Forsíða', singleton: true },
-    { type: 'about', label: 'Um TORT', singleton: true },
-    { type: 'practice-page', label: 'Starfssvið – inngangur', singleton: true },
-    { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
-    { type: 'privacy', label: 'Persónuverndarstefna', singleton: true },
+    {
+      group: 'Efni',
+      items: [
+        { type: 'lawyer', label: 'Lögmenn' },
+        { type: 'staff', label: 'Aðrir starfsmenn' },
+        { type: 'practice-area', label: 'Starfssvið' },
+      ],
+    },
+    {
+      group: 'Vefurinn',
+      items: [
+        { type: 'home', label: 'Forsíða', singleton: true },
+        { type: 'about', label: 'Um TORT', singleton: true },
+        { type: 'practice-page', label: 'Inngangur að starfssviðum', singleton: true },
+        { type: 'privacy', label: 'Persónuverndarstefna', singleton: true },
+        { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
+      ],
+    },
   ],
   site: {
     lawyer: {

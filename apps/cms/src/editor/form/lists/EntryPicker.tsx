@@ -1,0 +1,199 @@
+'use client';
+
+import type { ListWords } from '@litljomi/cms-schema';
+import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { AssetCrop } from '@/editor/media/asset-view';
+import type { ReferenceOption } from '@/editor/server/reference-options';
+import { t } from '@/i18n/is';
+import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
+import { Icon } from '@/ui/Icon';
+import { Notice } from '@/ui/Notice';
+import { useEditorTenant } from '../tenant-context';
+import { fill } from './list-items';
+import { matchOptions, sharedTitles } from './reference-cards';
+
+/** An entry's picture is cut as its card is. */
+export const CARD_RATIO = 4 / 3;
+
+type Props = {
+  title: string;
+  /** Where the entries go: the field, and what is being replaced. */
+  sub: string;
+  words: ListWords;
+  options: readonly ReferenceOption[];
+  facets: readonly string[];
+  truncated: boolean;
+  /** Entries already in the list: shown, marked, and not to be chosen again. */
+  taken: readonly string[];
+  /** How many may be chosen: one replaces, or fills the last place. */
+  room: number;
+  onPick: (ids: string[]) => void;
+  onClosed: () => void;
+  returnFocus: RefObject<HTMLElement | null>;
+};
+
+/**
+ * A visual picker of entries, in the library picker's frame: each with its picture, title and fact, a
+ * search over all three, and the fact's own labels to narrow by. The entries are a listbox with one tab
+ * stop: the arrow keys, Home and End move, Space or a click chooses, Enter confirms. With room for
+ * several, they go to the list in the order chosen.
+ */
+export function EntryPicker({ title, sub, words, options, facets, truncated, taken, room, onPick, onClosed, returnFocus }: Props) {
+  const tenant = useEditorTenant();
+  const [query, setQuery] = useState('');
+  const [facet, setFacet] = useState('');
+  const [chosen, setChosen] = useState<string[]>([]);
+  const [at, setAt] = useState(0);
+  const list = useRef<HTMLUListElement>(null);
+  const found = useMemo(() => matchOptions(options, query, facet), [options, query, facet]);
+  const shared = useMemo(() => sharedTitles(options), [options]);
+  const one = room === 1;
+  const isTaken = (id: string) => taken.includes(id);
+
+  const toggle = (id: string) => {
+    if (isTaken(id)) return;
+    setChosen((was) => (was.includes(id) ? was.filter((x) => x !== id) : one ? [id] : was.length < room ? [...was, id] : was));
+  };
+  const confirm = (ids: string[], close: () => void) => {
+    const free = ids.filter((id) => !isTaken(id));
+    if (free.length === 0) return;
+    onPick(free);
+    close();
+  };
+  const onKeyDown = (e: KeyboardEvent<HTMLUListElement>, close: () => void) => {
+    const cards = [...(list.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+    const from = cards.indexOf(e.target as HTMLElement);
+    const option = found[from];
+    if (!option) return;
+    if (e.key === ' ') {
+      e.preventDefault();
+      toggle(option.id);
+      return;
+    }
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      confirm(one || chosen.length === 0 ? [option.id] : chosen, close);
+      return;
+    }
+    // The cards in the first row share its top: that many make a row.
+    const columns = Math.max(1, cards.filter((card) => card.offsetTop === cards[0]!.offsetTop).length);
+    const to = { ArrowLeft: from - 1, ArrowRight: from + 1, ArrowUp: from - columns, ArrowDown: from + columns, Home: 0, End: cards.length - 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    if (to < 0 || to >= cards.length) return;
+    setAt(to);
+    cards[to]!.focus();
+  };
+
+  const focusable = Math.min(at, Math.max(0, found.length - 1));
+  return (
+    <Dialog title={title} sub={sub} shape="wide" className="dlg-picker" onClosed={onClosed} returnFocus={returnFocus} testId="entry-picker">
+      {(close) => (
+        <div className="picker-in">
+          <div className="list-bar picker-tools">
+            <div className="search list-search">
+              <Icon name="search" />
+              <input
+                type="search"
+                data-autofocus=""
+                aria-label={words.search}
+                placeholder={words.search}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setAt(0);
+                }}
+              />
+            </div>
+            {facets.length > 0 ? (
+              <select
+                className="picker-facet"
+                aria-label={t.editor.cards.facet}
+                value={facet}
+                onChange={(e) => {
+                  setFacet(e.target.value);
+                  setAt(0);
+                }}
+              >
+                <option value="">{t.editor.cards.allFacets}</option>
+                {facets.map((label) => (
+                  <option key={label} value={label}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            ) : null}
+          </div>
+          <div className="picker-main">
+            <div className="picker-body">
+              {truncated ? <Notice role="note">{t.editor.reference.truncated}</Notice> : null}
+              <p className="help" role="note" hidden={found.length > 0}>
+                {words.none}
+              </p>
+              <ul ref={list} role="listbox" aria-label={title} aria-multiselectable={one ? undefined : true} className="entry-grid" onKeyDown={(e) => onKeyDown(e, close)}>
+                {found.map((option, index) => {
+                  const place = chosen.indexOf(option.id);
+                  const out = isTaken(option.id);
+                  return (
+                    <li
+                      key={option.id}
+                      role="option"
+                      aria-selected={place !== -1}
+                      aria-disabled={out || undefined}
+                      tabIndex={index === focusable ? 0 : -1}
+                      className="picker-card entry-card"
+                      onFocus={() => setAt(index)}
+                      onClick={() => toggle(option.id)}
+                      onDoubleClick={() => one && confirm([option.id], close)}
+                    >
+                      <span className="entry-picture">
+                        <AssetCrop tenantSlug={tenant.slug} id={option.media} ratio={CARD_RATIO} />
+                        {place !== -1 ? (
+                          <span className="picker-mark" aria-hidden="true">
+                            {one ? <Icon name="check" /> : place + 1}
+                          </span>
+                        ) : null}
+                        {out ? <span className="entry-taken">{t.editor.cards.taken}</span> : null}
+                      </span>
+                      <EntryName option={option} shared={shared} withDetail lines={3} />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          </div>
+          <div className="picker-foot">
+            <p className="help" aria-live="polite">
+              {one ? '' : fill(t.editor.cards.chosen, { n: chosen.length, max: room })}
+            </p>
+            <Button onClick={close}>{t.publish.cancel}</Button>
+            <Button variant="ink" disabled={chosen.length === 0} onClick={() => confirm(chosen, close)}>
+              {words.choose}
+            </Button>
+          </div>
+        </div>
+      )}
+    </Dialog>
+  );
+}
+
+/** An entry's title, cut to so many lines, with its address when another entry has the same title, and „Óbirt“ until it is published. */
+export function EntryName({ option, shared, lines, withDetail = false }: { option: ReferenceOption; shared: ReadonlySet<string>; lines: number; withDetail?: boolean }) {
+  const title = option.title ?? t.entries.untitled;
+  const fact = option.title !== null && shared.has(option.title) && option.slug !== null ? `/${option.slug}` : withDetail ? option.detail : null;
+  return (
+    <span className="entry-name">
+      <span className="entry-title" style={{ WebkitLineClamp: lines }} title={title}>
+        {title}
+      </span>
+      {fact ? <span className="entry-fact">{fact}</span> : null}
+      {option.status === 'draft' ? (
+        <span className="entry-draft" title={t.editor.reference.unpublished}>
+          <span className="dot" aria-hidden="true" />
+          {t.editor.cards.unpublished}
+        </span>
+      ) : null}
+    </span>
+  );
+}
