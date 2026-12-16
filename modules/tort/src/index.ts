@@ -5,7 +5,6 @@ import {
   image,
   link,
   list,
-  reference,
   richText,
   text,
   type LiveCheck,
@@ -77,7 +76,7 @@ const practiceAreaType = defineType({
 
 const homeType = defineType({
   name: 'home',
-  version: 1,
+  version: 2,
   label: 'Forsíða',
   fields: {
     headline: text({ label: 'Aðalfyrirsögn', required: true, max: 120 }),
@@ -85,36 +84,21 @@ const homeType = defineType({
     introLead: text({ label: 'Inngangur með stóru letri', required: true, multiline: true, max: 400 }),
     servicesHeading: text({ label: 'Fyrirsögn þjónustulista', required: true, max: 80 }),
     services: list(text({ label: 'Atriði', max: 80 }), { label: 'Þjónusta', required: true, max: 10 }),
-    experienceHeading: text({ label: 'Fyrirsögn um reynslu', required: true, max: 80 }),
-    experience: list(
-      group({
-        label: 'Hópur',
-        fields: {
-          heading: text({ label: 'Fyrirsögn hóps', required: true, max: 120 }),
-          people: list(
-            group({
-              label: 'Lögmaður í hópi',
-              fields: {
-                lawyer: reference({ label: 'Lögmaður', required: true, to: ['lawyer'] }),
-                note: text({ label: 'Athugasemd, t.d. ártöl', max: 40 }),
-              },
-            }),
-            { label: 'Lögmenn', required: true, max: 14 },
-          ),
-        },
-      }),
-      // Optional: TORT can take the section down. The site then shows neither it nor its heading.
-      { label: 'Hópar', max: 6 },
-    ),
   },
   preview: { title: 'headline' },
   sections: [
     // A single page keeps its title field in the form, and a field no section names comes last.
     { label: 'Inngangur', fields: ['headline', 'introShort', 'introLead'] },
     { label: 'Þjónusta', fields: ['servicesHeading', 'services'] },
-    { label: 'Reynsla', fields: ['experienceHeading', 'experience'] },
   ],
   orderBy: 'headline',
+  transforms: {
+    // 1 -> 2: the site's new look has no „Reynsla“ section, so its two fields are gone. Nothing else changes.
+    1: (data) => {
+      const { experienceHeading: _heading, experience: _groups, ...rest } = data as Record<string, unknown>;
+      return rest;
+    },
+  },
 });
 
 const aboutType = defineType({
@@ -246,8 +230,8 @@ export default defineModule({
   site: {
     lawyer: {
       path: lawyerPath,
-      // A published lawyer is not checked on the home page: the site's new look shows no people there.
-      // An unpublished one must be gone from it all the same, whichever look the site has.
+      // A published lawyer is not checked on the home page: the site shows no people there.
+      // An unpublished one must be gone from it all the same, whatever the site shows.
       checks(e, release) {
         const expect = expectOf(release, e);
         return [

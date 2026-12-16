@@ -12,26 +12,5 @@
       "_key": "s2",
       "value": "Annað dæmi"
     }
-  ],
-  "experienceHeading": "Dæmi um reynslu",
-  "experience": [
-    {
-      "_key": "g1",
-      "value": {
-        "heading": "Dæmi um hóp",
-        "people": [
-          {
-            "_key": "p1",
-            "value": {
-              "lawyer": {
-                "_ref": "00000000-0000-4000-8000-000000000001",
-                "_kind": "entry"
-              },
-              "note": "2000–2002"
-            }
-          }
-        ]
-      }
-    }
   ]
 }
