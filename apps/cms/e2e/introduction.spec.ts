@@ -144,7 +144,7 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await expect(intro(page).getByText(t.editor.conflict)).toBeVisible(SAVED);
     await expect(box(page)).toHaveValue(`Hér ${run}`);
     await expect(publish(page)).toBeDisabled();
-    await intro(page).getByRole('button', { name: t.editor.reloadTheirs }).click();
+    await intro(page).getByRole('button', { name: t.editor.resolve.reloadTheirs }).click();
     await expect(box(page)).toHaveValue(`Annars staðar ${run}`);
   });
 
