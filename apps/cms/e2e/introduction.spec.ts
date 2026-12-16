@@ -109,12 +109,12 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await expect(intro(page).getByRole('button', { name: /^Forskoða/ })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(publish(page)).toBeFocused();
-    const list = (await page.locator('.list-bar').boundingBox())!.y;
+    const text = (await box(page).boundingBox())!.y;
     await page.keyboard.press('Enter');
     await expect(state(page)).toHaveText(t.publish.noSite, DECIDED);
     await expect(publish(page)).toHaveCount(0);
     await expect(intro(page).getByRole('button', { name: /^Meira/ })).toBeFocused();
-    expect((await page.locator('.list-bar').boundingBox())!.y).toBe(list);
+    expect((await box(page).boundingBox())!.y).toBe(text);
     // The list's own entries are as they were.
     await expect(page.locator('table.entry-table .c-status', { hasText: t.entries.statuses.draft })).toHaveCount(2);
   });
