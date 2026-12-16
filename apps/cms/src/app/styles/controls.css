@@ -1008,11 +1008,6 @@
   }
 
   /* A list of groups: each item closes to its summary. */
-  .li-all {
-    align-self: flex-end;
-    margin-bottom: -4px;
-  }
-
   .li-sum {
     display: flex;
     flex: 1;

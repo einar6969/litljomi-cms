@@ -1,5 +1,5 @@
 @layer components {
-  /* ---- lists with a view of their own (editor/form/lists): a gallery, cards, lines ---- */
+  /* ---- lists (editor/form/lists): their frame, and a gallery, cards and lines ---- */
   .lv {
     display: flex;
     flex-direction: column;
@@ -18,6 +18,18 @@
   .lv-title {
     font: 600 16px/24px var(--display);
     letter-spacing: -0.01em;
+  }
+
+  /* Under its section's heading, or side by side with others: a step smaller. */
+  h3.lv-title,
+  .ed-cols .lv-title {
+    font: 600 14px/20px var(--display);
+  }
+
+  /* Inside a group or another list's item, a label as its neighbours'. */
+  span.lv-title {
+    font: 500 14px/20px var(--body);
+    letter-spacing: 0;
   }
 
   .lv-count {
@@ -418,6 +430,10 @@
     border-top: 1px solid var(--muted);
   }
 
+  .lines > li + li:is(.grp *, .li *) {
+    border-top-color: var(--border);
+  }
+
   .lines > li:hover {
     background: var(--subtle);
   }
@@ -673,10 +689,6 @@
   .ed-cols {
     display: grid;
     gap: 32px 40px;
-  }
-
-  .ed-cols .lv-title {
-    font: 600 14px/20px var(--display);
   }
 
   @media (min-width: 1024px) {

@@ -1,8 +1,7 @@
 // What the library picker chooses, and what a form makes of it (docs-1.0:docs/plans/media-library.md section
-// 6.3, slice L6), with no I/O. An image field takes one file; a list of images takes many, appended
-// in the order they were chosen, as far as the list's `max` allows. Each new use of a file gets the
-// file's default alt text, so the editor does not type it again and can still change it there.
-import { newItemKey, type ListItem } from '@litljomi/cms-schema/src/fields/list.ts';
+// 6.3, slice L6), with no I/O. An image field takes one file; a list of images takes many, in the
+// order they were chosen. Each new use of a file gets the file's default alt text, so the editor does
+// not type it again and can still change it there.
 import { t } from '@/i18n/is';
 
 /** The stored value of an image field: an asset reference with this use's alt text (§5.2). */
@@ -54,23 +53,6 @@ export function imageValueOf(file: PickedFile, currentAlt = ''): ImageValue {
   return { _ref: file.id, _kind: 'asset', alt: file.alt ?? startingAlt(file, currentAlt) };
 }
 
-/**
- * A list's items with the chosen files appended in order, each as a new item holding the file
- * (`imageValueOf`), as far as `max` allows. `added` is the new items' keys; `left` is how many
- * files did not fit.
- */
-export function appendImages(
-  items: readonly ListItem[],
-  files: readonly PickedFile[],
-  max?: number,
-  key: () => string = newItemKey,
-): { items: ListItem[]; added: string[]; left: number } {
-  const room = max === undefined ? files.length : Math.max(0, max - items.length);
-  const fitting = files.slice(0, room);
-  const appended = fitting.map((file) => ({ _key: key(), value: imageValueOf(file) }));
-  return { items: [...items, ...appended], added: appended.map((item) => item._key), left: files.length - fitting.length };
-}
-
 const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
 /** The announced count of a selection: "3 myndir valdar". */
@@ -79,6 +61,3 @@ export const selectedLine = (n: number): string => (isSingular(n) ? t.picker.sel
 /** The confirm button: "Velja mynd" for one file, "Velja 12 myndir" for several. */
 export const confirmLabel = (n: number, mode: PickMode): string =>
   mode === 'one' || n === 1 ? t.picker.confirmOne : t.picker.confirmMany.replace('{n}', String(n));
-
-/** What a list says when its `max` left files out: how many there was room for. */
-export const noRoomLine = (added: number): string => t.editor.list.noRoom.replace('{n}', String(added));

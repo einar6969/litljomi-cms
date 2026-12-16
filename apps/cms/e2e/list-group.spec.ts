@@ -7,6 +7,7 @@
 import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { Locator } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { demoPointer, getJson, newDemoEvent } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
@@ -67,8 +68,14 @@ test('a group with a list: add, fill in, reorder by keyboard and remove, each au
   await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Annar!);
   await expect(page.getByRole('combobox', { name: item(2), exact: true })).toHaveValue(ids.Fyrsti!);
 
-  await test.step('remove the first item', async () => {
-    await page.getByRole('button', { name: fill(t.editor.list.remove, 1) }).click();
+  await test.step('remove the first item, bring it back where it was, and remove it again', async () => {
+    const first = page.getByRole('button', { name: fill(t.editor.list.remove, 1) });
+    await first.click();
+    await expect(highlights.getByText('1 af 10')).toBeVisible();
+    await highlights.getByRole('button', { name: t.editor.list.undo }).click();
+    await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Annar!);
+    await expect(highlights.getByRole('button', { name: fill(t.editor.list.handle, 1) })).toBeFocused();
+    await first.click();
     await expect(page.getByRole('combobox', { name: item(1), exact: true })).toHaveValue(ids.Fyrsti!);
     await expect(page.getByRole('combobox', { name: item(2), exact: true })).toHaveCount(0);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
@@ -86,6 +93,9 @@ const UPLOADED = { timeout: 60_000 };
 const RELEASED = { timeout: 120_000, intervals: [1000] };
 const UPLOAD_PREFIX = `${SUPABASE_URL}/storage/v1/object/media-private/`;
 const photo = (n: number) => t.editor.list.item.replace('{label}', 'Photo').replace('{n}', String(n));
+
+/** The photos a gallery shows. */
+const photos = (gallery: Locator) => gallery.locator('[data-item-key]');
 
 type Gallery = Array<{ _key: string; value: { _ref: string; _kind: 'asset'; alt: string } | null }>;
 type Bundle = { entries: Record<string, Array<{ id: string; data: Record<string, unknown> }>> };
@@ -125,7 +135,7 @@ test('a list of images takes twelve files from the library at once, in the order
 
   const uploadRequest = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX));
   await test.step('upload twelve inside the picker: they arrive selected, in the order chosen', async () => {
-    await gallery.getByRole('button', { name: t.editor.list.addFromLibrary }).click();
+    await gallery.getByRole('button', { name: t.editor.gallery.add }).click();
     await expect(picker.getByRole('heading', { level: 2 })).toHaveText(t.picker.titleMany);
     await picker.locator('input[type="file"]').setInputFiles(names.map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
     await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '12'), UPLOADED);
@@ -135,15 +145,14 @@ test('a list of images takes twelve files from the library at once, in the order
   });
   const editor = await editorHeadersOf(await uploadRequest);
 
-  await expect(gallery.getByRole('group', { name: photo(12), exact: true })).toBeVisible();
-  // Full at twelve: neither way of adding is offered.
-  await expect(gallery.getByRole('button', { name: t.editor.list.addFromLibrary })).toBeDisabled();
-  await expect(gallery.getByRole('button', { name: t.editor.list.add, exact: true })).toBeDisabled();
+  // Full at twelve: no place for another.
+  await expect(photos(gallery)).toHaveCount(12);
+  await expect(gallery.getByRole('button', { name: t.editor.gallery.add })).toHaveCount(0);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await expect.poll(() => galleryNames(editor, entryId), SAVED).toEqual(stored);
 
   await test.step('reorder: the last photo moves up one with its handle', async () => {
-    await gallery.getByRole('button', { name: t.editor.list.handle.replace('{item}', photo(12)) }).focus();
+    await gallery.getByRole('button', { name: t.editor.list.grip.replace('{item}', photo(12)) }).focus();
     await page.keyboard.press('ArrowUp');
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     await expect.poll(() => galleryNames(editor, entryId), SAVED).toEqual([...stored.slice(0, 10), stored[11], stored[10]]);
@@ -164,16 +173,16 @@ test('a list of images from the library with the keyboard only', async ({ page }
   await newDemoEvent(page, `Lyklasafn ${run}`);
   const gallery = page.getByRole('group', { name: 'Program' }).getByRole('group', { name: 'Gallery' });
   const picker = page.getByTestId('library-picker');
-  const addFromLibrary = gallery.getByRole('button', { name: t.editor.list.addFromLibrary });
+  const add = gallery.getByRole('button', { name: t.editor.gallery.add });
 
   // Two files of this run, uploaded in the picker, then left out of the list.
-  await addFromLibrary.click();
+  await add.click();
   await picker.locator('input[type="file"]').setInputFiles([`Lykill ${run} a.jpg`, `Lykill ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
   await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '2'), UPLOADED);
   await page.keyboard.press('Escape');
   await expect(picker).toHaveCount(0);
-  await expect(addFromLibrary).toBeFocused();
-  await expect(gallery.getByRole('group', { name: photo(1), exact: true })).toHaveCount(0);
+  await expect(add).toBeFocused();
+  await expect(photos(gallery)).toHaveCount(0);
 
   await page.keyboard.press('Enter');
   await expect(picker.getByRole('searchbox', { name: t.library.search })).toBeFocused();
@@ -194,8 +203,8 @@ test('a list of images from the library with the keyboard only', async ({ page }
   await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '2'));
   await page.keyboard.press('Enter');
   await expect(picker).toHaveCount(0);
-  await expect(addFromLibrary).toBeFocused();
-  await expect(gallery.getByRole('group', { name: photo(2), exact: true })).toBeVisible();
+  await expect(add).toBeFocused();
+  await expect(photos(gallery)).toHaveCount(2);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
 });
 
@@ -207,7 +216,7 @@ test.describe('on a touch screen', () => {
     await newDemoEvent(page, `Snertisafn ${run}`);
     const gallery = page.getByRole('group', { name: 'Program' }).getByRole('group', { name: 'Gallery' });
     const picker = page.getByTestId('library-picker');
-    await gallery.getByRole('button', { name: t.editor.list.addFromLibrary }).tap();
+    await gallery.getByRole('button', { name: t.editor.gallery.add }).tap();
     await picker.locator('input[type="file"]').setInputFiles([`Snerting ${run} a.jpg`, `Snerting ${run} b.jpg`].map((name) => ({ name, mimeType: 'image/jpeg', buffer: JPEG })));
     await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultMany.replace('{n}', '2'), UPLOADED);
     // Both arrived selected, a first, b second, and b is in the pane. Tap a: it comes into the pane, still first.
@@ -228,8 +237,8 @@ test.describe('on a touch screen', () => {
     await expect(picker.getByLabel(t.picker.alt)).toHaveValue(`Fyrsta ${run}`);
     await picker.getByRole('button', { name: t.picker.confirmMany.replace('{n}', '2') }).tap();
     await expect(picker).toHaveCount(0);
-    await expect(gallery.getByRole('group', { name: photo(1), exact: true }).getByLabel(t.editor.image.alt)).toHaveValue(`Fyrsta ${run}`);
-    await expect(gallery.getByRole('group', { name: photo(2), exact: true }).getByLabel(t.editor.image.alt)).toHaveValue(`Önnur ${run}`);
+    await expect(gallery.getByRole('button', { name: `${photo(1)}: Fyrsta ${run}`, exact: true })).toBeVisible();
+    await expect(gallery.getByRole('button', { name: `${photo(2)}: Önnur ${run}`, exact: true })).toBeVisible();
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   });
 });

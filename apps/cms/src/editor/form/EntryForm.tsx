@@ -27,6 +27,7 @@ import { EditorBar } from './EditorBar';
 import { loadRevisions } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
+import { ListHeading } from './lists/ListFrame';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { RevisionHistory, type PublisherNames } from './RevisionHistory';
@@ -387,7 +388,7 @@ export function EntryForm({
               ) : (
                 <section key={i} className="ed-sec" aria-labelledby={`sec-${i}`}>
                   <h2 id={`sec-${i}`}>{part.label}</h2>
-                  {part.keys.map(field)}
+                  <ListHeading.Provider value="h3">{part.keys.map(field)}</ListHeading.Provider>
                 </section>
               ),
             )}

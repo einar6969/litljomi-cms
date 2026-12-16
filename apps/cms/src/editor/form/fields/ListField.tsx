@@ -1,20 +1,16 @@
 'use client';
 
-import { newItemKey, type ListItem } from '@litljomi/cms-schema/src/fields/list.ts';
 import { useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { LibraryPicker } from '@/editor/media/LibraryPicker';
-import { appendImages, noRoomLine, type PickedFile } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { Notice } from '@/ui/Notice';
-import { describedByOf, FieldGroup } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 import { FieldInput } from '../FieldInput';
 import type { FieldDescriptor } from '../descriptors';
 import { GalleryList } from '../lists/GalleryList';
-import { itemsOf, listHelp, moveItem } from '../lists/list-items';
+import { ListFrame, ListHeading } from '../lists/ListFrame';
+import { fill, useListItems } from '../lists/list-items';
 import { ReferenceCards } from '../lists/ReferenceCards';
 import { TextLines } from '../lists/TextLines';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems, useRefusedItems } from '../refused-items';
@@ -30,28 +26,15 @@ export function itemSummary(of: FieldDescriptor | undefined, value: unknown): st
   return typeof text === 'string' && text.trim() !== '' ? text.trim() : null;
 }
 
-/** After a render: focus a moved item's handle, a new item's first control, or the add button. */
+/** After a render: focus an item's handle, a new item's first control, or the add button. */
 type Focus = { key: string; target: 'handle' | 'control' } | { key: null; target: 'add' };
 
 const FOCUSABLE = 'input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], button:not([disabled])';
 
 /**
- * A list (spec §5.2, "reorderable"): its items in order, each rendered through the registry with
- * the item field, plus add and remove. Items are reordered by dragging the handle, by the handle's
- * arrow keys (focus stays on the moved item's handle) or by the move buttons; each move is
- * announced. The stored value is `[{ _key, value }]`: a new item gets a fresh `_key` and an empty
- * value (null), and the key travels with the item, so a nested field keeps its state, help and
- * error text when its item moves. Each item's controls derive their ids from the list's id and the
- * item's key. An empty list is cleared. Adding stops at `max`. A stored value that is not a valid
- * list is named in an error and replaced only when the editor adds an item.
- *
- * A list of images (media library L6, docs-1.0:docs/plans/media-library.md section 6.3) also offers "Bæta
- * við úr safni": the library in pick mode for several files, appended in the order chosen, each
- * with its default alt text, as many as `max` leaves room for; the rest are counted out in words.
- * Removing an item's image removes the item, so no empty item is left to block publishing.
- *
- * A list whose module names a `view` is shown by that view's own editor instead (`../lists/`): the
- * same stored value, the same keys.
+ * A list (spec §5.2, "reorderable"), shown by the editor made for its kind of item (`view`, from the
+ * module or `defaultView` in `../descriptors`), and otherwise each item in a box of its own. All of
+ * them keep the same stored value through `useListItems`, in the same frame (`../lists/`).
  */
 export function ListField(props: FieldProps) {
   switch (props.view) {
@@ -66,37 +49,33 @@ export function ListField(props: FieldProps) {
   }
 }
 
+/**
+ * Each item in a box, rendered through the registry with the item field, plus add and remove. Items
+ * are reordered by dragging the handle, by the handle's arrow keys (focus stays on the moved item's
+ * handle) or by the move buttons. The key travels with the item, so a nested field keeps its state,
+ * help and error text when its item moves. Each item's controls derive their ids from the list's id
+ * and the item's key. Items that are groups are closed to one line, their summary, until opened.
+ */
 function BoxedList({ id, label, required, value, onChange, of, min, max }: FieldProps) {
   const l = t.editor.list;
-  const stored = itemsOf(value);
-  const [storedInvalid, setStoredInvalid] = useState(stored === null);
-  // The latest items, so two changes before a re-render (two nested fields) both land.
-  const latest = useRef<ListItem[]>(stored ?? []);
-  const items = stored ?? [];
-  useEffect(() => {
-    latest.current = itemsOf(value) ?? [];
-  }, [value]);
-  const [announcement, setAnnouncement] = useState('');
+  const list = useListItems<unknown>({ value, onChange, max, label: of?.label ?? label });
+  const { items } = list;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [focus, setFocus] = useState<Focus | null>(null);
-  const [picking, setPicking] = useState(false);
-  const libraryButton = useRef<HTMLButtonElement>(null);
-  const [noRoom, setNoRoom] = useState<string | null>(null);
   // Dragging starts from the handle only, so text in an item's inputs stays selectable.
   const [armed, setArmed] = useState<string | null>(null);
   const [dragged, setDragged] = useState<string | null>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLOListElement>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     if (focus === null) return;
     setFocus(null);
-    const root = rootRef.current;
-    if (root === null) return;
     if (focus.key === null) {
-      root.querySelector<HTMLElement>(':scope > [data-add] button')?.focus();
+      addButton.current?.focus();
       return;
     }
-    const item = root.querySelector<HTMLElement>(`:scope > ol > [data-item-key="${focus.key}"]`);
+    const item = root.current?.querySelector<HTMLElement>(`:scope > [data-item-key="${focus.key}"]`);
     const handle = item?.querySelector<HTMLElement>(':scope > div > [data-handle]');
     // A new item's control may not take focus yet (a reference picker is disabled while its
     // options load): its handle takes it instead.
@@ -104,63 +83,24 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
     (control ?? handle)?.focus();
   }, [focus]);
 
-  const commit = (next: ListItem[]) => {
-    latest.current = next;
-    setNoRoom(null);
-    setStoredInvalid(false);
-    onChange(next.length === 0 ? undefined : next);
-  };
-
-  const itemLabel = (n: number) => l.item.replace('{label}', of?.label ?? label).replace('{n}', String(n));
-
   const move = (from: number, to: number) => {
-    const current = latest.current;
-    if (from === to || to < 0 || to >= current.length) return;
-    const key = current[from]!._key;
-    commit(moveItem(current, from, to));
-    setAnnouncement(l.moved.replace('{item}', itemLabel(from + 1)).replace('{n}', String(to + 1)).replace('{total}', String(current.length)));
+    const key = items[from]?._key;
+    if (key === undefined || from === to || to < 0 || to >= items.length) return;
+    list.move(from, to);
     setFocus({ key, target: 'handle' });
   };
 
   const add = () => {
-    const key = newItemKey();
+    const [key] = list.add([null]);
+    if (key === undefined) return;
     setOpen((was) => new Set(was).add(key));
-    commit([...latest.current, { _key: key, value: null }]);
     setFocus({ key, target: 'control' });
   };
 
   const remove = (index: number) => {
-    const current = latest.current;
-    const next = current.filter((_, i) => i !== index);
-    commit(next);
-    setAnnouncement(l.removed.replace('{item}', itemLabel(index + 1)));
-    const neighbour = next[index] ?? next[index - 1];
+    const neighbour = items[index + 1] ?? items[index - 1];
+    list.remove(index);
     setFocus(neighbour ? { key: neighbour._key, target: 'handle' } : { key: null, target: 'add' });
-  };
-
-  const setItem = (key: string, next: unknown) => {
-    // An image item whose image is removed has nothing left: the item goes with it.
-    if (of?.kind === 'image' && next === undefined) {
-      const index = latest.current.findIndex((item) => item._key === key);
-      if (index !== -1) remove(index);
-      return;
-    }
-    commit(latest.current.map((item) => (item._key === key ? { _key: key, value: next === undefined ? null : next } : item)));
-  };
-
-  const addPicked = (files: PickedFile[]) => {
-    const result = appendImages(latest.current, files, max);
-    if (result.added.length > 0) {
-      commit(result.items);
-    }
-    if (result.left > 0) {
-      const said = noRoomLine(result.added.length);
-      setNoRoom(said);
-      setAnnouncement(said);
-    }
-    // The picker gives focus back to its button; a list it filled has disabled that button.
-    const firstAdded = result.added[0];
-    if (firstAdded !== undefined && max !== undefined && result.items.length >= max) setFocus({ key: firstAdded, target: 'handle' });
   };
 
   const onHandleKey = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -171,7 +111,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
 
   const onDrop = (e: DragEvent<HTMLLIElement>, index: number) => {
     e.preventDefault();
-    const from = latest.current.findIndex((item) => item._key === dragged);
+    const from = items.findIndex((item) => item._key === dragged);
     setDragged(null);
     setArmed(null);
     if (from !== -1) move(from, index);
@@ -179,42 +119,43 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
 
   // R16: the items a refused publish names get the error look.
   const refusedItems = useRefusedItems();
-  // A list of groups shows each item closed to one line, its summary, until opened (Phase C):
-  // local state only. A new item, and one a refusal's link names, opens.
+  // Local state only. A new item, and one a refusal's link names, opens.
   const collapsible = of?.kind === 'group';
-  const listRef = useRef<HTMLOListElement>(null);
   useEffect(() => {
-    const list = listRef.current;
-    if (!list || !collapsible) return;
+    const ol = root.current;
+    if (!ol || !collapsible) return;
     const onOpen = (event: Event) => {
       const key = (event.target as HTMLElement | null)?.dataset.itemKey;
       // Open before the link moves the focus into the item.
       if (key) flushSync(() => setOpen((was) => new Set(was).add(key)));
     };
-    list.addEventListener(OPEN_ITEM_EVENT, onOpen);
-    return () => list.removeEventListener(OPEN_ITEM_EVENT, onOpen);
+    ol.addEventListener(OPEN_ITEM_EVENT, onOpen);
+    return () => ol.removeEventListener(OPEN_ITEM_EVENT, onOpen);
   }, [collapsible]);
   const allOpen = items.length > 0 && items.every((item) => open.has(item._key));
-  const full = max !== undefined && items.length >= max;
-  const help = listHelp({ min, max });
-  const error = storedInvalid ? t.editor.invalidStored : null;
-  const itemField = of ?? null;
-  // Bulk add is offered when the items are images (and files, from L11); a list of groups adds one at a time.
-  const bulk = of?.kind === 'image';
 
   return (
-    <FieldGroup id={id} label={label} required={required} help={help} error={error} describedBy={describedByOf(id, { help, error })}>
-      <div ref={rootRef} className="flex flex-col gap-3">
+    <ListFrame
+      id={id}
+      label={label}
+      required={required}
+      min={min}
+      max={max}
+      list={list}
+      focusItem={(key) => setFocus({ key, target: 'handle' })}
+      actions={
+        collapsible && items.length > 0 ? (
+          <Button variant="quiet" size="sm" aria-expanded={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((item) => item._key)))}>
+            {allOpen ? l.closeAll : l.openAll}
+          </Button>
+        ) : null
+      }
+    >
       {items.length === 0 ? <p className="help">{l.empty}</p> : null}
-      {collapsible && items.length > 0 ? (
-        <Button variant="quiet" size="sm" className="li-all" aria-expanded={allOpen} onClick={() => setOpen(allOpen ? new Set() : new Set(items.map((item) => item._key)))}>
-          {allOpen ? l.closeAll : l.openAll}
-        </Button>
-      ) : null}
-      <ol ref={listRef} className="flex flex-col gap-2">
+      <ol ref={root} className="flex flex-col gap-2">
         {items.map((item, index) => {
-          const name = itemLabel(index + 1);
-          const fill = (s: string) => s.replace('{item}', name);
+          const name = list.nameOf(index);
+          const say = (s: string) => fill(s, { item: name });
           const closed = collapsible && !open.has(item._key);
           const bodyId = `${id}-${item._key}-body`;
           const summary = collapsible ? itemSummary(of, item.value) : null;
@@ -246,7 +187,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
                 <button
                   type="button"
                   data-handle=""
-                  aria-label={fill(l.handle)}
+                  aria-label={say(l.handle)}
                   onKeyDown={(e) => onHandleKey(e, index)}
                   onPointerDown={() => setArmed(item._key)}
                   onPointerUp={() => setArmed(null)}
@@ -270,7 +211,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
                     }
                   >
                     {/* Its name says what it does and which item; the summary it shows is part of it. */}
-                    <span className="sr-only">{fill(closed ? l.openItem : l.closeItem)}: </span>
+                    <span className="sr-only">{say(closed ? l.openItem : l.closeItem)}: </span>
                     <span className="li-num num" aria-hidden="true">
                       {index + 1}
                     </span>
@@ -280,25 +221,27 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
                 ) : null}
                 <span className="ml-auto flex">
                   {index > 0 ? (
-                    <button type="button" className="icbtn" aria-label={fill(l.moveUp)} onClick={() => move(index, index - 1)}>
+                    <button type="button" className="icbtn" aria-label={say(l.moveUp)} onClick={() => move(index, index - 1)}>
                       <Icon name="chevronUp" />
                     </button>
                   ) : null}
                   {index < items.length - 1 ? (
-                    <button type="button" className="icbtn" aria-label={fill(l.moveDown)} onClick={() => move(index, index + 1)}>
+                    <button type="button" className="icbtn" aria-label={say(l.moveDown)} onClick={() => move(index, index + 1)}>
                       <Icon name="chevronDown" />
                     </button>
                   ) : null}
-                  <button type="button" className="icbtn" aria-label={fill(l.remove)} onClick={() => remove(index)}>
+                  <button type="button" className="icbtn" aria-label={say(l.remove)} onClick={() => remove(index)}>
                     <Icon name="close" />
                   </button>
                 </span>
               </div>
               <div data-item-body="" className="li-body" id={bodyId} hidden={closed}>
-                {itemField ? (
-                  // A list inside an item is not the one the refusal named.
+                {of ? (
+                  // A list inside an item is not the one the refusal named, nor a heading of the page.
                   <RefusedItems.Provider value={NONE}>
-                    <FieldInput field={itemField} id={`${id}-${item._key}`} label={name} value={item.value ?? undefined} onChange={(next) => setItem(item._key, next)} />
+                    <ListHeading.Provider value="span">
+                      <FieldInput field={of} id={`${id}-${item._key}`} label={name} value={item.value ?? undefined} onChange={(next) => list.replace(item._key, next ?? null)} />
+                    </ListHeading.Provider>
                   </RefusedItems.Provider>
                 ) : null}
               </div>
@@ -306,29 +249,12 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
           );
         })}
       </ol>
-      {noRoom ? (
-        <Notice tone="warning" data-testid="list-no-room">
-          {noRoom}
-        </Notice>
-      ) : null}
-      <div data-add="" className="acts">
-        <Button size="sm" onClick={add} disabled={full}>
+      <div className="acts">
+        <Button ref={addButton} size="sm" onClick={add} disabled={list.full}>
           <Icon name="plus" />
           {l.add}
         </Button>
-        {bulk ? (
-          <Button ref={libraryButton} size="sm" onClick={() => setPicking(true)} disabled={full}>
-            <Icon name="image" />
-            {l.addFromLibrary}
-          </Button>
-        ) : null}
       </div>
-      </div>
-      {picking ? <LibraryPicker mode="many" fieldLabel={label} onPick={addPicked} onClose={() => setPicking(false)} returnFocus={libraryButton} /> : null}
-      {/* Not role="status": the form's save status is the page's one status region. */}
-      <p aria-live="polite" data-testid="list-announcement" className="sr-only">
-        {announcement}
-      </p>
-    </FieldGroup>
+    </ListFrame>
   );
 }

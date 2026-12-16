@@ -348,14 +348,13 @@ export const is = {
       atLeast: 'Minnst {min} atriði.',
       atMost: 'Mest {max} atriði.',
       // Media library L6, DRAFT: a list of images takes several files from the library at once.
-      addFromLibrary: 'Bæta við úr safni',
       noRoom: 'Aðeins var pláss fyrir {n} í viðbót. Hinum var sleppt.',
       // Phase C copy batch: a list's items open and close.
       openAll: 'Opna alla',
       closeAll: 'Loka öllum',
       openItem: 'Opna {item}',
       closeItem: 'Loka {item}',
-      // The editorial workspace's copy batch (approved by Einar, 2026-12-16): lists with a view of their own.
+      // The editorial workspace's copy batch (approved by Einar, 2026-12-16): every list's count and its way back, and the lists with a view of their own.
       count: '{n} af {max}',
       gone: 'Fjarlægt: {item}.',
       undo: 'Afturkalla',

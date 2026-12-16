@@ -51,22 +51,26 @@ test('an edit undone after publishing reads „Birt á vef" again, without publi
 
   // A photo in the gallery, with no alt text, as DLD's images had when published.
   const uploadRequest = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(UPLOAD_PREFIX));
-  await gallery.getByRole('button', { name: t.editor.list.addFromLibrary }).click();
+  await gallery.getByRole('button', { name: t.editor.gallery.add }).click();
   await picker.locator('input[type="file"]').setInputFiles({ name: `Óbreytt ${randomBytes(3).toString('hex')}.jpg`, mimeType: 'image/jpeg', buffer: JPEG });
   await expect(picker.getByTestId('upload-summary')).toHaveText(t.upload.resultOne.replace('{n}', '1'), UPLOADED);
   await picker.getByRole('button', { name: t.picker.confirmOne }).click();
   await expect(picker).toHaveCount(0);
   const editor = await editorHeadersOf(await uploadRequest);
-  const alt = gallery.getByRole('group', { name: photo(1), exact: true }).getByLabel(t.editor.image.alt);
-  await expect(alt).toHaveValue('');
+  const panel = page.getByTestId('image-panel');
+  const openPhoto = () => gallery.getByRole('button', { name: `${photo(1)}. ${t.editor.image.altMissing}` }).click();
+  await expect(gallery.locator('[data-item-key]')).toHaveCount(1);
   await saved(page);
 
   await page.getByRole('button', { name: t.publish.publish }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
 
   await test.step('the report: "e" typed in the alt text and deleted', async () => {
-    await alt.click();
+    await openPhoto();
+    await panel.getByLabel(t.editor.image.alt).click();
     await typeAndDelete(page);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
   });
   await test.step('a text field', async () => {
     await page.getByLabel('Location').click();
