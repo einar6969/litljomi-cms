@@ -19,7 +19,7 @@ vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
     from: (table: string) => {
-      const answer = table === 'publication_status' ? rows.status : { published_draft_version: rows.published, draft_version: rows.published, status: 'published' };
+      const answer = table === 'publication_status' ? rows.status : { published_draft_version: rows.published, draft_version: 2, status: rows.published === 2 ? 'published' : 'changed' };
       const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: answer, error: null }) };
       return chain;
     },
@@ -88,6 +88,20 @@ describe('an introduction in its frame', () => {
     await type('Við hjálpum þér');
     expect(button('Birta inngang')).toBeDefined();
     expect(button(t.preview.open)).toBeDefined();
+  });
+
+  it.each([
+    ['there is no site', { site_count: 0, sites_notified: 0, sites_live_ok: 0 }],
+    ['the site has not confirmed the last one', { sites_live_ok: 0, sites_not_confirmed: 1, retries_exhausted: true }],
+  ])('shows them for a saved change also while %s', async (_case, over) => {
+    const status = { ...LIVE, ...over } as PublicationStatusRow;
+    await render({ initialVersion: 2, initialStatus: status });
+    expect(button('Birta inngang')).toBeDefined();
+  });
+
+  it('hides them with no site, once everything is published', async () => {
+    await render({ initialStatus: { ...LIVE, site_count: 0, sites_notified: 0, sites_live_ok: 0 } as PublicationStatusRow });
+    expect(button('Birta inngang')).toBeUndefined();
   });
 
   it('shows them for a draft never published', async () => {
