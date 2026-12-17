@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeLine, formatCount, periodLine } from '../format';
+import { changeLine, changePercent, formatCount, periodLine } from '../format';
 
 describe('formatCount', () => {
   it('groups thousands with a full stop, as Icelandic does, with no browser locale', () => {
@@ -33,5 +33,15 @@ describe('changeLine', () => {
 describe('periodLine', () => {
   it('names the first and the last day, today included', () => {
     expect(periodLine(Date.UTC(2026, 11, 10), Date.UTC(2026, 11, 18) - 1)).toBe('10. des. – 17. des. 2026');
+  });
+});
+
+describe('changePercent', () => {
+  it('gives the change alone, signed, or nothing when there is no change to give', () => {
+    expect(changePercent(412, 380)).toBe('+8%');
+    expect(changePercent(133, 140)).toBe('−5%');
+    expect(changePercent(1003, 1000)).toBe('0%');
+    expect(changePercent(5, 5)).toBeNull();
+    expect(changePercent(12, 0)).toBeNull();
   });
 });

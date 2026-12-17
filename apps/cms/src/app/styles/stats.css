@@ -1,6 +1,10 @@
 @layer components {
-  /* ---- „Tölfræði“ (decision 100; editor/analytics): the site's figures, read from Umami ---- */
+  /* ---- „Tölfræði“ (decision 100; editor/analytics): the site's figures, read from Umami ----
+     One overview panel (the three totals over the chart by day), then the lists: the pages on the
+     left, the referring sites and the contact actions on the right. The panel's own width decides
+     the columns, not the window's (the sidebar takes 240 px from 1024 px). */
   .stats {
+    container: stats / inline-size;
     display: flex;
     flex-direction: column;
     gap: 16px;
@@ -10,20 +14,32 @@
     margin: 0;
   }
 
+  /* -- The overview -- */
+  .stats-overview {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
   .stats-totals {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
     margin: 0;
     padding: 0;
+    border-bottom: 1px solid var(--border);
     list-style: none;
   }
 
   .stats-total {
     display: flex;
     flex-direction: column;
-    gap: 4px;
-    padding: 16px;
+    gap: 6px;
+    min-width: 0;
+    padding: 20px 24px 22px;
+  }
+
+  .stats-total + .stats-total {
+    border-left: 1px solid var(--border);
   }
 
   .stats-label {
@@ -31,17 +47,48 @@
     font: 500 13px/18px var(--body);
   }
 
+  /* The page's largest type: the figures are what it is for. */
   .stats-value {
-    font: 600 28px/34px var(--display);
-    letter-spacing: -0.03em;
+    font: 600 32px/38px var(--display);
+    letter-spacing: -0.035em;
   }
 
+  .stats-change {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  /* The change itself in ink; its words, and no colour, say which way (green is the site's). */
+  .stats-change b {
+    color: var(--ink);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stats-chart {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+    padding: 20px 24px;
+  }
+
+  /* -- Cards of the lists -- */
   .stats-card {
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 14px;
     min-width: 0;
-    padding: 16px;
+    padding: 20px 24px 22px;
+  }
+
+  .stats-card-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 16px;
   }
 
   .stats-h {
@@ -56,59 +103,121 @@
 
   .stats-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     align-items: start;
     gap: 16px;
   }
 
-  /* Pages, sites and contact actions: hairline rows, the count at the right. */
-  .stats-tbl {
-    width: 100%;
-    border-collapse: collapse;
-    font-size: 14px;
-    line-height: 20px;
+  .stats-side {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
   }
 
-  .stats-tbl thead th {
-    padding: 0 0 6px;
+  @container stats (min-width: 760px) {
+    .stats-grid {
+      grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    }
+  }
+
+  /* Pages and referring sites: a row's bar is its share of the first row's visitors. */
+  .stats-rank {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0 4px;
+    margin: -4px 0;
+    table-layout: fixed;
+  }
+
+  .stats-rank thead th {
+    padding: 0 0 2px;
     color: var(--ink-muted);
     font: 500 12px/16px var(--body);
     text-align: left;
   }
 
-  .stats-tbl tbody th,
-  .stats-tbl td {
-    padding: 8px 0;
-    border-top: 1px solid var(--muted);
-    vertical-align: top;
+  .stats-rank thead th:last-child {
+    width: 72px;
+    text-align: right;
   }
 
-  .stats-tbl tbody th {
+  .stats-rank tbody th {
+    position: relative;
+    height: 32px;
+    padding: 0 10px;
     font-weight: 400;
     text-align: left;
-    overflow-wrap: anywhere;
   }
 
-  .stats-tbl tbody th.mono {
-    padding-top: 9px;
+  .stats-bar {
+    position: absolute;
+    inset: 0 auto 0 0;
+    border-radius: 6px;
+    background: var(--muted);
   }
 
-  .stats-tbl td,
-  .stats-tbl thead th:last-child {
-    width: 1%;
-    padding-left: 16px;
+  .stats-name {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    color: var(--ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stats-rank td {
+    padding: 0 0 0 16px;
+    font-size: 14px;
+    line-height: 20px;
     text-align: right;
     white-space: nowrap;
   }
 
-  /* The daily chart (DailyChart): page views in grey, visitors in ink over them. */
+  /* The contact actions: three figures side by side, the overview's totals in small. */
+  .stats-contacts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+  }
+
+  .stats-contacts > div {
+    display: flex;
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    gap: 2px;
+    min-width: 0;
+    padding: 2px 16px;
+  }
+
+  .stats-contacts > div:first-child {
+    padding-left: 0;
+  }
+
+  .stats-contacts > div + div {
+    border-left: 1px solid var(--border);
+  }
+
+  .stats-contacts dt {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .stats-contacts dd {
+    margin: 0;
+    font: 600 20px/28px var(--display);
+    letter-spacing: -0.02em;
+  }
+
+  /* -- The daily chart (DailyChart): visitors in ink over a faint ground, page views in grey -- */
   .chart {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
 
-  .chart-legend {
+  .chart-key {
     display: flex;
     flex-wrap: wrap;
     gap: 4px 16px;
@@ -117,75 +226,155 @@
     line-height: 18px;
   }
 
-  .chart-legend span {
+  .chart-key span {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
   }
 
-  .chart-key {
-    width: 10px;
-    height: 10px;
-    border-radius: 2px;
+  .chart-swatch {
+    width: 14px;
+    height: 2px;
+    border-radius: 1px;
   }
 
-  .chart-key-v {
+  .chart-swatch-v {
     background: var(--ink);
   }
 
-  .chart-key-pv {
-    background: var(--border-strong);
+  .chart-swatch-pv {
+    background: var(--control);
   }
 
+  /* The value axis left of the drawing, the dates under it. */
   .chart-plot {
-    position: relative;
-    padding-top: 18px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 10px 12px;
+    padding-top: 8px;
   }
 
-  .chart-top {
-    position: absolute;
-    top: 0;
-    left: 0;
+  .chart-y {
+    position: relative;
+    min-width: 16px;
     color: var(--ink-subtle);
     font-size: 12px;
     line-height: 16px;
+    text-align: right;
+  }
+
+  .chart-y-size {
+    display: block;
+    height: 0;
+    visibility: hidden;
+  }
+
+  /* Each number centred on its gridline. */
+  .chart-y span:not(.chart-y-size) {
+    position: absolute;
+    right: 0;
+    transform: translateY(-50%);
   }
 
   .chart-svg {
     display: block;
     width: 100%;
-    height: 180px;
+    height: 220px;
+    overflow: visible;
   }
 
   .chart-grid {
     stroke: var(--border);
-    stroke-dasharray: 3 3;
   }
 
   .chart-base {
     stroke: var(--border-strong);
   }
 
+  .chart-fade-top {
+    stop-color: var(--ink);
+    stop-opacity: 0.08;
+  }
+
+  .chart-fade-end {
+    stop-color: var(--ink);
+    stop-opacity: 0;
+  }
+
+  .chart-area {
+    fill: url(#chart-fade);
+  }
+
+  .chart-v,
+  .chart-pv {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  .chart-v {
+    stroke: var(--ink);
+    stroke-width: 2px;
+  }
+
+  .chart-pv {
+    stroke: var(--control);
+    stroke-width: 1.5px;
+  }
+
   .chart-hit {
     fill: transparent;
   }
 
-  .chart-pv {
-    fill: var(--border-strong);
+  .chart-guide {
+    stroke: var(--border-strong);
+    opacity: 0;
   }
 
-  .chart-v {
-    fill: var(--ink);
+  .chart-dot {
+    fill: none;
+    stroke-linecap: round;
+    stroke-width: 7px;
+    opacity: 0;
   }
 
-  g:hover > .chart-hit {
-    fill: var(--muted);
+  .chart-dot-v {
+    stroke: var(--ink);
+  }
+
+  .chart-dot-pv {
+    stroke: var(--control);
+  }
+
+  /* A week's few days keep their points; any day shows its own under the pointer. */
+  .chart-few .chart-dot,
+  .chart-day:hover .chart-dot,
+  .chart-day:hover .chart-guide {
+    opacity: 1;
   }
 
   .chart-x {
-    display: flex;
-    justify-content: space-between;
-    gap: 8px;
+    position: relative;
+    grid-column: 2;
+    height: 16px;
+    color: var(--ink-subtle);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .chart-x span {
+    position: absolute;
+    top: 0;
+    transform: translateX(-50%);
+    white-space: nowrap;
+  }
+
+  .chart-x .chart-x-first {
+    transform: none;
+  }
+
+  .chart-x .chart-x-last {
+    transform: translateX(-100%);
   }
 
   /* While Umami answers: the figures' boxes, still and quiet. */
@@ -198,21 +387,26 @@
   .skel-line {
     width: 120px;
     height: 14px;
+    margin: 2px 0;
   }
 
   .skel-value {
     width: 72px;
-    height: 34px;
+    height: 38px;
   }
 
   .skel-chart {
-    height: 240px;
+    height: 290px;
   }
 
-  @media (max-width: 767px) {
+  .skel-list {
+    height: 220px;
+  }
+
+  /* A narrow panel: the totals stack as rows, each with its figure at the right. */
+  @container stats (max-width: 599px) {
     .stats-totals {
       grid-template-columns: minmax(0, 1fr);
-      gap: 8px;
     }
 
     .stats-total {
@@ -220,25 +414,42 @@
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: baseline;
       gap: 2px 12px;
-      padding: 12px 14px;
+      padding: 14px 16px;
     }
 
-    .stats-total .help {
-      grid-column: 1 / -1;
+    .stats-total + .stats-total {
+      border-top: 1px solid var(--border);
+      border-left: 0;
+    }
+
+    .stats-total .stats-change {
+      grid-column: 1;
     }
 
     .stats-value {
-      font-size: 20px;
-      line-height: 28px;
+      grid-row: 1 / span 2;
+      grid-column: 2;
+      align-self: center;
+      font-size: 28px;
+      line-height: 34px;
       text-align: right;
     }
 
-    .stats-grid {
-      grid-template-columns: minmax(0, 1fr);
+    .stats-chart,
+    .stats-card {
+      padding: 16px;
     }
 
     .chart-svg {
-      height: 140px;
+      height: 160px;
+    }
+
+    .chart-x .chart-x-alt {
+      display: none;
+    }
+
+    .stats-contacts > div {
+      padding: 2px 12px;
     }
   }
 }

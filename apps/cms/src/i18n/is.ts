@@ -874,7 +874,6 @@ export const is = {
       'tel-click': 'Smellt á símanúmer',
       'mailto-click': 'Smellt á netfang',
     },
-    count: 'Fjöldi',
     // In the panel instead of the figures; nothing else on the page waits on Umami.
     notConfigured: 'Tölfræðin er ekki tengd enn.',
     failed: 'Ekki tókst að sækja tölfræðina. Reyndu aftur eftir smástund.',

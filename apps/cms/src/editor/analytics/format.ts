@@ -11,15 +11,22 @@ export function formatCount(n: number): string {
 
 /**
  * The change against the period before, as Umami's own figures say it (v3.5.1, MetricCard): the
- * difference over the previous value, as a whole percent cut towards zero. Nothing before: no percent.
+ * difference over the previous value, as a whole percent cut towards zero: „+12%“, „−8%“. None when
+ * nothing changed or there is nothing before to compare with.
  */
-export function changeLine(value: number, previous: number): string {
-  if (value === previous) return t.analytics.unchanged;
-  if (previous === 0) return t.analytics.noPrevious;
+export function changePercent(value: number, previous: number): string | null {
+  if (value === previous || previous === 0) return null;
   const percent = Math.trunc(((value - previous) / previous) * 100);
   // Under one percent Umami says 0%, with no direction; so does this. Only equal values are „Óbreytt“.
   const sign = percent === 0 ? '' : value > previous ? '+' : '\u2212';
-  return t.analytics.change.replace('{change}', `${sign}${Math.abs(percent)}%`);
+  return `${sign}${Math.abs(percent)}%`;
+}
+
+/** The change as one line: „+12% frá fyrra tímabili“, „Óbreytt …“ or „Ekkert á fyrra tímabili“. */
+export function changeLine(value: number, previous: number): string {
+  if (value === previous) return t.analytics.unchanged;
+  const percent = changePercent(value, previous);
+  return percent === null ? t.analytics.noPrevious : t.analytics.change.replace('{change}', percent);
 }
 
 /** The range's first and last day: „10. des. – 17. des. 2026“. */

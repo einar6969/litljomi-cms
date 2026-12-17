@@ -2,8 +2,8 @@ import 'server-only';
 import { t } from '@/i18n/is';
 import { loadAnalytics, umamiDateRange, type AnalyticsData, type RangeDays, type Ranked } from '@/lib/analytics/umami';
 import { Notice } from '@/ui/Notice';
-import { DailyChart } from './DailyChart';
-import { changeLine, formatCount, periodLine } from './format';
+import { ChartKey, DailyChart } from './DailyChart';
+import { changeLine, changePercent, formatCount, periodLine } from './format';
 
 type Props = { websiteId: string; range: RangeDays };
 
@@ -32,55 +32,75 @@ function Figures({ data, period }: { data: AnalyticsData; period: string }) {
     { key: 'visits', label: t.analytics.visits },
     { key: 'pageviews', label: t.analytics.pageviews },
   ] as const;
+  const quiet = data.totals.pageviews === 0 && data.totals.visitors === 0;
   return (
     <div className="stats" data-testid="analytics-figures">
       <p className="help stats-period">{period}</p>
-      <ul className="stats-totals">
-        {metrics.map(({ key, label }) => (
-          <li key={key} className="card stats-total">
-            <span className="stats-label">{label}</span>
-            <span className="stats-value num">{formatCount(data.totals[key])}</span>
-            <span className="help">{changeLine(data.totals[key], data.previous[key])}</span>
-          </li>
-        ))}
-      </ul>
-      <section className="card stats-card" aria-labelledby="stats-chart-h">
-        <h2 id="stats-chart-h" className="stats-h">
-          {t.analytics.chart}
-        </h2>
-        {data.totals.pageviews === 0 && data.totals.visitors === 0 ? <p className="stats-empty">{t.analytics.noVisits}</p> : <DailyChart days={data.days} />}
-      </section>
-      <div className="stats-grid">
-        <RankedTable id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={data.pages} empty={t.analytics.noPages} />
-        <RankedTable id="stats-referrers" title={t.analytics.referrers} column={t.analytics.referrer} rows={data.referrers} empty={t.analytics.noReferrers} />
-        <section className="card stats-card" aria-labelledby="stats-contacts-h">
-          <h2 id="stats-contacts-h" className="stats-h">
-            {t.analytics.contacts}
-          </h2>
-          <table className="stats-tbl">
-            <thead className="sr-only">
-              <tr>
-                <th scope="col">{t.analytics.contacts}</th>
-                <th scope="col">{t.analytics.count}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.contacts.map(({ event, count }) => (
-                <tr key={event}>
-                  <th scope="row">{t.analytics.contactEvents[event]}</th>
-                  <td className="num">{formatCount(count)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* The overview: the period's three totals over its days, one panel. */}
+      <div className="card stats-overview">
+        <ul className="stats-totals">
+          {metrics.map(({ key, label }) => (
+            <li key={key} className="stats-total">
+              <span className="stats-label">{label}</span>
+              <span className="stats-value num">{formatCount(data.totals[key])}</span>
+              <Change value={data.totals[key]} previous={data.previous[key]} />
+            </li>
+          ))}
+        </ul>
+        <section className="stats-chart" aria-labelledby="stats-chart-h">
+          <div className="stats-card-head">
+            <h2 id="stats-chart-h" className="stats-h">
+              {t.analytics.chart}
+            </h2>
+            {quiet ? null : <ChartKey />}
+          </div>
+          {quiet ? <p className="stats-empty">{t.analytics.noVisits}</p> : <DailyChart days={data.days} />}
         </section>
+      </div>
+      <div className="stats-grid">
+        <RankedList id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={data.pages} empty={t.analytics.noPages} />
+        <div className="stats-side">
+          <RankedList id="stats-referrers" title={t.analytics.referrers} column={t.analytics.referrer} rows={data.referrers} empty={t.analytics.noReferrers} />
+          <section className="card stats-card" aria-labelledby="stats-contacts-h">
+            <h2 id="stats-contacts-h" className="stats-h">
+              {t.analytics.contacts}
+            </h2>
+            <dl className="stats-contacts">
+              {data.contacts.map(({ event, count }) => (
+                <div key={event}>
+                  <dt>{t.analytics.contactEvents[event]}</dt>
+                  <dd className="num">{formatCount(count)}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
       </div>
     </div>
   );
 }
 
-/** Pages or referring sites, by visitors, as Umami ranks them; paths and hosts in mono. */
-function RankedTable({ id, title, column, rows, empty }: { id: string; title: string; column: string; rows: Ranked[]; empty: string }) {
+/** A total's change from the period before: the percent in ink, the words after it muted. */
+function Change({ value, previous }: { value: number; previous: number }) {
+  const percent = changePercent(value, previous);
+  if (percent === null) return <span className="stats-change">{changeLine(value, previous)}</span>;
+  const [before = '', after = ''] = t.analytics.change.split('{change}');
+  return (
+    <span className="stats-change">
+      {before}
+      <b>{percent}</b>
+      {after}
+    </span>
+  );
+}
+
+/**
+ * Pages or referring sites, by visitors, as Umami ranks them: each row's bar is its share of the
+ * first row's visitors, so the list reads at a glance; paths and hosts in mono, cut to one line with
+ * the whole of it in a tooltip.
+ */
+function RankedList({ id, title, column, rows, empty }: { id: string; title: string; column: string; rows: Ranked[]; empty: string }) {
+  const first = Math.max(1, rows[0]?.visitors ?? 0);
   return (
     <section className="card stats-card" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`} className="stats-h">
@@ -89,7 +109,7 @@ function RankedTable({ id, title, column, rows, empty }: { id: string; title: st
       {rows.length === 0 ? (
         <p className="stats-empty">{empty}</p>
       ) : (
-        <table className="stats-tbl">
+        <table className="stats-rank">
           <thead>
             <tr>
               <th scope="col">{column}</th>
@@ -99,8 +119,9 @@ function RankedTable({ id, title, column, rows, empty }: { id: string; title: st
           <tbody>
             {rows.map(({ name, visitors }) => (
               <tr key={name}>
-                <th scope="row" className="mono">
-                  {name}
+                <th scope="row" title={name}>
+                  <span className="stats-bar" aria-hidden="true" style={{ width: `${Math.max(2, (visitors / first) * 100)}%` }} />
+                  <span className="stats-name mono">{name}</span>
                 </th>
                 <td className="num">{formatCount(visitors)}</td>
               </tr>
@@ -122,17 +143,27 @@ export function AnalyticsSkeleton() {
       <p className="stats-period" aria-hidden="true">
         <span className="skel skel-line" />
       </p>
-      <ul className="stats-totals" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <li key={i} className="card stats-total">
-            <span className="skel skel-line" />
-            <span className="skel skel-value" />
-            <span className="skel skel-line" />
-          </li>
-        ))}
-      </ul>
-      <div className="card stats-card" aria-hidden="true">
-        <span className="skel skel-chart" />
+      <div className="card stats-overview" aria-hidden="true">
+        <ul className="stats-totals">
+          {[0, 1, 2].map((i) => (
+            <li key={i} className="stats-total">
+              <span className="skel skel-line" />
+              <span className="skel skel-value" />
+              <span className="skel skel-line" />
+            </li>
+          ))}
+        </ul>
+        <div className="stats-chart">
+          <span className="skel skel-chart" />
+        </div>
+      </div>
+      <div className="stats-grid" aria-hidden="true">
+        <div className="card stats-card">
+          <span className="skel skel-list" />
+        </div>
+        <div className="card stats-card">
+          <span className="skel skel-list" />
+        </div>
       </div>
     </div>
   );
