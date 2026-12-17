@@ -120,7 +120,7 @@ describe('loadAnalytics', () => {
     const query = (extra: Record<string, string>) => new URLSearchParams({ ...range, ...extra }).toString();
     expect(asked).toEqual(
       [
-        `${BASE}/api/websites/${ID}/metrics?${query({ type: 'event', limit: '10' })}`,
+        `${BASE}/api/websites/${ID}/metrics?${query({ type: 'event', limit: '100' })}`,
         `${BASE}/api/websites/${ID}/metrics?${query({ type: 'path', limit: '10' })}`,
         `${BASE}/api/websites/${ID}/metrics?${query({ type: 'referrer', limit: '10' })}`,
         `${BASE}/api/websites/${ID}/pageviews?${query({ unit: 'day' })}`,

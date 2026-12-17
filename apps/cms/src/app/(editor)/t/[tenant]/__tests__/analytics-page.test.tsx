@@ -32,7 +32,7 @@ vi.mock('@/lib/tenant', () => ({
 const SITE = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const OTHER = '00000000-0000-4000-8000-00000000beef';
 vi.mock('@/modules/registry', () => ({
-  getAnalyticsWebsiteId: (slug: string) => (slug === 'acme' || slug === 'paused' ? SITE : undefined),
+  getAnalyticsWebsiteId: (slug: string) => (slug === 'acme' || slug === 'paused' || slug === 'outsider' ? SITE : undefined),
   getModule: () => undefined,
 }));
 
@@ -78,7 +78,9 @@ afterEach(() => {
 
 describe('the analytics page', () => {
   it.each([
-    ['a tenant the editor is not a member of, or that does not exist', 'nobody'],
+    // 'outsider' has analytics in the registry but no membership row: only the membership check stops it.
+    ['an opted-in tenant the editor is not a member of', 'outsider'],
+    ['a tenant that does not exist', 'nobody'],
     ['a suspended tenant', 'paused'],
     ['a tenant whose module has no analytics', 'plain'],
   ])('answers 404 for %s, and Umami is never asked', async (_, slug) => {

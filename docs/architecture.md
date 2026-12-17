@@ -41,7 +41,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 
 **Guarantee.** **Application data is out of scope:** bookings, member portals, form submissions, shops, LABAK's recipe and nutrition system. Such data belongs in an application of the client's own, with its own data model, never in the Hub's document store.
 
-**Guarantee: a site's figures are not stored in the Hub** (decision 100). A tenant whose module names its website in Litljómi's Umami (§3.2) has „Tölfræði“, whose figures the CMS's server reads from Umami each time the page is opened and shows. They are kept nowhere here, in no table and no cache, so they are not application data in the Hub.
+**Guarantee: a site's figures are not stored in the Hub** (decision 100). A tenant whose module names its website in Litljómi's Umami (§3.2) has „Tölfræði“, whose figures the CMS's server reads from Umami each time the page is opened and shows. They are kept in no table, so they are not application data in the Hub, and no shared cache holds them: adding one is Einar's decision, after performance has been measured (decision 100).
 
 ### 1.4 Terms
 

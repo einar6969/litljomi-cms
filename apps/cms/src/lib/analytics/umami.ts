@@ -32,6 +32,8 @@ export type ContactEvent = (typeof CONTACT_EVENTS)[number];
 const TIMEOUT_MS = 5000;
 /** How many pages and referring sites are listed. */
 const TOP = 10;
+// Custom events are asked for widely, so the three contact events are never cut off by others.
+const EVENTS_LIMIT = 100;
 const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -102,6 +104,7 @@ class UmamiError extends Error {}
 /** One GET to Umami, its JSON read against `schema`. A failure says only which request and why. */
 async function ask<T>(base: string, key: string, path: string, query: Record<string, string>, schema: z.ZodType<T>): Promise<T> {
   const url = `${base}${path}?${new URLSearchParams(query).toString()}`;
+  const name = `${path.split('/').pop()}${query.type ? `:${query.type}` : ''}`;
   let response: Response;
   try {
     response = await fetch(url, {
@@ -112,9 +115,8 @@ async function ask<T>(base: string, key: string, path: string, query: Record<str
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
-    throw new UmamiError(`${path.split('/').pop()} ${(error as Error)?.name === 'TimeoutError' ? 'timeout' : 'network'}`);
+    throw new UmamiError(`${name} ${(error as Error)?.name === 'TimeoutError' ? 'timeout' : 'network'}`);
   }
-  const name = `${path.split('/').pop()}${query.type ? `:${query.type}` : ''}`;
   if (!response.ok) {
     await response.body?.cancel();
     throw new UmamiError(`${name} ${response.status}`);
@@ -155,7 +157,7 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
       ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema),
       ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema),
       ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(TOP) }, rowsSchema),
+      ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema),
     ]);
     const byDay = new Map<string, Day>();
     for (let at = startAt; at <= endAt; at += DAY_MS) {
