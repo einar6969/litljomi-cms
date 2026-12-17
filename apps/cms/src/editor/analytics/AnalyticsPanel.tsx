@@ -95,9 +95,9 @@ function Change({ value, previous }: { value: number; previous: number }) {
 }
 
 /**
- * Pages or referring sites, by visitors, as Umami ranks them: each row's bar is its share of the
- * first row's visitors, so the list reads at a glance; paths and hosts in mono, cut to one line with
- * the whole of it in a tooltip.
+ * Pages or referring sites, by visitors, as Umami ranks them: under each name a thin bar gives its
+ * share of the first row's visitors, so the list reads at a glance; paths and hosts in mono, cut to
+ * one line with the whole of it in a tooltip.
  */
 function RankedList({ id, title, column, rows, empty }: { id: string; title: string; column: string; rows: Ranked[]; empty: string }) {
   const first = Math.max(1, rows[0]?.visitors ?? 0);
@@ -120,8 +120,10 @@ function RankedList({ id, title, column, rows, empty }: { id: string; title: str
             {rows.map(({ name, visitors }) => (
               <tr key={name}>
                 <th scope="row" title={name}>
-                  <span className="stats-bar" aria-hidden="true" style={{ width: `${Math.max(2, (visitors / first) * 100)}%` }} />
                   <span className="stats-name mono">{name}</span>
+                  <span className="stats-bar" aria-hidden="true">
+                    <span style={{ width: `${Math.max(1, (visitors / first) * 100)}%` }} />
+                  </span>
                 </th>
                 <td className="num">{formatCount(visitors)}</td>
               </tr>

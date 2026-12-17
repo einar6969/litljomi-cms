@@ -121,17 +121,15 @@
     }
   }
 
-  /* Pages and referring sites: a row's bar is its share of the first row's visitors. */
+  /* Pages and referring sites: under each name, a thin bar of its share of the first row's visitors. */
   .stats-rank {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0 4px;
-    margin: -4px 0;
+    border-collapse: collapse;
     table-layout: fixed;
   }
 
   .stats-rank thead th {
-    padding: 0 0 2px;
+    padding: 0 0 4px;
     color: var(--ink-muted);
     font: 500 12px/16px var(--body);
     text-align: left;
@@ -143,22 +141,12 @@
   }
 
   .stats-rank tbody th {
-    position: relative;
-    height: 32px;
-    padding: 0 10px;
+    padding: 7px 0 9px;
     font-weight: 400;
     text-align: left;
   }
 
-  .stats-bar {
-    position: absolute;
-    inset: 0 auto 0 0;
-    border-radius: 6px;
-    background: var(--muted);
-  }
-
   .stats-name {
-    position: relative;
     display: block;
     overflow: hidden;
     color: var(--ink);
@@ -166,8 +154,25 @@
     white-space: nowrap;
   }
 
+  .stats-bar {
+    display: block;
+    height: 3px;
+    margin-top: 5px;
+    border-radius: 2px;
+    background: var(--muted);
+  }
+
+  .stats-bar > span {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--ink);
+    opacity: 0.32;
+  }
+
   .stats-rank td {
-    padding: 0 0 0 16px;
+    padding: 7px 0 0 16px;
+    vertical-align: top;
     font-size: 14px;
     line-height: 20px;
     text-align: right;
