@@ -840,7 +840,7 @@ export const is = {
     altHere: 'Gildir aðeins hér. Sjálfgefinn alt-texti myndarinnar breytist ekki.',
     altNone: 'Myndin hefur engan alt-texta hér. Lýstu henni fyrir þá sem sjá hana ekki.',
   },
-  // Decision 100, DRAFT: „Tölfræði“, the site's figures from Litljómi's Umami. `{from}`, `{to}`,
+  // Decision 100 (wording approved by Einar, 2026-12-17): „Tölfræði“, the site's figures from Litljómi's Umami. `{from}`, `{to}`,
   // `{n}` and `{change}` are filled in by the code (editor/analytics/format.ts).
   analytics: {
     title: 'Tölfræði',
