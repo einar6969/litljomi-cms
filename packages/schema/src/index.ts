@@ -63,6 +63,7 @@ export {
   supportsDocuments,
   type BrandMark,
   type LiveCheck,
+  type ModuleAnalytics,
   type ModuleManifest,
   type ReleaseView,
   type SiteEntry,

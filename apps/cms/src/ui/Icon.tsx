@@ -13,6 +13,7 @@ const PATHS: Record<string, ReactNode> = {
   arrowUpRight: <path d="M7 17 17 7M8 7h9v9" />,
   bold: <path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z" />,
   bulletList: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
+  chart: <path d="M4 20h16M7 16v-3M12 16V8M17 16v-6" />,
   check: <path d="M20 6 9 17l-5-5" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
   chevronLeft: <path d="m15 18-6-6 6-6" />,

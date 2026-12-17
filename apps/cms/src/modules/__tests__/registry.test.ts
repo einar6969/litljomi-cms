@@ -1,7 +1,7 @@
 import { defineType, list, richText, supportsDocuments, text } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { describeFields, type FieldDescriptor } from '@/editor/form/descriptors';
-import { getMark, getModule, getType, modules } from '../registry';
+import { getAnalyticsWebsiteId, getMark, getModule, getType, modules } from '../registry';
 
 /** Every rich-text field of a module's forms, nested fields included. */
 const richTextFields = (tenant: string): FieldDescriptor[] => {
@@ -21,6 +21,13 @@ describe('module registry', () => {
   it("gives a tenant's brand mark only when its module declares one", () => {
     for (const m of modules) expect(getMark(m.tenant)).toBe(m.branding.mark?.svg);
     expect(getMark('nope')).toBeUndefined();
+  });
+  // Decision 100: DLD is the analytics pilot, and the only tenant with the page.
+  it('gives the Umami website id of dld alone', () => {
+    expect(modules.filter((m) => m.analytics).map((m) => m.tenant)).toEqual(['dld']);
+    expect(getAnalyticsWebsiteId('dld')).toBe('4ab8d9d1-4991-455d-bfa2-41afcc5a6219');
+    expect(getAnalyticsWebsiteId('demo')).toBeUndefined();
+    expect(getAnalyticsWebsiteId('nope')).toBeUndefined();
   });
   it("returns labak's news type with its extra field secondaryImage", () => {
     const news = getType('labak', 'news');

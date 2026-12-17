@@ -39,7 +39,7 @@ These principles guide new work and its review. They say what to aim for, not wh
 
 The platform console is the one dark surface (`.console`); there green may also be text.
 
-**Type.** Geist throughout, in six sizes: 12, 13, 14 (body), 16, 20 and 28 px, and 32 px for the greeting on the start page, an entry's title and the sign-in heading. Headings are 600 with tight tracking; everything else 400 or 500. Geist Mono only for slugs, IDs, codes, file sizes and key hints; times use Geist with tabular figures (`.num`). Bricolage Grotesque is kept for the „Litljómi“ wordmark alone.
+**Type.** Geist throughout, in six sizes: 12, 13, 14 (body), 16, 20 and 28 px, and 32 px for the greeting on the start page, an entry's title, the sign-in heading and the totals on „Tölfræði“. Headings are 600 with tight tracking; everything else 400 or 500. Geist Mono only for slugs, IDs, codes, file sizes and key hints; times use Geist with tabular figures (`.num`). Bricolage Grotesque is kept for the „Litljómi“ wordmark alone.
 
 **Shape and depth.** Radii 6 px (controls), 8 px (panels, notices), 12 px (cards, dialogs). Separate with hairlines or fill; a shadow only where layers overlap (menus, dialogs).
 
@@ -66,7 +66,7 @@ The platform console is the one dark surface (`.console`); there green may also 
 
 ### Shell
 
-A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, a workspace (several single pages, or several lists, in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
+A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash (and „Tölfræði“ under them where the module has it), a workspace (several single pages, or several lists, in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
 
 ### The start page
 
@@ -114,6 +114,10 @@ The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: �
 - **A file's details** sit beside the files from 1024 px and open as a sheet over them below: headed by the file's name, then the preview with its focal point (the whole image in its own proportions, at most 340 px high, centred in a muted frame; never stretched, cropped or enlarged), the texts, „Notkun“, the facts in mono, and „Opna frumrit“ and „Eyða“ at the foot.
 - **The picker** is a wide dialog (the whole screen below 768 px) with the library's tabs and a pane for the image in focus. Its „Alt-texti hér“ is this use's alt text: it starts from the field's own, else the file's default, goes to the form with the file, and never changes the default. Below 768 px the pane folds under the files and opens on a tap. Several chosen images are numbered in the order chosen.
 - **Empty:** „Engar skrár enn.“ with a line on uploading; no match: „Engar skrár passa við leitina.“
+
+### Tölfræði
+
+The site's figures (decision 100), under the list's bar of tabs: „7 dagar“, „30 dagar“, „90 dagar“, and the period's first and last day under them. One overview panel leads: Gestir, Heimsóknir and Síðuflettingar side by side between hairlines, each number at 32 px, the page's largest type, over its change from the period before, the percent in ink and its words muted; no colour says better or worse, since green is the site's. Under them, in the same panel, the chart by day: the visitors as an ink line over a faint ground and the page views as a quieter grey line, on the same axes and never stacked, with a key beside its heading, round steps on a value axis with hairline gridlines, and dates a week apart counted back from today (every day of a week, every other week of a quarter). A pointer finds a day's figures in its tooltip, with a guide and the day's points; a week keeps its points. A screen reader gets the same figures as a table. Then the lists: the most viewed pages on the left, the referring sites and the contact actions on the right; each page and site a row with its name (paths and hosts in mono, on one line, the whole in a tooltip) over a thin bar of its share of the first row's visitors, and the count at the right; the contact actions three figures side by side, the overview's in small. While Umami answers, still grey boxes in the panel's and the lists' places; a failure is one notice in their place. The panel's own width decides the columns: below 760 px the lists stack, and below 600 px the totals become rows with the number at the right.
 
 ### Account, sign-in and the rest
 
