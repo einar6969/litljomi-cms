@@ -29,7 +29,9 @@ export const CONTACT_EVENTS = ['form-submit', 'tel-click', 'mailto-click'] as co
 export type ContactEvent = (typeof CONTACT_EVENTS)[number];
 
 /** How long one request to Umami may take before the page says the figures could not be read. */
-const TIMEOUT_MS = 5000;
+// 10 s: Netlify's own limit for a request to the Umami instance. A cold instance took over 5 s on
+// 2026-12-17 (first production request after the deploy), and the page streams, so only its panel waits.
+const TIMEOUT_MS = 10_000;
 /** How many pages and referring sites are listed. */
 const TOP = 10;
 // Custom events are asked for widely, so the three contact events are never cut off by others.

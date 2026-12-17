@@ -117,7 +117,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 - **CMS app:** Vercel (Pro: commercial use, and a cron every minute, §8.4), functions in Dublin (`dub1`), beside the database (decision 85), at `vefstjorn.is`. The `production` branch is the deploy switch.
 - **Supabase:** one project, which is production (decision 74), on the Pro plan with Micro compute, in an EU region (`eu-west-1`, Ireland). **The database is backed up daily; the files in Storage are not** (§8.4). **Accepted risk: no separate staging project.** One stays the intended later step.
 - **Sites:** each in its own Vercel project and repository. New sites vendor SDK 0.3.0 or later and run functions in Frankfurt (decision 77.5).
-- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to. The analytics page asks its API from the CMS's server, each request limited to 5 seconds; nothing else in the CMS depends on it (decision 100).
+- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to. The analytics page asks its API from the CMS's server, each request limited to 10 seconds (the Umami host's own limit); nothing else in the CMS depends on it (decision 100).
 
 ---
 
