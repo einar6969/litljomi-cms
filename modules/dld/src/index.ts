@@ -296,6 +296,8 @@ export default defineModule({
   tenant: 'dld',
   locale: 'is',
   branding: { name: 'Dagný Land Design', shortName: 'DLD', mark: { svg: DLD_MARK } },
+  // dld.is in Litljómi's Umami (decision 100): the editor's „Tölfræði“. Public: dld.is's pages carry it.
+  analytics: { umamiWebsiteId: '4ab8d9d1-4991-455d-bfa2-41afcc5a6219' },
   types: [projectType, newsType, personType, homeType, contactType, servicesType, siteImagesType],
   structure: [
     {

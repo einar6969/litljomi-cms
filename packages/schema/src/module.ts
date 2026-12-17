@@ -1,3 +1,4 @@
+import { canonicalUuid } from '@litljomi/rich-text';
 import type { ContentType } from './define-type.ts';
 
 /** An entry as a site integration sees it: enough to compute its public path and to find it in a release. */
@@ -61,6 +62,17 @@ export interface ModuleManifest {
   structure: StructureNode[];
   /** Site integration per content type name. */
   site: Record<string, SiteIntegration>;
+  /**
+   * The site's figures in the editor („Tölfræði“, decision 100): the site's website in Litljómi's
+   * Umami. The analytics page reads this id from here, for the tenant of the request, and never
+   * from a request; without it the tenant has no such page. The id is public: the site's pages carry it.
+   */
+  analytics?: ModuleAnalytics;
+}
+
+/** A module's analytics (§3.2): its website's id in Umami, a canonical lowercase UUID. */
+export interface ModuleAnalytics {
+  umamiWebsiteId: string;
 }
 
 /** One content type in the editor's navigation. A singleton type has exactly one entry (§10.1). */
@@ -246,7 +258,7 @@ function checkShortcuts(m: ModuleManifest): void {
  * a type named after one of them could never be opened. The CMS app's tests hold this list to the
  * folders there.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'tolfraedi']);
 
 /**
  * The shape of a type name: lower-case kebab. Type names become delivered interface names
@@ -280,12 +292,23 @@ function checkMark(mark: BrandMark | undefined): void {
 }
 
 /**
+ * Checks the analytics: the website id is a canonical lowercase UUID, so it goes into Umami's
+ * address as one path segment and nothing else.
+ */
+function checkAnalytics(analytics: ModuleAnalytics | undefined): void {
+  if (analytics === undefined) return;
+  if (!canonicalUuid.safeParse(analytics?.umamiWebsiteId).success) throw new Error('analytics: umamiWebsiteId is not a canonical lowercase UUID');
+}
+
+/**
  * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
- * structure does not fit its types (see `checkStructure`), or its brand mark is not one it accepts (`checkMark`).
+ * structure does not fit its types (see `checkStructure`), its brand mark is not one it accepts (`checkMark`), or its
+ * analytics name no canonical website id (`checkAnalytics`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
   if (m.branding.shortName !== undefined && blank(m.branding.shortName)) throw new Error('branding: shortName is blank');
   checkMark(m.branding.mark);
+  checkAnalytics(m.analytics);
   checkTypeNames(m);
   checkStructure(m);
   checkShortcuts(m);

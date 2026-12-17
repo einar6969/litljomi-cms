@@ -21,3 +21,11 @@ export function getType(slug: string, type: string): ContentType | undefined {
 export function getMark(slug: string): string | undefined {
   return getModule(slug)?.branding.mark?.svg;
 }
+
+/**
+ * The tenant's website in Umami (`analytics`, decision 100), if its module has one. The analytics
+ * page asks Umami only about this id, for the tenant resolved for the request.
+ */
+export function getAnalyticsWebsiteId(slug: string): string | undefined {
+  return getModule(slug)?.analytics?.umamiWebsiteId;
+}

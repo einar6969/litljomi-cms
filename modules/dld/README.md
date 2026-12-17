@@ -8,6 +8,7 @@ The tenant `dld`, Dagný Land Design, an Icelandic landscape architecture studio
 | Site repository | `einar6969/dld` (private). Its `README.md` is the site's own reference, with the integration in "Litljómi CMS Hub" |
 | Local checkout | `~/litljomi-projects/projects/DLD/dld-is`. It can be stale: read the state from the remote |
 | Vercel project | `dld` |
+| Umami website | `4ab8d9d1-4991-455d-bfa2-41afcc5a6219` at `e.litljomi.is`, the module's `analytics` (decision 100): DLD is the pilot of „Tölfræði“. The site sends `form-submit`, `tel-click` and `mailto-click`, which the page counts as contact actions |
 | **Client workspace** | `~/litljomi-projects/projects/DLD`. Start with its `CLAUDE.md`, which says where things are; the current state and open items are in `project/project-brief.md`. The onboarding's records (plan, recon, copy batches, Einar's rulings, the full content model) are in `project/history/cms-onboarding-2026-12-11/` |
 
 ## Rules

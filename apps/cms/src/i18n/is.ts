@@ -840,6 +840,45 @@ export const is = {
     altHere: 'Gildir aðeins hér. Sjálfgefinn alt-texti myndarinnar breytist ekki.',
     altNone: 'Myndin hefur engan alt-texta hér. Lýstu henni fyrir þá sem sjá hana ekki.',
   },
+  // Decision 100, DRAFT: „Tölfræði“, the site's figures from Litljómi's Umami. `{from}`, `{to}`,
+  // `{n}` and `{change}` are filled in by the code (editor/analytics/format.ts).
+  analytics: {
+    title: 'Tölfræði',
+    lede: 'Hve margir heimsækja vefinn, hvað þeir skoða og hvaðan þeir koma.',
+    ranges: 'Tímabil',
+    days: '{n} dagar',
+    // The range's first and last day, today included: „10. des. – 17. des. 2026“.
+    period: '{from} – {to}',
+    loading: 'Sæki tölfræði…',
+    visitors: 'Gestir',
+    visits: 'Heimsóknir',
+    pageviews: 'Síðuflettingar',
+    // Against the period before, as Umami compares them; `{change}` is „+12%“ or „−8%“.
+    change: '{change} frá fyrra tímabili',
+    unchanged: 'Óbreytt frá fyrra tímabili',
+    noPrevious: 'Ekkert á fyrra tímabili',
+    chart: 'Á dag',
+    // The chart's numbers as a table, for a screen reader.
+    chartTable: 'Gestir og síðuflettingar á dag',
+    day: 'Dagur',
+    noVisits: 'Engar heimsóknir á tímabilinu.',
+    pages: 'Mest skoðuðu síðurnar',
+    page: 'Síða',
+    noPages: 'Engar síður skoðaðar á tímabilinu.',
+    referrers: 'Hvaðan gestir koma',
+    referrer: 'Vefur',
+    noReferrers: 'Engir gestir komu af öðrum vefjum á tímabilinu.',
+    contacts: 'Haft samband',
+    contactEvents: {
+      'form-submit': 'Fyrirspurn send',
+      'tel-click': 'Smellt á símanúmer',
+      'mailto-click': 'Smellt á netfang',
+    },
+    count: 'Fjöldi',
+    // In the panel instead of the figures; nothing else on the page waits on Umami.
+    notConfigured: 'Tölfræðin er ekki tengd enn.',
+    failed: 'Ekki tókst að sækja tölfræðina. Reyndu aftur eftir smástund.',
+  },
   notFound: {
     title: 'Síðan fannst ekki',
     back: 'Á forsíðu',

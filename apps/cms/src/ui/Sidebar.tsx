@@ -17,8 +17,9 @@ type Props = {
   /**
    * `documents`: the module takes PDFs (`supportsDocuments`), so the library is „Myndir og skjöl“.
    * `mark`: the module's brand mark (`branding.mark`), shown in place of the initial.
+   * `analytics`: the module has `analytics`, so the tenant has „Tölfræði“ (decision 100).
    */
-  tenant?: { slug: string; name: string; documents?: boolean; mark?: string };
+  tenant?: { slug: string; name: string; documents?: boolean; mark?: string; analytics?: boolean };
   sections?: NavSection[];
   /**
    * The signed-in account: its name and address, shown in the account entry, and where that entry
@@ -98,6 +99,15 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
                   {t.trash.title}
                 </NavLink>
               </li>
+              {/* Decision 100: the site's figures, a plain link; nothing is read for it here. */}
+              {tenant.analytics ? (
+                <li>
+                  <NavLink href={`${base}/tolfraedi`} here={pathname === `${base}/tolfraedi`}>
+                    <Icon name="chart" />
+                    {t.analytics.title}
+                  </NavLink>
+                </li>
+              ) : null}
             </ul>
           </nav>
         </>

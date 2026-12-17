@@ -109,6 +109,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active | Point 7: what counts as the suite having passed is widened by 98 |
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
+| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active |  |
 
 ## The decisions
 
@@ -1253,3 +1254,16 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 99. **How links open on the clients' sites (Einar, 2026-12-16).** A link to YouTube in an article of DLD's opened in the same tab, because the shared renderer named no tab for an address on another site. Einar's ruling, verbatim: "External HTTP(S) links open in a new tab across all Litljómi CMS client websites. Internal links, including absolute same-site addresses, remain in the same tab. Email and telephone links retain their native behaviour. Link behaviour is determined by the destination, regardless of formatting or content type."
 
     Architecture §5.2, "How a link opens", has the rule by kind of address, and [operations.md](operations.md), section 2, Site 8e, what each site does for it.
+
+### 100
+
+*Active.*
+
+100. **The site's figures in the editor (Einar, 2026-12-17).** After an assessment of bringing the figures of Litljómi's self-hosted Umami (`e.litljomi.is`) into the CMS, which Einar approved with an upgrade of Umami to v3.5.1 first. His rulings on the CMS integration, verbatim: "Use the CMS module manifest for the tenant-to-website mapping." "Use a dedicated, least-privileged Umami account and revocable API key." "No caching initially. Measure actual performance before considering it." "DLD remains the sole pilot tenant." On the pilot: "Direct server-side Umami API access. Existing CMS tenant authorization patterns. Server-resolved website identifiers from the module manifest. On-demand analytics retrieval. No shared caching, additional database tables or external dependencies. Complete isolation from editing, publishing and preview workflows. A focused, Icelandic-language analytics interface consistent with the existing CMS design system." "Keep the implementation scope lean."
+
+    What this settles (architecture §1.3, §2.1, §2.2, §3.2, §8.2 and §10.1; [environment.md](environment.md), sections 8 and 9):
+    1. **A module may name its site's website in Umami** (`analytics.umamiWebsiteId`). That tenant's editors then have „Tölfræði“, and no other tenant has it. The id is read from the module of the tenant resolved for the request, never from a request.
+    2. **The figures are read from Umami by the CMS's server when the page is opened, and never stored:** no cache, no table. They are not application data in the Hub (§1.3).
+    3. **The key is a revocable API key of a dedicated, least-privileged Umami account,** in the CMS app's server environment alone, entered by Einar.
+    4. **The page stands apart:** nothing in editing, publishing, preview, the worker or the console uses it, and a slow or failing Umami holds up nothing but its own panel.
+    5. **DLD is the only tenant with the page** until Einar decides otherwise.

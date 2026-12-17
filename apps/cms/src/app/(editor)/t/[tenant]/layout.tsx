@@ -5,7 +5,7 @@ import { sidebarSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { currentUser } from '@/lib/auth/session';
 import { currentTenant, isActive } from '@/lib/tenant';
-import { getMark, getModule } from '@/modules/registry';
+import { getAnalyticsWebsiteId, getMark, getModule } from '@/modules/registry';
 import { Notice } from '@/ui/Notice';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
@@ -27,7 +27,9 @@ export default async function TenantLayout({ children, params }: Props) {
   // A suspended tenant's pages are not shown, its account page included: the entry leads outside it.
   const account = { email, name, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
   const documents = supportsDocuments(getModule(tenant.slug) ?? { types: [] });
-  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, mark: getMark(tenant.slug) }} sections={sections} account={account} />;
+  // „Tölfræði“ only for an active tenant whose module has `analytics` (decision 100).
+  const analytics = active && getAnalyticsWebsiteId(tenant.slug) !== undefined;
+  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, mark: getMark(tenant.slug), analytics }} sections={sections} account={account} />;
   return (
     <Shell sidebar={sidebar}>
       {active ? (

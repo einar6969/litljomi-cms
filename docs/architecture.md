@@ -41,6 +41,8 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 
 **Guarantee.** **Application data is out of scope:** bookings, member portals, form submissions, shops, LABAK's recipe and nutrition system. Such data belongs in an application of the client's own, with its own data model, never in the Hub's document store.
 
+**Guarantee: a site's figures are not stored in the Hub** (decision 100). A tenant whose module names its website in Litljómi's Umami (§3.2) has „Tölfræði“, whose figures the CMS's server reads from Umami each time the page is opened and shows. They are kept nowhere here, in no table and no cache, so they are not application data in the Hub.
+
 ### 1.4 Terms
 
 | Term | Meaning |
@@ -108,12 +110,14 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | Postgres | The source of truth; enforces isolation, integrity and privileges | n/a |
 | Storage | Private originals, public media, releases | n/a |
 | Sites | Render published content; never call the CMS or the Supabase API except for preview | No. A webhook secret and a preview secret |
+| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request (§1.3, §3.2). Server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
 
 ### 2.2 Hosting
 
 - **CMS app:** Vercel (Pro: commercial use, and a cron every minute, §8.4), functions in Dublin (`dub1`), beside the database (decision 85), at `vefstjorn.is`. The `production` branch is the deploy switch.
 - **Supabase:** one project, which is production (decision 74), on the Pro plan with Micro compute, in an EU region (`eu-west-1`, Ireland). **The database is backed up daily; the files in Storage are not** (§8.4). **Accepted risk: no separate staging project.** One stays the intended later step.
 - **Sites:** each in its own Vercel project and repository. New sites vendor SDK 0.3.0 or later and run functions in Frankfurt (decision 77.5).
+- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to. The analytics page asks its API from the CMS's server, each request limited to 5 seconds; nothing else in the CMS depends on it (decision 100).
 
 ---
 
@@ -148,6 +152,7 @@ A module exports one typed manifest (`packages/schema/src/module.ts`):
 | `branding` | The tenant's name, an optional `shortName` for browser titles (`{page} \| {shortName} Vefstjórn`), and an optional `mark`: the tenant's brand mark as SVG markup, shown in place of its initial in the sidebar, the tenant chooser and the account page. `defineModule` accepts one `<svg>` with a `viewBox`, at most 8 KB, with no script, `foreignObject`, embedded image or event attribute; the editor shows it through an `<img>` of a data URI. Logos are Einar's: they live in the module, with no upload |
 | `types` | Content types: library types with overrides, and the tenant's own |
 | `structure` | Editor navigation: groups, order, singletons, and workspaces: single pages worked on side by side, or lists that belong together, one item in the sidebar and a tab for each (never pages and lists in one). A list may name its `intro`: a single page with one text field that is edited above it (§5.5) |
+| `analytics` | Optional: `{ umamiWebsiteId }`, the site's website in Umami, a canonical lowercase UUID (`defineModule` refuses any other). With it the tenant has „Tölfræði“ (`/t/<tenant>/tolfraedi`); the page reads the id from here for the tenant resolved for the request, never from the request (decision 100). The id is public: the site's pages carry it |
 | `site` | Per type shown on the site: `checks(entry, release, previousRelease)`, the pages where the entry must be present or absent (§7.4); and `path(entry)` for a type with a page of its own, which is also why its entries need a slug. A type shown only on shared pages has no `path`, and its entries need no slug |
 
 Operational settings (editors, site addresses, secrets, status) are in the database, not the manifest.
@@ -657,6 +662,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 | The heartbeat's address (§8.4) | The CMS app's server environment; the monitoring service that issued it. Vercel's record of outgoing requests, seen by its team's members only, may show it too: an accepted risk (decision 88) |
 | A site's webhook and preview secrets | Supabase Vault, read only by the privileged zone; and the site's own environment |
 | Mail credentials | Supabase Auth's settings; the CMS app's server environment, for alerts |
+| Umami API key (`UMAMI_API_KEY`) | The CMS app's server environment, entered by Einar; read only by the analytics page's loader, sent only to Umami, never logged. A key of a dedicated, least-privileged Umami account, revocable in Umami (decision 100) |
 
 Every secret can be rotated. A site accepts two webhook secrets during a rotation, for which the operator reads the current one into a variable in their own terminal (decision 63). Einar creates and enters every key; agents never read, print or store one.
 
@@ -732,7 +738,7 @@ The order of work around these steps is in [onboarding.md](onboarding.md).
 
 ### 10.1 What an editor has
 
-An interface in Icelandic; password sign-in by invitation, a reset by email and a password change; one `editor` role; list views with title search, a status filter and, where the module asks for it, manual ordering; singletons (a type with exactly one entry, opened as a page); generated forms with autosave, conflict handling and session recovery; rich text; a media library with captions, credits and usage; revision history with restore; publishing, unpublishing and preview, with a status that says what is proven; a trash with a 30-day restore. **Guarantee.** A client has one tenant (decision 80), and slugs are never part of the editor (decision 81).
+An interface in Icelandic; password sign-in by invitation, a reset by email and a password change; one `editor` role; list views with title search, a status filter and, where the module asks for it, manual ordering; singletons (a type with exactly one entry, opened as a page); generated forms with autosave, conflict handling and session recovery; rich text; a media library with captions, credits and usage; revision history with restore; publishing, unpublishing and preview, with a status that says what is proven; a trash with a 30-day restore; and, where the module names its website in Umami, „Tölfræði“: visitors, visits and page views over 7, 30 or 90 days against the period before, a chart by day, the ten most viewed pages and referring sites, and contact actions (decision 100). **Guarantee.** A client has one tenant (decision 80), and slugs are never part of the editor (decision 81).
 
 The platform admin has the read-only console, alerts by email and the CLI.
 

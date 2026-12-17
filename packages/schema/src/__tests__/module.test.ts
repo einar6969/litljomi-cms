@@ -76,6 +76,28 @@ describe('defineModule', () => {
     });
   });
 
+  // Decision 100: the website id the analytics page asks Umami about comes only from here.
+  describe('analytics', () => {
+    const m = (analytics: unknown): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T' }, types: [], structure: [], site: {}, analytics } as ModuleManifest);
+
+    it('takes a canonical lowercase UUID as the Umami website id', () => {
+      const id = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
+      expect(defineModule(m({ umamiWebsiteId: id })).analytics).toEqual({ umamiWebsiteId: id });
+      expect(defineModule(m(undefined)).analytics).toBeUndefined();
+    });
+
+    it('refuses any other website id', () => {
+      for (const id of ['4AB8D9D1-4991-455D-BFA2-41AFCC5A6219', '{4ab8d9d1-4991-455d-bfa2-41afcc5a6219}', '4ab8d9d14991455dbfa241afcc5a6219', ' 4ab8d9d1-4991-455d-bfa2-41afcc5a6219', '4ab8d9d1-4991-455d-bfa2-41afcc5a6219/stats', '', 42, undefined]) {
+        expect(() => defineModule(m({ umamiWebsiteId: id }))).toThrow('analytics: umamiWebsiteId is not a canonical lowercase UUID');
+      }
+      expect(() => defineModule(m(null))).toThrow('analytics: umamiWebsiteId is not a canonical lowercase UUID');
+    });
+
+    it('reserves the analytics page\'s address as a type name', () => {
+      expect(RESERVED_TYPE_NAMES).toContain('tolfraedi');
+    });
+  });
+
   // A type's list is the editor's page /t/<tenant>/<type>; a type named after one of the editor's
   // own pages there (/t/<tenant>/assets/…) could never be reached (A10).
   it('refuses a type named after one of the editor\'s own pages', () => {

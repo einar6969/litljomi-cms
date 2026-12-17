@@ -33,6 +33,16 @@ describe('the tenant layout', () => {
     expect(tenants.currentTenant).toHaveBeenCalledExactlyOnceWith('acme');
   });
 
+  // Decision 100: „Tölfræði“ is a plain link, for an active tenant whose module has `analytics`.
+  it('links to „Tölfræði“ only for an active tenant whose module has analytics', async () => {
+    tenants.currentTenant.mockResolvedValue(TENANT);
+    expect(await render()).not.toContain('/tolfraedi');
+    tenants.currentTenant.mockResolvedValue({ ...TENANT, slug: 'dld', name: 'DLD' });
+    expect(await render('dld')).toMatch(/<a href="\/t\/dld\/tolfraedi">.*Tölfræði/);
+    tenants.currentTenant.mockResolvedValue({ ...TENANT, slug: 'dld', name: 'DLD', status: 'suspended' });
+    expect(await render('dld')).not.toContain('/tolfraedi');
+  });
+
   it('answers 404 for a tenant the editor is not a member of', async () => {
     tenants.currentTenant.mockResolvedValue(null);
     await expect(render('other')).rejects.toThrow('NOT_FOUND');

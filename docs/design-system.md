@@ -66,7 +66,7 @@ The platform console is the one dark surface (`.console`); there green may also 
 
 ### Shell
 
-A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash, a workspace (several single pages, or several lists, in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
+A sidebar with the tenant (its module's brand mark, or its initial on an ink tile, beside its name), the content types in the module's own groups and names, the library and the trash (and „Tölfræði“ under them where the module has it), a workspace (several single pages, or several lists, in tabs) as one item, with help and the account at its foot: the account's name over its address, or „Aðgangur“ for an account without a name. A brand mark keeps the tile's height and its own proportions, up to twice as wide as tall, with no fill. Below 1024 px, and on a touch screen, the sidebar is a drawer behind a menu button. A breadcrumb heads each page.
 
 ### The start page
 
@@ -114,6 +114,10 @@ The tenant's name as a mono kicker (the page's h1) over the greeting at 32 px: �
 - **A file's details** sit beside the files from 1024 px and open as a sheet over them below: headed by the file's name, then the preview with its focal point (the whole image in its own proportions, at most 340 px high, centred in a muted frame; never stretched, cropped or enlarged), the texts, „Notkun“, the facts in mono, and „Opna frumrit“ and „Eyða“ at the foot.
 - **The picker** is a wide dialog (the whole screen below 768 px) with the library's tabs and a pane for the image in focus. Its „Alt-texti hér“ is this use's alt text: it starts from the field's own, else the file's default, goes to the form with the file, and never changes the default. Below 768 px the pane folds under the files and opens on a tap. Several chosen images are numbered in the order chosen.
 - **Empty:** „Engar skrár enn.“ with a line on uploading; no match: „Engar skrár passa við leitina.“
+
+### Tölfræði
+
+The site's figures (decision 100), under the list's bar of tabs: „7 dagar“, „30 dagar“, „90 dagar“, and the period's first and last day under them. Three cards, Gestir, Heimsóknir and Síðuflettingar, each with its number at 28 px and, in muted words, its change from the period before; no colour says better or worse, since green is the site's. A chart by day: page views as grey bars with the visitors in ink over them, the highest value at the top left and three dates under it; a screen reader gets the same figures as a table. Then cards of hairline rows with the count at the right: the most viewed pages and referring sites, paths and hosts in mono, and the contact actions. While Umami answers, still grey boxes in the figures' places; a failure is one notice in their place. Below 768 px the cards stack, each a row with its number at the right.
 
 ### Account, sign-in and the rest
 
