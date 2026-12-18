@@ -17,7 +17,11 @@ import { combine, settled, type AnalyticsData, type AnalyticsResult, type Detail
 // - Stale figures whose refresh fails are dropped, never shown as current.
 // - Once closed, nothing is asked and no answer is read.
 
-/** How long figures count as fresh: chosen again within this, a range is shown and nothing is asked. */
+/**
+ * How long figures count as fresh: chosen again within this, a range is shown and nothing is asked;
+ * chosen later, it is shown as being read again. Not an expiry: nothing is re-read or dropped on a
+ * timer (decision 101.1); the view forgets everything when it closes or the browser signs out.
+ */
 export const FRESH_MS = 120_000;
 
 export type Fetcher = (range: RangeDays, signal: AbortSignal) => Promise<AnalyticsResult>;
