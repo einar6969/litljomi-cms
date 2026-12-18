@@ -385,7 +385,7 @@ export const is = {
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's
     // address as an example: every tenant reads them.
     invalidUrl: 'Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /. Ekki vistað.',
-    // Shortened in Phase II at Einar's word (2026-12-18): the brevity of Upplýsingar's lines. DRAFT until he approves the words.
+    // Shortened in Phase II, to the brevity of Upplýsingar's lines; approved by Einar on 2026-12-18.
     linkHelp: 'Vefslóð (https://…) eða slóð á vefnum sem byrjar á /.',
     // M2-07: a stored value of the wrong type (written outside this form) is shown, never silently replaced.
     invalidStored: 'Vistaða gildið passar ekki við þennan reit. Veldu eða sláðu inn nýtt gildi.',
