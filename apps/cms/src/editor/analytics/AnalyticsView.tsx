@@ -105,7 +105,11 @@ export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }:
   // an address that names another (the address changes in place): the address wins.
   useEffect(() => {
     const asked = parseRange(new URLSearchParams(window.location.search).get('dagar'));
-    if (asked !== initialRange) choose(asked);
+    // The address already names it, so the view follows at once rather than waiting as a click does.
+    if (asked !== initialRange) {
+      store.select(asked);
+      show(asked);
+    }
     // Once per render of the page, as its request says.
   }, [result]);
 
@@ -130,8 +134,9 @@ export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }:
   }
   function choose(range: RangeDays) {
     store.select(range);
-    // Stay on the period in view while the chosen one is read, unless the one in view has no figures to keep.
-    if (range !== selected && store.view(range).state === 'loading' && store.view(selected).state !== 'loading') setPending(range);
+    // Stay on the period in view while the chosen one is read, but only when it has figures to keep
+    // (not while it loads or shows a notice).
+    if (range !== selected && store.view(range).state === 'loading' && store.view(selected).state === 'ok') setPending(range);
     else show(range);
   }
   // Read a period on the way to its tab, unless a period chosen is still being read.
