@@ -5,9 +5,12 @@ import { useEffect, useRef } from 'react';
 
 /**
  * One tab: its words, its count (null when it could not be counted), whether it is in force, and
- * its address, or, where the state is not in the URL (the picker), what choosing it does.
+ * its address, or, where the state is not in the URL (the picker), what choosing it does. A tab
+ * with an address may also take a plain click itself (`onNavigate`, instead of the navigation; a
+ * new tab or window still opens the address) and hear that it may be chosen next (`onIntent`, on
+ * pointer and focus).
  */
-export type StatusTab = { label: string; count?: number | null; current: boolean } & ({ href: string } | { key: string; onSelect: () => void });
+export type StatusTab = { label: string; count?: number | null; current: boolean } & ({ href: string; onNavigate?: () => void; onIntent?: () => void } | { key: string; onSelect: () => void });
 
 type Props = {
   /** The tabs' name for a screen reader. */
@@ -50,7 +53,22 @@ export function StatusTabs({ label, tabs }: Props) {
           );
           return 'href' in tab ? (
             <li key={tab.href}>
-              <Link href={tab.href} prefetch={false} className="tab" aria-current={tab.current ? 'true' : undefined}>
+              <Link
+                href={tab.href}
+                prefetch={false}
+                className="tab"
+                aria-current={tab.current ? 'true' : undefined}
+                onNavigate={
+                  tab.onNavigate
+                    ? (event) => {
+                        event.preventDefault();
+                        tab.onNavigate?.();
+                      }
+                    : undefined
+                }
+                onPointerEnter={tab.onIntent}
+                onFocus={tab.onIntent}
+              >
                 {inner}
               </Link>
             </li>

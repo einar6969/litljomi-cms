@@ -1,9 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
+import { CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type RangeDays, type Ranked, type Totals } from './range';
 
 // The site's figures for the editor's „Tölfræði“ page (decision 100, §1.3), read from Litljómi's
-// own Umami on each request and never stored: no cache, no table. Server-only, and without the
-// Supabase secret key, so not under privileged/.
+// own Umami on each request and never stored here: no cache, no table. Server-only, and without the
+// Supabase secret key, so not under privileged/. The ranges, their windows and the figures' shape
+// are in range.ts, which the page's client components share.
 //
 // What reaches Umami is fixed here: five GET requests to fixed paths for one website, with the
 // range, the timezone and the request's own unit, type or limit. The website id comes from the
@@ -16,17 +18,8 @@ import { z } from 'zod';
 // `bounces` and `totaltime` are left out: v3.5.1 counts custom events in them, so they mean other
 // things than before the upgrade. `/api/config` is gone in v3.5.1 and is not used.
 
-/** The ranges the page offers, in days; any other value is the default. */
-export const RANGE_DAYS = [7, 30, 90] as const;
-export type RangeDays = (typeof RANGE_DAYS)[number];
-export const DEFAULT_RANGE: RangeDays = 30;
-
 /** The timezone of every request: days begin and end at midnight in Reykjavík. */
 export const TIMEZONE = 'Atlantic/Reykjavik';
-
-/** The custom events counted as contact actions, in the order shown. Litljómi's sites send these names. */
-export const CONTACT_EVENTS = ['form-submit', 'tel-click', 'mailto-click'] as const;
-export type ContactEvent = (typeof CONTACT_EVENTS)[number];
 
 /** How long one request to Umami may take before the page says the figures could not be read. */
 // 10 s: Netlify's own limit for a request to the Umami instance. A cold instance took over 5 s on
@@ -36,46 +29,7 @@ const TIMEOUT_MS = 10_000;
 const TOP = 10;
 // Custom events are asked for widely, so the three contact events are never cut off by others.
 const EVENTS_LIMIT = 100;
-const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** The range from the page's `?dagar=` value: exactly "7", "30" or "90"; anything else is the default. */
-export function parseRange(value: unknown): RangeDays {
-  return RANGE_DAYS.find((days) => value === String(days)) ?? DEFAULT_RANGE;
-}
-
-/**
- * The range Umami's own UI sends for "Last 7 days", "Last 30 days" and "Last 90 days", so that the
- * figures here match Umami's field by field. Umami v3.5.1, src/lib/date.ts `parseDateRange('7day',
- * …, timezone)`: `startDate = subDays(startOfDay(now), 7)`, `endDate = endOfDay(now)`, with `now` in
- * the website's timezone; useDateParameters then sends both as UTC milliseconds (`startAt`, `endAt`).
- * So "last 7 days" is today and the 7 whole days before it, to the last millisecond of today.
- * Reykjavík keeps UTC+0 all year (no daylight saving since 1968), so its calendar day is the UTC day
- * and no zone conversion is needed; a test holds that.
- */
-export function umamiDateRange(days: RangeDays, now: Date): { startAt: number; endAt: number } {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return { startAt: today - days * DAY_MS, endAt: today + DAY_MS - 1 };
-}
-
-export type Totals = { visitors: number; visits: number; pageviews: number };
-export type Day = { date: string; visitors: number; pageviews: number };
-export type Ranked = { name: string; visitors: number };
-export type AnalyticsData = {
-  range: RangeDays;
-  /** The range's totals, and the same for the period before it as Umami compares them. */
-  totals: Totals;
-  previous: Totals;
-  /** Every day of the range, oldest first, with zeros where Umami has none. `date` is `YYYY-MM-DD`. */
-  days: Day[];
-  /** Up to 10 pages and referring sites, by visitors, as Umami ranks them. */
-  pages: Ranked[];
-  referrers: Ranked[];
-  /** The contact actions, each counted, in `CONTACT_EVENTS` order. */
-  contacts: { event: ContactEvent; count: number }[];
-};
-
-export type AnalyticsResult = { status: 'ok'; data: AnalyticsData } | { status: 'not-configured' } | { status: 'error' };
 
 const count = z.coerce.number().pipe(z.number().int().nonnegative());
 const values = z.object({ pageviews: count, visitors: count, visits: count });
@@ -161,11 +115,7 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
       ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema),
       ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema),
     ]);
-    const byDay = new Map<string, Day>();
-    for (let at = startAt; at <= endAt; at += DAY_MS) {
-      const date = new Date(at).toISOString().slice(0, 10);
-      byDay.set(date, { date, visitors: 0, pageviews: 0 });
-    }
+    const byDay = new Map<string, Day>(windowDates(startAt, endAt).map((date) => [date, { date, visitors: 0, pageviews: 0 }]));
     for (const { x, y } of series.pageviews) {
       const day = byDay.get(dayOf(x) ?? '');
       if (day) day.pageviews += y;

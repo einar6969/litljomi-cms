@@ -1,10 +1,11 @@
-import { isValidElement, Suspense, type ReactElement, type ReactNode } from 'react';
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // Decision 100: who may see the „Tölfræði“ page, and what reaches Umami. The tenant comes from
 // api.my_tenants (mocked here as `currentTenant`), the website id from its module (the registry);
-// Umami is the global fetch, so any request to it is seen.
+// Umami is the global fetch, so any request to it is seen. What the view does with the figures is
+// in editor/analytics/__tests__/AnalyticsView.test.tsx.
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -37,7 +38,7 @@ vi.mock('@/modules/registry', () => ({
 }));
 
 const { default: AnalyticsPage } = await import('../tolfraedi/page');
-const { AnalyticsPanel } = await import('@/editor/analytics/AnalyticsPanel');
+const { AnalyticsView } = await import('@/editor/analytics/AnalyticsView');
 
 const tenant = (slug: string, status: Tenant['status'] = 'active'): Tenant => ({ id: `id-${slug}`, slug, name: slug.toUpperCase(), status });
 const fetchMock = vi.fn();
@@ -88,12 +89,11 @@ describe('the analytics page', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('asks Umami about the website of the tenant\'s module, whatever the request names', async () => {
+  it("asks Umami about the website of the tenant's module, whatever the request names, and hands the view the request", async () => {
     const element = await page('acme', { websiteId: OTHER, website: OTHER, path: '/admin', referrer: 'x', dagar: '7' });
-    const [panel] = find(element, AnalyticsPanel);
-    expect(panel?.props).toEqual({ websiteId: SITE, range: 7 });
-    // The panel itself, as React would render it in its Suspense boundary.
-    renderToStaticMarkup(await AnalyticsPanel(panel!.props as { websiteId: string; range: 7 }));
+    const [view] = find(element, AnalyticsView);
+    expect(view?.props).toMatchObject({ tenantSlug: 'acme', initialRange: 7 });
+    expect(await (view!.props.initial as Promise<unknown>)).toMatchObject({ status: 'ok', data: { range: 7 } });
     expect(fetchMock).toHaveBeenCalledTimes(5);
     for (const [input] of fetchMock.mock.calls) {
       const url = new URL(input as string);
@@ -102,6 +102,10 @@ describe('the analytics page', () => {
       expect(url.href).not.toContain(OTHER);
       for (const key of ['path', 'referrer', 'websiteId', 'website', 'dagar']) expect(url.searchParams.has(key)).toBe(false);
     }
+  });
+
+  it('keys the view by the tenant, so another tenant starts with nothing held', async () => {
+    expect(find(await page('acme'), AnalyticsView)[0]?.key).toBe('id-acme');
   });
 
   it.each([
@@ -113,47 +117,20 @@ describe('the analytics page', () => {
     ['all', 30],
   ])('reads ?dagar=%j as %i days, and marks that tab', async (dagar, days) => {
     const element = await page('acme', { dagar });
-    expect(find(element, AnalyticsPanel)[0]?.props.range).toBe(days);
+    expect(find(element, AnalyticsView)[0]?.props.initialRange).toBe(days);
     const html = renderToStaticMarkup(element);
     expect(html).toContain(`<a href="/t/acme/tolfraedi?dagar=${days}" aria-current="true">${days} dagar</a>`);
   });
 
-  it('shows its frame at once and the figures in a Suspense boundary, without asking Umami for the frame', async () => {
-    const element = await page('acme');
-    expect(fetchMock).not.toHaveBeenCalled();
-    const [boundary] = find(element, Suspense);
-    expect(find(boundary?.props.children as ReactNode, AnalyticsPanel)).toHaveLength(1);
-    const fallback = renderToStaticMarkup(boundary!.props.fallback as ReactElement);
-    expect(fallback).toContain('data-testid="analytics-loading"');
-    expect(fallback).toContain('Sæki tölfræði…');
-    // The frame without the boundary: its heading and tabs, with nothing from Umami.
-    const frame = find(element, 'main')[0]!;
-    const shell = { ...frame, props: { ...frame.props, children: (frame.props.children as ReactNode[]).filter((child) => !(isValidElement(child) && child.type === Suspense)) } };
-    expect(renderToStaticMarkup(shell as ReactElement)).toContain('<h1>Tölfræði</h1>');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('the analytics panel', () => {
-  it('says calmly that the figures could not be read, in its own place', async () => {
-    fetchMock.mockImplementation(async () => new Response('down', { status: 502 }));
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const html = renderToStaticMarkup(await AnalyticsPanel({ websiteId: SITE, range: 30 }));
-    expect(html).toContain('Ekki tókst að sækja tölfræðina. Reyndu aftur eftir smástund.');
-    expect(html).toContain('note-warning');
-  });
-
-  it('says that the figures are not connected when Umami is not configured, and asks nothing', async () => {
-    vi.stubEnv('UMAMI_API_KEY', '');
-    const html = renderToStaticMarkup(await AnalyticsPanel({ websiteId: SITE, range: 30 }));
-    expect(html).toContain('Tölfræðin er ekki tengd enn.');
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it('says that a period with no visits, pages or referring sites has none', async () => {
-    const html = renderToStaticMarkup(await AnalyticsPanel({ websiteId: SITE, range: 30 }));
-    expect(html).toContain('Engar heimsóknir á tímabilinu.');
-    expect(html).toContain('Engar síður skoðaðar á tímabilinu.');
-    expect(html).toContain('Engir gestir komu af öðrum vefjum á tímabilinu.');
+  it("draws its whole frame without waiting for Umami: headings, tabs, dates, labels, the chart's frame and the lists' columns", async () => {
+    // Umami never answers.
+    fetchMock.mockImplementation(() => new Promise(() => undefined));
+    const html = renderToStaticMarkup(await page('acme', { dagar: '7' }));
+    expect(html).toContain('<h1>Tölfræði</h1>');
+    expect(html).toContain('data-state="loading"');
+    expect(html).toContain('Sæki tölfræði…');
+    for (const word of ['Gestir', 'Heimsóknir', 'Síðuflettingar', 'Á dag', 'Mest skoðuðu síðurnar', 'Hvaðan gestir koma', 'Haft samband', 'Síða', 'Vefur', 'Fyrirspurn send']) expect(html).toContain(word);
+    expect(html).toContain('chart-wait');
+    expect(html).not.toContain('analytics-notice');
   });
 });

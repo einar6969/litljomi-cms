@@ -382,30 +382,158 @@
     transform: translateX(-100%);
   }
 
-  /* While Umami answers: the figures' boxes, still and quiet. */
-  .skel {
-    display: block;
-    border-radius: 6px;
+  /* -- While the figures are read (AnalyticsView) --
+     Everything that isn't a figure is drawn as it will be; each figure waits in a placeholder of
+     its own size, which a faint light passes over. Nothing in them is shaped like a figure. */
+  .ph {
+    display: inline-block;
+    max-width: 100%;
+    height: 10px;
+    border-radius: 4px;
     background: var(--muted);
+    vertical-align: middle;
   }
 
-  .skel-line {
-    width: 120px;
-    height: 14px;
-    margin: 2px 0;
+  .ph-value {
+    width: 76px;
+    height: 24px;
+    border-radius: 6px;
   }
 
-  .skel-value {
-    width: 72px;
-    height: 38px;
+  .ph-change {
+    width: 148px;
   }
 
-  .skel-chart {
-    height: 290px;
+  .ph-count {
+    width: 22px;
   }
 
-  .skel-list {
-    height: 220px;
+  .ph-contact {
+    width: 26px;
+    height: 16px;
+    border-radius: 5px;
+  }
+
+  /* The chart's frame without figures: its gridlines and dates, and a dashed wave a glint travels along. */
+  .chart-wait-line,
+  .chart-wait-glow {
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2px;
+  }
+
+  .chart-wait-line {
+    stroke: var(--border-strong);
+    stroke-dasharray: 2 6;
+  }
+
+  .chart-wait-glow {
+    display: none;
+    stroke: var(--control);
+    stroke-dasharray: 2 6;
+  }
+
+  /* The period's dates, and beside them what is under way: „Uppfæri…“ with a quiet turning dot. */
+  .stats-period {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 12px;
+  }
+
+  .stats-refresh {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-subtle);
+  }
+
+  .stats-refresh-dot {
+    width: 10px;
+    height: 10px;
+    border: 1.5px solid var(--border-strong);
+    border-top-color: var(--ink-subtle);
+    border-radius: 50%;
+  }
+
+  /* The chart and its placeholder in one place, so one can fade over the other. */
+  .chart-stack {
+    display: grid;
+  }
+
+  .chart-layer {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .chart-out {
+    display: none;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .ph {
+      background: linear-gradient(90deg, var(--muted) 0%, var(--muted) 35%, var(--subtle) 50%, var(--muted) 65%, var(--muted) 100%) 0 0 / 300% 100%;
+      animation: stats-shimmer 1.8s ease-in-out infinite;
+    }
+
+    .chart-wait-glow {
+      display: inline;
+    }
+
+    .chart-glint {
+      animation: stats-glint 2.8s ease-in-out infinite;
+    }
+
+    .stats-refresh-dot {
+      animation: hub-spin 0.9s linear infinite;
+    }
+
+    /* Figures arriving fade in; a chart going out fades over the one coming in. */
+    .stats-in,
+    .chart-in {
+      animation: stats-in 180ms var(--ease-out);
+    }
+
+    .chart-out {
+      display: block;
+      z-index: 1;
+      background: var(--surface);
+      animation: stats-out 180ms var(--ease-out) forwards;
+    }
+  }
+
+  @keyframes stats-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+
+    to {
+      background-position: 0 0;
+    }
+  }
+
+  @keyframes stats-glint {
+    from {
+      transform: translateX(0);
+    }
+
+    to {
+      transform: translateX(140px);
+    }
+  }
+
+  @keyframes stats-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes stats-out {
+    to {
+      opacity: 0;
+    }
   }
 
   /* A narrow panel: the totals stack as rows, each with its figure at the right. */
