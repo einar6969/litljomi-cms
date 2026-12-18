@@ -15,8 +15,6 @@ type Result = { hits: SearchHit[] } | 'error';
 
 const DEBOUNCE_MS = 200;
 const MIN = 2;
-// What this tab has already asked, by tenant and query: typing back over a query asks nothing again.
-const asked = new Map<string, Result>();
 
 const fold = (text: string) => text.toLocaleLowerCase('is');
 
@@ -24,7 +22,7 @@ const fold = (text: string) => text.toLocaleLowerCase('is');
  * Universal search (Einar, 2026-12-18): Cmd/Ctrl+K or the sidebar's „Leita“. Loaded on first open
  * (ui/Sidebar.tsx), so no page pays for it. The places are filtered here, with nothing read; from two
  * characters the titles of the tenant's entries are searched through the `search` route, 200 ms after
- * the last keystroke, the request before aborted. A combobox over one listbox: the arrows move,
+ * the last keystroke, the request before aborted. Nothing is kept: each search asks afresh. A combobox over one listbox: the arrows move,
  * Enter opens, Escape closes.
  */
 export default function SearchPalette({ tenantSlug, places, onClosed, returnFocus }: { tenantSlug: string; places: SearchPlace[]; onClosed: () => void; returnFocus: RefObject<HTMLElement | null> }) {
@@ -42,13 +40,6 @@ export default function SearchPalette({ tenantSlug, places, onClosed, returnFocu
       setLoading(false);
       return;
     }
-    const key = `${tenantSlug}\n${query}`;
-    const known = asked.get(key);
-    if (known) {
-      setResult(known);
-      setLoading(false);
-      return;
-    }
     setLoading(true);
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -61,7 +52,6 @@ export default function SearchPalette({ tenantSlug, places, onClosed, returnFocu
         .catch((error: unknown) => (controller.signal.aborted ? null : ('error' as const)))
         .then((next) => {
           if (next === null || controller.signal.aborted) return;
-          if (next !== 'error') asked.set(key, next);
           setResult(next);
           setLoading(false);
         });

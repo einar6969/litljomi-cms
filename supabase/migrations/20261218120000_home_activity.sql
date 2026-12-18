@@ -1,5 +1,5 @@
 -- The start page's activity (Einar, 2026-12-18): who last saved an entry, and which publications
--- reached the site. Two columns appended to two security_invoker views; nothing else changes.
+-- reached the site. Columns appended to two security_invoker views; nothing else changes.
 --
 -- - api.entry_list gains updated_by: the draft's last editor (cms.drafts.updated_by, set by
 --   private.force_actor, decision 11). Null where no editor's session wrote the draft (the CLI's
@@ -7,7 +7,9 @@
 -- - api.revision_list gains delivered: true when the publish request that committed the revision
 --   was delivered in a release (cms.releases.status 'delivered'). A revision exists only once a
 --   publish committed (§6.1); delivered says that its release also reached the bundle, so the start
---   page lists only publications that went out, never a request.
+--   page lists only publications that went out, never a request. It also gains the revision's
+--   sort_at, the entry's type and slug, and the entry's archived_at, so the start page can write a
+--   published entry's address on the site (its module's site.<type>.path) and leave the trash out.
 --
 -- Both views stay security_invoker, so RLS on cms.entries, cms.drafts, cms.revisions,
 -- cms.publish_requests and cms.releases still decides the rows: a member reads their tenant's and
@@ -39,7 +41,8 @@ select r.id, r.tenant_id, r.entry_id, r.draft_version, r.schema_version, r.title
          select 1
          from cms.publish_requests pr
          join cms.releases rel on rel.tenant_id = pr.tenant_id and rel.id = pr.release_id
-         where pr.tenant_id = r.tenant_id and pr.revision_id = r.id and rel.status = 'delivered'
+         -- entry_id too, so the lookup can use publish_requests_tenant_entry_idx: no new index.
+         where pr.tenant_id = r.tenant_id and pr.entry_id = r.entry_id and pr.revision_id = r.id and rel.status = 'delivered'
        ) as delivered,
        r.sort_at, e.type, e.slug, e.archived_at
 from cms.revisions r

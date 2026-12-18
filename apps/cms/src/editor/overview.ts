@@ -96,7 +96,8 @@ const ENDED_STATUSES: ReadonlySet<RequestStatus> = new Set<RequestStatus>(['fail
 
 const STATUS_TONE: Record<EntryStatus, BadgeTone> = { published: 'ok', changed: 'warning', archived: 'hollow', draft: 'neutral' };
 
-const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
+/** Icelandic agreement: 1, 21, 31 … take the singular, 11 does not. */
+export const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
 export const waitingHeading = (n: number): string =>
   (isSingular(n) ? t.overview.waitingOne : t.overview.waitingMany).replace('{n}', String(n));

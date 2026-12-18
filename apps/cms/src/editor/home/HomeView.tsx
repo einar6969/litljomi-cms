@@ -2,7 +2,7 @@ import type { StructureNode } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EntryThumb } from '@/editor/EntryThumb';
-import { compactPillLabel, entryPill, formatOverviewTime, type OverviewEntry } from '@/editor/overview';
+import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSingular, type OverviewEntry } from '@/editor/overview';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref } from '@/editor/structure';
 import { t } from '@/i18n/is';
@@ -13,7 +13,6 @@ import { Notice } from '@/ui/Notice';
 import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
 
-const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
 /** „Góðan daginn, Anna.“ for an account with a name, else „Góðan daginn.“ */
 export function greeting(givenName: string | null | undefined): string {
@@ -97,7 +96,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
   const hasWork = waitingRows.length > 0 || draftRows.length > 0 || !waiting.ok;
   const waits = waitingTotal > 0;
   const trash = trashSoon.count > 0 && trashSoon.soonest ? trashLine(trashSoon.count, trashSoon.soonest, now) : null;
-  const alt = missingAlt !== null && missingAlt > 0 ? (isSingular(missingAlt) ? t.overview.altMissingOne : t.overview.altMissingMany).replace('{n}', String(missingAlt)).replace(/\.$/, '') : null;
+  const alt = missingAlt !== null && missingAlt > 0 ? altMissingLine(missingAlt).replace(/\.$/, '') : null;
   const reminders = (
     <>
       {trash ? (

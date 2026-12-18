@@ -116,8 +116,3 @@ export function buildActivity(
   }
   return days;
 }
-
-/** Every person the timeline names, for one lookup of their names. */
-export const activityActors = (days: readonly ActivityDay[]): string[] => [
-  ...new Set(days.flatMap((d) => d.events.map((e) => e.actor)).filter((a): a is string => a !== null)),
-];

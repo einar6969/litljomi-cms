@@ -11,9 +11,12 @@ import type { SupabaseClient } from '@/lib/supabase/types';
  * 81), and the revision's own `sort_at` and title (`api.revision_list`, the published revision). An
  * address that matches no entry is shown as it is; `/` is the site's front page.
  *
- * Reads, under the editor's session and scoped to the tenant: none when no address could be an
- * entry's (no last segment), else one for the published revisions with those slugs, and one for
- * the matched entries' pictures when their types have one. Each failure leaves the addresses as
+ * An entry without a slug (a single page, whose module gives it a `path` of its own) is matched by
+ * the address its module writes for it.
+ *
+ * Reads, under the editor's session and scoped to the tenant: none when the module writes no
+ * entry's address, else one for the published revisions of its types that have those slugs or no
+ * slug, and one for the matched entries' pictures when their types have one. Each failure leaves the addresses as
  * they are.
  */
 export type TopPage = {
@@ -56,7 +59,7 @@ export async function resolveTopPages(
   const pathed = Object.entries(module.site).filter(([, site]) => typeof site.path === 'function');
   const types = pathed.map(([type]) => type);
   const slugs = [...new Set(top.map((p) => slugCandidate(p.path)).filter((s): s is string => s !== null))];
-  if (slugs.length === 0 || types.length === 0) return top.map((p) => ({ ...p, entry: null }));
+  if (top.length === 0 || types.length === 0) return top.map((p) => ({ ...p, entry: null }));
 
   let rows: PublishedRow[] = [];
   try {
@@ -67,7 +70,8 @@ export async function resolveTopPages(
       .eq('is_published', true)
       .is('archived_at', null)
       .in('type', types)
-      .in('slug', slugs)
+      // Slugs and type names are kebab-case (SLUG, defineModule), so they need no quoting here.
+      .or(slugs.length > 0 ? `slug.in.(${slugs.join(',')}),slug.is.null` : 'slug.is.null')
       .limit(50);
     if (!error) rows = (data ?? []) as PublishedRow[];
   } catch {
@@ -78,7 +82,7 @@ export async function resolveTopPages(
   const byPath = new Map<string, PublishedRow>();
   for (const row of rows) {
     const path = module.site[row.type]?.path;
-    if (!path || !row.slug) continue;
+    if (!path) continue;
     try {
       byPath.set(normalizePath(path({ id: row.entry_id, type: row.type, slug: row.slug, sortAt: row.sort_at })), row);
     } catch {

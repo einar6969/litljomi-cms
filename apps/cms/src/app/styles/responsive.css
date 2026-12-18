@@ -91,12 +91,6 @@
       padding: 12px 24px 48px;
     }
 
-    /* A sidebar's width is gone, but two columns would still squeeze the lists. */
-    .dash {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 36px;
-    }
-
     .ed {
       grid-template-columns: minmax(0, 1fr);
       gap: 12px;
@@ -448,18 +442,7 @@
       line-height: 34px;
     }
 
-    /* Every link and button of the start page is a 44 px target on a phone. */
-    .wait-main a.t,
-    .side-t,
-    .dash-more,
-    .nudge-link {
-      display: flex;
-      align-items: center;
-      min-height: 44px;
-    }
-
-    .side-plus,
-    .site-link {
+    .side-plus {
       min-width: 44px;
       min-height: 44px;
     }
@@ -474,31 +457,6 @@
 
     .srow {
       padding: 20px 0;
-    }
-
-    /* The recent table stacks: the title a 44 px target, its type on the line below. */
-    .dash .entry-table tr {
-      padding: 6px 0 12px;
-      border-color: var(--muted);
-    }
-
-    .dash .entry-table td {
-      padding: 0;
-    }
-
-    .dash .tbl a.t {
-      display: flex;
-      align-items: flex-end;
-      min-height: 44px;
-    }
-
-    .ov-type {
-      display: block;
-      padding-bottom: 6px;
-    }
-
-    .ov-type::before {
-      content: none;
     }
 
     .search {

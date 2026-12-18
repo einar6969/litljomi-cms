@@ -14,9 +14,8 @@ import { LinkPending } from './LinkPending';
 import { TenantMark } from './TenantMark';
 import type { SearchPlace } from './SearchPalette';
 
-// The palette's code loads on first open (or as the pointer nears „Leita“), never with the page.
-const loadPalette = () => import('./SearchPalette');
-const SearchPalette = lazy(loadPalette);
+// The palette's code loads when it first opens, never with the page.
+const SearchPalette = lazy(() => import('./SearchPalette'));
 
 type Props = {
   /**
@@ -103,8 +102,6 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
             className="side-search"
             aria-haspopup="dialog"
             aria-keyshortcuts="Meta+K Control+K"
-            onPointerEnter={() => void loadPalette()}
-            onFocus={() => void loadPalette()}
             onClick={() => {
               close();
               setSearching(true);

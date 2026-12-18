@@ -54,7 +54,7 @@ type Query = PromiseLike<Answer<unknown>>;
 
 const ENTRY_COLUMNS = 'id, type, title, status, updated_at, updated_by, slug, first_published_at, archived_at, draft_version, published_draft_version';
 const PUBLICATION_COLUMNS = 'entry_id, title, requested_by, committed_at, type, slug, archived_at';
-const TRASH_COLUMNS = 'id, type, title, trashed_at, trashed_by, purge_after';
+const TRASH_COLUMNS = 'id, type, title, trashed_at, trashed_by';
 export const OVERVIEW_STATUS_COLUMNS = OVERVIEW_STATUS_FIELDS.join(', ');
 /** The timeline's reads: the newest publications and saves of the window, each at most this many. */
 const ACTIVITY_READ = 24;
@@ -63,7 +63,6 @@ export const DRAFTS_SHOWN = 3;
 /** The trash warning: entries deleted for good within this many days. */
 export const TRASH_WARNING_DAYS = 7;
 /** Trashed entries read for the timeline and the warning: the window holds few. */
-const TRASH_READ = 200;
 /** The waiting entries the start page lists before „Sýna allar“. */
 export const WAITING_SHOWN = 8;
 /** The `.in('id', ...)` list goes in the URL, so it stays short. */
@@ -152,7 +151,8 @@ export async function loadTenantOverview(
   const since = new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000).toISOString();
   const none = <T>(): Read<T[]> => ({ ok: true, value: [] });
 
-  const [site, changed, status, abandoned, publications, saves, drafts, trash] = await Promise.all([
+  const horizon = new Date(now.getTime() + TRASH_WARNING_DAYS * 86_400_000).toISOString();
+  const [site, changed, status, abandoned, publications, saves, drafts, trash, trashSoon] = await Promise.all([
     settle<OverviewSite | null>(
       client.from('tenant_sites').select('base_url').eq('tenant_id', tenantId).eq('active', true).order('base_url').limit(1),
       ({ data }) => {
@@ -196,8 +196,17 @@ export async function loadTenantOverview(
             .order('updated_at', { ascending: false })
             .limit(DRAFTS_SHOWN),
         ),
-    rows<TrashRow & { purge_after: string }>(
-      client.from('trash_list').select(TRASH_COLUMNS).eq('tenant_id', tenantId).eq('kind', 'entry').order('trashed_at', { ascending: false }).limit(TRASH_READ),
+    // The timeline's trash: what was moved there within the window, newest first.
+    rows<TrashRow>(
+      client.from('trash_list').select(TRASH_COLUMNS).eq('tenant_id', tenantId).eq('kind', 'entry').gte('trashed_at', since).order('trashed_at', { ascending: false }).limit(ACTIVITY_READ),
+    ),
+    // The warning: how many entries are deleted for good within TRASH_WARNING_DAYS, and the soonest.
+    settle<{ count: number; soonest: string | null }>(
+      client.from('trash_list').select('purge_after', { count: 'exact' }).eq('tenant_id', tenantId).eq('kind', 'entry').lte('purge_after', horizon).order('purge_after').limit(1),
+      ({ data, count }) => {
+        const [first] = (data ?? []) as { purge_after: string }[];
+        return { ok: true, value: { count: typeof count === 'number' ? count : 0, soonest: first?.purge_after ?? null } };
+      },
     ),
   ]);
 
@@ -245,10 +254,6 @@ export async function loadTenantOverview(
     if (thumbs.get(ref.entry_id) === null && ref.path === mediaPathOf(ref.type)) thumbs.set(ref.entry_id, ref.asset_id);
   }
 
-  // The trash: the timeline's rows from the window, and the warning's count of what goes soon.
-  const horizon = now.getTime() + TRASH_WARNING_DAYS * 86_400_000;
-  const trashed = trash.ok ? trash.value : [];
-  const soon = trashed.filter((row) => Date.parse(row.purge_after) <= horizon).map((row) => row.purge_after).sort();
   return {
     band: deriveBand({ ...bandReads, published, currentlyPublished }),
     waiting: waitingSorted,
@@ -258,8 +263,8 @@ export async function loadTenantOverview(
     thumbs,
     publications,
     saves,
-    trash: mapRead(trash, (found) => found.filter((row) => Date.parse(row.trashed_at) >= Date.parse(since)).map((row) => ({ id: row.id, type: row.type, title: row.title, trashed_at: row.trashed_at, trashed_by: row.trashed_by }))),
-    trashSoon: { count: soon.length, soonest: soon[0] ?? null },
+    trash,
+    trashSoon: trashSoon.ok ? trashSoon.value : { count: 0, soonest: null },
     status: summary,
   };
 }

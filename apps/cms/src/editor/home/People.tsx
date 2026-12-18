@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ActivityDay, ActivityEvent } from '@/editor/activity';
 import { editingHref, structureLabel } from '@/editor/structure';
 import { EntryThumb } from '@/editor/EntryThumb';
+import { isSingular } from '@/editor/overview';
 import { t } from '@/i18n/is';
 import { formatDate, formatDayMonth, formatTime, reykjavikParts } from '@/lib/icelandic-date';
 import { LinkPending } from '@/ui/LinkPending';
@@ -10,7 +11,6 @@ import { LinkPending } from '@/ui/LinkPending';
 /** The tenant's people as the start page names them (privileged/editors/people-route, without addresses). */
 export type People = { ok: true; you: string; people: { id: string; name: string | null; litljomi: boolean }[]; invitations: number } | { ok: false };
 
-const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
 type Who = { label: string; initials: string; tone: 'you' | 'other' | 'litljomi' | 'unknown'; you: boolean };
 
