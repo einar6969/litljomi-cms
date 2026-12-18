@@ -128,9 +128,9 @@ describe('the tenant home', () => {
     const html = await render();
     expect(html).toContain(`data-top-bar="${t.app.title}"`);
     expect(html).toContain('<main class="page page-home">');
-    expect(html).toContain('<p class="home-kicker">Acme</p>');
+    expect(html).toContain('<h1 class="kicker home-kicker">Acme</h1>');
     expect(html).toContain('Staðan');
-    expect(html).toContain('<h1 class="home-greet">Góðan daginn.</h1>');
+    expect(html).toContain('<p class="greet home-greet">Góðan daginn.</p>');
     expect(html).toContain('data-new-entry="news"');
     expect(html).toContain('data-activity=""');
     expect(html).toContain('data-editors=""');
@@ -138,7 +138,7 @@ describe('the tenant home', () => {
 
   it('greets the editor by the first word of their full name', async () => {
     user.name = 'Jón-Gunnar Ólafsson';
-    expect(await render()).toContain('<h1 class="home-greet">Góðan daginn, Jón-Gunnar.</h1>');
+    expect(await render()).toContain('<p class="greet home-greet">Góðan daginn, Jón-Gunnar.</p>');
   });
 
   it('loads under the editor client, for the resolved tenant, at one instant', async () => {

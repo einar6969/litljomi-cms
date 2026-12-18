@@ -286,6 +286,14 @@
     }
   }
 
+  /* The panels' margins take 36 px from the work; below 1200 px the page's sides give it back, so a
+     list keeps the room it had (e2e/list-widths.spec.ts at 1024 px). */
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .app.app-ed .page {
+      padding-inline: 20px;
+    }
+  }
+
   .work {
     flex: 1;
     min-width: 0;

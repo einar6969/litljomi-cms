@@ -22,8 +22,7 @@ const label = (s: string, title: string) => s.replace('{title}', title);
 
 /** Creates a partner from the Partners list and names it. */
 async function createPartner(page: Page, name: string): Promise<void> {
-  await page.goto('/t/demo');
-  await page.getByRole('main').getByRole('link', { name: 'Partners' }).click();
+  await page.goto('/t/demo/partner');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Partners');
   await page.getByRole('button', { name: t.entries.new }).click();
   await page.waitForURL(PARTNER_URL);

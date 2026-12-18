@@ -149,9 +149,9 @@ test.describe('labak: shell, list and news form', () => {
 
   test('tenant home, drawer, not found and the confirm page signed in', async ({ page }) => {
     await page.goto('/t/labak');
-    // The start page's h1 is the greeting; the seeded tenant name (tests/integration/src/seed.ts) is above it.
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.tenant.greeting);
-    await expect(page.locator('.home-kicker')).toHaveText('Landssamband bakarameistara');
+    // The start page's h1 is the seeded tenant name (tests/integration/src/seed.ts); the greeting is under it.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Landssamband bakarameistara');
+    await expect(page.locator('.home-greet')).toHaveText(t.tenant.greeting);
     await shoot(page, 'tenant-home');
 
     for (const width of [375, 768]) {

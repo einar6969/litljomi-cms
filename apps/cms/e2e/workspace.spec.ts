@@ -194,7 +194,8 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
       context.drawImage(img, 0, 0);
       return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     }, shot.toString('base64'));
-    expect(pixel).toEqual([250, 250, 250]);
+    // The sidebar's own white (decision 102's floating panels): the strip stops at the work panel.
+    expect(pixel).toEqual([255, 255, 255]);
     await strip.getByRole('link').first().click();
     await expect(featured.getByRole('button', { name: new RegExp(`^Verk 2: ${titles[2]}`) }).first()).toBeFocused();
   });

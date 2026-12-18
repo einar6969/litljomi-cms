@@ -216,10 +216,13 @@ export async function loadTenantOverview(
   const showingWaiting = showWaiting && waiting.length > WAITING_SHOWN;
   const listed = waiting.slice(0, showingWaiting ? WAITING_LIMIT : WAITING_SHOWN);
   const withMedia = new Set(known.filter((type) => mediaPathOf(type) !== null));
+  // A draft that already waits (a refused or unconfirmed first publish) is listed once, as waiting.
+  const waitingSet = new Set(waiting);
+  const draftsShown = mapRead(drafts, (found) => found.filter((row) => !waitingSet.has(row.id)));
 
   // Every entry the page may show with a picture: what waits, the drafts, the timeline's sources.
   const pictured = new Set<string>(listed);
-  for (const row of drafts.ok ? drafts.value : []) if (withMedia.has(row.type)) pictured.add(row.id);
+  for (const row of draftsShown.ok ? draftsShown.value : []) if (withMedia.has(row.type)) pictured.add(row.id);
   for (const row of publications.ok ? publications.value : []) if (withMedia.has(row.type)) pictured.add(row.entry_id);
   for (const row of saves.ok ? saves.value : []) if (withMedia.has(row.type)) pictured.add(row.id);
   const pictureIds = [...pictured].slice(0, WAITING_LIMIT + 2 * ACTIVITY_READ + DRAFTS_SHOWN);
@@ -244,7 +247,7 @@ export async function loadTenantOverview(
   // an archived entry keeps an empty box.
   const types = new Map<string, string>();
   for (const row of waitingSorted.ok ? waitingSorted.value : []) types.set(row.id, row.type);
-  for (const row of drafts.ok ? drafts.value : []) types.set(row.id, row.type);
+  for (const row of draftsShown.ok ? draftsShown.value : []) types.set(row.id, row.type);
   for (const row of publications.ok ? publications.value : []) types.set(row.entry_id, row.type);
   for (const row of saves.ok ? saves.value : []) types.set(row.id, row.type);
   const thumbs = new Map<string, string | null>();
@@ -258,7 +261,7 @@ export async function loadTenantOverview(
     waiting: waitingSorted,
     waitingTotal: waiting.length,
     showingWaiting,
-    drafts,
+    drafts: draftsShown,
     thumbs,
     publications,
     saves,

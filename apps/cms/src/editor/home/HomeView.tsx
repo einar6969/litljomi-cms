@@ -117,8 +117,9 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
     <>
       <header className="home-head">
         <div className="home-hello">
-          <p className="home-kicker">{tenantName}</p>
-          <h1 className="home-greet">{greeting(givenName)}</h1>
+          {/* The page's h1 names the tenant, as every page's names itself; the greeting is the large line. */}
+          <h1 className="kicker home-kicker">{tenantName}</h1>
+          <p className="greet home-greet">{greeting(givenName)}</p>
           <p className="home-status">
             <span className={`home-dot home-dot-${waits ? 'wait' : band.tag ? 'live' : 'none'}`} aria-hidden="true" />
             <span>
