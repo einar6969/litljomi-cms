@@ -8,6 +8,7 @@ import {
   OVERVIEW_STATUS_FIELDS,
   overviewTypes,
   summarizeStatus,
+  TRASH_WARNING_DAYS,
   usableSiteUrl,
   waitingIds,
   type Band,
@@ -60,8 +61,9 @@ export const OVERVIEW_STATUS_COLUMNS = OVERVIEW_STATUS_FIELDS.join(', ');
 const ACTIVITY_READ = 24;
 /** Unfinished drafts the start page lists. */
 export const DRAFTS_SHOWN = 3;
-/** The trash warning: entries deleted for good within this many days. */
-export const TRASH_WARNING_DAYS = 7;
+// The trash warning's window lives beside the start page's wording (editor/overview.ts), which a
+// view may read; this server-only loader uses it for its read.
+export { TRASH_WARNING_DAYS };
 /** The waiting entries the start page lists before „Sýna allar“. */
 export const WAITING_SHOWN = 8;
 /** The `.in('id', ...)` list goes in the URL, so it stays short. */

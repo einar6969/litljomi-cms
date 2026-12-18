@@ -96,6 +96,9 @@ const ENDED_STATUSES: ReadonlySet<RequestStatus> = new Set<RequestStatus>(['fail
 
 const STATUS_TONE: Record<EntryStatus, BadgeTone> = { published: 'ok', changed: 'warning', archived: 'hollow', draft: 'neutral' };
 
+/** The start page's trash warning: entries deleted for good within this many days (tenant-overview.ts reads them). */
+export const TRASH_WARNING_DAYS = 7;
+
 /** Icelandic agreement: 1, 21, 31 … take the singular, 11 does not. */
 export const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 

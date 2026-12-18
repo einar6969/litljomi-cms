@@ -120,8 +120,11 @@ export function HomeCardLoading() {
     <>
       <section className="home-card home-analytics" aria-busy="true" aria-label={t.home.analyticsLoading}>
         <div className="home-card-h">
-          <h2>{t.home.analytics}</h2>
-          <span className="home-muted">{t.home.analyticsRange}</span>
+          {/* The loaded card's heading block, so nothing moves when the figures come; the dates come with them. */}
+          <div className="home-card-t">
+            <h2>{t.home.analytics}</h2>
+            <span className="home-muted">{t.home.analyticsRange}</span>
+          </div>
         </div>
         <div className="home-figures">
           <span className="home-ph home-ph-fig" />
