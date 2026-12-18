@@ -65,7 +65,7 @@ function config(): { base: string; key: string } | null {
 class UmamiError extends Error {}
 
 /** One GET to Umami, its JSON read against `schema`. A failure says only which request and why. */
-async function ask<T>(base: string, key: string, path: string, query: Record<string, string>, schema: z.ZodType<T>): Promise<T> {
+async function ask<T>(base: string, key: string, path: string, query: Record<string, string>, schema: z.ZodType<T>, abandoned?: AbortSignal): Promise<T> {
   const url = `${base}${path}?${new URLSearchParams(query).toString()}`;
   const name = `${path.split('/').pop()}${query.type ? `:${query.type}` : ''}`;
   let response: Response;
@@ -75,7 +75,7 @@ async function ask<T>(base: string, key: string, path: string, query: Record<str
       headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: abandoned ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), abandoned]) : AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
     throw new UmamiError(`${name} ${(error as Error)?.name === 'TimeoutError' ? 'timeout' : 'network'}`);
@@ -116,7 +116,7 @@ export type AnalyticsParts = { summary: Promise<SummaryResult>; details: Promise
  * Error: a request failed, timed out or answered in another shape; the page then says so in its own
  * place, and nothing else waits on Umami.
  */
-export function startAnalytics(websiteId: string, range: RangeDays, now: Date = new Date()): AnalyticsParts {
+export function startAnalytics(websiteId: string, range: RangeDays, now: Date = new Date(), abandoned?: AbortSignal): AnalyticsParts {
   const settings = config();
   if (!settings) return { summary: Promise.resolve({ status: 'not-configured' }), details: Promise.resolve({ status: 'not-configured' }) };
   if (!UUID.test(websiteId)) return { summary: Promise.resolve({ status: 'error' }), details: Promise.resolve({ status: 'error' }) };
@@ -125,9 +125,9 @@ export function startAnalytics(websiteId: string, range: RangeDays, now: Date = 
   const window = { startAt: String(startAt), endAt: String(endAt), timezone: TIMEZONE };
   const path = (endpoint: string) => `/api/websites/${websiteId}/${endpoint}`;
 
-  const summary = failingAs(async (): Promise<SummaryResult> => {
-    const stats = await ask(base, key, path('stats'), window, statsSchema);
-    const series = await ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema);
+  const summary = failingAs(abandoned, async (): Promise<SummaryResult> => {
+    const stats = await ask(base, key, path('stats'), window, statsSchema, abandoned);
+    const series = await ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema, abandoned);
     const byDay = new Map<string, Day>(windowDates(startAt, endAt).map((date) => [date, { date, visitors: 0, pageviews: 0 }]));
     for (const { x, y } of series.pageviews) {
       const day = byDay.get(dayOf(x) ?? '');
@@ -143,10 +143,10 @@ export function startAnalytics(websiteId: string, range: RangeDays, now: Date = 
   const details = summary.then((first) =>
     first.status !== 'ok'
       ? first
-      : failingAs(async (): Promise<DetailsResult> => {
-          const pages = await ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema);
-          const referrers = await ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema);
-          const events = await ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema);
+      : failingAs(abandoned, async (): Promise<DetailsResult> => {
+          const pages = await ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema, abandoned);
+          const referrers = await ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema, abandoned);
+          const events = await ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema, abandoned);
           const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
           return { status: 'ok', data: { pages: ranked(pages), referrers: ranked(referrers), contacts } };
         }),
@@ -154,18 +154,27 @@ export function startAnalytics(websiteId: string, range: RangeDays, now: Date = 
   return { summary, details };
 }
 
-/** Runs one part; anything it throws is that part's failure, logged by which request and why only. */
-async function failingAs<T>(read: () => Promise<T>): Promise<T | { status: 'error' }> {
+/**
+ * Runs one part; anything it throws is that part's failure, logged by which request and why only.
+ * A part whose request was abandoned (the browser went away) is a failure no one reads, and isn't logged.
+ */
+async function failingAs<T>(abandoned: AbortSignal | undefined, read: () => Promise<T>): Promise<T | { status: 'error' }> {
   try {
+    if (abandoned?.aborted) return { status: 'error' };
     return await read();
   } catch (error) {
+    if (abandoned?.aborted) return { status: 'error' };
     console.error(`analytics: umami ${error instanceof UmamiError ? error.message : 'failed'}`);
     return { status: 'error' };
   }
 }
 
-/** The whole of a range's figures, both parts read as `startAnalytics` reads them: for the page's route. */
-export function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date()): Promise<AnalyticsResult> {
-  const { summary, details } = startAnalytics(websiteId, range, now);
+/**
+ * The whole of a range's figures, both parts read as `startAnalytics` reads them: for the page's
+ * route. `abandoned`: the route's request signal, so Umami is asked nothing more once the browser
+ * has gone (a view closed, or a read ahead it no longer needs).
+ */
+export function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date(), abandoned?: AbortSignal): Promise<AnalyticsResult> {
+  const { summary, details } = startAnalytics(websiteId, range, now, abandoned);
   return combine(summary, details);
 }

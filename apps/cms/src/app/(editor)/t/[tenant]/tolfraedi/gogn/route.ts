@@ -22,7 +22,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
     const websiteId = getAnalyticsWebsiteId(access.tenant.slug);
     if (!websiteId) return readAnswer({ error: 'not_found' }, 404);
     const started = performance.now();
-    const result = await loadAnalytics(websiteId, range);
+    // The request's own signal: a read the browser abandons asks Umami nothing more.
+    const result = await loadAnalytics(websiteId, range, new Date(), req.signal);
     const response = readAnswer(result);
     response.headers.set('server-timing', `umami;dur=${(performance.now() - started).toFixed(1)}`);
     return response;

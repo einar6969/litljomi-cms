@@ -265,4 +265,23 @@ describe('startAnalytics', () => {
     expect(await details).toEqual({ status: 'not-configured' });
     expect(calls).toEqual([]);
   });
+
+  it('stops asking Umami once the request it reads for is abandoned, and logs nothing for it', async () => {
+    const abandoned = new AbortController();
+    // The browser goes away while pageviews is asked: the fetch is aborted, as a real one is.
+    answer = async (url) => {
+      if (!url.pathname.endsWith('/pageviews')) return umami(url);
+      abandoned.abort();
+      throw new DOMException('This operation was aborted', 'AbortError');
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { summary, details } = startAnalytics(ID, 30, NOW, abandoned.signal);
+    expect(await summary).toEqual({ status: 'error' });
+    expect(await details).toEqual({ status: 'error' });
+    // pageviews' own request was already sent; nothing after it.
+    expect(calls.map(({ url }) => url.pathname.split('/').pop())).toEqual(['stats', 'pageviews']);
+    expect(calls[1]!.init.signal?.aborted).toBe(true);
+    expect(console.error).not.toHaveBeenCalled();
+  });
 });
+

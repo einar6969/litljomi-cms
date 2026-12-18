@@ -61,7 +61,7 @@ describe('the analytics route', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({ status: 'ok', data: DATA });
     expect(loadAnalytics).toHaveBeenCalledTimes(1);
-    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 7);
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 7, expect.any(Date), expect.any(AbortSignal));
     expect(state.queries).toEqual([{ table: 'my_tenants', calls: [['eq', 'slug', SLUG]] }]);
   });
 
@@ -74,14 +74,23 @@ describe('the analytics route', () => {
     ['7.0', 30],
   ])('reads ?dagar=%s as %i days', async (dagar, days) => {
     await get(`?dagar=${dagar}`);
-    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, days);
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, days, expect.any(Date), expect.any(AbortSignal));
   });
 
   it('reads nothing of the request but `dagar`: other parameters never reach the loader', async () => {
     await get('?dagar=90&websiteId=00000000-0000-4000-8000-000000000000&path=/x&referrer=evil&tenant=other&dagar=7');
     expect(loadAnalytics).toHaveBeenCalledTimes(1);
     // The first `dagar` counts; the website is the module's, whatever the query says.
-    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 90);
+    expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 90, expect.any(Date), expect.any(AbortSignal));
+  });
+
+  it("stops reading when the browser abandons the request: the loader gets the request's own signal", async () => {
+    const abandoned = new AbortController();
+    await GET(new Request('http://localhost/t/dld/tolfraedi/gogn?dagar=7', { headers: { 'sec-fetch-site': 'same-origin' }, signal: abandoned.signal }), { params: Promise.resolve({ tenant: SLUG }) });
+    const signal = (loadAnalytics.mock.calls[0] as unknown[])[3] as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    abandoned.abort();
+    expect(signal.aborted).toBe(true);
   });
 
   it('says how long Umami took, as a duration only', async () => {
