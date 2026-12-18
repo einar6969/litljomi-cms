@@ -149,9 +149,9 @@ test.describe('labak: shell, list and news form', () => {
 
   test('tenant home, drawer, not found and the confirm page signed in', async ({ page }) => {
     await page.goto('/t/labak');
-    // The tenant home's h1 is the seeded tenant name (tests/integration/src/seed.ts).
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Landssamband bakarameistara');
-    await expect(page.getByText(t.tenant.greeting)).toBeVisible();
+    // The start page's h1 is the greeting; the seeded tenant name (tests/integration/src/seed.ts) is above it.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(t.tenant.greeting);
+    await expect(page.locator('.home-kicker')).toHaveText('Landssamband bakarameistara');
     await shoot(page, 'tenant-home');
 
     for (const width of [375, 768]) {
@@ -573,17 +573,18 @@ test.describe('the ordered list', () => {
 test.describe('the tenant overview', () => {
   test.use({ storageState: sessionState('editor_demo') });
 
-  const heading = (page: Page) => page.locator('#site-state');
-  // D1: the tag is the site link's green dot, said in words beside it for a screen reader.
-  const tag = (page: Page) => page.locator('.dash-site').getByText(t.overview.live, { exact: true });
-  const lastPublished = (page: Page) => page.locator('.dash-wait-h').getByText(t.overview.lastPublished);
+  // I.2 (Einar, 2026-12-18): the band's sentence is the status line under the greeting, its dot green
+  // only for the tag; what waits is the „Bíður þín" card, the unfinished drafts after it.
+  const status = (page: Page) => page.locator('.home-status');
+  const tag = (page: Page) => page.locator('.home-dot-live');
+  const lastPublished = (page: Page) => status(page).getByText(t.overview.lastPublished);
   const showAll = (page: Page) => page.getByRole('link', { name: t.overview.showAll });
   const viewSite = (page: Page) => page.getByRole('link', { name: new RegExp(`^${t.overview.viewSite}: `) });
-  const waitingRows = (page: Page) => page.getByTestId('waiting').getByRole('listitem');
+  const waitingRows = (page: Page) => page.locator('.home-work-row').filter({ hasNot: page.locator('.home-tag-draft') });
   const clear = (page: Page) => page.getByRole('link', { name: t.entries.filter.clear });
-  const recentRows = (page: Page) => page.locator('.entry-table tbody tr');
+  const timeline = (page: Page) => page.locator('.home-ev');
 
-  /** Every link of the overview and its "Ný færsla" buttons at phone width: 44 px or taller. */
+  /** Every link and button of the start page at phone width: 44 px or taller. */
   async function expectTapTargets(page: Page): Promise<void> {
     await page.setViewportSize({ width: 375, height: 900 });
     // The layout height (offsetHeight), not a transformed box.
@@ -594,42 +595,11 @@ test.describe('the tenant overview', () => {
     await page.setViewportSize({ width: 1280, height: 720 });
   }
 
-  /** On a phone, every recent row's type label starts at or below the end of its title link (wider, it follows on the line). */
-  async function expectLabelsBelowTitles(page: Page): Promise<void> {
-    for (const width of [375] as const) {
-      await page.setViewportSize({ width, height: 900 });
-      const rows = await recentRows(page).evaluateAll((trs) =>
-        trs.flatMap((tr) => {
-          const link = tr.querySelector('a.t');
-          const label = tr.querySelector('.ov-type');
-          return link && label ? [{ title: link.textContent, gap: label.getBoundingClientRect().top - link.getBoundingClientRect().bottom }] : [];
-        }),
-      );
-      expect(rows.length, `recent rows with a label at ${width} px`).toBeGreaterThan(0);
-      expect(rows.filter((row) => row.gap < 0), `labels above their title's end at ${width} px`).toEqual([]);
-    }
-    await page.setViewportSize({ width: 1280, height: 720 });
-  }
-
-  /** How many lines of text a link's title takes at 1440 px. */
-  async function titleLines(page: Page, title: string): Promise<number> {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    const lines = await recentRows(page)
-      .locator('a.t', { hasText: title })
-      .evaluate((link) => {
-        const range = document.createRange();
-        range.selectNodeContents(link);
-        return Math.round(range.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(link).lineHeight));
-      });
-    await page.setViewportSize({ width: 1280, height: 720 });
-    return lines;
-  }
-
   test('populated, and the waiting entries', async ({ page }) => {
     test.setTimeout(10 * 60_000);
     await ensureDemoSite(page);
     const statusRead = page.waitForRequest((r) => r.url().startsWith(`${SUPABASE_URL}/rest/v1/publication_status`));
-    // Long enough to wrap at 1440 px: its type label must still sit below its last line.
+    // Long enough to wrap in its row at 375 px.
     const title = `Yfirlit opnunarhátíðar vorsins með tónlist og veitingum fyrir alla fjölskylduna ${Date.now()}`;
     await newDemoEvent(page, title);
     const editor = await editorHeadersOf(await statusRead);
@@ -638,11 +608,6 @@ test.describe('the tenant overview', () => {
     // Published, then edited: a change that waits.
     await page.getByLabel('Location').fill('Reykjavík');
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-    // Opening the singleton gives the Síður card an entry with a pill.
-    // An existing one is shown at the type's own address; a first open moves to the entry's.
-    await page.goto('/t/demo/site-info');
-    await expect(page.locator('main[data-entry]')).toBeVisible({ timeout: 30_000 });
-    await expect(page).toHaveURL(/\/t\/demo\/site-info(\/[0-9a-f-]{36})?$/);
 
     // The demo tenant keeps what earlier specs left, so what the band must say comes from the rows.
     // Computed with production `deriveBand`, so this checks the wiring; overview.test.ts pins the rules.
@@ -659,40 +624,38 @@ test.describe('the tenant overview', () => {
     expect(expected.viewChanges).toBe(true);
 
     await page.goto('/t/demo');
-    await expect(heading(page)).toHaveText(expected.heading);
-    await expect(tag(page)).toHaveCount(expected.tag ? 1 : 0);
+    await expect(status(page)).toHaveText(expected.heading);
+    // Something waits, so the dot is the waiting one whatever the tag.
+    await expect(tag(page)).toHaveCount(0);
+    await expect(page.locator('.home-dot-wait')).toHaveCount(1);
     await expect(viewSite(page)).toHaveAttribute('href', DEMO_SITE_URL);
     // The waiting entries are listed right there, up to eight; „Sýna allar" only when more wait.
-    const n = Number((await heading(page).textContent())?.match(/^\d+/)?.[0]);
+    const n = Number(expected.heading.match(/^\d+/)?.[0]);
     expect(n, 'n in the band heading').toBeGreaterThan(0);
     await expect(waitingRows(page)).toHaveCount(Math.min(n, 8));
     await expect(showAll(page)).toHaveCount(n > 8 ? 1 : 0);
-    await expect(page.getByRole('heading', { name: t.overview.pages })).toBeVisible();
-    await expect(page.locator('.pg-row').filter({ hasText: 'Site info' }).locator('.pill')).toBeVisible();
-    await expect(page.getByRole('main').getByRole('link', { name: 'Events', exact: true })).toHaveCount(1);
-    await expect(recentRows(page).first()).toBeVisible();
+    // The edited event is published and its change saved: it waits, and it is not in the timeline,
+    // which leaves out what the page lists above it. Its publication was confirmed, so the timeline
+    // has at least that.
+    if (n <= 8) await expect(waitingRows(page).filter({ hasText: title })).toHaveCount(1);
+    await expect(timeline(page).filter({ hasText: title })).toHaveCount(0);
+    await expect(timeline(page).first()).toBeVisible();
     await expect(clear(page)).toHaveCount(0);
     await expectTapTargets(page);
-    // On the plain list: the entry just created is the newest there, whatever the demo tenant holds.
-    expect(await titleLines(page, title), 'the long title wraps at 1440 px').toBeGreaterThan(1);
-    await expectLabelsBelowTitles(page);
     await shoot(page, 'home-overview-populated');
 
     // With more than eight waiting, „Sýna allar" lists every one, up to the bound of the read.
     // The demo tenant keeps every run's entries, so more than eight normally wait.
     if (n > 8) {
       await showAll(page).click();
-      await page.waitForURL(/\/t\/demo\?breytingar=1#site-state$/);
-      await expect(heading(page)).toHaveText(expected.heading);
-      await expect(tag(page)).toHaveCount(expected.tag ? 1 : 0);
+      await page.waitForURL(/\/t\/demo\?breytingar=1$/);
+      await expect(status(page)).toHaveText(expected.heading);
       await expect(clear(page)).toBeVisible();
-      await expect(recentRows(page).first()).toBeVisible();
       await expect(waitingRows(page)).toHaveCount(Math.min(n, 50));
       // `notice` is outside the structure: its rows show the module's label, never the key.
-      const notices = waitingRows(page).filter({ has: page.locator('a.t[href*="/notice/"]') });
-      await expect(notices.locator('.wait-meta')).toHaveText(Array.from({ length: await notices.count() }, () => /^Notice · /));
+      const notices = waitingRows(page).filter({ has: page.locator('a.home-work-title[href*="/notice/"]') });
+      await expect(notices.locator('.home-work-meta')).toHaveText(Array.from({ length: await notices.count() }, () => / · Notice · /));
       await expectTapTargets(page);
-      await expectLabelsBelowTitles(page);
       await shoot(page, 'home-overview-changes');
 
       await clear(page).click();
@@ -703,22 +666,19 @@ test.describe('the tenant overview', () => {
 
   // The states of a tenant with nothing waiting ("up to date", nothing published, nothing on the site)
   // can't be arranged on the demo tenant, which keeps every run's entries: overview.test.ts,
-  // tenant-overview.test.ts and tenant-overview-view.test.tsx hold them.
+  // tenant-overview.test.ts and the page's test hold them.
   test('a failed status read, and no active site', async ({ page }) => {
     test.setTimeout(10 * 60_000);
     await ensureDemoSite(page); // so the tenant has a published entry
     await revokeStatusRead();
     try {
       await page.goto('/t/demo');
-      await expect(heading(page)).toHaveText(t.publish.statusUnavailable);
+      await expect(status(page)).toHaveText(t.publish.statusUnavailable);
       await expect(tag(page)).toHaveCount(0);
       await expect(lastPublished(page)).toHaveCount(0);
       await expect(showAll(page)).toHaveCount(0);
       await expect(waitingRows(page)).toHaveCount(0);
       await expect(viewSite(page)).toBeVisible();
-      // Nothing proves it, so "Birt" is not green.
-      await expect(recentRows(page).first()).toBeVisible();
-      await expect(page.locator('main .pill-ok')).toHaveCount(0);
       await expectTapTargets(page);
       await shoot(page, 'home-overview-failed');
     } finally {
@@ -728,12 +688,10 @@ test.describe('the tenant overview', () => {
     await setDemoSiteActive(false);
     try {
       await page.goto('/t/demo');
-      await expect(heading(page)).toHaveText(t.publish.noSite);
+      await expect(status(page)).toHaveText(t.publish.noSite);
       await expect(tag(page)).toHaveCount(0);
       await expect(lastPublished(page)).toHaveCount(0);
       await expect(viewSite(page)).toHaveCount(0);
-      await expect(recentRows(page).first()).toBeVisible();
-      await expect(page.locator('main .pill-ok')).toHaveCount(0);
       await expectTapTargets(page);
       await shoot(page, 'home-overview-no-site');
     } finally {
@@ -754,15 +712,15 @@ test.describe('the tenant overview, with a picture', () => {
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     await supersedePublish(entryId);
     await page.goto('/t/labak');
-    const row = page.getByTestId('waiting').getByRole('listitem').filter({ hasText: title });
-    await expect(row.locator('.pill')).toHaveText(t.publish.superseded);
+    const row = page.locator('.home-work-row').filter({ hasText: title });
+    await expect(row.locator('.home-tag')).toHaveText(t.publish.superseded);
     await expect(row.locator('.row-thumb')).toHaveCount(1);
     for (const width of [320, 375, 390, 768, 1024, 1440]) {
       await page.setViewportSize({ width, height: 900 });
       const found = await row.evaluate((li) => {
         const box = (selector: string) => li.querySelector(selector)!.getBoundingClientRect();
         const { scrollWidth, clientWidth } = document.documentElement;
-        return { sideways: scrollWidth - clientWidth, past: box('.pill').right - li.getBoundingClientRect().right, title: box('.wait-main').width };
+        return { sideways: scrollWidth - clientWidth, past: box('.home-work-meta').right - li.getBoundingClientRect().right, title: box('.home-work-main').width };
       });
       expect(found.sideways, `the page scrolls sideways at ${width} px`).toBeLessThanOrEqual(0);
       expect(found.past, `the message leaves its row at ${width} px`).toBeLessThanOrEqual(0.5);

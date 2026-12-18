@@ -4,7 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
 import {
   deriveBand,
-  entriesLine,
   entryPill,
   formatOverviewTime,
   needsPublishedCount,
@@ -537,22 +536,15 @@ describe('needsPublishedCount (read 7)', () => {
 
 describe('the singular rule', () => {
   it.each([
-    [0, '0 breytingar bíða birtingar.', '0 færslur'],
-    [1, '1 breyting bíður birtingar.', '1 færsla'],
-    [2, '2 breytingar bíða birtingar.', '2 færslur'],
-    [11, '11 breytingar bíða birtingar.', '11 færslur'],
-    [21, '21 breyting bíður birtingar.', '21 færsla'],
-    [101, '101 breyting bíður birtingar.', '101 færsla'],
-    [111, '111 breytingar bíða birtingar.', '111 færslur'],
-  ])('%i', (n, heading, line) => {
+    [0, '0 breytingar bíða birtingar.'],
+    [1, '1 breyting bíður birtingar.'],
+    [2, '2 breytingar bíða birtingar.'],
+    [11, '11 breytingar bíða birtingar.'],
+    [21, '21 breyting bíður birtingar.'],
+    [101, '101 breyting bíður birtingar.'],
+    [111, '111 breytingar bíða birtingar.'],
+  ])('%i', (n, heading) => {
     expect(waitingHeading(n)).toBe(heading);
-    expect(entriesLine(n, 0)).toBe(line);
-  });
-
-  it('adds the drafts only when there are any', () => {
-    expect(entriesLine(24, 1)).toBe('24 færslur, 1 uppkast');
-    expect(entriesLine(38, 0)).toBe('38 færslur');
-    expect(entriesLine(21, 3)).toBe('21 færsla, 3 uppkast');
   });
 });
 

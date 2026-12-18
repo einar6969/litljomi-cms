@@ -1,7 +1,7 @@
-// The overview's reads against the local stack (spec §4.5): `loadTenantOverview` exactly as the page
-// runs it, with a client of the `api` schema carrying the persona's own session. RLS alone decides
-// what comes back, so an editor of tenant B asking for tenant A gets no rows and no counts above 0,
-// not even the fact that A has a site.
+// The start page's reads against the local stack (spec §4.5): `loadTenantOverview` exactly as the
+// page runs it, with a client of the `api` schema carrying the persona's own session. RLS alone
+// decides what comes back, so an editor of tenant B asking for tenant A gets no rows, not even the
+// fact that A has a site. (Which publications count as delivered is the database suite's, 127.)
 import { randomUUID } from 'node:crypto';
 import type { StructureNode } from '@litljomi/cms-schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -55,37 +55,43 @@ afterAll(async () => {
   await closeAll();
 });
 
+const ENTRY_KEYS = ['archived_at', 'draft_version', 'first_published_at', 'id', 'published_draft_version', 'slug', 'status', 'title', 'type', 'updated_at', 'updated_by'];
+
 describe('loadTenantOverview under RLS', () => {
-  it("shows the tenant's own editor its own rows", async () => {
+  it("shows the tenant's own editor its own rows, and who saved them", async () => {
     const own = await load('editor_demo', 'demo');
-    expect(own.recent).toMatchObject({ ok: true });
-    expect(own.recent.ok && own.recent.value.map((row) => row.id)).toContain(demoEvent);
-    expect(own.counts.get('event')?.total).toBeGreaterThan(0);
+    expect(own.drafts.ok && own.drafts.value.map((row) => row.id)).toContain(demoEvent);
+    const saved = own.saves.ok ? own.saves.value.find((row) => row.id === demoEvent) : undefined;
+    expect(saved).toMatchObject({ status: 'draft', updated_by: PERSONAS.editor_demo.id });
+    expect(own.publications).toMatchObject({ ok: true });
+    expect(own.trash).toMatchObject({ ok: true });
     expect(own.status.ok && [...own.status.value.unproven.keys()]).toContain(demoEvent);
     expect(own.band.siteUrl).toBe(DEMO_SITE.baseUrl);
 
     const labak = await load('editor_labak', 'labak');
-    expect(labak.recent.ok && labak.recent.value.map((row) => row.id)).toContain(labakNews);
+    expect(labak.drafts.ok && labak.drafts.value.map((row) => row.id)).toContain(labakNews);
   });
 
-  // `slug` and its two dates make the entry's address (editor/entry-url.ts); `data` stays out.
+  // `slug` and its two dates make the entry's address (editor/entry-url.ts), `updated_by` names who
+  // saved, the two versions allow publishing in place; `data` stays out.
   it('leaves the columns the overview does not use out of its rows', async () => {
     const own = await load('editor_labak', 'labak');
-    expect(own.recent.ok && Object.keys(own.recent.value[0]!).sort()).toEqual(['archived_at', 'first_published_at', 'id', 'slug', 'status', 'title', 'type', 'updated_at']);
+    expect(own.drafts.ok && Object.keys(own.drafts.value[0]!).sort()).toEqual(ENTRY_KEYS);
+    expect(own.saves.ok && Object.keys(own.saves.value[0]!).sort()).toEqual(ENTRY_KEYS);
   });
 
-  it("gives an editor of tenant B no rows and no counts of tenant A, in either direction", async () => {
+  it('gives an editor of tenant B no rows of tenant A, in either direction', async () => {
     for (const [persona, tenant] of [
       ['editor_demo', 'labak'],
       ['editor_labak', 'demo'],
     ] as const) {
       for (const showWaiting of [false, true]) {
         const other = await load(persona, tenant, showWaiting);
-        expect(other.recent).toEqual({ ok: true, value: [] });
+        for (const read of [other.drafts, other.saves, other.publications, other.trash, other.waiting]) expect(read).toEqual({ ok: true, value: [] });
         expect(other.showingWaiting).toBe(false);
+        expect(other.thumbs.size).toBe(0);
+        expect(other.trashSoon).toEqual({ count: 0, soonest: null });
         expect(other.status.ok && other.status.value.unproven.size + other.status.value.proven.size).toBe(0);
-        expect([...other.counts.values()].every(({ total, drafts }) => total === 0 && drafts === 0)).toBe(true);
-        expect(other.pages.every((page) => page.entry === null)).toBe(true);
         // Every read answered, with nothing: the tenant's site is not visible either.
         expect(other.band).toEqual({ heading: t.publish.noSite, tag: false, lastPublished: null, viewChanges: false, siteUrl: null });
       }
@@ -95,8 +101,7 @@ describe('loadTenantOverview under RLS', () => {
   it('gives a non-member none of either tenant', async () => {
     for (const tenant of ['labak', 'demo'] as const) {
       const other = await load('outsider', tenant);
-      expect(other.recent).toEqual({ ok: true, value: [] });
-      expect([...other.counts.values()].every(({ total }) => total === 0)).toBe(true);
+      for (const read of [other.drafts, other.saves, other.publications, other.trash]) expect(read).toEqual({ ok: true, value: [] });
       expect(other.band.heading).toBe(t.publish.noSite);
     }
   });
