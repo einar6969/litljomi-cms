@@ -2249,7 +2249,7 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 
 ## 11. Site analytics: giving a tenant „Tölfræði“
 
-**Purpose.** A tenant's editors see their site's figures from Umami (§2.3). It is an opt-in per tenant, and **whether a tenant gets it is Einar's decision**: DLD is the only one until he decides otherwise (decision 100.5). Before many tenants get it, look at the load: each period an editor reads is five requests to Umami, with nothing cached on the server. Einar will reconsider scaling only when actual usage justifies it (§2.3, "Load"). Owners: the Litljómi Analytics workspace for Umami, Einar for Umami's administration and the deploy, a session for the rest.
+**Purpose.** A tenant's editors see their site's figures from Umami (§2.3). It is an opt-in per tenant, and **whether a tenant gets it is Einar's decision**: DLD is the only one until he decides otherwise (decision 100.5). Before many tenants get it, look at the load: each period an editor reads is five requests to Umami, and each view of the tenant's start page three more (architecture §2.4), with nothing cached on the server. Einar will reconsider scaling only when actual usage justifies it (§2.3, "Load"). Owners: the Litljómi Analytics workspace for Umami, Einar for Umami's administration and the deploy, a session for the rest.
 
 1. **The site is tracked by Umami.** This is the Analytics workspace's onboarding of a site, not this repository's: the website is registered, the site sends page views, and its contact actions send the events `form-submit`, `tel-click` and `mailto-click`. Without those events the page counts no contact actions. Note the website's id, a UUID. It isn't secret: the site's pages carry it.
 2. **HOSTED. Einar,** in Umami as its admin, transfers the website to the team „Vefstjórn“. The CMS can read a website only in that team ([environment.md](environment.md), section 1). Nothing in the Analytics workspace's views or dashboard depends on which team owns a website. **Never delete the team** (deleting it deletes its websites), and leave the role of `vefstjorn` as it is. **Verify:** the team's list of websites holds the new one.
@@ -2259,6 +2259,7 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
    - the tenant's sidebar shows „Tölfræði“, under the trash;
    - `/t/<tenant>/analytics` shows figures for 7, 30 and 90 days;
    - for 7 days, Gestir, Heimsóknir and Síðuflettingar equal Umami's own "Last 7 days" for the website (visitors, visits, views);
+   - the tenant's start page shows „Gestir á vefnum“ with the 30 days' figures and „Mest skoðað“;
    - `/t/demo/analytics` answers 404.
 
    If the page says the figures can't be read, the CMS's runtime log on Vercel names which request failed and how (`analytics: umami …`). A refusal from Umami usually means that the website isn't in the team. **Stop and report** if the figures differ from Umami's own, or if a tenant without `analytics` shows the page.

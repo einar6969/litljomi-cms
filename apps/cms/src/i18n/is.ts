@@ -185,7 +185,6 @@ export const is = {
   // decided in editor/overview.ts (singular when n ends in 1 but not in 11).
   overview: {
     viewSite: 'Skoða vef',
-    live: 'Í loftinu',
     lastPublished: 'Síðast birt',
     upToDate: 'Vefurinn þinn er uppfærður.',
     nothingPublished: 'Ekkert hefur verið birt enn.',
@@ -199,8 +198,6 @@ export const is = {
     showAll: 'Sýna allar',
     altMissingOne: '{n} mynd vantar alt-texta.',
     altMissingMany: '{n} myndir vantar alt-texta.',
-    altLinkOne: 'Skoða myndina',
-    altLinkMany: 'Skoða myndirnar',
   },
   // The start page of I.2 (Einar, 2026-12-18). DRAFT, every string, for the copy batch. `{n}`, `{d}`
   // are numbers (singular when n ends in 1 but not in 11, editor/overview.ts); `{title}` an entry's.
@@ -230,10 +227,7 @@ export const is = {
     inDaysOne: 'eftir {d} dag',
     inDaysMany: 'eftir {d} daga',
     today: 'í dag',
-    trashLink: 'Skoða ruslakörfuna',
-    altLink: 'Skoða myndirnar',
     activity: 'Virkni',
-    activityWindow: 'Síðustu 30 daga',
     noActivity: 'Ekkert hefur breyst síðustu 30 daga.',
     legend: { published: 'birt', saved: 'vistað', trashed: 'í ruslakörfu' },
     // „Þú birtir …“ and „Anna Jónsdóttir birti …“: the verb after „Þú“, and after a name.
