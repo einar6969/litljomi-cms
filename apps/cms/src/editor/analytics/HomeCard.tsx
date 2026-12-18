@@ -57,9 +57,6 @@ export async function HomeCard({ summary, resolve, tenantSlug, analyticsHref }: 
       <section className="home-card home-top" aria-labelledby="home-top-h">
         <div className="home-card-h">
           <h2 id="home-top-h">{t.home.top}</h2>
-          <Link href={analyticsHref} className="home-more" prefetch={false}>
-            {t.home.openAnalytics} →
-          </Link>
         </div>
         {featured?.entry ? (
           <Link href={featured.entry.href} className="home-featured" prefetch={false}>
