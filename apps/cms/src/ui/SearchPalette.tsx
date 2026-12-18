@@ -25,7 +25,8 @@ const fold = (text: string) => text.toLocaleLowerCase('is');
  * (ui/Sidebar.tsx), so no page pays for it. The places are filtered here, with nothing read; from two
  * characters the titles of the tenant's entries are searched through the `search` route, 200 ms after
  * the last keystroke, the request before aborted. Nothing is kept: each search asks afresh. What is typed
- * also finds the types a new entry can be made of (`creates`), last in the list. A combobox over one
+ * also finds the types a new entry can be made of (`creates`), last in the list and never marked by
+ * themselves, so that a quick Enter after a search makes nothing. A combobox over one
  * listbox: the arrows move, Enter opens, Escape closes.
  */
 export default function SearchPalette({ tenantSlug, places, creates = [], onClosed, returnFocus }: { tenantSlug: string; places: SearchPlace[]; creates?: NewEntryType[]; onClosed: () => void; returnFocus: RefObject<HTMLElement | null> }) {
@@ -34,7 +35,8 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
   const [q, setQ] = useState('');
   const [result, setResult] = useState<Result | null>(null);
   const [loading, setLoading] = useState(false);
-  const [active, setActive] = useState(0);
+  // The option Enter takes. Null where the only ones would make an entry: that is chosen, never met.
+  const [active, setActive] = useState<number | null>(0);
   const query = q.trim();
 
   useEffect(() => {
@@ -68,13 +70,16 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
   const shownPlaces = useMemo(() => (query === '' ? places : places.filter((place) => fold(place.label).includes(fold(query)))), [places, query]);
   const hits = result && result !== 'error' ? result.hits : [];
   const shownCreates = useMemo(() => (query === '' ? [] : creates.filter((type) => fold(`${type.create} ${type.label}`).includes(fold(query)))), [creates, query]);
-  const { state: creating, create } = useCreateEntry(tenantSlug);
+  const { state: creating, create, clear } = useCreateEntry(tenantSlug);
+  // A failure is about what was chosen, not about what is typed next.
+  useEffect(clear, [clear, query]);
   type Option = { href: string } | { type: string };
   const options = useMemo<Option[]>(() => [...shownPlaces.map(({ href }) => ({ href })), ...hits.map(({ href }) => ({ href })), ...shownCreates.map(({ type }) => ({ type }))], [shownPlaces, hits, shownCreates]);
-  useEffect(() => setActive(0), [query, result]);
+  const reachable = shownPlaces.length + hits.length;
+  useEffect(() => setActive(reachable > 0 ? 0 : null), [query, result, reachable]);
 
   const go = async (option: Option | undefined, close: () => void) => {
-    if (!option) return;
+    if (!option || creating === 'creating') return;
     if ('href' in option) router.push(option.href);
     // A failure is said here, with the search still open.
     else if (!(await create(option.type))) return;
@@ -84,10 +89,11 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
     if (options.length === 0) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
-      setActive((index) => (index + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length);
+      const down = event.key === 'ArrowDown';
+      setActive((index) => (index === null ? (down ? 0 : options.length - 1) : (index + (down ? 1 : options.length - 1)) % options.length));
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      void go(options[active], close);
+      if (active !== null) void go(options[active], close);
     }
   };
   const optionId = (index: number) => `${listId}-${index}`;
@@ -113,7 +119,7 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
               aria-expanded={options.length > 0}
               aria-controls={listId}
               aria-autocomplete="list"
-              aria-activedescendant={options.length > 0 ? optionId(active) : undefined}
+              aria-activedescendant={active !== null && options.length > 0 ? optionId(active) : undefined}
               aria-label={t.search.label}
               placeholder={t.search.placeholder}
               autoComplete="off"

@@ -47,12 +47,17 @@ type Props = {
 export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, manual, filtered, fieldLabels, detailLabel, dateLabel, icon, toolbar, empty }: Props) {
   const [view, setView] = useState(drawn);
   // A page brought back by the browser's Back, or read ahead, may have been drawn in an earlier choice.
-  useLayoutEffect(() => setView(chosenView(views, rememberedView(document.cookie))), [views]);
+  // Where the browser keeps no cookie, the choice lasts as long as the page.
+  useLayoutEffect(() => {
+    const remembered = rememberedView(document.cookie);
+    if (remembered !== undefined) setView(chosenView(views, remembered));
+  }, [views]);
   const choose = (next: EntryView) => {
     setView(next);
     document.cookie = viewCookie(path, next, window.location.protocol === 'https:');
   };
   const pictures = useEntryPictures(tenantSlug, rows.map((row) => row.media));
+  // Held here, whatever the view and for every list (a hook can't be asked for sometimes).
   const order = useEntryMoves(rows);
   const moves = manual ? order : null;
   const shown = moves ? moves.order : rows;

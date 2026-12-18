@@ -176,9 +176,31 @@ describe('the search palette', () => {
     expect(createEntryAction).not.toHaveBeenCalled();
     await press('ArrowUp');
     expect(selected()).toBe('Ný frétt');
-    await press('Enter');
+    // Pressed twice before the page has drawn the first.
+    await act(async () => {
+      for (let i = 0; i < 2; i += 1) input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
     expect(createEntryAction).toHaveBeenCalledExactlyOnceWith('acme', 'news');
     expect(push).toHaveBeenCalledExactlyOnceWith('/t/acme/news/e9');
+  });
+
+  it('makes nothing on a quick Enter, before the search has answered or when it finds nothing', async () => {
+    reply = async () => Response.json({ hits: [] });
+    await type('ný frétt');
+    expect(options()).toEqual(['Ný frétt']);
+    expect(selected()).toBeUndefined();
+    expect(input().hasAttribute('aria-activedescendant')).toBe(false);
+    await press('Enter');
+    await wait(250);
+    expect(status()).toBe(t.search.none);
+    await press('Enter');
+    expect(createEntryAction).not.toHaveBeenCalled();
+    // Chosen on purpose, it is made.
+    createEntryAction.mockResolvedValue({ entryId: 'e9' });
+    await press('ArrowDown');
+    expect(selected()).toBe('Ný frétt');
+    await press('Enter');
+    expect(createEntryAction).toHaveBeenCalledExactlyOnceWith('acme', 'news');
   });
 
   it('stays open and says so when the entry could not be made', async () => {
@@ -190,5 +212,9 @@ describe('the search palette', () => {
     expect(status()).toBe(t.entries.createFailed);
     expect(push).not.toHaveBeenCalled();
     expect(input()).not.toBeNull();
+    // What is typed next is not told of it.
+    await type('jól');
+    await wait(250);
+    expect(status()).toBe('');
   });
 });

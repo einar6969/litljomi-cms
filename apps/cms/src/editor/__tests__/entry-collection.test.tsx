@@ -202,6 +202,15 @@ describe('the views of a list', () => {
     expect(cards()).toHaveLength(3);
   });
 
+  it('keeps the choice through the page’s own refreshes where the browser keeps no cookie', async () => {
+    const kept = vi.spyOn(document, 'cookie', 'set').mockImplementation(() => undefined);
+    await render(ROWS, false, { views: ['table', 'grid'] });
+    await click(viewButton(t.library.view.grid));
+    await render([...ROWS], false, { views: ['table', 'grid'] });
+    expect(cards()).toHaveLength(3);
+    kept.mockRestore();
+  });
+
   it('opens each entry from its whole card, without reading any ahead', async () => {
     prefetched.clear();
     await render(ROWS, false, { views: ['grid'], manual: false });

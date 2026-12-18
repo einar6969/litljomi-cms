@@ -30,13 +30,12 @@ export const inOneColumn = (rects: readonly Pick<DOMRect, 'left'>[]): boolean =>
 const itemsIn = (root: HTMLElement | null): HTMLElement[] => [...(root?.querySelectorAll<HTMLElement>(':scope > [data-item-key]') ?? [])];
 
 /**
- * Reordering by dragging, with pointer events. The item
- * stays where it is and dims; its picture (`data-drag-picture`) follows the pointer, and a line shows
- * where it will land. Nothing on the page moves until it is dropped, and Escape leaves the order as it
+ * Reordering by dragging, with pointer events. The item stays where it is and dims; its picture
+ * (`data-drag-picture`) follows the pointer, and a line shows where it will land. Nothing on the page moves until it is dropped, and Escape leaves the order as it
  * was. A mouse may drag the whole card; a finger, which scrolls the page, and a pen only the handle.
  * `axis`: how the items stand; `auto` looks, for a grid that is one column where it is narrow.
  */
-export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTMLElement | null>; axis: 'grid' | 'list' | 'auto'; gap: number; onMove: (from: number, to: number) => void }): DragOrder {
+export function useDragOrder({ root, axis, onMove }: { root: RefObject<HTMLElement | null>; axis: 'grid' | 'list' | 'auto'; onMove: (from: number, to: number) => void }): DragOrder {
   const [dragging, setDragging] = useState<string | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
   const picture = useRef<HTMLDivElement>(null);
@@ -57,7 +56,8 @@ export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTML
       const r = rects[near]!;
       const stacked = axis === 'list' || (axis === 'auto' && inOneColumn(rects));
       const after = stacked ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
-      const half = gap / 2;
+      // The line stands in the middle of the space the stylesheet leaves between items.
+      const half = (parseFloat(getComputedStyle(root.current!).columnGap) || 0) / 2;
       return {
         index: near + (after ? 1 : 0),
         mark:
@@ -66,7 +66,7 @@ export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTML
             : { left: (after ? r.right + half : r.left - half) - 1, top: r.top, width: 2, height: r.height },
       };
     },
-    [root, axis, gap],
+    [root, axis],
   );
 
   const start = useCallback<Start>(

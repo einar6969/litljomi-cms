@@ -15,8 +15,6 @@ import { initialsOf } from './initials';
 import type { EntryMoves } from './use-entry-moves';
 
 const o = t.entries.order;
-/** The space between two cards (list.css, `.tiles`), which the line of a drop stands in. */
-const GAP = 14;
 
 type Props = {
   /** Image cards, or compact cards for entries known by name. */
@@ -53,10 +51,10 @@ function Plain({ view, rows, pictures, icon }: Omit<Props, 'moves'>) {
 
 function Ordered({ view, rows, pictures, icon, moves }: Props & { moves: EntryMoves }) {
   const root = moves.root as RefObject<HTMLOListElement | null>;
-  const drag = useDragOrder({ root, axis: 'auto', gap: GAP, onMove: moves.shift });
+  const drag = useDragOrder({ root, axis: 'auto', onMove: moves.shift });
   useSettle(root, rows.map((row) => row.id).join());
   // A drag begins only where its end could be saved.
-  const ready = moves.ready ? drag : { ...drag, start: () => undefined };
+  const guarded = moves.ready ? drag : { ...drag, start: () => undefined };
   return (
     <>
       <ol ref={root} className={`tiles tiles-${view}`} aria-describedby="entry-order-help">
@@ -64,14 +62,14 @@ function Ordered({ view, rows, pictures, icon, moves }: Props & { moves: EntryMo
           const name = row.title ?? t.entries.untitled;
           const way = (s: string) => s.replace('{title}', name);
           return (
-            <li key={row.id} id={entryRowId(row.id)} data-entry-row={row.id} data-item-key={row.id} data-dragging={drag.dragging === row.id ? '' : undefined} onPointerDown={(e) => ready.start(e, index)}>
+            <li key={row.id} id={entryRowId(row.id)} data-entry-row={row.id} data-item-key={row.id} data-dragging={drag.dragging === row.id ? '' : undefined} onPointerDown={(e) => guarded.start(e, index)}>
               <Tile view={view} row={row} pictures={pictures} icon={icon} justDragged={drag.justDragged} />
               {/* A press on the tools is not a drag of the card. */}
               <span className="tile-tools" onPointerDown={(e) => e.stopPropagation()}>
                 <span className="tile-n num" aria-hidden="true">
                   {index + 1}
                 </span>
-                <Grip name={`„${name}“`} index={index} drag={ready} move={moves.shift} disabled={moves.disabled} />
+                <Grip name={`„${name}“`} index={index} drag={guarded} move={moves.shift} disabled={moves.disabled} />
                 <button type="button" className="icbtn" aria-label={way(o.moveForward)} disabled={moves.disabled || index === 0} onClick={() => moves.step(index, -1)}>
                   <Icon name="chevronLeft" />
                 </button>

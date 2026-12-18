@@ -82,7 +82,7 @@ export const is = {
   // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
   // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17.
   account: {
-    title: 'Aðgangur', // the sidebar entry, the page's heading, crumb and browser title
+    title: 'Aðgangur', // the sidebar entry, the page's heading and browser title
     site: 'Vefur', // the label of the tenant's name
     sites: 'Vefir', // the same for someone with several
     changePassword: 'Breyta lykilorði', // the form's heading
@@ -385,7 +385,7 @@ export const is = {
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's
     // address as an example: every tenant reads them.
     invalidUrl: 'Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /. Ekki vistað.',
-    // Shortened in Phase II at Einar's word (2026-12-18: the same brevity as Upplýsingar's lines). DRAFT until his final batch.
+    // Shortened in Phase II at Einar's word (2026-12-18): the brevity of Upplýsingar's lines. DRAFT until he approves the words.
     linkHelp: 'Vefslóð (https://…) eða slóð á vefnum sem byrjar á /.',
     // M2-07: a stored value of the wrong type (written outside this form) is shown, never silently replaced.
     invalidStored: 'Vistaða gildið passar ekki við þennan reit. Veldu eða sláðu inn nýtt gildi.',

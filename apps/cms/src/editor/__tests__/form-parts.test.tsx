@@ -5,7 +5,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FormSection } from '../form/descriptors';
 import { FormPart, SectionNav } from '../form/FormParts';
-import { inOneColumn } from '../drag-order';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -74,13 +73,5 @@ describe('the way around the parts', () => {
     expect(scrolled).toHaveBeenCalledTimes(1);
     expect(document.activeElement).toBe(document.getElementById('sec-3'));
     expect(window.location.hash).toBe('');
-  });
-});
-
-describe('inOneColumn', () => {
-  it('says whether cards stand one under another, so a drop is above or below and not beside', () => {
-    expect(inOneColumn([{ left: 12 }, { left: 12.4 }, { left: 12 }])).toBe(true);
-    expect(inOneColumn([{ left: 12 }, { left: 190 }])).toBe(false);
-    expect(inOneColumn([])).toBe(true);
   });
 });

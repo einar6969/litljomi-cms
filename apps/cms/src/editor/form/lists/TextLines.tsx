@@ -23,7 +23,7 @@ const NEAR = 20;
 export function TextLines({ id, label, required, value, onChange, of, min, max, firstLabel }: FieldProps) {
   const list = useListItems<string>({ value, onChange, max, label: of?.label ?? label });
   const root = useRef<HTMLOListElement>(null);
-  const drag = useDragOrder({ root, axis: 'list', gap: 0, onMove: list.move });
+  const drag = useDragOrder({ root, axis: 'list', onMove: list.move });
   useSettle(root, list.items.map((item) => item._key).join());
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();
