@@ -62,7 +62,6 @@ const ACTIVITY_READ = 24;
 export const DRAFTS_SHOWN = 3;
 /** The trash warning: entries deleted for good within this many days. */
 export const TRASH_WARNING_DAYS = 7;
-/** Trashed entries read for the timeline and the warning: the window holds few. */
 /** The waiting entries the start page lists before „Sýna allar“. */
 export const WAITING_SHOWN = 8;
 /** The `.in('id', ...)` list goes in the URL, so it stays short. */
