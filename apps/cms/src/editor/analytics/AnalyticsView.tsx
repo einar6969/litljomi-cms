@@ -19,8 +19,10 @@ import {
   type SummaryResult,
 } from '@/lib/analytics/range';
 import { Notice } from '@/ui/Notice';
+import { onSignOut } from '../unsaved';
 import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
 import { fetchRange } from './fetch-range';
+import { reloadPage } from './reload';
 import { changeLine, changePercent, formatCount, periodLine } from './format';
 import { valueScale } from './scale';
 import { createAnalyticsStore, prefetchInTurn, type AnalyticsStore } from './store';
@@ -82,7 +84,21 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
       off();
       store.close();
     };
+    // Runs once per mounted view (keyed by tenant), when `selected` is still `initialRange`, which
+    // the seed effect below reads; under StrictMode's double run the seed runs again after it.
   }, [store]);
+
+  // A sign-out in this or another tab of the browser (decision 101.1): forget every period held,
+  // and load the page again, so the server, not the held figures, decides what the tab may show.
+  useEffect(
+    () =>
+      onSignOut(() => {
+        store.close();
+        changed();
+        reloadPage();
+      }),
+    [store],
+  );
 
   useEffect(() => {
     let gone = false;
@@ -123,7 +139,7 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
   // The overview's figures, and the lists': both of the range in view, or none.
   const overview = view.state === 'ok' ? view.data : view.state === 'loading' || view.state === 'error' ? view.summary : null;
   const lists = view.state === 'ok' ? view.data : null;
-  const window_ = overview ? windowOf(overview) : umamiDateRange(selected, new Date(today));
+  const window_ = overview ? windowOf(overview, today) : umamiDateRange(selected, new Date(today));
   const dates = overview ? overview.days.map((d) => d.date) : windowDates(window_.startAt, window_.endAt);
   const state = view.state === 'ok' ? (view.refreshing ? 'refreshing' : 'ok') : view.state === 'loading' && overview ? 'summary' : view.state;
   const tabs = RANGE_DAYS.map((days) => ({
@@ -166,10 +182,10 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
 }
 
 /** The window the figures were read for, from their own days, so the dates shown are always theirs. */
-function windowOf(data: Summary): { startAt: number; endAt: number } {
+function windowOf(data: Summary, today: number): { startAt: number; endAt: number } {
   const first = data.days[0]?.date;
   const last = data.days.at(-1)?.date;
-  if (!first || !last) return umamiDateRange(data.range, new Date());
+  if (!first || !last) return umamiDateRange(data.range, new Date(today));
   return {
     startAt: Date.parse(`${first}T00:00:00Z`),
     endAt: Date.parse(`${last}T00:00:00Z`) + DAY_MS - 1,

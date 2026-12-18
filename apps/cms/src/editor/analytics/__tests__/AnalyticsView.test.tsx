@@ -21,7 +21,11 @@ vi.mock('@/editor/StatusTabs', () => ({
   ),
 }));
 
+const reloadPage = vi.hoisted(() => vi.fn());
+vi.mock('../reload', () => ({ reloadPage }));
+
 const { AnalyticsView } = await import('../AnalyticsView');
+const { announceSignOut } = await import('../../unsaved');
 const { FRESH_MS } = await import('../store');
 
 // 2026-12-17 14:30 in Reykjavík.
@@ -314,5 +318,21 @@ describe('AnalyticsView', () => {
     root = createRoot(container);
     await open(30);
     expect(stats().dataset.state).toBe('loading');
+  });
+
+  it('forgets every range it holds and loads the page again when the browser signs out, in this tab or another', async () => {
+    const answer = await open(30);
+    await answer(figures(30));
+    await click(7);
+    await asked[0]!.answer(figures(7));
+    expect(text()).toContain('707');
+    reloadPage.mockClear();
+    // announceSignOut runs this tab's listeners, as the broadcast from another tab does.
+    await act(async () => announceSignOut());
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+    expect(stats().dataset.state).toBe('loading');
+    expect(text()).not.toContain('707');
+    await click(30);
+    expect(text()).not.toContain('3.030');
   });
 });
