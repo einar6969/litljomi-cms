@@ -1293,6 +1293,6 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     1. **The start page reads the 30 days' figures** where the module names the website: three requests to Umami, in a panel of its own that nothing else waits for. It narrows 100.4; the rest of 100 and 101 stands.
     2. **The timeline shows delivered publications only,** saves by who saved, and moves to the trash; nothing before the data has it.
     3. **The most viewed are matched to published entries** by the module's own addresses, from the published slug and order, never a draft's.
-    4. **Who the editors are is read only after the session and the tenant are confirmed,** and the start page gets names, never addresses.
+    4. **Who the editors are is read only after the session and the tenant are confirmed.** Whether the start page may show names without their addresses (§4.4's Guarantee) is not settled here: it waits for Einar's ruling.
     5. **Universal search** is `/t/<tenant>/search`, by title, under the editor's session; `search` can't be a type's name.
 
