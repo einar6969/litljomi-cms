@@ -776,23 +776,7 @@
     min-width: 0;
   }
 
-  /* ---- a wide form, and its fields side by side ---- */
-  .page-wide .bar-row,
-  .page-wide .bar-notes,
-  .page-wide .ed-page {
-    max-width: 1136px;
-  }
-
-  .page-wide .ed-page {
-    padding-top: 28px;
-  }
-
-  .ed-head.sr-only + .ed-sec {
-    margin-top: 0;
-    padding-top: 0;
-    border-top: 0;
-  }
-
+  /* ---- a form's fields side by side ---- */
   .ed-cols {
     display: grid;
     gap: 32px 40px;
@@ -816,34 +800,7 @@
     }
   }
 
-  /* ---- a workspace's tabs, in the bar ---- */
-  .bar-scoped .bar-row {
-    padding-bottom: 0;
-  }
-
-  .bar-scoped .bar-name {
-    flex: 0 1 auto;
-  }
-
-  .bar-scoped .bar-notes:empty {
-    display: none;
-  }
-
-  .bar-tabs {
-    max-width: 1136px;
-    margin: 0 auto;
-    padding: 0 48px;
-  }
-
-  .bar-tabs ul {
-    gap: 24px;
-  }
-
-  .bar-tabs .tab {
-    gap: 8px;
-    margin-bottom: 0;
-  }
-
+  /* ---- a workspace: its tabs' notes, and what is said of its other pages ---- */
   .tab-note {
     display: inline-flex;
     align-items: center;
@@ -868,14 +825,8 @@
     display: flex;
     align-items: flex-start;
     gap: 8px;
-    max-width: 1136px;
-    margin: 0 auto;
-    padding: 10px 48px;
-    box-shadow:
-      0 0 0 100vmax var(--subtle),
-      0 -1px 0 100vmax var(--border);
-    clip-path: inset(-1px -100vmax 0);
-    background: var(--subtle);
+    padding: 10px 16px;
+    border-top: 1px solid var(--border);
     font-size: 13px;
     line-height: 18px;
   }
@@ -883,20 +834,6 @@
   .bar-others .ic {
     margin-top: 1px;
     color: var(--ink-muted);
-  }
-
-  @media (max-width: 1023px) {
-    .bar-scoped .bar-row {
-      padding-bottom: 0;
-    }
-
-    .bar-tabs {
-      padding: 0 20px;
-    }
-
-    .bar-others > p {
-      padding-inline: 20px;
-    }
   }
 
   @media (max-width: 767px) {

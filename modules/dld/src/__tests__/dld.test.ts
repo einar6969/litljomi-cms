@@ -29,6 +29,12 @@ describe('dld module', () => {
     expect(dld.branding.name).toBe('Dagný Land Design');
     expect(dld.types.map((t) => t.name)).toEqual(['project', 'news', 'person', 'home', 'contact', 'services', 'site-images']);
     expect(structureItems(dld).map((s) => s.type)).toEqual(['project', 'news', 'person', 'home', 'services', 'site-images', 'contact']);
+    // Decision 103.2: the views are the module's to choose; the first is the default.
+    expect(structureItems(dld).filter((s) => !s.singleton).map((s) => [s.create, s.views])).toEqual([
+      ['Nýtt verk', ['table', 'grid']],
+      ['Ný frétt', ['table', 'grid']],
+      ['Nýr starfsmaður', ['cards']],
+    ]);
     for (const t of ['home', 'contact', 'services', 'site-images']) expect(isSingleton(dld, t)).toBe(true);
     for (const t of ['project', 'news', 'person']) expect(isSingleton(dld, t)).toBe(false);
   });

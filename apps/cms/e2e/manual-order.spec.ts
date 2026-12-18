@@ -24,7 +24,7 @@ const label = (s: string, title: string) => s.replace('{title}', title);
 async function createPartner(page: Page, name: string): Promise<void> {
   await page.goto('/t/demo/partner');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Partners');
-  await page.getByRole('button', { name: t.entries.new }).click();
+  await page.getByRole('button', { name: 'New partner' }).click();
   await page.waitForURL(PARTNER_URL);
   await page.getByLabel('Name').fill(name);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);

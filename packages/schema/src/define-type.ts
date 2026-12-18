@@ -57,6 +57,10 @@ export interface TypeShortcut {
 export interface TypeSection<K extends string = string> {
   label: string;
   fields: readonly K[];
+  /** A line under the heading: where on the site the section's content shows, say. */
+  help?: string;
+  /** Short fields (and a group's) two and two, where the window has room; the rest take the whole width. */
+  columns?: 2;
 }
 
 // F defaults to `any`, not `Record<string, AnyFieldKind>`: `keyof F` in `preview` and `orderBy` makes
@@ -142,6 +146,8 @@ function assertSections(name: string, fields: Record<string, AnyFieldKind>, sect
   const seen = new Set<string>();
   for (const section of sections) {
     if (typeof section?.label !== 'string' || section.label.trim() === '') throw new Error(`defineType: type "${name}" has a section without a label`);
+    if (section.help !== undefined && (typeof section.help !== 'string' || section.help.trim() === '')) throw new Error(`defineType: type "${name}"'s section "${section.label}" has an empty help`);
+    if (section.columns !== undefined && section.columns !== 2) throw new Error(`defineType: type "${name}"'s section "${section.label}" can only have 2 columns`);
     if (!Array.isArray(section.fields)) throw new Error(`defineType: type "${name}"'s section "${section.label}" has no list of fields`);
     for (const key of section.fields) {
       if (!Object.hasOwn(fields, key)) throw new Error(`defineType: type "${name}"'s section "${section.label}" names "${key}", which is not a field`);

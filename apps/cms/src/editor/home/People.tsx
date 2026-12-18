@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { ActivityDay, ActivityEvent } from '@/editor/activity';
 import { editingHref, structureLabel } from '@/editor/structure';
 import { EntryThumb } from '@/editor/EntryThumb';
+import { initialsOf } from '@/editor/initials';
 import { isSingular } from '@/editor/overview';
 import { t } from '@/i18n/is';
 import { formatDate, formatDayMonth, formatTime, reykjavikParts } from '@/lib/icelandic-date';
@@ -28,12 +29,6 @@ function whoIs(actor: string | null, people: People, publication: boolean): Who 
   if (person?.litljomi) return publication ? { label: t.home.litljomi, initials: 'L', tone: 'litljomi', you: false } : null;
   if (person?.name) return { label: person.name, initials: initialsOf(person.name), tone: 'other', you: false };
   return { label: t.home.otherEditor, initials: '', tone: 'unknown', you: false };
-}
-
-function initialsOf(name: string | null): string {
-  if (!name) return '';
-  const parts = name.trim().split(/\s+/);
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase();
 }
 
 /** „Í dag“, „Í gær“, or the date: a day heading of the timeline. */

@@ -25,8 +25,8 @@
 }
 
 :root {
-  /* Surfaces, by role. The backdrop is the grey the editor's floating panels stand on (shell.css);
-     the canvas is the white behind content inside them. */
+  /* Surfaces, by role. The backdrop is the grey the editor's pages stand on (shell.css); a surface is
+     the white under content. */
   --backdrop: #f1f1f1;
   --canvas: #ffffff;
   --surface: #ffffff;
@@ -34,6 +34,8 @@
   --subtle: #f7f7f7;
   --muted: #f1f1f1;
   --hover: #f4f4f4;
+  /* Under a control of joined parts, on the backdrop. */
+  --track: #e4e4e4;
   /* Lines: hairlines, and the 3:1 a control's edge needs (WCAG 1.4.11). */
   --border: #ececec;
   --border-strong: #d4d4d4;
@@ -68,6 +70,10 @@
   --chip-up: #29774b;
   --chip-down-bg: #f8dfe0;
   --chip-down: #9e4a42;
+  /* Corners: a control, a card among others, a surface of the page. */
+  --r-control: 6px;
+  --r-card: 16px;
+  --r-surface: 20px;
   --sh-1: 0 1px 2px rgba(0, 0, 0, 0.04);
   --sh-3: 0 1px 2px rgba(0, 0, 0, 0.06), 0 16px 40px -12px rgba(0, 0, 0, 0.18);
   --display: 'Geist', ui-sans-serif, system-ui, sans-serif;
@@ -78,6 +84,12 @@
   --control-h: 40px;
   --control-h-sm: 32px;
   --icon-btn: 36px;
+  /* What a phone's corners, camera and home indicator take of each edge (0 elsewhere): the editor's
+     pages fill the screen (viewport-fit, the tenant layout), so what stands at an edge adds it. */
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
 
   /* Motion (docs/design-system.md): colour and opacity for hover and focus; a short ease-out for
      what opens, closes or changes state. Nothing bounces or travels for decoration. */
@@ -224,7 +236,7 @@
     min-height: var(--control-h);
     padding: 9px 12px;
     border: 1px solid var(--control);
-    border-radius: 6px;
+    border-radius: var(--r-control);
     background: var(--surface);
     color: var(--ink);
     font: 400 14px/20px var(--body);
@@ -291,7 +303,7 @@
     min-height: var(--control-h);
     padding: 0 14px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--r-control);
     background: var(--surface);
     color: var(--ink);
     font: 500 14px/20px var(--body);

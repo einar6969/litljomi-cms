@@ -5,6 +5,7 @@ import { createEditorClient } from '@/lib/supabase/server';
 import { listMyTenants } from '@/lib/tenant';
 import { getMark } from '@/modules/registry';
 import { pendingInvitationsOfVisitor } from '@/privileged/editors/editors-route';
+import { PageHeader } from '@/ui/PageHeader';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
@@ -34,18 +35,16 @@ export default async function TenantPicker() {
   if (tenants.length === 0 && (await invitationWaits())) redirect('/invitation');
   return (
     <Shell sidebar={<Sidebar account={{ email, name, href: '/account' }} />}>
-      <TopBar title={t.app.title} crumbs={[{ label: t.tenants.title }]} />
+      <TopBar title={t.app.title} />
       <main className="page page-chooser">
-        <div className="hello">
-          <h1>{t.tenants.title}</h1>
-        </div>
+        <PageHeader title={t.tenants.title} />
         {tenants.length === 0 ? (
           <div className="card empty">
             <Cloud />
             <p>{t.tenants.none}</p>
           </div>
         ) : (
-          <ul className="chooser">
+          <ul className="card chooser">
             {tenants.map((tenant) => (
               <li key={tenant.id}>
                 <a href={`/t/${encodeURIComponent(tenant.slug)}`} className="tr">

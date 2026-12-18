@@ -129,14 +129,14 @@ describe('labak menu and types', () => {
       {
         group: 'Efni',
         items: [
-          { type: 'news', label: 'Fréttir' },
-          { type: 'cake', label: 'Kaka ársins' },
+          { type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper' },
+          { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', icon: 'cake' },
         ],
       },
       {
         group: 'Sambandið',
         items: [
-          { type: 'member', label: 'Félagsmenn' },
+          { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', icon: 'users' },
           { type: 'board', label: 'Stjórn', singleton: true },
           { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
         ],

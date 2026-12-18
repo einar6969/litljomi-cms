@@ -3,7 +3,7 @@ import { LinkPending } from '@/ui/LinkPending';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { t } from '@/i18n/is';
 import { entryRowId } from './entry-url';
-import { EntryThumb } from './EntryThumb';
+import { EntryPicture, type Pictures } from './EntryThumb';
 import { RowActions } from './RowActions';
 
 /** One row of an entry list, prepared by the page (no data from the database beyond what it shows). */
@@ -39,6 +39,24 @@ export function entrySummary(shown: number, total: number, limit: number): strin
   return (singular(total) ? s.one : s.many).replace('{n}', String(total));
 }
 
+/** After the summary, when nothing narrows the list: what waits, each with the mark its status has. */
+export function WaitingSummary({ changed, drafts }: { changed: number; drafts: number }) {
+  return (
+    <>
+      {changed > 0 ? (
+        <span className="lede-part" data-tone="warning">
+          {t.entries.waiting.replace('{n}', String(changed))}
+        </span>
+      ) : null}
+      {drafts > 0 ? (
+        <span className="lede-part" data-tone="draft">
+          {(singular(drafts) ? t.entries.draftOne : t.entries.draftMany).replace('{n}', String(drafts))}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * A row's cells, the same in the plain and the manually ordered list: its title with the quiet
  * actions, its date when the type has one (`withDate`), its status and when it was last changed.
@@ -48,13 +66,13 @@ export function EntryCells({
   withDate = false,
   withDetail = false,
   fieldLabels,
-  tenantSlug,
+  pictures,
 }: {
   row: ListRow;
   withDate?: boolean;
   withDetail?: boolean;
   fieldLabels: Readonly<Record<string, string>>;
-  tenantSlug: string;
+  pictures: Pictures;
 }) {
   const titleId = `${entryRowId(row.id)}-t`;
   return (
@@ -63,7 +81,7 @@ export function EntryCells({
         <div className="row-title">
           {/* The picture is inside the link, so it never parts from the title when the title wraps. */}
           <Link id={titleId} href={row.href} prefetch={false} className={row.title ? 't' : 't text-muted'}>
-            {row.media !== undefined ? <EntryThumb tenantSlug={tenantSlug} assetId={row.media} /> : null}
+            {row.media !== undefined ? <EntryPicture pictures={pictures} assetId={row.media} /> : null}
             <span>{row.title ?? t.entries.untitled}</span>
             <LinkPending />
           </Link>

@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
-import type { NavSection } from '@/editor/structure';
+import type { NavSection, NewEntryType } from '@/editor/structure';
 import { onSignOut } from '@/editor/unsaved';
 import { t } from '@/i18n/is';
 import { HelpDialog } from './HelpDialog';
@@ -25,6 +25,8 @@ type Props = {
    */
   tenant?: { slug: string; name: string; documents?: boolean; mark?: string; analytics?: boolean };
   sections?: NavSection[];
+  /** The types the search offers to make an entry of. */
+  creates?: NewEntryType[];
   /**
    * The signed-in account: its name and address, shown in the account entry, and where that entry
    * leads. Without a name the entry says „Aðgangur“ over the address.
@@ -47,7 +49,7 @@ function NavLink({ href, here, children }: { href: string; here: boolean; childr
  * media library and trash, help, and the account entry, which says who is signed in (their name and
  * address) and opens the account page ("Skrá út" is there).
  */
-export function Sidebar({ tenant, sections = [], account }: Props) {
+export function Sidebar({ tenant, sections = [], creates = [], account }: Props) {
   const pathname = usePathname();
   // While an editor page is open the tab listens for a sign-out in another tab; the tab's copies of
   // unsaved changes are removed then (unsaved.ts), whether or not a form is open.
@@ -76,10 +78,10 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
   }, [hasTenant, close]);
   const places: SearchPlace[] = tenant
     ? [
-        ...sections.flatMap((section) => section.items.map((item) => ({ label: item.label, href: `${base}/${encodeURIComponent(item.type)}` }))),
-        { label: tenant.documents ? t.library.titleDocuments : t.library.title, href: `${base}/assets` },
-        { label: t.trash.title, href: `${base}/trash` },
-        ...(tenant.analytics ? [{ label: t.analytics.title, href: `${base}/analytics` }] : []),
+        ...sections.flatMap((section) => section.items.map((item) => ({ label: item.label, href: `${base}/${encodeURIComponent(item.type)}`, icon: item.icon ?? 'file' }) as const)),
+        { label: tenant.documents ? t.library.titleDocuments : t.library.title, href: `${base}/assets`, icon: 'image' },
+        { label: t.trash.title, href: `${base}/trash`, icon: 'trash' },
+        ...(tenant.analytics ? [{ label: t.analytics.title, href: `${base}/analytics`, icon: 'chart' } as const] : []),
       ]
     : [];
   return (
@@ -114,7 +116,7 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
           </button>
           {searching ? (
             <Suspense fallback={null}>
-              <SearchPalette tenantSlug={tenant.slug} places={places} onClosed={() => setSearching(false)} returnFocus={searchButton} />
+              <SearchPalette tenantSlug={tenant.slug} places={places} creates={creates} onClosed={() => setSearching(false)} returnFocus={searchButton} />
             </Suspense>
           ) : null}
           <nav aria-label={t.tenant.navigation}>

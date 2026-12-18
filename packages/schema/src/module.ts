@@ -75,11 +75,28 @@ export interface ModuleAnalytics {
   umamiWebsiteId: string;
 }
 
+/**
+ * How the editor can show a list: a table; image cards, for entries known by their pictures; compact
+ * cards, for a few entries known by name (people), with or without a picture.
+ */
+export const ENTRY_VIEWS = ['table', 'grid', 'cards'] as const;
+export type EntryView = (typeof ENTRY_VIEWS)[number];
+
+/** The icons a type can have in the editor, each one of ui/Icon's (whose type refuses a set without one). */
+export const ENTRY_ICONS = ['briefcase', 'cake', 'calendar', 'file', 'layers', 'newspaper', 'scale', 'user', 'users'] as const;
+export type EntryIcon = (typeof ENTRY_ICONS)[number];
+
 /** One content type in the editor's navigation. A singleton type has exactly one entry (§10.1). */
 export interface StructureItem {
   type: string;
   label: string;
   singleton?: boolean;
+  /** On a list: the views the editor offers, the first being the default. Without them, the table alone. */
+  views?: readonly EntryView[];
+  /** On a list: the button that makes an entry, whole („Nýtt verk“), so that the core declines no name. */
+  create?: string;
+  /** On a list: the type's icon, where the editor offers to make one. */
+  icon?: EntryIcon;
   /** On a list: the single page that introduces it on the site, edited in place above the list. */
   intro?: StructureIntro;
 }
@@ -143,6 +160,8 @@ export type StructureNode = StructureItem | StructureWorkspace | StructureListWo
 const isGroup = (node: StructureNode): node is StructureGroup => 'group' in node;
 type Ungrouped = Exclude<StructureNode, StructureGroup>;
 const isAnyWorkspace = (node: Ungrouped): node is StructureWorkspace | StructureListWorkspace => 'workspace' in node;
+/** The views of a type's list, the default first. */
+export const entryViews = (m: Pick<ModuleManifest, 'structure'>, type: string): readonly EntryView[] => structureItems(m).find((item) => item.type === type)?.views ?? ['table'];
 /** A workspace holds single pages or lists, never both (`checkStructure`), so its first item says which. */
 const isWorkspace = (node: Ungrouped): node is StructureWorkspace => isAnyWorkspace(node) && node.items[0]?.singleton === true;
 const isListWorkspace = (node: Ungrouped): node is StructureListWorkspace => isAnyWorkspace(node) && node.items[0]?.singleton !== true;
@@ -238,6 +257,11 @@ function checkStructure(m: ModuleManifest): void {
     if (seen.has(item.type)) throw new Error(`structure: type "${item.type}" is listed twice`);
     seen.add(item.type);
     if (blank(item.label)) throw new Error(`structure: type "${item.type}" has no label`);
+    if (item.singleton && (item.views ?? item.create ?? item.icon) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, create or icon`);
+    if (item.create !== undefined && blank(item.create)) throw new Error(`structure: type "${item.type}" has an empty create`);
+    if (item.icon !== undefined && !ENTRY_ICONS.includes(item.icon)) throw new Error(`structure: type "${item.type}" has an unknown icon "${item.icon}"`);
+    if (item.views !== undefined && (item.views.length === 0 || new Set(item.views).size !== item.views.length || item.views.some((view) => !ENTRY_VIEWS.includes(view))))
+      throw new Error(`structure: type "${item.type}"'s views must be one or more of ${ENTRY_VIEWS.join(', ')}, each once`);
   }
 }
 

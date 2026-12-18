@@ -11,6 +11,7 @@ import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getType } from '@/modules/registry';
 import { Icon } from '@/ui/Icon';
+import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 
 type Props = { params: Promise<{ tenant: string; assetId: string }> };
@@ -39,19 +40,20 @@ export default async function AssetPage({ params }: Props) {
   if (!isActive(tenant)) return null;
   const detail = await loadFile(tenant.id, assetId);
   if (!detail) notFound();
-  const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
-  const libraryPath = `${tenantPath}/assets`;
+  const libraryPath = `/t/${encodeURIComponent(tenant.slug)}/assets`;
   return (
     <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: t.library.title, href: libraryPath }, { label: t.asset.title }]} />
+      <TopBar title={tenant.name} />
       <main className="page lib-solo">
-        <div>
-          <Link href={libraryPath} className="back">
-            <Icon name="chevronLeft" />
-            {t.library.detail.back}
-          </Link>
-          <h1>{t.asset.title}</h1>
-        </div>
+        <PageHeader
+          title={t.asset.title}
+          back={
+            <Link href={libraryPath} className="back">
+              <Icon name="chevronLeft" />
+              {t.library.detail.back}
+            </Link>
+          }
+        />
         <AssetDetail
           file={detail.file}
           url={detail.url}

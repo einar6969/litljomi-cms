@@ -9,6 +9,7 @@ import { Dialog } from '@/ui/Dialog';
 import { Field, fieldHelpId } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { SearchField } from '@/ui/SearchField';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
 import { useEditorTenant } from '../form/tenant-context';
 import { StatusTabs } from '../StatusTabs';
@@ -445,15 +446,10 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
         >
           <div className="list-bar picker-tools">
             <StatusTabs label={t.library.filter.label} tabs={tabs} />
-            <form role="search" aria-label={t.entries.filter.label} className="search list-search" onSubmit={submit}>
-              <label htmlFor={`${uid}-search`} className="sr-only">
-                {t.library.search}
-              </label>
-              <Icon name="search" />
-              <input
+            <form role="search" aria-label={t.entries.filter.label} className="list-find" onSubmit={submit}>
+              <SearchField
                 id={`${uid}-search`}
-                type="search"
-                enterKeyHint="search"
+                label={t.library.search}
                 placeholder={t.library.searchShort}
                 maxLength={MAX_QUERY_LENGTH}
                 value={draft}

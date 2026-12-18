@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { t } from '@/i18n/is';
+import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { TenantMark } from '@/ui/TenantMark';
 import { EditorsRow, type EditorsRowProps } from './EditorsRow';
@@ -21,8 +22,6 @@ type Props = {
   sites: AccountSite[];
   /** The tenant's editors and invitations, inside a tenant only. */
   editors?: EditorsRowProps;
-  /** The tenant the page is in, as the kicker over the heading; none outside a tenant. */
-  tenantName?: string;
   /** The sign-out server action, imported by the route so that it is registered there. */
   signOut: () => Promise<void>;
 };
@@ -47,15 +46,12 @@ function Row({ id, label, help, children }: { id: string; label: string; help?: 
  * invitations (decision 94); the password, which opens its form in
  * place; and "Skrá út", which lives here and nowhere else in the editor.
  */
-export function AccountView({ email, name, hasAuthenticator, sites, editors, tenantName, signOut }: Props) {
+export function AccountView({ email, name, hasAuthenticator, sites, editors, signOut }: Props) {
   const a = t.account;
   return (
-    <main className="page page-acct">
-      <div className="hello">
-        {tenantName ? <span className="kicker">{tenantName}</span> : null}
-        <h1>{a.title}</h1>
-      </div>
-      <div className="srows">
+    <main className="page">
+      <PageHeader title={a.title} />
+      <div className="card srows">
         <Row id="acct-name" label={a.name} help={a.nameHelp}>
           <NameRow name={name} />
         </Row>

@@ -7,7 +7,7 @@ import { Icon } from '@/ui/Icon';
 import { OneLine } from '@/ui/OneLine';
 import type { FieldProps } from '../field-registry';
 import { useRefusedItems } from '../refused-items';
-import { Grip, useDragOrder, useSettle } from './drag-order';
+import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
 import { ListFrame, useFocusItem } from './ListFrame';
 import { fill, useListItems } from './list-items';
 
@@ -23,7 +23,7 @@ const NEAR = 20;
 export function TextLines({ id, label, required, value, onChange, of, min, max, firstLabel }: FieldProps) {
   const list = useListItems<string>({ value, onChange, max, label: of?.label ?? label });
   const root = useRef<HTMLOListElement>(null);
-  const drag = useDragOrder({ root, axis: 'list', gap: 0, onMove: list.move });
+  const drag = useDragOrder({ root, axis: 'list', onMove: list.move });
   useSettle(root, list.items.map((item) => item._key).join());
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();

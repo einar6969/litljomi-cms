@@ -1,17 +1,19 @@
-import { introducedBy, withIntro, type StructureNode } from '@litljomi/cms-schema';
+import { introducedBy, withIntro, type EntryIcon, type StructureItem, type StructureNode } from '@litljomi/cms-schema';
 import { t } from '@/i18n/is';
 import { entryHref, type EntryAddress } from './entry-url';
 
 /** `types`: every type the item leads to, for a workspace, which is one item in the sidebar. */
-export type NavItem = { type: string; label: string; singleton: boolean; types?: string[] };
+export type NavItem = { type: string; label: string; singleton: boolean; types?: string[]; create?: string; icon?: EntryIcon };
 export type NavSection = { heading: string; items: NavItem[]; grouped: boolean };
 
 type Ungrouped = Exclude<StructureNode, { group: string }>;
 
-const item = (node: { type: string; label: string; singleton?: boolean | undefined }): NavItem => ({
-  type: node.type,
-  label: node.label,
-  singleton: node.singleton === true,
+const item = ({ type, label, singleton, create, icon }: StructureItem): NavItem => ({
+  type,
+  label,
+  singleton: singleton === true,
+  ...(create ? { create } : {}),
+  ...(icon ? { icon } : {}),
 });
 
 const itemsIn = (node: Ungrouped) => ('workspace' in node ? node.items : [node]);
@@ -43,6 +45,16 @@ function sectionsOf(structure: StructureNode[], itemsOf: (node: Ungrouped) => Na
 
 /** The module's sections with every content type in them: the tenant home's, and where a type is looked up. */
 export const navSections = (structure: StructureNode[]): NavSection[] => sectionsOf(structure, pages);
+
+/** A type an editor can make an entry of: what the button says, and the type's icon. */
+export type NewEntryType = { type: string; label: string; create: string; icon: EntryIcon };
+
+/** The list types, in declared order, with the module's words for a new entry, or the list's own name. */
+export const newEntryTypes = (structure: StructureNode[]): NewEntryType[] =>
+  navSections(structure)
+    .flatMap((section) => section.items)
+    .filter((i) => !i.singleton)
+    .map(({ type, label, create = label, icon = 'file' }) => ({ type, label, create, icon }));
 
 /** The sidebar's sections: the same, with each workspace as one item. */
 export const sidebarSections = (structure: StructureNode[]): NavSection[] => sectionsOf(structure, entrance);

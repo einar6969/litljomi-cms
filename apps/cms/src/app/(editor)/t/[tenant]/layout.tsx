@@ -1,7 +1,8 @@
+import type { Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { supportsDocuments } from '@litljomi/cms-schema';
-import { sidebarSections } from '@/editor/structure';
+import { newEntryTypes, sidebarSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { currentUser } from '@/lib/auth/session';
 import { currentTenant, isActive } from '@/lib/tenant';
@@ -12,6 +13,11 @@ import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
 
 type Props = { children: ReactNode; params: Promise<{ tenant: string }> };
+
+// On a phone the editor fills the screen, and what stands at an edge adds that edge's inset (--safe-*
+// in app/styles/base.css). A software keyboard covers the page instead of squeezing it, so Forskoða
+// and Birta, pinned at the bottom, stay under the keyboard and never over the field being written in.
+export const viewport: Viewport = { viewportFit: 'cover', interactiveWidget: 'resizes-visual' };
 
 // A tenant's editor: the slug is resolved only through api.my_tenants with the editor's session.
 // A tenant the editor is not a member of answers 404, like one that does not exist; a suspended
@@ -24,20 +30,21 @@ export default async function TenantLayout({ children, params }: Props) {
   if (!tenant) notFound();
   const active = isActive(tenant);
   const sections = active ? sidebarSections(getModule(tenant.slug)?.structure ?? []) : [];
+  const creates = active ? newEntryTypes(getModule(tenant.slug)?.structure ?? []) : [];
   // A suspended tenant's pages are not shown, its account page included: the entry leads outside it.
   const account = { email, name, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
   const documents = supportsDocuments(getModule(tenant.slug) ?? { types: [] });
   // „Tölfræði“ only for an active tenant whose module has `analytics` (decision 100).
   const analytics = active && getAnalyticsWebsiteId(tenant.slug) !== undefined;
-  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, mark: getMark(tenant.slug), analytics }} sections={sections} account={account} />;
+  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, mark: getMark(tenant.slug), analytics }} sections={sections} creates={creates} account={account} />;
   return (
     <Shell sidebar={sidebar}>
       {active ? (
         children
       ) : (
         <>
-          <TopBar title={tenant.name} home />
-          <main className="page page-home">
+          <TopBar title={tenant.name} />
+          <main className="page">
             <Notice as="div" tone="warning">
               <h1 className="text-xl">{t.tenant.inactive}</h1>
               <p>{t.tenant.inactiveBody}</p>

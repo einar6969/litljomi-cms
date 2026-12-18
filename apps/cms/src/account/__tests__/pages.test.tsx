@@ -43,7 +43,7 @@ beforeEach(() => {
 describe('the account page in a tenant', () => {
   it('shows the address, the tenant, the password row and "Skrá út" as settings rows', async () => {
     const html = await inTenant();
-    expect(html).toContain(`<span class="kicker">Acme</span><h1>${t.account.title}</h1>`);
+    expect(html).toContain(`<span class="top-name">Acme</span></header><main class="page"><div class="head"><div class="head-t"><h1>${t.account.title}</h1>`);
     const row = (id: string) => new RegExp(`<section class="srow" aria-labelledby="${id}">.*?</section>`).exec(html)?.[0] ?? '';
     expect(row('acct-email')).toContain(`<h2 id="acct-email">${t.login.emailLabel}</h2><p class="help">${t.account.emailHelp}</p>`);
     expect(row('acct-email')).toContain(`<p class="srow-v" data-testid="account-email">${EMAIL}</p>`);

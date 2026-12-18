@@ -77,6 +77,11 @@ export {
   type WorkspaceItem,
   withIntro,
   workspaceOf,
+  entryViews,
+  ENTRY_ICONS,
+  ENTRY_VIEWS,
+  type EntryIcon,
+  type EntryView,
 } from './module.ts';
 export {
   compareSchema,

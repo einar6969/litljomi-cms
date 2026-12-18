@@ -135,8 +135,8 @@ export default defineModule({
     {
       group: 'Content',
       items: [
-        { type: 'event', label: 'Events' },
-        { type: 'partner', label: 'Partners' },
+        { type: 'event', label: 'Events', create: 'New event', icon: 'calendar', views: ['table', 'grid'] },
+        { type: 'partner', label: 'Partners', create: 'New partner', icon: 'users', views: ['table', 'grid'] },
       ],
     },
     {

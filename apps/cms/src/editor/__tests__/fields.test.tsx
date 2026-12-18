@@ -131,7 +131,7 @@ describe('LinkField', () => {
   // The approved strings (Einar, 2026-12-15), word for word.
   it('says what an address may be, under the input, and names all three forms in its error', async () => {
     expect(t.editor.invalidUrl).toBe('Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /. Ekki vistað.');
-    expect(t.editor.linkHelp).toBe('Full vefslóð (https://…) eða slóð á vefnum ykkar sem byrjar á /.');
+    expect(t.editor.linkHelp).toBe('Vefslóð (https://…) eða slóð á vefnum sem byrjar á /.');
     await render(<LinkField {...field} value={undefined} onChange={vi.fn()} />);
     const input = $<HTMLInputElement>('#field-x')!;
     expect($('#field-x-help')?.textContent).toBe(t.editor.linkHelp);

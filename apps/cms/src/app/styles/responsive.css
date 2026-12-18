@@ -7,8 +7,9 @@
       left: 0;
       top: 0;
       bottom: 0;
-      width: 304px;
+      width: calc(304px + var(--safe-l));
       height: auto;
+      padding: calc(12px + var(--safe-t)) 12px calc(12px + var(--safe-b)) calc(12px + var(--safe-l));
       border-right: 0;
       box-shadow: var(--sh-3);
       transform: translateX(-100%);
@@ -44,7 +45,7 @@
       position: absolute;
       z-index: 1;
       right: 6px;
-      top: 10px;
+      top: calc(10px + var(--safe-t));
     }
 
     .app.is-open .scrim {
@@ -55,21 +56,15 @@
       background: rgba(0, 0, 0, 0.42);
     }
 
-    .top,
-    .top-home {
+    .top {
       display: flex;
       align-items: center;
       gap: 2px;
-      min-height: 56px;
-      padding: 0 12px 0 4px;
-    }
-
-    .top-menu {
-      display: inline-grid;
+      min-height: calc(56px + var(--safe-t));
+      padding: var(--safe-t) 12px 0 4px;
     }
 
     .top-name {
-      display: block;
       flex: 1;
       min-width: 0;
       overflow: hidden;
@@ -79,16 +74,12 @@
       white-space: nowrap;
     }
 
-    .crumbs {
-      display: none;
-    }
-
     .back {
-      display: inline-flex;
+      min-height: 44px;
     }
 
     .page {
-      padding: 12px 24px 48px;
+      padding: 8px 20px 48px;
     }
 
     .ed {
@@ -96,8 +87,27 @@
       gap: 12px;
     }
 
-    /* The entry's bar (Ritill-Final-Mobile): one 60 px row at the top, Forskoða and Birta pinned
-       at the bottom. */
+    /* A field reached with the keyboard stays clear of the pinned buttons. */
+    html:has(.bar-acts) {
+      scroll-padding-bottom: 84px;
+    }
+
+    /* The entry's bar: one 60 px row at the top, Forskoða and Birta pinned at the bottom. */
+    .page.page-ed {
+      gap: 12px;
+      padding: 8px 12px 120px;
+    }
+
+    .page-ed > .head,
+    .page-ed > div > .head {
+      padding-inline: 8px;
+    }
+
+    .bar {
+      top: calc(8px + var(--safe-t));
+      overflow: clip;
+    }
+
     .bar-row {
       display: grid;
       grid-template-columns: auto minmax(0, 1fr) auto auto;
@@ -110,6 +120,10 @@
       padding: 6px 6px 6px 2px;
     }
 
+    .bar-row:has(.bar-back[data-home]) {
+      padding-left: 16px;
+    }
+
     .bar-back {
       grid-area: back;
       justify-content: center;
@@ -120,9 +134,7 @@
     }
 
     .bar-back-label,
-    .bar-sep,
-    .bar-gap,
-    .bar[data-scrolled] .bar-name::before {
+    .bar .bar-back + .bar-name::before {
       display: none;
     }
 
@@ -131,11 +143,18 @@
       grid-area: name;
       display: flex;
       align-self: end;
+      max-width: none;
+      min-width: 0;
     }
 
-    .bar-title {
-      font-size: 14px;
-      line-height: 20px;
+    /* A single page's name is its heading, so the bar says it once that is out of view. */
+    .bar:not([data-scrolled]) .bar-back[data-home] + .bar-name {
+      display: none;
+    }
+
+    .bar:not([data-scrolled]) .bar-back[data-home] ~ .bar-side .bar-status {
+      grid-row: 1 / 3;
+      align-self: center;
     }
 
     .bar-status {
@@ -189,12 +208,14 @@
       overflow: visible;
     }
 
-    .bar-icon {
+    .bar-icon,
+    .bar-pub > .bar-icon {
       width: 44px;
       height: 44px;
+      margin: 0;
     }
 
-    .bar-row > .bar-icon {
+    .bar-pub > .bar-icon {
       grid-area: hist;
     }
 
@@ -223,7 +244,7 @@
       display: block;
       position: absolute;
       left: 0;
-      bottom: -1px;
+      bottom: 0;
       height: 2px;
       background: var(--accent);
       transition: width var(--t-2) var(--ease-out);
@@ -235,7 +256,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+      padding: 10px calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
       border-top: 1px solid var(--border);
       background: var(--canvas);
     }
@@ -251,22 +272,18 @@
     }
 
     .bar-notes {
-      padding: 0 16px 10px;
-    }
-
-    .bar-strip {
-      margin: 0 -16px -10px;
-      padding: 10px 16px;
-    }
-
-    .ed-page {
-      padding: 20px 20px 120px;
+      grid-column: 1 / -1;
+      padding: 6px 6px 4px;
     }
 
     .page-ed .ed-head h1,
     textarea.ed-title {
-      font-size: 26px;
-      line-height: 32px;
+      font-size: 30px;
+      line-height: 36px;
+    }
+
+    .ed-sec {
+      padding: 20px 18px 22px;
     }
 
     .pub {
@@ -275,8 +292,8 @@
       bottom: 0;
       order: 3;
       gap: 8px;
-      margin: 2px -24px -48px;
-      padding: 12px 24px;
+      margin: 2px -20px -48px;
+      padding: 12px 20px;
       border-width: 1px 0 0;
       border-radius: 0;
       box-shadow: 0 -10px 24px -18px rgba(0, 0, 0, 0.3);
@@ -299,10 +316,6 @@
     .pub-save {
       display: block;
       flex: none;
-    }
-
-    .top-save {
-      display: none;
     }
 
     .pub .track,
@@ -362,8 +375,6 @@
       position: static;
       max-height: none;
       overflow: visible;
-      padding: 0;
-      border: 0;
     }
 
     .auth {
@@ -428,39 +439,40 @@
 
   @media (max-width: 767px) {
     .page {
-      padding: 16px 16px 40px;
+      padding: 8px 12px 40px;
       gap: 14px;
     }
 
-    .back {
-      margin-top: -12px;
+    .head h1 {
+      font-size: 34px;
+      line-height: 38px;
     }
 
-    .hello h1,
-    .hello .greet {
-      font-size: 28px;
-      line-height: 34px;
+    /* The header's actions take the line under the title, as wide as what is under them. */
+    .head > .head-acts {
+      margin-left: -6px;
     }
 
-    .side-plus {
-      min-width: 44px;
-      min-height: 44px;
+    .head-acts,
+    .head-acts > *,
+    .new-entry .btn {
+      flex: 1 1 100%;
     }
 
-    .side-plus {
-      height: 44px;
+    .new-entry {
+      align-items: stretch;
     }
 
     .acct-site {
       min-height: 44px;
     }
 
-    .srow {
-      padding: 20px 0;
+    .srows {
+      padding: 0 18px;
     }
 
-    .search {
-      flex-basis: 100%;
+    .srow {
+      padding: 20px 0;
     }
 
     .search .kbd {
@@ -474,11 +486,6 @@
     .tools select {
       flex: 1 1 0;
       width: auto;
-    }
-
-    .tools .selw {
-      flex: 1 1 0;
-      min-width: 0;
     }
 
     .entry-table,
@@ -518,6 +525,11 @@
       grid-column: 1 / -1;
     }
 
+    .entry-table .row-thumb {
+      width: 44px;
+      height: 33px;
+    }
+
     /* A dated type's date: a line of its own under the title. */
     .entry-table td.c-date {
       grid-column: 1 / -1;
@@ -530,15 +542,37 @@
       display: none;
     }
 
-    .tabs ul {
-      gap: 16px;
+    /* The search above the tabs, the full width, with the view beside it. */
+    .list-bar > .tabs {
+      flex-basis: 100%;
     }
 
-    /* The search above the tabs, the full width. */
-    .list-search {
+    .list-tools {
+      order: -2;
+      flex: 1 1 0;
+    }
+
+    .list-bar > .views {
       order: -1;
-      flex-basis: 100%;
-      margin: 0 0 4px;
+    }
+
+    .list-find,
+    .list-search {
+      flex: 1 1 0;
+      width: auto;
+    }
+
+    /* Two image cards side by side; compact cards one under another. */
+    .tiles {
+      gap: 10px;
+    }
+
+    .tiles-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tiles-grid .tile-t {
+      padding-inline: 4px;
     }
 
     .entry-table td:last-child {
@@ -560,31 +594,8 @@
       display: none;
     }
 
-    /* The toolbar at 375 px: the search and the sort on a line of their own above the tabs, as the
-       entry list's search is, and the view beside the sort. */
-    .lib-right {
-      order: -1;
-      flex: 1 1 100%;
-      margin-bottom: 4px;
-    }
-
-    .lib-find {
-      flex: 1 1 0;
-      margin: 0;
-    }
-
-    .lib-find .list-search {
-      flex: 1 1 0;
-      order: 0;
-      margin: 0;
-    }
-
-    .lib-tools .lib-views {
-      margin: 0;
-    }
-
     /* Here the bar covers only the tabs' row: the search and the view above it stay. */
-    .lib-tools:has(.lib-select-slot:not(:empty)) > .lib-right {
+    .lib-tools:has(.lib-select-slot:not(:empty)) > .list-tools {
       visibility: visible;
     }
 
@@ -599,10 +610,8 @@
       margin: 8px 16px 0;
     }
 
-    .picker-tools .list-search {
+    .picker-tools > :is(.list-find, .list-search) {
       order: -1;
-      flex: 1 1 0;
-      margin: 0 0 4px;
     }
 
     .picker-upload {
@@ -682,7 +691,7 @@
     }
 
     .picker-foot {
-      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      padding: 12px 16px calc(12px + var(--safe-b));
     }
 
     .lib-table,
@@ -776,8 +785,8 @@
     }
 
     .pub {
-      margin: 2px -16px -40px;
-      padding: 12px 16px;
+      margin: 2px -12px -40px;
+      padding: 12px;
     }
 
     .imgf,

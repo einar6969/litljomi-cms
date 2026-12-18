@@ -103,7 +103,7 @@ export function PublicationState({ publication }: { publication: Publication }) 
 
 type BarProps = {
   /** The way back: the list at this entry's row, or for a single page the tenant's home. */
-  back: { href: string; label: string; name: string };
+  back: { href: string; label: string; name: string; home?: boolean };
   /** The entry's title, shown in the bar once the heading has scrolled out of view. */
   title: string;
   /** The element whose leaving the screen shows the title in the bar (the heading). */
@@ -126,20 +126,25 @@ type BarProps = {
   notes: ReactNode;
   /**
    * For a page of a workspace: the page's name, always in view, since the bar's actions are that
-   * page's alone; the publish button's words („Birta forsíðu“); the tabs, and what is said under them.
+   * page's alone, after the workspace's once its heading is out of view; the publish button's words
+   * („Birta forsíðu“); and what is said of the other pages.
    */
-  scope?: { name: string; publish: string; tabs: ReactNode; others: ReactNode };
+  scope?: { workspace: string; name: string; publish: string; others: ReactNode };
+  /** The way around the form's sections, under the publishing controls where they have a column. */
+  sections?: ReactNode;
 };
 
 type Open = 'history' | 'unpublish' | 'trash' | null;
 
 /**
- * The entry's bar (Phase C, Ritill-Final): sticky over the form, on its 760 px column. The way back,
- * the title once the heading is out of view, the publication's state and Skýið; then the history,
- * Meira, Forskoða and Birta. Below 1024 px it is one 60 px bar at the top (the way back, the name,
- * the state, Skýið, the history and Meira) and Forskoða and Birta pinned at the bottom.
+ * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
+ * form in a column of their own for an entry of a list, where the window is wide enough; else a bar
+ * over the form. In both they stay in view. The way back, the title once the heading is out of view,
+ * the publication's state and Skýið; then Forskoða, Birta, the history and Meira. Below 1024 px the
+ * bar is at the top (the way back, the name, the state, Skýið, the history and Meira), and Forskoða
+ * and Birta are pinned at the bottom.
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections }: BarProps) {
   const { published, inFlight, publishNow } = publication;
   const [open, setOpen] = useState<Open>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
@@ -192,75 +197,85 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   return (
     <header className={scope ? 'bar bar-scoped' : 'bar'} data-scrolled={scrolled || scope ? '' : undefined}>
       <div className="bar-row">
-        <Link href={back.href} className="bar-back" aria-label={back.name} title={back.name}>
+        <Link href={back.href} className="bar-back" data-home={back.home ? '' : undefined} aria-label={back.name} title={back.name}>
           <Icon name="chevronLeft" />
           <span className="bar-back-label">{back.label}</span>
           <LinkPending />
         </Link>
         <span className="bar-name" aria-hidden={scrolled || scope ? undefined : true}>
-          <span className="bar-title">{scope ? scope.name : scrolled ? title : back.label}</span>
+          {scope && scrolled ? <span className="bar-of">{scope.workspace}</span> : null}
+          <span className="bar-title">{scope ? scope.name : scrolled || back.home ? title : back.label}</span>
         </span>
-        <span className="bar-sep" aria-hidden="true" />
-        <span className="bar-status">
-          <PublicationState publication={publication} />
-          {save}
-        </span>
-        <span className="bar-gap" />
-        <button
-          ref={historyButton}
-          type="button"
-          className="icbtn bar-icon"
-          aria-label={t.entries.bar.history}
-          title={t.entries.bar.history}
-          aria-haspopup="dialog"
-          aria-expanded={open === 'history'}
-          onClick={() => setOpen('history')}
-        >
-          <Icon name="clock" size={20} />
-        </button>
-        {hasMenu ? (
-          <span ref={menuWrap} className="bar-menu">
-            <Menu label={t.entries.bar.more} open={menuOpen} onOpenChange={(next) => (copied ? undefined : setMenuOpen(next))} triggerClassName="icbtn bar-icon">
-              {canCopy ? (
-                <MenuItem onSelect={(e) => void copyLink(e)}>
-                  <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
-                </MenuItem>
+        <div className="bar-side">
+          <div className="bar-pub">
+            <span className="bar-status">
+              <PublicationState publication={publication} />
+              {save}
+            </span>
+            {publication.published && publication.changed ? <p className="bar-say">{t.home.waitingNote}</p> : null}
+            <button
+              ref={historyButton}
+              type="button"
+              className="icbtn bar-icon"
+              aria-label={t.entries.bar.history}
+              title={t.entries.bar.history}
+              aria-haspopup="dialog"
+              aria-expanded={open === 'history'}
+              onClick={() => setOpen('history')}
+            >
+              <Icon name="clock" size={20} />
+              <span className="bar-word">{t.editor.history.title}</span>
+            </button>
+            {hasMenu ? (
+              <span ref={menuWrap} className="bar-menu">
+                <Menu label={t.entries.bar.more} open={menuOpen} onOpenChange={(next) => (copied ? undefined : setMenuOpen(next))} triggerClassName="icbtn bar-icon" trigger={
+                  <>
+                    <Icon name="more" size={20} />
+                    <span className="bar-word">{t.entries.bar.more}</span>
+                  </>
+                }>
+                  {canCopy ? (
+                    <MenuItem onSelect={(e) => void copyLink(e)}>
+                      <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
+                    </MenuItem>
+                  ) : null}
+                  {canCopy && (published || trashQuestion) ? <MenuSeparator /> : null}
+                  {published ? (
+                    <MenuItem danger disabled={blocked || inFlight} onSelect={ask('unpublish')}>
+                      {t.publish.unpublishMenu}
+                    </MenuItem>
+                  ) : null}
+                  {trashQuestion ? (
+                    <MenuItem danger disabled={blocked} onSelect={ask('trash')}>
+                      {t.trash.entry.menu}
+                    </MenuItem>
+                  ) : null}
+                </Menu>
+              </span>
+            ) : null}
+            <span className="bar-acts">
+              <Button variant="secondary" disabled={blocked || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
+                {preview_.busy ? t.preview.opening : t.preview.open}
+                <Icon name="arrowUpRight" />
+              </Button>
+              <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
+                {inFlight ? t.publish.publishing : (scope?.publish ?? t.publish.publish)}
+              </Button>
+            </span>
+          </div>
+          {preview_.notice || notes ? (
+            <div className="bar-notes">
+              {preview_.notice ? (
+                <Notice tone="error" role="alert">
+                  {preview_.notice}
+                </Notice>
               ) : null}
-              {canCopy && (published || trashQuestion) ? <MenuSeparator /> : null}
-              {published ? (
-                <MenuItem danger disabled={blocked || inFlight} onSelect={ask('unpublish')}>
-                  {t.publish.unpublishMenu}
-                </MenuItem>
-              ) : null}
-              {trashQuestion ? (
-                <MenuItem danger disabled={blocked} onSelect={ask('trash')}>
-                  {t.trash.entry.menu}
-                </MenuItem>
-              ) : null}
-            </Menu>
-          </span>
-        ) : null}
-        <span className="bar-acts">
-          <Button variant="secondary" disabled={blocked || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
-            {preview_.busy ? t.preview.opening : t.preview.open}
-            <Icon name="arrowUpRight" />
-          </Button>
-          <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
-            {inFlight ? t.publish.publishing : (scope?.publish ?? t.publish.publish)}
-          </Button>
-        </span>
-      </div>
-      {scope?.tabs}
-      {preview_.notice || notes ? (
-        <div className="bar-notes">
-          {preview_.notice ? (
-            <Notice tone="error" role="alert">
-              {preview_.notice}
-            </Notice>
+              {notes}
+            </div>
           ) : null}
-          {notes}
+          {sections}
         </div>
-      ) : null}
+      </div>
       {scope?.others}
       {open === 'history' ? (
         <Dialog title={about(t.publish.heading)} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">

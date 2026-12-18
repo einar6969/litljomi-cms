@@ -1,8 +1,25 @@
 // A12: the moves of a manually ordered type's list, as pure functions (spec §5.1).
 import { describe, expect, it } from 'vitest';
-import { applyMove, dropPlace, isNoMove, stepMove } from '../entry-order';
+import { applyMove, dropPlace, isNoMove, shiftMove, stepMove } from '../entry-order';
 
 const ids = ['a', 'b', 'c', 'd'];
+
+describe('shiftMove', () => {
+  it('is the move that puts the entry at that place, whichever way it goes', () => {
+    for (let from = 0; from < ids.length; from += 1)
+      for (let to = 0; to < ids.length; to += 1) {
+        const move = shiftMove(ids, from, to);
+        if (from === to) expect(move).toBeNull();
+        else expect(applyMove(ids, move!).indexOf(ids[from]!)).toBe(to);
+      }
+  });
+
+  it('is none for a place outside the list', () => {
+    expect(shiftMove(ids, 0, 4)).toBeNull();
+    expect(shiftMove(ids, 0, -1)).toBeNull();
+    expect(shiftMove(ids, 4, 0)).toBeNull();
+  });
+});
 
 describe('applyMove', () => {
   it('puts the entry just before or just after the target', () => {

@@ -14,6 +14,8 @@ type MenuProps = {
   triggerClassName?: string;
   /** The trigger's content in place of the "more" icon (a button with words); its name is still `label`. */
   trigger?: ReactNode;
+  /** The menu's own class, beside `menu`. */
+  className?: string;
 };
 
 /**
@@ -21,7 +23,7 @@ type MenuProps = {
  * primitive (docs/design-system.md, "Interaction principles"). Radix gives the menu its roles, the arrow keys,
  * typeahead, Escape and focus back to the trigger.
  */
-export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content }: MenuProps) {
+export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className }: MenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
@@ -30,7 +32,7 @@ export function Menu({ label, open, onOpenChange, children, triggerClassName = '
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          className="menu"
+          className={className ? `menu ${className}` : 'menu'}
           align="end"
           sideOffset={6}
           collisionPadding={12}

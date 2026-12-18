@@ -11,7 +11,7 @@ import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { useRefusedItems } from '../refused-items';
 import { useEditorTenant } from '../tenant-context';
-import { Grip, useDragOrder, useSettle } from './drag-order';
+import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
 import { ImagePanel } from './ImagePanel';
 import { ListFrame, useFocusItem } from './ListFrame';
 import { fill, useListItems } from './list-items';
@@ -30,7 +30,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
   const tenant = useEditorTenant();
   const list = useListItems<ImageValue>({ value, onChange, max, label: of?.label ?? label });
   const root = useRef<HTMLOListElement>(null);
-  const drag = useDragOrder({ root, axis: 'grid', gap: 12, onMove: list.move });
+  const drag = useDragOrder({ root, axis: 'grid', onMove: list.move });
   useSettle(root, list.items.map((item) => item._key).join());
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();

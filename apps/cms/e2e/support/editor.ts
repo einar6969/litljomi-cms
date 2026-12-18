@@ -10,7 +10,7 @@ export const NEWS_ENTRY_URL = new RegExp(`^${CMS_URL}/t/labak/news/(${UUID})$`);
 export async function createNews(page: Page): Promise<string> {
   await page.goto('/t/labak/news');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fréttir');
-  await page.getByRole('button', { name: t.entries.new }).click();
+  await page.getByRole('button', { name: 'Ný frétt' }).click();
   await page.waitForURL(NEWS_ENTRY_URL);
   return NEWS_ENTRY_URL.exec(page.url())![1]!;
 }
@@ -34,7 +34,7 @@ export async function pickReference(page: Page, within: Page | Locator, label: s
 export async function createEvent(page: Page): Promise<string> {
   await page.goto('/t/demo/event');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Events');
-  await page.getByRole('button', { name: t.entries.new }).click();
+  await page.getByRole('button', { name: 'New event' }).click();
   await page.waitForURL(EVENT_ENTRY_URL);
   return EVENT_ENTRY_URL.exec(page.url())![1]!;
 }

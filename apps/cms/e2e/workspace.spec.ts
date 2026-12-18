@@ -66,7 +66,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     const upload = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(`${SUPABASE_URL}/storage/`));
     for (const [i, title] of titles.entries()) {
       await page.goto('/t/dld/project');
-      await page.getByRole('button', { name: t.entries.new }).click();
+      await page.getByRole('button', { name: 'Nýtt verk' }).click();
       await page.waitForURL(/\/t\/dld\/project\/[0-9a-f-]{36}$/);
       await page.getByLabel('Titill', { exact: true }).fill(title);
       await page.getByRole('button', { name: t.editor.gallery.add }).click();
@@ -181,7 +181,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     const strip = page.getByTestId('publish-refusal');
     await expect(strip).toBeVisible(DECIDED);
     await expect(items(featured).nth(1)).toHaveAttribute('data-refused', '');
-    // The strip is drawn past its column; it must end where the work area begins. Only the picture tells.
+    // The strip belongs to the bar, so it ends where the page does. Only the picture tells.
     const side = (await page.locator('aside.side').boundingBox())!;
     const box = (await strip.boundingBox())!;
     const shot = await page.screenshot({ clip: { x: side.x + 4, y: box.y + box.height / 2, width: 1, height: 1 } });
@@ -194,7 +194,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
       context.drawImage(img, 0, 0);
       return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
     }, shot.toString('base64'));
-    // The sidebar's own white (decision 102's floating panels): the strip stops at the work panel.
+    // The sidebar's own white, not the strip's red.
     expect(pixel).toEqual([255, 255, 255]);
     await strip.getByRole('link').first().click();
     await expect(featured.getByRole('button', { name: new RegExp(`^Verk 2: ${titles[2]}`) }).first()).toBeFocused();

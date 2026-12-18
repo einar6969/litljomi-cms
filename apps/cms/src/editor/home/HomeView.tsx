@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { EntryThumb } from '@/editor/EntryThumb';
 import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSingular, TRASH_WARNING_DAYS, type OverviewEntry } from '@/editor/overview';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
-import { editingHref } from '@/editor/structure';
+import { editingHref, type NewEntryType } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { HelpDialog } from '@/ui/HelpDialog';
 import { Icon } from '@/ui/Icon';
@@ -43,7 +43,7 @@ type Props = {
   structure: StructureNode[];
   typeLabel: (type: string) => string | undefined;
   /** The module's list types, for „Ný færsla“. */
-  newTypes: readonly { type: string; label: string }[];
+  newTypes: readonly NewEntryType[];
   overview: TenantOverviewData;
   missingAlt: number | null;
   now: Date;

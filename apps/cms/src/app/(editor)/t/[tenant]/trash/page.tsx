@@ -9,6 +9,7 @@ import { requireUserId } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getType } from '@/modules/registry';
+import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
 
@@ -76,17 +77,11 @@ export default async function TrashPage({ params }: Props) {
       thumbUrl: thumbs.get(r.id) ?? null,
     };
   });
-  const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
     <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: t.trash.title }]} />
+      <TopBar title={tenant.name} />
       <main className="page">
-        <div className="head">
-          <div>
-            <h1>{t.trash.title}</h1>
-            {rows.length > 0 ? <p className="help">{t.trash.page.intro}</p> : null}
-          </div>
-        </div>
+        <PageHeader title={t.trash.title}>{rows.length > 0 ? <p className="lede">{t.trash.page.intro}</p> : null}</PageHeader>
         {rows.length === 0 ? (
           <div className="card empty" data-testid="trash-empty">
             <Cloud />

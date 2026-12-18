@@ -22,7 +22,7 @@ const started = <T,>(promise: Promise<T>): Promise<T> => {
   return promise;
 };
 
-// The browser title names the entry as the page's crumbs do: a singleton by its place in the
+// The browser title names the entry as the page's heading does: a singleton by its place in the
 // navigation, any other entry by its title. The entry is the page's own read (`loadEntry`, once
 // per request), started beside the tenant lookup.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {

@@ -36,26 +36,43 @@
     width: 236px;
   }
 
-  /* The list's bar (A2): the status tabs, the title search at its end, one hairline under both. */
+  /* A list's toolbar, on the ground: its tabs, then the search and what else narrows or shows it. */
   .list-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 8px 16px;
-    border-bottom: 1px solid var(--border);
+    gap: 8px 12px;
   }
 
+  .list-tools,
+  .list-find {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .list-search {
+    flex: 0 1 260px;
+    width: 260px;
+  }
+
+  /* Tabs (StatusTabs): pills, the one in force white on the ground. The row scrolls sideways where it
+     has no room, with space for a ring round a pill at its edge. */
   .tabs {
     position: relative;
     flex: 1 1 auto;
     min-width: 0;
+    margin: -3px;
+    padding: 3px;
     overflow-x: auto;
     scrollbar-width: none;
   }
 
   .tabs ul {
     display: flex;
-    gap: 20px;
+    gap: 4px;
+    width: max-content;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -64,16 +81,19 @@
   .tab {
     display: inline-flex;
     align-items: center;
-    min-height: 44px;
-    margin-bottom: -1px;
-    border-bottom: 2px solid transparent;
+    gap: 6px;
+    min-height: 36px;
+    padding: 0 13px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
     color: var(--ink-muted);
     font: 500 14px/20px var(--body);
     text-decoration: none;
     white-space: nowrap;
     transition:
       color var(--t-0-out) var(--ease-out),
-      border-color var(--t-0-out) var(--ease-out);
+      background-color var(--t-0-out) var(--ease-out);
   }
 
   .tab:hover {
@@ -82,53 +102,87 @@
   }
 
   .tab[aria-current] {
-    border-bottom-color: var(--ink);
+    background: var(--surface);
+    box-shadow:
+      var(--sh-1),
+      0 0 0 1px rgba(0, 0, 0, 0.04);
     color: var(--ink);
   }
 
-  /* A tab chosen whose content is on its way, while the tab in force stays (StatusTabs `pending`):
-     its words in ink and a faint underline, which turns to ink when it comes. */
+  /* On white, in a dialog, the one in force is grey instead. */
+  .dlg .tab[aria-current] {
+    background: var(--muted);
+    box-shadow: none;
+  }
+
+  /* A tab chosen whose content is on its way, while the tab in force stays (StatusTabs `pending`). */
   .tab[data-pending] {
-    border-bottom-color: var(--border-strong);
+    box-shadow: inset 0 0 0 1px var(--border-strong);
     color: var(--ink);
   }
 
   .tab:focus-visible {
-    outline-offset: -2px;
+    outline-offset: 0;
   }
 
-  .list-search {
-    flex: 0 1 280px;
-    margin: 4px 0;
+  /* A few choices that exclude each other (a period, the pages of a workspace): one joined control. */
+  .tabs-joined {
+    flex: none;
+    max-width: calc(100% + 6px);
+  }
+
+  .tabs-joined ul {
+    gap: 2px;
+    padding: 3px;
+    border-radius: 13px;
+    background: var(--track);
+  }
+
+  .tabs-joined .tab {
+    border-radius: 10px;
+    color: var(--ink);
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .tab {
+      min-height: 44px;
+    }
+  }
+
+  /* The switch between a list's views, and the library's. */
+  .views {
+    flex: none;
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--r-control);
+    background: var(--surface);
+  }
+
+  .views .icbtn {
+    border-radius: 8px;
+    color: var(--ink-muted);
+  }
+
+  .views .icbtn:is([aria-current='true'], [aria-pressed='true']) {
+    background: var(--muted);
+    color: var(--ink);
+  }
+
+  .order-help {
+    margin: 0 6px -6px;
   }
 
   .list-clear {
-    margin: 4px 0;
     color: var(--ink-muted);
     font-size: 13px;
     white-space: nowrap;
   }
 
-  /* The list's summary line under its heading (EntryCells.entrySummary). */
-  .head-t {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    min-width: 0;
-  }
-
-  .head-t .lede {
-    margin: 0;
-    color: var(--ink-muted);
-    font-size: 14px;
-    line-height: 20px;
-  }
-
   /* A status tab's count. */
   .tab-n {
-    margin-left: 3px;
-    color: var(--ink-subtle);
-    font: 400 12px/16px var(--mono);
+    color: var(--ink-muted);
+    font: 400 12px/16px var(--body);
     font-variant-numeric: tabular-nums;
   }
 
@@ -139,10 +193,10 @@
   /* A row's picture (EntryThumb): the same box whether or not a picture comes, so nothing moves. */
   .row-thumb {
     flex: none;
-    width: 44px;
-    height: 33px;
+    width: 56px;
+    height: 42px;
     overflow: hidden;
-    border-radius: 6px;
+    border-radius: 8px;
     background: var(--muted);
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.04);
   }
@@ -203,6 +257,13 @@
       padding-bottom: 6px;
     }
 
+    /* Under the title, not under its picture. On a phone a long title goes under the picture itself. */
+    @media (min-width: 768px) {
+      .row-title:has(.row-thumb) > .row-detail {
+        padding-left: 68px;
+      }
+    }
+
     .tbl .w-detail,
     .tbl td.c-detail {
       display: none;
@@ -218,6 +279,10 @@
     }
 
     @container entry-list (max-width: 939px) {
+      .tbl.entry-table.ordered td.c-order {
+        padding-inline: 8px 4px;
+      }
+
       .row-time {
         display: block;
       }
@@ -244,21 +309,30 @@
   }
 
   .tbl th {
-    padding: 10px 16px;
+    padding: 14px 16px 10px;
     border-bottom: 1px solid var(--border);
-    background: var(--subtle);
     color: var(--ink-muted);
-    font: 500 12px/16px var(--body);
+    font: 400 12px/16px var(--body);
     text-align: left;
     white-space: nowrap;
   }
 
   .tbl td {
-    height: 52px;
-    padding: 4px 16px;
+    height: 60px;
+    padding: 6px 16px;
     border-bottom: 1px solid var(--muted);
     vertical-align: middle;
     transition: background-color var(--t-0-out) var(--ease-out);
+  }
+
+  @container entry-list (min-width: 940px) {
+    .tbl :is(th, td):first-child {
+      padding-left: 20px;
+    }
+
+    .tbl :is(th, td):last-child {
+      padding-right: 20px;
+    }
   }
 
   .tbl tbody tr:last-child td {
@@ -274,11 +348,13 @@
   /* An entry's row is the target of its editor's way back (#e-<id>), clear of a sticky bar. The
      row an editor came back from is marked a step past hover, held for 0.4 s and then fading out,
      1.4 s in all (ReturnMark). */
-  .entry-table tr[id] {
+  .entry-table tr[id],
+  .tiles > li {
     scroll-margin-top: 72px;
   }
 
-  .entry-table tr[data-return] td {
+  .entry-table tr[data-return] td,
+  .tiles > li[data-return] {
     animation: hub-return 1400ms var(--ease-out);
   }
 
@@ -290,7 +366,8 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .entry-table tr[data-return] td {
+    .entry-table tr[data-return] td,
+    .tiles > li[data-return] {
       animation: none;
       background-color: var(--border);
     }
@@ -329,7 +406,7 @@
   }
 
   .entry-table.ordered td.c-order {
-    padding: 4px 8px;
+    padding: 4px 8px 4px 10px;
   }
 
   .order-tools {
@@ -339,10 +416,20 @@
   }
 
   /* The handle and move buttons stay 44 px at every width (A12). */
-  .order-tools .icbtn {
+  .order-tools .icbtn,
+  .tile-tools .icbtn {
     width: 44px;
     height: 44px;
+    color: var(--control);
+  }
+
+  /* Its dots need more ink than a line does to be seen as much. */
+  :is(.order-tools, .tile-tools) [data-handle] {
     color: var(--ink-muted);
+  }
+
+  :is(.order-tools, .tile-tools) .icbtn:is(:hover, :focus-visible):not(:disabled) {
+    color: var(--ink);
   }
 
   /* Pointer drags start on the handle; touch-action keeps a finger's drag from scrolling instead. */
@@ -445,6 +532,157 @@
     .row-acts {
       display: none;
     }
+  }
+
+  /* ---- a list as cards (EntryTiles) ---- */
+  .tiles {
+    display: grid;
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tiles-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr));
+  }
+
+  .tiles-cards {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
+
+  .tiles > li {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+
+  .tiles > li[data-dragging] {
+    opacity: 0.35;
+  }
+
+  .tile-a {
+    flex: 1;
+    display: flex;
+    min-width: 0;
+    border-radius: var(--r-card);
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .tiles-grid .tile-a {
+    flex-direction: column;
+    padding: 8px 8px 12px;
+  }
+
+  .tiles-cards .tile-a {
+    align-items: center;
+    gap: 14px;
+    padding: 12px;
+  }
+
+  .tile-a:hover .tile-name {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .tile-p {
+    position: relative;
+    flex: none;
+    display: block;
+  }
+
+  .tile-p .pill {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    max-width: calc(100% - 16px);
+  }
+
+  /* The picture's box keeps its shape with or without one. */
+  .tile-pic {
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: var(--muted);
+    color: var(--ink-muted);
+  }
+
+  .tiles-grid .tile-pic {
+    aspect-ratio: 4 / 3;
+    border-radius: 10px;
+  }
+
+  .tiles-cards .tile-pic {
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+  }
+
+  .tile-pic img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    object-fit: cover;
+  }
+
+  .tile-ini {
+    font: 500 22px/1 var(--brand);
+    letter-spacing: -0.02em;
+  }
+
+  .tile-t {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .tiles-grid .tile-t {
+    padding: 10px 6px 0;
+  }
+
+  .tile-name {
+    font: 500 14.5px/20px var(--body);
+    overflow-wrap: break-word;
+  }
+
+  .tile-fact,
+  .tile-state {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .tile-state {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin-top: 5px;
+  }
+
+  .tile-tools {
+    display: flex;
+    align-items: center;
+    margin: 0 8px;
+    padding: 2px 0;
+    border-top: 1px solid var(--muted);
+  }
+
+  .tile-n {
+    margin: 0 auto 0 6px;
+    color: var(--ink-muted);
+    font-size: 12px;
+  }
+
+  .tile-tools .icbtn:disabled {
+    background: none;
+    color: var(--border-strong);
+    cursor: default;
   }
 
   .empty {

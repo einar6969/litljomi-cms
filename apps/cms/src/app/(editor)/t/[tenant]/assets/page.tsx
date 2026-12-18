@@ -20,6 +20,8 @@ import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { PageHeader } from '@/ui/PageHeader';
+import { SearchField } from '@/ui/SearchField';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
 
@@ -60,8 +62,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
   const client = await createEditorClient();
-  const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
-  const base = `${tenantPath}/assets`;
+  const base = `/t/${encodeURIComponent(tenant.slug)}/assets`;
   const href = (change: Partial<LibraryState>) => libraryHref(base, state, change);
   const documents = takesDocuments(tenant.slug);
   const title = documents ? t.library.titleDocuments : t.library.title;
@@ -102,37 +103,27 @@ export default async function LibraryPage({ params, searchParams }: Props) {
 
   return (
     <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: title }]} />
+      <TopBar title={tenant.name} />
       <main className={detail ? 'page page-lib has-file' : 'page page-lib'}>
         <SearchShortcut inputId="library-search" />
-        <div className="head">
-          <div className="head-t">
-            <h1>{title}</h1>
-            {empty ? null : (
-              <p className="lede" data-testid="library-summary">
-                {filesLine(summary.files)}
-                {summary.unused > 0 ? ` · ${unusedLine(summary.unused)}` : null} · {formatBytes(summary.bytes)}
-                <span className="lib-drop-hint"> · {t.library.dropHint}</span>
-              </p>
-            )}
-          </div>
-          <LibraryUpload tenantId={tenant.id} tenantSlug={tenant.slug} documents={documents} newestHref={libraryHref(base, { ...state, q: '', filter: null, sort: 'newest', page: 1, file: null })} showButton={!empty} />
-        </div>
+        <PageHeader
+          title={title}
+          actions={<LibraryUpload tenantId={tenant.id} tenantSlug={tenant.slug} documents={documents} newestHref={libraryHref(base, { ...state, q: '', filter: null, sort: 'newest', page: 1, file: null })} showButton={!empty} />}
+        >
+          {empty ? null : (
+            <p className="lede" data-testid="library-summary">
+              {filesLine(summary.files)}
+              {summary.unused > 0 ? ` · ${unusedLine(summary.unused)}` : null} · {formatBytes(summary.bytes)}
+              <span className="lib-drop-hint"> · {t.library.dropHint}</span>
+            </p>
+          )}
+        </PageHeader>
         {empty ? null : (
           <div className="list-bar lib-tools">
             <StatusTabs label={t.library.filter.label} tabs={tabs} />
-            <div className="lib-right">
-            <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="lib-find">
-              <div className="search list-search">
-                <label htmlFor="library-search" className="sr-only">
-                  {t.library.search}
-                </label>
-                <Icon name="search" />
-                <input id="library-search" name="q" type="search" enterKeyHint="search" placeholder={t.library.searchShort} maxLength={MAX_QUERY_LENGTH} defaultValue={state.q} />
-                <span className="kbd" aria-hidden="true">
-                  /
-                </span>
-              </div>
+            <div className="list-tools">
+            <form role="search" aria-label={t.entries.filter.label} method="get" action={base} className="list-find">
+              <SearchField id="library-search" name="q" label={t.library.search} placeholder={t.library.searchShort} maxLength={MAX_QUERY_LENGTH} defaultValue={state.q} shortcut />
               {state.filter ? <input type="hidden" name="filter" value={state.filter} /> : null}
               {state.view !== 'grid' ? <input type="hidden" name="view" value={state.view} /> : null}
               <label htmlFor="library-sort" className="sr-only">
@@ -145,7 +136,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
                 {t.entries.filter.clear}
               </Link>
             ) : null}
-            <span className="lib-views">
+            <span className="views">
               <Link href={href({ view: 'grid' })} className="icbtn" aria-label={t.library.view.grid} aria-current={state.view === 'grid' ? 'true' : undefined}>
                 <Icon name="grid" />
               </Link>

@@ -248,49 +248,27 @@
     display: none;
   }
 
-  /* The editor's frame (Shell, `app-ed`; the console keeps its own): from 1024 px up, a white sidebar and
-     a white work panel float on the grey backdrop. Every page but the start page keeps its own white
-     panel, so lists, the entry editor and the library are drawn as before; the start page sets its
-     cards on the backdrop. Below 1024 px the work area runs edge to edge, white, and the sidebar is
-     the drawer (responsive.css). */
+  /* The editor's frame (Shell, `app-ed`; the console keeps its own): its pages stand on the grey
+     backdrop, and white is for what they hold. From 1024 px up the sidebar is a white panel beside
+     them; below it, the drawer (responsive.css). */
   .app.app-ed {
-    background: var(--canvas);
-  }
+    --r-control: 10px;
 
-  .app.app-ed:has(.page-home) {
+    padding-inline: var(--safe-l) var(--safe-r);
     background: var(--backdrop);
   }
 
   @media (min-width: 1024px) {
-    .app.app-ed {
-      background: var(--backdrop);
-    }
-
     .app.app-ed .side {
       top: 12px;
       height: calc(100vh - 24px);
       margin: 12px 0 12px 12px;
       border-right: 0;
-      border-radius: 20px;
+      border-radius: var(--r-surface);
     }
 
     .app.app-ed .work {
-      min-height: calc(100vh - 24px);
-      margin: 12px;
-      border-radius: 20px;
-      background: var(--surface);
-    }
-
-    .app.app-ed .work:has(.page-home) {
-      background: transparent;
-    }
-  }
-
-  /* The panels' margins take 36 px from the work; below 1200 px the page's sides give it back, so a
-     list keeps the room it had (e2e/list-widths.spec.ts at 1024 px). */
-  @media (min-width: 1024px) and (max-width: 1199px) {
-    .app.app-ed .page {
-      padding-inline: 20px;
+      padding: 12px;
     }
   }
 
@@ -301,74 +279,9 @@
     flex-direction: column;
   }
 
-  /* A strip under an entry's bar is drawn far past its column to reach the work area's edges
-     (entry.css); beside the sidebar it stops there. `clip` makes no scroll container, so the bar
-     stays sticky. */
-  @media (min-width: 1024px) {
-    .work {
-      overflow-x: clip;
-    }
-  }
-
+  /* The bar over a page below 1024 px (ui/TopBar): the menu button and the tenant's name. */
   .top {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    min-height: 48px;
-    padding: 0 24px;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .top-menu,
-  .top-name {
     display: none;
-  }
-
-  .top-save {
-    margin-left: auto;
-  }
-
-  .top-home {
-    display: none;
-  }
-
-  .crumbs ol {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--ink-muted);
-    font-size: 13px;
-    line-height: 20px;
-  }
-
-  .crumbs li {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .crumbs a {
-    text-decoration: none;
-  }
-
-  .crumbs a:hover,
-  .crumbs a:active {
-    color: var(--ink);
-    text-decoration: underline;
-  }
-
-  .crumbs .sep {
-    color: var(--control);
-  }
-
-  .crumbs [aria-current='page'] {
-    display: block;
-    max-width: 440px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--ink);
-    font-weight: 500;
   }
 
   .save {
@@ -529,12 +442,12 @@
   }
 
   .back {
-    display: none;
+    display: inline-flex;
     align-items: center;
     gap: 4px;
     width: fit-content;
-    min-height: 44px;
-    margin-left: -4px;
+    min-height: 32px;
+    margin: -4px 0 -4px -4px;
     color: var(--ink-muted);
     font-size: 14px;
     text-decoration: none;
@@ -547,27 +460,81 @@
 
   .page {
     width: 100%;
-    max-width: 1180px;
+    max-width: 1240px;
     margin: 0 auto;
-    padding: 36px 40px 72px;
+    padding: 28px 24px 56px;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 20px;
   }
 
-  /* A page's heading in the brand face (the editor only; an entry's title stays in Geist). */
-  .app.app-ed .head h1 {
-    font-family: var(--brand);
-    font-weight: 500;
-    letter-spacing: -0.035em;
-  }
-
+  /* A page's header (ui/PageHeader), on the ground: the title, a line under it, and the page's actions. */
   .head {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
     flex-wrap: wrap;
-    gap: 12px 16px;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px 24px;
+    padding: 4px 0 4px 6px;
   }
 
+  .head-t {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .head h1 {
+    font: 500 40px/44px var(--brand);
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+
+  .head-t .lede {
+    margin: 0;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  /* What waits in a list, after how much it holds (EntryCells.WaitingSummary): its status's mark first. */
+  .lede:has(.lede-part) {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 14px;
+  }
+
+  .lede-part {
+    white-space: nowrap;
+  }
+
+  .lede-part::before {
+    content: '';
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    margin: 0 7px 1px 0;
+    border-radius: 50%;
+    background: var(--warn-dot);
+  }
+
+  .lede-part[data-tone='draft']::before {
+    background: var(--ink-muted);
+  }
+
+  .head-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .new-entry {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 8px;
+  }
 }

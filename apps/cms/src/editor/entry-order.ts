@@ -30,6 +30,18 @@ export function stepMove(ids: readonly string[], index: number, step: -1 | 1): M
   return { entryId, targetId, place: step === -1 ? 'before' : 'after' };
 }
 
+/**
+ * The entry at `from` to the place `to` in the list it then is, as a drag in a grid ends (drag-order):
+ * after the entry that stands there when it moves towards the last, before it towards the first. Null
+ * for a place outside the list, and for its own.
+ */
+export function shiftMove(ids: readonly string[], from: number, to: number): Move | null {
+  const entryId = ids[from];
+  const targetId = ids[to];
+  if (entryId === undefined || targetId === undefined || from === to) return null;
+  return { entryId, targetId, place: to > from ? 'after' : 'before' };
+}
+
 /** Where a drop at `clientY` over a row lands: before it in its upper half, after it in its lower half. */
 export function dropPlace(rowTop: number, rowHeight: number, clientY: number): Place {
   return clientY < rowTop + rowHeight / 2 ? 'before' : 'after';

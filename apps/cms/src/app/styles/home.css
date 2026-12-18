@@ -3,8 +3,7 @@
      Cards on the grey backdrop (shell.css): white, 20 px corners, no border. Bricolage for the
      greeting, the cards' headings and the figures; Geist for everything read and acted on. */
   .page-home {
-    max-width: 1240px;
-    padding: 28px 24px 40px;
+    padding-bottom: 40px;
     gap: 14px;
   }
 
@@ -94,7 +93,7 @@
   .home-card {
     min-width: 0;
     padding: 22px 24px;
-    border-radius: 20px;
+    border-radius: var(--r-surface);
     background: var(--surface);
   }
 
@@ -857,35 +856,16 @@
     }
   }
 
-  /* The chooser's heading block (app/(editor)/page.tsx). */
-  .hello {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    min-width: 0;
-  }
-
-  .hello h1 {
-    font: 500 32px/38px var(--brand);
-    letter-spacing: -0.035em;
-  }
-
   /* ---- the tenant chooser („Vefirnir þínir“, app/(editor)/page.tsx) ---- */
   .page-chooser {
     max-width: 720px;
     margin: 0;
-    gap: 28px;
-  }
-
-  .page-chooser .hello h1 {
-    font-size: 28px;
-    line-height: 34px;
   }
 
   .chooser {
     display: flex;
     flex-direction: column;
-    border-bottom: 1px solid var(--border);
+    padding: 4px 20px;
   }
 
   .tr {
@@ -894,9 +874,12 @@
     gap: 12px;
     min-height: 60px;
     padding: 10px 0;
-    border-top: 1px solid var(--border);
     font-weight: 500;
     text-decoration: none;
+  }
+
+  .chooser > li + li {
+    border-top: 1px solid var(--border);
   }
 
   .tr-name {
