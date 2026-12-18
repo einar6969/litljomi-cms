@@ -110,14 +110,58 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | Postgres | The source of truth; enforces isolation, integrity and privileges | n/a |
 | Storage | Private originals, public media, releases | n/a |
 | Sites | Render published content; never call the CMS or the Supabase API except for preview | No. A webhook secret and a preview secret |
-| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request (§1.3, §3.2): the page for its period, and its read route (`analytics/data`, authorized as the other read routes are) for the others. Its first address, `/t/<tenant>/tolfraedi`, redirects to the page (`next.config.ts`), before any check; the page then checks as always. The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
+| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request, through its page and its read route (§2.3). The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
 
 ### 2.2 Hosting
 
 - **CMS app:** Vercel (Pro: commercial use, and a cron every minute, §8.4), functions in Dublin (`dub1`), beside the database (decision 85), at `vefstjorn.is`. The `production` branch is the deploy switch.
 - **Supabase:** one project, which is production (decision 74), on the Pro plan with Micro compute, in an EU region (`eu-west-1`, Ireland). **The database is backed up daily; the files in Storage are not** (§8.4). **Accepted risk: no separate staging project.** One stays the intended later step.
 - **Sites:** each in its own Vercel project and repository. New sites vendor SDK 0.3.0 or later and run functions in Frankfurt (decision 77.5).
-- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to. It runs on Vercel in Dublin (`dub1`, Fluid compute) beside its Supabase database, since 2026-12-18 (before: Netlify, Ohio). The analytics page asks its API from the CMS's server, the five requests of a period at once (one instance serves them together), each limited to 10 seconds; nothing else in the CMS depends on it (decision 100).
+- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to: the Vercel project `litljomi-umami` in Dublin (`dub1`, Fluid compute), beside a Supabase project of its own (Litljómi Analytics), separate from the CMS's. It is run from the Litljómi Analytics workspace, not from this repository ([environment.md](environment.md), section 1). Only „Tölfræði“ reads it, and nothing else in the CMS depends on it (§2.3).
+
+### 2.3 Site analytics: „Tölfræði“
+
+A platform feature that a module opts into (§3.3): a tenant's editors see their site's figures from Litljómi's Umami (decisions 100 and 101). This section is how it works. What it may hold is the Guarantee in §1.3, the manifest's field is in §3.2, and the key's place in §8.2. How it looks is in [design-system.md](design-system.md), "Tölfræði". The account, the key and the variables are in [environment.md](environment.md), sections 1, 8 and 9. Giving a tenant analytics, and rotating the key, are in [operations.md](operations.md), sections 11 and 4.
+
+**Where the figures come from.** The sites report page views and three contact events to Umami (§2.2). The CMS reads them through Umami's API as the Umami user `vefstjorn`, which is view-only and a View-only member of Umami's team „Vefstjórn“. **The CMS can read a website only if the website is in that team.** Umami itself, its database, its upgrades and its own onboarding of sites belong to the Litljómi Analytics workspace. That workspace's dashboard at `analytics.litljomi.is` is a separate, internal application and no part of this feature.
+
+**Who has it.** A tenant whose module names its website (`analytics.umamiWebsiteId`, §3.2). Today that is DLD alone (decision 100.5). The sidebar links „Tölfræði“ only for such a tenant, and only while it is active. The page and its route answer 404 to any other tenant, and to a suspended tenant, a tenant the editor isn't a member of and a tenant that doesn't exist, before Umami is asked anything.
+
+**The parts**, under `apps/cms/src/`:
+
+| Part | Where | What it does |
+|---|---|---|
+| Page | `app/(editor)/t/[tenant]/analytics/page.tsx` | Resolves the tenant through `api.my_tenants` with the editor's session, and reads the website id from that tenant's module, never from the request. Starts reading the period that `?dagar=` names (7, 30 or 90; anything else is 30) without waiting for it. The frame renders at once, and the view gets the period's figures as a promise |
+| Read route | `app/(editor)/t/[tenant]/analytics/data/route.ts`, `GET ?dagar=` | The other periods, for the view. It is authorized like the editor's other read routes (`editor/server/read-route.ts`): 403 for a request another site started, 401 without a verified session, and 404 for the tenant cases above. The tenant is resolved through `api.my_tenants`, and the website id comes from the module. It answers `private, no-store`, with a `Server-Timing` entry for how long Umami took |
+| Loader | `lib/analytics/umami.ts`, server-only | Reads one period from Umami (below). Only the page and the route import it |
+| Shared | `lib/analytics/range.ts` | The periods, the date window of each, and the shape of the figures. It has no `server-only`, so the browser computes the same windows the server asks for |
+| View | `editor/analytics/`: `AnalyticsView.tsx`, `store.ts`, `fetch-range.ts`, `DailyChart.tsx` | The periods, the figures, the chart and what the browser holds (below). Only the page imports it |
+| Old address | `apps/cms/next.config.ts` | `/t/<tenant>/tolfraedi` redirects (308) to the page before any check, and the page then checks as always. The route's first address wasn't redirected. `analytics` and `tolfraedi` are reserved and can't be content type names (`RESERVED_TYPE_NAMES`, `packages/schema/src/module.ts`) |
+
+**The loader.** A period is one result. The loader sends five GET requests to Umami at once: `stats`, `pageviews` by day, and `metrics` by path and by referrer (10 rows each) and by event (100, so that the three contact events are never cut off). Umami's instance serves the five together. Each request:
+- carries `UMAMI_API_KEY` as its bearer token;
+- uses `no-store` and `redirect: 'error'`, and may take 10 s;
+- is checked against the expected shape with zod.
+
+If any of the five fails, times out or answers in another shape, the period is an error, and the page says so in the figures' place. If the browser abandons the route's request, the loader asks Umami nothing more. A failure is logged as which request failed and why, never with Umami's answer or the key. Nothing from the browser's request reaches Umami but the period, so no filter and no other website can be asked for. Without `UMAMI_API_URL` or `UMAMI_API_KEY` the page says that the figures aren't connected.
+
+The windows copy Umami v3.5.1's own "Last 7/30/90 days": today and the 7, 30 or 90 whole days before it, in `Atlantic/Reykjavik` (UTC+0 all year). So the figures equal what Umami's own interface shows. The contact actions are the custom events `form-submit`, `tel-click` and `mailto-click`, which the sites send. Bounces and visit time are left out: v3.5.1 counts custom events in them.
+
+**In the browser** (decision 101). Each open view has one store (`store.ts`), in memory and nowhere else:
+- **Each period holds its own figures,** as Umami calculated them, never derived from another period.
+- **Two minutes is a freshness threshold, not an expiry** (`FRESH_MS`). A period chosen again within two minutes shows with no request. A period chosen later shows with „Uppfæri…“ while it is read again. Nothing is re-read or dropped on a timer.
+- **Order.** At most one request per period is under way, and asking again joins it. An answer fills only its own period, so a late answer never replaces the period in view. If refreshing stale figures fails, they are dropped rather than shown as current. A failure isn't kept: choosing that period again asks again.
+- **Forgetting.** The store forgets everything, and stops what is under way, when the editor leaves the view, chooses another tenant (the page keys the view by the tenant's id) or signs out in any tab of the browser (`onSignOut` in `editor/unsaved.ts`; the page then loads again). S36 in [status.md](status.md) is the gap that remains.
+- **What is read, and when.** The first period is read on the server, as above. Another period is read only on intent, when the pointer or the focus comes to its tab, or when the editor chooses it. Nothing is read in the background.
+- **Changing period.** While a chosen period that isn't held is read, the period in view stays on screen if it has figures, and the chosen tab is marked as pending. After 400 ms (`PENDING_MS`) the view turns to the chosen period with placeholders. A period's figures, tab, dates and address (`replaceState`) change together, so figures never show under another period's tab.
+
+**Isolation** (decision 100.4). Nothing in editing, publishing, preview, the worker or the console uses it, and `lib/analytics/__tests__/boundary.test.ts` holds the imports to that. A slow or failing Umami affects only the page's own panel.
+
+**Load.** Each period read is five requests to Umami. A visit that only looks makes five. Each other period the editor points at, focuses or chooses makes five more, unless its figures are held and under two minutes old. No server cache holds the figures (§1.3), so the load grows with editors' visits across tenants. Einar will reconsider scaling only when actual usage across more tenants justifies it. What was measured is in [history.md](history.md), under Shipped initiatives.
+
+**Tests.** Unit tests only (`npx vitest run --project cms`): the page, the route, the redirect, the view, the chart, the store, the loader against a mocked `fetch`, the windows, and the boundary. No integration or browser test covers it. Locally the page can read a mock Umami: `UMAMI_API_URL` may be plain `http` on a loopback address only.
+
+**Umami's version.** The endpoints, their shapes and the windows are Umami v3.5.1's. An upgrade of Umami is checked against the loader: its tests' shapes, and one period's figures compared with Umami's own interface.
 
 ---
 
@@ -830,6 +874,9 @@ Read this before proposing a change. **Each was considered and rejected or repla
 | Files reachable only from an image field | A media library per tenant (Einar, 2026-11-12) |
 | An archive with no deletion | A trash with a 30-day restore, then permanent deletion (Einar, 2026-12-03) |
 | A private package registry | Vendored package files (decision 42; Einar, 2026-11-12) |
+| A cache of a site's figures on the server, or a table of them | Read from Umami on each request; the view alone holds what it read, while it is open (§1.3, decisions 100 and 101). A shared cache is Einar's decision, after measuring |
+| A shorter period's figures derived from a longer one | Each period is Umami's own figures for that period (decision 101) |
+| „Tölfræði“'s workarounds for Umami on Netlify: its five requests one at a time, the totals and chart before the rest, the other periods read ahead in the background | Replaced on 2026-12-18 when Umami moved to Vercel: five requests at once, one result per period, read on intent (decision 101, its addendum; §2.3) |
 
 ---
 

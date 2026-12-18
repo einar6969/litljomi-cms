@@ -1,6 +1,6 @@
 # Operations
 
-The Hub's procedures: a new tenant, secrets, suspension and revocation, the platform admin, deploying, rehearsing, and changing stored values. How the hosted environment is configured is in [environment.md](environment.md). "Section N" means this document; "§" means [architecture.md](architecture.md).
+The Hub's procedures: a new tenant, secrets, suspension and revocation, the platform admin, deploying, rehearsing, changing stored values, and giving a tenant its site's figures. How the hosted environment is configured is in [environment.md](environment.md). "Section N" means this document; "§" means [architecture.md](architecture.md).
 
 **Contents.**
 
@@ -14,6 +14,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 8. Advance `production`
 9. Rehearsing a tenant locally
 10. Changing stored values: a new schema version
+11. Site analytics: giving a tenant „Tölfræði“
 
 ## 1. Rules and limits
 
@@ -796,12 +797,23 @@ curl -s -o /dev/null -w 'worker, wrong header: %{http_code}\n' -X POST -H 'Conte
 
 When the sweep recovers, the service says so by itself. **If the CMS is paused on purpose** (section 7), the email is expected: pause the check too.
 
+### The Umami API key
+
+**HOSTED.** Owner: Einar. The key with which „Tölfræði“ reads Umami: a key of the view-only Umami user `vefstjorn` ([environment.md](environment.md), sections 1 and 8; §2.3). Nothing but „Tölfræði“ depends on it. Without a working key the page says that the figures can't be read, and the rest of the editor is unaffected.
+
+1. **Einar,** in Umami signed in as `vefstjorn` (Settings, API keys), creates a new key. He sets it as `UMAMI_API_KEY` on the Vercel project `vefstjorn`, **Production** only, **Sensitive** (Settings, Environment Variables), in place of the old one. It never passes through a session, a file or chat.
+2. Einar redeploys the CMS, or an agent does on his authorization (as under "Internal and cron secrets"). A changed variable takes effect only in a new deployment.
+3. **Verify:** on the new deployment, DLD's „Tölfræði“ opened afresh shows figures for each period.
+4. **Einar** deletes the old key on the same page in Umami. Open the page again: the figures still show.
+
+**If the key may have leaked,** Einar deletes it in Umami first, which cuts the CMS off at once, and then does steps 1 to 3. Whoever held it could read the figures of the websites in the team „Vefstjórn“ and nothing else.
+
 ### The Supabase secret key
 
 **HOSTED.** Owner: Einar creates the key and enters it; a session does the rest. Last rotated on 2026-11-12. The CMS's key is the secret key named `cms_prod_2026_11`. It lives only in `SUPABASE_SECRET_KEY` on the Vercel project `vefstjorn` (production) and in Einar's `.env.production.local` for `tools/cli`. The legacy JWT keys (`anon`, `service_role`) are disabled in the `apikey` header; nothing in the Hub uses them.
 
 1. **Einar** creates a new secret key in the Supabase dashboard (Project Settings, API Keys, Secret keys), named `cms_prod_<yyyy>_<mm>`, and sets it as `SUPABASE_SECRET_KEY` on `vefstjorn` (production) and in `.env.production.local`. Nobody else sees it.
-2. Redeploy the CMS (as above).
+2. Einar redeploys the CMS, or an agent does on his authorization (as above).
 3. **Verify the new key is in use:** the project's API logs (Logs, or the connector's `query_logs` over `edge_logs`) show the sweep's requests every minute with the new key's prefix (`request.sb.apikey.apikey.prefix`), answering `200`, and none with the old prefix after the deployment. Publish a change on `demo`; it reaches Live.
 4. **Delete the old key** in the dashboard. Both keys may be named alike (a publishable key and a secret key were both called `default`), so pick it by its prefix, in the Secret keys list. Publish once more; it reaches Live.
 
@@ -2063,6 +2075,7 @@ If the sweep fails for more than a minute or two, or at all after both are Ready
 | The SDK or the demo site | The same, and "Forskoða" on a `demo` draft |
 | The editor's interface, sign-in or sessions | Open the changed screens on `demo` |
 | A client's module | Open the pages of that client it touches. Never publish there as a test ([environment.md](environment.md), section 1) |
+| „Tölfræði“ (its page, route, loader or view), or `UMAMI_*` | Open DLD's „Tölfræði“ and choose each period: it only reads. `/t/demo/analytics` answers 404 |
 | Only documentation, tests or tools | Nothing more |
 
 When deploys follow each other within minutes, one check after the last covers them all. Name what was checked in the report or the pull request; there is no log to fill in.
@@ -2233,3 +2246,21 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 5. **Publish the migrated entries,** so their published revisions are stored at the new version and the editor's status settles. A few at a time: twelve within a few minutes failed one release on the snapshot's statement timeout ([history.md](history.md), 2026-11-23). The failed release's requests went out in the next one by themselves.
 6. **Check the site** shows the new values and none of the old. A site whose own types name the old value (generated types, Site 4) needs them regenerated and deployed too.
 7. **An export written before the change** can no longer be imported as it is (section 2, step 9b).
+
+## 11. Site analytics: giving a tenant „Tölfræði“
+
+**Purpose.** A tenant's editors see their site's figures from Umami (§2.3). It is an opt-in per tenant, and **whether a tenant gets it is Einar's decision**: DLD is the only one until he decides otherwise (decision 100.5). Before many tenants get it, look at the load: each period an editor reads is five requests to Umami, with nothing cached on the server. Einar will reconsider scaling only when actual usage justifies it (§2.3, "Load"). Owners: the Litljómi Analytics workspace for Umami, Einar for Umami's administration and the deploy, a session for the rest.
+
+1. **The site is tracked by Umami.** This is the Analytics workspace's onboarding of a site, not this repository's: the website is registered, the site sends page views, and its contact actions send the events `form-submit`, `tel-click` and `mailto-click`. Without those events the page counts no contact actions. Note the website's id, a UUID. It isn't secret: the site's pages carry it.
+2. **HOSTED. Einar,** in Umami as its admin, transfers the website to the team „Vefstjórn“. The CMS can read a website only in that team ([environment.md](environment.md), section 1). Nothing in the Analytics workspace's views or dashboard depends on which team owns a website. **Never delete the team** (deleting it deletes its websites), and leave the role of `vefstjorn` as it is. **Verify:** the team's list of websites holds the new one.
+3. **The module.** Add `analytics: { umamiWebsiteId: '<website-id>' }` to `modules/<tenant>/src/index.ts`, with a row in the module's `README.md` like DLD's. `defineModule` refuses anything but a canonical lowercase UUID. Run the module's checks (section 2, step 4), and add a line to the editor changelog: the tenant's sidebar gains „Tölfræði“. A code PR under the merge rule.
+4. **Deploy** by section 8, on Einar's authorization.
+5. **Verify,** signed in as the agents' account if it is an editor on the tenant (otherwise Einar does it):
+   - the tenant's sidebar shows „Tölfræði“, under the trash;
+   - `/t/<tenant>/analytics` shows figures for 7, 30 and 90 days;
+   - for 7 days, Gestir, Heimsóknir and Síðuflettingar equal Umami's own "Last 7 days" for the website (visitors, visits, views);
+   - `/t/demo/analytics` answers 404.
+
+   If the page says the figures can't be read, the CMS's runtime log on Vercel names which request failed and how (`analytics: umami …`). A refusal from Umami usually means that the website isn't in the team. **Stop and report** if the figures differ from Umami's own, or if a tenant without `analytics` shows the page.
+
+**Taking it away.** Remove `analytics` from the module by a PR and deploy it: the page and its route then answer 404, and the link leaves the sidebar. Then Einar may transfer the website out of the team. Revoking the key (section 4, "The Umami API key") cuts off every tenant at once.

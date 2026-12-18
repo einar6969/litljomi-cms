@@ -29,6 +29,7 @@ The rest of the documentation describes and advises. The code, the migrations, t
 | How to bring in a new client | [docs/onboarding.md](docs/onboarding.md) |
 | How the editor should look, read and move | [docs/design-system.md](docs/design-system.md) |
 | A client: its site, workspace, rules and model | `modules/<client>/README.md` |
+| Site analytics („Tölfræði“, Umami): how it works, and giving a tenant it | [docs/architecture.md](docs/architecture.md) §2.3; [docs/operations.md](docs/operations.md), section 11 |
 | The operator's commands and the import | [tools/cli/README.md](tools/cli/README.md) |
 | What happened, what was verified, and the older documents | [docs/history.md](docs/history.md) |
 
