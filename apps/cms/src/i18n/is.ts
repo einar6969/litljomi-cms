@@ -850,6 +850,8 @@ export const is = {
     // The range's first and last day, today included: „10. des. – 17. des. 2026“.
     period: '{from} – {to}',
     loading: 'Sæki tölfræði…',
+    // Beside the dates, while figures already shown (read over two minutes ago) are read again.
+    refreshing: 'Uppfæri…',
     visitors: 'Gestir',
     visits: 'Heimsóknir',
     pageviews: 'Síðuflettingar',

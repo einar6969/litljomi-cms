@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { CONTACT_EVENTS, loadAnalytics, parseRange, umamiDateRange } from '../umami';
+import { CONTACT_EVENTS } from '../range';
+import { loadAnalytics, startAnalytics } from '../umami';
 
 const ID = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const BASE = 'https://umami.test';
@@ -74,43 +75,6 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('parseRange', () => {
-  it('takes 7, 30 and 90 days, and anything else is 30', () => {
-    expect(parseRange('7')).toBe(7);
-    expect(parseRange('30')).toBe(30);
-    expect(parseRange('90')).toBe(90);
-    for (const other of [undefined, '', '14', '7.0', ' 7', '07', '365', 'all', ['7'], ['7', '90']]) expect(parseRange(other)).toBe(30);
-  });
-});
-
-// Umami v3.5.1, src/lib/date.ts parseDateRange('<n>day'): from the start of the day n days before
-// today to the end of today, in the website's timezone; the UI then sends both as UTC milliseconds.
-describe('umamiDateRange', () => {
-  it('is the start of the day n days back to the end of today, Reykjavík time, as Umami\'s UI asks for "last n days"', () => {
-    const today = Date.UTC(2026, 11, 17);
-    for (const days of [7, 30, 90] as const) {
-      const { startAt, endAt } = umamiDateRange(days, NOW);
-      expect(startAt).toBe(today - days * DAY);
-      expect(endAt).toBe(today + DAY - 1);
-    }
-    expect(new Date(umamiDateRange(7, NOW).startAt).toISOString()).toBe('2026-12-10T00:00:00.000Z');
-    expect(new Date(umamiDateRange(7, NOW).endAt).toISOString()).toBe('2026-12-17T23:59:59.999Z');
-  });
-
-  it('turns over at midnight in Reykjavík', () => {
-    const lastMs = new Date(Date.UTC(2026, 11, 17, 23, 59, 59, 999));
-    const firstMs = new Date(Date.UTC(2026, 11, 18, 0, 0, 0, 0));
-    expect(umamiDateRange(7, lastMs).endAt).toBe(Date.UTC(2026, 11, 18) - 1);
-    expect(umamiDateRange(7, firstMs).startAt).toBe(Date.UTC(2026, 11, 11));
-  });
-
-  // The rule above reads the Reykjavík day as the UTC day; that holds because Iceland keeps UTC all year.
-  it('relies on Reykjavík being UTC+0 all year', () => {
-    const zone = new Intl.DateTimeFormat('en-US', { timeZone: 'Atlantic/Reykjavik', timeZoneName: 'longOffset' });
-    for (const month of [0, 3, 6, 9]) expect(zone.formatToParts(new Date(Date.UTC(2026, month, 15))).find((p) => p.type === 'timeZoneName')?.value).toMatch(/^GMT(\+00:00)?$/);
-  });
-});
-
 describe('loadAnalytics', () => {
   it('asks Umami only the fixed questions, for the manifest\'s website, the range and Reykjavík time', async () => {
     const result = await loadAnalytics(ID, 7, NOW);
@@ -147,7 +111,7 @@ describe('loadAnalytics', () => {
     for (const { url } of calls) for (const key of url.searchParams.keys()) expect(allowed).toContain(key);
   });
 
-  it('asks all five at once', async () => {
+  it('asks one question at a time, never two at once: stats, pageviews, then pages, referring sites, events', async () => {
     let open = 0;
     let most = 0;
     answer = async (url) => {
@@ -158,9 +122,9 @@ describe('loadAnalytics', () => {
       return umami(url);
     };
     await loadAnalytics(ID, 30, NOW);
-    expect(most).toBe(5);
+    expect(most).toBe(1);
+    expect(calls.map(({ url }) => `${url.pathname.split('/').pop()}${url.searchParams.get('type') ? `:${url.searchParams.get('type')}` : ''}`)).toEqual(['stats', 'pageviews', 'metrics:path', 'metrics:referrer', 'metrics:event']);
   });
-
   it('reads the totals, the days, the pages, the referring sites and the contact actions', async () => {
     const result = await loadAnalytics(ID, 7, NOW);
     if (result.status !== 'ok') throw new Error(result.status);
@@ -253,3 +217,71 @@ describe('loadAnalytics', () => {
     expect(new Headers(calls[0]!.init.headers).get('authorization')).toBe('Bearer another-key');
   });
 });
+
+describe('startAnalytics', () => {
+  it('gives the summary (totals and days) first, and asks for the details only once it is in', async () => {
+    const { summary, details } = startAnalytics(ID, 7, NOW);
+    const first = await summary;
+    expect(first).toMatchObject({ status: 'ok', data: { range: 7, totals: { visitors: 133 }, previous: { visitors: 140 } } });
+    if (first.status !== 'ok') throw new Error(first.status);
+    expect(first.data.days).toHaveLength(8);
+    expect(Object.keys(first.data).sort()).toEqual(['days', 'previous', 'range', 'totals']);
+    // The details' first question waits for the summary's last answer.
+    const asked = calls.map(({ url }) => url.pathname.split('/').pop());
+    expect(asked.slice(0, 2)).toEqual(['stats', 'pageviews']);
+    const rest = await details;
+    expect(rest).toMatchObject({ status: 'ok', data: { pages: [{ name: '/' }, { name: '/verk' }], referrers: [{ name: 'google.com' }] } });
+    if (rest.status !== 'ok') throw new Error(rest.status);
+    expect(Object.keys(rest.data).sort()).toEqual(['contacts', 'pages', 'referrers']);
+    expect(calls).toHaveLength(5);
+  });
+
+  it.each([
+    ['stats', 1],
+    ['pageviews', 2],
+  ])('fails the details without asking Umami for them when the summary fails at %s', async (failing, asked) => {
+    answer = (url) => (url.pathname.endsWith(`/${failing}`) ? new Response('down', { status: 502 }) : umami(url));
+    const { summary, details } = startAnalytics(ID, 30, NOW);
+    expect(await summary).toEqual({ status: 'error' });
+    expect(await details).toEqual({ status: 'error' });
+    expect(calls).toHaveLength(asked);
+    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
+  });
+
+  it('keeps the summary when only the details fail; the whole result is then a failure', async () => {
+    answer = (url) => (url.searchParams.get('type') === 'referrer' ? new Response('down', { status: 502 }) : umami(url));
+    const { summary, details } = startAnalytics(ID, 30, NOW);
+    expect((await summary).status).toBe('ok');
+    expect(await details).toEqual({ status: 'error' });
+    // The events are not asked for after the referring sites failed.
+    expect(calls.map(({ url }) => url.searchParams.get('type'))).toEqual([null, null, 'path', 'referrer']);
+    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
+  });
+
+  it('says both parts are not configured, and asks nothing', async () => {
+    vi.stubEnv('UMAMI_API_KEY', '');
+    const { summary, details } = startAnalytics(ID, 30, NOW);
+    expect(await summary).toEqual({ status: 'not-configured' });
+    expect(await details).toEqual({ status: 'not-configured' });
+    expect(calls).toEqual([]);
+  });
+
+  it('stops asking Umami once the request it reads for is abandoned, and logs nothing for it', async () => {
+    const abandoned = new AbortController();
+    // The browser goes away while pageviews is asked: the fetch is aborted, as a real one is.
+    answer = async (url) => {
+      if (!url.pathname.endsWith('/pageviews')) return umami(url);
+      abandoned.abort();
+      throw new DOMException('This operation was aborted', 'AbortError');
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { summary, details } = startAnalytics(ID, 30, NOW, abandoned.signal);
+    expect(await summary).toEqual({ status: 'error' });
+    expect(await details).toEqual({ status: 'error' });
+    // pageviews' own request was already sent; nothing after it.
+    expect(calls.map(({ url }) => url.pathname.split('/').pop())).toEqual(['stats', 'pageviews']);
+    expect(calls[1]!.init.signal?.aborted).toBe(true);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+});
+

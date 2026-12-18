@@ -1,9 +1,11 @@
 import 'server-only';
 import { z } from 'zod';
+import { combine, CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type DetailsResult, type RangeDays, type Ranked, type SummaryResult, type Totals } from './range';
 
 // The site's figures for the editor's „Tölfræði“ page (decision 100, §1.3), read from Litljómi's
-// own Umami on each request and never stored: no cache, no table. Server-only, and without the
-// Supabase secret key, so not under privileged/.
+// own Umami on each request and never stored here: no cache, no table. Server-only, and without the
+// Supabase secret key, so not under privileged/. The ranges, their windows and the figures' shape
+// are in range.ts, which the page's client components share.
 //
 // What reaches Umami is fixed here: five GET requests to fixed paths for one website, with the
 // range, the timezone and the request's own unit, type or limit. The website id comes from the
@@ -16,17 +18,15 @@ import { z } from 'zod';
 // `bounces` and `totaltime` are left out: v3.5.1 counts custom events in them, so they mean other
 // things than before the upgrade. `/api/config` is gone in v3.5.1 and is not used.
 
-/** The ranges the page offers, in days; any other value is the default. */
-export const RANGE_DAYS = [7, 30, 90] as const;
-export type RangeDays = (typeof RANGE_DAYS)[number];
-export const DEFAULT_RANGE: RangeDays = 30;
-
 /** The timezone of every request: days begin and end at midnight in Reykjavík. */
 export const TIMEZONE = 'Atlantic/Reykjavik';
 
-/** The custom events counted as contact actions, in the order shown. Litljómi's sites send these names. */
-export const CONTACT_EVENTS = ['form-submit', 'tel-click', 'mailto-click'] as const;
-export type ContactEvent = (typeof CONTACT_EVENTS)[number];
+// One request at a time, never in parallel. Umami runs as a Netlify function, and Netlify gives each
+// request an instance of its own: a warm instance answers in about 0.7 s, a cold one in about 8.5 s
+// (Umami's Netlify function logs, 2026-12-18). Tracking traffic keeps about one instance warm, so the
+// five requests in parallel that this loader first made needed four cold starts, and a first load
+// took 9–10 s; a keep-alive heartbeat didn't help (a cold start 8 s after warm pings). One after the
+// other, they all reach the warm instance: about 5 × 0.7 s, the overview after the first two.
 
 /** How long one request to Umami may take before the page says the figures could not be read. */
 // 10 s: Netlify's own limit for a request to the Umami instance. A cold instance took over 5 s on
@@ -36,46 +36,7 @@ const TIMEOUT_MS = 10_000;
 const TOP = 10;
 // Custom events are asked for widely, so the three contact events are never cut off by others.
 const EVENTS_LIMIT = 100;
-const DAY_MS = 86_400_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-
-/** The range from the page's `?dagar=` value: exactly "7", "30" or "90"; anything else is the default. */
-export function parseRange(value: unknown): RangeDays {
-  return RANGE_DAYS.find((days) => value === String(days)) ?? DEFAULT_RANGE;
-}
-
-/**
- * The range Umami's own UI sends for "Last 7 days", "Last 30 days" and "Last 90 days", so that the
- * figures here match Umami's field by field. Umami v3.5.1, src/lib/date.ts `parseDateRange('7day',
- * …, timezone)`: `startDate = subDays(startOfDay(now), 7)`, `endDate = endOfDay(now)`, with `now` in
- * the website's timezone; useDateParameters then sends both as UTC milliseconds (`startAt`, `endAt`).
- * So "last 7 days" is today and the 7 whole days before it, to the last millisecond of today.
- * Reykjavík keeps UTC+0 all year (no daylight saving since 1968), so its calendar day is the UTC day
- * and no zone conversion is needed; a test holds that.
- */
-export function umamiDateRange(days: RangeDays, now: Date): { startAt: number; endAt: number } {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return { startAt: today - days * DAY_MS, endAt: today + DAY_MS - 1 };
-}
-
-export type Totals = { visitors: number; visits: number; pageviews: number };
-export type Day = { date: string; visitors: number; pageviews: number };
-export type Ranked = { name: string; visitors: number };
-export type AnalyticsData = {
-  range: RangeDays;
-  /** The range's totals, and the same for the period before it as Umami compares them. */
-  totals: Totals;
-  previous: Totals;
-  /** Every day of the range, oldest first, with zeros where Umami has none. `date` is `YYYY-MM-DD`. */
-  days: Day[];
-  /** Up to 10 pages and referring sites, by visitors, as Umami ranks them. */
-  pages: Ranked[];
-  referrers: Ranked[];
-  /** The contact actions, each counted, in `CONTACT_EVENTS` order. */
-  contacts: { event: ContactEvent; count: number }[];
-};
-
-export type AnalyticsResult = { status: 'ok'; data: AnalyticsData } | { status: 'not-configured' } | { status: 'error' };
 
 const count = z.coerce.number().pipe(z.number().int().nonnegative());
 const values = z.object({ pageviews: count, visitors: count, visits: count });
@@ -104,7 +65,7 @@ function config(): { base: string; key: string } | null {
 class UmamiError extends Error {}
 
 /** One GET to Umami, its JSON read against `schema`. A failure says only which request and why. */
-async function ask<T>(base: string, key: string, path: string, query: Record<string, string>, schema: z.ZodType<T>): Promise<T> {
+async function ask<T>(base: string, key: string, path: string, query: Record<string, string>, schema: z.ZodType<T>, abandoned?: AbortSignal): Promise<T> {
   const url = `${base}${path}?${new URLSearchParams(query).toString()}`;
   const name = `${path.split('/').pop()}${query.type ? `:${query.type}` : ''}`;
   let response: Response;
@@ -114,7 +75,7 @@ async function ask<T>(base: string, key: string, path: string, query: Record<str
       headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
       cache: 'no-store',
       redirect: 'error',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: abandoned ? AbortSignal.any([AbortSignal.timeout(TIMEOUT_MS), abandoned]) : AbortSignal.timeout(TIMEOUT_MS),
     });
   } catch (error) {
     throw new UmamiError(`${name} ${(error as Error)?.name === 'TimeoutError' ? 'timeout' : 'network'}`);
@@ -139,33 +100,35 @@ const dayOf = (x: string): string | null => /^(\d{4}-\d{2}-\d{2})/.exec(x)?.[1] 
 const pick = ({ visitors, visits, pageviews }: Totals): Totals => ({ visitors, visits, pageviews });
 const ranked = (rows: z.infer<typeof rowsSchema>): Ranked[] => rows.filter((row): row is { x: string; y: number } => typeof row.x === 'string' && row.x !== '').map((row) => ({ name: row.x, visitors: row.y }));
 
+/** The two parts of a range's figures, each a promise that never rejects (`startAnalytics`). */
+export type AnalyticsParts = { summary: Promise<SummaryResult>; details: Promise<DetailsResult> };
+
 /**
- * The website's figures for the last `range` days. `websiteId` must come from the module of the
- * tenant resolved for the request, never from the request. Not configured: the address or key is
- * missing. Error: any request failed, timed out or answered in another shape; the page then says
- * so in its own panel, and nothing else waits on Umami.
+ * The website's figures for the last `range` days, in two parts read one after the other: the
+ * summary (stats, then pageviews: the totals and the days) and then the details (metrics by path,
+ * by referrer, then by event: the lists and the contact actions). One request at a time, so a page
+ * fills its overview after two answers. The details are asked for only once the summary is in; if
+ * the summary fails, the details fail too without asking Umami anything, and if one of the details
+ * fails, the rest are not asked for.
+ *
+ * `websiteId` must come from the module of the tenant resolved for the request, never from the
+ * request. Not configured: the address or key is missing (both parts say so, and nothing is asked).
+ * Error: a request failed, timed out or answered in another shape; the page then says so in its own
+ * place, and nothing else waits on Umami.
  */
-export async function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date()): Promise<AnalyticsResult> {
+export function startAnalytics(websiteId: string, range: RangeDays, now: Date = new Date(), abandoned?: AbortSignal): AnalyticsParts {
   const settings = config();
-  if (!settings) return { status: 'not-configured' };
-  if (!UUID.test(websiteId)) return { status: 'error' };
+  if (!settings) return { summary: Promise.resolve({ status: 'not-configured' }), details: Promise.resolve({ status: 'not-configured' }) };
+  if (!UUID.test(websiteId)) return { summary: Promise.resolve({ status: 'error' }), details: Promise.resolve({ status: 'error' }) };
   const { base, key } = settings;
   const { startAt, endAt } = umamiDateRange(range, now);
   const window = { startAt: String(startAt), endAt: String(endAt), timezone: TIMEZONE };
   const path = (endpoint: string) => `/api/websites/${websiteId}/${endpoint}`;
-  try {
-    const [stats, series, pages, referrers, events] = await Promise.all([
-      ask(base, key, path('stats'), window, statsSchema),
-      ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema),
-    ]);
-    const byDay = new Map<string, Day>();
-    for (let at = startAt; at <= endAt; at += DAY_MS) {
-      const date = new Date(at).toISOString().slice(0, 10);
-      byDay.set(date, { date, visitors: 0, pageviews: 0 });
-    }
+
+  const summary = failingAs(abandoned, async (): Promise<SummaryResult> => {
+    const stats = await ask(base, key, path('stats'), window, statsSchema, abandoned);
+    const series = await ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema, abandoned);
+    const byDay = new Map<string, Day>(windowDates(startAt, endAt).map((date) => [date, { date, visitors: 0, pageviews: 0 }]));
     for (const { x, y } of series.pageviews) {
       const day = byDay.get(dayOf(x) ?? '');
       if (day) day.pageviews += y;
@@ -174,13 +137,44 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
       const day = byDay.get(dayOf(x) ?? '');
       if (day) day.visitors += y;
     }
-    const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
-    return {
-      status: 'ok',
-      data: { range, totals: pick(stats), previous: pick(stats.comparison), days: [...byDay.values()], pages: ranked(pages), referrers: ranked(referrers), contacts },
-    };
+    return { status: 'ok', data: { range, totals: pick(stats), previous: pick(stats.comparison), days: [...byDay.values()] } };
+  });
+
+  const details = summary.then((first) =>
+    first.status !== 'ok'
+      ? first
+      : failingAs(abandoned, async (): Promise<DetailsResult> => {
+          const pages = await ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema, abandoned);
+          const referrers = await ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema, abandoned);
+          const events = await ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema, abandoned);
+          const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
+          return { status: 'ok', data: { pages: ranked(pages), referrers: ranked(referrers), contacts } };
+        }),
+  );
+  return { summary, details };
+}
+
+/**
+ * Runs one part; anything it throws is that part's failure, logged by which request and why only.
+ * A part whose request was abandoned (the browser went away) is a failure no one reads, and isn't logged.
+ */
+async function failingAs<T>(abandoned: AbortSignal | undefined, read: () => Promise<T>): Promise<T | { status: 'error' }> {
+  try {
+    if (abandoned?.aborted) return { status: 'error' };
+    return await read();
   } catch (error) {
+    if (abandoned?.aborted) return { status: 'error' };
     console.error(`analytics: umami ${error instanceof UmamiError ? error.message : 'failed'}`);
     return { status: 'error' };
   }
+}
+
+/**
+ * The whole of a range's figures, both parts read as `startAnalytics` reads them: for the page's
+ * route. `abandoned`: the route's request signal, so Umami is asked nothing more once the browser
+ * has gone (a view closed, or a read ahead it no longer needs).
+ */
+export function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date(), abandoned?: AbortSignal): Promise<AnalyticsResult> {
+  const { summary, details } = startAnalytics(websiteId, range, now, abandoned);
+  return combine(summary, details);
 }

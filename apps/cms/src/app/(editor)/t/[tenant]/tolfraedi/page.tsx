@@ -1,11 +1,10 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import { Suspense } from 'react';
-import { AnalyticsPanel, AnalyticsSkeleton } from '@/editor/analytics/AnalyticsPanel';
+import { AnalyticsView } from '@/editor/analytics/AnalyticsView';
 import { tenantMetadata } from '@/editor/page-title';
-import { StatusTabs } from '@/editor/StatusTabs';
 import { t } from '@/i18n/is';
-import { parseRange, RANGE_DAYS } from '@/lib/analytics/umami';
+import { parseRange } from '@/lib/analytics/range';
+import { startAnalytics } from '@/lib/analytics/umami';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getAnalyticsWebsiteId } from '@/modules/registry';
 import { TopBar } from '@/ui/TopBar';
@@ -20,14 +19,19 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 }
 
 // „Tölfræði“ (decision 100): the site's figures, read from Litljómi's Umami on each request and
-// never stored (§1.3). The tenant is resolved here through api.my_tenants with the editor's session
-// (the layout renders in parallel): a tenant the editor isn't a member of, one that doesn't exist,
-// a suspended one and one whose module has no `analytics` all answer 404 before Umami is asked
-// anything. The website id comes from that tenant's module alone; of the request, only `dagar` is
-// read, and only as 7, 30 or 90. `tolfraedi` is a static segment beside [type], so no content type
-// may have that name (RESERVED_TYPE_NAMES). The figures stream in their own Suspense boundary, so
-// the page's frame shows at once and a slow or failing Umami holds up nothing else. Every page is
-// rendered per request (the root layout), and the loader asks Umami with `no-store`.
+// never stored on the server (§1.3). The tenant is resolved here through api.my_tenants with the
+// editor's session (the layout renders in parallel): a tenant the editor isn't a member of, one
+// that doesn't exist, a suspended one and one whose module has no `analytics` all answer 404 before
+// Umami is asked anything. The website id comes from that tenant's module alone; of the request,
+// only `dagar` is read, and only as 7, 30 or 90. `tolfraedi` is a static segment beside [type], so
+// no content type may have that name (RESERVED_TYPE_NAMES). Every page is rendered per request (the
+// root layout), and the loader asks Umami with `no-store`.
+//
+// The page draws its frame at once and starts the request for its period without waiting for it:
+// its two parts' promises (the overview's figures, then the lists') go to the view (AnalyticsView),
+// which fills each as it comes, so a slow or failing Umami holds up nothing else. The view reads other periods from tolfraedi/gogn, which
+// authorizes each request as this page does, and holds what it read in memory for as long as it is
+// open (decision 101). It is keyed by the tenant, so another tenant's view starts empty.
 export default async function AnalyticsPage({ params, searchParams }: Props) {
   const { tenant: slug } = await params;
   const tenant = await currentTenant(slug);
@@ -35,8 +39,9 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   const websiteId = getAnalyticsWebsiteId(tenant.slug);
   if (!websiteId) notFound();
   const range = parseRange((await searchParams).dagar);
+  const requestedAt = Date.now();
+  const { summary, details } = startAnalytics(websiteId, range, new Date(requestedAt));
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
-  const tabs = RANGE_DAYS.map((days) => ({ label: t.analytics.days.replace('{n}', String(days)), href: `${tenantPath}/tolfraedi?dagar=${days}`, current: days === range }));
   return (
     <>
       <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: t.analytics.title }]} />
@@ -47,12 +52,7 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
             <p className="lede">{t.analytics.lede}</p>
           </div>
         </div>
-        <div className="list-bar">
-          <StatusTabs label={t.analytics.ranges} tabs={tabs} />
-        </div>
-        <Suspense key={range} fallback={<AnalyticsSkeleton />}>
-          <AnalyticsPanel websiteId={websiteId} range={range} />
-        </Suspense>
+        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} summary={summary} details={details} requestedAt={requestedAt} />
       </main>
     </>
   );
