@@ -4,14 +4,15 @@ import { useCallback, useEffect, useId, useRef, useState, type ReactNode, type R
 import { createPortal } from 'react-dom';
 import { t } from '@/i18n/is';
 import { useDialogExit } from './dialog-exit';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 /**
- * `centred`: a question or a small form in the middle of the screen. `panel`: a side panel at the
- * right from 768 px, a bottom sheet below (the entry's history). `wide`: centred and wide, the whole
- * screen below 768 px (the library picker).
+ * The three overlays (docs/design-system.md, "Overlays"). `simple`: a question or a few words on one white
+ * surface in the middle of the screen. `collection`: things to choose from, on white surfaces over the
+ * grey ground, the whole screen below 768 px (the pickers). `panel`: the details of what is behind it,
+ * floating at the right, a bottom sheet below 768 px (an image, the history, a file).
  */
-export type DialogShape = 'centred' | 'panel' | 'wide';
+export type DialogShape = 'simple' | 'collection' | 'panel';
 
 type Props = {
   /** The dialog's heading, and its accessible name. */
@@ -19,6 +20,15 @@ type Props = {
   /** A line under the heading, part of the name too (the field a picker is for). */
   sub?: ReactNode;
   shape?: DialogShape;
+  /** What a simple dialog is about, in a tile over its heading; `danger` where it takes something away. */
+  icon?: { name: IconName; danger?: boolean };
+  /** Controls in the head, before the close button (a panel's way to the next image). */
+  tools?: ReactNode;
+  /**
+   * A second step inside the dialog, and the way back from it, in the heading's place. While it is
+   * given, Escape (and a phone's back gesture) goes back too, rather than close the dialog.
+   */
+  back?: { label: string; onBack: () => void };
   /** Called once the dialog has closed and its exit has run: the caller unmounts it then. */
   onClosed: () => void;
   /** The control that opened the dialog: it takes the focus back as the dialog closes. */
@@ -39,11 +49,12 @@ type Props = {
  * A native modal `<dialog>` (the editor's one dialog, docs/design-system.md, "Interaction principles"): Escape,
  * the focus trap and the inert page come with `showModal`. Mounted when it opens; closing runs its
  * exit (ui/dialog-exit.ts) and then calls `onClosed`. The first element inside with
- * `data-autofocus` takes the focus as it opens (a question's „Hætta við“); otherwise the browser's
+ * `data-autofocus` takes the focus as it opens (a question's „Hætta við“; with the value `pointer`, not
+ * on a touch screen, where a field's keyboard would cover what the dialog shows); otherwise the browser's
  * own choice. Focus goes back to `returnFocus` as it closes, or, when that control is gone (a menu
  * item), stays wherever the page puts it.
  */
-export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, describedBy, children, className = '', testId }: Props) {
+export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClosed, returnFocus, describedBy, children, className = '', testId }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const subId = `${titleId}-sub`;
@@ -58,6 +69,8 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
   const close = () => {
     if (!lockedRef.current) leave(giveFocusBack);
   };
+  /** Escape, or the platform's way to dismiss a dialog. */
+  const dismiss = () => (back ? back.onBack() : close());
   // A dialog opened from this one (the library, from an image's panel) is its child to React, though it
   // stands beside it in the page: React hands its events on to this one, and they are not this one's.
   const own = (target: EventTarget) => dialog.current?.contains(target as Node) ?? false;
@@ -72,12 +85,21 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
       if (typeof element.showModal === 'function') element.showModal();
       else element.setAttribute('open', '');
     }
-    element.querySelector<HTMLElement>('[data-autofocus]')?.focus();
+    const first = element.querySelector<HTMLElement>('[data-autofocus]');
+    const touch = window.matchMedia?.('(pointer: coarse)').matches ?? false;
+    if (first && !(touch && first.dataset.autofocus === 'pointer')) first.focus();
     return () => {
       if (document.activeElement === null || document.activeElement === document.body) returnFocus?.current?.focus();
     };
     // Once, as it opens.
   }, []);
+
+  // Into the second step: the control that opened it is gone, and the way back takes the focus.
+  const stepped = back !== undefined;
+  const backButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (stepped) backButton.current?.focus();
+  }, [stepped]);
 
   return createPortal(
     <dialog
@@ -92,12 +114,12 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
       onCancel={(e) => {
         if (!own(e.target)) return;
         e.preventDefault();
-        close();
+        dismiss();
       }}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && own(e.target)) {
           e.preventDefault();
-          close();
+          dismiss();
         }
       }}
       onPointerDown={(e) => {
@@ -109,7 +131,18 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
       }}
     >
       <div className="dlg-head">
-        <div className="dlg-title">
+        {icon ? (
+          <span className="dlg-tile" data-danger={icon.danger || undefined}>
+            <Icon name={icon.name} />
+          </span>
+        ) : null}
+        {back ? (
+          <button ref={backButton} type="button" className="btn btn-quiet dlg-back" onClick={back.onBack}>
+            <Icon name="chevronLeft" size={20} />
+            {back.label}
+          </button>
+        ) : null}
+        <div className={back ? 'dlg-title sr-only' : 'dlg-title'}>
           <h2 id={titleId}>{title}</h2>
           {sub ? (
             <p id={subId} className="help">
@@ -117,9 +150,13 @@ export function Dialog({ title, sub, shape = 'centred', onClosed, returnFocus, d
             </p>
           ) : null}
         </div>
-        <button type="button" className="icbtn" aria-label={t.app.helpDialog.close} disabled={locked} onClick={close}>
-          <Icon name="close" />
-        </button>
+        <div className="dlg-tools">
+          {tools}
+          {/* First by the browser's own choice, but for what `tools` puts before it. */}
+          <button type="button" className="icbtn" aria-label={t.app.helpDialog.close} disabled={locked} onClick={close} data-autofocus={tools ? '' : undefined}>
+            <Icon name="close" />
+          </button>
+        </div>
       </div>
       <div className="dlg-body">{children(close, lock)}</div>
     </dialog>,

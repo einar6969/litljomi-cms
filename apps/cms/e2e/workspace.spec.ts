@@ -127,11 +127,17 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     const image = (await panel.locator('.focal-image').boundingBox())!;
     await page.mouse.click(image.x + image.width * 0.25, image.y + image.height * 0.5);
     await expect(panel.getByText(t.editor.image.focalSaved)).toBeVisible();
-    const [, x, y] = /(\d+) % frá vinstri, (\d+) % ofan frá/.exec((await panel.getByText(/% frá vinstri/).textContent())!)!;
+    const [, x, y] = /(\d+) % frá vinstri, (\d+) % ofan frá/.exec((await panel.getByTestId(/-focal-value$/).textContent())!)!;
     expect(Number(x)).toBeLessThan(30);
     // Both crops, and the gallery behind them, show the file around the point just saved.
     for (const picture of [...(await panel.locator('.crops img').all()), items(gallery).first().locator('img')]) await expect(picture).toHaveCSS('object-position', `${x}% ${y}%`);
-    await panel.getByLabel(t.editor.image.alt).fill('Brauð á borði');
+    // The (i) says the same, and Escape closes it alone, not the panel it stands in.
+    await panel.getByRole('button', { name: t.editor.image.focalAbout }).click();
+    await expect(panel.getByRole('tooltip').filter({ hasText: t.editor.image.focalHelp })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel.getByRole('tooltip').filter({ hasText: t.editor.image.focalHelp })).toBeHidden();
+    await expect(panel).toBeVisible();
+    await panel.getByLabel(t.editor.alt.label).fill('Brauð á borði');
     await panel.getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await page.getByTestId('library-picker').getByRole('option').first().waitFor();
     await page.keyboard.press('Escape');
@@ -139,7 +145,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     await expect(panel).toBeVisible();
     await panel.getByRole('button', { name: t.editor.gallery.next }).click();
     await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Mynd 2');
-    await expect(panel.getByLabel(t.editor.image.alt)).toHaveValue('');
+    await expect(panel.getByLabel(t.editor.alt.label)).toHaveValue('');
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);
     await expect(gallery.getByRole('button', { name: /^Mynd 2/ }).first()).toBeFocused();
@@ -222,7 +228,8 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     await expect(tab(page, 'Forsíða')).not.toContainText(t.editor.workspace.unpublished);
     await expect(tab(page, 'Þjónusta')).toContainText(t.editor.workspace.unpublished);
     await page.getByRole('button', { name: t.entries.bar.history }).click();
-    await expect(page.getByTestId('history-panel').getByRole('heading', { level: 2 })).toHaveText(`${t.publish.heading}: Forsíða`);
+    await expect(page.getByTestId('history-panel').getByRole('heading', { level: 2 })).toHaveText(t.editor.history.title);
+    await expect(page.getByRole('dialog', { name: `${t.editor.history.title} Forsíða` })).toBeVisible();
     await page.keyboard.press('Escape');
   });
 

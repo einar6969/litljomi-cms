@@ -2,7 +2,7 @@
 
 import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
-import { linkButtonClasses, Button } from './Button';
+import { linkButtonClasses } from './Button';
 import { Dialog } from './Dialog';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
@@ -11,7 +11,7 @@ import { useShell } from './Shell';
  * The sidebar's "Hjálp", or a link-like button with its own words (the start page's help line): a
  * button that opens the shared dialog (ui/Dialog, centred: native modal, so
  * Escape and the focus trap come with it; focus returns to the button as it closes). The dialog
- * offers the support address as selectable text, a mailto link and a copy action. The copy is
+ * offers the support address as selectable text with its copy button beside it, and a mailto link. The copy is
  * announced in a polite live region; if the clipboard is missing or refuses, the address text is
  * selected instead and nothing claims it was copied.
  */
@@ -73,19 +73,22 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
   }
 
   return (
-    <Dialog title={d.title} describedBy={bodyId} returnFocus={returnFocus} onClosed={onClose} className="help-dialog" testId="help-dialog">
+    <Dialog title={d.title} icon={{ name: 'lifeBuoy' }} describedBy={bodyId} returnFocus={returnFocus} onClosed={onClose} className="help-dialog" testId="help-dialog">
       {() => (
         <div className="help-dialog-body">
           <p id={bodyId}>{d.body}</p>
-          <p className="help-dialog-address">
+          <div className="help-dialog-address">
             <code ref={address}>{email}</code>
-          </p>
-          <p className="help" role="status" aria-live="polite" data-testid="help-copied">
-            {copied ? d.copied : ''}
-          </p>
+            <button type="button" className="icbtn" aria-label={d.copy} title={d.copy} onClick={() => void copy()}>
+              <Icon name={copied ? 'check' : 'copy'} />
+            </button>
+          </div>
           <div className="dlg-acts">
-            <Button onClick={() => void copy()}>{d.copy}</Button>
+            <span className="help" role="status" aria-live="polite" data-testid="help-copied">
+              {copied ? d.copied : ''}
+            </span>
             <a className={linkButtonClasses('ink')} href={`mailto:${email}`}>
+              <Icon name="mail" />
               {d.send}
             </a>
           </div>

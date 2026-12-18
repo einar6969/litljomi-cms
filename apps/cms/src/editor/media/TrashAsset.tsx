@@ -63,7 +63,7 @@ export function TrashAsset({ tenantSlug, assetId, libraryHref, trash = trashAsse
         </Button>
       </div>
       {asking ? (
-        <Dialog title={d.file.title} onClosed={() => setAsking(false)} returnFocus={button} testId="asset-trash-confirm">
+        <Dialog title={d.file.title} icon={{ name: 'trash', danger: true }} onClosed={() => setAsking(false)} returnFocus={button} testId="asset-trash-confirm">
           {(close, lock) => <TrashQuestion count={1} run={run} close={close} lock={lock} />}
         </Dialog>
       ) : null}

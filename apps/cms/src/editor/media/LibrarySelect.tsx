@@ -105,6 +105,7 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
       {asking ? (
         <Dialog
           title={picked.length === 1 ? d.file.title : d.library.titleMany.replace('{n}', String(picked.length))}
+          icon={{ name: 'trash', danger: true }}
           onClosed={() => {
             setAsking(false);
             if (focusAfter.current) {

@@ -235,18 +235,18 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   </>
                 }>
                   {canCopy ? (
-                    <MenuItem onSelect={(e) => void copyLink(e)}>
+                    <MenuItem icon={copied ? 'check' : 'copy'} onSelect={(e) => void copyLink(e)}>
                       <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
                     </MenuItem>
                   ) : null}
                   {canCopy && (published || trashQuestion) ? <MenuSeparator /> : null}
                   {published ? (
-                    <MenuItem danger disabled={blocked || inFlight} onSelect={ask('unpublish')}>
+                    <MenuItem icon="eyeOff" danger disabled={blocked || inFlight} onSelect={ask('unpublish')}>
                       {t.publish.unpublishMenu}
                     </MenuItem>
                   ) : null}
                   {trashQuestion ? (
-                    <MenuItem danger disabled={blocked} onSelect={ask('trash')}>
+                    <MenuItem icon="trash" danger disabled={blocked} onSelect={ask('trash')}>
                       {t.trash.entry.menu}
                     </MenuItem>
                   ) : null}
@@ -278,17 +278,17 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       </div>
       {scope?.others}
       {open === 'history' ? (
-        <Dialog title={about(t.publish.heading)} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">
+        <Dialog title={t.editor.history.title} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">
           {(_close, lock) => history(lock)}
         </Dialog>
       ) : null}
       {open === 'unpublish' ? (
-        <Dialog title={about(t.publish.unpublish)} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
+        <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}
         </Dialog>
       ) : null}
       {open === 'trash' && trashQuestion ? (
-        <Dialog title={t.trash.entry.title} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="trash-dialog">
+        <Dialog title={t.trash.entry.title} icon={{ name: 'trash', danger: true }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="trash-dialog">
           {trashQuestion}
         </Dialog>
       ) : null}

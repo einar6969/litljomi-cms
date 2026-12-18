@@ -53,15 +53,19 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
     if (closeOpen && closeOpen !== mine) closeOpen();
     closeOpen = mine;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setWhy(NONE);
+      if (event.key !== 'Escape') return;
+      // The tooltip alone: not the dialog it stands in as well.
+      event.preventDefault();
+      event.stopPropagation();
+      close();
     };
     const onPress = (event: PointerEvent) => {
       if (!wrap.current?.contains(event.target as Node)) setWhy(NONE);
     };
-    document.addEventListener('keydown', onKey);
+    document.addEventListener('keydown', onKey, true);
     document.addEventListener('pointerdown', onPress);
     return () => {
-      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('pointerdown', onPress);
       if (closeOpen === mine) closeOpen = null;
     };
@@ -78,11 +82,14 @@ export function InfoTip({ label, children }: { label: string; children: ReactNod
     node.removeAttribute('data-below');
     const box = node.getBoundingClientRect();
     const area = node.closest('[data-tip-bounds]')?.getBoundingClientRect();
-    const left = Math.max(EDGE, area?.left ?? 0);
-    const right = Math.min(document.documentElement.clientWidth - EDGE, area?.right ?? Infinity);
+    // A dialog's content cuts off what leaves it: the tooltip keeps clear of its edges as of the window's.
+    const body = node.closest('.dlg-body')?.getBoundingClientRect();
+    const left = Math.max(EDGE, area?.left ?? 0, (body?.left ?? 0) + EDGE);
+    const right = Math.min(document.documentElement.clientWidth - EDGE, area?.right ?? Infinity, (body?.right ?? Infinity) - EDGE);
     const shift = box.right > right ? right - box.right : box.left < left ? left - box.left : 0;
     node.style.setProperty('--tip-shift', `${Math.round(shift)}px`);
-    if (box.top < EDGE) node.setAttribute('data-below', '');
+    // In a dialog, what its content has scrolled under its head is out of sight too.
+    if (box.top < Math.max(EDGE, body?.top ?? 0)) node.setAttribute('data-below', '');
   }, [open]);
 
   return (

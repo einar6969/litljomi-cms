@@ -113,6 +113,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [102](#102) | The start page I.2, a shared visual foundation, and universal search | Active in part | That lists and editing keep how they work is narrowed by 103: lists gain views, and the editor's pages a new layout. The rest stands. How it works now: architecture §2.4; how it looks: design-system.md |
 | [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active in part | Points 1 and 2 stand. Point 3's read-ahead is superseded by the entry's addendum of 2026-12-18: each period is one result, read on intent or choice. How it works now: architecture §2.3 |
 | [103](#103) | Phase II: every page in the start page's design; a list's views are the module's; order by hand in every view | Active | Released 2026-12-18. How it looks: [design-system.md](design-system.md); a module's `views`, `create` and `icon`: [architecture.md](architecture.md) §3.2 |
+| [104](#104) | Phase II.1: three kinds of overlay, the pickers in the library's design, icons on questions, solid red for what can't be undone | Active | How it looks: [design-system.md](design-system.md), "Overlays" |
 
 ## The decisions
 
@@ -1314,3 +1315,16 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     5. **A module says „Nýtt verk“ whole,** with the type's icon; the core never declines a name.
     6. **An entry's publishing controls stand in a column of their own** where the window is wide enough; the history is one step away, in its panel. In a workspace each page is still published by itself.
     7. **Left out:** markers for unpublished changes per section ("even where they appear in earlier mockups"), news grouped by year, category chips, and more figures in „Tölfræði“, whose functionality, request counts and loading stay as they are.
+
+### 104
+
+*Active. How it looks: [design-system.md](design-system.md), "Overlays".*
+
+104. **Phase II.1: the dialogs in Phase II's design (Einar, 2026-12-18).** After the page „II.1 · Gluggar og val“ on 102's canvas, Einar approved direction A, „Safnið í glugga“, for the image picker, with the wider dialog refinements. Verbatim: "Adopt direction A for the image picker, including the optional mobile details step." "Resolve the underlying shared CSS and design-token issues rather than introducing component-specific overrides." "Preserve the restrained outlined destructive buttons for reversible actions, but explore a solid red confirmation button for permanent deletion, making the irreversible action visually distinct." "Use the same icons in the menu and corresponding confirmation dialogs." "Preserve existing functionality, data semantics and request patterns. No new dependencies or unnecessary abstractions."
+
+    What this settles:
+    1. **Three kinds of overlay:** "Collection dialogs: grey canvas with white content surfaces. Simple dialogs: self-contained white surfaces. Floating panels: contextual details and editing."
+    2. **A phone's second step in the picker is optional:** an image is chosen without it, and the files keep the choices, their order, the search, the filter and the place scrolled to while it is open.
+    3. **An icon says what a question is about:** eye-off for „Taka af vef“ and life-buoy for help, on grey; trash for „Eyða“ and the warning triangle for „Eyða endanlega“, on pale red.
+    4. **Solid red is for what can't be undone,** and nothing else.
+    5. **The library's „Alt vantar“ isn't on the picker's images:** the count on its filter says it.

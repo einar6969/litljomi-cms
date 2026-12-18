@@ -222,14 +222,19 @@ test.describe('on a touch screen', () => {
     await expect(picker.getByTestId('picker-count')).toHaveText(t.picker.selectedMany.replace('{n}', '2'));
     await expect(a.locator('.picker-mark')).toHaveText('1');
     await expect(b.locator('.picker-mark')).toHaveText('2');
-    // The pane is folded on a phone: a tap opens it, and a's alt text is written there.
-    await picker.locator('.picker-pane-toggle').tap();
+    // A phone shows the chosen image in a second step: the bar at the bottom opens it, and a's alt text is written there.
+    await picker.getByTestId('picker-chosen').tap();
     await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-a.jpg`);
-    await picker.getByLabel(t.picker.alt).fill(`Fyrsta ${run}`);
-    await b.tap();
-    await picker.getByLabel(t.picker.alt).fill(`Önnur ${run}`);
-    await a.tap();
-    await expect(picker.getByLabel(t.picker.alt)).toHaveValue(`Fyrsta ${run}`);
+    await picker.getByLabel(t.editor.alt.label).fill(`Fyrsta ${run}`);
+    await picker.getByRole('button', { name: t.editor.gallery.next }).tap();
+    await expect(picker.getByTestId('picker-pane-name')).toHaveText(`snerting-${run}-b.jpg`);
+    await picker.getByLabel(t.editor.alt.label).fill(`Önnur ${run}`);
+    await picker.getByRole('button', { name: t.editor.gallery.previous }).tap();
+    await expect(picker.getByLabel(t.editor.alt.label)).toHaveValue(`Fyrsta ${run}`);
+    // Back among the files the choice and its order are as they were.
+    await picker.getByRole('button', { name: t.library.title }).tap();
+    await expect(a.locator('.picker-mark')).toHaveText('1');
+    await expect(b.locator('.picker-mark')).toHaveText('2');
     await picker.getByRole('button', { name: t.picker.confirmMany.replace('{n}', '2') }).tap();
     await expect(picker).toHaveCount(0);
     await expect(gallery.getByRole('button', { name: `${photo(1)}: Fyrsta ${run}`, exact: true })).toBeVisible();

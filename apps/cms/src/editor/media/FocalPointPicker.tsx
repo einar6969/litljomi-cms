@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
+import { InfoTip } from '@/ui/InfoTip';
 import { fraction, moveFocal, percentOf, type FocalPoint } from './focal-point';
 
 type Props = {
@@ -19,6 +20,8 @@ type Props = {
   /** Saves a new focal point, or null to remove it. */
   onSave: (focal: FocalPoint | null) => void;
   onImageError: () => void;
+  /** In an image's panel: the explanation is behind an (i), under the image. */
+  panel?: boolean;
 };
 
 /** Arrow key presses closer together than this are saved once, after the last one. */
@@ -40,7 +43,7 @@ const describe = (focal: FocalPoint | null) => {
  * The button is exactly the image's box, in the image's own proportions, whatever frame it stands in:
  * a click and the marker are both fractions of that box (`.focal-image`, media.css).
  */
-export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError }: Props) {
+export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, panel = false }: Props) {
   // A keyboard move not saved yet; null when the shown point is the saved one.
   const [pending, setPending] = useState<FocalPoint | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -80,6 +83,12 @@ export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError }: 
   };
 
   const helpId = `${id}-focal-help`;
+  const clear =
+    focal !== null || pending !== null ? (
+      <Button size="sm" variant={panel ? 'quiet' : 'secondary'} onClick={() => save(null)}>
+        {t.editor.image.clearFocal}
+      </Button>
+    ) : null;
   return (
     <div className="flex flex-col items-start gap-2">
       <div className="focal-frame">
@@ -105,14 +114,20 @@ export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError }: 
           ) : null}
         </button>
       </div>
-      <p id={helpId} className="help">
+      <p id={helpId} className={panel ? 'sr-only' : 'help'}>
         <span data-testid={`${id}-focal-value`}>{describe(shown)}</span> {t.editor.image.focalHelp}
       </p>
-      {focal !== null || pending !== null ? (
-        <Button size="sm" onClick={() => save(null)}>
-          {t.editor.image.clearFocal}
-        </Button>
-      ) : null}
+      {panel ? (
+        <div className="focal-line">
+          <span className="help">{t.editor.image.focalShort}</span>
+          <InfoTip label={t.editor.image.focalAbout}>
+            {describe(shown)} {t.editor.image.focalHelp} {t.editor.gallery.focalShared}
+          </InfoTip>
+          {clear}
+        </div>
+      ) : (
+        clear
+      )}
     </div>
   );
 }

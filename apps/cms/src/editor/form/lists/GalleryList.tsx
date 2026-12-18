@@ -128,8 +128,8 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
           returnFocus={opener}
           onClosed={() => setOpen(null)}
           onChange={(next) => (next === undefined ? remove(at) : list.replace(shown._key, next as ImageValue))}
-          top={
-            <div className="panel-step">
+          tools={
+            <>
               <button type="button" className="icbtn" aria-label={t.editor.gallery.previous} title={t.editor.gallery.previous} disabled={at === 0} onClick={() => step(at - 1)}>
                 <Icon name="chevronLeft" />
               </button>
@@ -139,7 +139,7 @@ export function GalleryList({ id, label, required, value, onChange, of, min, max
               <button type="button" className="icbtn" aria-label={t.editor.gallery.next} title={t.editor.gallery.next} disabled={at === list.items.length - 1} onClick={() => step(at + 1)}>
                 <Icon name="chevronRight" />
               </button>
-            </div>
+            </>
           }
           actions={
             <>

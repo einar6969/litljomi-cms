@@ -67,7 +67,7 @@ test('an edit undone after publishing reads „Birt á vef" again, without publi
 
   await test.step('the report: "e" typed in the alt text and deleted', async () => {
     await openPhoto();
-    await panel.getByLabel(t.editor.image.alt).click();
+    await panel.getByLabel(t.editor.alt.label).click();
     await typeAndDelete(page);
     await page.keyboard.press('Escape');
     await expect(panel).toHaveCount(0);

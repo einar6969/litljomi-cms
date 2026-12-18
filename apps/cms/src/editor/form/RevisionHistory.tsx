@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { restoreRevisionAction, type RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
 import { t } from '@/i18n/is';
-import { formatDateTime } from '@/lib/icelandic-date';
+import { formatDate, formatDateTime, formatTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
@@ -109,47 +109,58 @@ export function RevisionHistory({ tenantSlug, entryId, revisions, names, onNames
     }
   };
 
+  // The newest first, as they come; a day is named once, over its publications.
+  const days: { date: string; revisions: RevisionSummary[] }[] = [];
+  for (const r of revisions) {
+    const date = formatDate(r.committedAt);
+    const last = days.at(-1);
+    if (last?.date === date) last.revisions.push(r);
+    else days.push({ date, revisions: [r] });
+  }
+
   return (
-    <section aria-labelledby="revision-history" className="hist">
-      <h3 id="revision-history">{h.title}</h3>
+    <section aria-label={h.title} className="hist">
       {revisions.length === 0 ? (
         <p className="text-sm text-muted">{h.empty}</p>
       ) : (
-        <ol>
-          {revisions.map((r) => (
-            <li key={r.id} data-testid="revision" className="rev">
-              <div className="rev-what">
-                <p className="text-sm">
+        days.map((day) => (
+          <div key={day.date} className="hist-day">
+            <h3>{day.date}</h3>
+            <ol>
+              {day.revisions.map((r) => (
+                <li key={r.id} data-testid="revision" className="rev">
                   <time className="num" dateTime={r.committedAt}>
-                    {formatDateTime(r.committedAt)}
+                    {formatTime(r.committedAt)}
                   </time>
-                </p>
-                <p className="rev-by text-sm text-muted" data-testid="revision-by">
-                  {publisher(r)}
-                </p>
-                {r.current ? <StatusBadge tone="ok">{h.current}</StatusBadge> : null}
-              </div>
-              <button type="button" className="icbtn rev-restore" aria-label={h.restore} title={h.restore} disabled={disabled || busy} onClick={() => ask(r.id)}>
-                <Icon name="restore" />
-              </button>
-              {state.kind === 'confirm' && state.id === r.id ? (
-                <div className="rev-ask">
-                  <p className="text-sm">{h.confirm}</p>
-                  <div className="acts">
-                    <Button variant="ink" size="sm" disabled={disabled} onClick={() => void run(r.id)}>
-                      {h.confirmRestore}
-                    </Button>
-                    <Button size="sm" onClick={() => setState({ kind: 'idle' })}>
-                      {h.cancel}
-                    </Button>
+                  <div className="rev-what">
+                    <p className="rev-by" data-testid="revision-by">
+                      {publisher(r)}
+                    </p>
+                    {r.current ? <StatusBadge tone="ok">{h.current}</StatusBadge> : null}
                   </div>
-                </div>
-              ) : state.kind === 'restoring' && state.id === r.id ? (
-                <p className="rev-ask text-sm text-muted">{h.restoring}</p>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+                  <button type="button" className="icbtn rev-restore" aria-label={`${h.restore}: ${formatDateTime(r.committedAt)}`} title={h.restore} disabled={disabled || busy} onClick={() => ask(r.id)}>
+                    <Icon name="restore" />
+                  </button>
+                  {state.kind === 'confirm' && state.id === r.id ? (
+                    <div className="rev-ask">
+                      <p className="text-sm">{h.confirm}</p>
+                      <div className="acts">
+                        <Button variant="ink" size="sm" disabled={disabled} onClick={() => void run(r.id)}>
+                          {h.confirmRestore}
+                        </Button>
+                        <Button size="sm" onClick={() => setState({ kind: 'idle' })}>
+                          {h.cancel}
+                        </Button>
+                      </div>
+                    </div>
+                  ) : state.kind === 'restoring' && state.id === r.id ? (
+                    <p className="rev-ask text-sm text-muted">{h.restoring}</p>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+          </div>
+        ))
       )}
       <Outcome kind={state.kind} />
     </section>

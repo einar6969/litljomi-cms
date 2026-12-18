@@ -174,6 +174,7 @@ function TrashItem({ tenantSlug, row, actions }: { tenantSlug: string; row: Tras
       {ask !== null ? (
         <Dialog
           title={ask.step === 'refused' ? p.purgeRefusedTitle : t.trash.purgeTitle}
+          icon={{ name: 'warning', danger: true }}
           returnFocus={purgeButton}
           testId="trash-purge"
           onClosed={() => setAsk(null)}
@@ -200,7 +201,7 @@ function TrashItem({ tenantSlug, row, actions }: { tenantSlug: string; row: Tras
                     {t.trash.cancel}
                   </Button>
                   <Button
-                    variant="danger"
+                    variant="irreversible"
                     disabled={ask.step === 'busy'}
                     onClick={() => {
                       setAsk({ step: 'busy' });

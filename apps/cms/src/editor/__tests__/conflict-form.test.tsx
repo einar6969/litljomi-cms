@@ -45,6 +45,7 @@ afterEach(async () => {
 
 const $ = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
 const alert = () => container.querySelector<HTMLElement>('[role="alert"]');
+const restoreButton = () => document.body.querySelector<HTMLButtonElement>('.rev-restore');
 const button = (name: string) => [...document.body.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
 /** Opens the history panel (Phase C: a dialog, portalled to the body). */
 const openHistory = async () => act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
@@ -208,13 +209,13 @@ describe('restore in the form (M2-16)', () => {
     await renderInConflict();
     const h = t.editor.history;
     await openHistory();
-    expect(button(h.restore)?.disabled).toBe(true);
+    expect(restoreButton()?.disabled).toBe(true);
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await act(async () => button(r.keepMine)!.click());
     await pause(0);
-    expect(button(h.restore)?.disabled).toBe(false);
+    expect(restoreButton()?.disabled).toBe(false);
     actions.restoreRevisionAction.mockReturnValueOnce(new Promise(() => {}));
-    await act(async () => button(h.restore)!.click());
+    await act(async () => restoreButton()!.click());
     await act(async () => button(h.confirmRestore)!.click());
     expect(actions.restoreRevisionAction).toHaveBeenCalledExactlyOnceWith(ENTRY, REVISION.id, 6);
   });
@@ -225,7 +226,7 @@ describe('restore in the form (M2-16)', () => {
     );
     await type($<HTMLInputElement>('#field-title')!, 'Óvistað');
     await openHistory();
-    await act(async () => button(t.editor.history.restore)!.click());
+    await act(async () => restoreButton()!.click());
     expect(document.body.textContent).toContain(t.editor.history.unsaved);
     expect(actions.restoreRevisionAction).not.toHaveBeenCalled();
   });

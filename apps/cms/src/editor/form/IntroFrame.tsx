@@ -82,11 +82,11 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
       ) : null}
       <span ref={menuWrap} className="intro-menu">
         <Menu label={`${t.entries.bar.more}: ${name}`} triggerClassName="icbtn bar-icon">
-          <MenuItem onSelect={() => setOpen('history')}>{t.entries.bar.history}</MenuItem>
+          <MenuItem icon="clock" onSelect={() => setOpen('history')}>{t.entries.bar.history}</MenuItem>
           {publication.published ? (
             <>
               <MenuSeparator />
-              <MenuItem danger disabled={blocked || publication.inFlight} onSelect={() => setOpen('unpublish')}>
+              <MenuItem icon="eyeOff" danger disabled={blocked || publication.inFlight} onSelect={() => setOpen('unpublish')}>
                 {t.publish.unpublishMenu}
               </MenuItem>
             </>
@@ -94,12 +94,12 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
         </Menu>
       </span>
       {open === 'history' ? (
-        <Dialog title={`${t.publish.heading}: ${name}`} shape="panel" onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="history-panel">
+        <Dialog title={t.editor.history.title} sub={name} shape="panel" onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="history-panel">
           {(_close, lock) => history(lock)}
         </Dialog>
       ) : null}
       {open === 'unpublish' ? (
-        <Dialog title={`${t.publish.unpublish}: ${name}`} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
+        <Dialog title={`${t.publish.unpublish}: ${name}`} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}
         </Dialog>
       ) : null}

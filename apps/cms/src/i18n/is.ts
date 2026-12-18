@@ -448,6 +448,7 @@ export const is = {
       previous: 'Fyrri mynd',
       next: 'Næsta mynd',
       crops: 'Svona sker vefurinn myndina',
+      cropsAbout: 'Um skurðinn', // Phase II.1: its (i)'s name for a screen reader
       cropsVary: 'Skurðurinn fer eftir stærð skjásins; þetta eru dæmi.',
       // The focal point belongs to the file and reaches the site with the next publish of anything.
       focalShared: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum næst þegar eitthvað er birt.',
@@ -514,6 +515,15 @@ export const is = {
       failed: 'Ekki tókst að endurheimta. Reyndu aftur.',
       cannot: 'Ekki er hægt að endurheimta þessa birtingu sjálfkrafa. Hafðu samband við kerfisstjóra.',
     },
+    // Phase II.1, approved by Einar on 2026-12-18: the alt text of one use of an image, in the picker
+    // and in the image field (ui/AltField).
+    alt: {
+      label: 'Alt-texti',
+      missing: 'Vantar',
+      placeholder: 'Lýstu myndinni',
+      here: 'Gildir aðeins hér.',
+      fromLibrary: 'Úr safninu. Breyting gildir aðeins hér.',
+    },
     image: {
       // Media library L6, DRAFT: changes the approved "Velja mynd", so the two buttons read apart.
       choose: 'Hlaða upp mynd',
@@ -527,19 +537,23 @@ export const is = {
       uploadError: 'Ekki tókst að hlaða myndinni upp. Reyndu aftur.',
       previewError: 'Ekki tókst að sýna myndina.',
       alt: 'Alt-texti (lýsing myndarinnar hér)',
-      // Phase C copy batch: an image used without alt text (the badge, and the line under the field).
+      // Phase C copy batch: an image used without alt text (the badge).
       altMissing: 'Alt-texta vantar',
-      altMissingHelp: 'Lýstu myndinni fyrir þá sem sjá hana ekki.',
       saveDefaultAlt: 'Nota sem sjálfgefinn alt-texta myndarinnar',
       defaultAltSaved: 'Sjálfgefinn alt-texti vistaður',
       focal: 'Smelltu á myndina til að velja þungamiðju',
       focalLabel: 'Þungamiðja myndarinnar',
+      // Phase II.1: the short label in an image's panel (approved), and its (i)'s name for a screen reader.
+      focalShort: 'Þungamiðja',
+      focalAbout: 'Um þungamiðjuna',
       focalHelp: 'Smelltu á myndina eða færðu þungamiðjuna með örvatökkunum (með Shift í minni skrefum). Vefurinn sker myndina þannig að þungamiðjan sjáist.',
       focalAt: 'Þungamiðja: {x} % frá vinstri, {y} % ofan frá.',
       focalNone: 'Engin þungamiðja valin: myndin er skorin um miðjuna.',
       clearFocal: 'Fjarlægja þungamiðju',
       focalSaved: 'Þungamiðja vistuð',
       details: 'Upplýsingar um myndina (opnast í nýjum flipa)',
+      // Phase II.1: the same link in an image's panel, with an arrow in place of the words in brackets.
+      detailsShort: 'Upplýsingar um myndina',
       updateError: 'Ekki tókst að vista. Reyndu aftur.',
     },
     // A11: the video input. `{provider}` and `{id}` are filled in by the field.
@@ -906,13 +920,9 @@ export const is = {
     loadError: 'Ekki tókst að sækja myndirnar. Reyndu aftur.',
     // Phase C WS2 copy batch (DRAFT): the pane beside the files, and this use's alt text in it.
     pane: 'Valin mynd',
-    paneEmpty: 'Veldu mynd til að sjá hana hér.',
-    alt: 'Alt-texti hér',
-    altPlaceholder: 'Lýstu myndinni',
-    // Its help line: as it came from the file's default; as the field had it or the editor typed it; empty.
-    altFromDefault: 'Úr sjálfgefnum alt-texta myndarinnar. Breyttu honum hér fyrir þessa notkun ef þarf.',
-    altHere: 'Gildir aðeins hér. Sjálfgefinn alt-texti myndarinnar breytist ekki.',
-    altNone: 'Myndin hefur engan alt-texta hér. Lýstu henni fyrir þá sem sjá hana ekki.',
+    // Nothing chosen: where a file can be dragged in, and on a touch screen, where it can't.
+    paneEmpty: 'Veldu mynd eða dragðu hana hingað', // Phase II.1, approved by Einar on 2026-12-18
+    paneEmptyTouch: 'Veldu mynd til að sjá hana hér.',
   },
   // Decision 100 (wording approved by Einar, 2026-12-17): „Tölfræði“, the site's figures from Litljómi's Umami. `{from}`, `{to}`,
   // `{n}` and `{change}` are filled in by the code (editor/analytics/format.ts).

@@ -358,13 +358,12 @@
   .picker-facet {
     width: auto;
     max-width: 280px;
-    margin: 4px 0;
   }
 
   .entry-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-    gap: 18px 14px;
+    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 20px 16px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -412,21 +411,21 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    min-height: 48px;
+    min-height: 52px;
     padding: 8px 12px;
-  }
-
-  .entry-grid[data-plain] > .entry-card + .entry-card {
-    border-top: 1px solid var(--muted);
+    border-radius: 12px;
   }
 
   .entry-grid[data-plain] > .entry-card:hover {
     background: var(--subtle);
   }
 
+  .entry-grid[data-plain] > .entry-card[aria-selected='true'] {
+    background: var(--muted);
+  }
+
   .entry-grid[data-plain] > .entry-card:is(:focus-visible, [aria-selected='true']) {
     outline: 2px solid var(--ink);
-    border-radius: 6px;
     outline-offset: -2px;
   }
 
@@ -718,40 +717,121 @@
     color: var(--ink-muted);
   }
 
-  /* ---- one image's controls in a panel ---- */
-  .dlg-image.dlg-panel {
-    width: min(400px, 100vw);
+  /* ---- one image's controls in a panel (ImageControls): what can be done with it stays in view ---- */
+  @media (min-width: 768px) {
+    .dlg-image.dlg-panel {
+      width: min(420px, calc(100vw - 24px));
+    }
   }
 
-  .imgf.imgf-panel {
-    grid-template-columns: minmax(0, 1fr);
+  .dlg-image.dlg-panel .dlg-body {
+    padding-bottom: 0;
   }
 
-  .imgf-panel .focal-image img {
-    max-height: 260px;
+  .imgp-set {
+    flex: 1 0 auto;
   }
 
-  .lib-preview.imgf-panel .btn {
-    width: auto;
-    border-radius: 6px;
+  .imgp {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
   }
 
-  /* The default alt text is offered only once there is one to keep. */
-  .imgf-panel .btn-quiet.whitespace-normal:disabled {
-    display: none;
+  .imgp .focal-frame {
+    justify-content: center;
+    width: 100%;
+    min-height: 160px;
+    border-radius: 12px;
+    background: var(--muted);
   }
 
-  .panel-step {
+  .imgp .focal-image {
+    border-radius: 12px;
+  }
+
+  .imgp .focal-image img {
+    max-height: 280px;
+  }
+
+  .focal-line {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    margin: -8px -8px -6px;
-    color: var(--ink-muted);
-    font: 400 13px/18px var(--body);
+    gap: 6px;
+    width: 100%;
+    min-height: var(--control-h-sm);
   }
 
-  .panel-step .icbtn:disabled {
-    opacity: 0.3;
+  .focal-line .btn {
+    margin: 0 -10px 0 auto;
+    color: var(--ink-muted);
+  }
+
+  .imgp-more {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0 4px;
+    margin: -4px -10px 0;
+  }
+
+  .imgp-more .btn,
+  .imgp-more a {
+    color: var(--ink-muted);
+  }
+
+  .imgp-more .btn:disabled {
+    border-color: transparent;
+    background: transparent;
+    opacity: 0.5;
+  }
+
+  .imgp-more a {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: var(--control-h-sm);
+    margin-left: auto;
+    padding: 0 10px;
+    font: 500 13px/20px var(--body);
+    text-decoration: none;
+  }
+
+  .imgp-more a:hover {
+    color: var(--ink);
+  }
+
+  .imgp-foot {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: auto -20px 0;
+    padding: 14px 20px calc(16px + var(--safe-b));
+    border-top: 1px solid var(--border);
+    background: var(--canvas);
+  }
+
+  .imgp-remove {
+    margin-left: auto;
+    padding-inline: 4px;
+    color: var(--danger-text);
+  }
+
+  /* The three on one line of a phone. */
+  @media (max-width: 767px) {
+    .imgp-foot {
+      gap: 6px;
+      padding-inline: 14px;
+    }
+  }
+
+  .crops .lab {
+    display: flex;
+    align-items: center;
+    gap: 6px;
   }
 
   .crops {

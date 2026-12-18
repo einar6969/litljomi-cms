@@ -35,7 +35,8 @@ afterEach(async () => {
   container.remove();
 });
 
-const buttons = (name: string) => [...container.querySelectorAll('button')].filter((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
+// The restore buttons' names say which publication as well; their title is the same for all.
+const buttons = (name: string) => [...container.querySelectorAll('button')].filter((b) => (b.title || (b.getAttribute('aria-label') ?? b.textContent)) === name);
 const items = () => [...container.querySelectorAll('[data-testid="revision"]')];
 const by = (item: Element) => item.querySelector('[data-testid="revision-by"]')!.textContent;
 const text = () => container.textContent ?? '';
@@ -94,7 +95,7 @@ async function restoreOlder() {
 describe('RevisionHistory', () => {
   it('lists the published revisions newest first, with when, who, and the one on the site', async () => {
     await render(async () => ({ ok: true, version: 8 }));
-    expect(container.querySelector('h3')?.textContent).toBe(h.title);
+    expect(container.querySelector('section')?.getAttribute('aria-label')).toBe(h.title);
     const [first, second] = items();
     expect(by(first!)).toBe('Jóna Jónsdóttir');
     expect(first!.textContent).toContain(h.current);
@@ -102,10 +103,24 @@ describe('RevisionHistory', () => {
     expect(by(second!)).toBe(h.byMe);
     expect(second!.textContent).not.toContain(h.current);
     // Reykjavik time, Icelandic format, written the same in a browser without Icelandic locale data.
-    expect(first!.querySelector('time')!.textContent).toBe('2. nóv. 2026, 14:30');
-    expect(second!.querySelector('time')!.textContent).toBe('1. nóv. 2026, 09:05');
+    expect([...container.querySelectorAll('h3')].map((d) => d.textContent)).toEqual(['2. nóv. 2026', '1. nóv. 2026']);
+    expect(first!.querySelector('time')!.textContent).toBe('14:30');
+    expect(second!.querySelector('time')!.textContent).toBe('09:05');
     expect(buttons(h.restore)).toHaveLength(2);
     expect(buttons(h.restore).every((b) => b.title === 'Endurheimta útgáfu')).toBe(true);
+    // Each says which publication it restores.
+    expect(buttons(h.restore).map((b) => b.getAttribute('aria-label'))).toEqual([`${h.restore}: 2. nóv. 2026, 14:30`, `${h.restore}: 1. nóv. 2026, 09:05`]);
+  });
+
+  it('names a day once over the publications of that day, by the Reykjavík calendar', async () => {
+    const at = (id: string, committedAt: string) => ({ ...OLDER, id, committedAt });
+    await render(async () => ({ ok: true, version: 8 }), {
+      revisions: [at('c', '2026-11-03T00:05:00Z'), at('b', '2026-11-02T23:55:00Z'), at('a', '2026-11-02T08:00:00Z')],
+    });
+    expect([...container.querySelectorAll('.hist-day')].map((d) => [d.querySelector('h3')!.textContent, d.querySelectorAll('li').length])).toEqual([
+      ['3. nóv. 2026', 1],
+      ['2. nóv. 2026', 2],
+    ]);
   });
 
   it("names each publisher: the reader, Litljómi, a name, and „Annar ritstjóri“ for one without a name or no longer an editor", async () => {

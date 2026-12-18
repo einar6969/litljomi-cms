@@ -46,4 +46,25 @@ describe('Dialog', () => {
     await act(async () => closeButton().click());
     expect(onClosed).toHaveBeenCalledOnce();
   });
+
+  it('in a second step Escape goes back to the first, and only then closes', async () => {
+    const onClosed = vi.fn();
+    const onBack = vi.fn();
+    const at = (step: boolean) => (
+      <Dialog title="Velja mynd" onClosed={onClosed} back={step ? { label: 'Myndasafn', onBack } : undefined}>
+        {() => <p>Myndir</p>}
+      </Dialog>
+    );
+    await act(async () => root.render(at(false)));
+    await act(async () => root.render(at(true)));
+    // The way back takes the focus; the dialog keeps its name.
+    expect(document.activeElement?.textContent).toBe('Myndasafn');
+    expect(document.getElementById(dialog().getAttribute('aria-labelledby')!)!.textContent).toBe('Velja mynd');
+    await act(async () => escape());
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(onClosed).not.toHaveBeenCalled();
+    await act(async () => root.render(at(false)));
+    await act(async () => escape());
+    expect(onClosed).toHaveBeenCalledOnce();
+  });
 });

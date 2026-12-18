@@ -52,6 +52,7 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
   const shared = useMemo(() => sharedTitles(options), [options]);
   const pictured = hasPictures(options);
   const one = room === 1;
+  const picked = options.find((option) => option.id === chosen[0]);
   const isTaken = (id: string) => taken.includes(id);
 
   const toggle = (id: string) => {
@@ -91,13 +92,13 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
 
   const focusable = Math.min(at, Math.max(0, found.length - 1));
   return (
-    <Dialog title={title} sub={sub} shape="wide" className="dlg-picker" onClosed={onClosed} returnFocus={returnFocus} testId="entry-picker">
+    <Dialog title={title} sub={sub} shape="collection" className="dlg-picker" onClosed={onClosed} returnFocus={returnFocus} testId="entry-picker">
       {(close) => (
         <div className="picker-in">
           <div className="list-bar picker-tools">
             <SearchField
               id={searchId}
-              data-autofocus=""
+              data-autofocus="pointer"
               label={words.search}
               placeholder={words.search}
               value={query}
@@ -163,11 +164,19 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
               </ul>
             </div>
           </div>
-          <div className="picker-foot">
+          <div className="picker-foot" data-empty={chosen.length === 0 || undefined}>
             <p className="help" aria-live="polite">
               {one ? '' : fill(t.editor.cards.chosen, { n: chosen.length, max: room })}
             </p>
-            <Button onClick={close}>{t.publish.cancel}</Button>
+            {/* Beside the button on a phone, where the chosen card may be scrolled away. */}
+            {one && picked ? (
+              <div className="picker-chosen">
+                <span className="picker-chosen-name">{picked.title ?? t.entries.untitled}</span>
+              </div>
+            ) : null}
+            <Button className="picker-cancel" onClick={close}>
+              {t.publish.cancel}
+            </Button>
             <Button variant="ink" disabled={chosen.length === 0} onClick={() => confirm(chosen, close)}>
               {words.choose}
             </Button>

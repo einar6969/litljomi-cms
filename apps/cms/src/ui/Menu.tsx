@@ -2,7 +2,7 @@
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { useRef, type ReactNode } from 'react';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 
 type MenuProps = {
   /** The trigger's accessible name and title. */
@@ -53,15 +53,18 @@ export function Menu({ label, open, onOpenChange, children, triggerClassName = '
 type ItemProps = {
   /** What the item does. Call `event.preventDefault()` to keep the menu open (an item that says what it did first). */
   onSelect: (event: Event) => void;
+  /** What the item does, as its dialog shows it (docs/design-system.md, "Overlays"). */
+  icon?: IconName;
   /** Red: the item takes something away. */
   danger?: boolean;
   disabled?: boolean;
   children: ReactNode;
 };
 
-export function MenuItem({ onSelect, danger = false, disabled = false, children }: ItemProps) {
+export function MenuItem({ onSelect, icon, danger = false, disabled = false, children }: ItemProps) {
   return (
     <DropdownMenu.Item className={danger ? 'menu-item menu-danger' : 'menu-item'} disabled={disabled} onSelect={onSelect}>
+      {icon ? <Icon name={icon} /> : null}
       {children}
     </DropdownMenu.Item>
   );
