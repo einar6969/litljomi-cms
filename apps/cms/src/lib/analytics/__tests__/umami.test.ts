@@ -111,7 +111,7 @@ describe('loadAnalytics', () => {
     for (const { url } of calls) for (const key of url.searchParams.keys()) expect(allowed).toContain(key);
   });
 
-  it('asks one question at a time, never two at once: stats, pageviews, then pages, referring sites, events', async () => {
+  it('asks all five questions at once: stats, pageviews, pages, referring sites, events', async () => {
     let open = 0;
     let most = 0;
     answer = async (url) => {
@@ -122,7 +122,7 @@ describe('loadAnalytics', () => {
       return umami(url);
     };
     await loadAnalytics(ID, 30, NOW);
-    expect(most).toBe(1);
+    expect(most).toBe(5);
     expect(calls.map(({ url }) => `${url.pathname.split('/').pop()}${url.searchParams.get('type') ? `:${url.searchParams.get('type')}` : ''}`)).toEqual(['stats', 'pageviews', 'metrics:path', 'metrics:referrer', 'metrics:event']);
   });
   it('reads the totals, the days, the pages, the referring sites and the contact actions', async () => {
@@ -219,16 +219,13 @@ describe('loadAnalytics', () => {
 });
 
 describe('startAnalytics', () => {
-  it('gives the summary (totals and days) first, and asks for the details only once it is in', async () => {
+  it('gives the summary (totals and days) and the details (lists and contacts) as two parts', async () => {
     const { summary, details } = startAnalytics(ID, 7, NOW);
     const first = await summary;
     expect(first).toMatchObject({ status: 'ok', data: { range: 7, totals: { visitors: 133 }, previous: { visitors: 140 } } });
     if (first.status !== 'ok') throw new Error(first.status);
     expect(first.data.days).toHaveLength(8);
     expect(Object.keys(first.data).sort()).toEqual(['days', 'previous', 'range', 'totals']);
-    // The details' first question waits for the summary's last answer.
-    const asked = calls.map(({ url }) => url.pathname.split('/').pop());
-    expect(asked.slice(0, 2)).toEqual(['stats', 'pageviews']);
     const rest = await details;
     expect(rest).toMatchObject({ status: 'ok', data: { pages: [{ name: '/' }, { name: '/verk' }], referrers: [{ name: 'google.com' }] } });
     if (rest.status !== 'ok') throw new Error(rest.status);
@@ -239,12 +236,12 @@ describe('startAnalytics', () => {
   it.each([
     ['stats', 1],
     ['pageviews', 2],
-  ])('fails the details without asking Umami for them when the summary fails at %s', async (failing, asked) => {
+  ])('fails the details too when the summary fails at %s', async (failing) => {
     answer = (url) => (url.pathname.endsWith(`/${failing}`) ? new Response('down', { status: 502 }) : umami(url));
     const { summary, details } = startAnalytics(ID, 30, NOW);
     expect(await summary).toEqual({ status: 'error' });
     expect(await details).toEqual({ status: 'error' });
-    expect(calls).toHaveLength(asked);
+    expect(calls).toHaveLength(5);
     expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
   });
 
@@ -253,8 +250,6 @@ describe('startAnalytics', () => {
     const { summary, details } = startAnalytics(ID, 30, NOW);
     expect((await summary).status).toBe('ok');
     expect(await details).toEqual({ status: 'error' });
-    // The events are not asked for after the referring sites failed.
-    expect(calls.map(({ url }) => url.searchParams.get('type'))).toEqual([null, null, 'path', 'referrer']);
     expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
   });
 
@@ -266,7 +261,7 @@ describe('startAnalytics', () => {
     expect(calls).toEqual([]);
   });
 
-  it('stops asking Umami once the request it reads for is abandoned, and logs nothing for it', async () => {
+  it('aborts every question to Umami once the request it reads for is abandoned, and logs nothing for it', async () => {
     const abandoned = new AbortController();
     // The browser goes away while pageviews is asked: the fetch is aborted, as a real one is.
     answer = async (url) => {
@@ -278,9 +273,9 @@ describe('startAnalytics', () => {
     const { summary, details } = startAnalytics(ID, 30, NOW, abandoned.signal);
     expect(await summary).toEqual({ status: 'error' });
     expect(await details).toEqual({ status: 'error' });
-    // pageviews' own request was already sent; nothing after it.
-    expect(calls.map(({ url }) => url.pathname.split('/').pop())).toEqual(['stats', 'pageviews']);
-    expect(calls[1]!.init.signal?.aborted).toBe(true);
+    // All five were sent at once; the abandoned request aborts each of them.
+    expect(calls).toHaveLength(5);
+    for (const { init } of calls) expect(init.signal?.aborted).toBe(true);
     expect(console.error).not.toHaveBeenCalled();
   });
 });
