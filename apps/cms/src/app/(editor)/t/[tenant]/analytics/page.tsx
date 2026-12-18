@@ -4,7 +4,7 @@ import { AnalyticsView } from '@/editor/analytics/AnalyticsView';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { parseRange } from '@/lib/analytics/range';
-import { startAnalytics } from '@/lib/analytics/umami';
+import { loadAnalytics } from '@/lib/analytics/umami';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getAnalyticsWebsiteId } from '@/modules/registry';
 import { TopBar } from '@/ui/TopBar';
@@ -29,10 +29,10 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 // root layout), and the loader asks Umami with `no-store`.
 //
 // The page draws its frame at once and starts the request for its period without waiting for it:
-// its two parts' promises (the overview's figures, then the lists') go to the view (AnalyticsView),
-// which fills each as it comes, so a slow or failing Umami holds up nothing else. The view reads other periods from analytics/data, which
-// authorizes each request as this page does, and holds what it read in memory for as long as it is
-// open (decision 101). It is keyed by the tenant, so another tenant's view starts empty.
+// the promise of its figures goes to the view (AnalyticsView), which fills them in when they come,
+// so a slow or failing Umami holds up nothing else. The view reads other periods from analytics/data,
+// which authorizes each request as this page does, and holds what it read in memory for as long as
+// it is open (decision 101). It is keyed by the tenant, so another tenant's view starts empty.
 export default async function AnalyticsPage({ params, searchParams }: Props) {
   const { tenant: slug } = await params;
   const tenant = await currentTenant(slug);
@@ -41,7 +41,7 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   if (!websiteId) notFound();
   const range = parseRange((await searchParams).dagar);
   const requestedAt = Date.now();
-  const { summary, details } = startAnalytics(websiteId, range, new Date(requestedAt));
+  const result = loadAnalytics(websiteId, range, new Date(requestedAt));
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
     <>
@@ -53,7 +53,7 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
             <p className="lede">{t.analytics.lede}</p>
           </div>
         </div>
-        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} summary={summary} details={details} requestedAt={requestedAt} />
+        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} result={result} requestedAt={requestedAt} />
       </main>
     </>
   );

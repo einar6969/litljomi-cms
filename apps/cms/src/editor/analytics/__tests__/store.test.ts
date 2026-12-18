@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { AnalyticsData, AnalyticsResult, DetailsResult, RangeDays, SummaryResult } from '@/lib/analytics/range';
-import { createAnalyticsStore, FRESH_MS, prefetchInTurn } from '../store';
+import type { AnalyticsData, AnalyticsResult, RangeDays } from '@/lib/analytics/range';
+import * as storeModule from '../store';
+import { createAnalyticsStore, FRESH_MS } from '../store';
 
 const data = (range: RangeDays, visitors: number = range): AnalyticsData => ({
   range,
@@ -12,14 +13,6 @@ const data = (range: RangeDays, visitors: number = range): AnalyticsData => ({
   contacts: [],
 });
 const ok = (range: RangeDays, visitors?: number): AnalyticsResult => ({ status: 'ok', data: data(range, visitors) });
-/** The server's two parts of one result, as the page hands them over. */
-const split = (source: PromiseLike<AnalyticsResult>) => ({
-  summary: Promise.resolve(source).then((r): SummaryResult =>
-    r.status === 'ok' ? { status: 'ok', data: { range: r.data.range, totals: r.data.totals, previous: r.data.previous, days: r.data.days } } : r,
-  ),
-  details: Promise.resolve(source).then((r): DetailsResult => (r.status === 'ok' ? { status: 'ok', data: { pages: r.data.pages, referrers: r.data.referrers, contacts: r.data.contacts } } : r)),
-});
-
 /** A fetcher whose answers the test gives by hand, in any order. */
 function manual() {
   const pending: { range: RangeDays; signal: AbortSignal; resolve: (r: AnalyticsResult) => void; reject: (e: unknown) => void }[] = [];
@@ -50,12 +43,13 @@ function setup() {
 describe('the analytics store', () => {
   it('shows a range it has never held as loading, asks for it once, then shows its own figures', async () => {
     const { store, net } = setup();
-    expect(store.view(7)).toEqual({ state: 'loading', summary: null });
-    store.select(7);
-    store.select(7);
+    expect(store.view(7)).toEqual({ state: 'loading' });
     store.prefetch(7);
+    store.prefetch(7);
+    store.select(7);
+    store.select(7);
     expect(net.fetcher).toHaveBeenCalledTimes(1);
-    expect(store.view(7)).toEqual({ state: 'loading', summary: null });
+    expect(store.view(7)).toEqual({ state: 'loading' });
     await net.answer(7);
     expect(store.view(7)).toEqual({ state: 'ok', data: data(7), refreshing: false });
   });
@@ -100,12 +94,12 @@ describe('the analytics store', () => {
     const { store, net } = setup();
     store.select(7);
     await net.answer(7, { status: 'error' });
-    expect(store.view(7)).toEqual({ state: 'error', summary: null });
+    expect(store.view(7)).toEqual({ state: 'error' });
     // Hovering it again doesn't hammer a failing Umami; choosing it does ask again.
     store.prefetch(7);
     expect(net.fetcher).toHaveBeenCalledTimes(1);
     store.select(7);
-    expect(store.view(7)).toEqual({ state: 'loading', summary: null });
+    expect(store.view(7)).toEqual({ state: 'loading' });
     expect(net.fetcher).toHaveBeenCalledTimes(2);
     await net.answer(7);
     expect(store.view(7)).toMatchObject({ state: 'ok' });
@@ -116,7 +110,7 @@ describe('the analytics store', () => {
     store.select(7);
     net.pending[0]!.reject(new TypeError('Failed to fetch'));
     await flush();
-    expect(store.view(7)).toEqual({ state: 'error', summary: null });
+    expect(store.view(7)).toEqual({ state: 'error' });
   });
 
   it('says when the figures are not connected', async () => {
@@ -133,17 +127,17 @@ describe('the analytics store', () => {
     advance(FRESH_MS + 1);
     store.select(30);
     await net.answer(30, { status: 'error' });
-    expect(store.view(30)).toEqual({ state: 'error', summary: null });
+    expect(store.view(30)).toEqual({ state: 'error' });
   });
 
   it("holds the server's own request for the first range, and asks nothing more for it", async () => {
     const { store, net, now } = setup();
     let resolve!: (r: AnalyticsResult) => void;
-    const done = store.seed(30, split(new Promise<AnalyticsResult>((r) => (resolve = r))), now());
+    const done = store.seed(30, new Promise<AnalyticsResult>((r) => (resolve = r)), now());
     store.select(30);
     store.prefetch(30);
     expect(net.fetcher).not.toHaveBeenCalled();
-    expect(store.view(30)).toEqual({ state: 'loading', summary: null });
+    expect(store.view(30)).toEqual({ state: 'loading' });
     resolve(ok(30));
     expect(await done).toBe(true);
     expect(store.view(30)).toEqual({ state: 'ok', data: data(30), refreshing: false });
@@ -158,46 +152,14 @@ describe('the analytics store', () => {
           void source.then((r) => setTimeout(() => resolve(r), 0));
         },
       });
-    expect(await store.seed(30, { summary: flight(split(Promise.resolve(ok(30))).summary), details: flight(split(Promise.resolve(ok(30))).details) }, now())).toBe(true);
+    expect(await store.seed(30, flight(Promise.resolve(ok(30))), now())).toBe(true);
     expect(store.view(30)).toMatchObject({ state: 'ok' });
-  });
-
-  it("shows the server's summary as soon as it is in, while the details are still read, and holds the whole once both are", async () => {
-    const { store, net, now } = setup();
-    const whole = ok(30);
-    const parts = split(Promise.resolve(whole));
-    let details!: (r: DetailsResult) => void;
-    const done = store.seed(30, { summary: parts.summary, details: new Promise<DetailsResult>((r) => (details = r)) }, now());
-    await flush();
-    const summary = await parts.summary;
-    expect(store.view(30)).toEqual({ state: 'loading', summary: summary.status === 'ok' ? summary.data : null });
-    expect(store.latest()).toBeNull();
-    details((await parts.details) as DetailsResult);
-    expect(await done).toBe(true);
-    expect(store.view(30)).toEqual({ state: 'ok', data: data(30), refreshing: false });
-    expect(net.fetcher).not.toHaveBeenCalled();
-  });
-
-  it('keeps the summary in view when the details fail, and forgets both when the range is chosen again', async () => {
-    const { store, net, now } = setup();
-    const parts = split(Promise.resolve(ok(30)));
-    await store.seed(30, { summary: parts.summary, details: Promise.resolve({ status: 'error' }) }, now());
-    expect(store.view(30)).toMatchObject({ state: 'error', summary: { range: 30 } });
-    store.select(30);
-    expect(store.view(30)).toEqual({ state: 'loading', summary: null });
-    expect(net.fetcher).toHaveBeenCalledTimes(1);
-  });
-
-  it('says a failed summary as a failure with nothing to show', async () => {
-    const { store, now } = setup();
-    expect(await store.seed(30, { summary: Promise.resolve({ status: 'error' }), details: Promise.resolve({ status: 'error' }) }, now())).toBe(false);
-    expect(store.view(30)).toEqual({ state: 'error', summary: null });
   });
 
   it("counts the server's figures as old as the server's request, and refreshes them when that is stale", async () => {
     const { store, net, now } = setup();
     // A page brought back from the browser's history holds the figures it was first rendered with.
-    expect(await store.seed(30, split(Promise.resolve(ok(30, 1))), now() - FRESH_MS - 1)).toBe(true);
+    expect(await store.seed(30, Promise.resolve(ok(30, 1)), now() - FRESH_MS - 1)).toBe(true);
     expect(store.view(30)).toEqual({ state: 'ok', data: data(30, 1), refreshing: true });
     expect(net.fetcher).toHaveBeenCalledTimes(1);
     await net.answer(30, ok(30, 2));
@@ -209,7 +171,7 @@ describe('the analytics store', () => {
     store.select(30);
     const older = net.pending[0]!;
     let resolve!: (r: AnalyticsResult) => void;
-    store.seed(30, split(new Promise<AnalyticsResult>((r) => (resolve = r))), now());
+    store.seed(30, new Promise<AnalyticsResult>((r) => (resolve = r)), now());
     expect(older.signal.aborted).toBe(true);
     resolve(ok(30, 2));
     await flush();
@@ -245,8 +207,8 @@ describe('the analytics store', () => {
     await flush();
     // Opened again (React's development double mount), it holds nothing and asks afresh.
     store.open();
-    expect(store.view(7)).toEqual({ state: 'loading', summary: null });
-    expect(store.view(30)).toEqual({ state: 'loading', summary: null });
+    expect(store.view(7)).toEqual({ state: 'loading' });
+    expect(store.view(30)).toEqual({ state: 'loading' });
     store.select(7);
     expect(net.fetcher).toHaveBeenCalledTimes(3);
   });
@@ -264,7 +226,7 @@ describe('the analytics store', () => {
     await net.answer(90);
     expect(store.latest()?.range).toBe(90);
     // The latest figures never stand in for a range that isn't held.
-    expect(store.view(7)).toEqual({ state: 'loading', summary: null });
+    expect(store.view(7)).toEqual({ state: 'loading' });
   });
 
   it('asks nothing while closed', () => {
@@ -276,32 +238,25 @@ describe('the analytics store', () => {
   });
 });
 
-describe('prefetchInTurn', () => {
-  it('asks for one range at a time, each only when the browser is idle, and stops at a failure', async () => {
-    const order: string[] = [];
-    const answers = new Map<RangeDays, (ok: boolean) => void>();
-    const prefetch = vi.fn(
-      (range: RangeDays) =>
-        new Promise<boolean>((resolve) => {
-          order.push(`ask ${range}`);
-          answers.set(range, resolve);
-        }),
-    );
-    const idle = vi.fn(async () => (order.push('idle'), true));
-    const run = prefetchInTurn([7, 90, 30], prefetch, idle);
+describe('reading on intent only', () => {
+  it('reads no other range on its own: after the first, only what the editor points at or chooses', async () => {
+    const { store, net, now, advance } = setup();
+    expect(await store.seed(30, Promise.resolve(ok(30)), now())).toBe(true);
+    advance(FRESH_MS * 10);
     await flush();
-    expect(order).toEqual(['idle', 'ask 7']);
-    answers.get(7)!(true);
-    await flush();
-    expect(order).toEqual(['idle', 'ask 7', 'idle', 'ask 90']);
-    answers.get(90)!(false);
-    await run;
-    expect(order).toEqual(['idle', 'ask 7', 'idle', 'ask 90']);
+    expect(net.fetcher).not.toHaveBeenCalled();
+    store.prefetch(7);
+    expect(net.fetcher.mock.calls.map(([range]) => range)).toEqual([7]);
   });
 
-  it('stops when waiting says no: hidden, saving data, or left', async () => {
-    const prefetch = vi.fn(async () => true);
-    await prefetchInTurn([7, 90], prefetch, async () => false);
-    expect(prefetch).not.toHaveBeenCalled();
+  it('says a failed first range as a failure with nothing to show, and asks nothing more', async () => {
+    const { store, net, now } = setup();
+    expect(await store.seed(30, Promise.resolve({ status: 'error' }), now())).toBe(false);
+    expect(store.view(30)).toEqual({ state: 'error' });
+    expect(net.fetcher).not.toHaveBeenCalled();
+  });
+
+  it('has no read-ahead left in it', () => {
+    expect(Object.keys(storeModule).sort()).toEqual(['FRESH_MS', 'createAnalyticsStore']);
   });
 });

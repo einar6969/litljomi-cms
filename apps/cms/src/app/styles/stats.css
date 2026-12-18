@@ -491,7 +491,9 @@
 
   /* -- While the figures are read (AnalyticsView) --
      Everything that isn't a figure is drawn as it will be; each figure waits in a placeholder of
-     its own size, which a faint light passes over. Nothing in them is shaped like a figure. */
+     its own size, which a faint light passes over. Nothing in them is shaped like a figure.
+     A period chosen keeps the one in view until its figures come, its tab marked as pending
+     (list.css), and shows placeholders only when they take longer than AnalyticsView's PENDING_MS. */
   .ph {
     display: inline-block;
     max-width: 100%;
@@ -591,6 +593,15 @@
 
     .chart-glint {
       animation: stats-glint 2.8s ease-in-out infinite;
+    }
+
+    /* A first read (nothing held yet): the light waits as long as a period chosen may take before
+       its placeholders are shown (AnalyticsView's PENDING_MS), so a fast read shows none. Until then
+       the placeholders are still, plain muted and the glint outside the plot. Placeholders shown
+       after that wait shimmer at once. */
+    .stats[data-first] .ph,
+    .stats[data-first] .chart-glint {
+      animation-delay: 400ms;
     }
 
     .stats-refresh-dot {

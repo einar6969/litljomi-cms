@@ -86,6 +86,13 @@
     color: var(--ink);
   }
 
+  /* A tab chosen whose content is on its way, while the tab in force stays (StatusTabs `pending`):
+     its words in ink and a faint underline, which turns to ink when it comes. */
+  .tab[data-pending] {
+    border-bottom-color: var(--border-strong);
+    color: var(--ink);
+  }
+
   .tab:focus-visible {
     outline-offset: -2px;
   }

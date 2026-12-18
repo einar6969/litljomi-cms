@@ -43,43 +43,27 @@ export function windowDates(startAt: number, endAt: number): string[] {
 export type Totals = { visitors: number; visits: number; pageviews: number };
 export type Day = { date: string; visitors: number; pageviews: number };
 export type Ranked = { name: string; visitors: number };
-/** The figures in two parts, read one after the other (umami.ts): the overview first, then the lists. */
-export type Summary = {
+/** One period's figures, read at once (umami.ts). */
+export type AnalyticsData = {
   range: RangeDays;
   /** The range's totals, and the same for the period before it as Umami compares them. */
   totals: Totals;
   previous: Totals;
   /** Every day of the range, oldest first, with zeros where Umami has none. `date` is `YYYY-MM-DD`. */
   days: Day[];
-};
-export type Details = {
   /** Up to 10 pages and referring sites, by visitors, as Umami ranks them. */
   pages: Ranked[];
   referrers: Ranked[];
   /** The contact actions, each counted, in `CONTACT_EVENTS` order. */
   contacts: { event: ContactEvent; count: number }[];
 };
-export type AnalyticsData = Summary & Details;
 
-type Failure = { status: 'not-configured' } | { status: 'error' };
-export type SummaryResult = { status: 'ok'; data: Summary } | Failure;
-export type DetailsResult = { status: 'ok'; data: Details } | Failure;
-export type AnalyticsResult = { status: 'ok'; data: AnalyticsData } | Failure;
+export type AnalyticsResult = { status: 'ok'; data: AnalyticsData } | { status: 'not-configured' } | { status: 'error' };
 
 /**
- * The whole result from its two parts: the summary's failure if it failed, a failure if the details
- * did, else both. Takes any thenable, as React hands a client component the server's promises with
- * a `then` that returns nothing; never rejects.
+ * A thenable as a real promise that never rejects: a rejection is a failure. React hands a client
+ * component the server's promise with a `then` that returns nothing.
  */
-export async function combine(summary: PromiseLike<SummaryResult>, details: PromiseLike<DetailsResult>): Promise<AnalyticsResult> {
-  const first = await settled(summary);
-  if (first.status !== 'ok') return first;
-  const rest = await settled(details);
-  if (rest.status !== 'ok') return { status: 'error' };
-  return { status: 'ok', data: { ...first.data, ...rest.data } };
-}
-
-/** A thenable as a real promise that never rejects: a rejection is a failure. */
 export function settled<T extends { status: string }>(source: PromiseLike<T>): Promise<T | { status: 'error' }> {
   return new Promise<T>((resolve, reject) => void source.then(resolve, reject)).catch(() => ({ status: 'error' as const }));
 }

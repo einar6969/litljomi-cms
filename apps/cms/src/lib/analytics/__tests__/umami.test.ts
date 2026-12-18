@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONTACT_EVENTS } from '../range';
-import { loadAnalytics, startAnalytics } from '../umami';
+import { loadAnalytics } from '../umami';
 
 const ID = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const BASE = 'https://umami.test';
@@ -218,47 +218,39 @@ describe('loadAnalytics', () => {
   });
 });
 
-describe('startAnalytics', () => {
-  it('gives the summary (totals and days) and the details (lists and contacts) as two parts', async () => {
-    const { summary, details } = startAnalytics(ID, 7, NOW);
-    const first = await summary;
-    expect(first).toMatchObject({ status: 'ok', data: { range: 7, totals: { visitors: 133 }, previous: { visitors: 140 } } });
-    if (first.status !== 'ok') throw new Error(first.status);
-    expect(first.data.days).toHaveLength(8);
-    expect(Object.keys(first.data).sort()).toEqual(['days', 'previous', 'range', 'totals']);
-    const rest = await details;
-    expect(rest).toMatchObject({ status: 'ok', data: { pages: [{ name: '/' }, { name: '/verk' }], referrers: [{ name: 'google.com' }] } });
-    if (rest.status !== 'ok') throw new Error(rest.status);
-    expect(Object.keys(rest.data).sort()).toEqual(['contacts', 'pages', 'referrers']);
+describe('one result per period', () => {
+  it('gives the whole of a period at once: totals, days, pages, referring sites and contact actions', async () => {
+    const result = await loadAnalytics(ID, 7, NOW);
+    if (result.status !== 'ok') throw new Error(result.status);
+    expect(Object.keys(result.data).sort()).toEqual(['contacts', 'days', 'pages', 'previous', 'range', 'referrers', 'totals']);
     expect(calls).toHaveLength(5);
   });
 
   it.each([
-    ['stats', 1],
-    ['pageviews', 2],
-  ])('fails the details too when the summary fails at %s', async (failing) => {
-    answer = (url) => (url.pathname.endsWith(`/${failing}`) ? new Response('down', { status: 502 }) : umami(url));
-    const { summary, details } = startAnalytics(ID, 30, NOW);
-    expect(await summary).toEqual({ status: 'error' });
-    expect(await details).toEqual({ status: 'error' });
+    ['stats', (url: URL) => url.pathname.endsWith('/stats')],
+    ['pageviews', (url: URL) => url.pathname.endsWith('/pageviews')],
+    ['metrics:path', (url: URL) => url.searchParams.get('type') === 'path'],
+    ['metrics:referrer', (url: URL) => url.searchParams.get('type') === 'referrer'],
+    ['metrics:event', (url: URL) => url.searchParams.get('type') === 'event'],
+  ])('fails the whole period when %s fails, and logs which request and why only', async (name, failing) => {
+    answer = (url) => (failing(url) ? new Response('down', { status: 502 }) : umami(url));
+    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
     expect(calls).toHaveLength(5);
-    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
+    expect(console.error).toHaveBeenCalledTimes(1);
+    expect(console.error).toHaveBeenCalledWith(`analytics: umami ${name} 502`);
   });
 
-  it('keeps the summary when only the details fail; the whole result is then a failure', async () => {
-    answer = (url) => (url.searchParams.get('type') === 'referrer' ? new Response('down', { status: 502 }) : umami(url));
-    const { summary, details } = startAnalytics(ID, 30, NOW);
-    expect((await summary).status).toBe('ok');
-    expect(await details).toEqual({ status: 'error' });
-    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
-  });
-
-  it('says both parts are not configured, and asks nothing', async () => {
-    vi.stubEnv('UMAMI_API_KEY', '');
-    const { summary, details } = startAnalytics(ID, 30, NOW);
-    expect(await summary).toEqual({ status: 'not-configured' });
-    expect(await details).toEqual({ status: 'not-configured' });
-    expect(calls).toEqual([]);
+  it('leaves no rejection unhandled when several requests fail', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      answer = () => Promise.reject(new TypeError('fetch failed'));
+      expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
   });
 
   it('aborts every question to Umami once the request it reads for is abandoned, and logs nothing for it', async () => {
@@ -269,14 +261,21 @@ describe('startAnalytics', () => {
       abandoned.abort();
       throw new DOMException('This operation was aborted', 'AbortError');
     };
-    vi.spyOn(console, 'error').mockImplementation(() => undefined);
-    const { summary, details } = startAnalytics(ID, 30, NOW, abandoned.signal);
-    expect(await summary).toEqual({ status: 'error' });
-    expect(await details).toEqual({ status: 'error' });
+    expect(await loadAnalytics(ID, 30, NOW, abandoned.signal)).toEqual({ status: 'error' });
     // All five were sent at once; the abandoned request aborts each of them.
     expect(calls).toHaveLength(5);
     for (const { init } of calls) expect(init.signal?.aborted).toBe(true);
     expect(console.error).not.toHaveBeenCalled();
   });
-});
 
+  it('asks nothing for a request abandoned before it starts', async () => {
+    const abandoned = new AbortController();
+    abandoned.abort();
+    expect(await loadAnalytics(ID, 30, NOW, abandoned.signal)).toEqual({ status: 'error' });
+    expect(calls).toEqual([]);
+  });
+
+  it('exports one loader only, for the page and its route alike', async () => {
+    expect(Object.keys(await import('../umami')).sort()).toEqual(['TIMEZONE', 'loadAnalytics']);
+  });
+});

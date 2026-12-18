@@ -110,7 +110,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
 | [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open |
-| [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active |  |
+| [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active | Point 3's read-ahead is no longer used: since Einar's approval of 2026-12-18 (in the entry) a period is read on intent only, in one result |
 
 ## The decisions
 
@@ -1279,4 +1279,6 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     1. **The page's view may hold the figures it read in the editor's browser memory,** for that view alone and while it is open: each period's own. **Two minutes is a freshness threshold, not an expiry** (Einar, 2026-12-18: "The two-minute freshness threshold does not appear to constitute a hard eviction deadline. … avoid introducing unnecessary complexity or periodic network requests solely to enforce an arbitrary eviction deadline."): a period chosen again within two minutes is shown without a request; chosen later, it is shown with „Uppfæri…“ while it is read again, authorized afresh. Nothing is re-read or dropped on a timer, so figures on screen stay while the view is left open and untouched, as on any open page. Nothing is stored in the browser or shared, and leaving the view, another tenant or a sign-out in any tab of the browser forgets it.
     2. **Every read is authorized on its own,** by the page or its read route, with the website id from the tenant's module; the server still holds nothing.
     3. **The other periods may be read ahead,** one at a time after the first, and each is Umami's own figures for that period.
+
+    *Addendum, 2026-12-18 (Einar, in chat, after Umami moved to Vercel and the page was measured again):* "Remove two-stage loading and consolidate each period into a single result. Replace automatic background prefetching with read-on-intent. Retain the in-memory store, including request deduplication and race safety. Retain server-initiated fetching for the initial period. Introduce no additional caching infrastructure." So the read-ahead point 3 permits is no longer used: a period is read when the page opens on it, or when the editor points at, focuses or chooses its tab, and each period's figures come as one result. Points 1 and 2 stand.
 

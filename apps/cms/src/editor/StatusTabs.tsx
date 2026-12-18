@@ -8,9 +8,11 @@ import { useEffect, useRef } from 'react';
  * its address, or, where the state is not in the URL (the picker), what choosing it does. A tab
  * with an address may also take a plain click itself (`onNavigate`, instead of the navigation; a
  * new tab or window still opens the address) and hear that it may be chosen next (`onIntent`, on
- * pointer and focus).
+ * pointer and focus). `pending`: chosen, and on its way, while the tab in force stays.
  */
-export type StatusTab = { label: string; count?: number | null; current: boolean } & ({ href: string; onNavigate?: () => void; onIntent?: () => void } | { key: string; onSelect: () => void });
+export type StatusTab = { label: string; count?: number | null; current: boolean } & (
+  { href: string; onNavigate?: () => void; onIntent?: () => void; pending?: boolean } | { key: string; onSelect: () => void }
+);
 
 type Props = {
   /** The tabs' name for a screen reader. */
@@ -58,6 +60,7 @@ export function StatusTabs({ label, tabs }: Props) {
                 prefetch={false}
                 className="tab"
                 aria-current={tab.current ? 'true' : undefined}
+                data-pending={tab.pending ? '' : undefined}
                 onNavigate={
                   tab.onNavigate
                     ? (event) => {

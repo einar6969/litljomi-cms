@@ -1,23 +1,9 @@
 'use client';
 
-import { useEffect, useReducer, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react';
 import { StatusTabs } from '@/editor/StatusTabs';
 import { t } from '@/i18n/is';
-import {
-  CONTACT_EVENTS,
-  DAY_MS,
-  parseRange,
-  RANGE_DAYS,
-  umamiDateRange,
-  windowDates,
-  type Day,
-  type Details,
-  type DetailsResult,
-  type RangeDays,
-  type Ranked,
-  type Summary,
-  type SummaryResult,
-} from '@/lib/analytics/range';
+import { CONTACT_EVENTS, DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Ranked } from '@/lib/analytics/range';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice } from '@/ui/Notice';
 import { onSignOut } from '../unsaved';
@@ -26,18 +12,14 @@ import { fetchRange } from './fetch-range';
 import { reloadPage } from './reload';
 import { changeLine, changePercent, formatCount, periodLine } from './format';
 import { valueScale } from './scale';
-import { createAnalyticsStore, prefetchInTurn, type AnalyticsStore } from './store';
+import { createAnalyticsStore, type AnalyticsStore } from './store';
 
 type Props = {
   tenantSlug: string;
   /** The range the page was rendered with (`?dagar=`). */
   initialRange: RangeDays;
-  /**
-   * The server's request for that range, started when the page was asked for and not awaited, so
-   * the frame shows at once: the overview's figures first, then the lists' (lib/analytics/umami.ts).
-   */
-  summary: Promise<SummaryResult>;
-  details: Promise<DetailsResult>;
+  /** The server's request for that range, started when the page was asked for and not awaited, so the frame shows at once (lib/analytics/umami.ts). */
+  result: Promise<AnalyticsResult>;
   /** When the server started it (ms since the epoch): the figures count as that old, and the dates are that day's until the editor chooses. */
   requestedAt: number;
 };
@@ -46,21 +28,31 @@ type Props = {
 const TOP = 10;
 
 /**
+ * How long a period chosen may take to read before the view turns to it with placeholders. Until
+ * then the period in view stays as it is, so a read of the usual length (about 0.3 s, 2026-12-18)
+ * goes straight from one period's figures to the next. stats.css holds a first read's shimmer back
+ * as long.
+ */
+export const PENDING_MS = 400;
+
+/**
  * „Tölfræði“'s periods and figures (decision 100), in the page's frame. Everything that doesn't
  * depend on the figures (the tabs, the period's dates, the labels, the headings, the chart's frame
  * and dates, the lists' column headings) is drawn at once and stays mounted while the editor
  * changes the period; only the figures wait, each in a placeholder of its own size.
  *
- * Choosing a period changes the address in place (`replaceState`, no request to the page) and
- * shows the period's own figures from the view's store: at once when they are fresh, with
- * „Uppfæri…“ while stale ones are refreshed, or as placeholders while they are read. The figures of
- * one period are never shown under another. The store lives and dies with this view
- * (editor/analytics/store.ts); the page keys the view by tenant.
+ * Choosing a period shows its own figures from the view's store: at once when they are held (with
+ * „Uppfæri…“ while stale ones are read again). One not held is read, and the period in view stays,
+ * its own tab marked and its own dates, with the chosen tab marked as pending, until the figures
+ * come; if they take longer than PENDING_MS, the view turns to the chosen period with placeholders.
+ * The tab, the address (`replaceState`, no request to the page), the dates and the figures change
+ * together, so the figures of one period are never shown under another. The store lives and dies
+ * with this view (editor/analytics/store.ts); the page keys the view by tenant.
  *
- * After the first period's figures arrive, the other two are read one at a time when the browser is
- * idle, and a period is read early when the pointer or the focus comes to its tab.
+ * Nothing is read ahead on its own: a period is read when the pointer or the focus comes to its tab,
+ * unless the period in view is still being read, and a click joins that read.
  */
-export function AnalyticsView({ tenantSlug, initialRange, summary, details, requestedAt }: Props) {
+export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }: Props) {
   const [store] = useState<AnalyticsStore>(() =>
     createAnalyticsStore({
       fetcher: (range, signal) => fetchRange(tenantSlug, range, signal),
@@ -68,13 +60,16 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
   );
   const [, changed] = useReducer((n: number) => n + 1, 0);
   const [selected, setSelected] = useState(initialRange);
+  // A period chosen whose figures are being read, while the one in view stays.
+  const [pending, setPending] = useState<RangeDays | null>(null);
   // Today, for the dates of a period whose figures aren't held: the server's until the editor chooses.
   const [today, setToday] = useState(requestedAt);
   // A new render of the page (the same address asked for again) brings a new request: follow it.
-  const [rendered, setRendered] = useState(summary);
-  if (rendered !== summary) {
-    setRendered(summary);
+  const [rendered, setRendered] = useState(result);
+  if (rendered !== result) {
+    setRendered(result);
     setSelected(initialRange);
+    setPending(null);
     setToday(requestedAt);
   }
 
@@ -95,6 +90,7 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
     () =>
       onSignOut(() => {
         store.close();
+        setPending(null);
         changed();
         reloadPage();
       }),
@@ -102,51 +98,64 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
   );
 
   useEffect(() => {
-    let gone = false;
-    void store.seed(initialRange, { summary, details }, requestedAt).then((ok) => {
-      if (!ok || gone) return;
-      void prefetchInTurn(
-        RANGE_DAYS.filter((range) => range !== initialRange),
-        (range) => store.prefetch(range),
-        () => whenIdle(() => gone),
-      );
-    });
-    return () => {
-      gone = true;
-    };
-  }, [store, summary, details, initialRange, requestedAt]);
+    void store.seed(initialRange, result, requestedAt);
+  }, [store, result, initialRange, requestedAt]);
 
   // A page brought back from the browser's history may hold the period of its first render under
   // an address that names another (the address changes in place): the address wins.
   useEffect(() => {
     const asked = parseRange(new URLSearchParams(window.location.search).get('dagar'));
-    if (asked !== initialRange) choose(asked);
+    // The address already names it, so the view follows at once rather than waiting as a click does.
+    if (asked !== initialRange) {
+      store.select(asked);
+      show(asked);
+    }
     // Once per render of the page, as its request says.
-  }, [summary]);
+  }, [result]);
+
+  // The pending period's figures have come (or failed): turn to it before the browser paints.
+  useLayoutEffect(() => {
+    if (pending !== null && store.view(pending).state !== 'loading') show(pending);
+  });
+  // They are taking long: turn to it with placeholders.
+  useEffect(() => {
+    if (pending === null) return;
+    const timer = window.setTimeout(() => show(pending), PENDING_MS);
+    return () => window.clearTimeout(timer);
+  }, [pending]);
 
   const href = (range: RangeDays) => `/t/${encodeURIComponent(tenantSlug)}/analytics?dagar=${range}`;
-  function choose(range: RangeDays) {
+  /** Turns the view to `range`: its tab, its address, its dates and its figures, together. */
+  function show(range: RangeDays) {
+    setPending(null);
     setSelected(range);
     setToday(Date.now());
-    store.select(range);
     window.history.replaceState(null, '', href(range));
   }
-  // Read a period early on the way to its tab, unless the period in view is still being read.
+  function choose(range: RangeDays) {
+    store.select(range);
+    // Stay on the period in view while the chosen one is read, but only when it has figures to keep
+    // (not while it loads or shows a notice).
+    if (range !== selected && store.view(range).state === 'loading' && store.view(selected).state === 'ok') setPending(range);
+    else show(range);
+  }
+  // Read a period on the way to its tab, unless a period chosen is still being read.
   const intend = (range: RangeDays) => {
-    if (!store.busy(selected)) void store.prefetch(range);
+    if (!store.busy(selected) && (pending === null || !store.busy(pending))) void store.prefetch(range);
   };
 
   const view = store.view(selected);
-  // The overview's figures, and the lists': both of the range in view, or none.
-  const overview = view.state === 'ok' ? view.data : view.state === 'loading' || view.state === 'error' ? view.summary : null;
-  const lists = view.state === 'ok' ? view.data : null;
-  const window_ = overview ? windowOf(overview, today) : umamiDateRange(selected, new Date(today));
-  const dates = overview ? overview.days.map((d) => d.date) : windowDates(window_.startAt, window_.endAt);
-  const state = view.state === 'ok' ? (view.refreshing ? 'refreshing' : 'ok') : view.state === 'loading' && overview ? 'summary' : view.state;
+  const data = view.state === 'ok' ? view.data : null;
+  const window_ = data ? windowOf(data, today) : umamiDateRange(selected, new Date(today));
+  const dates = data ? data.days.map((d) => d.date) : windowDates(window_.startAt, window_.endAt);
+  const state = view.state === 'ok' && view.refreshing ? 'refreshing' : view.state;
+  const reading = state === 'loading' || pending !== null;
+  const held = store.latest();
   const tabs = RANGE_DAYS.map((days) => ({
     label: t.analytics.days.replace('{n}', String(days)),
     href: href(days),
     current: days === selected,
+    pending: days === pending,
     onNavigate: () => choose(days),
     onIntent: () => intend(days),
   }));
@@ -156,13 +165,20 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
       <div className="list-bar">
         <StatusTabs label={t.analytics.ranges} tabs={tabs} />
       </div>
-      {/* `data-tip-bounds`: the totals' (i) tooltips keep inside the figures' column. */}
-      <div className="stats" data-tip-bounds data-testid="analytics" data-state={state} aria-busy={state === 'loading' || state === 'summary' || state === 'refreshing' || undefined}>
+      {/* `data-tip-bounds`: the totals' (i) tooltips keep inside the figures' column. `data-first`: nothing read yet, so the placeholders' shimmer waits (stats.css). */}
+      <div
+        className="stats"
+        data-tip-bounds
+        data-testid="analytics"
+        data-state={state}
+        data-first={held ? undefined : ''}
+        aria-busy={reading || state === 'refreshing' || undefined}
+      >
         <p className="help stats-period">
           <span>{periodLine(window_.startAt, window_.endAt)}</span>
           {/* Always there, so what it says is announced: the read under way, quietly. */}
           <span role="status" className="stats-status">
-            {state === 'loading' || state === 'summary' ? <span className="sr-only">{t.analytics.loading}</span> : null}
+            {reading ? <span className="sr-only">{t.analytics.loading}</span> : null}
             {state === 'refreshing' ? (
               <span className="stats-refresh">
                 <span className="stats-refresh-dot" aria-hidden="true" />
@@ -171,12 +187,12 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
             ) : null}
           </span>
         </p>
-        {(view.state === 'error' && !overview) || view.state === 'not-configured' ? (
+        {view.state === 'error' || view.state === 'not-configured' ? (
           <Notice tone={view.state === 'error' ? 'warning' : 'info'} data-testid="analytics-notice">
             {view.state === 'error' ? t.analytics.failed : t.analytics.notConfigured}
           </Notice>
         ) : (
-          <Board overview={overview} lists={lists} listsFailed={view.state === 'error'} range={selected} dates={dates} held={store.latest()} />
+          <Board data={data} range={selected} dates={dates} held={held} />
         )}
       </div>
     </>
@@ -184,7 +200,7 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
 }
 
 /** The window the figures were read for, from their own days, so the dates shown are always theirs. */
-function windowOf(data: Summary, today: number): { startAt: number; endAt: number } {
+function windowOf(data: AnalyticsData, today: number): { startAt: number; endAt: number } {
   const first = data.days[0]?.date;
   const last = data.days.at(-1)?.date;
   if (!first || !last) return umamiDateRange(data.range, new Date(today));
@@ -192,15 +208,6 @@ function windowOf(data: Summary, today: number): { startAt: number; endAt: numbe
     startAt: Date.parse(`${first}T00:00:00Z`),
     endAt: Date.parse(`${last}T00:00:00Z`) + DAY_MS - 1,
   };
-}
-
-/** Resolves when the browser is idle; false when the view is gone, the page is hidden or the connection saves data. */
-function whenIdle(gone: () => boolean): Promise<boolean> {
-  const go = () => !gone() && !document.hidden && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  return new Promise((resolve) => {
-    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => resolve(go()), { timeout: 3000 });
-    else window.setTimeout(() => resolve(go()), 600);
-  });
 }
 
 const METRICS = [
@@ -213,28 +220,11 @@ const METRICS = [
 const Wait = ({ className }: { className: string }) => <span className={`ph ${className}`} aria-hidden="true" />;
 
 /**
- * The overview and the lists, each filled when its figures come (the overview first): until then
- * each figure is a placeholder of its size, and the rest is drawn as it will be. `listsFailed`: the
- * lists' figures could not be read after the overview's were, so a notice takes the lists' place.
- * `held`: figures of any period already read, whose list lengths and widest value give the
- * placeholders their size.
+ * The overview and the lists, filled when the period's figures come: until then each figure is a
+ * placeholder of its size, and the rest is drawn as it will be. `held`: figures of any period
+ * already read, whose list lengths and widest value give the placeholders their size.
  */
-function Board({
-  overview,
-  lists,
-  listsFailed,
-  range,
-  dates,
-  held,
-}: {
-  overview: Summary | null;
-  lists: Details | null;
-  listsFailed: boolean;
-  range: RangeDays;
-  dates: string[];
-  held: (Summary & Details) | null;
-}) {
-  const data = overview;
+function Board({ data, range, dates, held }: { data: AnalyticsData | null; range: RangeDays; dates: string[]; held: AnalyticsData | null }) {
   const quiet = data !== null && data.totals.pageviews === 0 && data.totals.visitors === 0;
   const sizer = held ? formatCount(valueScale(Math.max(0, ...held.days.map((d) => Math.max(d.pageviews, d.visitors)))).top) : '00';
   return (
@@ -280,41 +270,35 @@ function Board({
           )}
         </section>
       </div>
-      {listsFailed ? (
-        <Notice tone="warning" data-testid="analytics-notice">
-          {t.analytics.failed}
-        </Notice>
-      ) : (
-        <div className="stats-grid">
-          <RankedList id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={lists?.pages ?? null} wait={held?.pages.length || TOP} empty={t.analytics.noPages} />
-          <div className="stats-side">
-            <RankedList
-              id="stats-referrers"
-              title={t.analytics.referrers}
-              column={t.analytics.referrer}
-              rows={lists?.referrers ?? null}
-              wait={held?.referrers.length || TOP}
-              empty={t.analytics.noReferrers}
-            />
-            <section className="card stats-card" aria-labelledby="stats-contacts-h">
-              <h2 id="stats-contacts-h" className="stats-h">
-                {t.analytics.contacts}
-              </h2>
-              <dl className="stats-contacts">
-                {CONTACT_EVENTS.map((event) => {
-                  const count = lists?.contacts.find((c) => c.event === event)?.count;
-                  return (
-                    <div key={event}>
-                      <dt>{t.analytics.contactEvents[event]}</dt>
-                      <dd className="num">{count === undefined ? <Wait className="ph-contact" /> : <span className="stats-in">{formatCount(count)}</span>}</dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </section>
-          </div>
+      <div className="stats-grid">
+        <RankedList id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={data?.pages ?? null} wait={held?.pages.length || TOP} empty={t.analytics.noPages} />
+        <div className="stats-side">
+          <RankedList
+            id="stats-referrers"
+            title={t.analytics.referrers}
+            column={t.analytics.referrer}
+            rows={data?.referrers ?? null}
+            wait={held?.referrers.length || TOP}
+            empty={t.analytics.noReferrers}
+          />
+          <section className="card stats-card" aria-labelledby="stats-contacts-h">
+            <h2 id="stats-contacts-h" className="stats-h">
+              {t.analytics.contacts}
+            </h2>
+            <dl className="stats-contacts">
+              {CONTACT_EVENTS.map((event) => {
+                const count = data?.contacts.find((c) => c.event === event)?.count;
+                return (
+                  <div key={event}>
+                    <dt>{t.analytics.contactEvents[event]}</dt>
+                    <dd className="num">{count === undefined ? <Wait className="ph-contact" /> : <span className="stats-in">{formatCount(count)}</span>}</dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </section>
         </div>
-      )}
+      </div>
     </>
   );
 }
