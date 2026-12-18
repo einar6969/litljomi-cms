@@ -37,7 +37,7 @@ vi.mock('@/modules/registry', () => ({
   getModule: () => undefined,
 }));
 
-const { default: AnalyticsPage } = await import('../tolfraedi/page');
+const { default: AnalyticsPage } = await import('../analytics/page');
 const { AnalyticsView } = await import('@/editor/analytics/AnalyticsView');
 
 const tenant = (slug: string, status: Tenant['status'] = 'active'): Tenant => ({ id: `id-${slug}`, slug, name: slug.toUpperCase(), status });
@@ -120,7 +120,7 @@ describe('the analytics page', () => {
     const element = await page('acme', { dagar });
     expect(find(element, AnalyticsView)[0]?.props.initialRange).toBe(days);
     const html = renderToStaticMarkup(element);
-    expect(html).toContain(`<a href="/t/acme/tolfraedi?dagar=${days}" aria-current="true">${days} dagar</a>`);
+    expect(html).toContain(`<a href="/t/acme/analytics?dagar=${days}" aria-current="true">${days} dagar</a>`);
   });
 
   it("draws its whole frame without waiting for Umami: headings, tabs, dates, labels, the chart's frame and the lists' columns", async () => {

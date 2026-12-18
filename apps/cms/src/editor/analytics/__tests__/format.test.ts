@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { changeLine, changePercent, formatCount, periodLine } from '../format';
+import { changeLine, changePercent, dayTitle, formatCount, periodLine } from '../format';
 
 describe('formatCount', () => {
   it('groups thousands with a full stop, as Icelandic does, with no browser locale', () => {
@@ -43,5 +43,13 @@ describe('changePercent', () => {
     expect(changePercent(1003, 1000)).toBe('0%');
     expect(changePercent(5, 5)).toBeNull();
     expect(changePercent(12, 0)).toBeNull();
+  });
+});
+
+describe('dayTitle', () => {
+  it('names a day of the series with its weekday, its date and its year, with no browser locale', () => {
+    expect(dayTitle('2026-12-17')).toBe('Fimmtudagur 17. des. 2026');
+    expect(dayTitle('2026-12-20')).toBe('Sunnudagur 20. des. 2026');
+    expect(dayTitle('2027-01-04')).toBe('Mánudagur 4. jan. 2027');
   });
 });

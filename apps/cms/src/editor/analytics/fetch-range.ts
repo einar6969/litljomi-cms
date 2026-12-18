@@ -1,7 +1,7 @@
 import type { AnalyticsResult, RangeDays } from '@/lib/analytics/range';
 
-/** The address of the page's own route for one range's figures (tolfraedi/gogn/route.ts). */
-export const rangeDataPath = (tenantSlug: string, range: RangeDays): string => `/t/${encodeURIComponent(tenantSlug)}/tolfraedi/gogn?dagar=${range}`;
+/** The address of the page's own route for one range's figures (analytics/data/route.ts). */
+export const rangeDataPath = (tenantSlug: string, range: RangeDays): string => `/t/${encodeURIComponent(tenantSlug)}/analytics/data?dagar=${range}`;
 
 /**
  * One range's figures from the page's own route, which authorizes the request afresh. Anything but

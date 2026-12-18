@@ -26,7 +26,7 @@ vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => 
 const loadAnalytics = vi.hoisted(() => vi.fn(async () => state.result));
 vi.mock('@/lib/analytics/umami', () => ({ loadAnalytics }));
 
-const { GET } = await import('../tolfraedi/gogn/route');
+const { GET } = await import('../analytics/data/route');
 const { getAnalyticsWebsiteId } = await import('@/modules/registry');
 
 // DLD is the tenant whose module names a website in Umami (decision 100); demo's names none.
@@ -37,7 +37,7 @@ const member = (slug = SLUG, status = 'active') => ({ data: { id: TENANT_ID, slu
 const DATA = { range: 7, totals: { visitors: 1, visits: 1, pageviews: 2 } };
 
 const get = (query: string, slug = SLUG, headers: Record<string, string> = { 'sec-fetch-site': 'same-origin' }) =>
-  GET(new Request(`http://localhost/t/${slug}/tolfraedi/gogn${query}`, { headers }), { params: Promise.resolve({ tenant: slug }) });
+  GET(new Request(`http://localhost/t/${slug}/analytics/data${query}`, { headers }), { params: Promise.resolve({ tenant: slug }) });
 
 beforeEach(() => {
   state.user = { id: 'u1' };
@@ -86,7 +86,7 @@ describe('the analytics route', () => {
 
   it("stops reading when the browser abandons the request: the loader gets the request's own signal", async () => {
     const abandoned = new AbortController();
-    await GET(new Request('http://localhost/t/dld/tolfraedi/gogn?dagar=7', { headers: { 'sec-fetch-site': 'same-origin' }, signal: abandoned.signal }), { params: Promise.resolve({ tenant: SLUG }) });
+    await GET(new Request('http://localhost/t/dld/analytics/data?dagar=7', { headers: { 'sec-fetch-site': 'same-origin' }, signal: abandoned.signal }), { params: Promise.resolve({ tenant: SLUG }) });
     const signal = (loadAnalytics.mock.calls[0] as unknown[])[3] as AbortSignal;
     expect(signal.aborted).toBe(false);
     abandoned.abort();

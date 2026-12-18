@@ -63,7 +63,7 @@ beforeEach(() => {
   vi.spyOn(Date, 'now').mockImplementation(() => clock);
   asked = [];
   idle = [];
-  window.history.replaceState(null, '', '/t/acme/tolfraedi');
+  window.history.replaceState(null, '', '/t/acme/analytics');
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -77,7 +77,7 @@ beforeEach(() => {
             },
           };
           init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')));
-          expect(input).toBe(`/t/acme/tolfraedi/gogn?dagar=${request.range}`);
+          expect(input).toBe(`/t/acme/analytics/data?dagar=${request.range}`);
           asked.push(request);
         }),
     ),
@@ -121,7 +121,7 @@ async function open(range: RangeDays = 30) {
 
 const stats = () => container.querySelector<HTMLElement>('[data-testid="analytics"]')!;
 const text = () => stats().textContent ?? '';
-const tab = (days: number) => container.querySelector<HTMLButtonElement>(`[data-href="/t/acme/tolfraedi?dagar=${days}"]`)!;
+const tab = (days: number) => container.querySelector<HTMLButtonElement>(`[data-href="/t/acme/analytics?dagar=${days}"]`)!;
 const click = (days: number) => act(async () => tab(days).click());
 const runIdle = () => act(async () => idle.shift()?.());
 
@@ -183,7 +183,7 @@ describe('AnalyticsView', () => {
     const answer = await open(30);
     await answer(figures(30));
     await click(7);
-    expect(window.location.pathname + window.location.search).toBe('/t/acme/tolfraedi?dagar=7');
+    expect(window.location.pathname + window.location.search).toBe('/t/acme/analytics?dagar=7');
     expect(tab(7).getAttribute('aria-current')).toBe('true');
     expect(stats().dataset.state).toBe('loading');
     expect(text()).not.toContain('3.030');

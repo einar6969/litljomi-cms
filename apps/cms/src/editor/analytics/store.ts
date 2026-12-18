@@ -5,7 +5,7 @@ import { combine, settled, type AnalyticsData, type AnalyticsResult, type Detail
 // page, choosing another tenant (the view is keyed by the tenant) or signing out (which leaves the
 // page) forgets it. Each range is held apart with its own figures as Umami calculated them, and
 // nothing is derived from another range. Every request goes to the page's own route, which
-// authorizes it afresh (tolfraedi/gogn/route.ts).
+// authorizes it afresh (analytics/data/route.ts).
 //
 // The order rules, which reviews of this kind of state look for first:
 // - A range's answer fills only that range, so a late answer can never overwrite the range in view.

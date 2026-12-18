@@ -10,6 +10,12 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ['pdfjs-dist', '@cantoo/pdf-lib'],
   // The Content-Security-Policy is per response, so it is sent by the proxy (src/proxy.ts).
   headers: async () => [{ source: CMS_PAGES_SOURCE, headers: STATIC_SECURITY_HEADERS }],
+  // „Tölfræði“'s first address, kept for bookmarks and links: the page itself only, its `?dagar=`
+  // passed on as Next.js passes every query. Checked before the proxy, it only changes the address
+  // and is the same for any tenant, so it says nothing; the page it leads to checks the session and
+  // the membership as always. Its read route's first address (`tolfraedi/gogn`) is not redirected:
+  // see analytics/data/route.ts.
+  redirects: async () => [{ source: '/t/:tenant/tolfraedi', destination: '/t/:tenant/analytics', permanent: true }],
   // `next dev` would otherwise write an AGENTS.md here when it detects a coding agent. CLAUDE.md
   // points agents to the version-matched docs instead.
   agentRules: false,

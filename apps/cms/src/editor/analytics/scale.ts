@@ -23,3 +23,25 @@ export function dateTicks(days: number): number[] {
   for (let i = days - 1; i >= 0; i -= step) ticks.unshift(i);
   return ticks;
 }
+
+/**
+ * The day nearest a point `x` px along a plot `width` px wide whose `count` days are spread evenly
+ * from edge to edge: the chart's tooltip follows the pointer by it. A plot not laid out, or a
+ * single day, gives the last day.
+ */
+export function nearestDay(x: number, width: number, count: number): number {
+  const last = Math.max(0, count - 1);
+  if (width <= 0 || last === 0) return last;
+  return Math.min(last, Math.max(0, Math.round((x / width) * last)));
+}
+
+/**
+ * Where the chart's tooltip starts, `tip` px wide, beside the guide at `at` px in a plot `box` px
+ * wide: `gap` px right of it, or left of it where it would run past the plot's end, and never
+ * outside the plot where neither side has room.
+ */
+export function tipOffset(at: number, tip: number, box: number, gap = 12): number {
+  if (at + gap + tip <= box) return at + gap;
+  if (at - gap - tip >= 0) return at - gap - tip;
+  return Math.max(0, Math.min(at + gap, box - tip));
+}

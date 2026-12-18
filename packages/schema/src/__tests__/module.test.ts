@@ -93,7 +93,8 @@ describe('defineModule', () => {
       expect(() => defineModule(m(null))).toThrow('analytics: umamiWebsiteId is not a canonical lowercase UUID');
     });
 
-    it('reserves the analytics page\'s address as a type name', () => {
+    it('reserves the analytics page\'s address, and its first one that redirects there, as type names', () => {
+      expect(RESERVED_TYPE_NAMES).toContain('analytics');
       expect(RESERVED_TYPE_NAMES).toContain('tolfraedi');
     });
   });

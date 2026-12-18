@@ -110,7 +110,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | Postgres | The source of truth; enforces isolation, integrity and privileges | n/a |
 | Storage | Private originals, public media, releases | n/a |
 | Sites | Render published content; never call the CMS or the Supabase API except for preview | No. A webhook secret and a preview secret |
-| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request (§1.3, §3.2): the page for its period, and its read route (`tolfraedi/gogn`, authorized as the other read routes are) for the others. The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
+| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request (§1.3, §3.2): the page for its period, and its read route (`analytics/data`, authorized as the other read routes are) for the others. Its first address, `/t/<tenant>/tolfraedi`, redirects to the page (`next.config.ts`), before any check; the page then checks as always. The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
 
 ### 2.2 Hosting
 
@@ -152,7 +152,7 @@ A module exports one typed manifest (`packages/schema/src/module.ts`):
 | `branding` | The tenant's name, an optional `shortName` for browser titles (`{page} \| {shortName} Vefstjórn`), and an optional `mark`: the tenant's brand mark as SVG markup, shown in place of its initial in the sidebar, the tenant chooser and the account page. `defineModule` accepts one `<svg>` with a `viewBox`, at most 8 KB, with no script, `foreignObject`, embedded image or event attribute; the editor shows it through an `<img>` of a data URI. Logos are Einar's: they live in the module, with no upload |
 | `types` | Content types: library types with overrides, and the tenant's own |
 | `structure` | Editor navigation: groups, order, singletons, and workspaces: single pages worked on side by side, or lists that belong together, one item in the sidebar and a tab for each (never pages and lists in one). A list may name its `intro`: a single page with one text field that is edited above it (§5.5) |
-| `analytics` | Optional: `{ umamiWebsiteId }`, the site's website in Umami, a canonical lowercase UUID (`defineModule` refuses any other). With it the tenant has „Tölfræði“ (`/t/<tenant>/tolfraedi`); the page reads the id from here for the tenant resolved for the request, never from the request (decision 100). The id is public: the site's pages carry it |
+| `analytics` | Optional: `{ umamiWebsiteId }`, the site's website in Umami, a canonical lowercase UUID (`defineModule` refuses any other). With it the tenant has „Tölfræði“ (`/t/<tenant>/analytics`); the page reads the id from here for the tenant resolved for the request, never from the request (decision 100). The id is public: the site's pages carry it |
 | `site` | Per type shown on the site: `checks(entry, release, previousRelease)`, the pages where the entry must be present or absent (§7.4); and `path(entry)` for a type with a page of its own, which is also why its entries need a slug. A type shown only on shared pages has no `path`, and its entries need no slug |
 
 Operational settings (editors, site addresses, secrets, status) are in the database, not the manifest.
