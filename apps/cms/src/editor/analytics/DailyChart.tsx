@@ -46,7 +46,8 @@ export function DailyChart({ days }: { days: Day[] }) {
   // A touch keeps its day after the finger lifts; a mouse's goes when it leaves.
   const touched = useRef(false);
 
-  const point = (next: number) => setPointing((p) => ({ day: next, on: true, glide: p.on }));
+  // The same day under the pointer changes nothing, so a mouse move within a day renders nothing.
+  const point = (next: number) => setPointing((p) => (p.on && p.day === next ? p : { day: next, on: true, glide: p.on }));
   const at = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     return nearestDay(event.clientX - box.left, box.width, days.length);
@@ -84,6 +85,8 @@ export function DailyChart({ days }: { days: Day[] }) {
     End: () => days.length - 1,
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    // A key means the keyboard leads now: a later blur hides the tooltip again, as after a mouse.
+    touched.current = false;
     if (event.key === 'Escape') {
       if (pointing.on) hide();
       return;
