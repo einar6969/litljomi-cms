@@ -109,7 +109,8 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active | Point 7: what counts as the suite having passed is widened by 98 |
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
-| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active in part | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. The rest stands. How it works now: architecture §2.3 |
+| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active in part | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. Point 4 is narrowed by 102: the start page reads a 30 days' summary. The rest stands. How it works now: architecture §2.3 |
+| [102](#102) | The start page I.2, a shared visual foundation, and universal search | Active | How it works now: architecture §2.4; how it looks: design-system.md |
 | [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active in part | Points 1 and 2 stand. Point 3's read-ahead is superseded by the entry's addendum of 2026-12-18: each period is one result, read on intent or choice. How it works now: architecture §2.3 |
 
 ## The decisions
@@ -1258,7 +1259,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 100
 
-*Active in part. Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. The rest stands. How it works now: architecture §2.3.*
+*Active in part. Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. Point 4 is narrowed by 102: the start page reads a 30 days' summary, in a panel of its own. The rest stands. How it works now: architecture §2.3.*
 
 100. **The site's figures in the editor (Einar, 2026-12-17).** After an assessment of bringing the figures of Litljómi's self-hosted Umami (`e.litljomi.is`) into the CMS, which Einar approved with an upgrade of Umami to v3.5.1 first. His rulings on the CMS integration, verbatim: "Use the CMS module manifest for the tenant-to-website mapping." "Use a dedicated, least-privileged Umami account and revocable API key." "No caching initially. Measure actual performance before considering it." "DLD remains the sole pilot tenant." On the pilot: "Direct server-side Umami API access. Existing CMS tenant authorization patterns. Server-resolved website identifiers from the module manifest. On-demand analytics retrieval. No shared caching, additional database tables or external dependencies. Complete isolation from editing, publishing and preview workflows. A focused, Icelandic-language analytics interface consistent with the existing CMS design system." "Keep the implementation scope lean."
 
@@ -1281,4 +1282,17 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     3. **The other periods may be read ahead,** one at a time after the first, and each is Umami's own figures for that period.
 
     *Addendum, 2026-12-18 (Einar, in chat, after Umami moved to Vercel and the page was measured again):* "Remove two-stage loading and consolidate each period into a single result. Replace automatic background prefetching with read-on-intent. Retain the in-memory store, including request deduplication and race safety. Retain server-initiated fetching for the initial period. Introduce no additional caching infrastructure." So the read-ahead point 3 permits is no longer used: a period is read when the page opens on it, or when the editor points at, focuses or chooses its tab, and each period's figures come as one result. Points 1 and 2 stand.
+
+### 102
+
+*Active.*
+
+102. **The start page I.2, a shared visual foundation, and universal search (Einar, 2026-12-18).** After design directions A to I on the canvas „DLD start page: three design directions“, Einar approved I.2 „Vefstofa — hlutlaus“ as the reference for the start page, and the same foundation across the editor: the floating white sidebar with a quiet active state, the neutral grey ground with white surfaces, Bricolage Grotesque beside Geist for headings, the editor's tooltips, and data colours of their own, on „Tölfræði“ too, with the publishing, pending, warning and error colours kept apart from them. Editing, lists and workflows keep how they work; the platform console is out of scope. The start page: a greeting with the site's status, shortcuts to a new entry, what waits with publishing in place, the activity timeline, the figures against the period before, the most viewed content, the editors when there are several, reminders about alt text and the trash, help, and universal search. Refinements he asked for, in chat (summarised): subtle date and value axes, both series with enough contrast, the featured entry kept apart from the ranking, no time of last publication among the editors, the signed-in editor's real identity, no changelog or handbook. On performance: no new dependency, no reads added to the shell's navigation, search loaded and queried only on demand, the figures streamed on their own from three parallel Umami requests, no manufactured history, no speculative caching or database tuning, publishing as fast as before. Approving the plan, verbatim: "Use `/search` instead of `/leit`, consistent with our English route naming convention." "Ensure timeline publication events represent confirmed successful publications, not merely publication requests." "Match analytics paths against published content and published URLs, accounting for unpublished changes to titles or slugs." "Ensure tenant authorization precedes all privileged editor lookups."
+
+    What this settles (architecture §2.1, §2.3, §2.4, §4.6; [design-system.md](design-system.md)):
+    1. **The start page reads the 30 days' figures** where the module names the website: three requests to Umami, in a panel of its own that nothing else waits for. It narrows 100.4; the rest of 100 and 101 stands.
+    2. **The timeline shows delivered publications only,** saves by who saved, and moves to the trash; nothing before the data has it.
+    3. **The most viewed are matched to published entries** by the module's own addresses, from the published slug and order, never a draft's.
+    4. **Who the editors are is read only after the session and the tenant are confirmed,** and the start page gets names, never addresses.
+    5. **Universal search** is `/t/<tenant>/search`, by title, under the editor's session; `search` can't be a type's name.
 

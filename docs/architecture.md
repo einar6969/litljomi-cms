@@ -110,7 +110,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | Postgres | The source of truth; enforces isolation, integrity and privileges | n/a |
 | Storage | Private originals, public media, releases | n/a |
 | Sites | Render published content; never call the CMS or the Supabase API except for preview | No. A webhook secret and a preview secret |
-| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request, through its page and its read route (§2.3). The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
+| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request, through its page and its read route (§2.3). The start page reads its 30 days' summary the same way (§2.4). The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
 
 ### 2.2 Hosting
 
@@ -133,9 +133,9 @@ A platform feature that a module opts into (§3.3): a tenant's editors see their
 |---|---|---|
 | Page | `app/(editor)/t/[tenant]/analytics/page.tsx` | Resolves the tenant through `api.my_tenants` with the editor's session, and reads the website id from that tenant's module, never from the request. Starts reading the period that `?dagar=` names (7, 30 or 90; anything else is 30) without waiting for it. The frame renders at once, and the view gets the period's figures as a promise |
 | Read route | `app/(editor)/t/[tenant]/analytics/data/route.ts`, `GET ?dagar=` | The other periods, for the view. It is authorized like the editor's other read routes (`editor/server/read-route.ts`): 403 for a request another site started, 401 without a verified session, and 404 for the tenant cases above. The tenant is resolved through `api.my_tenants`, and the website id comes from the module. It answers `private, no-store`, with a `Server-Timing` entry for how long Umami took |
-| Loader | `lib/analytics/umami.ts`, server-only | Reads one period from Umami (below). Only the page and the route import it |
+| Loader | `lib/analytics/umami.ts`, server-only | Reads one period from Umami (below), and the start page's summary (§2.4). Only the page, the route and the start page import it |
 | Shared | `lib/analytics/range.ts` | The periods, the date window of each, and the shape of the figures. It has no `server-only`, so the browser computes the same windows the server asks for |
-| View | `editor/analytics/`: `AnalyticsView.tsx`, `store.ts`, `fetch-range.ts`, `DailyChart.tsx` | The periods, the figures, the chart and what the browser holds (below). Only the page imports it |
+| View | `editor/analytics/`: `AnalyticsView.tsx`, `store.ts`, `fetch-range.ts`, `DailyChart.tsx` | The periods, the figures, the chart and what the browser holds (below). Only the page imports it. `HomeCard.tsx` beside them is the start page's card (§2.4), a server component that holds nothing |
 | Old address | `apps/cms/next.config.ts` | `/t/<tenant>/tolfraedi` redirects (308) to the page before any check, and the page then checks as always. The route's first address wasn't redirected. `analytics` and `tolfraedi` are reserved and can't be content type names (`RESERVED_TYPE_NAMES`, `packages/schema/src/module.ts`) |
 
 **The loader.** A period is one result. The loader sends five GET requests to Umami at once: `stats`, `pageviews` by day, and `metrics` by path and by referrer (10 rows each) and by event (100, so that the three contact events are never cut off). Umami's instance serves the five together. Each request:
@@ -155,13 +155,28 @@ The windows copy Umami v3.5.1's own "Last 7/30/90 days": today and the 7, 30 or 
 - **What is read, and when.** The first period is read on the server, as above. Another period is read only on intent, when the pointer or the focus comes to its tab, or when the editor chooses it. Nothing is read in the background.
 - **Changing period.** While a chosen period that isn't held is read, the period in view stays on screen if it has figures, and the chosen tab is marked as pending. After 400 ms (`PENDING_MS`) the view turns to the chosen period with placeholders. A period's figures, tab, dates and address (`replaceState`) change together, so figures never show under another period's tab.
 
-**Isolation** (decision 100.4). Nothing in editing, publishing, preview, the worker or the console uses it, and `lib/analytics/__tests__/boundary.test.ts` holds the imports to that. A slow or failing Umami affects only the page's own panel.
+**Isolation** (decision 100.4). Nothing in editing, publishing, preview, the worker or the console uses it (the start page's card, §2.4, is the one other reader), and `lib/analytics/__tests__/boundary.test.ts` holds the imports to that. A slow or failing Umami affects only the page's own panel.
 
-**Load.** Each period read is five requests to Umami. A visit that only looks makes five. Each other period the editor points at, focuses or chooses makes five more, unless its figures are held and under two minutes old. No server cache holds the figures (§1.3), so the load grows with editors' visits across tenants. Einar will reconsider scaling only when actual usage across more tenants justifies it. What was measured is in [history.md](history.md), under Shipped initiatives.
+**Load.** Each period read is five requests to Umami. A visit that only looks makes five. Each view of the start page of a tenant with analytics makes three more (§2.4). Each other period the editor points at, focuses or chooses makes five more, unless its figures are held and under two minutes old. No server cache holds the figures (§1.3), so the load grows with editors' visits across tenants. Einar will reconsider scaling only when actual usage across more tenants justifies it. What was measured is in [history.md](history.md), under Shipped initiatives.
 
 **Tests.** Unit tests only (`npx vitest run --project cms`): the page, the route, the redirect, the view, the chart, the store, the loader against a mocked `fetch`, the windows, and the boundary. No integration or browser test covers it. Locally the page can read a mock Umami: `UMAMI_API_URL` may be plain `http` on a loopback address only.
 
-**Umami's version.** The endpoints, their shapes and the windows are Umami v3.5.1's. An upgrade of Umami is checked against the loader: its tests' shapes, and one period's figures compared with Umami's own interface.
+**Umami's version.** The endpoints, their shapes and the windows are Umami v3.5.1's (`compare=prev` on `pageviews` too, for the start page). An upgrade of Umami is checked against the loader: its tests' shapes, and one period's figures compared with Umami's own interface.
+
+### 2.4 The start page and universal search
+
+A tenant's start page, `/t/<tenant>` (decision 102; how it looks: [design-system.md](design-system.md), "The start page"). Every tenant has it; what it shows comes from the tenant's module and its own data. Nothing on it is a client's: the reference tenant is DLD only because it has the most.
+
+**What it reads.** `editor/server/tenant-overview.ts`, with the editor's session, in two rounds. The first runs at once and in parallel: the site and its band (as before), the waiting entries' count and status rows, delivered publications of the last 30 days from `api.revision_list`, saves of the last 30 days from `api.entry_list`, up to three drafts never published, and the trash's entries. The second reads only what the first named: the waiting rows shown, one `draft_asset_refs` read for every picture on the page, and the published counts. Nothing else is read: no counts per type, no single pages.
+- **The timeline** (`editor/activity.ts`) shows three kinds of event, newest first, at most 12, by Reykjavík day: a **publication** only when its revision's release was **delivered** (`revision_list.delivered`; a request, a refused or a pending one is never shown), a **save** of a draft or of unpublished changes (by `entry_list.updated_by`; a save with no recorded author names no one), and a **move to the trash**. Entries listed in „Bíður þín“ or as drafts are left out, and a day has one line per entry, kind and person. There is no history before the data has it: nothing is inferred or back-filled.
+- **Who did it.** `privileged/editors/people-route.ts` gives the page the tenant's editors' names (`tenantPeople` in `privileged/editors/editors.ts`). **The session is verified and the tenant confirmed as the caller's active tenant first; only then is the secret key used** to read the members and invitations. It returns names only (an account hidden from editors, Litljómi's own, is „Litljómi“), never an address, and the count of open invitations. It is streamed apart, so a slow read never holds the page.
+- **Inline publishing** on a waiting row uses the entry page's own `usePreview` and `usePublication`: the same request, the same checks, the same refusal.
+
+**The figures.** Where the module names its website (§2.3), the page starts `loadSummary` before it reads anything else, and its card streams in on its own (`Suspense`). It is three GET requests to Umami at once, under the loader's rules (§2.3): `stats`, `pageviews` by day with `compare=prev` (the 30 days before, in the same answer), and `metrics` by path (10). If one fails, the card says so; the rest of the page is untouched. **The most viewed** (`editor/server/top-pages.ts`) match Umami's paths to **published** entries only: for each path that could be an entry's, one read of `revision_list` (published, not in the trash, of the module's types), and the module's own `site.<type>.path` computed from the **published** slug and order, so a draft's new title or slug never changes a match; the title shown is the published revision's. A path that matches nothing is shown as the path.
+
+**Universal search.** `GET /t/<tenant>/search?q=` (`app/(editor)/t/[tenant]/search/route.ts`), authorized like the editor's other read routes before anything is read (403, 401, 404, as §2.3's route), answering `private, no-store`. It searches the titles of the tenant's entries outside the trash (`entry_list`, a substring as each list's own search, `titlePattern`), eight at most, newest change first, with one read of their pictures; `q` is 2 to 200 characters, else 400. The palette (`ui/SearchPalette.tsx`) is loaded only when it first opens (Cmd/Ctrl+K, or „Leita“ in the sidebar), filters the tenant's places in the browser with no read, and searches 200 ms after the last key, aborting the request before; what the tab has asked is kept for that tab. `search` is reserved and can't be a content type's name.
+
+**What the shell does.** Nothing new on navigation: the sidebar reads nothing, and search reads only when asked.
 
 ---
 
@@ -404,7 +419,7 @@ For `service_role` only: `purge_entry` and `purge_assets` (the acting editor is 
 
 A site's preview address must be `https:`, or `http:` only to a loopback host.
 
-The editor's other reads are `security_invoker` views, `SELECT` for `authenticated` only. One of them, `draft_asset_refs`, gives the content list each draft's file references with their place in the document (from `cms.draft_refs`): reference ids, never the document, so a document's data is still read one row at a time. The console reads through `console_*` views, which return rows only to a platform admin at `aal2`.
+The editor's other reads are `security_invoker` views, `SELECT` for `authenticated` only. `entry_list` carries who last saved a draft (`updated_by`), and `revision_list` whether a publication's release was delivered (`delivered`) with the revision's type, slug, order and the entry's trash time, for the start page (§2.4). One of them, `draft_asset_refs`, gives the content list each draft's file references with their place in the document (from `cms.draft_refs`): reference ids, never the document, so a document's data is still read one row at a time. The console reads through `console_*` views, which return rows only to a platform admin at `aal2`.
 
 ### 4.7 Audit
 
@@ -706,7 +721,7 @@ The editor opens the preview in a new tab that has no access to the one it came 
 | The heartbeat's address (§8.4) | The CMS app's server environment; the monitoring service that issued it. Vercel's record of outgoing requests, seen by its team's members only, may show it too: an accepted risk (decision 88) |
 | A site's webhook and preview secrets | Supabase Vault, read only by the privileged zone; and the site's own environment |
 | Mail credentials | Supabase Auth's settings; the CMS app's server environment, for alerts |
-| Umami API key (`UMAMI_API_KEY`) | The CMS app's server environment, entered by Einar; read only by the analytics page's loader, sent only to Umami, never logged. A key of a dedicated, least-privileged Umami account, revocable in Umami (decision 100) |
+| Umami API key (`UMAMI_API_KEY`) | The CMS app's server environment, entered by Einar; read only by the analytics loader (`lib/analytics/umami.ts`, for „Tölfræði“ and the start page's summary), sent only to Umami, never logged. A key of a dedicated, least-privileged Umami account, revocable in Umami (decision 100) |
 
 Every secret can be rotated. A site accepts two webhook secrets during a rotation, for which the operator reads the current one into a variable in their own terminal (decision 63). Einar creates and enters every key; agents never read, print or store one.
 

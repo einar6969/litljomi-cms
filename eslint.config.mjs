@@ -56,7 +56,7 @@ const PUBLISHERS_ONLY_MESSAGE = 'The publishers route may import only privileged
 const privilegedExceptPublishersPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/publishers-route(\\.ts)?$))`, message: PUBLISHERS_ONLY_MESSAGE },
 ];
-// The start page's names (Einar, 2026-12-18): its people component imports its own entry,
+// The start page's names (Einar, 2026-12-18): the page (app/(editor)/t/[tenant]/page.tsx) imports one entry,
 // `privileged/editors/people-route`, which gives names and a count of invitations, never addresses.
 const PEOPLE_ONLY_MESSAGE = 'The start page may import only privileged/editors/people-route from privileged/.';
 const privilegedExceptPeoplePaths = [

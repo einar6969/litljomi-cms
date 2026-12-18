@@ -15,15 +15,17 @@ export type People = { ok: true; you: string; people: { id: string; name: string
 type Who = { label: string; initials: string; tone: 'you' | 'other' | 'litljomi' | 'unknown'; you: boolean };
 
 /**
- * The person an event names. „Þú“ for the reader, „Litljómi“ for an account marked as Litljómi's, the
- * name of an editor of the tenant (in the nominative, as the history panel names them, decision 95),
- * „Annar ritstjóri“ for anyone else or a member without a name. Null: nobody can be named.
+ * The person an event names. „Þú“ for the reader, the name of an editor of the tenant (in the
+ * nominative, as the history panel names them, decision 95), „Annar ritstjóri“ for anyone else or a
+ * member without a name. An account marked as Litljómi's is „Litljómi“ for a publication, as in the
+ * history panel (decision 95), and named for nothing else (decision 94.5): its save or trashing
+ * names nobody. Null: nobody can be named.
  */
-function whoIs(actor: string | null, people: People): Who | null {
+function whoIs(actor: string | null, people: People, publication: boolean): Who | null {
   if (actor === null) return null;
   if (people.ok && actor === people.you) return { label: t.home.you, initials: initialsOf(people.people.find((p) => p.id === actor)?.name ?? null), tone: 'you', you: true };
   const person = people.ok ? people.people.find((p) => p.id === actor) : undefined;
-  if (person?.litljomi) return { label: t.home.litljomi, initials: 'L', tone: 'litljomi', you: false };
+  if (person?.litljomi) return publication ? { label: t.home.litljomi, initials: 'L', tone: 'litljomi', you: false } : null;
   if (person?.name) return { label: person.name, initials: initialsOf(person.name), tone: 'other', you: false };
   return { label: t.home.otherEditor, initials: '', tone: 'unknown', you: false };
 }
@@ -63,7 +65,7 @@ function Avatar({ who }: { who: Who | null }) {
 }
 
 function EventRow({ event, people, tenantSlug, structure, typeLabel, thumbs }: { event: ActivityEvent; people: People; tenantSlug: string; structure: StructureNode[]; typeLabel: (type: string) => string | undefined; thumbs: ReadonlyMap<string, string | null> }) {
-  const who = whoIs(event.actor, people);
+  const who = whoIs(event.actor, people, event.kind === 'published');
   const verbs = t.home.verbs[event.kind];
   const title = event.entry.title || structureLabel(structure, event.entry.type) || t.entries.untitled;
   const href = editingHref(structure, tenantSlug, event.entry.type, event.entry);

@@ -85,7 +85,9 @@ select is(api.revision_detail_by_id(tests.revision('de01')) ->> 'entry_id', test
 select is(api.revision_detail_by_id(tests.revision('de01')) - 'committed_at',
   jsonb_build_object('id', tests.revision('de01'), 'tenant_id', tests.tenant('labak'), 'entry_id', tests.entry('ce01'),
     'draft_version', 1, 'schema_version', 2, 'data', '{"title": "Birt"}'::jsonb, 'title', 'Birt',
-    'requested_by', tests.persona('editor_labak'), 'is_published', true),
+    'requested_by', tests.persona('editor_labak'), 'is_published', true,
+    -- The start page's columns (20261218120000_home_activity.sql): no release delivered it here.
+    'delivered', false, 'sort_at', null, 'type', 'news', 'slug', 'frett', 'archived_at', null),
   'revision_detail_by_id: the view''s columns and the data');
 select is(api.entry_detail_by_id(tests.entry('ce02')), null, 'an editor gets nothing for another tenant''s entry');
 select is(api.revision_detail_by_id(tests.revision('de02')), null, 'an editor gets nothing for another tenant''s revision');
