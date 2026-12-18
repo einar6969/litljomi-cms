@@ -59,6 +59,7 @@
   --danger-text: #b4232a;
   --danger-bg: #fff5f5;
   --danger-line: #fbd5d2;
+  --danger-tile: #fdecea;
   --focus: #171717;
   /* Data: the main series' line and bars and its fill, the second series or the period before (3:1
      on white), and the change chips. A chip's colour says up or down, never better or worse. */
@@ -101,6 +102,15 @@
   --t-2: 220ms;
 }
 
+/* The editor's controls are rounder than the console's and the sign-in pages'. What opens over the
+   editor (ui/Dialog, ui/Menu) is rendered beside its frame in the page, not inside it, so it is named
+   here with it: one place for a token of the editor's own. */
+.app-ed,
+.dlg,
+.menu {
+  --r-control: 10px;
+}
+
 @media (pointer: coarse), (max-width: 767px) {
   :root {
     --control-h: 44px;
@@ -133,6 +143,7 @@
   --danger-text: #f59a9d;
   --danger-bg: #2a1213;
   --danger-line: #55202a;
+  --danger-tile: #2a1213;
   --focus: #ededed;
   --sh-1: none;
   --sh-3: 0 16px 40px -12px rgba(0, 0, 0, 0.7);

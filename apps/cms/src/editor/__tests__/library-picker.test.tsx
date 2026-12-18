@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Media library L6 (docs-1.0:docs/plans/media-library.md sections 6.3 and 6.4) and Phase C's M2: the
-// library in pick mode, a ui/Dialog over the form, with counted tabs and the pane's „Alt-texti hér“. It lists the tenant's images newest first, searches them, selects
+// library in pick mode, a ui/Dialog over the form, with counted tabs and the pane's alt text. It lists the tenant's images newest first, searches them, selects
 // one or many in the order chosen, uploads inside the dialog (the uploads arrive selected), and is
 // worked with the keyboard: one tab stop, the arrow keys, Space to select, Enter to confirm.
 import { act, type ReactElement } from 'react';
@@ -307,13 +307,13 @@ describe('LibraryPicker', () => {
     expect(pane().textContent).toContain(t.picker.paneEmpty);
     await act(async () => options()[1]!.click());
     expect(alt()!.value).toBe('Önnur mynd');
-    expect(pane().textContent).toContain(t.picker.altFromDefault);
+    expect(pane().textContent).toContain(t.editor.alt.fromLibrary);
     await type(alt()!, 'Mynd af köku');
-    expect(pane().textContent).toContain(t.picker.altHere);
+    expect(pane().textContent).toContain(t.editor.alt.here);
     // A file without alt text says so; emptied, the help line warns.
     await act(async () => options()[0]!.click());
     expect(alt()!.value).toBe('');
-    expect(pane().textContent).toContain(t.picker.altNone);
+    expect(pane().textContent).toContain(t.editor.alt.missing);
     await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
     expect(onPick).toHaveBeenCalledWith([
       { id: id(2), defaultAlt: 'Önnur mynd', alt: 'Mynd af köku' },
@@ -352,7 +352,7 @@ describe('LibraryPicker', () => {
     await until(() => expect(options()).toHaveLength(3));
     await act(async () => options()[1]!.click());
     expect(dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!.value).toBe('Okkar eigin lýsing');
-    expect(dialog().textContent).toContain(t.picker.altHere);
+    expect(dialog().textContent).toContain(t.editor.alt.here);
     await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
     expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd', alt: 'Okkar eigin lýsing' }]);
   });

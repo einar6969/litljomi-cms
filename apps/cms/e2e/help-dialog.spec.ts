@@ -37,6 +37,16 @@ test.describe('desktop', () => {
   }
 });
 
+test('the address is copied with the button beside it, which says so', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Clipboard permissions are granted by name in Chromium alone.');
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/t/labak');
+  await page.locator('aside').getByRole('button', { name: t.app.help }).click();
+  await dialog(page).getByRole('button', { name: t.app.helpDialog.copy }).click();
+  await expect(page.getByTestId('help-copied')).toHaveText(t.app.helpDialog.copied);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(t.app.helpEmail);
+});
+
 test.describe('mobile drawer', () => {
   test.use({ viewport: { width: 375, height: 800 } });
   const menu = (page: Page) => page.getByRole('button', { name: t.app.menu, exact: true }).first();

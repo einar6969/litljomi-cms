@@ -11,8 +11,8 @@ type Props = Pick<FieldProps, 'id' | 'label' | 'value' | 'onChange' | 'frames'> 
   returnFocus: RefObject<HTMLElement | null>;
   onClosed: () => void;
   removeLabel?: string;
-  /** Over the image: the way to the list's other images. */
-  top?: ReactNode;
+  /** In the panel's head: the way to the list's other images. */
+  tools?: ReactNode;
   actions?: ReactNode;
 };
 
@@ -20,13 +20,11 @@ type Props = Pick<FieldProps, 'id' | 'label' | 'value' | 'onChange' | 'frames'> 
  * One image's controls in the side panel the history opens in (a sheet below 768 px): the image
  * field's own, with how the site cuts the image. Removing the image closes the panel first.
  */
-export function ImagePanel({ id, label, sub, value, onChange, frames, returnFocus, onClosed, removeLabel, top, actions }: Props) {
+export function ImagePanel({ id, label, sub, value, onChange, frames, returnFocus, onClosed, removeLabel, tools, actions }: Props) {
   return (
-    <Dialog title={label} sub={sub} shape="panel" className="dlg-image" returnFocus={returnFocus} onClosed={onClosed} testId="image-panel">
+    <Dialog title={label} sub={sub} shape="panel" className="dlg-image" tools={tools} returnFocus={returnFocus} onClosed={onClosed} testId="image-panel">
       {(close) => (
-        <>
-          {top}
-          <ImageControls
+        <ImageControls
             // One set of controls per image: an answer about one never reaches the next.
             key={id}
             id={id}
@@ -42,7 +40,6 @@ export function ImagePanel({ id, label, sub, value, onChange, frames, returnFocu
               onChange(next);
             }}
           />
-        </>
       )}
     </Dialog>
   );

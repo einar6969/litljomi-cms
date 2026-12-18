@@ -24,7 +24,7 @@ const JPEG = readFileSync(join(import.meta.dirname, 'fixtures', 'rugbraud.jpg'))
 const HYDRATION = /error #(418|423|425)\b|hydrat/i;
 /** "2. nóv. 2026, 14:30" and "4. okt. 2026": a day, one of the short Icelandic month names, a year, and for a date and time the 24-hour clock. */
 const MONTH = '(jan\\.|feb\\.|mar\\.|apr\\.|maí|jún\\.|júl\\.|ágú\\.|sep\\.|okt\\.|nóv\\.|des\\.)';
-const DATE_TIME = new RegExp(`^\\d{1,2}\\. ${MONTH} \\d{4}, \\d{2}:\\d{2}$`);
+const TIME = /^\d{2}:\d{2}$/;
 const DATE = new RegExp(`^\\d{1,2}\\. ${MONTH} \\d{4}$`);
 
 /** The errors a page writes to its console or throws, from now on. */
@@ -61,7 +61,8 @@ test('a full load of an entry page with a history, and of the media library, hyd
   expect(errors.filter((text) => HYDRATION.test(text))).toEqual([]);
   await openHistory(page);
   await expect(revisions).toHaveCount(1);
-  await expect(revisions.first().locator('time')).toHaveText(DATE_TIME);
+  await expect(revisions.first().locator('time')).toHaveText(TIME);
+  await expect(page.getByTestId('history-panel').getByRole('heading', { level: 3 }).first()).toHaveText(DATE);
 
   // The media library, in the list view, with one file so that a date is on the page.
   const chooser = page.waitForEvent('filechooser');

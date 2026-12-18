@@ -1,7 +1,10 @@
 import type { ButtonHTMLAttributes, Ref } from 'react';
 
-/** `primary` is green and only for sending something out; `ink` is the everyday primary action. */
-export type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'quiet' | 'danger';
+/**
+ * `primary` is green and only for sending something out; `ink` is the everyday primary action.
+ * `danger` is outlined, for what can be undone; `irreversible` is solid red, only for what can't.
+ */
+export type ButtonVariant = 'primary' | 'ink' | 'secondary' | 'quiet' | 'danger' | 'irreversible';
 export type ButtonSize = 'default' | 'sm';
 
 const VARIANTS: Record<ButtonVariant, string> = {
@@ -10,6 +13,7 @@ const VARIANTS: Record<ButtonVariant, string> = {
   secondary: 'btn-line',
   quiet: 'btn-quiet',
   danger: 'btn-off',
+  irreversible: 'btn-gone',
 };
 
 type Props = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; size?: ButtonSize; ref?: Ref<HTMLButtonElement> };

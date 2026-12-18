@@ -148,33 +148,58 @@
     gap: 12px;
   }
 
-  .help-dialog-body .help:empty {
-    display: none;
+  /* The address with its copy button. What it did is said on the line of the dialog's button, in room
+     that is there, so nothing moves. */
+  .help-dialog-address {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 4px 2px 14px;
+    border-radius: 12px;
+    background: var(--muted);
   }
 
   .help-dialog-address code {
-    display: block;
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 8px 0;
     font: 500 14px/20px var(--mono);
     overflow-wrap: anywhere;
     user-select: all;
   }
 
-  /* The library picker (Phase C, M2): a wide ui/Dialog. Tabs and search, then the files beside the
-     pane of the image in focus, then the count and the actions. The files scroll; nothing else does. */
+  .help-dialog-address .icbtn {
+    flex: none;
+    color: var(--ink);
+  }
+
+  .help-dialog-body .dlg-acts {
+    align-items: center;
+  }
+
+  .help-dialog-body .dlg-acts .help {
+    margin-right: auto;
+  }
+
+  .help-dialog-address .icbtn:hover {
+    background: var(--track);
+  }
+
+  /* The pickers (LibraryPicker, EntryPicker), collection dialogs: on the grey, what narrows the files,
+     then the files on a white surface beside the chosen image's details on another, then the actions.
+     The files scroll; nothing else does. */
   .dlg-picker[open] {
     display: flex;
     flex-direction: column;
     overflow: hidden;
   }
 
-  .dlg-picker .dlg-head {
-    align-items: flex-start;
-    border-bottom: 0;
-    padding-bottom: 0;
+  /* Rows of names need less room than pictures. */
+  @media (min-width: 768px) {
+    .dlg-picker-docs {
+      width: min(760px, calc(100vw - 48px));
+      height: min(600px, calc(100dvh - 48px));
+    }
   }
 
   .dlg-picker .dlg-body {
@@ -191,37 +216,55 @@
     min-height: 0;
   }
 
+  /* Everything but the actions: what a phone's second step covers. */
+  .picker-stage {
+    position: relative;
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+  }
+
   .picker-tools {
-    margin: 8px 20px 0;
+    margin: 16px 16px 0;
   }
 
   .picker-tools .list-search {
-    flex: 0 1 240px;
+    flex: 0 1 260px;
   }
 
   .picker-queue {
-    padding: 12px 20px 0;
+    margin: 14px 14px 0;
+    padding: 12px 16px;
+    max-height: 30%;
+    overflow-y: auto;
+    border-radius: var(--r-card);
+    background: var(--surface);
   }
 
   .picker-main {
     display: flex;
     flex: 1 1 auto;
+    gap: 12px;
     min-height: 0;
+    padding: 14px 14px 0;
   }
 
   .picker-body {
     flex: 1 1 auto;
     min-width: 0;
     overflow-y: auto;
-    padding: 20px;
+    padding: 16px;
+    border-radius: var(--r-card);
+    background: var(--surface);
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
   .picker-grid {
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 16px 14px;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 20px 16px;
   }
 
   .picker-card {
@@ -233,32 +276,91 @@
     outline: 0;
   }
 
-  .picker-card:focus-visible .lib-thumb,
-  .picker-card[aria-selected='true'] .lib-thumb {
-    outline: 2px solid var(--ink);
+  /* Choices that are words: documents, and entries without pictures. One to a row, the mark at its end. */
+  .picker-rows {
+    display: flex;
+    flex-direction: column;
+    margin: -8px;
   }
 
-  /* The image in focus, and this use's alt text. */
-  .picker-pane {
+  .picker-row {
     display: flex;
-    flex: 0 0 300px;
-    flex-direction: column;
-    min-height: 0;
-    overflow-y: auto;
-    padding: 20px;
-    border-left: 1px solid var(--border);
+    align-items: center;
+    gap: 12px;
+    min-height: 60px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    cursor: pointer;
+  }
+
+  .picker-row:hover {
     background: var(--subtle);
   }
 
-  .picker-pane-body {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+  .picker-row[aria-selected='true'] {
+    background: var(--muted);
   }
 
-  .picker-pane-body .lib-thumb {
+  .picker-row:is(:focus-visible, [aria-selected='true']) {
+    outline: 2px solid var(--ink);
+    outline-offset: -2px;
+  }
+
+  .picker-row[aria-selected='true'] .icon-tile {
+    background: var(--surface);
+  }
+
+  .picker-row-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .picker-row-name {
+    font: 500 14px/20px var(--body);
+    overflow-wrap: anywhere;
+  }
+
+  .picker-row .picker-mark {
+    position: static;
+  }
+
+  /* The image in focus, whole, and this use's alt text. */
+  .picker-pane {
+    display: flex;
+    flex: 0 0 320px;
+    flex-direction: column;
+    gap: 16px;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px;
+    border-radius: var(--r-card);
+    background: var(--surface);
+  }
+
+  .picker-pane > * {
+    flex: none;
+  }
+
+  /* The frame keeps its size whatever the image's shape, so nothing under it moves. */
+  .picker-pane .lib-thumb {
+    height: min(316px, 42dvh);
+    aspect-ratio: auto;
     margin: 0;
-    border-radius: 8px;
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .picker-pane .lib-thumb img {
+    width: auto;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 6px;
+    object-fit: contain;
   }
 
   .picker-pane-file {
@@ -268,33 +370,51 @@
   }
 
   .picker-pane-name {
-    font: 500 13px/18px var(--body);
+    font: 500 14px/20px var(--body);
     overflow-wrap: anywhere;
   }
 
-  .picker-pane-none {
-    margin: auto 0;
+  .picker-none {
+    flex: 1 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 24px 40px;
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 12px;
+    color: var(--ink-muted);
     text-align: center;
+    text-wrap: balance;
   }
 
-  .picker-pane-toggle {
+  .picker-none-touch {
     display: none;
   }
 
-  .picker-alt-none input {
-    border-color: var(--warn-dot);
+  /* A finger can't drag a file in. */
+  @media (hover: none) {
+    .picker-none-drag {
+      display: none;
+    }
+
+    .picker-none-touch {
+      display: block;
+    }
   }
 
-  .picker-alt-none .help {
-    color: var(--warn);
+  .picker-step,
+  .picker-chosen {
+    display: none;
   }
 
   .picker-foot {
+    flex: none;
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 14px 20px;
-    border-top: 1px solid var(--border);
+    gap: 8px;
+    padding: 12px 16px 16px 24px;
   }
 
   .picker-foot p {
@@ -304,17 +424,19 @@
   .picker-mark {
     position: absolute;
     top: 8px;
-    right: 8px;
+    left: 8px;
     display: grid;
+    flex: none;
     place-items: center;
-    min-width: 28px;
-    height: 28px;
+    min-width: 26px;
+    height: 26px;
     padding: 0 6px;
     overflow: hidden;
-    border-radius: 12px;
+    border-radius: 8px;
     background: var(--ink);
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.9);
     color: var(--canvas);
-    font: 500 12px/1 var(--body);
+    font: 600 13px/1 var(--body);
     transition:
       opacity 120ms var(--ease-out),
       transform var(--t-1) var(--ease-out);
@@ -368,7 +490,8 @@
     transition: outline-color var(--t-0-out) var(--ease-out);
   }
 
-  .lib-card:hover .lib-thumb {
+  /* Weaker than the ring of what is open, ticked or chosen, which a pointer over it must not fade. */
+  .lib-card:where(:hover) .lib-thumb {
     outline-color: var(--border-strong);
     transition-duration: var(--t-0);
   }
@@ -379,6 +502,7 @@
 
   .lib-card:focus-visible .lib-thumb,
   .lib-card[aria-current='true'] .lib-thumb,
+  .lib-card[aria-selected='true'] .lib-thumb,
   .lib-grid > li.picked .lib-thumb {
     outline: 2px solid var(--ink);
   }

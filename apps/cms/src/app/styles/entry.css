@@ -718,18 +718,18 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 8px;
-    padding-bottom: 18px;
-    border-bottom: 1px solid var(--border);
   }
 
   .hist {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 18px;
   }
 
-  .hist > h3 {
-    font: 600 13px/18px var(--display);
+  .hist h3 {
+    padding-bottom: 6px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
   }
 
   /* ---- entry form (an outdated draft's page keeps the panel) ---- */
@@ -815,31 +815,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* A publication reads as a line of a log: when and who at the left, the quiet restore icon at the
-     right, level with them however far a name wraps. The question opens under both. */
+  /* A publication reads as a line of a log under its day: when, who, and the quiet restore icon at the
+     right, level with them however far a name wraps. The question opens under all three. */
   .rev {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 44px;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
     align-items: start;
     column-gap: 8px;
-    padding: 6px 0;
     border-top: 1px solid var(--border);
+    line-height: 20px;
   }
 
-  .rev:last-child {
-    padding-bottom: 0;
+  .rev > time {
+    padding: 12px 0;
   }
 
   .rev-what {
-    padding: 4px 0;
-  }
-
-  .rev-what .pill {
-    margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 8px;
+    padding: 10px 0;
+    min-height: 44px;
   }
 
   /* A name is the account's own writing, up to 80 characters. */
   .rev-by {
+    min-width: 0;
+    color: var(--ink-muted);
+    font-size: 13px;
     overflow-wrap: anywhere;
   }
 

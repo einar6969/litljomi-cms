@@ -604,94 +604,189 @@
       gap: 16px 10px;
     }
 
-    /* Below 768 px the picker fills the screen (ui/Dialog's wide shape); the search goes above the
-       tabs, and the pane folds under the files, opened by a tap on its bar. */
+    /* Below 768 px a picker fills the screen: the search above the tabs, the files down to the edge, and,
+       once something is chosen, a bar that says what. */
     .picker-tools {
-      margin: 8px 16px 0;
+      gap: 8px;
+      margin: 14px 14px 0;
     }
 
     .picker-tools > :is(.list-find, .list-search) {
-      order: -1;
+      flex: 1 1 0;
+      order: -2;
     }
 
+    .picker-tools .list-search {
+      flex: 1 1 0;
+      width: auto;
+    }
+
+    .picker-tools > .picker-facet {
+      flex: 0 1 150px;
+      min-width: 0;
+    }
+
+    /* Beside the search, its icon alone; its name stays for a screen reader. */
     .picker-upload {
       order: -1;
-      margin-bottom: 4px;
+      width: var(--control-h);
+      padding: 0;
+    }
+
+    .picker-upload span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .picker-queue {
+      margin: 10px 10px 0;
+    }
+
+    .picker-main {
+      padding: 10px 10px 0;
     }
 
     .picker-body {
-      padding: 16px;
+      padding: 12px;
+      border-radius: var(--r-card) var(--r-card) 0 0;
     }
 
     .picker-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px 10px;
+      gap: 18px 12px;
     }
 
-    .picker-main.with-pane {
-      flex-direction: column;
+    .picker-rows {
+      margin: -6px;
     }
 
+    .picker-row {
+      min-height: 64px;
+    }
+
+    /* The second step: over the files, which keep their place under it. */
     .picker-pane {
-      flex: none;
-      max-height: 60dvh;
-      padding: 0 16px;
-      border-top: 1px solid var(--border);
-      border-left: 0;
+      display: none;
     }
 
-    .picker-pane-toggle {
+    .picker-pane[data-step] {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      display: flex;
+      margin: 8px 10px 10px;
+    }
+
+    .picker-stage:has(.picker-pane[data-step]) :is(.picker-tools, .picker-queue, .picker-body) {
+      visibility: hidden;
+    }
+
+    .picker-pane .lib-thumb {
+      height: min(400px, 46dvh);
+    }
+
+    .picker-step {
       display: flex;
       align-items: center;
-      gap: 8px;
-      min-height: 52px;
-      padding: 0;
-      border: 0;
-      background: none;
-      color: var(--ink);
-      text-align: left;
-      cursor: pointer;
+      justify-content: space-between;
+      margin: -8px -8px -10px;
+      color: var(--ink-muted);
+      font-size: 13px;
     }
 
-    .picker-pane-toggle .picker-pane-name {
+    .picker-step .icbtn:disabled {
+      opacity: 0.3;
+    }
+
+    .picker-foot {
+      gap: 10px;
+      padding: 10px 14px calc(12px + var(--safe-b));
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+    }
+
+    /* Nothing chosen: no bar. The close button is the way out. */
+    .picker-foot[data-empty] {
+      padding: 0;
+      border: 0;
+    }
+
+    .picker-foot[data-empty] .btn,
+    .picker-foot .picker-cancel {
+      display: none;
+    }
+
+    /* Where the bar says what is chosen, the count is for a screen reader. */
+    .picker-foot:has(.picker-chosen) p,
+    .picker-foot p:empty {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .picker-foot .btn-ink {
+      flex: none;
+    }
+
+    .picker-foot:not(:has(.picker-chosen)):has(p:empty) .btn-ink {
       flex: 1 1 auto;
+    }
+
+    .picker-chosen {
+      flex: 1 1 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
       min-width: 0;
+      min-height: 52px;
+    }
+
+    /* The chosen image's bar is a button, and looks like one. */
+    .picker-chosen-open {
+      padding: 4px 8px 4px 4px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--muted);
+      text-align: left;
+    }
+
+    .picker-chosen-open:active {
+      background: var(--track);
+    }
+
+    .picker-chosen img {
+      flex: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 9px;
+      object-fit: cover;
+    }
+
+    .picker-chosen-text {
+      display: flex;
+      flex: 1 1 auto;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .picker-chosen-name {
+      font: 500 13px/18px var(--body);
+      overflow-wrap: anywhere;
+    }
+
+    .picker-chosen-open .picker-chosen-name {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
 
-    .picker-pane-toggle .ic {
-      transition: transform var(--t-1) var(--ease-out);
-    }
-
-    .picker-pane[data-open] .picker-pane-toggle .ic {
-      transform: rotate(180deg);
-    }
-
-    .picker-pane:not([data-open]) .picker-pane-body {
-      display: none;
-    }
-
-    .picker-pane-body {
-      padding-bottom: 16px;
-    }
-
-    .picker-pane-body .lib-thumb {
-      width: 50%;
-    }
-
-    /* The bar above names the file already. */
-    .picker-pane-body .picker-pane-name {
-      display: none;
-    }
-
-    .picker-pane-none {
-      padding: 14px 0;
-    }
-
-    .picker-foot {
-      padding: 12px 16px calc(12px + var(--safe-b));
+    .picker-chosen-open > .ic:last-child {
+      color: var(--ink-muted);
     }
 
     .lib-table,

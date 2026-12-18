@@ -34,7 +34,7 @@ const open = async () => {
   trigger().focus();
   await act(async () => trigger().click());
 };
-const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((b) => b.textContent === label)!;
+const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('dialog button')].find((b) => b.getAttribute('aria-label') === label)!;
 const status = () => document.querySelector('[data-testid="help-copied"]')!;
 
 describe('the help dialog', () => {
@@ -54,6 +54,11 @@ describe('the help dialog', () => {
     expect(link.textContent).toBe('Senda tölvupóst');
     expect(link.getAttribute('href')).toBe(`mailto:${EMAIL}`);
     expect(button('Afrita netfang')).toBeTruthy();
+  });
+
+  it('has the copy button beside the address, named for what it does', async () => {
+    await open();
+    expect(button('Afrita netfang').parentElement!.querySelector('code')!.textContent).toBe(EMAIL);
   });
 
   it('is named by its title and described by its body', async () => {

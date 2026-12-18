@@ -252,8 +252,6 @@
      backdrop, and white is for what they hold. From 1024 px up the sidebar is a white panel beside
      them; below it, the drawer (responsive.css). */
   .app.app-ed {
-    --r-control: 10px;
-
     padding-inline: var(--safe-l) var(--safe-r);
     background: var(--backdrop);
   }

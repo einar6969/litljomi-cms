@@ -1,17 +1,12 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useSyncExternalStore, type ComponentProps } from 'react';
+import type { ComponentProps } from 'react';
 import { Dialog } from '@/ui/Dialog';
+import { useMedia } from '@/ui/use-media';
 import { AssetDetail } from './AssetDetail';
 
 const WIDE = '(min-width: 1024px)';
-
-const subscribe = (change: () => void) => {
-  const query = window.matchMedia(WIDE);
-  query.addEventListener('change', change);
-  return () => query.removeEventListener('change', change);
-};
 
 type Props = Omit<ComponentProps<typeof AssetDetail>, 'sheet' | 'closeHref'> & { closeHref: string };
 
@@ -23,10 +18,10 @@ type Props = Omit<ComponentProps<typeof AssetDetail>, 'sheet' | 'closeHref'> & {
  */
 export function AssetPanel(props: Props) {
   const router = useRouter();
-  const wide = useSyncExternalStore(subscribe, () => window.matchMedia(WIDE).matches, () => true);
+  const wide = useMedia(WIDE, true);
   if (wide) return <AssetDetail {...props} />;
   return (
-    <Dialog title={props.file.filename} shape="panel" className="lib-sheet-dlg" onClosed={() => router.push(props.closeHref, { scroll: false })} testId="asset-sheet">
+    <Dialog title={props.file.filename} shape="panel" onClosed={() => router.push(props.closeHref, { scroll: false })} testId="asset-sheet">
       {() => <AssetDetail {...props} sheet />}
     </Dialog>
   );

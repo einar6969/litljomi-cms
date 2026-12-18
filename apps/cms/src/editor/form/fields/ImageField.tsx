@@ -16,8 +16,9 @@ import { ImageCard } from '../lists/ImageCard';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { AltMissing } from '@/ui/AltMissing';
-import { describedByOf, Field, fieldHelpId } from '@/ui/Field';
+import { AltField } from '@/ui/AltField';
+import { fieldHelpId } from '@/ui/Field';
+import { InfoTip } from '@/ui/InfoTip';
 import { Notice as NoticeBox, type NoticeTone } from '@/ui/Notice';
 
 type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null };
@@ -245,8 +246,75 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
       />
     </label>
   );
+  const detailsHref = (of: ImageValue) => `/t/${encodeURIComponent(tenant.slug)}/assets/${of._ref}`;
+  const focal = (of: ImageValue) =>
+    preview ? (
+      <FocalPointPicker
+        id={id}
+        url={preview.url}
+        alt={of.alt}
+        focal={preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null}
+        onSave={(point) => void updateAsset({ focal: point }, 'focalSaved')}
+        onImageError={previewFailed}
+        panel={panel}
+      />
+    ) : (
+      <div className="thumb" />
+    );
+  const altField = (of: ImageValue) => (
+    <div className="fld">
+      <AltField
+        id={`${id}-alt`}
+        name={`${id}-alt`}
+        value={of.alt}
+        fromLibrary={preview !== null && of.alt === (preview.defaultAlt ?? '')}
+        maxLength={MAX_ALT_LENGTH}
+        onChange={(next) => onChange({ ...of, alt: next })}
+      />
+      <div className="acts">
+        <Button
+          variant="quiet"
+          size="sm"
+          className="alt-keep"
+          disabled={!preview || of.alt === (preview.defaultAlt ?? '')}
+          onClick={() => void updateAsset({ defaultAlt: of.alt === '' ? null : of.alt }, 'defaultAltSaved')}
+        >
+          {t.editor.image.saveDefaultAlt}
+        </Button>
+      </div>
+    </div>
+  );
+  const crops =
+    frames && preview ? (
+      <figure className="crops">
+        <figcaption className="lab">
+          {t.editor.gallery.crops}
+          {frames.length > 1 ? <InfoTip label={t.editor.gallery.cropsAbout}>{t.editor.gallery.cropsVary}</InfoTip> : null}
+        </figcaption>
+        {/* As wide as makes the frames 132 px high together, where the panel has that room. */}
+        <div className="crops-row" style={{ maxWidth: frames.reduce((sum, frame) => sum + (frame.width / frame.height) * 132 + 10, -10) }}>
+          {frames.map((frame) => (
+            <span key={frame.label} style={{ flexGrow: frame.width / frame.height }}>
+              <Crop ratio={frame.width / frame.height} view={{ url: preview.url, focal: preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null }} />
+              <span className="help">{frame.label}</span>
+            </span>
+          ))}
+        </div>
+      </figure>
+    ) : null;
+  const said = notice ? (
+    // Progress and success are announced politely, failures as alerts. Not role="status": the
+    // form's save status is the page's one status element.
+    <NoticeBox
+      data-testid={`${id}-notice`}
+      tone={toneOf(notice)}
+      {...(isLive(notice) ? { 'aria-live': 'polite' as const } : { role: 'alert' })}
+    >
+      {messages[notice]}
+    </NoticeBox>
+  ) : null;
   return (
-    <fieldset className="fld" aria-describedby={help ? fieldHelpId(id) : undefined}>
+    <fieldset className={panel ? 'fld imgp-set' : 'fld'} aria-describedby={help ? fieldHelpId(id) : undefined}>
       <legend className={panel ? 'sr-only' : 'lab mb-1.5'}>{label}</legend>
       {/* The module's help text (FieldKind.help), in Field's help slot and style, under the label. */}
       {help ? (
@@ -254,51 +322,33 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
           {help}
         </span>
       ) : null}
-      {image ? (
-        <div className={panel ? 'imgf imgf-panel lib-preview' : 'imgf'}>
-          {preview ? (
-            <div className="flex flex-col gap-1">
-              <FocalPointPicker
-                id={id}
-                url={preview.url}
-                alt={image.alt}
-                focal={preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null}
-                onSave={(focal) => void updateAsset({ focal }, 'focalSaved')}
-                onImageError={previewFailed}
-              />
-              {panel ? <p className="help">{t.editor.gallery.focalShared}</p> : null}
-            </div>
-          ) : (
-            <div className="thumb" />
-          )}
+      {image && panel ? (
+        // In its panel: the image, what it is called by, how the site cuts it, then what can be done with it.
+        <div className="imgp">
+          {focal(image)}
+          {altField(image)}
+          {crops}
+          <div className="imgp-more">
+            {actions}
+            <a href={detailsHref(image)} target="_blank" rel="noopener" aria-label={t.editor.image.details}>
+              {t.editor.image.detailsShort}
+              <Icon name="arrowUpRight" />
+            </a>
+          </div>
+          {said}
+          <div className="imgp-foot">
+            {picker}
+            {fromLibrary}
+            <Button variant="quiet" size="sm" className="imgp-remove" onClick={() => onChange(undefined)}>
+              {removeLabel ?? t.editor.image.remove}
+            </Button>
+          </div>
+        </div>
+      ) : image ? (
+        <div className="imgf">
+          {focal(image)}
           <div className="fld gap-2.5">
-            {panel && frames && preview ? (
-              <figure className="crops">
-                <figcaption className="lab">{t.editor.gallery.crops}</figcaption>
-                {/* As wide as makes the frames 132 px high together, where the panel has that room. */}
-                <div className="crops-row" style={{ maxWidth: frames.reduce((sum, frame) => sum + (frame.width / frame.height) * 132 + 10, -10) }}>
-                  {frames.map((frame) => (
-                    <span key={frame.label} style={{ flexGrow: frame.width / frame.height }}>
-                      <Crop ratio={frame.width / frame.height} view={{ url: preview.url, focal: preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null }} />
-                      <span className="help">{frame.label}</span>
-                    </span>
-                  ))}
-                </div>
-                {frames.length > 1 ? <p className="help">{t.editor.gallery.cropsVary}</p> : null}
-              </figure>
-            ) : null}
-            {image.alt.trim() === '' ? <AltMissing /> : null}
-            <Field label={t.editor.image.alt} htmlFor={`${id}-alt`} help={image.alt.trim() === '' ? t.editor.image.altMissingHelp : undefined}>
-              <input
-                id={`${id}-alt`}
-                name={`${id}-alt`}
-                type="text"
-                maxLength={MAX_ALT_LENGTH}
-                value={image.alt}
-                aria-describedby={describedByOf(`${id}-alt`, { help: image.alt.trim() === '' })}
-                onChange={(e) => onChange({ ...image, alt: e.target.value })}
-              />
-            </Field>
+            {altField(image)}
             <div className="acts">
               {picker}
               {fromLibrary}
@@ -307,19 +357,8 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
               </Button>
               {actions}
             </div>
-            <div className="acts">
-              <Button
-                variant="quiet"
-                size="sm"
-                className="whitespace-normal"
-                disabled={!preview || image.alt === (preview.defaultAlt ?? '')}
-                onClick={() => void updateAsset({ defaultAlt: image.alt === '' ? null : image.alt }, 'defaultAltSaved')}
-              >
-                {t.editor.image.saveDefaultAlt}
-              </Button>
-            </div>
             {/* A new tab (a plain link, no client navigation), so the form and anything not yet autosaved stay where they are. */}
-            <a href={`/t/${encodeURIComponent(tenant.slug)}/assets/${image._ref}`} target="_blank" rel="noopener" className="text-sm">
+            <a href={detailsHref(image)} target="_blank" rel="noopener" className="text-sm">
               {t.editor.image.details}
             </a>
           </div>
@@ -333,17 +372,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
           </div>
         </div>
       )}
-      {notice ? (
-        // Progress and success are announced politely, failures as alerts. Not role="status": the
-        // form's save status is the page's one status element.
-        <NoticeBox
-          data-testid={`${id}-notice`}
-          tone={toneOf(notice)}
-          {...(isLive(notice) ? { 'aria-live': 'polite' as const } : { role: 'alert' })}
-        >
-          {messages[notice]}
-        </NoticeBox>
-      ) : null}
+      {image && panel ? null : said}
       {picking ? (
         <LibraryPicker
           mode="one"

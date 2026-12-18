@@ -75,15 +75,15 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await expect(imageField(page).getByRole('button', { name: t.editor.image.fromLibrary })).toBeFocused();
   });
 
-  await test.step("the pane's „Alt-texti hér“ gives this use its own alt text and leaves the file's default as it was", async () => {
+  await test.step("the pane's alt text gives this use its own alt text and leaves the file's default as it was", async () => {
     await createNews(page);
     await page.getByLabel(TITLE).fill(`Myndaval 3 ${token}`);
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
     await options(page).filter({ hasText: `val-${token}.jpg` }).click();
-    const alt = picker(page).getByLabel(t.picker.alt);
+    const alt = picker(page).getByLabel(t.editor.alt.label);
     await expect(alt).toHaveValue(`Rúgbrauð ${token}`);
-    await expect(picker(page).getByTestId('picker-pane')).toContainText(t.picker.altFromDefault);
+    await expect(picker(page).getByTestId('picker-pane')).toContainText(t.editor.alt.fromLibrary);
     // „Hætta við“ changes nothing.
     await alt.fill(`Ekki þetta ${token}`);
     await picker(page).getByRole('button', { name: t.trash.cancel }).click();
@@ -93,7 +93,7 @@ test('an image field: upload inside the picker and use it; choose from the libra
     await imageField(page).getByRole('button', { name: t.editor.image.fromLibrary }).click();
     await searchPicker(page, token);
     await options(page).filter({ hasText: `val-${token}.jpg` }).click();
-    await picker(page).getByLabel(t.picker.alt).fill(`Brauð á borði ${token}`);
+    await picker(page).getByLabel(t.editor.alt.label).fill(`Brauð á borði ${token}`);
     await picker(page).getByRole('button', { name: t.picker.confirmOne }).click();
     await expect(page.locator('#field-image-alt')).toHaveValue(`Brauð á borði ${token}`);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
@@ -176,5 +176,62 @@ test('the picker with the keyboard only, and at 375 px filling the screen', asyn
     expect(overflow).toBeLessThanOrEqual(0);
     await picker(page).getByRole('button', { name: t.library.detail.close }).click();
     await expect(picker(page)).toHaveCount(0);
+  });
+});
+
+test.describe('on a phone', () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 667 } });
+
+  test("the chosen image's details are a second step, and the files are as they were on the way back", async ({ page }) => {
+    test.setTimeout(90_000);
+    const token = randomBytes(3).toString('hex');
+    await createNews(page);
+    await page.getByLabel(TITLE).fill(`Skref ${token}`);
+    const opener = imageField(page).getByRole('button', { name: t.editor.image.fromLibrary });
+    await opener.tap();
+    // Enough files of its own to scroll, left unused, one after another.
+    for (let i = 0; i < 8; i++) {
+      await picker(page).locator('input[type="file"]').setInputFiles(jpeg(`Skref ${token} ${i}.jpg`));
+      await expect(options(page).first()).toHaveAccessibleName(`skref-${token}-${i}.jpg`, SAVED);
+    }
+    await picker(page).getByRole('button', { name: t.library.detail.close }).tap();
+    await expect(picker(page)).toHaveCount(0);
+    await opener.tap();
+    // A touch screen's keyboard stays away until it is asked for, and nothing chosen shows no bar.
+    await expect(options(page).first()).toBeVisible();
+    await expect(picker(page).getByRole('searchbox')).not.toBeFocused();
+    await expect(picker(page).getByTestId('picker-confirm')).toBeHidden();
+    await searchPicker(page, token);
+    await picker(page).getByRole('button', { name: t.library.filter.missingAlt }).tap();
+    await expect(options(page)).toHaveCount(8);
+
+    const files = picker(page).locator('.picker-body');
+    const chosen = options(page).nth(5);
+    await chosen.scrollIntoViewIfNeeded();
+    await chosen.tap();
+    await expect(chosen).toHaveAttribute('aria-selected', 'true');
+    const before = await files.evaluate((el) => el.scrollTop);
+    expect(before).toBeGreaterThan(0);
+    const bar = picker(page).getByTestId('picker-chosen');
+    await expect(bar).toContainText(t.editor.image.altMissing);
+    expect((await bar.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+
+    await bar.tap();
+    const back = picker(page).getByRole('button', { name: t.library.title });
+    await expect(back).toBeFocused();
+    await expect(chosen).toBeHidden();
+    await picker(page).getByLabel(t.editor.alt.label).fill(`Brauð ${token}`);
+    // Escape, as a phone's back gesture, goes back one step.
+    await page.keyboard.press('Escape');
+    await expect(chosen).toBeVisible();
+    await expect(bar).toBeFocused();
+    await expect(chosen).toHaveAttribute('aria-selected', 'true');
+    expect(await files.evaluate((el) => el.scrollTop)).toBe(before);
+    await expect(picker(page).getByRole('searchbox')).toHaveValue(token);
+    await expect(picker(page).getByRole('button', { name: t.library.filter.missingAlt })).toHaveAttribute('aria-current', 'true');
+    await expect(bar).not.toContainText(t.editor.image.altMissing);
+
+    await picker(page).getByTestId('picker-confirm').tap();
+    await expect(page.locator('#field-image-alt')).toHaveValue(`Brauð ${token}`);
   });
 });

@@ -4,12 +4,13 @@ import { useEffect, useId, useRef, useState, type DragEvent, type FormEvent, typ
 import { pickerFilesAction, registerAssetAction, type PickerCounts, type PickerFile } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { AltField } from '@/ui/AltField';
 import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
-import { Field, fieldHelpId } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { SearchField } from '@/ui/SearchField';
+import { PHONE, useMedia } from '@/ui/use-media';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
 import { useEditorTenant } from '../form/tenant-context';
 import { StatusTabs } from '../StatusTabs';
@@ -62,11 +63,15 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  *
  * Beside the files, a pane shows the image in focus (the card last clicked, or moved to with the
  * keys, if it is selected, else the last selected; a click on a selected image not in the pane brings it there, without changing the
- * selection or its order, and a second click lets it go) with „Alt-texti hér“: this use's alt text, which starts from the field's own (when
+ * selection or its order, and a second click lets it go), whole, with its alt text: this use's, which starts from the field's own (when
  * replacing an image) or else the file's default, and is kept per file. What is typed there goes
  * to the form with the file, and nowhere else: the file's default alt text is never written from
- * here, and „Hætta við“, Escape or the close button change nothing. Below 768 px the pane folds
- * under the files and opens on a tap.
+ * here, and „Hætta við“, Escape or the close button change nothing.
+ *
+ * Below 768 px the files fill the screen. Once something is chosen, a bar at the bottom says what,
+ * beside the confirm button: choosing needs no more. Tapping the bar opens the pane as a second step
+ * over the files, which stay as they were under it; Escape, or a phone's back gesture, comes back.
+ * Documents are rows with their whole names, and have no pane.
  *
  * The dialog can upload too, through the library's queue: files that arrive come selected, in the
  * order they were chosen, and the list shows them first. Focus goes back to the control that opened
@@ -98,7 +103,10 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const [snapshot, setSnapshot] = useState(EMPTY);
   /** This use's alt text, per file, as typed in the pane. A file not here starts from `startingAlt`. */
   const [alts, setAlts] = useState<ReadonlyMap<string, string>>(new Map());
-  const [paneOpen, setPaneOpen] = useState(false);
+  /** On a phone, the chosen image's details are a second step over the files. */
+  const [detailsAsked, setDetailsAsked] = useState(false);
+  const phone = useMedia(PHONE);
+  const chosenBar = useRef<HTMLButtonElement>(null);
   /** The card the editor last clicked, or moved to or ticked with the keys: the pane shows it while it is selected. */
   const [touched, setTouched] = useState<string | null>(null);
   /** Every file seen, for its default alt text and its preview once it has left the view (another search). */
@@ -185,7 +193,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     const file = known.current.get(id);
     const base: PickedFile = { id, defaultAlt: file?.defaultAlt ?? null, ...(documents && file ? { filename: file.filename } : {}) };
     if (documents) return base;
-    return { ...base, alt: alts.get(id) ?? startingAlt(base, currentAlt) };
+    return { ...base, alt: altOf(id) };
   };
 
   const confirm = (ids: readonly string[], close: () => void) => {
@@ -252,6 +260,20 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const focusable = files === null ? 0 : Math.min(current, Math.max(0, files.length - 1));
   const paneId = touched !== null && selected.includes(touched) ? touched : (selected.at(-1) ?? null);
   const paneFile = paneId === null ? null : (known.current.get(paneId) ?? null);
+  const inDetails = phone && detailsAsked && paneFile !== null;
+  /** This use's alt text for a chosen image: as typed here, else as it starts. */
+  const altOf = (id: string) => alts.get(id) ?? startingAlt({ defaultAlt: known.current.get(id)?.defaultAlt ?? null }, currentAlt);
+  const withoutAlt = documents ? 0 : selected.filter((id) => altOf(id).trim() === '').length;
+
+  // Back from the details, the bar that opened them takes the focus.
+  const wasInDetails = useRef(false);
+  useEffect(() => {
+    if (wasInDetails.current && !inDetails) {
+      setDetailsAsked(false);
+      chosenBar.current?.focus();
+    }
+    wasInDetails.current = inDetails;
+  }, [inDetails]);
 
   const tabs = (
     [
@@ -292,7 +314,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     if (files === null) return null;
     if (files.length === 0) {
       return query || tab !== 'all' ? (
-        <div className="card empty">
+        <div className="empty">
           <p>{t.library.none}</p>
           <Button
             variant="quiet"
@@ -305,7 +327,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
           </Button>
         </div>
       ) : (
-        <div className="card empty">
+        <div className="empty">
           <p>{documents ? t.editor.richText.noFiles : t.picker.empty}</p>
         </div>
       );
@@ -317,13 +339,25 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
           role="listbox"
           aria-labelledby={`${uid}-files`}
           aria-multiselectable={many || undefined}
-          className="lib-grid picker-grid"
+          className={documents ? 'picker-rows' : 'lib-grid picker-grid'}
           data-testid="picker-grid"
           onKeyDown={(e) => onKeyDown(e, close)}
         >
           {files.map((f, i) => {
             const position = selected.indexOf(f.id);
             const before = marked.before.indexOf(f.id);
+            const mark =
+              position === -1 ? null : (
+                <span className="picker-mark" aria-hidden="true">
+                  {many ? (
+                    <span key={position} className={before !== -1 && before !== position ? 'picker-n picker-n-moved' : 'picker-n'}>
+                      {position + 1}
+                    </span>
+                  ) : (
+                    <Icon name="check" />
+                  )}
+                </span>
+              );
             return (
               <li
                 key={f.id}
@@ -332,7 +366,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                 aria-label={f.defaultAlt?.trim() ? `${f.filename}, ${f.defaultAlt}` : f.filename}
                 tabIndex={i === focusable ? 0 : -1}
                 data-file-id={f.id}
-                className="lib-card picker-card"
+                className={documents ? 'picker-row' : 'lib-card picker-card'}
                 onFocus={() => setCurrent(i)}
                 onClick={() => {
                   setCurrent(i);
@@ -344,21 +378,25 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
                 }}
                 onDoubleClick={() => mode === 'one' && confirm([f.id], close)}
               >
-                <FileThumb file={{ id: f.id, kind, thumbUrl: f.thumbUrl }}>
-                  {position !== -1 ? (
-                    <span className="picker-mark" aria-hidden="true">
-                      {many ? (
-                        <span key={position} className={before !== -1 && before !== position ? 'picker-n picker-n-moved' : 'picker-n'}>
-                          {position + 1}
-                        </span>
-                      ) : (
-                        <Icon name="check" />
-                      )}
+                {documents ? (
+                  <>
+                    <span className="icon-tile">
+                      <Icon name="file" size={20} />
                     </span>
-                  ) : null}
-                </FileThumb>
-                <span className="lib-name">{f.filename}</span>
-                <span className="lib-meta mono">{fileMeta(f)}</span>
+                    {/* The whole name, however long: it is all that tells one document from another. */}
+                    <span className="picker-row-text">
+                      <span className="picker-row-name">{f.filename}</span>
+                      <span className="lib-meta mono">{fileMeta(f)}</span>
+                    </span>
+                    {mark}
+                  </>
+                ) : (
+                  <>
+                    <FileThumb file={{ id: f.id, kind, thumbUrl: f.thumbUrl }}>{mark}</FileThumb>
+                    <span className="lib-name">{f.filename}</span>
+                    <span className="lib-meta mono">{fileMeta(f)}</span>
+                  </>
+                )}
               </li>
             );
           })}
@@ -377,48 +415,79 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     if (paneFile === null) {
       return (
         <aside className="picker-pane" aria-label={t.picker.pane} data-testid="picker-pane">
-          <p className="help picker-pane-none">{t.picker.paneEmpty}</p>
+          <div className="picker-none">
+            <span className="icon-tile">
+              <Icon name="image" size={20} />
+            </span>
+            <p className="picker-none-drag">{t.picker.paneEmpty}</p>
+            <p className="picker-none-touch">{t.picker.paneEmptyTouch}</p>
+          </div>
         </aside>
       );
     }
-    const altId = `${uid}-alt`;
-    const value = alts.get(paneFile.id) ?? startingAlt(paneFile, currentAlt);
-    const fromDefault = !alts.has(paneFile.id) && currentAlt.trim() === '' && value !== '';
-    const help = value.trim() === '' ? t.picker.altNone : fromDefault ? t.picker.altFromDefault : t.picker.altHere;
+    const value = altOf(paneFile.id);
+    const at = selected.indexOf(paneFile.id);
     return (
-      <aside className="picker-pane" aria-label={t.picker.pane} data-open={paneOpen || undefined} data-testid="picker-pane">
-        <button type="button" className="picker-pane-toggle" aria-expanded={paneOpen} aria-controls={`${uid}-pane`} onClick={() => setPaneOpen((open) => !open)}>
-          <span className="picker-pane-name">{paneFile.filename}</span>
-          <span className="help">{t.picker.alt}</span>
-          <Icon name="chevronDown" />
-        </button>
-        <div className="picker-pane-body" id={`${uid}-pane`}>
-          <FileThumb key={paneFile.id} file={{ id: paneFile.id, kind, thumbUrl: paneFile.thumbUrl }} />
-          <div className="picker-pane-file">
-            <span className="picker-pane-name" data-testid="picker-pane-name">
-              {paneFile.filename}
+      <aside className="picker-pane" aria-label={t.picker.pane} data-step={inDetails || undefined} data-testid="picker-pane">
+        {many && selected.length > 1 ? (
+          // A phone's second step shows one image: the way to the others chosen, in their order.
+          <div className="picker-step">
+            <button type="button" className="icbtn" aria-label={t.editor.gallery.previous} disabled={at === 0} onClick={() => setTouched(selected[at - 1]!)}>
+              <Icon name="chevronLeft" />
+            </button>
+            <span className="num" aria-live="polite">
+              {at + 1} / {selected.length}
             </span>
-            <span className="lib-meta">{fileMeta(paneFile)}</span>
+            <button type="button" className="icbtn" aria-label={t.editor.gallery.next} disabled={at === selected.length - 1} onClick={() => setTouched(selected[at + 1]!)}>
+              <Icon name="chevronRight" />
+            </button>
           </div>
-          <div className={value.trim() === '' ? 'picker-alt picker-alt-none' : 'picker-alt'}>
-          <Field label={t.picker.alt} htmlFor={altId} help={help}>
-            <input
-              id={altId}
-              type="text"
-              maxLength={MAX_ALT_LENGTH}
-              placeholder={t.picker.altPlaceholder}
-              value={value}
-              aria-describedby={fieldHelpId(altId)}
-              data-testid="picker-alt"
-              onChange={(e) => {
-                const next = e.target.value;
-                setAlts((m) => new Map(m).set(paneFile.id, next));
-              }}
-            />
-          </Field>
-          </div>
+        ) : null}
+        <FileThumb key={paneFile.id} file={{ id: paneFile.id, kind, thumbUrl: paneFile.thumbUrl }} />
+        <div className="picker-pane-file">
+          <span className="picker-pane-name" data-testid="picker-pane-name">
+            {paneFile.filename}
+          </span>
+          <span className="lib-meta">{fileMeta(paneFile)}</span>
         </div>
+        <AltField
+          id={`${uid}-alt`}
+          value={value}
+          fromLibrary={!alts.has(paneFile.id) && currentAlt.trim() === ''}
+          maxLength={MAX_ALT_LENGTH}
+          testId="picker-alt"
+          onChange={(next) => setAlts((m) => new Map(m).set(paneFile.id, next))}
+        />
       </aside>
+    );
+  };
+
+  /** What is chosen, beside the confirm button on a phone: an image's is the way to its details. */
+  const chosenOnPhone = () => {
+    if (paneFile === null || inDetails) return null;
+    if (documents) {
+      return (
+        <div className="picker-chosen">
+          <span className="picker-chosen-name">{paneFile.filename}</span>
+        </div>
+      );
+    }
+    return (
+      <button ref={chosenBar} type="button" className="picker-chosen picker-chosen-open" data-testid="picker-chosen" onClick={() => setDetailsAsked(true)}>
+        {paneFile.thumbUrl ? <img src={paneFile.thumbUrl} alt="" /> : <Icon name="image" size={20} />}
+        <span className="picker-chosen-text">
+          <span className="picker-chosen-name">{selected.length > 1 ? selectedLine(selected.length) : paneFile.filename}</span>
+          {withoutAlt > 0 ? (
+            <span className="alt-none">
+              <Icon name="warning" />
+              {selected.length > 1 ? t.editor.gallery.altMissing.replace('{n}', String(withoutAlt)) : t.editor.image.altMissing}
+            </span>
+          ) : (
+            <span className="help">{t.editor.alt.label}</span>
+          )}
+        </span>
+        <Icon name="chevronRight" />
+      </button>
     );
   };
 
@@ -426,8 +495,9 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     <Dialog
       title={documents ? t.editor.richText.pickFile : many ? t.picker.titleMany : t.picker.titleOne}
       sub={fieldLabel}
-      shape="wide"
-      className="dlg-picker"
+      shape="collection"
+      className={documents ? 'dlg-picker dlg-picker-docs' : 'dlg-picker'}
+      back={inDetails ? { label: t.library.title, onBack: () => setDetailsAsked(false) } : undefined}
       onClosed={onClose}
       returnFocus={opener}
       testId="library-picker"
@@ -444,54 +514,59 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
             upload(e.dataTransfer.files);
           }}
         >
-          <div className="list-bar picker-tools">
-            <StatusTabs label={t.library.filter.label} tabs={tabs} />
-            <form role="search" aria-label={t.entries.filter.label} className="list-find" onSubmit={submit}>
-              <SearchField
-                id={`${uid}-search`}
-                label={t.library.search}
-                placeholder={t.library.searchShort}
-                maxLength={MAX_QUERY_LENGTH}
-                value={draft}
-                data-autofocus=""
-                onChange={(e) => setDraft(e.target.value)}
+          <div className="picker-stage">
+            {/* Under the details of a phone's second step the files stay as they were: the search, the
+                tab, the choices and the place scrolled to. */}
+            <div className="list-bar picker-tools" inert={inDetails}>
+              <StatusTabs label={t.library.filter.label} tabs={tabs} />
+              <form role="search" aria-label={t.entries.filter.label} className="list-find" onSubmit={submit}>
+                <SearchField
+                  id={`${uid}-search`}
+                  label={t.library.search}
+                  placeholder={t.library.searchShort}
+                  maxLength={MAX_QUERY_LENGTH}
+                  value={draft}
+                  data-autofocus="pointer"
+                  onChange={(e) => setDraft(e.target.value)}
+                />
+              </form>
+              <input
+                ref={uploadInput}
+                type="file"
+                accept={ACCEPT[kind]}
+                multiple={many}
+                hidden
+                onChange={(e) => {
+                  upload(e.target.files ?? []);
+                  e.target.value = '';
+                }}
               />
-            </form>
-            <input
-              ref={uploadInput}
-              type="file"
-              accept={ACCEPT[kind]}
-              multiple={many}
-              hidden
-              onChange={(e) => {
-                upload(e.target.files ?? []);
-                e.target.value = '';
-              }}
-            />
-            <Button size="sm" className="picker-upload" onClick={() => uploadInput.current?.click()}>
-              <Icon name="upload" />
-              {t.library.upload}
-            </Button>
-          </div>
-          {showQueue ? (
-            <div className="picker-queue">
-              <UploadQueueView snapshot={snapshot} queue={getQueue} documents={documents} />
+              <Button className="picker-upload" onClick={() => uploadInput.current?.click()}>
+                <Icon name="upload" />
+                <span>{t.library.upload}</span>
+              </Button>
             </div>
-          ) : null}
-          <div className={documents ? 'picker-main' : 'picker-main with-pane'}>
-            <div className="picker-body">
-              <span id={`${uid}-files`} className="sr-only">
-                {documents ? t.editor.richText.pickFile : many ? t.picker.titleMany : t.picker.titleOne}
-              </span>
-              {grid(close)}
+            {showQueue ? (
+              <div className="picker-queue" inert={inDetails}>
+                <UploadQueueView snapshot={snapshot} queue={getQueue} documents={documents} />
+              </div>
+            ) : null}
+            <div className={documents ? 'picker-main' : 'picker-main with-pane'}>
+              <div className="picker-body" inert={inDetails}>
+                <span id={`${uid}-files`} className="sr-only">
+                  {documents ? t.editor.richText.pickFile : many ? t.picker.titleMany : t.picker.titleOne}
+                </span>
+                {grid(close)}
+              </div>
+              {pane()}
             </div>
-            {pane()}
           </div>
-          <div className="picker-foot">
+          <div className="picker-foot" data-empty={selected.length === 0 || undefined}>
             {/* Not role="status": the form's save status is the page's one status region. */}
             <p aria-live="polite" className="help tabular-nums" data-testid="picker-count">
               {many && selected.length > 0 ? selectedLine(selected.length) : ''}
             </p>
+            {phone ? chosenOnPhone() : null}
             <Button className="picker-cancel" onClick={close}>
               {t.trash.cancel}
             </Button>
