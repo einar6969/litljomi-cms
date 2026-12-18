@@ -260,6 +260,37 @@ describe('LibraryPicker', () => {
     expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' }]);
   });
 
+  it.each(['one', 'many'] as const)("on a phone, an upload that finishes while an image's details are open leaves them, the search and the typed text as they were (%s)", async (mode) => {
+    const phone = vi.fn((query: string) => ({ matches: query === '(max-width: 767px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    vi.stubGlobal('matchMedia', phone);
+    try {
+      const { onPick } = await open(mode);
+      let release!: () => void;
+      mocks.uploadWithProgress.mockResolvedValue('ok');
+      mocks.registerAssetAction.mockImplementation((_slug: string, assetId: string) => new Promise((resolve) => (release = () => resolve({ ok: true, assetId }))));
+      const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, 'files', { configurable: true, value: [new File([new Uint8Array(64)], 'ny.png', { type: 'image/png' })] });
+      await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+      await until(() => expect(mocks.registerAssetAction).toHaveBeenCalledTimes(1));
+      await act(async () => [...dialog().querySelectorAll<HTMLButtonElement>('button.tab')].at(-1)!.click());
+      await until(() => expect(options()).toHaveLength(3));
+      await act(async () => options()[0]!.click());
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-chosen"]')!.click());
+      await type(dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!, 'Torgið');
+      mocks.pickerFilesAction.mockClear();
+      await act(async () => release());
+      // Read again under the same tab; the same image is shown, with what was typed.
+      await until(() => expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image', 'missing-alt'));
+      expect(dialog().querySelector('[data-testid="picker-pane-name"]')!.textContent).toBe('mynd-1.jpg');
+      expect(dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!.value).toBe('Torgið');
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+      const uploaded = { id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' };
+      expect(onPick).toHaveBeenCalledWith([{ id: id(1), defaultAlt: null, alt: 'Torgið' }, ...(mode === 'many' ? [uploaded] : [])]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('names a refused upload on its row and selects nothing for it', async () => {
     await open('many');
     const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;

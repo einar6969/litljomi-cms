@@ -1264,7 +1264,7 @@
   }
 
   /* The default alt text is offered only once there is one to keep. */
-  .alt-keep:disabled {
+  .acts:has(> .alt-keep:disabled) {
     display: none;
   }
 

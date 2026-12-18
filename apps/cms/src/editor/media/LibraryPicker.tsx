@@ -106,7 +106,9 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   /** On a phone, the chosen image's details are a second step over the files. */
   const [detailsAsked, setDetailsAsked] = useState(false);
   const phone = useMedia(PHONE);
+  const detailsOpen = useRef(false);
   const chosenBar = useRef<HTMLButtonElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
   /** The card the editor last clicked, or moved to or ticked with the keys: the pane shows it while it is selected. */
   const [touched, setTouched] = useState<string | null>(null);
   /** Every file seen, for its default alt text and its preview once it has left the view (another search). */
@@ -144,6 +146,13 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     const ids = chosen.current.flatMap((f) => (idOfFile.current.has(f) ? [idOfFile.current.get(f)!] : []));
     chosen.current = chosen.current.filter((f) => !idOfFile.current.has(f));
     idOfFile.current.clear();
+    if (detailsOpen.current) {
+      // The editor has gone on to another image's details: it stays, and so do the search and the tab.
+      // Among several the new files join the choice; a single choice made since the upload stands.
+      if (mode === 'many') setSelected((s) => selectUploaded(s, ids, mode));
+      setReload((n) => n + 1);
+      return;
+    }
     setSelected((s) => selectUploaded(s, ids, mode));
     // The pane shows the newest arrival.
     setTouched(null);
@@ -261,6 +270,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const paneId = touched !== null && selected.includes(touched) ? touched : (selected.at(-1) ?? null);
   const paneFile = paneId === null ? null : (known.current.get(paneId) ?? null);
   const inDetails = phone && detailsAsked && paneFile !== null;
+  detailsOpen.current = inDetails;
   /** This use's alt text for a chosen image: as typed here, else as it starts. */
   const altOf = (id: string) => alts.get(id) ?? startingAlt({ defaultAlt: known.current.get(id)?.defaultAlt ?? null }, currentAlt);
   const withoutAlt = documents ? 0 : selected.filter((id) => altOf(id).trim() === '').length;
@@ -270,7 +280,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   useEffect(() => {
     if (wasInDetails.current && !inDetails) {
       setDetailsAsked(false);
-      chosenBar.current?.focus();
+      // A window made wider has no bar.
+      (chosenBar.current ?? confirmButton.current)?.focus();
     }
     wasInDetails.current = inDetails;
   }, [inDetails]);
@@ -426,19 +437,21 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
       );
     }
     const value = altOf(paneFile.id);
-    const at = selected.indexOf(paneFile.id);
+    // A file uploaded meanwhile is chosen at once, but seen only once the list has read it.
+    const steps = selected.filter((id) => known.current.has(id));
+    const at = steps.indexOf(paneFile.id);
     return (
       <aside className="picker-pane" aria-label={t.picker.pane} data-step={inDetails || undefined} data-testid="picker-pane">
-        {many && selected.length > 1 ? (
+        {many && steps.length > 1 ? (
           // A phone's second step shows one image: the way to the others chosen, in their order.
           <div className="picker-step">
-            <button type="button" className="icbtn" aria-label={t.editor.gallery.previous} disabled={at === 0} onClick={() => setTouched(selected[at - 1]!)}>
+            <button type="button" className="icbtn" aria-label={t.editor.gallery.previous} disabled={at === 0} onClick={() => setTouched(steps[at - 1]!)}>
               <Icon name="chevronLeft" />
             </button>
             <span className="num" aria-live="polite">
-              {at + 1} / {selected.length}
+              {at + 1} / {steps.length}
             </span>
-            <button type="button" className="icbtn" aria-label={t.editor.gallery.next} disabled={at === selected.length - 1} onClick={() => setTouched(selected[at + 1]!)}>
+            <button type="button" className="icbtn" aria-label={t.editor.gallery.next} disabled={at === steps.length - 1} onClick={() => setTouched(steps[at + 1]!)}>
               <Icon name="chevronRight" />
             </button>
           </div>
@@ -462,6 +475,12 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     );
   };
 
+  const openDetails = () => {
+    // The image shown stays the one shown, whatever is chosen after it (an upload that finishes).
+    if (paneId !== null) setTouched(paneId);
+    setDetailsAsked(true);
+  };
+
   /** What is chosen, beside the confirm button on a phone: an image's is the way to its details. */
   const chosenOnPhone = () => {
     if (paneFile === null || inDetails) return null;
@@ -473,7 +492,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
       );
     }
     return (
-      <button ref={chosenBar} type="button" className="picker-chosen picker-chosen-open" data-testid="picker-chosen" onClick={() => setDetailsAsked(true)}>
+      <button ref={chosenBar} type="button" className="picker-chosen picker-chosen-open" data-testid="picker-chosen" onClick={openDetails}>
         {paneFile.thumbUrl ? <img src={paneFile.thumbUrl} alt="" /> : <Icon name="image" size={20} />}
         <span className="picker-chosen-text">
           <span className="picker-chosen-name">{selected.length > 1 ? selectedLine(selected.length) : paneFile.filename}</span>
@@ -486,6 +505,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
             <span className="help">{t.editor.alt.label}</span>
           )}
         </span>
+        <span className="sr-only">{t.editor.image.detailsShort}</span>
         <Icon name="chevronRight" />
       </button>
     );
@@ -570,7 +590,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
             <Button className="picker-cancel" onClick={close}>
               {t.trash.cancel}
             </Button>
-            <Button variant="ink" data-testid="picker-confirm" disabled={selected.length === 0} onClick={() => confirm(selected, close)}>
+            <Button ref={confirmButton} variant="ink" data-testid="picker-confirm" disabled={selected.length === 0} onClick={() => confirm(selected, close)}>
               {documents ? t.editor.richText.pickFile : confirmLabel(Math.max(1, selected.length), mode)}
             </Button>
           </div>
