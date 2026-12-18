@@ -28,8 +28,8 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 // root layout), and the loader asks Umami with `no-store`.
 //
 // The page draws its frame at once and starts the request for its period without waiting for it:
-// the promise goes to the view (AnalyticsView), which shows the figures when they come, so a slow or
-// failing Umami holds up nothing else. The view reads other periods from tolfraedi/gogn, which
+// its two parts' promises (the overview's figures, then the lists') go to the view (AnalyticsView),
+// which fills each as it comes, so a slow or failing Umami holds up nothing else. The view reads other periods from tolfraedi/gogn, which
 // authorizes each request as this page does, and holds what it read in memory for as long as it is
 // open (decision 101). It is keyed by the tenant, so another tenant's view starts empty.
 export default async function AnalyticsPage({ params, searchParams }: Props) {

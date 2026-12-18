@@ -109,7 +109,8 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active | Point 7: what counts as the suite having passed is widened by 98 |
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
-| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active |  |
+| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open |
+| [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active |  |
 
 ## The decisions
 
@@ -1267,3 +1268,15 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
     3. **The key is a revocable API key of a dedicated, least-privileged Umami account,** in the CMS app's server environment alone, entered by Einar.
     4. **The page stands apart:** nothing in editing, publishing, preview, the worker or the console uses it, and a slow or failing Umami holds up nothing but its own panel.
     5. **DLD is the only tenant with the page** until Einar decides otherwise.
+
+### 101
+
+*Active.*
+
+101. **Short-lived figures in the analytics view (Einar, 2026-12-18).** On the loading of „Tölfræði“, after its first measurements in production. In chat, verbatim: "I want to reconsider our original no-caching decision, specifically to permit short-lived, in-memory client-side caching within the authorized analytics view." "Previously loaded periods are displayed immediately when revisited. Each period retains its own correctly calculated dataset. Cached data has a sensible, short freshness window. Duplicate requests are avoided. Rapidly switching between periods cannot result in outdated responses overwriting the currently selected period. Cached data is isolated by tenant and authorized session, with appropriate invalidation when leaving the view, switching tenants or signing out." "Preserve the existing server-side authorization guarantees. Every network request must independently authorize the requesting user and resolve the correct Umami website identifier. Do not introduce persistent browser storage, shared server-side caching, additional database tables or external caching infrastructure. Umami remains the sole source of analytics data." On reading ahead: "Never delays or competes unnecessarily with the initial visible request. Does not generate duplicate requests. Does not unnecessarily increase Umami's computational load or free-tier usage. Retrieves correctly calculated analytics for each period rather than deriving potentially inaccurate aggregates from a longer period."
+
+    What this settles (architecture §1.3; narrows 100.2):
+    1. **The page's view may hold the figures it read in the editor's browser memory,** for that view alone and while it is open: each period's own, fresh for two minutes, then shown as being read again. Nothing is stored in the browser or shared, and leaving the view, another tenant or signing out forgets it.
+    2. **Every read is authorized on its own,** by the page or its read route, with the website id from the tenant's module; the server still holds nothing.
+    3. **The other periods may be read ahead,** one at a time after the first, and each is Umami's own figures for that period.
+

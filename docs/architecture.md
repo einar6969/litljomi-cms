@@ -41,7 +41,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 
 **Guarantee.** **Application data is out of scope:** bookings, member portals, form submissions, shops, LABAK's recipe and nutrition system. Such data belongs in an application of the client's own, with its own data model, never in the Hub's document store.
 
-**Guarantee: a site's figures are not stored in the Hub** (decision 100). A tenant whose module names its website in Litljómi's Umami (§3.2) has „Tölfræði“, whose figures the CMS's server reads from Umami each time the page is opened and shows. They are kept in no table, so they are not application data in the Hub, and no shared cache holds them: adding one is Einar's decision, after performance has been measured (decision 100).
+**Guarantee: a site's figures are not stored in the Hub** (decision 100). A tenant whose module names its website in Litljómi's Umami (§3.2) has „Tölfræði“, whose figures the CMS's server reads from Umami each time the page is opened, or a period on it is read, and shows. They are kept in no table, so they are not application data in the Hub, and no shared cache holds them: adding one is Einar's decision, after performance has been measured (decision 100). The page's view may hold what it read in the editor's browser, in memory and for that view alone, while it is open: each period's own figures, fresh for two minutes; it is never stored, shared or kept after the view closes, and each read is authorized afresh (decision 101).
 
 ### 1.4 Terms
 
@@ -110,14 +110,14 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | Postgres | The source of truth; enforces isolation, integrity and privileges | n/a |
 | Storage | Private originals, public media, releases | n/a |
 | Sites | Render published content; never call the CMS or the Supabase API except for preview | No. A webhook secret and a preview secret |
-| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request (§1.3, §3.2). Server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
+| Analytics page | „Tölfræði“: reads a tenant's figures from Umami for an editor of that tenant, on request (§1.3, §3.2): the page for its period, and its read route (`tolfraedi/gogn`, authorized as the other read routes are) for the others. The loader is server-only, outside the privileged zone, and used by nothing else in the editor | No Supabase secret. The Umami API key (§8.2) |
 
 ### 2.2 Hosting
 
 - **CMS app:** Vercel (Pro: commercial use, and a cron every minute, §8.4), functions in Dublin (`dub1`), beside the database (decision 85), at `vefstjorn.is`. The `production` branch is the deploy switch.
 - **Supabase:** one project, which is production (decision 74), on the Pro plan with Micro compute, in an EU region (`eu-west-1`, Ireland). **The database is backed up daily; the files in Storage are not** (§8.4). **Accepted risk: no separate staging project.** One stays the intended later step.
 - **Sites:** each in its own Vercel project and repository. New sites vendor SDK 0.3.0 or later and run functions in Frankfurt (decision 77.5).
-- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to. The analytics page asks its API from the CMS's server, each request limited to 10 seconds (the Umami host's own limit); nothing else in the CMS depends on it (decision 100).
+- **Umami:** Litljómi's self-hosted web analytics at `e.litljomi.is`, which the sites report to. The analytics page asks its API from the CMS's server, one request at a time (the host gives each request a function instance of its own, and keeps about one warm), each limited to 10 seconds (the host's own limit); nothing else in the CMS depends on it (decision 100).
 
 ---
 

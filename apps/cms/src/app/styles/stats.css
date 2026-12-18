@@ -559,6 +559,12 @@
       grid-column: 1;
     }
 
+    /* The numerals at 28 px, right-aligned: three or four of them. */
+    .ph-value {
+      width: 48px;
+      height: 22px;
+    }
+
     .stats-value {
       grid-row: 1 / span 2;
       grid-column: 2;
