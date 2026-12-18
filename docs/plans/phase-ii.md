@@ -1,6 +1,6 @@
 # Phase II: the editor's pages in the start page's design
 
-**Status: the design and the technical approach are approved by Einar (2026-12-18). Nothing is built.** The copy below waits for his approval; implementation starts when he gives it. The production release needs his explicit go-ahead at the end. What he ruled is [decision 103](../decisions.md#103).
+**Status: the design, the technical approach and the copy are approved by Einar (2026-12-18), and all the stages below are authorized without a further approval between them.** The production release needs his explicit go-ahead at the end. What he ruled is [decision 103](../decisions.md#103).
 
 **The reference** is the page „II · Lokahönnun“ on the canvas „DLD start page: three design directions“, and for the pages it has no board of, the approved boards on „II · Sjónræn fágun“: Uppsetning, Upplýsingar (J), Tölfræði, Myndir og skjöl, Ruslakarfa, Aðgangur. Where a board and this plan differ, the plan holds ([below](#where-the-build-differs-from-the-boards)).
 
@@ -135,7 +135,7 @@ By [operations.md](../operations.md), section 8, after Einar's explicit approval
 
 ## The copy batch
 
-**Waits for Einar.** Everything else on the pages is today's text, already approved. `{n}` and `{title}` are filled in by the code.
+**Approved by Einar, 2026-12-18,** with his own wording for the lines of part 3. Everything else on the pages is today's text, already approved. `{n}` and `{title}` are filled in by the code.
 
 **1. A new entry** (the modules)
 
@@ -170,15 +170,15 @@ The singular „uppkast“ goes with 1, 21, 31 and so on, but not 11, by the rul
 
 | Section | Line under it |
 |---|---|
-| Netfang og sími | Birtist í fæti vefsins og á síðunni „Hafðu samband“. |
-| Heimilisfang | Birtist í fæti vefsins, með hlekk á kort, og á síðunni „Hafðu samband“. |
-| Samfélagsmiðlar | Hlekkir efst á hverri síðu og í fæti vefsins. |
-| Fótur | Neðst á hverri síðu, á eftir nafni og kennitölu stofunnar. |
+| Netfang og sími | Í fæti vefsins og á síðunni „Hafðu samband“. |
+| Heimilisfang | Í fæti vefsins (með hlekk á kort) og á síðunni „Hafðu samband“. |
+| Samfélagsmiðlar | Efst á hverri síðu og í fæti vefsins. |
+| Fótur | Á eftir nafni og kennitölu stofunnar í fæti vefsins. |
 
-Where each detail shows was read in the site's code (`be449d7`), not on the live site.
+He asked for the same brevity in the page's other help texts, keeping what matters. Where each detail shows was read in the site's code (`be449d7`), not on the live site.
 
 **Reused as it is, in a new place:** „Sýna sem lista“ and „Sýna sem reiti“ (the library's), „Gestir sjá síðustu birtu útgáfuna þar til þú birtir.“ (the start page's), „Fyrri birtingar“ (the history panel's), and the handle's „Færa {item}: dragðu, eða notaðu örvalyklana“ (the form's lists').
 
 ## Left out
 
-Markers for unpublished changes per section, news by year, category chips, more figures in „Tölfræði“, DLD's handbook, and counts in a type's own word („59 verk“), which every module would have to decline.
+Markers for unpublished changes per section, news by year, category chips, more figures in „Tölfræði“, DLD's handbook, views for LABAK and TORT (looked at again once Phase II is live), and counts in a type's own word („59 verk“), which every module would have to decline.
