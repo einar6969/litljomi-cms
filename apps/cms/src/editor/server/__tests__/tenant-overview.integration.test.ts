@@ -60,7 +60,8 @@ const ENTRY_KEYS = ['archived_at', 'draft_version', 'first_published_at', 'id', 
 describe('loadTenantOverview under RLS', () => {
   it("shows the tenant's own editor its own rows, and who saved them", async () => {
     const own = await load('editor_demo', 'demo');
-    expect(own.drafts.ok && own.drafts.value.map((row) => row.id)).toContain(demoEvent);
+    // It waits (its first publish is not proven), so it is listed once, there, and not again as a draft.
+    expect(own.drafts.ok && own.drafts.value.map((row) => row.id)).not.toContain(demoEvent);
     const saved = own.saves.ok ? own.saves.value.find((row) => row.id === demoEvent) : undefined;
     expect(saved).toMatchObject({ status: 'draft', updated_by: PERSONAS.editor_demo.id });
     expect(own.publications).toMatchObject({ ok: true });
