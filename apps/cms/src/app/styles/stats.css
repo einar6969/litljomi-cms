@@ -361,6 +361,50 @@
   /* -- The day pointed at (DailyChart): a hairline guide, the day's two points, and its tooltip --
      Placed by percent of the plot (`--x`, the points' `top`); the tooltip beside the guide by
      DailyChart, on the side where it fits. From one day to the next they glide (`--t-0`). */
+  /* The period before, where the chart compares (`compare`): the grey line dashed, and its mark too. */
+  .chart-compare .chart-pv {
+    stroke-dasharray: 4 4;
+  }
+
+  .chart-compare .chart-tip-mark-pv {
+    width: 10px;
+    height: 0;
+    border-top: 1.5px dashed var(--viz-2);
+    border-radius: 0;
+    background: none;
+  }
+
+  /* The first line's highest day (`peak`), named while no day is pointed at. */
+  .chart-peak {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--viz-line);
+    box-shadow: 0 0 0 2.5px var(--surface), 0 0 0 6px rgba(54, 163, 92, 0.16);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .chart-peak[data-off] {
+    opacity: 0;
+  }
+
+  .chart-peak span {
+    position: absolute;
+    bottom: 14px;
+    left: 50%;
+    padding: 2px 7px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    box-shadow: var(--sh-1);
+    font: 500 12px/16px var(--body);
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
   .chart-hover {
     position: absolute;
     inset: 0;

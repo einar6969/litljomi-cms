@@ -2259,7 +2259,7 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
    - the tenant's sidebar shows „Tölfræði“, under the trash;
    - `/t/<tenant>/analytics` shows figures for 7, 30 and 90 days;
    - for 7 days, Gestir, Heimsóknir and Síðuflettingar equal Umami's own "Last 7 days" for the website (visitors, visits, views);
-   - the tenant's start page shows „Gestir á vefnum“ with the 30 days' figures and „Mest skoðað“;
+   - the tenant's start page shows „Umferð á vefnum“ with the 30 days' figures and „Mest skoðað“;
    - `/t/demo/analytics` answers 404.
 
    If the page says the figures can't be read, the CMS's runtime log on Vercel names which request failed and how (`analytics: umami …`). A refusal from Umami usually means that the website isn't in the team. **Stop and report** if the figures differ from Umami's own, or if a tenant without `analytics` shows the page.

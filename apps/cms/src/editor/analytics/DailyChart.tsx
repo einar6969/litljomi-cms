@@ -14,31 +14,41 @@ const HEIGHT = 100;
 type Pointing = { day: number; on: boolean; glide: boolean };
 
 /**
- * Visitors and page views per day, on the same axes and never added up: the visitors as an ink line
- * over a faint ground, the page views as a quieter grey line. Inline SVG, no library. The axes'
- * numbers and dates are HTML, placed by percent, so the stretched drawing never distorts them.
+ * A line of the chart: its name (the table's column), its value for each day, and, where a day's
+ * row in the tooltip needs more than the name (the period before's own date), its label for a day.
+ */
+export type ChartLine = { name: string; values: readonly number[]; label?: (day: number) => string };
+
+/**
+ * Two lines per day, on the same axes and never added up: the first as the data line over a faint
+ * ground, the second as a quieter grey line (dashed where it is the period before: `compare`). Inline
+ * SVG, no library. The axes' numbers and dates are HTML, placed by percent, so the stretched drawing
+ * never distorts them; the value axis is rounded to the larger line's highest day.
  *
  * A day's figures are in a tooltip of the editor's own (`.tip`): a mouse finds the day nearest it, a
  * finger taps or drags across (and the day stays when it lifts, until a tap elsewhere), and the
  * keyboard moves by day with the arrow keys, the plot being a slider of days. A hairline guide and
  * the day's two points mark it on the drawing; the tooltip sits beside the guide, on whichever side
  * keeps it inside the plot. A screen reader hears the day's figures as the slider's value, and can
- * read them all in the table.
+ * read them all in the table. `peak` marks the first line's highest day while no day is pointed at.
+ * Used by „Tölfræði“ (`DailyChart`) and the start page's card (`HomeChart`).
  */
-export function DailyChart({ days }: { days: Day[] }) {
-  const { top, ticks } = valueScale(Math.max(...days.map((d) => Math.max(d.pageviews, d.visitors))));
-  const last = Math.max(1, days.length - 1);
+export function LineChart({ dates, first, second, caption, compare = false, peak = false, className = '' }: { dates: readonly string[]; first: ChartLine; second: ChartLine; caption: string; compare?: boolean; peak?: boolean; className?: string }) {
+  const count = dates.length;
+  const at0 = (line: ChartLine, i: number) => line.values[i] ?? 0;
+  const { top, ticks } = valueScale(Math.max(0, ...first.values, ...second.values));
+  const last = Math.max(1, count - 1);
   const width = last * STEP;
-  const x = (i: number) => (days.length === 1 ? width / 2 : i * STEP);
+  const x = (i: number) => (count === 1 ? width / 2 : i * STEP);
   const y = (value: number) => HEIGHT - (value / top) * HEIGHT;
-  const line = (pick: (d: Day) => number) => days.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(pick(d))}`).join('');
-  const visitors = line((d) => d.visitors);
-  const few = days.length <= 8;
+  const path = (line: ChartLine) => dates.map((_, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(at0(line, i))}`).join('');
+  const main = path(first);
+  const few = count <= 8;
+  const labelOf = (line: ChartLine, i: number) => line.label?.(i) ?? line.name;
 
-  const [pointing, setPointing] = useState<Pointing>({ day: days.length - 1, on: false, glide: false });
+  const [pointing, setPointing] = useState<Pointing>({ day: count - 1, on: false, glide: false });
   // New figures of the same period may have fewer days: never past the last.
-  const day = Math.min(pointing.day, days.length - 1);
-  const shown = days[day]!;
+  const day = Math.min(pointing.day, count - 1);
   const plot = useRef<HTMLDivElement>(null);
   const tip = useRef<HTMLDivElement>(null);
   // A press focuses the plot too; that focus is the pointer's, not the keyboard's.
@@ -50,7 +60,7 @@ export function DailyChart({ days }: { days: Day[] }) {
   const point = (next: number) => setPointing((p) => (p.on && p.day === next ? p : { day: next, on: true, glide: p.on }));
   const at = (event: PointerEvent<HTMLDivElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
-    return nearestDay(event.clientX - box.left, box.width, days.length);
+    return nearestDay(event.clientX - box.left, box.width, count);
   };
   const hide = () => setPointing((p) => ({ ...p, on: false, glide: false }));
 
@@ -59,10 +69,10 @@ export function DailyChart({ days }: { days: Day[] }) {
     const box = plot.current;
     const node = tip.current;
     if (!pointing.on || !box || !node) return;
-    const fraction = days.length === 1 ? 0.5 : day / (days.length - 1);
+    const fraction = count === 1 ? 0.5 : day / (count - 1);
     const left = tipOffset(fraction * box.offsetWidth, node.offsetWidth, box.offsetWidth);
     node.style.transform = `translateX(${Math.round(left)}px)`;
-  }, [pointing.on, day, days.length]);
+  }, [pointing.on, day, count, first, second]);
 
   // A tap elsewhere puts away what a finger left shown.
   useEffect(() => {
@@ -82,7 +92,7 @@ export function DailyChart({ days }: { days: Day[] }) {
     PageDown: (d) => d - 7,
     PageUp: (d) => d + 7,
     Home: () => 0,
-    End: () => days.length - 1,
+    End: () => count - 1,
   };
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     // A key means the keyboard leads now: a later blur hides the tooltip again, as after a mouse.
@@ -94,12 +104,16 @@ export function DailyChart({ days }: { days: Day[] }) {
     const move = keys[event.key];
     if (!move) return;
     event.preventDefault();
-    point(Math.min(days.length - 1, Math.max(0, move(day))));
+    point(Math.min(count - 1, Math.max(0, move(day))));
   };
 
-  const fraction = days.length === 1 ? 0.5 : day / (days.length - 1);
+  const fraction = count === 1 ? 0.5 : day / (count - 1);
+  const highest = peak ? first.values.indexOf(Math.max(...first.values)) : -1;
+  const showPeak = highest >= 0 && at0(first, highest) > 0;
+  const date = dates[day] ?? '';
+  const valueText = `${dayLabel(date)}: ${labelOf(first, day)} ${formatCount(at0(first, day))}, ${labelOf(second, day)} ${formatCount(at0(second, day))}`;
   return (
-    <div className={few ? 'chart chart-few' : 'chart'}>
+    <div className={['chart', few ? 'chart-few' : '', compare ? 'chart-compare' : '', className].filter(Boolean).join(' ')}>
       <div className="chart-plot">
         <div className="chart-y num" aria-hidden="true">
           {/* The widest number, unseen, sets the column's width; the others are placed on their lines. */}
@@ -117,9 +131,9 @@ export function DailyChart({ days }: { days: Day[] }) {
           tabIndex={0}
           aria-label={t.analytics.day}
           aria-valuemin={0}
-          aria-valuemax={days.length - 1}
+          aria-valuemax={count - 1}
           aria-valuenow={day}
-          aria-valuetext={dayText(shown)}
+          aria-valuetext={valueText}
           onKeyDown={onKeyDown}
           onFocus={() => {
             if (!pressing.current) point(day);
@@ -155,58 +169,63 @@ export function DailyChart({ days }: { days: Day[] }) {
             {ticks.map((v) => (
               <line key={v} className={v === 0 ? 'chart-base' : 'chart-grid'} x1="0" x2={width} y1={y(v)} y2={y(v)} vectorEffect="non-scaling-stroke" />
             ))}
-            <path className="chart-area" d={`${visitors}L${x(days.length - 1)},${HEIGHT}L${x(0)},${HEIGHT}Z`} />
-            <path className="chart-pv" d={line((d) => d.pageviews)} vectorEffect="non-scaling-stroke" />
-            <path className="chart-v" d={visitors} vectorEffect="non-scaling-stroke" />
+            <path className="chart-area" d={`${main}L${x(count - 1)},${HEIGHT}L${x(0)},${HEIGHT}Z`} />
+            <path className="chart-pv" d={path(second)} vectorEffect="non-scaling-stroke" />
+            <path className="chart-v" d={main} vectorEffect="non-scaling-stroke" />
             {/* A week keeps its points: zero-length strokes with round caps, which the stretched drawing can't flatten. */}
             {few
-              ? days.map((d, i) => (
-                  <g key={d.date}>
-                    <path className="chart-dot chart-dot-pv" d={`M${x(i)},${y(d.pageviews)}h0`} vectorEffect="non-scaling-stroke" />
-                    <path className="chart-dot chart-dot-v" d={`M${x(i)},${y(d.visitors)}h0`} vectorEffect="non-scaling-stroke" />
+              ? dates.map((d, i) => (
+                  <g key={d}>
+                    <path className="chart-dot chart-dot-pv" d={`M${x(i)},${y(at0(second, i))}h0`} vectorEffect="non-scaling-stroke" />
+                    <path className="chart-dot chart-dot-v" d={`M${x(i)},${y(at0(first, i))}h0`} vectorEffect="non-scaling-stroke" />
                   </g>
                 ))
               : null}
           </svg>
+          {showPeak ? (
+            <span className="chart-peak" data-off={pointing.on ? '' : undefined} style={{ left: `${count === 1 ? 50 : (highest / last) * 100}%`, top: `${(y(at0(first, highest)) / HEIGHT) * 100}%` }} aria-hidden="true">
+              <span className="num">{formatCount(at0(first, highest))}</span>
+            </span>
+          ) : null}
           {/* The day pointed at: its guide, its two points and its tooltip, in HTML over the drawing. */}
           <div className="chart-hover" aria-hidden="true" data-on={pointing.on ? '' : undefined} data-glide={pointing.glide ? '' : undefined} style={{ '--x': `${fraction * 100}%` } as CSSProperties}>
             <span className="chart-cross" />
-            <span className="chart-point chart-point-pv" style={{ top: `${(y(shown.pageviews) / HEIGHT) * 100}%` }} />
-            <span className="chart-point chart-point-v" style={{ top: `${(y(shown.visitors) / HEIGHT) * 100}%` }} />
+            <span className="chart-point chart-point-pv" style={{ top: `${(y(at0(second, day)) / HEIGHT) * 100}%` }} />
+            <span className="chart-point chart-point-v" style={{ top: `${(y(at0(first, day)) / HEIGHT) * 100}%` }} />
             <div ref={tip} className="tip chart-tip">
-              <div className="chart-tip-date">{dayTitle(shown.date)}</div>
+              <div className="chart-tip-date">{dayTitle(date)}</div>
               <div className="chart-tip-row">
                 <i className="chart-tip-mark chart-tip-mark-v" />
-                <span>{t.analytics.visitors}</span>
-                <b className="num">{formatCount(shown.visitors)}</b>
+                <span>{labelOf(first, day)}</span>
+                <b className="num">{formatCount(at0(first, day))}</b>
               </div>
               <div className="chart-tip-row">
                 <i className="chart-tip-mark chart-tip-mark-pv" />
-                <span>{t.analytics.pageviews}</span>
-                <b className="num">{formatCount(shown.pageviews)}</b>
+                <span>{labelOf(second, day)}</span>
+                <b className="num">{formatCount(at0(second, day))}</b>
               </div>
             </div>
           </div>
         </div>
-        <DateAxis dates={days.map((d) => d.date)} />
+        <DateAxis dates={dates} />
       </div>
       {/* A table sizes to its rows whatever its own height, so the hiding is on a box around it. */}
       <div className="sr-only">
         <table>
-          <caption>{t.analytics.chartTable}</caption>
+          <caption>{caption}</caption>
           <thead>
             <tr>
               <th scope="col">{t.analytics.day}</th>
-              <th scope="col">{t.analytics.visitors}</th>
-              <th scope="col">{t.analytics.pageviews}</th>
+              <th scope="col">{first.name}</th>
+              <th scope="col">{second.name}</th>
             </tr>
           </thead>
           <tbody>
-            {days.map((d) => (
-              <tr key={d.date}>
-                <th scope="row">{dayLabel(d.date)}</th>
-                <td>{formatCount(d.visitors)}</td>
-                <td>{formatCount(d.pageviews)}</td>
+            {dates.map((d, i) => (
+              <tr key={d}>
+                <th scope="row">{dayLabel(d)}</th>
+                <td>{formatCount(at0(first, i))}</td>
+                <td>{formatCount(at0(second, i))}</td>
               </tr>
             ))}
           </tbody>
@@ -216,8 +235,17 @@ export function DailyChart({ days }: { days: Day[] }) {
   );
 }
 
-/** A day's figures in one line, as the slider says them: „17. des.: Gestir 5, Síðuflettingar 10“. */
-const dayText = (d: Day): string => `${dayLabel(d.date)}: ${t.analytics.visitors} ${formatCount(d.visitors)}, ${t.analytics.pageviews} ${formatCount(d.pageviews)}`;
+/** „Tölfræði“'s chart: a period's visitors over its page views. */
+export function DailyChart({ days }: { days: Day[] }) {
+  return (
+    <LineChart
+      dates={days.map((d) => d.date)}
+      first={{ name: t.analytics.visitors, values: days.map((d) => d.visitors) }}
+      second={{ name: t.analytics.pageviews, values: days.map((d) => d.pageviews) }}
+      caption={t.analytics.chartTable}
+    />
+  );
+}
 
 /** The chart's key, beside its heading: which line is which. */
 export function ChartKey() {
@@ -239,7 +267,7 @@ export function ChartKey() {
  * The dates under the chart, a week apart counted back from today (`dateTicks`), placed by percent
  * as the drawing's days are. Known from the range alone, so the placeholder shows the same ones.
  */
-function DateAxis({ dates }: { dates: string[] }) {
+function DateAxis({ dates }: { dates: readonly string[] }) {
   const named = dateTicks(dates.length);
   const last = Math.max(1, dates.length - 1);
   return (
