@@ -283,6 +283,9 @@ describe('LibraryPicker', () => {
       await until(() => expect(mocks.pickerFilesAction).toHaveBeenCalledWith(TENANT.slug, '', 1, 'image', 'missing-alt'));
       expect(dialog().querySelector('[data-testid="picker-pane-name"]')!.textContent).toBe('mynd-1.jpg');
       expect(dialog().querySelector<HTMLInputElement>('[data-testid="picker-alt"]')!.value).toBe('Torgið');
+      // Back among the files the bar still says what is chosen.
+      await act(async () => button(t.library.title)!.click());
+      expect(dialog().querySelector('[data-testid="picker-chosen"]')).not.toBeNull();
       await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
       const uploaded = { id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' };
       expect(onPick).toHaveBeenCalledWith([{ id: id(1), defaultAlt: null, alt: 'Torgið' }, ...(mode === 'many' ? [uploaded] : [])]);

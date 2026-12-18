@@ -267,7 +267,8 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const many = mode === 'many';
   const showQueue = snapshot.items.length > 0 || snapshot.result !== null || snapshot.dropped > 0 || snapshot.signedOut;
   const focusable = files === null ? 0 : Math.min(current, Math.max(0, files.length - 1));
-  const paneId = touched !== null && selected.includes(touched) ? touched : (selected.at(-1) ?? null);
+  // The last one the list has read: an upload that the search in force leaves out is chosen, but not yet seen.
+  const paneId = touched !== null && selected.includes(touched) ? touched : (selected.filter((id) => known.current.has(id)).at(-1) ?? null);
   const paneFile = paneId === null ? null : (known.current.get(paneId) ?? null);
   const inDetails = phone && detailsAsked && paneFile !== null;
   detailsOpen.current = inDetails;
