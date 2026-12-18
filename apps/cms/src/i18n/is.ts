@@ -861,7 +861,7 @@ export const is = {
     // counted only if it has a page view; page views count every view, repeats included.
     about: 'Hvað merkir „{metric}“?',
     explain: {
-      visitors: 'Áætlaður fjöldi einstakra gesta á vefnum á völdu tímabili. Gestur sem notar tvö tæki telst tvisvar.',
+      visitors: 'Áætlaður fjöldi einstakra gesta á vefnum á völdu tímabili. Sami gestur getur talist oftar en einu sinni, sérstaklega yfir lengri tímabil eða ef hann notar mismunandi vafra eða tæki.',
       visits: 'Fjöldi heimsókna á vefinn. Sami gestur getur heimsótt vefinn oftar en einu sinni.',
       pageviews: 'Fjöldi skipta sem síður á vefnum voru skoðaðar. Endurteknar skoðanir telja með.',
     },
