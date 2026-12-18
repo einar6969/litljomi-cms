@@ -57,7 +57,8 @@ export function useDragOrder({ root, axis, onMove }: { root: RefObject<HTMLEleme
       const stacked = axis === 'list' || (axis === 'auto' && inOneColumn(rects));
       const after = stacked ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
       // The line stands in the middle of the space the stylesheet leaves between items.
-      const half = (parseFloat(getComputedStyle(root.current!).columnGap) || 0) / 2;
+      const space = getComputedStyle(root.current!);
+      const half = (parseFloat(stacked ? space.rowGap : space.columnGap) || 0) / 2;
       return {
         index: near + (after ? 1 : 0),
         mark:

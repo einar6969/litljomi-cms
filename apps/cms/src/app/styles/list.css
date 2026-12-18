@@ -279,6 +279,10 @@
     }
 
     @container entry-list (max-width: 939px) {
+      .tbl.entry-table.ordered td.c-order {
+        padding-inline: 8px 4px;
+      }
+
       .row-time {
         display: block;
       }
