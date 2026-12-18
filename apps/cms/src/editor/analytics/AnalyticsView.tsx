@@ -10,7 +10,7 @@ import { onSignOut } from '../unsaved';
 import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
 import { fetchRange } from './fetch-range';
 import { reloadPage } from './reload';
-import { changeLine, changePercent, formatCount, periodLine } from './format';
+import { changeLine, changePercent, chipClass, formatCount, periodLine } from './format';
 import { valueScale } from './scale';
 import { createAnalyticsStore, type AnalyticsStore } from './store';
 
@@ -347,9 +347,6 @@ function ChartSwap({ shown }: { shown: Shown }) {
     </div>
   );
 }
-
-/** The change chip's class: which way the figure moved, and no more. */
-export const chipClass = (value: number, previous: number): string => (value > previous ? 'chip chip-up' : value < previous ? 'chip chip-down' : 'chip');
 
 /** A total's change from the period before: the percent as a chip (pale green up, pale red down), the words after it muted. */
 function Change({ value, previous }: { value: number; previous: number }) {

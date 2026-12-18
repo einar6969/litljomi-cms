@@ -1,0 +1,60 @@
+'use client';
+
+import Link from 'next/link';
+import { t } from '@/i18n/is';
+import { usePreview } from '@/editor/publish/PreviewButton';
+import { usePublication } from '@/editor/publish/use-publication';
+
+const NEVER_UNSAVED = () => false;
+
+/**
+ * „Forskoða“ and „Birta“ for one waiting entry on the start page: the entry page's own preview and
+ * publication (`usePreview`, `usePublication`), so a publish from here is the same request, read until
+ * its state is final, with the same steps. A refusal is said in its short form with the way to the
+ * entry, whose own page names each field to fix.
+ */
+export function PendingActions({
+  tenantId,
+  entryId,
+  href,
+  version,
+  publishedVersion,
+}: {
+  tenantId: string;
+  entryId: string;
+  href: string;
+  version: number;
+  publishedVersion: number | null;
+}) {
+  const preview = usePreview({ entryId, unsaved: NEVER_UNSAVED, version });
+  const pub = usePublication({ entryId, version, initiallyPublished: true, publishedVersion, fieldLabels: {}, tenantId });
+  const tone = pub.state?.tone;
+  const refused = tone === 'error';
+  const done = pub.published && !pub.changed && tone === 'ok';
+  const showState = pub.inFlight || refused || done;
+  return (
+    <div className="home-acts">
+      {showState ? (
+        <span className={`home-step home-step-${refused ? 'error' : done ? 'ok' : 'on'}`} role="status">
+          <span className="home-step-dot" aria-hidden="true" />
+          {refused ? t.publish.invalid.replace(/:\s*$/, '') : pub.label}
+        </span>
+      ) : null}
+      {refused ? (
+        <Link href={href} className="btn btn-line btn-sm" prefetch={false}>
+          {t.home.open}
+        </Link>
+      ) : done || pub.inFlight ? null : (
+        <>
+          <button type="button" className="btn btn-line btn-sm" disabled={preview.busy} onClick={() => void preview.open()}>
+            {t.preview.open}
+          </button>
+          <button type="button" className="btn btn-go btn-sm" onClick={() => void pub.publishNow()}>
+            {t.publish.publish}
+          </button>
+        </>
+      )}
+      {preview.notice || pub.notice ? <span className="home-act-note">{preview.notice ?? pub.notice}</span> : null}
+    </div>
+  );
+}

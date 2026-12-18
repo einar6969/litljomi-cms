@@ -56,6 +56,12 @@ const PUBLISHERS_ONLY_MESSAGE = 'The publishers route may import only privileged
 const privilegedExceptPublishersPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/publishers-route(\\.ts)?$))`, message: PUBLISHERS_ONLY_MESSAGE },
 ];
+// The start page's names (Einar, 2026-12-18): its people component imports its own entry,
+// `privileged/editors/people-route`, which gives names and a count of invitations, never addresses.
+const PEOPLE_ONLY_MESSAGE = 'The start page may import only privileged/editors/people-route from privileged/.';
+const privilegedExceptPeoplePaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/people-route(\\.ts)?$))`, message: PEOPLE_ONLY_MESSAGE },
+];
 // Alias forms covered: `@/`, `~/`, `#` (subpath imports), relative and bare specifiers.
 // The registry is exempt only when `registry` (optionally with an extension) is the last segment,
 // so `registry.x/../labak`, `registry/..` or any `..` after `modules/` is still forbidden.
@@ -201,6 +207,7 @@ const privilegedExceptPreviewEndpoint = boundary(privilegedExceptPreviewEndpoint
 const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
 const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
 const privilegedExceptPublishers = boundary(privilegedExceptPublishersPaths);
+const privilegedExceptPeople = boundary(privilegedExceptPeoplePaths);
 const modules = boundary(modulePaths);
 const apps = boundary(appPaths);
 const editor = boundary(editorPaths);
@@ -304,6 +311,11 @@ export default tseslint.config(
       'apps/cms/src/app/invitation/actions.ts',
     ],
     rules: rulesOf(secret, privilegedExceptEditors, modules, supabase, integrationTests),
+  },
+  // The start page, which names the tenant's editors through its own entry (Einar, 2026-12-18).
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/page.tsx'],
+    rules: rulesOf(secret, privilegedExceptPeople, modules, supabase, integrationTests),
   },
   // Decision 95: the route that names a history's publishers.
   {

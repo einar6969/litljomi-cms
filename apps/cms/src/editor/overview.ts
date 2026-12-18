@@ -47,13 +47,12 @@ export type OverviewEntry = {
   slug?: string | null;
   first_published_at?: string | null;
   archived_at?: string | null;
+  /** Who last saved the draft; null when no editor's session wrote it. */
+  updated_by?: string | null;
+  /** For a publish from the start page: the draft version to publish, and the one that is published. */
+  draft_version?: number;
+  published_draft_version?: number | null;
 };
-
-/** A card's count line: entries that are not archived, and the never-published drafts among them. */
-export type EntryCount = { total: number; drafts: number };
-
-/** A row of the Síður card: a singleton type, and its entry once it has one. */
-export type OverviewPage = { type: string; label: string; entry: OverviewEntry | null };
 
 /** The active site: `url` is null when its base URL cannot be linked to. It still counts as a site. */
 export type OverviewSite = { url: string | null };
@@ -101,11 +100,6 @@ const isSingular = (n: number): boolean => n % 10 === 1 && n % 100 !== 11;
 
 export const waitingHeading = (n: number): string =>
   (isSingular(n) ? t.overview.waitingOne : t.overview.waitingMany).replace('{n}', String(n));
-
-export function entriesLine(total: number, drafts: number): string {
-  const line = (isSingular(total) ? t.overview.entriesOne : t.overview.entriesMany).replace('{n}', String(total));
-  return drafts > 0 ? line + t.overview.drafts.replace('{d}', String(drafts)) : line;
-}
 
 /** The start page's nudge: how many images have no alt text. */
 export const altMissingLine = (n: number): string => (isSingular(n) ? t.overview.altMissingOne : t.overview.altMissingMany).replace('{n}', String(n));

@@ -8,20 +8,21 @@ import { Icon } from './Icon';
 import { useShell } from './Shell';
 
 /**
- * The sidebar's "Hjálp": a button that opens the shared dialog (ui/Dialog, centred: native modal, so
+ * The sidebar's "Hjálp", or a link-like button with its own words (the start page's help line): a
+ * button that opens the shared dialog (ui/Dialog, centred: native modal, so
  * Escape and the focus trap come with it; focus returns to the button as it closes). The dialog
  * offers the support address as selectable text, a mailto link and a copy action. The copy is
  * announced in a polite live region; if the clipboard is missing or refuses, the address text is
  * selected instead and nothing claims it was copied.
  */
-export function HelpDialog() {
+export function HelpDialog({ label, className }: { label?: string; className?: string } = {}) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <>
-      <button ref={trigger} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <Icon name="help" />
-        {t.app.help}
+      <button ref={trigger} type="button" aria-haspopup="dialog" className={className} onClick={() => setOpen(true)}>
+        {label === undefined ? <Icon name="help" /> : null}
+        {label ?? t.app.help}
       </button>
       {open ? (
         <HelpDialogBody trigger={trigger} onClose={() => setOpen(false)} />
