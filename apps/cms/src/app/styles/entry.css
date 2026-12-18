@@ -595,6 +595,7 @@
   }
 
   /* A name already said by the section's heading: kept for a screen reader. */
+  [data-named] > .fld > .lab,
   [data-named] > .fld > fieldset > legend,
   .ed-sec-aside [data-named] .lv-title {
     position: absolute;

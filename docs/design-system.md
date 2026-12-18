@@ -102,7 +102,7 @@ The reference is I.2 „Vefstofa — hlutlaus“ (decision 102); its cards are w
 - **Lists in one place** (a workspace of lists) have their tabs joined, over the heading; the page's heading is the list in view, and the status tabs below belong to it.
 - **An introduction** stands between the heading and the list's bar: a card with its name, its state and „Meira“ on one line, and its one text under them, set as text (15/24 px, at most 760 px) and typed in place. A pencil at the text's end says so, and steps aside while it is written; a quiet ground does too, on hover and always on a touch screen. „Forskoða“ and „Birta …“ come when there is something to publish, in room the line already has; on a phone they come under the text, so nothing above what is typed moves. It stays while the list is searched.
 - **Coming back** from an entry, its row is scrolled into view and marked briefly.
-- **Empty:** „Engar færslur ennþá.“; no match: „Engar færslur passa við leitina.“ with „Hreinsa síu“. The button that makes one stays in the heading, in the module's words („Nýtt verk“).
+- **Empty:** „Engar færslur ennþá.“; no match: „Engar færslur passa við leitina.“ with „Hreinsa síu“. The button that makes an entry, in the module's words („Nýtt verk“), stands under the first of these, and otherwise in the heading.
 
 ### The entry editor
 

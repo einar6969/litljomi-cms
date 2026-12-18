@@ -87,7 +87,8 @@ test.describe('image cards', () => {
     await expect(tableButton(page)).toHaveAttribute('aria-pressed', 'true');
     const requests: string[] = [];
     page.on('request', (request) => requests.push(request.url()));
-    await gridButton(page).click();
+    // From the keyboard: Safari gives a clicked button no focus.
+    await gridButton(page).press('Enter');
     await expect.poll(() => names(page)).toEqual(NAMES);
     await expect(gridButton(page)).toBeFocused();
     await expect(page).toHaveURL(new RegExp(`q=${run}&status=draft`));

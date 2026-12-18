@@ -47,6 +47,9 @@ test('a long entry has a way around its sections beside it, and the title says i
   await expect(page.getByRole('region', { name: last })).toBeFocused();
   await expect(page.getByRole('region', { name: last })).toBeInViewport();
   await expect(page).not.toHaveURL(/#/);
+  // A field named as its section is named once on the screen, by the section.
+  const named = await page.getByRole('region', { name: 'Texti' }).getByText('Texti', { exact: true }).evaluateAll((all) => all.filter((el) => el.getBoundingClientRect().width > 1).length);
+  expect(named).toBe(1);
   // The pencil is the title's own label.
   await page.locator('.ed-title-pen').click();
   await expect(page.getByRole('textbox', { name: 'Titill' })).toBeFocused();
