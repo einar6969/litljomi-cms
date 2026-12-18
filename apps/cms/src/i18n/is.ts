@@ -186,7 +186,7 @@ export const is = {
   overview: {
     viewSite: 'Skoða vef',
     lastPublished: 'Síðast birt',
-    upToDate: 'Vefurinn þinn er uppfærður.',
+    upToDate: 'Engar breytingar bíða birtingar.',
     nothingPublished: 'Ekkert hefur verið birt enn.',
     nothingOnSite: 'Ekkert er á vefnum eins og er.',
     today: 'í dag',

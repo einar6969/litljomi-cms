@@ -465,7 +465,7 @@ describe('an entry archived before it was ever published', () => {
       expect(summary.proven).toEqual(new Set(['x']));
     });
 
-    it('leaves "Vefurinn þinn er uppfærður." and the tag reachable', () => {
+    it('leaves "Engar breytingar bíða birtingar." and the tag reachable', () => {
       const result = band({ status: ok([proof, abandoned]), abandoned: ['gone'] });
       expect(result).toMatchObject({ heading: UP_TO_DATE, tag: true, lastPublished: proof.requested_at, viewChanges: false });
     });
