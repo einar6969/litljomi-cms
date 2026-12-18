@@ -28,10 +28,7 @@ export type Fetcher = (range: RangeDays, signal: AbortSignal) => Promise<Analyti
  * in while its details are still read, or after they failed.
  */
 export type RangeView =
-  | { state: 'loading'; summary: Summary | null }
-  | { state: 'ok'; data: AnalyticsData; refreshing: boolean }
-  | { state: 'error'; summary: Summary | null }
-  | { state: 'not-configured' };
+  { state: 'loading'; summary: Summary | null } | { state: 'ok'; data: AnalyticsData; refreshing: boolean } | { state: 'error'; summary: Summary | null } | { state: 'not-configured' };
 
 type Request = { promise: Promise<boolean>; controller: AbortController | null };
 

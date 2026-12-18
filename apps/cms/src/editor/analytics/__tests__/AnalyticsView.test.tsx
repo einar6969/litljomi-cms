@@ -162,7 +162,7 @@ describe('AnalyticsView', () => {
     expect(text()).toContain('google.com');
   });
 
-  it('keeps the overview and says the failure in the lists\' place when only the details fail', async () => {
+  it("keeps the overview and says the failure in the lists' place when only the details fail", async () => {
     const answer = await open(30);
     const whole = figures(30);
     if (whole.status !== 'ok') throw new Error();
@@ -206,7 +206,7 @@ describe('AnalyticsView', () => {
     expect(text()).not.toContain('707');
   });
 
-  it('says a failure in the figures\' place, keeps the frame, and asks again only when the range is chosen again', async () => {
+  it("says a failure in the figures' place, keeps the frame, and asks again only when the range is chosen again", async () => {
     const answer = await open(30);
     await answer(figures(30));
     await click(7);

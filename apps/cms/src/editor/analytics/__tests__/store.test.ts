@@ -14,7 +14,9 @@ const data = (range: RangeDays, visitors: number = range): AnalyticsData => ({
 const ok = (range: RangeDays, visitors?: number): AnalyticsResult => ({ status: 'ok', data: data(range, visitors) });
 /** The server's two parts of one result, as the page hands them over. */
 const split = (source: PromiseLike<AnalyticsResult>) => ({
-  summary: Promise.resolve(source).then((r): SummaryResult => (r.status === 'ok' ? { status: 'ok', data: { range: r.data.range, totals: r.data.totals, previous: r.data.previous, days: r.data.days } } : r)),
+  summary: Promise.resolve(source).then((r): SummaryResult =>
+    r.status === 'ok' ? { status: 'ok', data: { range: r.data.range, totals: r.data.totals, previous: r.data.previous, days: r.data.days } } : r,
+  ),
   details: Promise.resolve(source).then((r): DetailsResult => (r.status === 'ok' ? { status: 'ok', data: { pages: r.data.pages, referrers: r.data.referrers, contacts: r.data.contacts } } : r)),
 });
 
@@ -150,7 +152,7 @@ describe('the analytics store', () => {
   it("reads the server's promise as React hands it over: a thenable whose `then` returns nothing", async () => {
     const { store, now } = setup();
     // React's Flight client gives a client component a promise prop of this shape.
-    const flight = <T,>(source: Promise<T>) =>
+    const flight = <T>(source: Promise<T>) =>
       Object.assign(Object.create(Promise.prototype) as Promise<T>, {
         then(resolve: (r: T) => void) {
           void source.then((r) => setTimeout(() => resolve(r), 0));

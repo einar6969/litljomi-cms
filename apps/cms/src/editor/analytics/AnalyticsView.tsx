@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useEffect, useReducer, useState, type ReactNode } from "react";
-import { StatusTabs } from "@/editor/StatusTabs";
-import { t } from "@/i18n/is";
+import { useEffect, useReducer, useState, type ReactNode } from 'react';
+import { StatusTabs } from '@/editor/StatusTabs';
+import { t } from '@/i18n/is';
 import {
   CONTACT_EVENTS,
   DAY_MS,
@@ -17,17 +17,13 @@ import {
   type Ranked,
   type Summary,
   type SummaryResult,
-} from "@/lib/analytics/range";
-import { Notice } from "@/ui/Notice";
-import { ChartKey, ChartPlaceholder, DailyChart } from "./DailyChart";
-import { fetchRange } from "./fetch-range";
-import { changeLine, changePercent, formatCount, periodLine } from "./format";
-import { valueScale } from "./scale";
-import {
-  createAnalyticsStore,
-  prefetchInTurn,
-  type AnalyticsStore,
-} from "./store";
+} from '@/lib/analytics/range';
+import { Notice } from '@/ui/Notice';
+import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
+import { fetchRange } from './fetch-range';
+import { changeLine, changePercent, formatCount, periodLine } from './format';
+import { valueScale } from './scale';
+import { createAnalyticsStore, prefetchInTurn, type AnalyticsStore } from './store';
 
 type Props = {
   tenantSlug: string;
@@ -61,13 +57,7 @@ const TOP = 10;
  * After the first period's figures arrive, the other two are read one at a time when the browser is
  * idle, and a period is read early when the pointer or the focus comes to its tab.
  */
-export function AnalyticsView({
-  tenantSlug,
-  initialRange,
-  summary,
-  details,
-  requestedAt,
-}: Props) {
+export function AnalyticsView({ tenantSlug, initialRange, summary, details, requestedAt }: Props) {
   const [store] = useState<AnalyticsStore>(() =>
     createAnalyticsStore({
       fetcher: (range, signal) => fetchRange(tenantSlug, range, signal),
@@ -96,16 +86,14 @@ export function AnalyticsView({
 
   useEffect(() => {
     let gone = false;
-    void store
-      .seed(initialRange, { summary, details }, requestedAt)
-      .then((ok) => {
-        if (!ok || gone) return;
-        void prefetchInTurn(
-          RANGE_DAYS.filter((range) => range !== initialRange),
-          (range) => store.prefetch(range),
-          () => whenIdle(() => gone),
-        );
-      });
+    void store.seed(initialRange, { summary, details }, requestedAt).then((ok) => {
+      if (!ok || gone) return;
+      void prefetchInTurn(
+        RANGE_DAYS.filter((range) => range !== initialRange),
+        (range) => store.prefetch(range),
+        () => whenIdle(() => gone),
+      );
+    });
     return () => {
       gone = true;
     };
@@ -114,20 +102,17 @@ export function AnalyticsView({
   // A page brought back from the browser's history may hold the period of its first render under
   // an address that names another (the address changes in place): the address wins.
   useEffect(() => {
-    const asked = parseRange(
-      new URLSearchParams(window.location.search).get("dagar"),
-    );
+    const asked = parseRange(new URLSearchParams(window.location.search).get('dagar'));
     if (asked !== initialRange) choose(asked);
     // Once per render of the page, as its request says.
   }, [summary]);
 
-  const href = (range: RangeDays) =>
-    `/t/${encodeURIComponent(tenantSlug)}/tolfraedi?dagar=${range}`;
+  const href = (range: RangeDays) => `/t/${encodeURIComponent(tenantSlug)}/tolfraedi?dagar=${range}`;
   function choose(range: RangeDays) {
     setSelected(range);
     setToday(Date.now());
     store.select(range);
-    window.history.replaceState(null, "", href(range));
+    window.history.replaceState(null, '', href(range));
   }
   // Read a period early on the way to its tab, unless the period in view is still being read.
   const intend = (range: RangeDays) => {
@@ -136,29 +121,13 @@ export function AnalyticsView({
 
   const view = store.view(selected);
   // The overview's figures, and the lists': both of the range in view, or none.
-  const overview =
-    view.state === "ok"
-      ? view.data
-      : view.state === "loading" || view.state === "error"
-        ? view.summary
-        : null;
-  const lists = view.state === "ok" ? view.data : null;
-  const window_ = overview
-    ? windowOf(overview)
-    : umamiDateRange(selected, new Date(today));
-  const dates = overview
-    ? overview.days.map((d) => d.date)
-    : windowDates(window_.startAt, window_.endAt);
-  const state =
-    view.state === "ok"
-      ? view.refreshing
-        ? "refreshing"
-        : "ok"
-      : view.state === "loading" && overview
-        ? "summary"
-        : view.state;
+  const overview = view.state === 'ok' ? view.data : view.state === 'loading' || view.state === 'error' ? view.summary : null;
+  const lists = view.state === 'ok' ? view.data : null;
+  const window_ = overview ? windowOf(overview) : umamiDateRange(selected, new Date(today));
+  const dates = overview ? overview.days.map((d) => d.date) : windowDates(window_.startAt, window_.endAt);
+  const state = view.state === 'ok' ? (view.refreshing ? 'refreshing' : 'ok') : view.state === 'loading' && overview ? 'summary' : view.state;
   const tabs = RANGE_DAYS.map((days) => ({
-    label: t.analytics.days.replace("{n}", String(days)),
+    label: t.analytics.days.replace('{n}', String(days)),
     href: href(days),
     current: days === selected,
     onNavigate: () => choose(days),
@@ -170,25 +139,13 @@ export function AnalyticsView({
       <div className="list-bar">
         <StatusTabs label={t.analytics.ranges} tabs={tabs} />
       </div>
-      <div
-        className="stats"
-        data-testid="analytics"
-        data-state={state}
-        aria-busy={
-          state === "loading" ||
-          state === "summary" ||
-          state === "refreshing" ||
-          undefined
-        }
-      >
+      <div className="stats" data-testid="analytics" data-state={state} aria-busy={state === 'loading' || state === 'summary' || state === 'refreshing' || undefined}>
         <p className="help stats-period">
           <span>{periodLine(window_.startAt, window_.endAt)}</span>
           {/* Always there, so what it says is announced: the read under way, quietly. */}
           <span role="status" className="stats-status">
-            {state === "loading" || state === "summary" ? (
-              <span className="sr-only">{t.analytics.loading}</span>
-            ) : null}
-            {state === "refreshing" ? (
+            {state === 'loading' || state === 'summary' ? <span className="sr-only">{t.analytics.loading}</span> : null}
+            {state === 'refreshing' ? (
               <span className="stats-refresh">
                 <span className="stats-refresh-dot" aria-hidden="true" />
                 {t.analytics.refreshing}
@@ -196,25 +153,12 @@ export function AnalyticsView({
             ) : null}
           </span>
         </p>
-        {(view.state === "error" && !overview) ||
-        view.state === "not-configured" ? (
-          <Notice
-            tone={view.state === "error" ? "warning" : "info"}
-            data-testid="analytics-notice"
-          >
-            {view.state === "error"
-              ? t.analytics.failed
-              : t.analytics.notConfigured}
+        {(view.state === 'error' && !overview) || view.state === 'not-configured' ? (
+          <Notice tone={view.state === 'error' ? 'warning' : 'info'} data-testid="analytics-notice">
+            {view.state === 'error' ? t.analytics.failed : t.analytics.notConfigured}
           </Notice>
         ) : (
-          <Board
-            overview={overview}
-            lists={lists}
-            listsFailed={view.state === "error"}
-            range={selected}
-            dates={dates}
-            held={store.latest()}
-          />
+          <Board overview={overview} lists={lists} listsFailed={view.state === 'error'} range={selected} dates={dates} held={store.latest()} />
         )}
       </div>
     </>
@@ -234,28 +178,21 @@ function windowOf(data: Summary): { startAt: number; endAt: number } {
 
 /** Resolves when the browser is idle; false when the view is gone, the page is hidden or the connection saves data. */
 function whenIdle(gone: () => boolean): Promise<boolean> {
-  const go = () =>
-    !gone() &&
-    !document.hidden &&
-    !(navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection?.saveData;
+  const go = () => !gone() && !document.hidden && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   return new Promise((resolve) => {
-    if (typeof window.requestIdleCallback === "function")
-      window.requestIdleCallback(() => resolve(go()), { timeout: 3000 });
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => resolve(go()), { timeout: 3000 });
     else window.setTimeout(() => resolve(go()), 600);
   });
 }
 
 const METRICS = [
-  { key: "visitors", label: t.analytics.visitors },
-  { key: "visits", label: t.analytics.visits },
-  { key: "pageviews", label: t.analytics.pageviews },
+  { key: 'visitors', label: t.analytics.visitors },
+  { key: 'visits', label: t.analytics.visits },
+  { key: 'pageviews', label: t.analytics.pageviews },
 ] as const;
 
 /** A placeholder for one figure, its own size; never a figure. */
-const Wait = ({ className }: { className: string }) => (
-  <span className={`ph ${className}`} aria-hidden="true" />
-);
+const Wait = ({ className }: { className: string }) => <span className={`ph ${className}`} aria-hidden="true" />;
 
 /**
  * The overview and the lists, each filled when its figures come (the overview first): until then
@@ -280,18 +217,8 @@ function Board({
   held: (Summary & Details) | null;
 }) {
   const data = overview;
-  const quiet =
-    data !== null && data.totals.pageviews === 0 && data.totals.visitors === 0;
-  const sizer = held
-    ? formatCount(
-        valueScale(
-          Math.max(
-            0,
-            ...held.days.map((d) => Math.max(d.pageviews, d.visitors)),
-          ),
-        ).top,
-      )
-    : "00";
+  const quiet = data !== null && data.totals.pageviews === 0 && data.totals.visitors === 0;
+  const sizer = held ? formatCount(valueScale(Math.max(0, ...held.days.map((d) => Math.max(d.pageviews, d.visitors)))).top) : '00';
   return (
     <>
       {/* The overview: the period's three totals over its days, one panel. */}
@@ -300,20 +227,9 @@ function Board({
           {METRICS.map(({ key, label }) => (
             <li key={key} className="stats-total">
               <span className="stats-label">{label}</span>
-              <span className="stats-value num">
-                {data ? (
-                  <span className="stats-in">
-                    {formatCount(data.totals[key])}
-                  </span>
-                ) : (
-                  <Wait className="ph-value" />
-                )}
-              </span>
+              <span className="stats-value num">{data ? <span className="stats-in">{formatCount(data.totals[key])}</span> : <Wait className="ph-value" />}</span>
               {data ? (
-                <Change
-                  value={data.totals[key]}
-                  previous={data.previous[key]}
-                />
+                <Change value={data.totals[key]} previous={data.previous[key]} />
               ) : (
                 <span className="stats-change">
                   <Wait className="ph-change" />
@@ -334,7 +250,7 @@ function Board({
           ) : (
             <ChartSwap
               shown={{
-                key: `${range}:${data ? "data" : "wait"}`,
+                key: `${range}:${data ? 'data' : 'wait'}`,
                 days: data?.days ?? null,
                 dates,
                 sizer,
@@ -349,14 +265,7 @@ function Board({
         </Notice>
       ) : (
         <div className="stats-grid">
-          <RankedList
-            id="stats-pages"
-            title={t.analytics.pages}
-            column={t.analytics.page}
-            rows={lists?.pages ?? null}
-            wait={held?.pages.length || TOP}
-            empty={t.analytics.noPages}
-          />
+          <RankedList id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={lists?.pages ?? null} wait={held?.pages.length || TOP} empty={t.analytics.noPages} />
           <div className="stats-side">
             <RankedList
               id="stats-referrers"
@@ -366,28 +275,17 @@ function Board({
               wait={held?.referrers.length || TOP}
               empty={t.analytics.noReferrers}
             />
-            <section
-              className="card stats-card"
-              aria-labelledby="stats-contacts-h"
-            >
+            <section className="card stats-card" aria-labelledby="stats-contacts-h">
               <h2 id="stats-contacts-h" className="stats-h">
                 {t.analytics.contacts}
               </h2>
               <dl className="stats-contacts">
                 {CONTACT_EVENTS.map((event) => {
-                  const count = lists?.contacts.find(
-                    (c) => c.event === event,
-                  )?.count;
+                  const count = lists?.contacts.find((c) => c.event === event)?.count;
                   return (
                     <div key={event}>
                       <dt>{t.analytics.contactEvents[event]}</dt>
-                      <dd className="num">
-                        {count === undefined ? (
-                          <Wait className="ph-contact" />
-                        ) : (
-                          <span className="stats-in">{formatCount(count)}</span>
-                        )}
-                      </dd>
+                      <dd className="num">{count === undefined ? <Wait className="ph-contact" /> : <span className="stats-in">{formatCount(count)}</span>}</dd>
                     </div>
                   );
                 })}
@@ -422,11 +320,7 @@ function ChartSwap({ shown }: { shown: Shown }) {
     setLeaving(current.days || shown.days ? current : null);
     setCurrent(shown);
     setSwapped(true);
-  } else if (
-    current.days !== shown.days ||
-    current.dates !== shown.dates ||
-    current.sizer !== shown.sizer
-  ) {
+  } else if (current.days !== shown.days || current.dates !== shown.dates || current.sizer !== shown.sizer) {
     setCurrent(shown);
   }
   useEffect(() => {
@@ -434,29 +328,15 @@ function ChartSwap({ shown }: { shown: Shown }) {
     const timer = window.setTimeout(() => setLeaving(null), 400);
     return () => window.clearTimeout(timer);
   }, [leaving]);
-  const draw = (s: Shown): ReactNode =>
-    s.days ? (
-      <DailyChart days={s.days} />
-    ) : (
-      <ChartPlaceholder dates={s.dates} sizer={s.sizer} />
-    );
+  const draw = (s: Shown): ReactNode => (s.days ? <DailyChart days={s.days} /> : <ChartPlaceholder dates={s.dates} sizer={s.sizer} />);
   return (
     <div className="chart-stack">
       {leaving ? (
-        <div
-          key={`out:${leaving.key}`}
-          className="chart-layer chart-out"
-          aria-hidden="true"
-          inert
-          onAnimationEnd={() => setLeaving(null)}
-        >
+        <div key={`out:${leaving.key}`} className="chart-layer chart-out" aria-hidden="true" inert onAnimationEnd={() => setLeaving(null)}>
           {draw(leaving)}
         </div>
       ) : null}
-      <div
-        key={current.key}
-        className={swapped ? "chart-layer chart-in" : "chart-layer"}
-      >
+      <div key={current.key} className={swapped ? 'chart-layer chart-in' : 'chart-layer'}>
         {draw(current)}
       </div>
     </div>
@@ -473,7 +353,7 @@ function Change({ value, previous }: { value: number; previous: number }) {
       </span>
     );
   }
-  const [before = "", after = ""] = t.analytics.change.split("{change}");
+  const [before = '', after = ''] = t.analytics.change.split('{change}');
   return (
     <span className="stats-change">
       <span className="stats-in">
@@ -494,21 +374,7 @@ const NAME_WIDTHS = [72, 54, 63, 45, 58, 38, 50, 66, 42, 56];
  * one line with the whole of it in a tooltip. `rows` null: on their way, so `wait` placeholder rows
  * of the rows' own height under the real column headings.
  */
-function RankedList({
-  id,
-  title,
-  column,
-  rows,
-  wait,
-  empty,
-}: {
-  id: string;
-  title: string;
-  column: string;
-  rows: Ranked[] | null;
-  wait: number;
-  empty: string;
-}) {
+function RankedList({ id, title, column, rows, wait, empty }: { id: string; title: string; column: string; rows: Ranked[] | null; wait: number; empty: string }) {
   const first = Math.max(1, rows?.[0]?.visitors ?? 0);
   return (
     <section className="card stats-card" aria-labelledby={`${id}-h`}>
