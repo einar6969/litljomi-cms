@@ -61,7 +61,11 @@ export type AnalyticsData = {
 export type AnalyticsResult = { status: 'ok'; data: AnalyticsData } | { status: 'not-configured' } | { status: 'error' };
 
 /** One day of the start page's chart: the visitors, and the visitors of the same day of the period before. */
-export type SummaryDay = { date: string; visitors: number; previous: number };
+/**
+ * A day of the start page's 30 days, with its day of the period before by position (`prevDate`): the
+ * visitors and page views of each, all from the one `pageviews` answer with `compare=prev`.
+ */
+export type SummaryDay = { date: string; prevDate: string; visitors: number; pageviews: number; prevVisitors: number; prevPageviews: number };
 /** The start page's 30 days (umami.ts `loadSummary`): three requests, no lists but the pages. */
 export type SummaryData = {
   totals: Totals;

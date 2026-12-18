@@ -3,7 +3,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EntryThumb } from '@/editor/EntryThumb';
 import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSingular, type OverviewEntry } from '@/editor/overview';
-import type { TenantOverviewData } from '@/editor/server/tenant-overview';
+import { TRASH_WARNING_DAYS, type TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { HelpDialog } from '@/ui/HelpDialog';
@@ -22,11 +22,17 @@ export function greeting(givenName: string | null | undefined): string {
 /** The site's address as the link shows it: its host and path, without the scheme or a last slash. */
 const siteLabel = (url: string): string => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
-/** „2 færslur eyðast varanlega eftir 4 daga“: how many entries go for good, and when the first does. */
+/**
+ * How many entries the trash deletes for good within `TRASH_WARNING_DAYS`, and when: one entry by its
+ * own day („1 færsla eyðist varanlega eftir 4 daga“); several by the window and the first of them
+ * („3 færslur eyðast varanlega á næstu 7 dögum, sú fyrsta eftir 2 daga“), since only the soonest day
+ * is read and the others may differ.
+ */
 export function trashLine(count: number, soonest: string, now: Date): string {
   const days = Math.max(0, Math.ceil((Date.parse(soonest) - now.getTime()) / 86_400_000));
   const when = days === 0 ? t.home.today : (isSingular(days) ? t.home.inDaysOne : t.home.inDaysMany).replace('{d}', String(days));
-  return (isSingular(count) ? t.home.trashSoonOne : t.home.trashSoonMany).replace('{n}', String(count)).replace('{when}', when);
+  const line = count === 1 ? t.home.trashSoonOne : isSingular(count) ? t.home.trashSoonSeveralOne : t.home.trashSoonSeveralMany;
+  return line.replace('{n}', String(count)).replace('{days}', String(TRASH_WARNING_DAYS)).replace('{when}', when);
 }
 
 type Props = {

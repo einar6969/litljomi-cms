@@ -155,8 +155,8 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
   }
 }
 
-/** Each day of a series' sessions (visitors), by date, over the window's dates. */
-function visitorsByDay(points: readonly { x: string; y: number }[], dates: readonly string[]): number[] {
+/** Each day of a series (its sessions, the visitors, or its page views), by date, over the window's dates. */
+function byDay(points: readonly { x: string; y: number }[], dates: readonly string[]): number[] {
   const at = new Map(dates.map((date, i) => [date, i]));
   const out = dates.map(() => 0);
   for (const { x, y } of points) {
@@ -169,7 +169,7 @@ function visitorsByDay(points: readonly { x: string; y: number }[], dates: reado
 /**
  * The start page's figures for the last 30 days (Einar, 2026-12-18): three requests at once, with the
  * same windows, checks, timeout and logging as `loadAnalytics`. `stats` gives the totals and the
- * period before; `pageviews` with `compare=prev` the visitors by day for both periods in one answer;
+ * period before; `pageviews` with `compare=prev` the visitors and page views by day for both periods in one answer;
  * `metrics` by path the 10 most visited pages. `websiteId` comes from the module of the tenant
  * resolved for the request, never from the request; it never rejects.
  */
@@ -193,14 +193,23 @@ export async function loadSummary(websiteId: string, now: Date = new Date(), aba
     // The period before is as long, and ends just before this one (Umami's `prev`).
     const length = endAt - startAt + 1;
     const before = windowDates(startAt - length, startAt - 1);
-    const now30 = visitorsByDay(series.sessions, dates);
-    const prev30 = visitorsByDay(series.compare.sessions, before);
+    const visitors = byDay(series.sessions, dates);
+    const pageviews = byDay(series.pageviews, dates);
+    const prevVisitors = byDay(series.compare.sessions, before);
+    const prevPageviews = byDay(series.compare.pageviews, before);
     return {
       status: 'ok',
       data: {
         totals: pick(stats),
         previous: pick(stats.comparison),
-        days: dates.map((date, i) => ({ date, visitors: now30[i] ?? 0, previous: prev30[i] ?? 0 })),
+        days: dates.map((date, i) => ({
+          date,
+          prevDate: before[i] ?? date,
+          visitors: visitors[i] ?? 0,
+          pageviews: pageviews[i] ?? 0,
+          prevVisitors: prevVisitors[i] ?? 0,
+          prevPageviews: prevPageviews[i] ?? 0,
+        })),
         pages: ranked(pages),
       },
     };

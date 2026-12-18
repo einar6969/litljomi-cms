@@ -321,9 +321,10 @@ describe('loadSummary', () => {
     if (result.status !== 'ok') throw new Error(result.status);
     const { days, totals, previous, pages } = result.data;
     expect(days).toHaveLength(31);
-    expect(days[0]).toEqual({ date: '2026-11-17', visitors: 0, previous: 5 });
-    expect(days.at(-1)).toEqual({ date: '2026-12-17', visitors: 3, previous: 9 });
-    expect(days.find((day) => day.date === '2026-12-10')).toEqual({ date: '2026-12-10', visitors: 9, previous: 0 });
+    // Visitors and page views of both periods, each day beside its day of the period before, with that day's date.
+    expect(days[0]).toEqual({ date: '2026-11-17', prevDate: '2026-10-17', visitors: 0, pageviews: 0, prevVisitors: 5, prevPageviews: 11 });
+    expect(days.at(-1)).toEqual({ date: '2026-12-17', prevDate: '2026-11-16', visitors: 3, pageviews: 7, prevVisitors: 9, prevPageviews: 0 });
+    expect(days.find((day) => day.date === '2026-12-10')).toEqual({ date: '2026-12-10', prevDate: '2026-11-09', visitors: 9, pageviews: 20, prevVisitors: 0, prevPageviews: 0 });
     expect(new Date(START - LENGTH).toISOString().slice(0, 10)).toBe('2026-10-17');
     expect(totals).toEqual({ visitors: 133, visits: 158, pageviews: 412 });
     expect(previous).toEqual({ visitors: 140, visits: 150, pageviews: 380 });
