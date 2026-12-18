@@ -109,8 +109,8 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active | Point 7: what counts as the suite having passed is widened by 98 |
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
-| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open |
-| [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active | Point 3's read-ahead is no longer used: since Einar's approval of 2026-12-18 (in the entry) a period is read on intent only, in one result |
+| [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active in part | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. The rest stands. How it works now: architecture §2.3 |
+| [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active in part | Points 1 and 2 stand. Point 3's read-ahead is superseded by the entry's addendum of 2026-12-18: each period is one result, read on intent or choice. How it works now: architecture §2.3 |
 
 ## The decisions
 
@@ -1258,7 +1258,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 100
 
-*Active.*
+*Active in part. Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. The rest stands. How it works now: architecture §2.3.*
 
 100. **The site's figures in the editor (Einar, 2026-12-17).** After an assessment of bringing the figures of Litljómi's self-hosted Umami (`e.litljomi.is`) into the CMS, which Einar approved with an upgrade of Umami to v3.5.1 first. His rulings on the CMS integration, verbatim: "Use the CMS module manifest for the tenant-to-website mapping." "Use a dedicated, least-privileged Umami account and revocable API key." "No caching initially. Measure actual performance before considering it." "DLD remains the sole pilot tenant." On the pilot: "Direct server-side Umami API access. Existing CMS tenant authorization patterns. Server-resolved website identifiers from the module manifest. On-demand analytics retrieval. No shared caching, additional database tables or external dependencies. Complete isolation from editing, publishing and preview workflows. A focused, Icelandic-language analytics interface consistent with the existing CMS design system." "Keep the implementation scope lean."
 
@@ -1271,7 +1271,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 101
 
-*Active.*
+*Active in part. Points 1 and 2 stand. Point 3's read-ahead is superseded by the addendum of 2026-12-18 at the end of this entry: each period is one result, read on intent or choice. How it works now: architecture §2.3.*
 
 101. **Short-lived figures in the analytics view (Einar, 2026-12-18).** On the loading of „Tölfræði“, after its first measurements in production. In chat, verbatim: "I want to reconsider our original no-caching decision, specifically to permit short-lived, in-memory client-side caching within the authorized analytics view." "Previously loaded periods are displayed immediately when revisited. Each period retains its own correctly calculated dataset. Cached data has a sensible, short freshness window. Duplicate requests are avoided. Rapidly switching between periods cannot result in outdated responses overwriting the currently selected period. Cached data is isolated by tenant and authorized session, with appropriate invalidation when leaving the view, switching tenants or signing out." "Preserve the existing server-side authorization guarantees. Every network request must independently authorize the requesting user and resolve the correct Umami website identifier. Do not introduce persistent browser storage, shared server-side caching, additional database tables or external caching infrastructure. Umami remains the sole source of analytics data." On reading ahead: "Never delays or competes unnecessarily with the initial visible request. Does not generate duplicate requests. Does not unnecessarily increase Umami's computational load or free-tier usage. Retrieves correctly calculated analytics for each period rather than deriving potentially inaccurate aggregates from a longer period."
 

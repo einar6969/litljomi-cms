@@ -19,6 +19,7 @@ Don't read the long documents whole. Open the section your task names.
 | The database | `supabase/migrations/`, `supabase/tests/database/` |
 | Tests across the stack | `tests/integration/`, `apps/cms/e2e/` |
 | Operator commands | `tools/cli/` |
+| „Tölfræði“, the site's figures from Umami ([architecture.md](architecture.md), §2.3) | `apps/cms/src/lib/analytics/` (server), `apps/cms/src/editor/analytics/` (the view), `apps/cms/src/app/(editor)/t/[tenant]/analytics/` (the page and its route) |
 
 `§` in code means a section of [architecture.md](architecture.md), and "decision 72" an entry in [decisions.md](decisions.md). A plan, milestone or task named in a comment (`M3-05`, `Task 19`), a path starting `docs-1.0:`, and any `docs/` path in an applied migration are history: [history.md](history.md) says how to read them.
 

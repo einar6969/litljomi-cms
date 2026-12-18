@@ -204,6 +204,7 @@ On SDK 0.3.0 a publish usually reaches the site in a few seconds, sometimes long
 
 - **The switch to the client's real domain.** A site can start on a Litljómi host and move later. Moving or retiring a site record is not built; the switch is its own piece of work, with DNS, and Einar's.
 - **A second admin language.** The editor is Icelandic for every tenant.
+- **„Tölfræði“, the site's figures.** An opt-in per tenant, at Einar's word, once the site is tracked by Litljómi's Umami: [operations.md](operations.md), section 11.
 
 ## Traps that hold at every step
 
