@@ -348,7 +348,10 @@ function ChartSwap({ shown }: { shown: Shown }) {
   );
 }
 
-/** A total's change from the period before: the percent in ink, the words after it muted. */
+/** The change chip's class: which way the figure moved, and no more. */
+export const chipClass = (value: number, previous: number): string => (value > previous ? 'chip chip-up' : value < previous ? 'chip chip-down' : 'chip');
+
+/** A total's change from the period before: the percent as a chip (pale green up, pale red down), the words after it muted. */
 function Change({ value, previous }: { value: number; previous: number }) {
   const percent = changePercent(value, previous);
   if (percent === null) {
@@ -363,7 +366,7 @@ function Change({ value, previous }: { value: number; previous: number }) {
     <span className="stats-change">
       <span className="stats-in">
         {before}
-        <b>{percent}</b>
+        <b className={chipClass(value, previous)}>{percent}</b>
         {after}
       </span>
     </span>

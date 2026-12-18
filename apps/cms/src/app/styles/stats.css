@@ -53,7 +53,7 @@
 
   /* The page's largest type: the figures are what it is for. */
   .stats-value {
-    font: 600 32px/38px var(--display);
+    font: 500 34px/38px var(--brand);
     letter-spacing: -0.035em;
   }
 
@@ -63,11 +63,10 @@
     line-height: 18px;
   }
 
-  /* The change itself in ink; its words, and no colour, say which way (green is the site's). */
+  /* The change itself is a chip (controls.css): its sign and words say which way; the pale colour
+     only repeats it. */
   .stats-change b {
-    color: var(--ink);
-    font-weight: 500;
-    font-variant-numeric: tabular-nums;
+    margin-right: 2px;
   }
 
   .stats-chart {
@@ -170,8 +169,7 @@
     display: block;
     height: 100%;
     border-radius: 2px;
-    background: var(--ink);
-    opacity: 0.32;
+    background: var(--viz-bar);
   }
 
   .stats-rank td {
@@ -248,11 +246,11 @@
   }
 
   .chart-swatch-v {
-    background: var(--ink);
+    background: var(--viz-line);
   }
 
   .chart-swatch-pv {
-    background: var(--control);
+    background: var(--viz-2);
   }
 
   /* The value axis left of the drawing, the dates under it. */
@@ -315,12 +313,12 @@
   }
 
   .chart-fade-top {
-    stop-color: var(--ink);
-    stop-opacity: 0.08;
+    stop-color: var(--viz-line);
+    stop-opacity: 0.12;
   }
 
   .chart-fade-end {
-    stop-color: var(--ink);
+    stop-color: var(--viz-line);
     stop-opacity: 0;
   }
 
@@ -336,12 +334,12 @@
   }
 
   .chart-v {
-    stroke: var(--ink);
+    stroke: var(--viz-line);
     stroke-width: 2px;
   }
 
   .chart-pv {
-    stroke: var(--control);
+    stroke: var(--viz-2);
     stroke-width: 1.5px;
   }
 
@@ -353,11 +351,11 @@
   }
 
   .chart-dot-v {
-    stroke: var(--ink);
+    stroke: var(--viz-line);
   }
 
   .chart-dot-pv {
-    stroke: var(--control);
+    stroke: var(--viz-2);
   }
 
   /* -- The day pointed at (DailyChart): a hairline guide, the day's two points, and its tooltip --
@@ -397,11 +395,11 @@
   }
 
   .chart-point-v {
-    background: var(--ink);
+    background: var(--viz-line);
   }
 
   .chart-point-pv {
-    background: var(--control);
+    background: var(--viz-2);
   }
 
   .chart-hover[data-glide] :is(.chart-cross, .chart-point) {
@@ -458,11 +456,11 @@
   }
 
   .chart-tip-mark-v {
-    background: var(--ink);
+    background: var(--viz-line);
   }
 
   .chart-tip-mark-pv {
-    background: var(--control);
+    background: var(--viz-2);
   }
 
   .chart-x {

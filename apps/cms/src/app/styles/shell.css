@@ -159,7 +159,7 @@
   }
 
   .nav a[aria-current='page'] {
-    background: var(--border);
+    background: var(--muted);
     color: var(--ink);
   }
 
@@ -211,6 +211,44 @@
 
   .scrim {
     display: none;
+  }
+
+  /* The editor's frame (Shell, `app-ed`; the console keeps its own): from 1024 px up, a white sidebar and
+     a white work panel float on the grey backdrop. Every page but the start page keeps its own white
+     panel, so lists, the entry editor and the library are drawn as before; the start page sets its
+     cards on the backdrop. Below 1024 px the work area runs edge to edge, white, and the sidebar is
+     the drawer (responsive.css). */
+  .app.app-ed {
+    background: var(--canvas);
+  }
+
+  .app.app-ed:has(.page-home) {
+    background: var(--backdrop);
+  }
+
+  @media (min-width: 1024px) {
+    .app.app-ed {
+      background: var(--backdrop);
+    }
+
+    .app.app-ed .side {
+      top: 12px;
+      height: calc(100vh - 24px);
+      margin: 12px 0 12px 12px;
+      border-right: 0;
+      border-radius: 20px;
+    }
+
+    .app.app-ed .work {
+      min-height: calc(100vh - 24px);
+      margin: 12px;
+      border-radius: 20px;
+      background: var(--surface);
+    }
+
+    .app.app-ed .work:has(.page-home) {
+      background: transparent;
+    }
   }
 
   .work {
@@ -472,6 +510,13 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+  }
+
+  /* A page's heading in the brand face (the editor only; an entry's title stays in Geist). */
+  .app.app-ed .head h1 {
+    font-family: var(--brand);
+    font-weight: 500;
+    letter-spacing: -0.035em;
   }
 
   .head {

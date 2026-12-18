@@ -1206,4 +1206,27 @@
       inset: -13px;
     }
   }
+
+  /* A change chip (Tölfræði, the start page): the percent on a pale ground that repeats its
+     direction. Text 4.7:1 on its ground. */
+  .chip {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 6px;
+    background: var(--muted);
+    color: var(--ink);
+    font: 500 12px/18px var(--body);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .chip-up {
+    background: var(--chip-up-bg);
+    color: var(--chip-up);
+  }
+
+  .chip-down {
+    background: var(--chip-down-bg);
+    color: var(--chip-down);
+  }
 }
