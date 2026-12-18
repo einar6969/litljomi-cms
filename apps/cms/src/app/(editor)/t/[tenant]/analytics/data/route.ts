@@ -11,7 +11,10 @@ import { getAnalyticsWebsiteId } from '@/modules/registry';
 // Umami is asked anything. The website id comes from that tenant's module alone; of the request,
 // only `dagar` is read, and only as 7, 30 or 90. The figures are read from Umami for this request
 // and never stored here (`private, no-store`). `Server-Timing` carries how long Umami took, as a
-// duration only. `gogn` is a static segment under `tolfraedi`, which no content type may be named.
+// duration only. `data` is a static segment under `analytics`, which no content type may be named.
+// The route's first address (`tolfraedi/gogn`) is not redirected: only the page's own view asked
+// it, with `redirect: 'error'`, so a view left open from before would fail on a redirect as on a
+// 404, and shows its notice until it is loaded again.
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: Request, ctx: { params: Promise<{ tenant: string }> }): Promise<Response> {

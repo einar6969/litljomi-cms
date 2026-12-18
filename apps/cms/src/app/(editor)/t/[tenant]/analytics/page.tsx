@@ -23,13 +23,14 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 // editor's session (the layout renders in parallel): a tenant the editor isn't a member of, one
 // that doesn't exist, a suspended one and one whose module has no `analytics` all answer 404 before
 // Umami is asked anything. The website id comes from that tenant's module alone; of the request,
-// only `dagar` is read, and only as 7, 30 or 90. `tolfraedi` is a static segment beside [type], so
-// no content type may have that name (RESERVED_TYPE_NAMES). Every page is rendered per request (the
+// only `dagar` is read, and only as 7, 30 or 90. `analytics` is a static segment beside [type], so
+// no content type may have that name (RESERVED_TYPE_NAMES); nor `tolfraedi`, the page's first
+// address, which next.config.ts redirects here. Every page is rendered per request (the
 // root layout), and the loader asks Umami with `no-store`.
 //
 // The page draws its frame at once and starts the request for its period without waiting for it:
 // its two parts' promises (the overview's figures, then the lists') go to the view (AnalyticsView),
-// which fills each as it comes, so a slow or failing Umami holds up nothing else. The view reads other periods from tolfraedi/gogn, which
+// which fills each as it comes, so a slow or failing Umami holds up nothing else. The view reads other periods from analytics/data, which
 // authorizes each request as this page does, and holds what it read in memory for as long as it is
 // open (decision 101). It is keyed by the tenant, so another tenant's view starts empty.
 export default async function AnalyticsPage({ params, searchParams }: Props) {

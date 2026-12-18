@@ -123,7 +123,7 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
     // Once per render of the page, as its request says.
   }, [summary]);
 
-  const href = (range: RangeDays) => `/t/${encodeURIComponent(tenantSlug)}/tolfraedi?dagar=${range}`;
+  const href = (range: RangeDays) => `/t/${encodeURIComponent(tenantSlug)}/analytics?dagar=${range}`;
   function choose(range: RangeDays) {
     setSelected(range);
     setToday(Date.now());

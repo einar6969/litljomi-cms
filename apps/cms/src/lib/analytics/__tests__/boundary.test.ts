@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 
 // Decision 100: the analytics page stands apart from editing, publishing, preview, the worker and
-// the console. Only its page and its route (tolfraedi/gogn) may import the Umami loader, and only
+// the console. Only its page and its route (analytics/data) may import the Umami loader, and only
 // the page its components; nothing else in the CMS app reaches either. What they share with the
 // browser (range.ts) holds no secret and reaches nothing, and is imported only by them.
 const SRC = fileURLToPath(new URL('../../..', import.meta.url));
@@ -24,14 +24,14 @@ const importers = (pattern: RegExp) =>
     .sort();
 
 it('lets only the analytics page and its route import the Umami loader', () => {
-  expect(importers(/from ['"](@\/lib\/analytics|[./]+(lib\/)?analytics)\/umami['"]|import\(['"][^'"]*analytics\/umami/)).toEqual(['app/(editor)/t/[tenant]/tolfraedi/gogn/route.ts', 'app/(editor)/t/[tenant]/tolfraedi/page.tsx']);
+  expect(importers(/from ['"](@\/lib\/analytics|[./]+(lib\/)?analytics)\/umami['"]|import\(['"][^'"]*analytics\/umami/)).toEqual(['app/(editor)/t/[tenant]/analytics/data/route.ts', 'app/(editor)/t/[tenant]/analytics/page.tsx']);
 });
 
 it('lets only the loader, the page, its route and its components import what they share', () => {
   const sharing = importers(/from ['"](@\/lib\/analytics|[./]+(lib\/)?analytics|\.)\/range['"]|import\(['"][^'"]*analytics\/range/);
-  expect(sharing.filter((file) => !file.startsWith('editor/analytics/'))).toEqual(['app/(editor)/t/[tenant]/tolfraedi/gogn/route.ts', 'app/(editor)/t/[tenant]/tolfraedi/page.tsx', 'lib/analytics/umami.ts']);
+  expect(sharing.filter((file) => !file.startsWith('editor/analytics/'))).toEqual(['app/(editor)/t/[tenant]/analytics/data/route.ts', 'app/(editor)/t/[tenant]/analytics/page.tsx', 'lib/analytics/umami.ts']);
 });
 
 it('lets only the analytics page import its components', () => {
-  expect(importers(/from ['"]@\/editor\/analytics\/|import\(['"][^'"]*editor\/analytics\//)).toEqual(['app/(editor)/t/[tenant]/tolfraedi/page.tsx']);
+  expect(importers(/from ['"]@\/editor\/analytics\/|import\(['"][^'"]*editor\/analytics\//)).toEqual(['app/(editor)/t/[tenant]/analytics/page.tsx']);
 });

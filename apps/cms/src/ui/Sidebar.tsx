@@ -102,7 +102,7 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
               {/* Decision 100: the site's figures, a plain link; nothing is read for it here. */}
               {tenant.analytics ? (
                 <li>
-                  <NavLink href={`${base}/tolfraedi`} here={pathname === `${base}/tolfraedi`}>
+                  <NavLink href={`${base}/analytics`} here={pathname === `${base}/analytics`}>
                     <Icon name="chart" />
                     {t.analytics.title}
                   </NavLink>
