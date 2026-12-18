@@ -17,7 +17,7 @@ What is true now and no other source says: the clients, work that is prepared or
 
 | Client | Tenant | Site | State | More |
 |---|---|---|---|---|
-| **DLD** (Dagný Land Design) | `dld` | `dld.is` | **Live on `dld.is` since 2026-12-16, and their editors publish here.** The CMS's three addresses are there since 15:07 UTC that day | [modules/dld/README.md](../modules/dld/README.md) |
+| **DLD** (Dagný Land Design) | `dld` | `dld.is` | **Live on `dld.is` since 2026-12-16, and their editors publish here.** The CMS's three addresses are there since 15:07 UTC that day  „Tölfræði“, the site's figures from Litljómi's Umami (decision 100), is live for DLD alone since 2026-12-17: Umami user `vefstjorn` (view only) in team „Vefstjórn“, which holds only DLD's website, and its API key in Vercel's `UMAMI_API_KEY` (production). ⚠ Deleting that team in Umami deletes DLD's analytics. Loads take 1.3–2.2 s, and 10–11 s when the Umami instance is cold; caching waits for Einar's decision on that measurement | [modules/dld/README.md](../modules/dld/README.md) |
 | **LABAK** (Landssamband bakarameistara) | `labak` | `labak.litljomi.is` | Live from the CMS. No LABAK editor is invited: the email, the invitation and the walkthrough are on hold at Einar's word | [modules/labak/README.md](../modules/labak/README.md) |
 | **TORT** (TORT lögmenn) | `tort` | `tort.litljomi.is` | **Onboarded: live from the CMS since 2026-12-15,** with 21 entries and 14 files. `noindex`, not launched. The firm's first editor was invited on 2026-12-16, with access from then (`provision editor`); whether they have signed in is read in Auth. **The rest of the handover is parked at Einar's word** (below) | [modules/tort/README.md](../modules/tort/README.md) |
 
