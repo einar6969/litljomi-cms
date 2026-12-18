@@ -18,6 +18,7 @@ import {
   type Summary,
   type SummaryResult,
 } from '@/lib/analytics/range';
+import { InfoTip } from '@/ui/InfoTip';
 import { Notice } from '@/ui/Notice';
 import { onSignOut } from '../unsaved';
 import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
@@ -155,7 +156,8 @@ export function AnalyticsView({ tenantSlug, initialRange, summary, details, requ
       <div className="list-bar">
         <StatusTabs label={t.analytics.ranges} tabs={tabs} />
       </div>
-      <div className="stats" data-testid="analytics" data-state={state} aria-busy={state === 'loading' || state === 'summary' || state === 'refreshing' || undefined}>
+      {/* `data-tip-bounds`: the totals' (i) tooltips keep inside the figures' column. */}
+      <div className="stats" data-tip-bounds data-testid="analytics" data-state={state} aria-busy={state === 'loading' || state === 'summary' || state === 'refreshing' || undefined}>
         <p className="help stats-period">
           <span>{periodLine(window_.startAt, window_.endAt)}</span>
           {/* Always there, so what it says is announced: the read under way, quietly. */}
@@ -237,12 +239,15 @@ function Board({
   const sizer = held ? formatCount(valueScale(Math.max(0, ...held.days.map((d) => Math.max(d.pageviews, d.visitors)))).top) : '00';
   return (
     <>
-      {/* The overview: the period's three totals over its days, one panel. */}
+      {/* The overview: the period's three totals over its days, one panel; an (i) beside each total's name says what it counts. */}
       <div className="card stats-overview">
         <ul className="stats-totals">
           {METRICS.map(({ key, label }) => (
             <li key={key} className="stats-total">
-              <span className="stats-label">{label}</span>
+              <span className="stats-label">
+                {label}
+                <InfoTip label={t.analytics.about.replace('{metric}', label)}>{t.analytics.explain[key]}</InfoTip>
+              </span>
               <span className="stats-value num">{data ? <span className="stats-in">{formatCount(data.totals[key])}</span> : <Wait className="ph-value" />}</span>
               {data ? (
                 <Change value={data.totals[key]} previous={data.previous[key]} />

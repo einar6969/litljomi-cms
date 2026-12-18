@@ -1,18 +1,29 @@
+'use client';
+
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react';
 import { t } from '@/i18n/is';
 import type { Day } from '@/lib/analytics/range';
-import { dayLabel, formatCount } from './format';
-import { dateTicks, valueScale } from './scale';
+import { dayLabel, dayTitle, formatCount } from './format';
+import { dateTicks, nearestDay, tipOffset, valueScale } from './scale';
 
 /** The drawing's own units: a day is STEP wide, the plot HEIGHT high; it stretches to the card. */
 const STEP = 10;
 const HEIGHT = 100;
 
+/** The day the tooltip names, whether it is shown, and whether it moved from a day already shown. */
+type Pointing = { day: number; on: boolean; glide: boolean };
+
 /**
  * Visitors and page views per day, on the same axes and never added up: the visitors as an ink line
  * over a faint ground, the page views as a quieter grey line. Inline SVG, no library. The axes'
- * numbers and dates are HTML, placed by percent, so the stretched drawing never distorts them. A
- * pointer finds each day's figures in its tooltip, with a guide and the day's points; a screen
- * reader reads the same figures as a table.
+ * numbers and dates are HTML, placed by percent, so the stretched drawing never distorts them.
+ *
+ * A day's figures are in a tooltip of the editor's own (`.tip`): a mouse finds the day nearest it, a
+ * finger taps or drags across (and the day stays when it lifts, until a tap elsewhere), and the
+ * keyboard moves by day with the arrow keys, the plot being a slider of days. A hairline guide and
+ * the day's two points mark it on the drawing; the tooltip sits beside the guide, on whichever side
+ * keeps it inside the plot. A screen reader hears the day's figures as the slider's value, and can
+ * read them all in the table.
  */
 export function DailyChart({ days }: { days: Day[] }) {
   const { top, ticks } = valueScale(Math.max(...days.map((d) => Math.max(d.pageviews, d.visitors))));
@@ -22,8 +33,70 @@ export function DailyChart({ days }: { days: Day[] }) {
   const y = (value: number) => HEIGHT - (value / top) * HEIGHT;
   const line = (pick: (d: Day) => number) => days.map((d, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(pick(d))}`).join('');
   const visitors = line((d) => d.visitors);
+  const few = days.length <= 8;
+
+  const [pointing, setPointing] = useState<Pointing>({ day: days.length - 1, on: false, glide: false });
+  // New figures of the same period may have fewer days: never past the last.
+  const day = Math.min(pointing.day, days.length - 1);
+  const shown = days[day]!;
+  const plot = useRef<HTMLDivElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  // A press focuses the plot too; that focus is the pointer's, not the keyboard's.
+  const pressing = useRef(false);
+  // A touch keeps its day after the finger lifts; a mouse's goes when it leaves.
+  const touched = useRef(false);
+
+  const point = (next: number) => setPointing((p) => ({ day: next, on: true, glide: p.on }));
+  const at = (event: PointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.getBoundingClientRect();
+    return nearestDay(event.clientX - box.left, box.width, days.length);
+  };
+  const hide = () => setPointing((p) => ({ ...p, on: false, glide: false }));
+
+  // The tooltip beside the guide, on the side where it fits: measured once laid out, before paint.
+  useLayoutEffect(() => {
+    const box = plot.current;
+    const node = tip.current;
+    if (!pointing.on || !box || !node) return;
+    const fraction = days.length === 1 ? 0.5 : day / (days.length - 1);
+    const left = tipOffset(fraction * box.offsetWidth, node.offsetWidth, box.offsetWidth);
+    node.style.transform = `translateX(${Math.round(left)}px)`;
+  }, [pointing.on, day, days.length]);
+
+  // A tap elsewhere puts away what a finger left shown.
+  useEffect(() => {
+    if (!pointing.on) return;
+    const onPress = (event: globalThis.PointerEvent) => {
+      if (!plot.current?.contains(event.target as Node)) hide();
+    };
+    document.addEventListener('pointerdown', onPress);
+    return () => document.removeEventListener('pointerdown', onPress);
+  }, [pointing.on]);
+
+  const keys: Record<string, (d: number) => number> = {
+    ArrowLeft: (d) => d - 1,
+    ArrowDown: (d) => d - 1,
+    ArrowRight: (d) => d + 1,
+    ArrowUp: (d) => d + 1,
+    PageDown: (d) => d - 7,
+    PageUp: (d) => d + 7,
+    Home: () => 0,
+    End: () => days.length - 1,
+  };
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      if (pointing.on) hide();
+      return;
+    }
+    const move = keys[event.key];
+    if (!move) return;
+    event.preventDefault();
+    point(Math.min(days.length - 1, Math.max(0, move(day))));
+  };
+
+  const fraction = days.length === 1 ? 0.5 : day / (days.length - 1);
   return (
-    <div className={days.length <= 8 ? 'chart chart-few' : 'chart'}>
+    <div className={few ? 'chart chart-few' : 'chart'}>
       <div className="chart-plot">
         <div className="chart-y num" aria-hidden="true">
           {/* The widest number, unseen, sets the column's width; the others are placed on their lines. */}
@@ -34,30 +107,84 @@ export function DailyChart({ days }: { days: Day[] }) {
             </span>
           ))}
         </div>
-        <svg className="chart-svg" viewBox={`0 0 ${width} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
-          <defs>
-            <linearGradient id="chart-fade" x1="0" x2="0" y1="0" y2="1">
-              <stop className="chart-fade-top" offset="0" />
-              <stop className="chart-fade-end" offset="1" />
-            </linearGradient>
-          </defs>
-          {ticks.map((v) => (
-            <line key={v} className={v === 0 ? 'chart-base' : 'chart-grid'} x1="0" x2={width} y1={y(v)} y2={y(v)} vectorEffect="non-scaling-stroke" />
-          ))}
-          <path className="chart-area" d={`${visitors}L${x(days.length - 1)},${HEIGHT}L${x(0)},${HEIGHT}Z`} />
-          <path className="chart-pv" d={line((d) => d.pageviews)} vectorEffect="non-scaling-stroke" />
-          <path className="chart-v" d={visitors} vectorEffect="non-scaling-stroke" />
-          {days.map((d, i) => (
-            <g key={d.date} className="chart-day">
-              <title>{`${dayLabel(d.date)}: ${t.analytics.visitors} ${formatCount(d.visitors)}, ${t.analytics.pageviews} ${formatCount(d.pageviews)}`}</title>
-              <rect className="chart-hit" x={Math.max(0, x(i) - STEP / 2)} y="0" width={Math.min(width, x(i) + STEP / 2) - Math.max(0, x(i) - STEP / 2)} height={HEIGHT} />
-              <line className="chart-guide" x1={x(i)} x2={x(i)} y1="0" y2={HEIGHT} vectorEffect="non-scaling-stroke" />
-              {/* A zero-length stroke with round caps: a dot the stretched drawing can't flatten. */}
-              <path className="chart-dot chart-dot-pv" d={`M${x(i)},${y(d.pageviews)}h0`} vectorEffect="non-scaling-stroke" />
-              <path className="chart-dot chart-dot-v" d={`M${x(i)},${y(d.visitors)}h0`} vectorEffect="non-scaling-stroke" />
-            </g>
-          ))}
-        </svg>
+        <div
+          ref={plot}
+          className="chart-canvas"
+          role="slider"
+          tabIndex={0}
+          aria-label={t.analytics.day}
+          aria-valuemin={0}
+          aria-valuemax={days.length - 1}
+          aria-valuenow={day}
+          aria-valuetext={dayText(shown)}
+          onKeyDown={onKeyDown}
+          onFocus={() => {
+            if (!pressing.current) point(day);
+          }}
+          onBlur={() => {
+            if (!touched.current) hide();
+          }}
+          onPointerDown={(event) => {
+            pressing.current = true;
+            window.setTimeout(() => (pressing.current = false), 0);
+            // A finger is held by the plot it touched (the browser's implicit capture), and dragging
+            // sideways scrubs (`touch-action: pan-y`); dragging up or down scrolls, and cancels.
+            touched.current = event.pointerType === 'touch';
+            point(at(event));
+          }}
+          onPointerMove={(event) => {
+            if (event.pointerType === 'touch' && !touched.current) return;
+            if (event.pointerType !== 'touch') touched.current = false;
+            point(at(event));
+          }}
+          onPointerLeave={(event) => {
+            if (event.pointerType !== 'touch') hide();
+          }}
+          onPointerCancel={hide}
+        >
+          <svg className="chart-svg" viewBox={`0 0 ${width} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="chart-fade" x1="0" x2="0" y1="0" y2="1">
+                <stop className="chart-fade-top" offset="0" />
+                <stop className="chart-fade-end" offset="1" />
+              </linearGradient>
+            </defs>
+            {ticks.map((v) => (
+              <line key={v} className={v === 0 ? 'chart-base' : 'chart-grid'} x1="0" x2={width} y1={y(v)} y2={y(v)} vectorEffect="non-scaling-stroke" />
+            ))}
+            <path className="chart-area" d={`${visitors}L${x(days.length - 1)},${HEIGHT}L${x(0)},${HEIGHT}Z`} />
+            <path className="chart-pv" d={line((d) => d.pageviews)} vectorEffect="non-scaling-stroke" />
+            <path className="chart-v" d={visitors} vectorEffect="non-scaling-stroke" />
+            {/* A week keeps its points: zero-length strokes with round caps, which the stretched drawing can't flatten. */}
+            {few
+              ? days.map((d, i) => (
+                  <g key={d.date}>
+                    <path className="chart-dot chart-dot-pv" d={`M${x(i)},${y(d.pageviews)}h0`} vectorEffect="non-scaling-stroke" />
+                    <path className="chart-dot chart-dot-v" d={`M${x(i)},${y(d.visitors)}h0`} vectorEffect="non-scaling-stroke" />
+                  </g>
+                ))
+              : null}
+          </svg>
+          {/* The day pointed at: its guide, its two points and its tooltip, in HTML over the drawing. */}
+          <div className="chart-hover" aria-hidden="true" data-on={pointing.on ? '' : undefined} data-glide={pointing.glide ? '' : undefined} style={{ '--x': `${fraction * 100}%` } as CSSProperties}>
+            <span className="chart-cross" />
+            <span className="chart-point chart-point-pv" style={{ top: `${(y(shown.pageviews) / HEIGHT) * 100}%` }} />
+            <span className="chart-point chart-point-v" style={{ top: `${(y(shown.visitors) / HEIGHT) * 100}%` }} />
+            <div ref={tip} className="tip chart-tip">
+              <div className="chart-tip-date">{dayTitle(shown.date)}</div>
+              <div className="chart-tip-row">
+                <i className="chart-tip-mark chart-tip-mark-v" />
+                <span>{t.analytics.visitors}</span>
+                <b className="num">{formatCount(shown.visitors)}</b>
+              </div>
+              <div className="chart-tip-row">
+                <i className="chart-tip-mark chart-tip-mark-pv" />
+                <span>{t.analytics.pageviews}</span>
+                <b className="num">{formatCount(shown.pageviews)}</b>
+              </div>
+            </div>
+          </div>
+        </div>
         <DateAxis dates={days.map((d) => d.date)} />
       </div>
       {/* A table sizes to its rows whatever its own height, so the hiding is on a box around it. */}
@@ -85,6 +212,9 @@ export function DailyChart({ days }: { days: Day[] }) {
     </div>
   );
 }
+
+/** A day's figures in one line, as the slider says them: „17. des.: Gestir 5, Síðuflettingar 10“. */
+const dayText = (d: Day): string => `${dayLabel(d.date)}: ${t.analytics.visitors} ${formatCount(d.visitors)}, ${t.analytics.pageviews} ${formatCount(d.pageviews)}`;
 
 /** The chart's key, beside its heading: which line is which. */
 export function ChartKey() {

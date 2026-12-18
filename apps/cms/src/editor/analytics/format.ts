@@ -36,3 +36,15 @@ export function periodLine(startAt: number, endAt: number): string {
 
 /** A day of the series („2026-12-17“) as „17. des.“. */
 export const dayLabel = (date: string): string => formatDayMonth(`${date}T12:00:00Z`);
+
+/** The weekdays' keys in is.ts, in `getUTCDay`'s order. */
+const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const;
+
+/**
+ * A day of the series as the chart's tooltip heads it: „Fimmtudagur 17. des. 2026“. The weekday is
+ * counted from the date itself, a day of Reykjavík's calendar, which is UTC all year.
+ */
+export function dayTitle(date: string): string {
+  const weekday = t.analytics.weekdays[WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()]!];
+  return `${weekday} ${formatDate(`${date}T12:00:00Z`)}`;
+}

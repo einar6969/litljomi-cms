@@ -1071,4 +1071,139 @@
       flex: 1 1 calc(100% - 60px);
     }
   }
+
+  /* ---- Tooltips: the editor's own, never the browser's `title` ----
+     One card for every tooltip: the menu's white, hairline, radius and shadow, with 13 px type.
+     ui/InfoTip puts one over an (i) beside a label; „Tölfræði“'s chart has its own (stats.css).
+     They fade in (`--t-1`) and out (`--t-0-out`), and with reduced motion appear at once. */
+  .tip {
+    z-index: 20;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--canvas);
+    box-shadow: var(--sh-3);
+    color: var(--ink);
+    font: 400 13px/18px var(--body);
+    letter-spacing: normal;
+    text-align: left;
+  }
+
+  .tip-wrap {
+    position: relative;
+    display: inline-flex;
+    flex: none;
+  }
+
+  /* The (i): 18 px beside the text it explains, its target larger than it looks (32 px, 44 px on a
+     touch screen), so the line keeps its height and nothing moves. */
+  .tip-btn {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--ink-subtle);
+    cursor: pointer;
+    transition: color var(--t-0-out) var(--ease-out);
+  }
+
+  .tip-btn:focus-visible {
+    outline-offset: 1px;
+  }
+
+  .tip-btn::before {
+    content: '';
+    position: absolute;
+    inset: -7px;
+    border-radius: 50%;
+  }
+
+  .tip-btn .ic {
+    width: 15px;
+    height: 15px;
+  }
+
+  .tip-btn:hover,
+  .tip-wrap:has(> .tip[data-open]) .tip-btn {
+    color: var(--ink);
+    transition-duration: var(--t-0);
+  }
+
+  /* Above the icon, centred on it and shifted inside the window (InfoTip measures), with a caret
+     to the icon; below it where there is no room above. Hidden, it takes no room and no pointer. */
+  .tip-info {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    display: none;
+    width: max-content;
+    max-width: min(264px, calc(100vw - 16px));
+    opacity: 0;
+    transform: translateX(calc(-50% + var(--tip-shift, 0px)));
+    transition:
+      opacity var(--t-0-out) var(--ease-out),
+      display var(--t-0-out) allow-discrete;
+  }
+
+  .tip-info[data-open] {
+    display: block;
+    opacity: 1;
+    transition-duration: var(--t-1);
+  }
+
+  @starting-style {
+    .tip-info[data-open] {
+      opacity: 0;
+    }
+  }
+
+  .tip-info[data-below] {
+    top: calc(100% + 8px);
+    bottom: auto;
+  }
+
+  .tip-info::before {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: calc(50% - var(--tip-shift, 0px));
+    width: 8px;
+    height: 8px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    background: var(--canvas);
+    transform: translate(-50%, -50%) rotate(45deg);
+  }
+
+  .tip-info[data-below]::before {
+    top: 0;
+    transform: translate(-50%, -50%) rotate(225deg);
+  }
+
+  /* The gap between the icon and the tooltip is the tooltip's, so the pointer can cross it (WCAG 1.4.13). */
+  .tip-info::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    height: 10px;
+  }
+
+  .tip-info[data-below]::after {
+    top: auto;
+    bottom: 100%;
+  }
+
+  @media (pointer: coarse) {
+    .tip-btn::before {
+      inset: -13px;
+    }
+  }
 }

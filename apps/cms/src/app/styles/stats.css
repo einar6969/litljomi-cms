@@ -42,7 +42,11 @@
     border-left: 1px solid var(--border);
   }
 
+  /* The total's name, and beside it the (i) that says what it counts (ui/InfoTip). */
   .stats-label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
     color: var(--ink-muted);
     font: 500 13px/18px var(--body);
   }
@@ -281,6 +285,20 @@
     transform: translateY(-50%);
   }
 
+  /* The drawing, and over it the day pointed at; a slider of days for the keyboard. A finger that
+     drags sideways scrubs, and one that drags up or down scrolls the page. */
+  .chart-canvas {
+    position: relative;
+    min-width: 0;
+    border-radius: 2px;
+    touch-action: pan-y;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .chart-canvas:focus-visible {
+    outline-offset: 6px;
+  }
+
   .chart-svg {
     display: block;
     width: 100%;
@@ -327,20 +345,11 @@
     stroke-width: 1.5px;
   }
 
-  .chart-hit {
-    fill: transparent;
-  }
-
-  .chart-guide {
-    stroke: var(--border-strong);
-    opacity: 0;
-  }
-
+  /* A week's few days keep their points. */
   .chart-dot {
     fill: none;
     stroke-linecap: round;
     stroke-width: 7px;
-    opacity: 0;
   }
 
   .chart-dot-v {
@@ -351,11 +360,109 @@
     stroke: var(--control);
   }
 
-  /* A week's few days keep their points; any day shows its own under the pointer. */
-  .chart-few .chart-dot,
-  .chart-day:hover .chart-dot,
-  .chart-day:hover .chart-guide {
+  /* -- The day pointed at (DailyChart): a hairline guide, the day's two points, and its tooltip --
+     Placed by percent of the plot (`--x`, the points' `top`); the tooltip beside the guide by
+     DailyChart, on the side where it fits. From one day to the next they glide (`--t-0`). */
+  .chart-hover {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .chart-hover[data-on] {
     opacity: 1;
+    transition-duration: var(--t-1);
+  }
+
+  .chart-cross {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--x);
+    width: 1px;
+    background: var(--border-strong);
+    transform: translateX(-50%);
+  }
+
+  .chart-point {
+    position: absolute;
+    left: var(--x);
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px var(--surface);
+    transform: translate(-50%, -50%);
+  }
+
+  .chart-point-v {
+    background: var(--ink);
+  }
+
+  .chart-point-pv {
+    background: var(--control);
+  }
+
+  .chart-hover[data-glide] :is(.chart-cross, .chart-point) {
+    transition:
+      left var(--t-0) var(--ease-out),
+      top var(--t-0) var(--ease-out);
+  }
+
+  .chart-hover[data-glide] .chart-tip {
+    transition: transform var(--t-0) var(--ease-out);
+  }
+
+  /* The day's tooltip: its weekday and date, then each line's mark, name and figure. */
+  .chart-tip {
+    position: absolute;
+    top: 0;
+    left: 0;
+    min-width: 176px;
+    padding: 10px 12px;
+    white-space: nowrap;
+  }
+
+  .chart-tip-date {
+    margin-bottom: 6px;
+    color: var(--ink-muted);
+    font: 500 12px/16px var(--body);
+  }
+
+  .chart-tip-row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .chart-tip-row + .chart-tip-row {
+    margin-top: 2px;
+  }
+
+  .chart-tip-row span {
+    color: var(--ink-muted);
+  }
+
+  .chart-tip-row b {
+    padding-left: 16px;
+    font-weight: 600;
+    text-align: right;
+  }
+
+  .chart-tip-mark {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+  }
+
+  .chart-tip-mark-v {
+    background: var(--ink);
+  }
+
+  .chart-tip-mark-pv {
+    background: var(--control);
   }
 
   .chart-x {

@@ -855,6 +855,16 @@ export const is = {
     visitors: 'Gestir',
     visits: 'Heimsóknir',
     pageviews: 'Síðuflettingar',
+    // The (i) beside each total: its button's name, and what the total counts, as Umami v3.5.1
+    // counts it (decision 100). Visitors are Umami's sessions: a hash of the site, the address,
+    // the browser and a salt that changes each month, so the count is an estimate. A visit is
+    // counted only if it has a page view; page views count every view, repeats included.
+    about: 'Hvað merkir „{metric}“?',
+    explain: {
+      visitors: 'Áætlaður fjöldi einstakra gesta á vefnum á völdu tímabili. Gestur sem notar tvö tæki telst tvisvar.',
+      visits: 'Fjöldi heimsókna á vefinn. Sami gestur getur heimsótt vefinn oftar en einu sinni.',
+      pageviews: 'Fjöldi skipta sem síður á vefnum voru skoðaðar. Endurteknar skoðanir telja með.',
+    },
     // Against the period before, as Umami compares them; `{change}` is „+12%“ or „−8%“.
     change: '{change} frá fyrra tímabili',
     unchanged: 'Óbreytt frá fyrra tímabili',
@@ -862,7 +872,18 @@ export const is = {
     chart: 'Á dag',
     // The chart's numbers as a table, for a screen reader.
     chartTable: 'Gestir og síðuflettingar á dag',
+    // The table's first column, and the name of the chart's day for the keyboard (a slider).
     day: 'Dagur',
+    // The chart's tooltip is headed by the day's weekday and date: „Fimmtudagur 17. des. 2026“.
+    weekdays: {
+      sun: 'Sunnudagur',
+      mon: 'Mánudagur',
+      tue: 'Þriðjudagur',
+      wed: 'Miðvikudagur',
+      thu: 'Fimmtudagur',
+      fri: 'Föstudagur',
+      sat: 'Laugardagur',
+    },
     noVisits: 'Engar heimsóknir á tímabilinu.',
     pages: 'Mest skoðuðu síðurnar',
     page: 'Síða',
