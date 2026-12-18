@@ -1,4 +1,4 @@
-import type { AnalyticsData, AnalyticsResult, RangeDays } from '@/lib/analytics/range';
+import { combine, settled, type AnalyticsData, type AnalyticsResult, type DetailsResult, type RangeDays, type Summary, type SummaryResult } from '@/lib/analytics/range';
 
 // What „Tölfræði“ holds of the figures it has read, while it is open (decision 101). One store per
 // view (AnalyticsView makes it), in memory and nowhere else: it dies with the view, so leaving the
@@ -11,6 +11,8 @@ import type { AnalyticsData, AnalyticsResult, RangeDays } from '@/lib/analytics/
 // - A range's answer fills only that range, so a late answer can never overwrite the range in view.
 // - At most one request per range is under way; asking again joins it. A newer request for a range
 //   (the server's, on a new render) replaces the older one, whose answer is then ignored.
+// - The server's request for the first range comes in two parts: its summary is shown as soon as it
+//   is in, and the whole is held once the details are too. A summary is never held on its own.
 // - Failures are not kept: a failed range says so until it is chosen again, which asks again.
 // - Stale figures whose refresh fails are dropped, never shown as current.
 // - Once closed, nothing is asked and no answer is read.
@@ -20,8 +22,16 @@ export const FRESH_MS = 120_000;
 
 export type Fetcher = (range: RangeDays, signal: AbortSignal) => Promise<AnalyticsResult>;
 
-/** What the view shows for a range. `refreshing`: the figures are a range's own, older than FRESH_MS, and newer ones are on their way. */
-export type RangeView = { state: 'loading' } | { state: 'ok'; data: AnalyticsData; refreshing: boolean } | { state: 'error' } | { state: 'not-configured' };
+/**
+ * What the view shows for a range. `refreshing`: the figures are the range's own, older than
+ * FRESH_MS, and newer ones are on their way. `summary`: the overview of the server's first request,
+ * in while its details are still read, or after they failed.
+ */
+export type RangeView =
+  | { state: 'loading'; summary: Summary | null }
+  | { state: 'ok'; data: AnalyticsData; refreshing: boolean }
+  | { state: 'error'; summary: Summary | null }
+  | { state: 'not-configured' };
 
 type Request = { promise: Promise<boolean>; controller: AbortController | null };
 
@@ -29,7 +39,8 @@ export type AnalyticsStore = ReturnType<typeof createAnalyticsStore>;
 
 export function createAnalyticsStore({ fetcher, clock = () => Date.now(), freshMs = FRESH_MS }: { fetcher: Fetcher; clock?: () => number; freshMs?: number }) {
   const held = new Map<RangeDays, { data: AnalyticsData; fetchedAt: number }>();
-  const failed = new Map<RangeDays, 'error' | 'not-configured'>();
+  const failed = new Map<RangeDays, { status: 'error' | 'not-configured'; summary: Summary | null }>();
+  const partial = new Map<RangeDays, Summary>();
   const underway = new Map<RangeDays, Request>();
   const listeners = new Set<() => void>();
   let open = false;
@@ -43,25 +54,38 @@ export function createAnalyticsStore({ fetcher, clock = () => Date.now(), freshM
     return entry !== undefined && clock() - entry.fetchedAt < freshMs;
   };
 
-  /** Follows one request for `range` and, if it is still that range's latest when it ends, keeps what it brought. */
-  function track(range: RangeDays, source: Promise<AnalyticsResult>, controller: AbortController | null, fetchedAt?: number): Promise<boolean> {
+  /**
+   * Follows one request for `range` and, if it is still that range's latest when it ends, keeps what
+   * it brought. `summary`: the request's first part, shown while the rest is read.
+   */
+  function track(range: RangeDays, source: PromiseLike<AnalyticsResult>, controller: AbortController | null, fetchedAt?: number, summary?: PromiseLike<SummaryResult>): Promise<boolean> {
     underway.get(range)?.controller?.abort();
+    partial.delete(range);
     const request: Request = { controller, promise: Promise.resolve(false) };
-    request.promise = source
-      .catch((): AnalyticsResult => ({ status: 'error' }))
-      .then((result) => {
-        if (!open || underway.get(range) !== request) return false;
-        underway.delete(range);
-        if (result.status === 'ok') {
-          held.set(range, { data: result.data, fetchedAt: Math.min(clock(), fetchedAt ?? Infinity) });
-          failed.delete(range);
-        } else {
-          held.delete(range);
-          failed.set(range, result.status);
-        }
+    const current = () => open && underway.get(range) === request;
+    if (summary) {
+      void settled(summary).then((first) => {
+        if (!current() || first.status !== 'ok') return;
+        partial.set(range, first.data);
         notify();
-        return result.status === 'ok';
       });
+    }
+    // `settled`: a real promise around the source, which React hands over as a thenable whose `then` returns nothing.
+    request.promise = settled(source).then((result) => {
+      if (!current()) return false;
+      underway.delete(range);
+      const shown = partial.get(range) ?? null;
+      partial.delete(range);
+      if (result.status === 'ok') {
+        held.set(range, { data: result.data, fetchedAt: Math.min(clock(), fetchedAt ?? Infinity) });
+        failed.delete(range);
+      } else {
+        held.delete(range);
+        failed.set(range, { status: result.status, summary: result.status === 'error' ? shown : null });
+      }
+      notify();
+      return result.status === 'ok';
+    });
     underway.set(range, request);
     notify();
     return request.promise;
@@ -87,6 +111,7 @@ export function createAnalyticsStore({ fetcher, clock = () => Date.now(), freshM
       underway.clear();
       held.clear();
       failed.clear();
+      partial.clear();
       listeners.clear();
     },
     subscribe(listener: () => void): () => void {
@@ -97,7 +122,8 @@ export function createAnalyticsStore({ fetcher, clock = () => Date.now(), freshM
       const entry = held.get(range);
       if (entry) return { state: 'ok', data: entry.data, refreshing: underway.has(range) };
       const failure = failed.get(range);
-      return failure ? { state: failure } : { state: 'loading' };
+      if (failure) return failure.status === 'error' ? { state: 'error', summary: failure.summary } : { state: 'not-configured' };
+      return { state: 'loading', summary: partial.get(range) ?? null };
     },
     /** Whether a request for `range` is under way. */
     busy(range: RangeDays): boolean {
@@ -122,13 +148,13 @@ export function createAnalyticsStore({ fetcher, clock = () => Date.now(), freshM
       return load(range);
     },
     /**
-     * The server's own request for the range the page was rendered with, started at `requestedAt`
-     * (server time). Its figures count as that old, so a page brought back from the browser's
-     * history with old figures shows them as stale and asks again.
+     * The server's own request for the range the page was rendered with, in its two parts, started at
+     * `requestedAt` (server time). Its figures count as that old, so a page brought back from the
+     * browser's history with old figures shows them as stale and asks again.
      */
-    seed(range: RangeDays, source: Promise<AnalyticsResult>, requestedAt: number): Promise<boolean> {
+    seed(range: RangeDays, parts: { summary: PromiseLike<SummaryResult>; details: PromiseLike<DetailsResult> }, requestedAt: number): Promise<boolean> {
       if (!open) return Promise.resolve(false);
-      return track(range, source, null, requestedAt).then((ok) => {
+      return track(range, combine(parts.summary, parts.details), null, requestedAt, parts.summary).then((ok) => {
         if (ok && !isFresh(range)) void load(range);
         return ok;
       });

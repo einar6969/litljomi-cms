@@ -4,7 +4,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { umamiDateRange, windowDates, type AnalyticsResult, type RangeDays } from '@/lib/analytics/range';
+import { umamiDateRange, windowDates, type AnalyticsResult, type DetailsResult, type RangeDays, type SummaryResult } from '@/lib/analytics/range';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -91,12 +91,28 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-/** Renders the view with the server's request for `range`, and returns how to answer it. */
+/** Renders the view with the server's request for `range`, and returns how to answer it: both parts, or each. */
 async function open(range: RangeDays = 30) {
-  let answer!: (result: AnalyticsResult) => void;
-  const initial = new Promise<AnalyticsResult>((resolve) => (answer = resolve));
-  await act(async () => root.render(<AnalyticsView tenantSlug="acme" initialRange={range} initial={initial} requestedAt={NOW} />));
-  return async (result: AnalyticsResult) => act(async () => answer(result));
+  let first!: (result: SummaryResult) => void;
+  let rest!: (result: DetailsResult) => void;
+  const summary = new Promise<SummaryResult>((resolve) => (first = resolve));
+  const details = new Promise<DetailsResult>((resolve) => (rest = resolve));
+  await act(async () => root.render(<AnalyticsView tenantSlug="acme" initialRange={range} summary={summary} details={details} requestedAt={NOW} />));
+  const answer = async (result: AnalyticsResult) =>
+    act(async () => {
+      if (result.status !== 'ok') {
+        first(result);
+        rest(result);
+        return;
+      }
+      const { pages, referrers, contacts, ...overview } = result.data;
+      first({ status: 'ok', data: overview });
+      rest({ status: 'ok', data: { pages, referrers, contacts } });
+    });
+  return Object.assign(answer, {
+    summary: (result: SummaryResult) => act(async () => first(result)),
+    details: (result: DetailsResult) => act(async () => rest(result)),
+  });
 }
 
 const stats = () => container.querySelector<HTMLElement>('[data-testid="analytics"]')!;
@@ -126,6 +142,37 @@ describe('AnalyticsView', () => {
     expect(text()).toContain('3.030');
     expect(container.querySelector('.ph')).toBeNull();
     expect(container.querySelector('.chart-svg')).not.toBeNull();
+  });
+
+  it("fills the overview when the server's summary is in, and the lists when the details are", async () => {
+    const answer = await open(30);
+    const whole = figures(30);
+    if (whole.status !== 'ok') throw new Error();
+    const { pages, referrers, contacts, ...overview } = whole.data;
+    await answer.summary({ status: 'ok', data: overview });
+    expect(stats().dataset.state).toBe('summary');
+    expect(stats().getAttribute('aria-busy')).toBe('true');
+    expect(container.querySelector('.stats-value')?.textContent).toBe('3.030');
+    expect(container.querySelector('.chart-svg')).not.toBeNull();
+    expect(container.querySelectorAll('.stats-rank .ph-name').length).toBeGreaterThan(0);
+    expect(container.querySelectorAll('.stats-contacts .ph')).toHaveLength(3);
+    await answer.details({ status: 'ok', data: { pages, referrers, contacts } });
+    expect(stats().dataset.state).toBe('ok');
+    expect(container.querySelector('.ph')).toBeNull();
+    expect(text()).toContain('google.com');
+  });
+
+  it('keeps the overview and says the failure in the lists\' place when only the details fail', async () => {
+    const answer = await open(30);
+    const whole = figures(30);
+    if (whole.status !== 'ok') throw new Error();
+    const { pages: _p, referrers: _r, contacts: _c, ...overview } = whole.data;
+    await answer.summary({ status: 'ok', data: overview });
+    await answer.details({ status: 'error' });
+    expect(stats().dataset.state).toBe('error');
+    expect(container.querySelector('.stats-value')?.textContent).toBe('3.030');
+    expect(container.querySelector('.stats-grid')).toBeNull();
+    expect(container.querySelector('[data-testid="analytics-notice"]')?.textContent).toBe('Ekki tókst að sækja tölfræðina. Reyndu aftur eftir smástund.');
   });
 
   it('shows placeholders, never the figures in view, for a range not yet held; then its own; and a held range at once', async () => {

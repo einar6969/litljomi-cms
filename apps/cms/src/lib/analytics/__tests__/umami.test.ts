@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONTACT_EVENTS } from '../range';
-import { loadAnalytics } from '../umami';
+import { loadAnalytics, startAnalytics } from '../umami';
 
 const ID = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const BASE = 'https://umami.test';
@@ -111,7 +111,7 @@ describe('loadAnalytics', () => {
     for (const { url } of calls) for (const key of url.searchParams.keys()) expect(allowed).toContain(key);
   });
 
-  it('asks all five at once', async () => {
+  it('asks one question at a time, never two at once: stats, pageviews, then pages, referring sites, events', async () => {
     let open = 0;
     let most = 0;
     answer = async (url) => {
@@ -122,9 +122,9 @@ describe('loadAnalytics', () => {
       return umami(url);
     };
     await loadAnalytics(ID, 30, NOW);
-    expect(most).toBe(5);
+    expect(most).toBe(1);
+    expect(calls.map(({ url }) => `${url.pathname.split('/').pop()}${url.searchParams.get('type') ? `:${url.searchParams.get('type')}` : ''}`)).toEqual(['stats', 'pageviews', 'metrics:path', 'metrics:referrer', 'metrics:event']);
   });
-
   it('reads the totals, the days, the pages, the referring sites and the contact actions', async () => {
     const result = await loadAnalytics(ID, 7, NOW);
     if (result.status !== 'ok') throw new Error(result.status);
@@ -215,5 +215,54 @@ describe('loadAnalytics', () => {
     vi.stubEnv('UMAMI_API_KEY', 'another-key');
     await loadAnalytics(ID, 30, NOW);
     expect(new Headers(calls[0]!.init.headers).get('authorization')).toBe('Bearer another-key');
+  });
+});
+
+describe('startAnalytics', () => {
+  it('gives the summary (totals and days) first, and asks for the details only once it is in', async () => {
+    const { summary, details } = startAnalytics(ID, 7, NOW);
+    const first = await summary;
+    expect(first).toMatchObject({ status: 'ok', data: { range: 7, totals: { visitors: 133 }, previous: { visitors: 140 } } });
+    if (first.status !== 'ok') throw new Error(first.status);
+    expect(first.data.days).toHaveLength(8);
+    expect(Object.keys(first.data).sort()).toEqual(['days', 'previous', 'range', 'totals']);
+    // The details' first question waits for the summary's last answer.
+    const asked = calls.map(({ url }) => url.pathname.split('/').pop());
+    expect(asked.slice(0, 2)).toEqual(['stats', 'pageviews']);
+    const rest = await details;
+    expect(rest).toMatchObject({ status: 'ok', data: { pages: [{ name: '/' }, { name: '/verk' }], referrers: [{ name: 'google.com' }] } });
+    if (rest.status !== 'ok') throw new Error(rest.status);
+    expect(Object.keys(rest.data).sort()).toEqual(['contacts', 'pages', 'referrers']);
+    expect(calls).toHaveLength(5);
+  });
+
+  it.each([
+    ['stats', 1],
+    ['pageviews', 2],
+  ])('fails the details without asking Umami for them when the summary fails at %s', async (failing, asked) => {
+    answer = (url) => (url.pathname.endsWith(`/${failing}`) ? new Response('down', { status: 502 }) : umami(url));
+    const { summary, details } = startAnalytics(ID, 30, NOW);
+    expect(await summary).toEqual({ status: 'error' });
+    expect(await details).toEqual({ status: 'error' });
+    expect(calls).toHaveLength(asked);
+    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
+  });
+
+  it('keeps the summary when only the details fail; the whole result is then a failure', async () => {
+    answer = (url) => (url.searchParams.get('type') === 'referrer' ? new Response('down', { status: 502 }) : umami(url));
+    const { summary, details } = startAnalytics(ID, 30, NOW);
+    expect((await summary).status).toBe('ok');
+    expect(await details).toEqual({ status: 'error' });
+    // The events are not asked for after the referring sites failed.
+    expect(calls.map(({ url }) => url.searchParams.get('type'))).toEqual([null, null, 'path', 'referrer']);
+    expect(await loadAnalytics(ID, 30, NOW)).toEqual({ status: 'error' });
+  });
+
+  it('says both parts are not configured, and asks nothing', async () => {
+    vi.stubEnv('UMAMI_API_KEY', '');
+    const { summary, details } = startAnalytics(ID, 30, NOW);
+    expect(await summary).toEqual({ status: 'not-configured' });
+    expect(await details).toEqual({ status: 'not-configured' });
+    expect(calls).toEqual([]);
   });
 });

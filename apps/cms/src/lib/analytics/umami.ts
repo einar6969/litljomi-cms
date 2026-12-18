@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type RangeDays, type Ranked, type Totals } from './range';
+import { combine, CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type DetailsResult, type RangeDays, type Ranked, type SummaryResult, type Totals } from './range';
 
 // The site's figures for the editor's „Tölfræði“ page (decision 100, §1.3), read from Litljómi's
 // own Umami on each request and never stored here: no cache, no table. Server-only, and without the
@@ -20,6 +20,13 @@ import { CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type
 
 /** The timezone of every request: days begin and end at midnight in Reykjavík. */
 export const TIMEZONE = 'Atlantic/Reykjavik';
+
+// One request at a time, never in parallel. Umami runs as a Netlify function, and Netlify gives each
+// request an instance of its own: a warm instance answers in about 0.7 s, a cold one in about 8.5 s
+// (Umami's Netlify function logs, 2026-12-18). Tracking traffic keeps about one instance warm, so the
+// five requests in parallel that this loader first made needed four cold starts, and a first load
+// took 9–10 s; a keep-alive heartbeat didn't help (a cold start 8 s after warm pings). One after the
+// other, they all reach the warm instance: about 5 × 0.7 s, the overview after the first two.
 
 /** How long one request to Umami may take before the page says the figures could not be read. */
 // 10 s: Netlify's own limit for a request to the Umami instance. A cold instance took over 5 s on
@@ -93,28 +100,34 @@ const dayOf = (x: string): string | null => /^(\d{4}-\d{2}-\d{2})/.exec(x)?.[1] 
 const pick = ({ visitors, visits, pageviews }: Totals): Totals => ({ visitors, visits, pageviews });
 const ranked = (rows: z.infer<typeof rowsSchema>): Ranked[] => rows.filter((row): row is { x: string; y: number } => typeof row.x === 'string' && row.x !== '').map((row) => ({ name: row.x, visitors: row.y }));
 
+/** The two parts of a range's figures, each a promise that never rejects (`startAnalytics`). */
+export type AnalyticsParts = { summary: Promise<SummaryResult>; details: Promise<DetailsResult> };
+
 /**
- * The website's figures for the last `range` days. `websiteId` must come from the module of the
- * tenant resolved for the request, never from the request. Not configured: the address or key is
- * missing. Error: any request failed, timed out or answered in another shape; the page then says
- * so in its own panel, and nothing else waits on Umami.
+ * The website's figures for the last `range` days, in two parts read one after the other: the
+ * summary (stats, then pageviews: the totals and the days) and then the details (metrics by path,
+ * by referrer, then by event: the lists and the contact actions). One request at a time, so a page
+ * fills its overview after two answers. The details are asked for only once the summary is in; if
+ * the summary fails, the details fail too without asking Umami anything, and if one of the details
+ * fails, the rest are not asked for.
+ *
+ * `websiteId` must come from the module of the tenant resolved for the request, never from the
+ * request. Not configured: the address or key is missing (both parts say so, and nothing is asked).
+ * Error: a request failed, timed out or answered in another shape; the page then says so in its own
+ * place, and nothing else waits on Umami.
  */
-export async function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date()): Promise<AnalyticsResult> {
+export function startAnalytics(websiteId: string, range: RangeDays, now: Date = new Date()): AnalyticsParts {
   const settings = config();
-  if (!settings) return { status: 'not-configured' };
-  if (!UUID.test(websiteId)) return { status: 'error' };
+  if (!settings) return { summary: Promise.resolve({ status: 'not-configured' }), details: Promise.resolve({ status: 'not-configured' }) };
+  if (!UUID.test(websiteId)) return { summary: Promise.resolve({ status: 'error' }), details: Promise.resolve({ status: 'error' }) };
   const { base, key } = settings;
   const { startAt, endAt } = umamiDateRange(range, now);
   const window = { startAt: String(startAt), endAt: String(endAt), timezone: TIMEZONE };
   const path = (endpoint: string) => `/api/websites/${websiteId}/${endpoint}`;
-  try {
-    const [stats, series, pages, referrers, events] = await Promise.all([
-      ask(base, key, path('stats'), window, statsSchema),
-      ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema),
-      ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema),
-    ]);
+
+  const summary = failingAs(async (): Promise<SummaryResult> => {
+    const stats = await ask(base, key, path('stats'), window, statsSchema);
+    const series = await ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema);
     const byDay = new Map<string, Day>(windowDates(startAt, endAt).map((date) => [date, { date, visitors: 0, pageviews: 0 }]));
     for (const { x, y } of series.pageviews) {
       const day = byDay.get(dayOf(x) ?? '');
@@ -124,13 +137,35 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
       const day = byDay.get(dayOf(x) ?? '');
       if (day) day.visitors += y;
     }
-    const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
-    return {
-      status: 'ok',
-      data: { range, totals: pick(stats), previous: pick(stats.comparison), days: [...byDay.values()], pages: ranked(pages), referrers: ranked(referrers), contacts },
-    };
+    return { status: 'ok', data: { range, totals: pick(stats), previous: pick(stats.comparison), days: [...byDay.values()] } };
+  });
+
+  const details = summary.then((first) =>
+    first.status !== 'ok'
+      ? first
+      : failingAs(async (): Promise<DetailsResult> => {
+          const pages = await ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema);
+          const referrers = await ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema);
+          const events = await ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema);
+          const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
+          return { status: 'ok', data: { pages: ranked(pages), referrers: ranked(referrers), contacts } };
+        }),
+  );
+  return { summary, details };
+}
+
+/** Runs one part; anything it throws is that part's failure, logged by which request and why only. */
+async function failingAs<T>(read: () => Promise<T>): Promise<T | { status: 'error' }> {
+  try {
+    return await read();
   } catch (error) {
     console.error(`analytics: umami ${error instanceof UmamiError ? error.message : 'failed'}`);
     return { status: 'error' };
   }
+}
+
+/** The whole of a range's figures, both parts read as `startAnalytics` reads them: for the page's route. */
+export function loadAnalytics(websiteId: string, range: RangeDays, now: Date = new Date()): Promise<AnalyticsResult> {
+  const { summary, details } = startAnalytics(websiteId, range, now);
+  return combine(summary, details);
 }

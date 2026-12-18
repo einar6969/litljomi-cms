@@ -4,7 +4,7 @@ import { AnalyticsView } from '@/editor/analytics/AnalyticsView';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { parseRange } from '@/lib/analytics/range';
-import { loadAnalytics } from '@/lib/analytics/umami';
+import { startAnalytics } from '@/lib/analytics/umami';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getAnalyticsWebsiteId } from '@/modules/registry';
 import { TopBar } from '@/ui/TopBar';
@@ -40,7 +40,7 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   if (!websiteId) notFound();
   const range = parseRange((await searchParams).dagar);
   const requestedAt = Date.now();
-  const initial = loadAnalytics(websiteId, range, new Date(requestedAt));
+  const { summary, details } = startAnalytics(websiteId, range, new Date(requestedAt));
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
     <>
@@ -52,7 +52,7 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
             <p className="lede">{t.analytics.lede}</p>
           </div>
         </div>
-        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} initial={initial} requestedAt={requestedAt} />
+        <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} summary={summary} details={details} requestedAt={requestedAt} />
       </main>
     </>
   );

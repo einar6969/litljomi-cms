@@ -93,7 +93,8 @@ describe('the analytics page', () => {
     const element = await page('acme', { websiteId: OTHER, website: OTHER, path: '/admin', referrer: 'x', dagar: '7' });
     const [view] = find(element, AnalyticsView);
     expect(view?.props).toMatchObject({ tenantSlug: 'acme', initialRange: 7 });
-    expect(await (view!.props.initial as Promise<unknown>)).toMatchObject({ status: 'ok', data: { range: 7 } });
+    expect(await (view!.props.summary as Promise<unknown>)).toMatchObject({ status: 'ok', data: { range: 7 } });
+    expect(await (view!.props.details as Promise<unknown>)).toMatchObject({ status: 'ok', data: { pages: [] } });
     expect(fetchMock).toHaveBeenCalledTimes(5);
     for (const [input] of fetchMock.mock.calls) {
       const url = new URL(input as string);
