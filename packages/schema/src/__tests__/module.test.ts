@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BRAND_MARK_MAX_BYTES, defineModule, defineType, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
+import { BRAND_MARK_MAX_BYTES, defineModule, defineType, ENTRY_ICONS, entryViews, isSingleton, newsType, RESERVED_TYPE_NAMES, structureItems, text, type ModuleManifest } from '../index.ts';
 
 describe('newsType', () => {
   it('has the library shape', () => {
@@ -176,6 +176,31 @@ describe('structure (M2-09; spec §3.2)', () => {
     ).toThrow(/structure: group "G" is listed twice/);
     expect(() => defineModule(manifest([{ type: 'news', label: ' ' }]))).toThrow(/structure: type "news" has no label/);
     expect(() => defineModule(manifest([{ group: '', items: [{ type: 'news', label: 'A' }] }]))).toThrow(/structure: a group has no label/);
+  });
+});
+
+describe('how a list is shown and added to (views, create, icon)', () => {
+  const type = defineType({ name: 'work', version: 1, label: 'W', fields: { title: text({ label: 'T' }) }, preview: { title: 'title' }, orderBy: 'manual' });
+  const m = (item: Record<string, unknown>): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T' }, types: [type], structure: [{ type: 'work', label: 'Verk', ...item } as ModuleManifest['structure'][number]], site: {} });
+
+  it('is a table without them, and the module’s views in their order with them', () => {
+    expect(entryViews(defineModule(m({})), 'work')).toEqual(['table']);
+    expect(entryViews(defineModule(m({ views: ['grid', 'table'], create: 'Nýtt verk', icon: 'layers' })), 'work')).toEqual(['grid', 'table']);
+    expect(entryViews(m({}), 'unlisted')).toEqual(['table']);
+  });
+
+  it('refuses views that are empty, unknown or named twice', () => {
+    for (const views of [[], ['gallery'], ['table', 'table']]) expect(() => defineModule(m({ views }))).toThrow(/views must be one or more of table, grid, cards, each once/);
+  });
+
+  it('refuses an empty create and an unknown icon', () => {
+    expect(() => defineModule(m({ create: ' ' }))).toThrow(/empty create/);
+    expect(() => defineModule(m({ icon: 'trash' }))).toThrow(/unknown icon "trash"/);
+    for (const icon of ENTRY_ICONS) expect(() => defineModule(m({ icon }))).not.toThrow();
+  });
+
+  it('refuses them on a single page, which is never listed or made', () => {
+    for (const extra of [{ views: ['table'] }, { create: 'Nýtt' }, { icon: 'file' }]) expect(() => defineModule(m({ singleton: true, ...extra }))).toThrow(/is a single page/);
   });
 });
 

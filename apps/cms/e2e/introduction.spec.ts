@@ -28,9 +28,9 @@ const side = (page: Page) => page.locator('aside.side');
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** Creates an entry of the type from its list, named, and goes back to the list. */
-async function create(page: Page, type: string, label: string, name: string) {
+async function create(page: Page, type: string, button: string, label: string, name: string) {
   await page.goto(`/t/tort/${type}`);
-  await page.getByRole('button', { name: t.entries.new }).first().click();
+  await page.getByRole('button', { name: button }).click();
   await page.waitForURL(new RegExp(`/t/tort/${type}/[0-9a-f-]{36}$`));
   await page.getByLabel(label).fill(name);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
@@ -43,9 +43,9 @@ test('an introduction above its list, and two lists in one place', async ({ page
   await submitSignIn(page, email, PERSONA_PASSWORD);
   await page.waitForURL('**/t/tort');
   const [one, two] = [`Skaðabætur ${run}`, `Tryggingar ${run}`];
-  await create(page, 'practice-area', 'Heiti', one);
-  await create(page, 'practice-area', 'Heiti', two);
-  await create(page, 'lawyer', 'Nafn', `Lögmaður ${run}`);
+  await create(page, 'practice-area', 'Nýtt starfssvið', 'Heiti', one);
+  await create(page, 'practice-area', 'Nýtt starfssvið', 'Heiti', two);
+  await create(page, 'lawyer', 'Nýr lögmaður', 'Nafn', `Lögmaður ${run}`);
 
   await test.step('two lists, one item in the sidebar, a tab each, and an entry goes back to its own', async () => {
     const tabs = page.getByRole('navigation', { name: 'Starfsfólk' });
@@ -60,7 +60,7 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await page.goBack();
     await page.getByRole('link', { name: `Lögmaður ${run}` }).click();
     await expect(page.locator('.bar-back')).toContainText('Lögmenn');
-    await expect(page.locator('.bar-tabs')).toHaveCount(0);
+    await expect(tabs).toHaveCount(0);
     await expect(side(page).getByRole('link', { name: 'Starfsfólk' })).toHaveAttribute('aria-current', 'page');
   });
 

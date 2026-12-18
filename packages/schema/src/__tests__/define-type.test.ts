@@ -272,6 +272,13 @@ describe('sections', () => {
     expect(() => defineType({ ...base, sections: [{ label: ' ', fields: ['lead'] }] })).toThrow(/without a label/);
   });
 
+  it('can have a line of help and two columns, and refuse an empty help and any other number', () => {
+    const sections = [{ label: 'A', fields: ['lead', 'when'] as const, help: 'Í fæti vefsins.', columns: 2 as const }];
+    expect(defineType({ ...base, sections }).sections).toEqual(sections);
+    expect(() => defineType({ ...base, sections: [{ label: 'A', fields: ['lead'], help: ' ' }] })).toThrow(/empty help/);
+    expect(() => defineType({ ...base, sections: [{ label: 'A', fields: ['lead'], columns: 3 as 2 }] })).toThrow(/only have 2 columns/);
+  });
+
   it('change neither validation nor the query columns', () => {
     const plain = defineType(base);
     const sectioned = defineType({ ...base, sections: [{ label: 'A', fields: ['lead'] }] });

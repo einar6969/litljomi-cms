@@ -7,7 +7,7 @@ import { Icon } from '@/ui/Icon';
 import { OneLine } from '@/ui/OneLine';
 import type { FieldProps } from '../field-registry';
 import { useRefusedItems } from '../refused-items';
-import { Grip, useDragOrder, useSettle } from './drag-order';
+import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
 import { ListFrame, useFocusItem } from './ListFrame';
 import { fill, useListItems } from './list-items';
 

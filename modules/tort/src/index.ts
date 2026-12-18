@@ -205,11 +205,11 @@ export default defineModule({
         {
           workspace: 'Starfsfólk',
           items: [
-            { type: 'lawyer', label: 'Lögmenn' },
-            { type: 'staff', label: 'Aðrir starfsmenn' },
+            { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' },
+            { type: 'staff', label: 'Aðrir starfsmenn', create: 'Nýr starfsmaður', icon: 'user' },
           ],
         },
-        { type: 'practice-area', label: 'Starfssvið', intro: { type: 'practice-page', label: 'Inngangur að starfssviðum', publish: 'Birta inngang' } },
+        { type: 'practice-area', label: 'Starfssvið', create: 'Nýtt starfssvið', icon: 'briefcase', intro: { type: 'practice-page', label: 'Inngangur að starfssviðum', publish: 'Birta inngang' } },
       ],
     },
     {

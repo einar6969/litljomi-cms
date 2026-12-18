@@ -62,7 +62,7 @@ type TabsProps = {
 };
 
 /**
- * A workspace's tabs, under the bar's row: one link per page, saying in words which of them has changes
+ * A workspace's tabs, under its heading: one link per page, saying in words which of them has changes
  * that are not on the site, and which has changes that are only in this browser tab (a save that did
  * not go through). Links, not a tab list: each page has its own address.
  */
@@ -79,7 +79,7 @@ export function WorkspaceTabs({ label, pages, current, unpublished, userId }: Ta
     if (box && tab && tab.offsetLeft + tab.offsetWidth > box.clientWidth) box.scrollLeft = tab.offsetLeft + tab.offsetWidth - box.clientWidth;
   }, []);
   return (
-    <nav ref={nav} className="tabs bar-tabs" aria-label={label}>
+    <nav ref={nav} className="tabs tabs-joined" aria-label={label}>
       <ul>
         {pages.map((page) => {
           const here = page.type === current;

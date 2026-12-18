@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@/i18n/is';
 
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => {
@@ -11,6 +12,8 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn() }),
   usePathname: () => '/',
 }));
+const cookie = vi.hoisted(() => ({ view: undefined as string | undefined }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: (name: string) => (name === 'entry_view' && cookie.view ? { name, value: cookie.view } : undefined) }) }));
 // `prefetch` is shown as data-prefetch, so the tests see which links are not prefetched.
 vi.mock('next/link', () => ({
   useLinkStatus: () => ({ pending: false }),
@@ -110,14 +113,14 @@ vi.mock('@/lib/supabase/server', () => ({
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as 'active' | 'suspended' };
 const tenancy = vi.hoisted(() => ({ tenant: null as unknown }));
 vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/tenant')>()), currentTenant: vi.fn(async () => tenancy.tenant) }));
-const structure = vi.hoisted(() => ({ singleton: false, orderBy: 'date', known: true, dated: false, media: false, detail: false }));
+const structure = vi.hoisted(() => ({ views: undefined as string[] | undefined, singleton: false, orderBy: 'date', known: true, dated: false, media: false, detail: false }));
 vi.mock('@/modules/registry', () => ({
   getType: () => (structure.known ? { name: 'news', label: 'Fréttir', version: 1, orderBy: structure.orderBy, preview: { title: 'title', ...(structure.media ? { media: 'image' } : {}), ...(structure.detail ? { detail: 'job' } : {}) }, fields: { title: { label: 'Titill' }, image: { label: 'Mynd', kind: 'image' }, job: { label: 'Starfsheiti', kind: 'text' }, ...(structure.dated ? { date: { label: 'Dagsetning', kind: 'date' } } : {}) } } : undefined),
-  getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton }], site: {} }),
+  getModule: () => ({ branding: {}, structure: [{ type: 'news', label: 'Fréttir', singleton: structure.singleton, ...(structure.views ? { views: structure.views } : {}) }], site: {} }),
 }));
 
 // The row picture loads in the browser; here it shows which file it was given.
-vi.mock('@/editor/EntryThumb', () => ({ EntryThumb: ({ assetId }: { assetId: string | null }) => <i data-thumb={assetId ?? ''} /> }));
+vi.mock('@/editor/EntryThumb', () => ({ useEntryPictures: () => ({}), EntryPicture: ({ assetId }: { assetId: string | null }) => <i data-thumb={assetId ?? ''} /> }));
 
 const { default: EntryListPage, generateMetadata } = await import('../page');
 
@@ -446,7 +449,7 @@ describe('the status tabs\' counts and the summary line', () => {
   });
 
   it('says how many entries the list holds, in the singular for 1, 21 …, and how many it shows when cut', async () => {
-    rows.counts = { draft: 1, published: 0, changed: 0, unpublished: 0 };
+    rows.counts = { draft: 0, published: 1, changed: 0, unpublished: 0 };
     expect(await render()).toContain('<p class="lede" aria-live="polite">1 færsla</p>');
     rows.counts = { draft: 0, published: 14, changed: 0, unpublished: 0 };
     expect(await render()).toContain('<p class="lede" aria-live="polite">14 færslur</p>');
@@ -458,10 +461,20 @@ describe('the status tabs\' counts and the summary line', () => {
     expect(await render({ status: 'draft' })).toContain('<p class="lede" aria-live="polite">5 færslur</p>');
     // The list's 200 rows, of more.
     rows.data = Array.from({ length: 200 }, (_, i) => ({ id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`, slug: null, title: `F${i}`, status: 'published', updated_at: '2026-11-03T12:00:00Z' }));
-    rows.counts = { draft: 3, published: 240, changed: 0, unpublished: 0 };
+    rows.counts = { draft: 0, published: 240, changed: 0, unpublished: 3 };
     expect(await render()).toContain('<p class="lede" aria-live="polite">Sýni 200 af 243 færslum</p>');
-    rows.counts = { draft: 1, published: 240, changed: 0, unpublished: 0 };
+    rows.counts = { draft: 0, published: 240, changed: 0, unpublished: 1 };
     expect(await render()).toContain('<p class="lede" aria-live="polite">Sýni 200 af 241 færslu</p>');
+  });
+
+  it('adds what waits, in the singular for 1, 21 …, and leaves it out of a narrowed list', async () => {
+    const part = (tone: string, text: string) => `<span class="lede-part" data-tone="${tone}">${text}</span>`;
+    rows.counts = { draft: 2, published: 9, changed: 1, unpublished: 0 };
+    expect(await render()).toContain(`12 færslur${part('warning', '1 með óbirtum breytingum')}${part('draft', '2 uppköst')}</p>`);
+    rows.counts = { draft: 21, published: 0, changed: 0, unpublished: 0 };
+    expect(await render()).toContain(`21 færsla${part('draft', '21 uppkast')}</p>`);
+    expect(await render({ status: 'draft' })).not.toContain('lede-part');
+    expect(await render({ q: 'kaka' })).not.toContain('lede-part');
   });
 
   it('shows no count and no summary when a count fails', async () => {
@@ -507,5 +520,56 @@ describe('the contextual column (preview.detail)', () => {
     const html = await render();
     expect(html).not.toContain('w-detail');
     expect(html).not.toContain('row-detail');
+  });
+});
+
+// Decision 103.3: which views a list has is its module's, and the one shown is the cookie's.
+describe('the views of a list', () => {
+  const row = { id: ENTRY_ID, slug: null, title: 'Ein', status: 'published', updated_at: '2026-11-03T12:00:00Z' };
+  beforeEach(() => {
+    rows.data = [row];
+  });
+  afterEach(() => {
+    cookie.view = undefined;
+    structure.views = undefined;
+  });
+
+  it('is a table without a switch for a module that names none, whatever the cookie says', async () => {
+    cookie.view = 'grid';
+    const html = await render();
+    expect(html).toContain('<table');
+    expect(html).not.toContain('class="views"');
+  });
+
+  it('is drawn in the first view, and in the remembered one when the module offers it', async () => {
+    structure.views = ['table', 'grid'];
+    expect(await render()).toContain('<table');
+    cookie.view = 'grid';
+    const html = await render();
+    expect(html).toContain('class="tiles tiles-grid"');
+    expect(html).not.toContain('<table');
+    expect(html).toMatch(new RegExp(`aria-label="${t.library.view.grid}"[^>]*aria-pressed="true"`));
+    cookie.view = 'cards';
+    expect(await render()).toContain('<table');
+  });
+
+  it('reads the same from the database in either view', async () => {
+    structure.views = ['table', 'grid'];
+    const asked = async () => {
+      rows.tables = [];
+      rows.calls = [];
+      rows.countCalls = [];
+      await render();
+      return { tables: rows.tables, calls: rows.calls, counts: rows.countCalls };
+    };
+    const table = await asked();
+    cookie.view = 'grid';
+    expect(await asked()).toEqual(table);
+  });
+
+  it('has no switch over an empty list', async () => {
+    structure.views = ['table', 'grid'];
+    rows.data = [];
+    expect(await render()).not.toContain('class="views"');
   });
 });

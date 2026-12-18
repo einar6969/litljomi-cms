@@ -7,11 +7,11 @@
     container: stats / inline-size;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
   }
 
   .stats-period {
-    margin: 0;
+    margin: 0 6px;
   }
 
   /* -- The overview -- */
@@ -95,7 +95,8 @@
   }
 
   .stats-h {
-    font: 600 14px/20px var(--display);
+    font: 500 20px/26px var(--brand);
+    letter-spacing: -0.025em;
   }
 
   .stats-empty {

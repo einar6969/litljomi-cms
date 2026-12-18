@@ -1,7 +1,7 @@
 import type { StructureNode } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { getModule } from '@/modules/registry';
-import { editingHref, navSections, sidebarSections, structureLabel } from '../structure';
+import { editingHref, navSections, newEntryTypes, sidebarSections, structureLabel } from '../structure';
 
 const words = { publish: 'p', published: 'q', within: 'r' };
 const structure: StructureNode[] = [
@@ -14,6 +14,21 @@ const structure: StructureNode[] = [
     ],
   },
 ];
+
+describe('the types a new entry can be made of', () => {
+  it('are the lists, in the menu’s order, named and drawn as the module says, by the list’s label where it says nothing', () => {
+    const made: StructureNode[] = [
+      { type: 'work', label: 'Verk', create: 'Nýtt verk', icon: 'layers' },
+      { type: 'home', label: 'Forsíða', singleton: true },
+      { workspace: 'Starfsfólk', items: [{ type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' }, { type: 'staff', label: 'Aðrir' }] },
+    ];
+    expect(newEntryTypes(made)).toEqual([
+      { type: 'work', label: 'Verk', create: 'Nýtt verk', icon: 'layers' },
+      { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' },
+      { type: 'staff', label: 'Aðrir', create: 'Aðrir', icon: 'file' },
+    ]);
+  });
+});
 
 describe('a workspace in the navigation', () => {
   it('is one item in the sidebar, which opens its first page and knows them all', () => {

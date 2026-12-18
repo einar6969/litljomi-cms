@@ -40,8 +40,8 @@ export default async function TenantAccountPage({ params }: Props) {
   const [account, editors] = await Promise.all([loadAccount(await createEditorClient()), editorsOf(tenant.slug)]);
   return (
     <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}` }, { label: t.account.title }]} />
-      <AccountView {...account} sites={[{ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}`, mark: getMark(tenant.slug) }]} editors={{ tenant: tenant.slug, list: editors.ok ? editors : null }} tenantName={tenant.name} signOut={signOut} />
+      <TopBar title={tenant.name} />
+      <AccountView {...account} sites={[{ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}`, mark: getMark(tenant.slug) }]} editors={{ tenant: tenant.slug, list: editors.ok ? editors : null }} signOut={signOut} />
     </>
   );
 }

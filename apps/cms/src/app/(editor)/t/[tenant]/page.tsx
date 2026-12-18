@@ -6,12 +6,12 @@ import { ACTIVITY_DAYS, buildActivity } from '@/editor/activity';
 import { HomeCard, HomeCardLoading } from '@/editor/analytics/HomeCard';
 import { HomeView } from '@/editor/home/HomeView';
 import { Activity, Editors, type People } from '@/editor/home/People';
-import { overviewTypes, parseChangesParam } from '@/editor/overview';
+import { parseChangesParam } from '@/editor/overview';
 import { tenantMetadata } from '@/editor/page-title';
 import { countLibraryFiles } from '@/editor/server/library';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
 import { resolveTopPages } from '@/editor/server/top-pages';
-import { structureLabel } from '@/editor/structure';
+import { newEntryTypes, structureLabel } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { loadSummary } from '@/lib/analytics/umami';
 import { currentUser } from '@/lib/auth/session';
@@ -77,11 +77,11 @@ export default async function TenantHome({ params, searchParams }: Props) {
     },
     { exclude: shown, since: new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000) },
   );
-  const newTypes = overviewTypes(structure).list.map(({ type, label }) => ({ type, label }));
+  const newTypes = newEntryTypes(structure);
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
     <>
-      <TopBar title={t.app.title} home />
+      <TopBar title={t.app.title} />
       <main className="page page-home">
         <HomeView
           tenantSlug={tenant.slug}

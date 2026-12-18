@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
-import { fill } from './list-items';
+import { fill } from './form/lists/list-items';
 
 /** How far the pointer moves before a press is a drag, so a click on a card stays a click. */
 const THRESHOLD = 5;
@@ -23,6 +23,9 @@ export type DragOrder = {
   layer: ReactNode;
 };
 
+/** Whether the items stand in one column, so that the pointer's height decides, not its side. */
+export const inOneColumn = (rects: readonly Pick<DOMRect, 'left'>[]): boolean => rects.every((r) => Math.abs(r.left - rects[0]!.left) < 1);
+
 /** The list's own items, in order: not the items of a list inside one of them. */
 const itemsIn = (root: HTMLElement | null): HTMLElement[] => [...(root?.querySelectorAll<HTMLElement>(':scope > [data-item-key]') ?? [])];
 
@@ -31,8 +34,9 @@ const itemsIn = (root: HTMLElement | null): HTMLElement[] => [...(root?.querySel
  * stays where it is and dims; its picture (`data-drag-picture`) follows the pointer, and a line shows
  * where it will land. Nothing on the page moves until it is dropped, and Escape leaves the order as it
  * was. A mouse may drag the whole card; a finger, which scrolls the page, and a pen only the handle.
+ * `axis`: how the items stand; `auto` looks, for a grid that is one column where it is narrow.
  */
-export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTMLElement | null>; axis: 'grid' | 'list'; gap: number; onMove: (from: number, to: number) => void }): DragOrder {
+export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTMLElement | null>; axis: 'grid' | 'list' | 'auto'; gap: number; onMove: (from: number, to: number) => void }): DragOrder {
   const [dragging, setDragging] = useState<string | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
   const picture = useRef<HTMLDivElement>(null);
@@ -51,12 +55,13 @@ export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTML
       const away = (r: DOMRect) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
       const near = rects.reduce((best, r, i) => (away(r) < away(rects[best]!) ? i : best), 0);
       const r = rects[near]!;
-      const after = axis === 'list' ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
+      const stacked = axis === 'list' || (axis === 'auto' && inOneColumn(rects));
+      const after = stacked ? y > r.top + r.height / 2 : x > r.left + r.width / 2;
       const half = gap / 2;
       return {
         index: near + (after ? 1 : 0),
         mark:
-          axis === 'list'
+          stacked
             ? { left: r.left, top: (after ? r.bottom + half : r.top - half) - 1, width: r.width, height: 2 }
             : { left: (after ? r.right + half : r.left - half) - 1, top: r.top, width: 2, height: r.height },
       };
@@ -160,7 +165,7 @@ export function useDragOrder({ root, axis, gap, onMove }: { root: RefObject<HTML
 const STEP: Record<string, number> = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 };
 
 /** An item's handle: drags it, and moves it with the arrow keys, keeping the focus. */
-export function Grip({ name, index, drag, move, className = '' }: { name: string; index: number; drag: DragOrder; move: (from: number, to: number) => void; className?: string }) {
+export function Grip({ name, index, drag, move, disabled = false, className = '' }: { name: string; index: number; drag: DragOrder; move: (from: number, to: number) => void; disabled?: boolean; className?: string }) {
   const label = fill(t.editor.list.grip, { item: name });
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>) => {
     const step = STEP[e.key];
@@ -178,6 +183,7 @@ export function Grip({ name, index, drag, move, className = '' }: { name: string
       className={`icbtn grip ${className}`.trim()}
       aria-label={label}
       title={label}
+      disabled={disabled}
       onPointerDown={(e) => {
         // The card under it may begin a drag of its own with a mouse.
         e.stopPropagation();

@@ -21,7 +21,8 @@ import { currentTenant, isActive, type MyTenant } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
 import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
-import { TopBar, type Crumb } from '@/ui/TopBar';
+import { PageHeader } from '@/ui/PageHeader';
+import { TopBar } from '@/ui/TopBar';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 import { loadRevisionHistory } from './restore-revision';
@@ -195,9 +196,6 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const list = introducedBy(manifest, type.name);
   const backTo = list ? `${tenantPath}/${encodeURIComponent(list.type)}` : singleton ? tenantPath : `${tenantPath}/${encodeURIComponent(type.name)}#${entryRowId(entryId)}`;
   const backName = singleton && !list ? t.entries.backHome : t.entries.back;
-  const crumbs: Crumb[] = singleton
-    ? [{ label: tenant.name, href: tenantPath, name: backName }, { label: listLabel }]
-    : [{ label: tenant.name, href: tenantPath }, { label: listLabel, href: backTo, name: backName }, { label: title }];
   const back = (
     <Link href={backTo} className="back">
       <Icon name="chevronLeft" />
@@ -211,34 +209,33 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
     const titleField = form.fields.find((f) => f.key === type.preview.title);
     const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
     return (
-      // data-entry: which entry this address shows; a singleton's type address does not carry the id.
-      <main className={workspace || type.columns ? 'page page-ed page-wide' : 'page page-ed'} data-entry={entryId}>
-        <CurrentEntryForm
-          // One form per entry: an address that comes to show another entry starts a new form.
-          key={entryId}
-          {...form}
-          trashable={!singleton}
-          back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName }}
-          kicker={type.label}
-          fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
-          sections={formSections(type, titleInHeading ? type.preview.title : '')}
-          columns={type.columns}
-          workspace={workspace && { ...workspace, current: type.name }}
-          shortcuts={shortcuts}
-        />
-      </main>
+      <>
+        {singleton ? <TopBar title={tenant.name} /> : null}
+        {/* data-entry: which entry this address shows; a singleton's type address does not carry the id. */}
+        <main className={singleton ? 'page page-ed page-single' : 'page page-ed page-entry'} data-entry={entryId}>
+          <CurrentEntryForm
+            // One form per entry: an address that comes to show another entry starts a new form.
+            key={entryId}
+            {...form}
+            trashable={!singleton}
+            back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName, home: singleton && !list }}
+            frame={singleton ? 'page' : 'entry'}
+            fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
+            sections={formSections(type, titleInHeading ? type.preview.title : '')}
+            columns={type.columns}
+            workspace={workspace && { ...workspace, current: type.name }}
+            shortcuts={shortcuts}
+          />
+        </main>
+      </>
     );
   }
   return (
     <>
-      <TopBar title={tenant.name} crumbs={crumbs} saves={false} />
+      <TopBar title={tenant.name} />
       {/* data-entry: which entry this address shows; a singleton's type address does not carry the id. */}
       <main className="page" data-entry={entryId}>
-        <div className="ed-head">
-          {back}
-          {trashed ? <p className="ed-kicker">{type.label}</p> : null}
-          <h1>{trashed ? title : type.label}</h1>
-        </div>
+        <PageHeader title={trashed ? title : type.label} back={back} />
         {trashed ? (
           <TrashedEntry entryId={entryId} />
         ) : (

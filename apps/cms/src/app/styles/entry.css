@@ -1,28 +1,35 @@
 @layer components {
-  /* ---- the entry editor (Phase C, Ritill-Final): the bar, the centred form, its sections ---- */
+  /* ---- the entry editor: the publishing controls and the form ----
+     The controls are one element (EditorBar). Here they are a bar over the form, a surface of its own
+     that stays at the top; an entry of a list has them in a column beside the form from 1280 px (under
+     "a column of their own"); below 1024 px responsive.css divides them between top and bottom. */
   .page.page-ed {
-    max-width: none;
-    padding: 0;
-    gap: 0;
+    gap: 14px;
+    padding-bottom: 140px;
   }
 
-  /* The bar: sticky, its row on the form's 760 px column (plus the page's 48 px each side). */
   .bar {
     position: sticky;
     z-index: 5;
-    top: 0;
-    border-bottom: 1px solid var(--border);
-    background: var(--canvas);
+    top: 12px;
+    border-radius: var(--r-card);
+    background: var(--surface);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
   }
 
   .bar-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    align-content: center;
     gap: 8px;
-    max-width: 856px;
     min-height: 56px;
-    margin: 0 auto;
-    padding: 8px 48px;
+    padding: 8px 10px 8px 16px;
+  }
+
+  .bar-side,
+  .bar-pub {
+    display: contents;
   }
 
   .bar-back {
@@ -41,43 +48,56 @@
     transition: color var(--t-0-out) var(--ease-out);
   }
 
+  /* A single page stands in the sidebar, which is the way out of it. */
+  .bar-back[data-home] {
+    display: none;
+  }
+
   .bar-back:hover {
     color: var(--ink);
     transition-duration: var(--t-0);
   }
 
-  /* The title gives way first: it shrinks and cuts before anything else in the bar. */
+  /* The title gives way first: it takes the room the rest leaves, up to its own width, and cuts. */
   .bar-name {
     display: none;
-    flex: 0 1 220px;
-    min-width: 0;
+    flex: 1 1 0;
+    max-width: max-content;
+    align-items: center;
+    gap: 8px;
+    min-width: 64px;
   }
 
   .bar[data-scrolled] .bar-name {
     display: flex;
-    align-items: center;
-    gap: 8px;
   }
 
-  .bar[data-scrolled] .bar-name::before {
+  /* After the way back, or the workspace's name. */
+  .bar-back:not([data-home]) + .bar-name::before,
+  .bar-of::after {
     content: '/';
     color: var(--border-strong);
+  }
+
+  .bar-of {
+    display: none;
+    gap: 8px;
+    color: var(--ink-muted);
+    font: 400 14px/20px var(--body);
+  }
+
+  @media (min-width: 1280px) {
+    .bar-of {
+      display: flex;
+    }
   }
 
   .bar-title {
     min-width: 0;
     overflow: hidden;
-    font: 600 13px/18px var(--body);
+    font: 600 14px/20px var(--body);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .bar-sep {
-    flex: none;
-    width: 1px;
-    height: 20px;
-    margin: 0 6px;
-    background: var(--border);
   }
 
   .bar-status {
@@ -110,19 +130,35 @@
     white-space: nowrap;
   }
 
-  .bar-gap {
-    flex: 1;
+  /* What can be done stands at the bar's end. */
+  .bar-pub > .bar-icon {
+    margin-left: auto;
+  }
+
+  .bar-say,
+  .ed-toc {
+    display: none;
   }
 
   .bar-icon {
     flex: none;
-    width: 32px;
-    height: 32px;
+    width: 36px;
+    height: 36px;
   }
 
   .bar-icon[aria-expanded='true'] {
     background: var(--border);
     color: var(--ink);
+  }
+
+  /* An icon's word, seen only in the column; it names the button everywhere. */
+  .bar-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 
   .bar-menu {
@@ -136,13 +172,172 @@
   }
 
   .bar-acts .btn {
-    min-height: 32px;
-    padding: 0 12px;
-    font-size: 13px;
+    min-height: 36px;
+    padding: 0 14px;
+  }
+
+  .bar-acts .btn-line {
+    box-shadow: none;
   }
 
   .bar-acts .btn-go {
     min-width: 68px;
+  }
+
+  /* A column of their own: the entry of a list, where the form keeps a good width beside it. */
+  @media (min-width: 1280px) {
+    .page.page-entry {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      grid-template-rows: auto 1fr;
+      gap: 0 14px;
+    }
+
+    .page-entry :is(.bar, .bar-row) {
+      display: contents;
+    }
+
+    .page-entry .bar-back {
+      grid-area: 1 / 1;
+      justify-self: start;
+      margin: 0 0 4px 2px;
+    }
+
+    .page-entry :is(.bar-name, .bar[data-scrolled] .bar-name) {
+      display: none;
+    }
+
+    .page-entry .ed-page {
+      grid-area: 2 / 1;
+    }
+
+    .page-entry .bar-side {
+      grid-area: 1 / 2 / span 2;
+      position: sticky;
+      z-index: 5;
+      top: 28px;
+      align-self: start;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+    }
+
+    .page-entry :is(.bar-pub, .ed-toc) {
+      border-radius: var(--r-surface);
+      background: var(--surface);
+    }
+
+    .page-entry .bar-pub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 8px;
+      padding: 18px;
+      reading-flow: flex-visual;
+    }
+
+    .page-entry .bar-status {
+      flex: 1 0 100%;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .page-entry .bar-state {
+      min-width: 0;
+    }
+
+    .page-entry .bar-state .pill {
+      max-width: 100%;
+    }
+
+    .page-entry .bar-say {
+      display: block;
+      flex: 1 0 100%;
+      color: var(--ink-muted);
+      font-size: 13px;
+      line-height: 19px;
+    }
+
+    .page-entry .bar-acts {
+      flex: 1 0 100%;
+      order: 1;
+    }
+
+    .page-entry .bar-acts .btn {
+      flex: 1;
+      min-height: var(--control-h);
+    }
+
+    /* The history and Meira, under the actions, each with its word. */
+    .page-entry .bar-pub .bar-icon {
+      order: 2;
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 6px;
+      width: auto;
+      min-height: 36px;
+      padding: 0 8px;
+      font: 500 13px/18px var(--body);
+    }
+
+    .page-entry .bar-pub > .bar-icon {
+      margin: 0 auto 0 -8px;
+    }
+
+    .page-entry .bar-pub .bar-icon .ic {
+      width: 16px;
+      height: 16px;
+    }
+
+    .page-entry .bar-word {
+      position: static;
+      width: auto;
+      height: auto;
+      overflow: visible;
+      clip-path: none;
+    }
+
+    .page-entry .ed-toc {
+      display: block;
+      padding: 10px;
+    }
+  }
+
+  /* The way around a long entry's sections (FormParts.SectionNav). */
+  .ed-toc p {
+    padding: 4px 10px 6px;
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .ed-toc a {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 4px 10px;
+    border-radius: 9px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 18px;
+    text-decoration: none;
+  }
+
+  .ed-toc a:is(:hover, [aria-current]) {
+    color: var(--ink);
+  }
+
+  .ed-toc a[aria-current] {
+    background: var(--hover);
+    font-weight: 500;
+  }
+
+  .ed-toc a:focus-visible {
+    outline-offset: -2px;
   }
 
   /* The steps to the site, in the state's place while a request is on its way. */
@@ -216,14 +411,17 @@
     display: none;
   }
 
-  /* Under the bar: what its actions have to say, on the same column. */
+  /* What the bar's actions have to say, under them. */
   .bar-notes {
     display: flex;
+    flex: 1 0 100%;
     flex-direction: column;
     gap: 8px;
-    max-width: 856px;
-    margin: 0 auto;
-    padding: 0 48px 10px;
+    min-width: 0;
+  }
+
+  .bar-notes:empty {
+    display: none;
   }
 
   .bar-strip {
@@ -231,9 +429,9 @@
     flex-wrap: wrap;
     align-items: baseline;
     gap: 4px 12px;
-    margin: 0 -48px -10px;
-    padding: 10px 48px;
-    border-top: 1px solid var(--danger-line);
+    padding: 10px 14px;
+    border: 1px solid var(--danger-line);
+    border-radius: 10px;
     background: var(--danger-bg);
     color: var(--danger-text);
     font: 400 13px/18px var(--body);
@@ -241,14 +439,6 @@
 
   .bar-strip strong {
     font-weight: 600;
-  }
-
-  /* The strip's colour reaches the bar's full width, its content on the column (Ritill-Final). */
-  .bar-strip {
-    box-shadow:
-      0 0 0 100vmax var(--danger-bg),
-      0 -1px 0 100vmax var(--danger-line);
-    clip-path: inset(-1px -100vmax 0);
   }
 
   /* While the steps show, Skýið steps aside (as the canvas has it): out of sight, still the page's
@@ -264,6 +454,19 @@
     }
   }
 
+  /* In the column the steps stand one under another. */
+  @media (min-width: 1280px) {
+    .page-entry .steps {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .page-entry .steps li + li::before {
+      display: none;
+    }
+  }
+
   .bar-strip ul {
     flex-basis: 100%;
     margin: 0;
@@ -275,91 +478,167 @@
     flex-basis: 100%;
   }
 
-  /* The form: no card and no rail, centred at 760 px, sections between hairlines. */
+  /* The form: its heading on the ground, then its sections, each a surface. */
   .ed-page {
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
     width: 100%;
-    max-width: 856px;
-    margin: 0 auto;
-    padding: 40px 48px 140px;
+    min-width: 0;
   }
 
   .ed-form {
     display: flex;
     flex-direction: column;
+    gap: 14px;
     min-width: 0;
   }
 
-  .page-ed .ed-kicker {
-    margin: 0;
-    color: var(--ink-subtle);
-    font: 500 12px/16px var(--mono);
-    letter-spacing: 0;
-    text-transform: none;
-  }
-
   .page-ed .ed-head {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    padding: 4px 6px 10px;
   }
 
   .page-ed .ed-head h1 {
-    font: 600 32px/40px var(--display);
+    font: 500 40px/44px var(--brand);
     letter-spacing: -0.035em;
   }
 
-  /* The title is the heading: the field itself, borderless. A hairline on hover (always on a touch
-     screen) says it can be edited. */
+  /* The title is the heading: the field itself, as wide as its words, with a line under them and the
+     pencil after them. Being typed in, it is a field like any other. */
+  .ed-title-row {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    margin-left: -10px;
+  }
+
   textarea.ed-title {
-    padding: 4px 0;
+    flex: 0 1 auto;
+    width: auto;
+    min-width: 120px;
+    max-width: 100%;
+    padding: 2px 10px 4px;
     border: 0;
-    border-bottom: 1px solid transparent;
-    border-radius: 0;
-    background: transparent;
-    font: 600 32px/40px var(--display);
+    background: linear-gradient(var(--border-strong), var(--border-strong)) no-repeat 10px calc(100% - 3px) / calc(100% - 20px) 1.5px;
+    font: 500 40px/46px var(--brand);
     letter-spacing: -0.035em;
-    outline-offset: 4px;
   }
 
-  textarea.ed-title:hover:not(:disabled) {
-    border-color: var(--border-strong);
+  /* Without it the field can't follow its words: it takes the line, and the pencil its end. */
+  @supports not (field-sizing: content) {
+    textarea.ed-title {
+      flex: 1;
+    }
   }
 
-  textarea.ed-title:focus-visible {
-    outline-offset: 4px;
-    border-color: transparent;
+  textarea.ed-title:hover:not(:disabled, :focus) {
+    background-image: linear-gradient(var(--control), var(--control));
+  }
+
+  textarea.ed-title:focus {
+    background: var(--surface);
   }
 
   textarea.ed-title::placeholder {
     color: var(--ink-subtle);
   }
 
-  @media (hover: none) {
-    textarea.ed-title {
-      border-bottom-color: var(--border);
-    }
+  .ed-title-pen {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 44px;
+    color: var(--ink-muted);
+    cursor: pointer;
+  }
+
+  .ed-title-pen:hover {
+    color: var(--ink);
+  }
+
+  textarea.ed-title:focus + .ed-title-pen {
+    visibility: hidden;
   }
 
   .ed-sec {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 22px;
     min-width: 0;
-    margin-top: 32px;
-    padding-top: 32px;
-    border-top: 1px solid var(--border);
+    padding: 24px 26px 28px;
+    border-radius: var(--r-surface);
+    background: var(--surface);
+    scroll-margin-top: 28px;
   }
 
-  .ed-head + .ed-sec {
-    margin-top: 28px;
+  .ed-sec:focus {
+    outline: 0;
   }
 
-  .ed-sec > h2 {
-    font: 600 16px/24px var(--display);
-    letter-spacing: -0.01em;
+  .ed-sec-h {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .ed-sec h2 {
+    font: 500 20px/26px var(--brand);
+    letter-spacing: -0.025em;
+  }
+
+  .ed-sec-b {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    min-width: 0;
+  }
+
+  /* A name already said by the section's heading: kept for a screen reader. */
+  [data-named] > .fld > fieldset > legend,
+  .ed-sec-aside [data-named] .lv-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* And the box of a group that is its section. */
+  [data-named] > .fld > fieldset > .grp {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+
+  @media (min-width: 768px) {
+    .ed-sec-2,
+    .ed-sec-2 .grp {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      align-items: start;
+      gap: 20px 16px;
+    }
+
+    .ed-sec-2 > [data-wide] {
+      grid-column: 1 / -1;
+    }
+  }
+
+  /* A single page has the whole width; its lists of pictures take it, its other fields keep to a line
+     that reads well. A section with a line of help has its name beside its fields. */
+  .page-single .ed-sec:not(.ed-cols) [data-field]:not([data-kind='list']),
+  .page-single .lines {
+    max-width: 760px;
+  }
+
+  @media (min-width: 1024px) {
+    .ed-sec-aside {
+      display: grid;
+      grid-template-columns: 280px minmax(0, 600px);
+      gap: 40px;
+    }
   }
 
   /* R16: a refusal's strip links to the fields it names; each field gets the error look and a line. */
@@ -403,7 +682,7 @@
   }
 
   [data-field] {
-    scroll-margin-top: 120px;
+    scroll-margin-top: 96px;
   }
 
   .refusal-line {
@@ -427,7 +706,7 @@
   }
 
   .li[data-refused] {
-    scroll-margin-top: 120px;
+    scroll-margin-top: 96px;
     outline: 2px solid var(--danger);
     outline-offset: 2px;
   }
@@ -480,19 +759,6 @@
     display: none;
   }
 
-  /* An entry's heading: its type above, its title as typed (EntryForm). */
-  .ed-kicker {
-    margin-bottom: 2px;
-    color: var(--ink-muted);
-    font: 500 13px/18px var(--display);
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-  }
-
-  .ed-head h1 {
-    overflow-wrap: anywhere;
-  }
-
   /* A link's page being read (LinkPending, useLinkStatus): a small spinner beside it, after 150 ms,
      so a quick navigation shows nothing. */
   .link-pending {
@@ -536,17 +802,6 @@
   /* The conflict notice is scrolled to when it appears (EntryForm); it clears the sticky bar. */
   .conflict-note {
     scroll-margin-top: 72px;
-  }
-
-  /* A10: on a long form, the save status (in the bar) and the publish panel stay in view. Below
-     1024 px the panel is pinned to the bottom instead (further down). */
-  @media (min-width: 1024px) {
-    .top-saves {
-      position: sticky;
-      z-index: 5;
-      top: 0;
-      background: var(--canvas);
-    }
   }
 
   .btns {

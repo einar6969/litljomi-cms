@@ -57,4 +57,32 @@ describe('EntryThumb', () => {
     await act(async () => previews.answers.get('a3')!({ ok: true, url: 'https://x/old.webp', thumbnail: true, defaultAlt: null, focalX: null, focalY: null }));
     expect(box.querySelector('img')).toBeNull();
   });
+
+  it('never shows a file that has no thumbnail in its full size', async () => {
+    await act(async () => root.render(<EntryThumb tenantSlug="acme" assetId="a5" />));
+    await act(async () => previews.answers.get('a5')!({ ok: true, url: 'https://x/original.jpg', thumbnail: false, defaultAlt: null, focalX: null, focalY: null }));
+    expect(box.querySelector('img')).toBeNull();
+  });
+
+  it('asks once more when a picture’s address has expired, and not when a fresh one fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const answer = (url: string) => act(async () => previews.answers.get('a6')!({ ok: true, url, thumbnail: true, defaultAlt: null, focalX: null, focalY: null }));
+      const fail = () => act(async () => void box.querySelector('img')!.dispatchEvent(new Event('error')));
+      await act(async () => root.render(<EntryThumb tenantSlug="acme" assetId="a6" />));
+      await answer('https://x/1.webp');
+      vi.advanceTimersByTime(11 * 60_000);
+      previews.answers.clear();
+      await fail();
+      expect([...previews.answers.keys()]).toEqual(['a6']);
+      await answer('https://x/2.webp');
+      expect(box.querySelector('img')!.getAttribute('src')).toBe('https://x/2.webp');
+      previews.answers.clear();
+      await fail();
+      expect(previews.answers.size).toBe(0);
+      expect(box.querySelector('img')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

@@ -16,6 +16,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/',
 }));
+vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ openSingletonAction: vi.fn(), createEntryAction: vi.fn() }));
 vi.mock('@/editor/form/EntryForm', () => ({
@@ -139,17 +140,17 @@ describe('an introduction over its list', () => {
 });
 
 describe('lists in one place', () => {
-  it('have their tabs under the bar, each at its own address, and the place’s name in the bar', async () => {
+  it('have their tabs over the heading, each at its own address, named as the place is', async () => {
     module.structure = [{ workspace: 'Starfsfólk', items: [{ type: 'lawyer', label: 'Lögmenn' }, { type: 'staff', label: 'Aðrir starfsmenn' }] }];
     const html = await render('staff');
-    expect(html).toMatch(/<nav class="tabs top-tabs" aria-label="Starfsfólk">/);
+    expect(html).toMatch(/<nav class="tabs tabs-joined" aria-label="Starfsfólk">/);
     expect(html).toMatch(/<a href="\/t\/acme\/lawyer" class="tab">Lögmenn<\/a>/);
     expect(html).toMatch(/<a href="\/t\/acme\/staff" class="tab" aria-current="page">Aðrir starfsmenn<\/a>/);
     expect(html).toContain('<h1>Aðrir starfsmenn</h1>');
-    expect(html).toContain('<span aria-current="page">Starfsfólk</span>');
+    expect(html.indexOf('tabs-joined')).toBeLessThan(html.indexOf('<h1>'));
   });
 
   it('are no concern of a list that stands alone', async () => {
-    expect(await render('news')).not.toContain('top-tabs');
+    expect(await render('news')).not.toContain('tabs-joined');
   });
 });

@@ -1,0 +1,88 @@
+'use client';
+
+import type { EntryIcon, EntryView } from '@litljomi/cms-schema';
+import { useLayoutEffect, useState, type ReactNode } from 'react';
+import { t } from '@/i18n/is';
+import { Icon, type IconName } from '@/ui/Icon';
+import type { ListRow } from './EntryCells';
+import { EntryTable } from './EntryTable';
+import { useEntryPictures } from './EntryThumb';
+import { EntryTiles } from './EntryTiles';
+import { chosenView, rememberedView, viewCookie } from './entry-view';
+import { OrderHelp, OrderStatus, useEntryMoves } from './use-entry-moves';
+
+const VIEW: Record<EntryView, { icon: IconName; label: string }> = {
+  table: { icon: 'bulletList', label: t.library.view.list },
+  grid: { icon: 'grid', label: t.library.view.grid },
+  cards: { icon: 'users', label: t.library.view.grid },
+};
+
+type Props = {
+  rows: ListRow[];
+  /** The views the module offers, the default first, and the one the page was drawn in. */
+  views: readonly EntryView[];
+  view: EntryView;
+  /** The list's own address: where its view is remembered. */
+  path: string;
+  tenantSlug: string;
+  /** A type ordered by hand. */
+  manual: boolean;
+  /** A search or a status narrows the rows. */
+  filtered: boolean;
+  fieldLabels: Readonly<Record<string, string>>;
+  detailLabel: string | null;
+  dateLabel: string | null;
+  icon: EntryIcon;
+  /** The list's tabs and search, which every view shares. */
+  toolbar: ReactNode;
+  /** In place of the rows when there are none. */
+  empty: ReactNode;
+};
+
+/**
+ * A type's entries, in the view the editor chose (decision 103): the same rows, pictures, status and
+ * order in each, so changing the view asks for nothing. The choice is a cookie on the list's address
+ * (entry-view.ts).
+ */
+export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, manual, filtered, fieldLabels, detailLabel, dateLabel, icon, toolbar, empty }: Props) {
+  const [view, setView] = useState(drawn);
+  // A page brought back by the browser's Back, or read ahead, may have been drawn in an earlier choice.
+  useLayoutEffect(() => setView(chosenView(views, rememberedView(document.cookie))), [views]);
+  const choose = (next: EntryView) => {
+    setView(next);
+    document.cookie = viewCookie(path, next, window.location.protocol === 'https:');
+  };
+  const pictures = useEntryPictures(tenantSlug, rows.map((row) => row.media));
+  const order = useEntryMoves(rows);
+  const moves = manual ? order : null;
+  const shown = moves ? moves.order : rows;
+  return (
+    <>
+      <div className="list-bar">
+        {toolbar}
+        {views.length > 1 && rows.length > 0 ? (
+          <span className="views" role="group" aria-label={t.entries.views}>
+            {views.map((name) => (
+              <button key={name} type="button" className="icbtn" aria-label={VIEW[name].label} title={VIEW[name].label} aria-pressed={view === name} onClick={() => choose(name)}>
+                <Icon name={VIEW[name].icon} />
+              </button>
+            ))}
+          </span>
+        ) : null}
+      </div>
+      {rows.length === 0 ? (
+        empty
+      ) : (
+        <>
+          {moves ? <OrderHelp filtered={filtered} /> : null}
+          {view === 'table' ? (
+            <EntryTable rows={shown} fieldLabels={fieldLabels} pictures={pictures} detailLabel={detailLabel} dateLabel={dateLabel} moves={moves} />
+          ) : (
+            <EntryTiles view={view} rows={shown} pictures={pictures} icon={icon} moves={moves} />
+          )}
+          {moves ? <OrderStatus status={moves.status} /> : null}
+        </>
+      )}
+    </>
+  );
+}

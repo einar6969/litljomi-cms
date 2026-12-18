@@ -11,7 +11,7 @@ import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { useRefusedItems } from '../refused-items';
 import { useEditorTenant } from '../tenant-context';
-import { Grip, useDragOrder, useSettle } from './drag-order';
+import { Grip, useDragOrder, useSettle } from '@/editor/drag-order';
 import { ImagePanel } from './ImagePanel';
 import { ListFrame, useFocusItem } from './ListFrame';
 import { fill, useListItems } from './list-items';

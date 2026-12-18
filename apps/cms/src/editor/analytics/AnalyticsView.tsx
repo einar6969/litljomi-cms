@@ -6,6 +6,7 @@ import { t } from '@/i18n/is';
 import { CONTACT_EVENTS, DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Ranked } from '@/lib/analytics/range';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice } from '@/ui/Notice';
+import { PageHeader } from '@/ui/PageHeader';
 import { onSignOut } from '../unsaved';
 import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
 import { fetchRange } from './fetch-range';
@@ -162,9 +163,9 @@ export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }:
 
   return (
     <>
-      <div className="list-bar">
-        <StatusTabs label={t.analytics.ranges} tabs={tabs} />
-      </div>
+      <PageHeader title={t.analytics.title} actions={<StatusTabs label={t.analytics.ranges} tabs={tabs} joined />}>
+        <p className="lede">{t.analytics.lede}</p>
+      </PageHeader>
       {/* `data-tip-bounds`: the totals' (i) tooltips keep inside the figures' column. `data-first`: nothing read yet, so the placeholders' shimmer waits (stats.css). */}
       <div
         className="stats"

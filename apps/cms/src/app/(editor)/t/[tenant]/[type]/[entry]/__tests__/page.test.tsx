@@ -148,7 +148,7 @@ describe('the entry page', () => {
     expect(html).toContain('data-restored="false"');
     expect(html).toContain(`data-back="/t/acme/news#e-${ENTRY_ID}"`);
     // The page says which entry it shows, whatever its address (the browser specs read it).
-    expect(html).toContain(`<main class="page page-ed" data-entry="${ENTRY_ID}">`);
+    expect(html).toContain(`<main class="page page-ed page-entry" data-entry="${ENTRY_ID}">`);
   });
 
   it('asks Auth who the editor is once in the request, the history included', async () => {

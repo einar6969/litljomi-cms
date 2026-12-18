@@ -1,7 +1,7 @@
 'use client';
 
 import type { ListWords } from '@litljomi/cms-schema';
-import { useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { useId, useMemo, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { AssetCrop } from '@/editor/media/asset-view';
 import type { ReferenceOption } from '@/editor/server/reference-options';
 import { t } from '@/i18n/is';
@@ -9,6 +9,7 @@ import { Button } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
+import { SearchField } from '@/ui/SearchField';
 import { useEditorTenant } from '../tenant-context';
 import { fill } from './list-items';
 import { hasPictures, matchOptions, sharedTitles } from './reference-cards';
@@ -41,6 +42,7 @@ type Props = {
  */
 export function EntryPicker({ title, sub, words, options, facets, truncated, taken, room, onPick, onClosed, returnFocus }: Props) {
   const tenant = useEditorTenant();
+  const searchId = useId();
   const [query, setQuery] = useState('');
   const [facet, setFacet] = useState('');
   const [chosen, setChosen] = useState<string[]>([]);
@@ -93,20 +95,17 @@ export function EntryPicker({ title, sub, words, options, facets, truncated, tak
       {(close) => (
         <div className="picker-in">
           <div className="list-bar picker-tools">
-            <div className="search list-search">
-              <Icon name="search" />
-              <input
-                type="search"
-                data-autofocus=""
-                aria-label={words.search}
-                placeholder={words.search}
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setAt(0);
-                }}
-              />
-            </div>
+            <SearchField
+              id={searchId}
+              data-autofocus=""
+              label={words.search}
+              placeholder={words.search}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setAt(0);
+              }}
+            />
             {facets.length > 0 ? (
               <select
                 className="picker-facet"

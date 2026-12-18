@@ -34,7 +34,7 @@ test('titles name the page and the tenant; a published entry opens at its slug a
   const title = `Slóð ${randomBytes(3).toString('hex')}`;
   const { entryId, slug } = await newDemoEvent(page, title);
   expect(new URL(page.url()).pathname).toBe(`/t/demo/event/${entryId}`);
-  // The title is the saved one when the page loads, like the breadcrumbs: typing does not change it.
+  // The title is the saved one when the page loads, as the heading's was: typing does not change it.
   await expect(page).toHaveTitle(titled(t.entries.untitled));
   await page.reload();
   await expect(page).toHaveTitle(titled(title));

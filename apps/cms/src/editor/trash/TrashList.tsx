@@ -86,7 +86,7 @@ const failure = (code: string): RowState => ({ step: 'refused', message: code ==
  */
 export function TrashList({ tenantSlug, rows, actions = ACTIONS }: { tenantSlug: string; rows: TrashRow[]; actions?: TrashActions }) {
   return (
-    <ul className="trash-list" data-testid="trash-list">
+    <ul className="card trash-list" data-testid="trash-list">
       {rows.map((row) => (
         <TrashItem key={row.id} tenantSlug={tenantSlug} row={row} actions={actions} />
       ))}

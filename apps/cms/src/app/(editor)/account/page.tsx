@@ -22,7 +22,7 @@ export default async function AccountPage() {
   const tenants = await listMyTenants(client);
   return (
     <Shell sidebar={<Sidebar account={{ email: account.email, name: account.name, href: '/account' }} />}>
-      <TopBar title={t.app.title} crumbs={[{ label: t.account.title }]} />
+      <TopBar title={t.app.title} />
       <AccountView {...account} sites={tenants.map((tenant) => ({ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}`, mark: getMark(tenant.slug) }))} signOut={signOut} />
     </Shell>
   );

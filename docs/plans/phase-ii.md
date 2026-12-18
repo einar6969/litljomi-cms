@@ -70,7 +70,7 @@ A list's item in the module's `structure` may name its views. The first is the d
 
 ### 6. Phone and tablet
 
-Measured first, in Safari on the iOS Simulator, then changed only where it fails. There is no Android emulator on this machine: Chrome there is checked in Playwright's emulation, which has no keyboard, so that one case needs a real phone and is said to be unchecked until it has had one.
+Xcode isn't installed on this machine, so there is no iOS Simulator, and no Android emulator either (found when the stage began, 2026-12-18). The edges are checked with emulated insets, in Chromium and WebKit, and the keyboard by what the browsers document: an iPhone's, and Chrome's under `interactive-widget=resizes-visual`, covers the page and what is pinned at its bottom, and lifts nothing over the field. A real iPhone and a real Android phone are to be tried before the release, and this is said to be unchecked until they have been.
 
 - **Safe areas:** `viewport-fit=cover`, with every edge checked (top bar, drawer, pinned bar, sheets), not just the bottom.
 - **The software keyboard:** „Birta“ must never cover the field being written in. If it does, the bar steps aside while the visible part of the window is much shorter than the window. Focus alone isn't the sign: with an external keyboard the bar stays.

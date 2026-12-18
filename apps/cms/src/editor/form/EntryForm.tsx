@@ -11,6 +11,7 @@ import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { OneLine } from '@/ui/OneLine';
 import { Notice } from '@/ui/Notice';
+import { PageHeader } from '@/ui/PageHeader';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
@@ -29,7 +30,7 @@ import { IntroFrame } from './IntroFrame';
 import { loadRevisions } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
-import { ListHeading } from './lists/ListFrame';
+import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { RevisionHistory, type PublisherNames } from './RevisionHistory';
@@ -64,9 +65,7 @@ type Props = {
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
-  back?: { href: string; label: string; name: string };
-  /** The type's name, over the heading. */
-  kicker?: string;
+  back?: { href: string; label: string; name: string; home?: boolean };
   /**
    * A single page's fixed heading (its name). Without it the heading is the title field itself,
    * edited in place (`titleKey`).
@@ -80,6 +79,8 @@ type Props = {
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
   workspace?: (Workspace & { current: string }) | null;
+  /** An entry of a list, whose title is typed as its heading; or a single page, under its own name. */
+  frame?: 'entry' | 'page';
   /** The form stands above a list, in a compact frame (`StructureIntro`), with these words on its publish button. */
   inline?: { publish: string };
   /** Ways to images that belong to another form (`TypeDefinition.shortcuts`). */
@@ -125,12 +126,12 @@ export function EntryForm({
   restored = false,
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
-  kicker = '',
   fixedHeading,
   sections: givenSections,
   siteUrl = null,
   columns,
   workspace = null,
+  frame = 'entry',
   inline,
   shortcuts = [],
 }: Props) {
@@ -195,7 +196,7 @@ export function EntryForm({
   const fieldsByKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
   const titleField = fixedHeading === undefined ? fieldsByKey.get(titleKey) : undefined;
   // Without sections from the page: one part with every field but the title in the heading.
-  const sections = givenSections ?? [{ label: null, keys: fields.map((f) => f.key).filter((k) => k !== titleField?.key) }];
+  const sections: FormSection[] = givenSections ?? [{ label: null, keys: fields.map((f) => f.key).filter((k) => k !== titleField?.key) }];
 
   // The request carries the version the autosave acknowledged once it has saved what the editor saw
   // when they pressed Publish (review focus 3; 2026-12-11). One instance: the bar, the history panel
@@ -287,7 +288,7 @@ export function EntryForm({
     for (const r of refused ?? []) byKey.set(r.key, [...(byKey.get(r.key) ?? []), r]);
     return byKey;
   }, [refused]);
-  const field = (key: string) => {
+  const field = (key: string, part?: FormSection) => {
     const f = fieldsByKey.get(key);
     if (!f) return null;
     const problems = refusedByKey.get(f.key);
@@ -296,7 +297,7 @@ export function EntryForm({
         key={`${f.key}:${generation}`}
         // A card with a fixed place takes its share of the row by its picture's shape.
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
-        data-field={f.key} data-refused={problems ? '' : undefined} data-title-field={f.key === titleKey ? '' : undefined}>
+        data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
           <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} onChange={(value) => change(f.key, value)} />
         </RefusedItems.Provider>
@@ -381,9 +382,27 @@ export function EntryForm({
       </EditorTenantProvider>
     );
 
+  const refusedTitle = titleField && refusedByKey.get(titleField.key);
+  const header = workspace ? (
+    <>
+      <div ref={heading}>
+        {/* The page's name is in the bar; here it is said for a reader who goes by headings. */}
+        <PageHeader title={<>{workspace.label}<span className="sr-only">: {fixedHeading ?? title}</span></>}>
+          <p className="lede">{t.editor.workspace.each}</p>
+        </PageHeader>
+      </div>
+      <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />
+    </>
+  ) : frame === 'page' ? (
+    <div ref={heading}>
+      <PageHeader title={fixedHeading ?? title} />
+    </div>
+  ) : null;
+
   return (
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
+        {header}
         <EditorBar
           {...actions}
           back={back}
@@ -397,45 +416,40 @@ export function EntryForm({
           scope={
             workspace && here
               ? {
+                  workspace: workspace.label,
                   name: here.label,
                   publish: here.words.publish,
-                  tabs: <WorkspaceTabs label={workspace.label} pages={pages} current={workspace.current} unpublished={unpublished} userId={userId} />,
                   others: <OthersWait pages={pages} current={workspace.current} live={publication.check === 'draw' && afterLive} />,
                 }
               : undefined
           }
+          sections={frame === 'entry' ? <SectionNav sections={sections} /> : null}
         />
         <div className="ed-page">
           {notices}
           <form onSubmit={(e) => e.preventDefault()} className="ed-form">
-            <div ref={heading} className={workspace ? 'ed-head sr-only' : 'ed-head'} data-field={titleField?.key} data-refused={titleField && refusedByKey.has(titleField.key) ? '' : undefined}>
-              <p className="ed-kicker">{kicker}</p>
-              {titleField ? (
-                <>
-                  <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
-                  {refusedByKey.get(titleField.key)?.map((p, i) => (
-                    <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
-                      <Icon name="alert" />
-                      {p.line}
-                    </p>
-                  ))}
-                </>
-              ) : (
-                <h1>{workspace ? `${workspace.label}: ${fixedHeading ?? title}` : (fixedHeading ?? title)}</h1>
-              )}
-            </div>
-            {sections.map((part, i) =>
-              part.label === null ? (
-                <div key={i} className={columns ? `ed-sec ed-cols ed-cols-${columns}` : 'ed-sec'}>
-                  {part.keys.map(field)}
-                </div>
-              ) : (
-                <section key={i} className="ed-sec" aria-labelledby={`sec-${i}`}>
-                  <h2 id={`sec-${i}`}>{part.label}</h2>
-                  <ListHeading.Provider value="h3">{part.keys.map(field)}</ListHeading.Provider>
-                </section>
-              ),
+            {header ? null : (
+              <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
+                {titleField ? (
+                  <>
+                    <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+                    {refusedTitle?.map((p, i) => (
+                      <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
+                        <Icon name="alert" />
+                        {p.line}
+                      </p>
+                    ))}
+                  </>
+                ) : (
+                  <h1>{fixedHeading ?? title}</h1>
+                )}
+              </div>
             )}
+            {sections.map((part, i) => (
+              <FormPart key={i} part={part} index={i} columns={columns} lists={part.keys.length === 1 && isListNamed(fieldsByKey.get(part.keys[0]!), part.label)}>
+                {part.keys.map((key) => field(key, part))}
+              </FormPart>
+            ))}
           </form>
         </div>
       </LeavingProvider>
@@ -443,19 +457,18 @@ export function EntryForm({
   );
 }
 
+const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
+
 /**
- * The title as the page's heading (Phase C): the title field itself, 32 px and borderless. A
- * hairline under it on hover, and always on a touch screen, says it can be edited; the focus ring
- * as everywhere; „Án titils“ in grey when it is empty. Its label stays, for screen readers.
+ * The title as the page's heading: the title field itself, in the headings' face. The line under it
+ * and the pencil after it, which is its label, say that it is edited where it stands; „Án titils“ in
+ * grey when it is empty.
  */
 function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value: unknown; onChange: (value: unknown) => void }) {
   const id = `field-${field.key}`;
   const text = typeof value === 'string' ? value : '';
   return (
-    <div className="fld" data-title-field="">
-      <label htmlFor={id} className="sr-only">
-        {field.label}
-      </label>
+    <div className="ed-title-row">
       <OneLine
         id={id}
         name={id}
@@ -467,6 +480,10 @@ function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value:
         autoComplete="off"
         onChange={(next) => onChange(next === '' ? undefined : next)}
       />
+      <label htmlFor={id} className="ed-title-pen">
+        <span className="sr-only">{field.label}</span>
+        <Icon name="pencil" />
+      </label>
     </div>
   );
 }

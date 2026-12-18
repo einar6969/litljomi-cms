@@ -71,11 +71,12 @@ const projectType = defineType({
     videos: list(video({ label: 'Myndband', still: 'required' }), { label: 'Myndbönd', max: 6 }),
   },
   preview: { title: 'title', media: 'images', detail: 'categories' },
-  // The editor's headings (Phase C copy batch); Staðreyndir is a group with its own heading.
+  // The editor's headings (Phase C copy batch); Staðreyndir has the name of its one group.
   sections: [
     { label: 'Grunnupplýsingar', fields: ['lead', 'categories'] },
     { label: 'Myndir og myndbönd', fields: ['images', 'heroVideo', 'videos'] },
     { label: 'Texti', fields: ['body'] },
+    { label: 'Staðreyndir', fields: ['facts'], columns: 2 },
   ],
   // No sort date: editors set the order by dragging in the list; a new project lands first (A12).
   orderBy: 'manual',
@@ -166,6 +167,12 @@ const homeType = defineType({
     // The site's h1 is the first slogan; the others take turns in its place.
     slogans: list(text({ label: 'Slagorð', max: 120 }), { label: 'Slagorð á forsíðu', max: 12, view: 'lines', firstLabel: 'Aðalfyrirsögn' }),
   },
+  // Each list by itself, under its own name.
+  sections: [
+    { label: 'Myndir efst á forsíðu', fields: ['slides'] },
+    { label: 'Verk á forsíðu', fields: ['featured'] },
+    { label: 'Slagorð á forsíðu', fields: ['slogans'] },
+  ],
   // On the same page of the site, under the hero, but an image of `site-images`.
   shortcuts: [{ after: 'slides', type: 'site-images', field: 'homeIntro', label: 'Mynd við kynningu' }],
   preview: { title: 'slogans' },
@@ -261,6 +268,12 @@ const contactType = defineType({
     ),
     footerText: text({ label: 'Texti aftan við höfundarréttarmerki í fæti', max: 200 }),
   },
+  sections: [
+    { label: 'Netfang og sími', fields: ['email', 'phone'], columns: 2, help: 'Í fæti vefsins og á síðunni „Hafðu samband“.' },
+    { label: 'Heimilisfang', fields: ['address', 'mapUrl'], columns: 2, help: 'Í fæti vefsins (með hlekk á kort) og á síðunni „Hafðu samband“.' },
+    { label: 'Samfélagsmiðlar', fields: ['socials'], help: 'Efst á hverri síðu og í fæti vefsins.' },
+    { label: 'Fótur', fields: ['footerText'], help: 'Á eftir nafni og kennitölu stofunnar í fæti vefsins.' },
+  ],
   preview: { title: 'email' },
   orderBy: 'email',
 });
@@ -303,9 +316,9 @@ export default defineModule({
     {
       group: 'Efni',
       items: [
-        { type: 'project', label: 'Verk' },
-        { type: 'news', label: 'Fréttir' },
-        { type: 'person', label: 'Starfsfólk' },
+        { type: 'project', label: 'Verk', create: 'Nýtt verk', icon: 'layers', views: ['table', 'grid'] },
+        { type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper', views: ['table', 'grid'] },
+        { type: 'person', label: 'Starfsfólk', create: 'Nýr starfsmaður', icon: 'user', views: ['cards'] },
       ],
     },
     {

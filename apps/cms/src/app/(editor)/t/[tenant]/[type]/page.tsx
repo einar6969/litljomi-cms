@@ -1,13 +1,15 @@
-import { isManuallyOrdered, isSingleton, listWorkspaceOf, previewMediaPath, structureItems } from '@litljomi/cms-schema';
+import { entryViews, isManuallyOrdered, isSingleton, listWorkspaceOf, previewMediaPath, structureItems } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import Form from 'next/form';
+import { cookies } from 'next/headers';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { NewEntryButton } from '@/editor/NewEntryButton';
 import { OpenSingleton } from '@/editor/OpenSingleton';
-import { entryHref, entryRowId, entrySiteUrl } from '@/editor/entry-url';
-import { EntryCells, entrySummary, type ListRow } from '@/editor/EntryCells';
-import { OrderedEntryTable } from '@/editor/OrderedEntryTable';
+import { entryHref, entrySiteUrl } from '@/editor/entry-url';
+import { entrySummary, WaitingSummary, type ListRow } from '@/editor/EntryCells';
+import { EntryCollection } from '@/editor/EntryCollection';
+import { chosenView, VIEW_COOKIE } from '@/editor/entry-view';
 import { ReturnMark } from '@/editor/ReturnMark';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
@@ -20,7 +22,8 @@ import { StatusTabs } from '@/editor/StatusTabs';
 import { structureLabel } from '@/editor/structure';
 import { applyEntryListFilter, isFiltered, MAX_QUERY_LENGTH, parseEntryListFilter, STATUS_FILTERS, statusTabHref, type FilterableQuery, type StatusFilter } from '@/editor/entry-list-filter';
 import { t } from '@/i18n/is';
-import { Icon } from '@/ui/Icon';
+import { PageHeader } from '@/ui/PageHeader';
+import { SearchField } from '@/ui/SearchField';
 import { TopBar } from '@/ui/TopBar';
 import { Cloud } from '@/ui/Wordmark';
 import { requireUserId } from '@/lib/auth/session';
@@ -90,12 +93,10 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const heading = typeHeading(tenant.slug, type.name)!;
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   const place = listWorkspaceOf(manifest, type.name);
-  const bar = (
-    <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: place?.workspace ?? heading }]} />
-      {place ? <ListWorkspaceTabs label={place.workspace} tabs={place.items.map((item) => ({ label: item.label, href: `${tenantPath}/${encodeURIComponent(item.type)}`, current: item.type === type.name }))} /> : null}
-    </>
-  );
+  const bar = <TopBar title={tenant.name} />;
+  const placeTabs = place ? (
+    <ListWorkspaceTabs label={place.workspace} tabs={place.items.map((item) => ({ label: item.label, href: `${tenantPath}/${encodeURIComponent(item.type)}`, current: item.type === type.name }))} />
+  ) : null;
   if (isSingleton(manifest, type.name)) {
     const client = await createEditorClient();
     // Auth's check of the editor, for the form, runs beside the lookup. It is looked at only when
@@ -116,7 +117,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       <>
         {bar}
         <main className="page">
-          <h1>{heading}</h1>
+          <PageHeader title={heading} />
           <OpenSingleton tenantSlug={tenant.slug} type={type.name} />
         </main>
       </>
@@ -124,7 +125,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   }
   const client = await createEditorClient();
   // The single page that introduces this list on the site, edited here above its rows.
-  const intro = structureItems(manifest).find((item) => item.type === type.name)?.intro;
+  const item = structureItems(manifest).find((i) => i.type === type.name);
+  const intro = item?.intro;
   const introType = intro && getType(tenant.slug, intro.type);
   const introRead =
     intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM] === '1' })) : null;
@@ -204,6 +206,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   // The type's contextual column (preview.detail), headed by its field's label.
   const detailKey = type.preview.detail;
   const detailLabel = detailKey ? ((type.fields as Record<string, { label?: string }>)[detailKey]?.label ?? detailKey) : null;
+  const views = entryViews(manifest, type.name);
+  const create = <NewEntryButton tenantSlug={tenant.slug} type={type.name} label={item?.create} />;
   const current = filter.status ?? '';
   const statusTabs = [
     { value: '', label: t.entries.filter.all, count: all },
@@ -215,83 +219,65 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       <main className="page">
         <SearchShortcut inputId="entry-search" />
         <ReturnMark />
-        <div className="head">
-          <div className="head-t">
-            <h1>{heading}</h1>
-            {shownTotal !== null && (rows.length > 0 || filtered) ? <p className="lede" aria-live="polite">{entrySummary(rows.length, shownTotal, MAX_ROWS)}</p> : null}
-          </div>
-          {/* An empty list has its one action in the empty state. */}
-          {rows.length === 0 && !filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
-        </div>
+        {placeTabs}
+        <PageHeader
+          title={heading}
+          // An empty list has its one action in the empty state.
+          actions={rows.length === 0 && !filtered ? null : create}
+        >
+          {shownTotal !== null && (rows.length > 0 || filtered) ? (
+            <p className="lede" aria-live="polite">
+              {entrySummary(rows.length, shownTotal, MAX_ROWS)}
+              {filtered ? null : <WaitingSummary changed={counts.get('changed') ?? 0} drafts={counts.get('draft') ?? 0} />}
+            </p>
+          ) : null}
+        </PageHeader>
         {introduction}
-        {rows.length === 0 && !filtered ? null : (
-          <div className="list-bar">
-            <StatusTabs label={t.entries.filter.status} tabs={statusTabs} />
-            {/* A GET form that stays within the page (next/form), so an introduction being written above
-                keeps its text; without JavaScript it is a plain GET. The field starts anew with each
-                search, as it did when the page was loaded again: it shows what is in force, and a
-                phone's keyboard steps aside for the result. */}
-            <Form role="search" aria-label={t.entries.filter.label} action={base} prefetch={false} className="search list-search">
-              <label htmlFor="entry-search" className="sr-only">
-                {t.entries.filter.search}
-              </label>
-              <Icon name="search" />
-              <input key={filter.q} id="entry-search" name="q" type="search" enterKeyHint="search" placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} />
-              {filter.status ? <input type="hidden" name="status" value={filter.status} /> : null}
-              <span className="kbd" aria-hidden="true">
-                /
-              </span>
-            </Form>
-            {filtered ? (
-              <Link href={base} className="list-clear">
-                {t.entries.filter.clear}
-              </Link>
-            ) : null}
-          </div>
-        )}
-        {rows.length === 0 ? (
+        {rows.length === 0 && !filtered ? (
           <div className="card empty">
-            {filtered ? null : <Cloud />}
-            <p>{filtered ? t.entries.filter.none : t.entries.empty}</p>
-            {filtered ? null : <NewEntryButton tenantSlug={tenant.slug} type={type.name} />}
+            <Cloud />
+            <p>{t.entries.empty}</p>
+            {create}
           </div>
-        ) : manual ? (
-          <OrderedEntryTable rows={listRows} filtered={filtered} fieldLabels={fieldLabels} tenantSlug={tenant.slug} detailLabel={detailLabel} />
         ) : (
-          <div className="card tbl-w">
-            {/* Below 768 px the table is restyled as stacked rows (app/styles). Some screen readers
-                drop a table's semantics once it is no longer display:table, so the roles are stated. */}
-            <table role="table" className="tbl entry-table">
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th role="columnheader">{t.entries.title}</th>
-                  {detailLabel ? (
-                    <th role="columnheader" className="w-detail">
-                      {detailLabel}
-                    </th>
+          <EntryCollection
+            rows={listRows}
+            views={views}
+            view={chosenView(views, (await cookies()).get(VIEW_COOKIE)?.value)}
+            path={base}
+            tenantSlug={tenant.slug}
+            manual={manual}
+            filtered={filtered}
+            fieldLabels={fieldLabels}
+            detailLabel={detailLabel}
+            dateLabel={dated ? (dateField.label ?? type.orderBy) : null}
+            icon={item?.icon ?? 'file'}
+            toolbar={
+              <>
+                <StatusTabs label={t.entries.filter.status} tabs={statusTabs} />
+                <div className="list-tools">
+                  {/* A GET form that stays within the page (next/form), so an introduction being written above
+                      keeps its text; without JavaScript it is a plain GET. The field starts anew with each
+                      search, as it did when the page was loaded again: it shows what is in force, and a
+                      phone's keyboard steps aside for the result. */}
+                  <Form role="search" aria-label={t.entries.filter.label} action={base} prefetch={false} className="list-find">
+                    <SearchField key={filter.q} id="entry-search" name="q" label={t.entries.filter.search} placeholder={t.entries.filter.search} maxLength={MAX_QUERY_LENGTH} defaultValue={filter.q} shortcut />
+                    {filter.status ? <input type="hidden" name="status" value={filter.status} /> : null}
+                  </Form>
+                  {filtered ? (
+                    <Link href={base} className="list-clear">
+                      {t.entries.filter.clear}
+                    </Link>
                   ) : null}
-                  {dated ? (
-                    <th role="columnheader" className="w-date">
-                      {dateField.label ?? type.orderBy}
-                    </th>
-                  ) : null}
-                  <th role="columnheader" className="w-status">
-                    {t.entries.status}
-                  </th>
-                  <th role="columnheader" className="w-time">
-                    {t.entries.updated}
-                  </th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup">
-                {listRows.map((row) => (
-                  <tr key={row.id} id={entryRowId(row.id)} role="row">
-                    <EntryCells row={row} withDate={dated} withDetail={detailLabel !== null} fieldLabels={fieldLabels} tenantSlug={tenant.slug} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </div>
+              </>
+            }
+            empty={
+              <div className="card empty">
+                <p>{t.entries.filter.none}</p>
+              </div>
+            }
+          />
         )}
       </main>
     </>

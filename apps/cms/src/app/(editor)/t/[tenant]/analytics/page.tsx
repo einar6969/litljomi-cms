@@ -42,17 +42,10 @@ export default async function AnalyticsPage({ params, searchParams }: Props) {
   const range = parseRange((await searchParams).dagar);
   const requestedAt = Date.now();
   const result = loadAnalytics(websiteId, range, new Date(requestedAt));
-  const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
     <>
-      <TopBar title={tenant.name} crumbs={[{ label: tenant.name, href: tenantPath }, { label: t.analytics.title }]} />
+      <TopBar title={tenant.name} />
       <main className="page page-stats">
-        <div className="head">
-          <div className="head-t">
-            <h1>{t.analytics.title}</h1>
-            <p className="lede">{t.analytics.lede}</p>
-          </div>
-        </div>
         <AnalyticsView key={tenant.id} tenantSlug={tenant.slug} initialRange={range} result={result} requestedAt={requestedAt} />
       </main>
     </>

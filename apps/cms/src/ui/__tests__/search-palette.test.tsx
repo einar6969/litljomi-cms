@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 
 const push = vi.hoisted(() => vi.fn());
+const createEntryAction = vi.hoisted(() => vi.fn());
+vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ createEntryAction }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('@/editor/EntryThumb', () => ({ EntryThumb: ({ assetId }: { assetId: string | null }) => <span data-thumb={assetId ?? ''} /> }));
 
@@ -16,10 +18,11 @@ const { default: SearchPalette } = await import('../SearchPalette');
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const PLACES = [
-  { label: 'Fréttir', href: '/t/acme/news' },
-  { label: 'Viðburðir', href: '/t/acme/event' },
-  { label: 'Ruslakarfa', href: '/t/acme/trash' },
+  { label: 'Fréttir', href: '/t/acme/news', icon: 'newspaper' as const },
+  { label: 'Viðburðir', href: '/t/acme/event', icon: 'calendar' as const },
+  { label: 'Ruslakarfa', href: '/t/acme/trash', icon: 'trash' as const },
 ];
+const CREATES = [{ type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper' as const }];
 const hit = (n: number, title: string | null = `Jól ${n}`) => ({ id: `e${n}`, type: 'news', typeLabel: 'Fréttir', title, status: 'published', href: `/t/acme/news/e${n}`, thumb: null, pictured: true });
 
 let container: HTMLDivElement;
@@ -31,6 +34,7 @@ const onClosed = vi.fn();
 beforeEach(async () => {
   vi.useFakeTimers();
   push.mockClear();
+  createEntryAction.mockReset();
   onClosed.mockClear();
   requests = [];
   reply = async () => Response.json({ hits: [hit(1), hit(2, null)] });
@@ -44,7 +48,7 @@ beforeEach(async () => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  await act(async () => root.render(<SearchPalette tenantSlug="acme" places={PLACES} onClosed={onClosed} returnFocus={createRef()} />));
+  await act(async () => root.render(<SearchPalette tenantSlug="acme" places={PLACES} creates={CREATES} onClosed={onClosed} returnFocus={createRef()} />));
 });
 
 afterEach(async () => {
@@ -91,7 +95,7 @@ describe('the search palette', () => {
 
   it('filters the places as typed, case and accents as Icelandic has them, and searches nothing for one character', async () => {
     await type('r');
-    expect(options()).toEqual(['Fréttir', 'Viðburðir', 'Ruslakarfa']);
+    expect(options()).toEqual(['Fréttir', 'Viðburðir', 'Ruslakarfa', 'Ný frétt']);
     expect(status()).toBe(t.search.minChars);
     await wait(1000);
     expect(requests).toEqual([]);
@@ -160,5 +164,31 @@ describe('the search palette', () => {
     await press('ArrowUp');
     await press('Enter');
     expect(push).toHaveBeenCalledExactlyOnceWith('/t/acme/trash');
+  });
+
+  it('offers to make an entry of a type the query names, last, and makes it only when chosen', async () => {
+    expect(options()).not.toContain('Ný frétt');
+    reply = async () => Response.json({ hits: [hit(1)] });
+    createEntryAction.mockResolvedValue({ entryId: 'e9' });
+    await type('frétt');
+    await wait(250);
+    expect(options()).toEqual(['Fréttir', `Jól 1Fréttir · ${t.entries.statuses.published}`, 'Ný frétt']);
+    expect(createEntryAction).not.toHaveBeenCalled();
+    await press('ArrowUp');
+    expect(selected()).toBe('Ný frétt');
+    await press('Enter');
+    expect(createEntryAction).toHaveBeenCalledExactlyOnceWith('acme', 'news');
+    expect(push).toHaveBeenCalledExactlyOnceWith('/t/acme/news/e9');
+  });
+
+  it('stays open and says so when the entry could not be made', async () => {
+    createEntryAction.mockRejectedValue(new Error('network'));
+    await type('ný f');
+    await wait(250);
+    await press('ArrowUp');
+    await press('Enter');
+    expect(status()).toBe(t.entries.createFailed);
+    expect(push).not.toHaveBeenCalled();
+    expect(input()).not.toBeNull();
   });
 });

@@ -25,6 +25,11 @@ describe('formSections', () => {
     expect(formSections(type, 'title')).toEqual([{ label: 'A', keys: ['lead', 'when', 'extra'] }]);
   });
 
+  it('carries a section’s help and columns', () => {
+    const type = defineType({ ...base, sections: [{ label: 'A', fields: ['lead', 'when', 'extra'], help: 'Í fæti.', columns: 2 }] });
+    expect(formSections(type, 'title')).toEqual([{ label: 'A', keys: ['lead', 'when', 'extra'], help: 'Í fæti.', columns: 2 }]);
+  });
+
   it('places every field of every module type exactly once', () => {
     for (const type of modules.flatMap((m) => m.types)) {
       const keys = formSections(type, type.preview.title).flatMap((p) => p.keys);

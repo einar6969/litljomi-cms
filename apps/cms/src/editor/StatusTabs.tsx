@@ -18,6 +18,8 @@ type Props = {
   /** The tabs' name for a screen reader. */
   label: string;
   tabs: readonly StatusTab[];
+  /** One control of joined parts, for a few choices that exclude each other (a period), not filters. */
+  joined?: boolean;
 };
 
 /**
@@ -26,7 +28,7 @@ type Props = {
  * On a narrow screen the row scrolls sideways rather than wrap, and starts scrolled so that the
  * tab in force is in view.
  */
-export function StatusTabs({ label, tabs }: Props) {
+export function StatusTabs({ label, tabs, joined = false }: Props) {
   const nav = useRef<HTMLElement>(null);
   const here = tabs.find((tab) => tab.current);
   const current = here ? ('href' in here ? here.href : here.key) : '';
@@ -38,7 +40,7 @@ export function StatusTabs({ label, tabs }: Props) {
     if (tab.offsetLeft < box.scrollLeft || right > box.scrollLeft + box.clientWidth) box.scrollLeft = right - box.clientWidth;
   }, [current]);
   return (
-    <nav ref={nav} aria-label={label} className="tabs">
+    <nav ref={nav} aria-label={label} className={joined ? 'tabs tabs-joined' : 'tabs'}>
       <ul>
         {tabs.map((tab) => {
           const inner = (

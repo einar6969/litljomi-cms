@@ -210,7 +210,7 @@ test.describe('labak: shell, list and news form', () => {
 
     await page.goto('/t/labak/news');
     const release = await holdActions(page);
-    await page.getByRole('button', { name: t.entries.new }).click();
+    await page.getByRole('button', { name: 'Ný frétt' }).click();
     await expect(page.getByRole('button', { name: t.entries.creating })).toBeDisabled();
     await shoot(page, 'list-creating');
     release();
@@ -218,7 +218,7 @@ test.describe('labak: shell, list and news form', () => {
 
     await page.goto('/t/labak/news');
     await failActions(page);
-    await page.getByRole('button', { name: t.entries.new }).click();
+    await page.getByRole('button', { name: 'Ný frétt' }).click();
     await expect(page.getByRole('alert').filter({ hasText: t.entries.createFailed })).toBeVisible();
     await shoot(page, 'list-create-failed');
   });
@@ -559,7 +559,7 @@ test.describe('the ordered list', () => {
   test('two partners, in the site\'s order', async ({ page }) => {
     for (const name of ['Alfa', 'Beta']) {
       await page.goto('/t/demo/partner');
-      await page.getByRole('button', { name: t.entries.new }).first().click();
+      await page.getByRole('button', { name: 'New partner' }).click();
       await page.waitForURL(/\/t\/demo\/partner\/[0-9a-f-]{36}$/);
       await page.getByLabel('Name').fill(`${name} ${Date.now()}`);
       await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);

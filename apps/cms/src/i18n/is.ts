@@ -16,7 +16,6 @@ export const is = {
       copied: 'Netfang afritað', // DRAFT, not given by Einar
       close: 'Loka', // DRAFT, not given by Einar
     },
-    breadcrumbs: 'Brauðmolar',
     menu: 'Valmynd',
     closeMenu: 'Loka valmynd',
   },
@@ -210,6 +209,8 @@ export const is = {
     results: 'Niðurstöður',
     places: 'Fara á',
     entries: 'Færslur',
+    // The types a new entry can be made of, by the module's own words (Einar, 2026-12-18; decision 103).
+    creates: 'Búa til',
     minChars: 'Sláðu inn minnst tvo stafi til að leita í færslum.',
     loading: 'Leita…',
     none: 'Engin færsla fannst.',
@@ -322,6 +323,12 @@ export const is = {
       cappedOne: 'Sýni {shown} af {total} færslu',
       cappedMany: 'Sýni {shown} af {total} færslum',
     },
+    // After the summary, when there are any (Einar, 2026-12-18): „59 færslur · 1 með óbirtum breytingum · 1 uppkast“.
+    waiting: '{n} með óbirtum breytingum',
+    draftOne: '{n} uppkast',
+    draftMany: '{n} uppköst',
+    // The switch between a list's views, for a screen reader (the same approval); the views' own names are the library's.
+    views: 'Útlit lista',
     // A12: the list of a manually ordered type, in the order the site shows it. DRAFT, for Einar's batch.
     order: {
       column: 'Röð',
@@ -330,6 +337,9 @@ export const is = {
       handle: 'Færa „{title}“: dragðu, eða notaðu örvalyklana upp og niður',
       moveUp: 'Færa „{title}“ upp',
       moveDown: 'Færa „{title}“ niður',
+      // A card's two buttons, where its neighbours stand beside it (Einar, 2026-12-18; decision 103).
+      moveForward: 'Færa „{title}“ framar',
+      moveBack: 'Færa „{title}“ aftar',
       saving: 'Vistar röðina…',
       moved: '„{title}“ er nú í sæti {n} af {total}.',
       failed: 'Ekki tókst að færa færsluna. Röðin er óbreytt. Reyndu aftur.',
@@ -375,7 +385,8 @@ export const is = {
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's
     // address as an example: every tenant reads them.
     invalidUrl: 'Ógild slóð. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /. Ekki vistað.',
-    linkHelp: 'Full vefslóð (https://…) eða slóð á vefnum ykkar sem byrjar á /.',
+    // Shortened in Phase II at Einar's word (2026-12-18: the same brevity as Upplýsingar's lines). DRAFT until his final batch.
+    linkHelp: 'Vefslóð (https://…) eða slóð á vefnum sem byrjar á /.',
     // M2-07: a stored value of the wrong type (written outside this form) is shown, never silently replaced.
     invalidStored: 'Vistaða gildið passar ekki við þennan reit. Veldu eða sláðu inn nýtt gildi.',
     // M2-07: the scalar kinds' inputs. `{min}`, `{max}`, `{value}` and `{zone}` are filled in by the field.
@@ -442,6 +453,8 @@ export const is = {
       focalShared: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum næst þegar eitthvað er birt.',
       edit: 'Breyta',
     },
+    // The way around a long entry's sections, beside its form (Einar, 2026-12-18; decision 103).
+    sections: 'Kaflar',
     // The same batch: the tabs of a workspace (several single pages edited side by side).
     workspace: {
       // Beside a tab whose page has changes that are not on the site.
@@ -453,6 +466,8 @@ export const is = {
       othersWait: 'Óbirtar breytingar eru enn',
       in: 'í',
       and: 'og',
+      // Under a workspace's heading (Einar, 2026-12-18; decision 103).
+      each: 'Hver síða er birt fyrir sig.',
     },
     // The same batch: a list of references as cards. A module may give its own words (`words`).
     cards: {
