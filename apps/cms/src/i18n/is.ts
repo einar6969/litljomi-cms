@@ -199,9 +199,9 @@ export const is = {
     altMissingOne: '{n} mynd vantar alt-texta.',
     altMissingMany: '{n} myndir vantar alt-texta.',
   },
-  // The start page of I.2 (Einar, 2026-12-18). DRAFT, every string, for the copy batch. `{n}`, `{d}`
+  // The start page of I.2 (Einar, 2026-12-18; copy approved in the batch, decision 102). `{n}`, `{d}`
   // are numbers (singular when n ends in 1 but not in 11, editor/overview.ts); `{title}` an entry's.
-  // Universal search (Einar, 2026-12-18; DRAFT until Einar approves the copy batch).
+  // Universal search (Einar, 2026-12-18; copy approved in the batch, decision 102).
   search: {
     open: 'Leita',
     title: 'Leita',
