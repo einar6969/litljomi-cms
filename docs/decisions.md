@@ -110,8 +110,9 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
 | [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active in part | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. Point 4 is narrowed by 102: the start page reads a 30 days' summary. The rest stands. How it works now: architecture §2.3 |
-| [102](#102) | The start page I.2, a shared visual foundation, and universal search | Active | How it works now: architecture §2.4; how it looks: design-system.md |
+| [102](#102) | The start page I.2, a shared visual foundation, and universal search | Active | How it works now: architecture §2.4; how it looks: design-system.md. 103 takes the foundation to the other pages, where lists gain views |
 | [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active in part | Points 1 and 2 stand. Point 3's read-ahead is superseded by the entry's addendum of 2026-12-18: each period is one result, read on intent or choice. How it works now: architecture §2.3 |
+| [103](#103) | Phase II: every page in the start page's design; a list's views are the module's; order by hand in every view | Active | Not built yet: [plans/phase-ii.md](plans/phase-ii.md) |
 
 ## The decisions
 
@@ -1299,3 +1300,17 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
     *On the approval batch, 2026-12-18 (Einar, in chat, verbatim):* "The homepage, site-wide visual foundation, universal search and Icelandic copy are approved." "Names without email addresses: Option A is approved. Extend decision 95's exception to the homepage, including the proposed treatment of Litljómi accounts. Amend §4.4 and decision 94.5 accordingly." "Featured entry: Keep it in its numbered position within the ranking." "Decision 102: Approved in full." "Performance: The additional 105 KB of decoded JavaScript is acceptable given the functionality introduced. No speculative optimisation is needed."
 
+### 103
+
+*Active. Not built yet: [plans/phase-ii.md](plans/phase-ii.md).*
+
+103. **Phase II: every page in the start page's design (Einar, 2026-12-18).** After the exploration „II · Sjónræn fágun“ and the final boards „II · Lokahönnun“ on 102's canvas, Einar approved the direction for all of the tenant-facing editor; the platform console stays out of scope. On the pages, verbatim: "Remove the full-height white main window and redundant top-level breadcrumbs." "Establish three shared page archetypes: dashboards, collections and editing workspaces." "Reserve white surfaces for actual content." On views: "Make multiple collection views available for all suitable content types through module-level configuration, rather than restricting the functionality to Verk." "Remember the editor's selected view locally, independently per tenant and collection, without additional server requests." "Use existing optimised thumbnails rather than full-resolution originals." "Preserve Fréttir's existing last-modified sorting behaviour." On order: "Retain permanently discoverable, visually subdued ordering controls. Do not make them hover-only." "Do not rewrite the table's existing drag implementation or introduce new server logic, database changes or dependencies specifically for this functionality." On the whole: "I want Phase II to represent a coherent evolution of Litljómi vefstjórn, not merely another layer of styling."
+
+    What this settles:
+    1. **Pages stand on the grey ground and white is for content.** There is no work panel and no breadcrumb trail; an entry keeps its way back. The start page stays 102's, but for its „Ný færsla“ menu and what shared components need.
+    2. **A list's views are the module's to name:** a table, an image grid, compact cards. The first is the default, and a list that names none is a table. DLD: Verk and Fréttir a table, with the grid beside it; Starfsfólk compact cards alone. Every view shows the same entries, status, search and order.
+    3. **The chosen view is remembered in the browser,** for each tenant and collection, and costs no request of its own.
+    4. **Order by hand works in every view** of a list that has it, by dragging, by buttons and by keyboard, with its controls always visible.
+    5. **A module says „Nýtt verk“ whole,** with the type's icon; the core never declines a name.
+    6. **An entry's publishing controls stand in a column of their own** where the window is wide enough; the history is one step away, in its panel. In a workspace each page is still published by itself.
+    7. **Left out:** markers for unpublished changes per section ("even where they appear in earlier mockups"), news grouped by year, category chips, and more figures in „Tölfræði“, whose functionality, request counts and loading stay as they are.
