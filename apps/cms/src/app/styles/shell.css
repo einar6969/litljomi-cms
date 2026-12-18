@@ -56,6 +56,41 @@
     display: none;
   }
 
+  /* Universal search's trigger (ui/SearchPalette.tsx): a quiet field under the tenant. */
+  .side-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    margin-top: 8px;
+    padding: 0 8px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--subtle);
+    color: var(--ink-muted);
+    font: 400 14px/20px var(--body);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--t-0-out) var(--ease-out);
+  }
+
+  .side-search span {
+    flex: 1;
+  }
+
+  .side-search kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--canvas);
+    font: 500 11px/16px var(--body);
+  }
+
+  .side-search:hover {
+    border-color: var(--border-strong);
+  }
+
   .ten {
     display: flex;
     align-items: center;

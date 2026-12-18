@@ -204,6 +204,20 @@ export const is = {
   },
   // The start page of I.2 (Einar, 2026-12-18). DRAFT, every string, for the copy batch. `{n}`, `{d}`
   // are numbers (singular when n ends in 1 but not in 11, editor/overview.ts); `{title}` an entry's.
+  // Universal search (Einar, 2026-12-18; DRAFT until Einar approves the copy batch).
+  search: {
+    open: 'Leita',
+    title: 'Leita',
+    label: 'Leita að færslu eða síðu',
+    placeholder: 'Leita að færslu eða síðu…',
+    results: 'Niðurstöður',
+    places: 'Fara á',
+    entries: 'Færslur',
+    minChars: 'Sláðu inn minnst tvo stafi til að leita í færslum.',
+    loading: 'Leita…',
+    none: 'Engin færsla fannst.',
+    failed: 'Leitin tókst ekki. Reyndu aftur.',
+  },
   home: {
     waiting: 'Bíður þín',
     waitingNote: 'Gestir sjá síðustu birtu útgáfuna þar til þú birtir.',

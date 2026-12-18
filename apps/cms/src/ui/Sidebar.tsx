@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { NavSection } from '@/editor/structure';
 import { onSignOut } from '@/editor/unsaved';
 import { t } from '@/i18n/is';
@@ -12,6 +12,11 @@ import { useShell } from './Shell';
 import { Wordmark } from './Wordmark';
 import { LinkPending } from './LinkPending';
 import { TenantMark } from './TenantMark';
+import type { SearchPlace } from './SearchPalette';
+
+// The palette's code loads on first open (or as the pointer nears „Leita“), never with the page.
+const loadPalette = () => import('./SearchPalette');
+const SearchPalette = lazy(loadPalette);
 
 type Props = {
   /**
@@ -50,6 +55,34 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
   useEffect(() => onSignOut(() => undefined), []);
   const { close } = useShell();
   const base = tenant ? `/t/${encodeURIComponent(tenant.slug)}` : '';
+  const [searching, setSearching] = useState(false);
+  const [shortcut, setShortcut] = useState('⌘K');
+  useEffect(() => {
+    if (!/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut('Ctrl K');
+  }, []);
+  const searchButton = useRef<HTMLButtonElement>(null);
+  // Cmd/Ctrl+K opens universal search anywhere in a tenant's pages, a form's field included.
+  const hasTenant = Boolean(tenant);
+  useEffect(() => {
+    if (!hasTenant) return;
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        close();
+        setSearching(true);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [hasTenant, close]);
+  const places: SearchPlace[] = tenant
+    ? [
+        ...sections.flatMap((section) => section.items.map((item) => ({ label: item.label, href: `${base}/${encodeURIComponent(item.type)}` }))),
+        { label: tenant.documents ? t.library.titleDocuments : t.library.title, href: `${base}/assets` },
+        { label: t.trash.title, href: `${base}/trash` },
+        ...(tenant.analytics ? [{ label: t.analytics.title, href: `${base}/analytics` }] : []),
+      ]
+    : [];
   return (
     <aside className="side">
       <button type="button" className="icbtn side-close" aria-label={t.app.closeMenu} onClick={close}>
@@ -64,6 +97,29 @@ export function Sidebar({ tenant, sections = [], account }: Props) {
             <TenantMark name={tenant.name} mark={tenant.mark} className="tile" />
             <span>{tenant.name}</span>
           </Link>
+          <button
+            ref={searchButton}
+            type="button"
+            className="side-search"
+            aria-haspopup="dialog"
+            aria-keyshortcuts="Meta+K Control+K"
+            onPointerEnter={() => void loadPalette()}
+            onFocus={() => void loadPalette()}
+            onClick={() => {
+              close();
+              setSearching(true);
+            }}
+            data-testid="search-open"
+          >
+            <Icon name="search" />
+            <span>{t.search.open}</span>
+            <kbd aria-hidden="true">{shortcut}</kbd>
+          </button>
+          {searching ? (
+            <Suspense fallback={null}>
+              <SearchPalette tenantSlug={tenant.slug} places={places} onClosed={() => setSearching(false)} returnFocus={searchButton} />
+            </Suspense>
+          ) : null}
           <nav aria-label={t.tenant.navigation}>
             {sections.map((section) => (
               <div key={section.heading + section.items[0]?.type}>

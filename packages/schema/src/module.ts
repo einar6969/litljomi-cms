@@ -259,7 +259,7 @@ function checkShortcuts(m: ModuleManifest): void {
  * folders there. `tolfraedi` was „Tölfræði“'s first address and is now a redirect to `analytics`
  * (apps/cms/next.config.ts), so it stays reserved too.
  */
-export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'analytics', 'tolfraedi']);
+export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', 'account', 'trash', 'reference-options', 'analytics', 'tolfraedi', 'search']);
 
 /**
  * The shape of a type name: lower-case kebab. Type names become delivered interface names
