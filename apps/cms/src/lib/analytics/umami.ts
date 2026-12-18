@@ -21,16 +21,14 @@ import { combine, CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsRes
 /** The timezone of every request: days begin and end at midnight in Reykjavík. */
 export const TIMEZONE = 'Atlantic/Reykjavik';
 
-// One request at a time, never in parallel. Umami runs as a Netlify function, and Netlify gives each
-// request an instance of its own: a warm instance answers in about 0.7 s, a cold one in about 8.5 s
-// (Umami's Netlify function logs, 2026-12-18). Tracking traffic keeps about one instance warm, so the
-// five requests in parallel that this loader first made needed four cold starts, and a first load
-// took 9–10 s; a keep-alive heartbeat didn't help (a cold start 8 s after warm pings). One after the
-// other, they all reach the warm instance: about 5 × 0.7 s, the overview after the first two.
+// The five requests go out at once. Umami runs on Vercel in Dublin (dub1, next to its database and
+// this app) with Fluid compute, where one instance serves concurrent requests: measured 2026-12-18,
+// five at once took 0.33 s warm and 2.1 s from cold, one after another 0.94 s warm. On Netlify
+// (until 2026-12-18) each request needed an instance of its own and they were asked one at a time.
 
 /** How long one request to Umami may take before the page says the figures could not be read. */
-// 10 s: Netlify's own limit for a request to the Umami instance. A cold instance took over 5 s on
-// 2026-12-17 (first production request after the deploy), and the page streams, so only its panel waits.
+// 10 s: a cold start on Netlify took over 5 s (2026-12-17); on Vercel about 2 s. The page streams,
+// so only its panel waits.
 const TIMEOUT_MS = 10_000;
 /** How many pages and referring sites are listed. */
 const TOP = 10;
@@ -104,12 +102,10 @@ const ranked = (rows: z.infer<typeof rowsSchema>): Ranked[] => rows.filter((row)
 export type AnalyticsParts = { summary: Promise<SummaryResult>; details: Promise<DetailsResult> };
 
 /**
- * The website's figures for the last `range` days, in two parts read one after the other: the
- * summary (stats, then pageviews: the totals and the days) and then the details (metrics by path,
- * by referrer, then by event: the lists and the contact actions). One request at a time, so a page
- * fills its overview after two answers. The details are asked for only once the summary is in; if
- * the summary fails, the details fail too without asking Umami anything, and if one of the details
- * fails, the rest are not asked for.
+ * The website's figures for the last `range` days, in two parts, all five requests sent at once:
+ * the summary (stats and pageviews: the totals and the days) and the details (metrics by path, by
+ * referrer and by event: the lists and the contact actions). The summary settles when its two
+ * answers are in; the details when theirs are and the summary is fine (a failed summary fails them).
  *
  * `websiteId` must come from the module of the tenant resolved for the request, never from the
  * request. Not configured: the address or key is missing (both parts say so, and nothing is asked).
@@ -125,9 +121,18 @@ export function startAnalytics(websiteId: string, range: RangeDays, now: Date = 
   const window = { startAt: String(startAt), endAt: String(endAt), timezone: TIMEZONE };
   const path = (endpoint: string) => `/api/websites/${websiteId}/${endpoint}`;
 
+  const asked = {
+    stats: ask(base, key, path('stats'), window, statsSchema, abandoned),
+    series: ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema, abandoned),
+    pages: ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema, abandoned),
+    referrers: ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema, abandoned),
+    events: ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema, abandoned),
+  };
+  // A part that has already failed doesn't read the others; their failures are then nobody's.
+  for (const request of Object.values(asked)) request.catch(() => undefined);
+
   const summary = failingAs(abandoned, async (): Promise<SummaryResult> => {
-    const stats = await ask(base, key, path('stats'), window, statsSchema, abandoned);
-    const series = await ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema, abandoned);
+    const [stats, series] = await Promise.all([asked.stats, asked.series]);
     const byDay = new Map<string, Day>(windowDates(startAt, endAt).map((date) => [date, { date, visitors: 0, pageviews: 0 }]));
     for (const { x, y } of series.pageviews) {
       const day = byDay.get(dayOf(x) ?? '');
@@ -144,9 +149,7 @@ export function startAnalytics(websiteId: string, range: RangeDays, now: Date = 
     first.status !== 'ok'
       ? first
       : failingAs(abandoned, async (): Promise<DetailsResult> => {
-          const pages = await ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema, abandoned);
-          const referrers = await ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema, abandoned);
-          const events = await ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema, abandoned);
+          const [pages, referrers, events] = await Promise.all([asked.pages, asked.referrers, asked.events]);
           const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
           return { status: 'ok', data: { pages: ranked(pages), referrers: ranked(referrers), contacts } };
         }),
