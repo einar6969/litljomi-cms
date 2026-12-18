@@ -10,7 +10,7 @@ import { onSignOut } from '../unsaved';
 import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
 import { fetchRange } from './fetch-range';
 import { reloadPage } from './reload';
-import { changeLine, changePercent, formatCount, periodLine } from './format';
+import { changeLine, changePercent, chipClass, formatCount, periodLine } from './format';
 import { valueScale } from './scale';
 import { createAnalyticsStore, type AnalyticsStore } from './store';
 
@@ -348,7 +348,7 @@ function ChartSwap({ shown }: { shown: Shown }) {
   );
 }
 
-/** A total's change from the period before: the percent in ink, the words after it muted. */
+/** A total's change from the period before: the percent as a chip (pale green up, pale red down), the words after it muted. */
 function Change({ value, previous }: { value: number; previous: number }) {
   const percent = changePercent(value, previous);
   if (percent === null) {
@@ -363,7 +363,7 @@ function Change({ value, previous }: { value: number; previous: number }) {
     <span className="stats-change">
       <span className="stats-in">
         {before}
-        <b>{percent}</b>
+        <b className={chipClass(value, previous)}>{percent}</b>
         {after}
       </span>
     </span>

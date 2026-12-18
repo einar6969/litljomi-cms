@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CONTACT_EVENTS } from '../range';
-import { loadAnalytics } from '../umami';
+import { loadAnalytics, loadSummary } from '../umami';
 
 const ID = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const BASE = 'https://umami.test';
@@ -275,7 +275,75 @@ describe('one result per period', () => {
     expect(calls).toEqual([]);
   });
 
-  it('exports one loader only, for the page and its route alike', async () => {
-    expect(Object.keys(await import('../umami')).sort()).toEqual(['TIMEZONE', 'loadAnalytics']);
+  it("exports the period's loader, for the page and its route alike, and the start page's summary", async () => {
+    expect(Object.keys(await import('../umami')).sort()).toEqual(['TIMEZONE', 'loadAnalytics', 'loadSummary']);
+  });
+});
+
+describe('loadSummary', () => {
+  // 30 days back from today and today itself, in Reykjavík; the period before is as long and ends just before.
+  const START = Date.UTC(2026, 10, 17);
+  const END = Date.UTC(2026, 11, 18) - 1;
+  const LENGTH = END - START + 1;
+  const COMPARED = {
+    ...SERIES,
+    compare: {
+      pageviews: [{ x: '2026-10-17', y: 11 }],
+      sessions: [
+        { x: '2026-10-17', y: 5 },
+        { x: '2026-11-16', y: 8 },
+        // Two rows of one day are added up.
+        { x: '2026-11-16T12:00:00Z', y: 1 },
+      ],
+    },
+  };
+  const summary = (url: URL): Response => (url.pathname.endsWith('/pageviews') ? json(COMPARED) : umami(url));
+
+  it('asks three questions: the totals, the days with the period before, the pages', async () => {
+    answer = summary;
+    const result = await loadSummary(ID, NOW);
+    expect(result.status).toBe('ok');
+    const range = { startAt: String(START), endAt: String(END), timezone: 'Atlantic/Reykjavik' };
+    const query = (extra: Record<string, string>) => new URLSearchParams({ ...range, ...extra }).toString();
+    expect(calls.map(({ url }) => `${url.origin}${url.pathname}?${url.searchParams.toString()}`).sort()).toEqual(
+      [
+        `${BASE}/api/websites/${ID}/metrics?${query({ type: 'path', limit: '10' })}`,
+        `${BASE}/api/websites/${ID}/pageviews?${query({ unit: 'day', compare: 'prev' })}`,
+        `${BASE}/api/websites/${ID}/stats?${query({})}`,
+      ].sort(),
+    );
+    for (const { init } of calls) expect(new Headers(init.headers).get('authorization')).toBe(`Bearer ${KEY}`);
+  });
+
+  it('gives every day of the window, each beside its day of the period before', async () => {
+    answer = summary;
+    const result = await loadSummary(ID, NOW);
+    if (result.status !== 'ok') throw new Error(result.status);
+    const { days, totals, previous, pages } = result.data;
+    expect(days).toHaveLength(31);
+    expect(days[0]).toEqual({ date: '2026-11-17', visitors: 0, previous: 5 });
+    expect(days.at(-1)).toEqual({ date: '2026-12-17', visitors: 3, previous: 9 });
+    expect(days.find((day) => day.date === '2026-12-10')).toEqual({ date: '2026-12-10', visitors: 9, previous: 0 });
+    expect(new Date(START - LENGTH).toISOString().slice(0, 10)).toBe('2026-10-17');
+    expect(totals).toEqual({ visitors: 133, visits: 158, pageviews: 412 });
+    expect(previous).toEqual({ visitors: 140, visits: 150, pageviews: 380 });
+    expect(pages).toEqual([
+      { name: '/', visitors: 90 },
+      { name: '/verk', visitors: 40 },
+    ]);
+  });
+
+  it('is an error when any answer is not what Umami gives, and says nothing of it', async () => {
+    answer = (url) => (url.pathname.endsWith('/pageviews') ? json(SERIES) : umami(url));
+    expect(await loadSummary(ID, NOW)).toEqual({ status: 'error' });
+    answer = (url) => (url.pathname.endsWith('/stats') ? json({ error: 'x' }, 500) : summary(url));
+    expect(await loadSummary(ID, NOW)).toEqual({ status: 'error' });
+  });
+
+  it('asks nothing for a website id that is not an id, or when not configured', async () => {
+    expect(await loadSummary('not-a-uuid', NOW)).toEqual({ status: 'error' });
+    vi.stubEnv('UMAMI_API_KEY', '');
+    expect(await loadSummary(ID, NOW)).toEqual({ status: 'not-configured' });
+    expect(calls).toEqual([]);
   });
 });

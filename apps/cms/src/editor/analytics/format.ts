@@ -4,6 +4,9 @@ import { formatDate, formatDayMonth } from '@/lib/icelandic-date';
 // How the analytics page writes its figures. Fixed rules rather than `Intl` with 'is-IS', which
 // Chrome lacks (lib/icelandic-date.ts), so the server and any browser write the same.
 
+/** A change chip's class (controls.css): which way the figure moved, and no more. */
+export const chipClass = (value: number, previous: number): string => (value > previous ? 'chip chip-up' : value < previous ? 'chip chip-down' : 'chip');
+
 /** A count, its thousands grouped with a full stop: „1.234“. */
 export function formatCount(n: number): string {
   return String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');

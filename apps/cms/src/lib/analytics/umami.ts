@@ -1,6 +1,6 @@
 import 'server-only';
 import { z } from 'zod';
-import { CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type RangeDays, type Ranked, type Totals } from './range';
+import { CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type RangeDays, type Ranked, type SummaryResult, type Totals } from './range';
 
 // The site's figures for the editor's „Tölfræði“ page (decision 100, §1.3), read from Litljómi's
 // own Umami on each request and never stored here: no cache, no table. Server-only, and without the
@@ -41,6 +41,9 @@ const values = z.object({ pageviews: count, visitors: count, visits: count });
 const statsSchema = values.extend({ comparison: values });
 const point = z.object({ x: z.string(), y: count });
 const seriesSchema = z.object({ pageviews: z.array(point), sessions: z.array(point) });
+// `compare=prev`: the same series for the period before, in the same answer (Umami v3.5.1,
+// src/app/api/websites/[websiteId]/pageviews/route.ts, `getCompareDate`).
+const comparedSchema = seriesSchema.extend({ compare: seriesSchema });
 const rowsSchema = z.array(z.object({ x: z.string().nullable(), y: count }));
 
 /** Umami's address and key, read when asked; null when either is missing or the address is unfit. */
@@ -147,6 +150,61 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
     };
   } catch (error) {
     // The first failure is the period's, logged by which request and why only.
+    if (!abandoned?.aborted) console.error(`analytics: umami ${error instanceof UmamiError ? error.message : 'failed'}`);
+    return { status: 'error' };
+  }
+}
+
+/** Each day of a series' sessions (visitors), by date, over the window's dates. */
+function visitorsByDay(points: readonly { x: string; y: number }[], dates: readonly string[]): number[] {
+  const at = new Map(dates.map((date, i) => [date, i]));
+  const out = dates.map(() => 0);
+  for (const { x, y } of points) {
+    const i = at.get(dayOf(x) ?? '');
+    if (i !== undefined) out[i] = (out[i] ?? 0) + y;
+  }
+  return out;
+}
+
+/**
+ * The start page's figures for the last 30 days (Einar, 2026-12-18): three requests at once, with the
+ * same windows, checks, timeout and logging as `loadAnalytics`. `stats` gives the totals and the
+ * period before; `pageviews` with `compare=prev` the visitors by day for both periods in one answer;
+ * `metrics` by path the 10 most visited pages. `websiteId` comes from the module of the tenant
+ * resolved for the request, never from the request; it never rejects.
+ */
+export async function loadSummary(websiteId: string, now: Date = new Date(), abandoned?: AbortSignal): Promise<SummaryResult> {
+  const settings = config();
+  if (!settings) return { status: 'not-configured' };
+  if (!UUID.test(websiteId) || abandoned?.aborted) return { status: 'error' };
+  const { base, key } = settings;
+  const { startAt, endAt } = umamiDateRange(30, now);
+  const window = { startAt: String(startAt), endAt: String(endAt), timezone: TIMEZONE };
+  const path = (endpoint: string) => `/api/websites/${websiteId}/${endpoint}`;
+  const asked = [
+    ask(base, key, path('stats'), window, statsSchema, abandoned),
+    ask(base, key, path('pageviews'), { ...window, unit: 'day', compare: 'prev' }, comparedSchema, abandoned),
+    ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema, abandoned),
+  ] as const;
+  for (const request of asked) request.catch(() => undefined);
+  try {
+    const [stats, series, pages] = await Promise.all(asked);
+    const dates = windowDates(startAt, endAt);
+    // The period before is as long, and ends just before this one (Umami's `prev`).
+    const length = endAt - startAt + 1;
+    const before = windowDates(startAt - length, startAt - 1);
+    const now30 = visitorsByDay(series.sessions, dates);
+    const prev30 = visitorsByDay(series.compare.sessions, before);
+    return {
+      status: 'ok',
+      data: {
+        totals: pick(stats),
+        previous: pick(stats.comparison),
+        days: dates.map((date, i) => ({ date, visitors: now30[i] ?? 0, previous: prev30[i] ?? 0 })),
+        pages: ranked(pages),
+      },
+    };
+  } catch (error) {
     if (!abandoned?.aborted) console.error(`analytics: umami ${error instanceof UmamiError ? error.message : 'failed'}`);
     return { status: 'error' };
   }

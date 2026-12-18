@@ -56,6 +56,41 @@
     display: none;
   }
 
+  /* Universal search's trigger (ui/SearchPalette.tsx): a quiet field under the tenant. */
+  .side-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 36px;
+    margin-top: 8px;
+    padding: 0 8px 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--subtle);
+    color: var(--ink-muted);
+    font: 400 14px/20px var(--body);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color var(--t-0-out) var(--ease-out);
+  }
+
+  .side-search span {
+    flex: 1;
+  }
+
+  .side-search kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--canvas);
+    font: 500 11px/16px var(--body);
+  }
+
+  .side-search:hover {
+    border-color: var(--border-strong);
+  }
+
   .ten {
     display: flex;
     align-items: center;
@@ -159,7 +194,7 @@
   }
 
   .nav a[aria-current='page'] {
-    background: var(--border);
+    background: var(--muted);
     color: var(--ink);
   }
 
@@ -211,6 +246,52 @@
 
   .scrim {
     display: none;
+  }
+
+  /* The editor's frame (Shell, `app-ed`; the console keeps its own): from 1024 px up, a white sidebar and
+     a white work panel float on the grey backdrop. Every page but the start page keeps its own white
+     panel, so lists, the entry editor and the library are drawn as before; the start page sets its
+     cards on the backdrop. Below 1024 px the work area runs edge to edge, white, and the sidebar is
+     the drawer (responsive.css). */
+  .app.app-ed {
+    background: var(--canvas);
+  }
+
+  .app.app-ed:has(.page-home) {
+    background: var(--backdrop);
+  }
+
+  @media (min-width: 1024px) {
+    .app.app-ed {
+      background: var(--backdrop);
+    }
+
+    .app.app-ed .side {
+      top: 12px;
+      height: calc(100vh - 24px);
+      margin: 12px 0 12px 12px;
+      border-right: 0;
+      border-radius: 20px;
+    }
+
+    .app.app-ed .work {
+      min-height: calc(100vh - 24px);
+      margin: 12px;
+      border-radius: 20px;
+      background: var(--surface);
+    }
+
+    .app.app-ed .work:has(.page-home) {
+      background: transparent;
+    }
+  }
+
+  /* The panels' margins take 36 px from the work; below 1200 px the page's sides give it back, so a
+     list keeps the room it had (e2e/list-widths.spec.ts at 1024 px). */
+  @media (min-width: 1024px) and (max-width: 1199px) {
+    .app.app-ed .page {
+      padding-inline: 20px;
+    }
   }
 
   .work {
@@ -472,6 +553,13 @@
     display: flex;
     flex-direction: column;
     gap: 24px;
+  }
+
+  /* A page's heading in the brand face (the editor only; an entry's title stays in Geist). */
+  .app.app-ed .head h1 {
+    font-family: var(--brand);
+    font-weight: 500;
+    letter-spacing: -0.035em;
   }
 
   .head {

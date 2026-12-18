@@ -47,7 +47,7 @@ export function Shell({ sidebar, children }: { sidebar: ReactNode; children: Rea
 
   return (
     <ShellContext.Provider value={state}>
-      <div className={isOpen ? 'app is-open' : isClosing ? 'app is-closing' : 'app'}>
+      <div className={isOpen ? 'app app-ed is-open' : isClosing ? 'app app-ed is-closing' : 'app app-ed'}>
         {sidebar}
         <div className="scrim" aria-hidden="true" onClick={state.close} />
         <div className="work">{children}</div>

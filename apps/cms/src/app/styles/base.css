@@ -15,7 +15,7 @@
   font-display: swap;
 }
 
-/* The „Litljómi“ wordmark only. */
+/* The „Litljómi“ wordmark, page headings and the start page's headings and figures (--brand). */
 @font-face {
   font-family: 'Bricolage Grotesque';
   src: url('/fonts/BricolageGrotesque-VariableFont_opsz.woff2') format('woff2');
@@ -25,22 +25,25 @@
 }
 
 :root {
-  /* Surfaces, by role. */
+  /* Surfaces, by role. The backdrop is the grey the editor's floating panels stand on (shell.css);
+     the canvas is the white behind content inside them. */
+  --backdrop: #f1f1f1;
   --canvas: #ffffff;
   --surface: #ffffff;
-  --sidebar: #fafafa;
-  --subtle: #fafafa;
-  --muted: #f2f2f2;
-  --hover: #f2f2f2;
+  --sidebar: #ffffff;
+  --subtle: #f7f7f7;
+  --muted: #f1f1f1;
+  --hover: #f4f4f4;
   /* Lines: hairlines, and the 3:1 a control's edge needs (WCAG 1.4.11). */
-  --border: #ebebeb;
+  --border: #ececec;
   --border-strong: #d4d4d4;
   --control: #8f8f8f;
   /* Text: default, secondary, tertiary. */
-  --ink: #0a0a0a;
-  --ink-muted: #666666;
+  --ink: #171717;
+  --ink-muted: #6b6b6b;
   --ink-subtle: #737373;
-  /* Green says "going out" or "is out", and nothing else. */
+  /* Operational colours: publishing and what is live (green), what waits (amber), errors (red).
+     The data colours below are separate: green there is a chart's, not the site's. */
   --accent: #29773a;
   --accent-dot: #3e9d4f;
   --accent-subtle: #eef7f0;
@@ -54,10 +57,21 @@
   --danger-text: #b4232a;
   --danger-bg: #fff5f5;
   --danger-line: #fbd5d2;
-  --focus: #0a0a0a;
+  --focus: #171717;
+  /* Data: the main series' line and bars and its fill, the second series or the period before (3:1
+     on white), and the change chips. A chip's colour says up or down, never better or worse. */
+  --viz-line: #36a35c;
+  --viz-bar: #5dc67e;
+  --viz-fill: #eef8f1;
+  --viz-2: #8f8f8f;
+  --chip-up-bg: #d1f6e5;
+  --chip-up: #29774b;
+  --chip-down-bg: #f8dfe0;
+  --chip-down: #9e4a42;
   --sh-1: 0 1px 2px rgba(0, 0, 0, 0.04);
   --sh-3: 0 1px 2px rgba(0, 0, 0, 0.06), 0 16px 40px -12px rgba(0, 0, 0, 0.18);
   --display: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --brand: 'Bricolage Grotesque', 'Geist', ui-sans-serif, system-ui, sans-serif;
   --body: 'Geist', ui-sans-serif, system-ui, sans-serif;
   --mono: 'Geist Mono', ui-monospace, 'SF Mono', Menlo, monospace;
   /* Controls: 40 px with a pointer, 44 px on a touch screen or at phone width. */

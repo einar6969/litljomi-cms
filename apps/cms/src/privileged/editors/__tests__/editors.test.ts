@@ -4,7 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-const { acceptInvitation, cancelInvitation, historyPublishers, inviteEditor, listEditors, notifyAccepted, pendingInvitations } = await import('../editors');
+const { acceptInvitation, cancelInvitation, historyPublishers, inviteEditor, listEditors, notifyAccepted, pendingInvitations, tenantPeople } = await import('../editors');
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const TENANT = { id: uuid(1), slug: 'acme', name: 'Acme', status: 'active' };
@@ -70,6 +70,7 @@ describe('the secret key is not reached before the checks pass', () => {
     expect(await inviteEditor(deps, 'acme', 'new@example.is')).toEqual({ ok: false, code });
     expect(await cancelInvitation(deps, 'acme', INVITATION)).toEqual({ ok: false, code });
     expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: false, code });
+    expect(await tenantPeople(deps, 'acme')).toEqual({ ok: false, code });
     expect(admin).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
@@ -238,5 +239,49 @@ describe('acceptInvitation and its notice', () => {
   it.each(['not_found', 'already_member'])('%s carries nothing to notify about', async (result) => {
     const { deps } = setup({ rpc: { invitation_accept: { result, tenant_slug: 'acme' } } });
     expect(await acceptInvitation(deps, INVITATION)).not.toHaveProperty('acceptance');
+  });
+});
+
+describe('tenantPeople', () => {
+  const members = { members: [ME.id, HIDDEN.id, NAMED.id, NAMELESS.id, GONE], invitations: [], revoked: [ENDED.id] };
+
+  it("names the tenant's editors for the start page: no addresses, Litljómi's accounts unnamed, deleted ones out", async () => {
+    const { deps, rpc } = setup({ rpc: { invitation_list: members } });
+    const answer = await tenantPeople(deps, 'acme');
+    expect(answer).toEqual({
+      ok: true,
+      you: ME.id,
+      people: [
+        { id: ME.id, name: 'Ég Sjálf', litljomi: false },
+        { id: HIDDEN.id, name: null, litljomi: true },
+        { id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false },
+        { id: NAMELESS.id, name: null, litljomi: false },
+      ],
+      invitations: 0,
+    });
+    expect(JSON.stringify(answer)).not.toContain('@');
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('invitation_list', { p_tenant_id: TENANT.id, p_actor: ME.id });
+  });
+
+  it('counts the open invitations, not the expired ones, and gives no address of them', async () => {
+    const invitations = [
+      { id: uuid(20), email: 'a@example.is', requested_at: '2026-12-15T10:00:00Z', delivery: 'sent', expired: false },
+      { id: uuid(21), email: 'b@example.is', requested_at: '2026-12-01T10:00:00Z', delivery: 'sent', expired: true },
+      { id: uuid(22), email: 'c@example.is', requested_at: '2026-12-16T10:00:00Z', delivery: 'failed', expired: false },
+    ];
+    const answer = await tenantPeople(setup({ rpc: { invitation_list: { ...members, invitations } } }).deps, 'acme');
+    expect(answer).toMatchObject({ ok: true, invitations: 2 });
+    expect(JSON.stringify(answer)).not.toContain('@');
+  });
+
+  it("gives no name to an account of Litljómi's, and takes no mark an account writes on itself", async () => {
+    const own = { ...HIDDEN, user_metadata: { full_name: 'Starfsmaður' } };
+    const self = { ...NAMED, user_metadata: { ...NAMED.user_metadata, litljomi_account: true } };
+    const { deps } = setup({ accounts: [own, self], rpc: { invitation_list: { members: [own.id, self.id], invitations: [], revoked: [] } } });
+    expect(await tenantPeople(deps, 'acme')).toMatchObject({ people: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }] });
+  });
+
+  it('is refused when the database says the actor is no member', async () => {
+    expect(await tenantPeople(setup({ rpc: { invitation_list: null } }).deps, 'acme')).toEqual({ ok: false, code: 'error' });
   });
 });

@@ -6,10 +6,9 @@ import { CMS_URL } from './local';
 const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 export const NEWS_ENTRY_URL = new RegExp(`^${CMS_URL}/t/labak/news/(${UUID})$`);
 
-/** Opens the news list from labak's start page, creates an entry and returns its id. */
+/** Opens labak's news list, creates an entry and returns its id. (The list's address, not the sidebar: below 1024 px that is a closed drawer.) */
 export async function createNews(page: Page): Promise<string> {
-  await page.goto('/t/labak');
-  await page.getByRole('main').getByRole('link', { name: 'Fréttir' }).click();
+  await page.goto('/t/labak/news');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Fréttir');
   await page.getByRole('button', { name: t.entries.new }).click();
   await page.waitForURL(NEWS_ENTRY_URL);
@@ -33,8 +32,7 @@ export async function pickReference(page: Page, within: Page | Locator, label: s
 
 /** Opens the demo event list from demo's start page, creates an event and returns its id. */
 export async function createEvent(page: Page): Promise<string> {
-  await page.goto('/t/demo');
-  await page.getByRole('main').getByRole('link', { name: 'Events', exact: true }).click();
+  await page.goto('/t/demo/event');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Events');
   await page.getByRole('button', { name: t.entries.new }).click();
   await page.waitForURL(EVENT_ENTRY_URL);

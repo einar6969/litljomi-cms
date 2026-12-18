@@ -124,7 +124,8 @@ create temporary table editor_views (name text primary key, cols text[]) on comm
 insert into editor_views values
   ('my_tenants', array['id', 'slug', 'name', 'status']),
   ('entry_list', array['id', 'tenant_id', 'type', 'slug', 'title', 'sort_at', 'draft_version', 'published_draft_version',
-                       'status', 'archived_at', 'updated_at', 'first_published_at', 'order_position', 'preview_detail']), -- M2-10 appended first_published_at, A12 order_position, the list's contextual column preview_detail
+                       'status', 'archived_at', 'updated_at', 'first_published_at', 'order_position', 'preview_detail',
+                       'updated_by']), -- M2-10 appended first_published_at, A12 order_position, the list's contextual column preview_detail, the start page updated_by (20261218120000_home_activity.sql; 127_home_activity)
   -- M5-02 removed data (20261105140100_view_data_removal.sql; 116_editor_limits).
   ('entry_detail', array['id', 'tenant_id', 'type', 'slug', 'schema_version', 'draft_version',
                          'published_draft_version', 'first_published_at', 'status']),
@@ -142,7 +143,8 @@ insert into editor_views values
   ('tenant_sites', array['id', 'tenant_id', 'base_url', 'preview_url', 'active']),
   -- M2-16 added revision_list (20261103210500_revision_list.sql; 107_revision_list).
   ('revision_list', array['id', 'tenant_id', 'entry_id', 'draft_version', 'schema_version', 'title',
-                          'requested_by', 'committed_at', 'is_published']),
+                          'requested_by', 'committed_at', 'is_published', 'delivered', 'sort_at', 'type', 'slug',
+                          'archived_at']), -- the start page appended delivered … archived_at (20261218120000_home_activity.sql; 127_home_activity)
   -- The content list's thumbnails (20261213010000_draft_asset_refs.sql; 121_draft_asset_refs).
   ('draft_asset_refs', array['tenant_id', 'entry_id', 'type', 'path', 'asset_id']);
 

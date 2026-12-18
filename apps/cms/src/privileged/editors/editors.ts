@@ -38,6 +38,9 @@ export type EditorDeps = {
 type Failure = 'auth' | 'error';
 export type ListAnswer = ({ ok: true } & EditorList) | { ok: false; code: Failure };
 export type PublishersAnswer = { ok: true; publishers: Publisher[] } | { ok: false; code: Failure };
+/** One editor of the tenant as the start page names them: never an address. `litljomi`: marked as Litljómi's, whose name is not given. */
+export type Person = { id: string; name: string | null; litljomi: boolean };
+export type PeopleAnswer = { ok: true; you: string; people: Person[]; invitations: number } | { ok: false; code: Failure };
 export type InviteResult = 'sent' | 'send_failed' | 'already_editor' | 'revoked' | 'rate_limited';
 export type InviteAnswer = { ok: true; result: InviteResult } | { ok: false; code: Failure };
 export type CancelAnswer = { ok: true; result: 'cancelled' | 'accepted' } | { ok: false; code: Failure };
@@ -152,6 +155,29 @@ export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin
   if (list === null) return { ok: false, code: 'error' };
   const found = await accounts(admin, list.members.filter((id) => others.has(id)));
   return { ok: true, publishers: found.map(({ id, name, hidden }) => ({ id, name: hidden ? null : name, litljomi: hidden })) };
+}
+
+/**
+ * Who edits the tenant now, for the start page's timeline and its „Ritstjórar“ (Einar, 2026-12-18):
+ * the members `api.invitation_list` names, each by name only, and how many invitations wait. The
+ * checks come first, as everywhere here: the session verified with Auth, the tenant resolved with the
+ * editor's own session and active (`editorOf`); only then is the secret-key client created. A name
+ * the timeline needs that is not here (someone who no longer edits the tenant) is the caller's to
+ * word, never looked up. No address is returned, an invitation's neither.
+ */
+export async function tenantPeople(deps: Pick<EditorDeps, 'editor' | 'admin'>, slug: string): Promise<PeopleAnswer> {
+  const actor = await editorOf(deps, slug);
+  if (typeof actor === 'string') return { ok: false, code: actor };
+  const admin = deps.admin();
+  const list = await listOf(admin, actor.tenantId, actor.userId);
+  if (list === null) return { ok: false, code: 'error' };
+  const found = await accounts(admin, list.members);
+  return {
+    ok: true,
+    you: actor.userId,
+    people: found.map(({ id, name, hidden }) => ({ id, name: hidden ? null : name, litljomi: hidden })),
+    invitations: list.invitations.filter((i) => !i.expired).length,
+  };
 }
 
 // What Auth answers for an address whose account is confirmed: it sends such an account no invitation.

@@ -64,10 +64,8 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await expect(side(page).getByRole('link', { name: 'Starfsfólk' })).toHaveAttribute('aria-current', 'page');
   });
 
-  await test.step('the start page leads to the introduction above its list; none is made until asked for', async () => {
-    await page.goto('/t/tort');
-    await page.getByRole('main').getByRole('link', { name: 'Inngangur að starfssviðum' }).click();
-    await page.waitForURL(`**${AREAS}`);
+  await test.step('the list shows its introduction above it; none is made until asked for', async () => {
+    await page.goto(AREAS);
     await expect(intro(page)).toContainText(t.intro.none);
     await page.reload();
     await expect(intro(page)).toContainText(t.intro.none);
