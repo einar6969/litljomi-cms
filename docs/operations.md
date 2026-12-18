@@ -802,7 +802,7 @@ When the sweep recovers, the service says so by itself. **If the CMS is paused o
 **HOSTED.** Owner: Einar. The key with which „Tölfræði“ reads Umami: a key of the view-only Umami user `vefstjorn` ([environment.md](environment.md), sections 1 and 8; §2.3). Nothing but „Tölfræði“ depends on it. Without a working key the page says that the figures can't be read, and the rest of the editor is unaffected.
 
 1. **Einar,** in Umami signed in as `vefstjorn` (Settings, API keys), creates a new key. He sets it as `UMAMI_API_KEY` on the Vercel project `vefstjorn`, **Production** only, **Sensitive** (Settings, Environment Variables), in place of the old one. It never passes through a session, a file or chat.
-2. Redeploy the CMS (as under "Internal and cron secrets"). A changed variable takes effect only in a new deployment.
+2. Einar redeploys the CMS, or an agent does on his authorization (as under "Internal and cron secrets"). A changed variable takes effect only in a new deployment.
 3. **Verify:** on the new deployment, DLD's „Tölfræði“ opened afresh shows figures for each period.
 4. **Einar** deletes the old key on the same page in Umami. Open the page again: the figures still show.
 
@@ -813,7 +813,7 @@ When the sweep recovers, the service says so by itself. **If the CMS is paused o
 **HOSTED.** Owner: Einar creates the key and enters it; a session does the rest. Last rotated on 2026-11-12. The CMS's key is the secret key named `cms_prod_2026_11`. It lives only in `SUPABASE_SECRET_KEY` on the Vercel project `vefstjorn` (production) and in Einar's `.env.production.local` for `tools/cli`. The legacy JWT keys (`anon`, `service_role`) are disabled in the `apikey` header; nothing in the Hub uses them.
 
 1. **Einar** creates a new secret key in the Supabase dashboard (Project Settings, API Keys, Secret keys), named `cms_prod_<yyyy>_<mm>`, and sets it as `SUPABASE_SECRET_KEY` on `vefstjorn` (production) and in `.env.production.local`. Nobody else sees it.
-2. Redeploy the CMS (as above).
+2. Einar redeploys the CMS, or an agent does on his authorization (as above).
 3. **Verify the new key is in use:** the project's API logs (Logs, or the connector's `query_logs` over `edge_logs`) show the sweep's requests every minute with the new key's prefix (`request.sb.apikey.apikey.prefix`), answering `200`, and none with the old prefix after the deployment. Publish a change on `demo`; it reaches Live.
 4. **Delete the old key** in the dashboard. Both keys may be named alike (a publishable key and a secret key were both called `default`), so pick it by its prefix, in the Secret keys list. Publish once more; it reaches Live.
 
