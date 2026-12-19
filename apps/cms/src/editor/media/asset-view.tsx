@@ -62,7 +62,7 @@ type CropProps = {
   /** The frame's shape, width over height. */
   ratio: number;
   /** Shown in the frame while there is no picture. */
-  empty?: 'image' | 'play';
+  empty?: 'images' | 'play';
   children?: ReactNode;
 };
 
@@ -70,7 +70,7 @@ type CropProps = {
  * A picture cut to a frame as a site cuts it: filled, around its focal point, never stretched.
  * Decorative: the control it is part of says what it shows.
  */
-export function Crop({ view, onError, ratio, empty = 'image', children }: CropProps) {
+export function Crop({ view, onError, ratio, empty = 'images', children }: CropProps) {
   return (
     <span className="crop" data-drag-picture="" data-empty={view ? undefined : ''} style={{ aspectRatio: String(ratio) }}>
       {view ? <img src={view.url} alt="" draggable={false} decoding="async" style={{ objectPosition: cropPosition(view.focal) }} onError={onError} /> : <Icon name={empty} size={20} />}

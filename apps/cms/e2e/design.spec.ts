@@ -634,11 +634,13 @@ test.describe('the tenant overview', () => {
     expect(n, 'n in the band heading').toBeGreaterThan(0);
     await expect(waitingRows(page)).toHaveCount(Math.min(n, 8));
     await expect(showAll(page)).toHaveCount(n > 8 ? 1 : 0);
-    // The edited event is published and its change saved: it waits, and it is not in the timeline,
-    // which leaves out what the page lists above it. Its publication was confirmed, so the timeline
-    // has at least that.
-    if (n <= 8) await expect(waitingRows(page).filter({ hasText: title })).toHaveCount(1);
-    await expect(timeline(page).filter({ hasText: title })).toHaveCount(0);
+    // The edited event is published and its change saved, so it waits. The timeline leaves out what the
+    // page lists above it, and only that: with more than eight waiting, the event may be among those not
+    // listed, and then the timeline has it. Its publication was confirmed, so there is at least one row.
+    const listed = waitingRows(page).filter({ hasText: title });
+    if (n <= 8) await expect(listed).toHaveCount(1);
+    if ((await listed.count()) > 0) await expect(timeline(page).filter({ hasText: title })).toHaveCount(0);
+    else await expect(timeline(page).filter({ hasText: title })).not.toHaveCount(0);
     await expect(timeline(page).first()).toBeVisible();
     await expect(clear(page)).toHaveCount(0);
     await expectTapTargets(page);

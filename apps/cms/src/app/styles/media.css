@@ -57,7 +57,7 @@
 
   .up-check path {
     stroke-dasharray: 1 1;
-    animation: sky-draw 180ms var(--ease-out) both;
+    animation: check-draw 180ms var(--ease-out) both;
   }
 
   .lib-up-name {

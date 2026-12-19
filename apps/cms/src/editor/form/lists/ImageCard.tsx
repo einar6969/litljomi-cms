@@ -55,7 +55,7 @@ export function ImageCard({ id, label, help, value, onChange, frames, slot }: Fi
         <h2 id={`${id}-label`}>{label}</h2>
       </div>
       <button ref={card} id={id} type="button" className="pic" aria-haspopup="dialog" aria-label={`${slot.page}, ${label}: ${image ? t.editor.gallery.edit : t.picker.confirmOne}`} onClick={edit}>
-        <AssetCrop tenantSlug={tenant.slug} id={image?._ref ?? null} ratio={ratio} centred={!frame} empty={slot.emptyKind === 'video' ? 'play' : 'image'}>
+        <AssetCrop tenantSlug={tenant.slug} id={image?._ref ?? null} ratio={ratio} centred={!frame} empty={slot.emptyKind === 'video' ? 'play' : 'images'}>
           {image ? null : <span className="slot-empty">{slot.empty}</span>}
         </AssetCrop>
       </button>

@@ -70,7 +70,7 @@ export function RowActions({ entryId, titleId, siteUrl, fieldLabels }: Props) {
             onClick={() => void copy()}
           >
             {copied ? (
-              <svg className="ic ic-drawn" viewBox="0 0 24 24" aria-hidden="true">
+              <svg className="ic ic-line ic-drawn" viewBox="0 0 24 24" aria-hidden="true">
                 <path pathLength={1} d="M4 12.5 9 17.5 20 6.5" />
               </svg>
             ) : (

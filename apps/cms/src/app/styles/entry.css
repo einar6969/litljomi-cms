@@ -441,7 +441,7 @@
     font-weight: 600;
   }
 
-  /* While the steps show, Skýið steps aside (as the canvas has it): out of sight, still the page's
+  /* While the steps show, the save line steps aside: out of sight, still the page's
      status for a screen reader. Edits wait while a publish is decided anyway. */
   @media (min-width: 1024px) {
     .bar-status:has(.steps) .save {

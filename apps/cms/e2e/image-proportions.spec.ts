@@ -72,9 +72,12 @@ async function expectPoint(page: Page, id: string, editor: EditorHeaders, assetI
       return saved?.focal_x != null && saved.focal_y != null && Math.abs(saved.focal_x - x) <= off(box.width) && Math.abs(saved.focal_y - y) <= off(box.height);
     }, SAVED)
     .toBe(true);
-  const marker = (await page.getByTestId(`${id}-focal-marker`).boundingBox())!;
-  expect(Math.abs(marker.x + marker.width / 2 - (box.x + box.width * x))).toBeLessThanOrEqual(2);
-  expect(Math.abs(marker.y + marker.height / 2 - (box.y + box.height * y))).toBeLessThanOrEqual(2);
+  // The database has the point before the page has the answer, so the marker may still be on its way.
+  await expect(async () => {
+    const marker = (await page.getByTestId(`${id}-focal-marker`).boundingBox())!;
+    expect(Math.abs(marker.x + marker.width / 2 - (box.x + box.width * x))).toBeLessThanOrEqual(2);
+    expect(Math.abs(marker.y + marker.height / 2 - (box.y + box.height * y))).toBeLessThanOrEqual(2);
+  }).toPass(SAVED);
 }
 
 test('images of every shape keep their proportions, and the point clicked is the point saved', async ({ page }) => {

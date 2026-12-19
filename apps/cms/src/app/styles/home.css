@@ -652,8 +652,8 @@
   }
 
   .home-av-you {
-    background: #e9e2d3;
-    color: #5b4a2c;
+    background: var(--you-bg);
+    color: var(--you);
   }
 
   .home-av-other {

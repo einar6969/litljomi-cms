@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -14,7 +14,6 @@ import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { SignOutForm } from '@/ui/SignOutForm';
-import { CLOUD_PATH, CLOUD_TRANSFORM, CLOUD_VIEWBOX } from '@/ui/Wordmark';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
@@ -35,7 +34,7 @@ import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { RevisionHistory, type PublisherNames } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
-import { useSky, type SkySnapshot, type SkyState } from './sky';
+import { SaveLine } from './SaveLine';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
@@ -162,7 +161,7 @@ export function EntryForm({
   const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, onRestore: replaceValues });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle } = autosave;
   // The form renders again on every edit, so whether one waits to be saved is read here.
-  const sky = useSky(autosave.state, pendingData() !== null);
+  const pending = pendingData() !== null;
   // Every version this form has come to hold, for the pages the browser may bring back (seen-versions.ts).
   useEffect(() => noteVersion(entryId, autosave.version), [entryId, autosave.version]);
   useEffect(() => onSignOut(close), [close]);
@@ -317,7 +316,7 @@ export function EntryForm({
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
     publication,
-    save: <SaveLine state={autosave.state} sky={sky} />,
+    save: <SaveLine state={autosave.state} pending={pending} />,
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
     preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
@@ -618,75 +617,6 @@ function UnpublishQuestion({ publication, blocked, close }: { publication: Publi
         </Button>
       </div>
     </div>
-  );
-}
-
-/** The words for what the cloud shows, as its title where the line itself says nothing. */
-const SKY_WORDS: Record<SkyState, string> = {
-  rest: t.editor.saved,
-  pending: t.editor.saving,
-  saving: t.editor.saving,
-  saved: t.editor.saved,
-  problem: t.editor.notSaved,
-  restored: t.editor.restoredCopy,
-};
-
-const CHECK_PATH = 'M192 266 L236 306 L322 222';
-
-/**
- * Skýið, the save status (docs/design-system.md, "Motion"), drawn as the Motion Lab drew it.
- * The line's text is exactly the autosave state's, one text node, as before: "Vistar…", "Vistað",
- * "Ekki vistað" or nothing; it is `role="status"` except when a save did not land, where the notice
- * above is the alert. That text is also the visible label, visually hidden (clipped) while the
- * cloud alone says enough (`sky`, sky.ts). At rest the line also shows "Vistað", from `data-rest`
- * as CSS generated content with empty alternative text: seen, never announced, not in the status
- * text. The cloud is decoration (`aria-hidden`): a faint outline under the drawn one, which opens
- * for an edit not yet saved, draws round while a save lasts, closes, and takes a check inside.
- */
-function SaveLine({ state, sky }: { state: AutosaveState; sky: SkySnapshot }) {
-  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
-  const text = state === 'saving' ? t.editor.saving : state === 'saved' ? t.editor.saved : bad ? t.editor.notSaved : '';
-  const line = useRef<SVGPathElement>(null);
-  const lap = useRef<Animation | null>(null);
-  // Saving draws the outline round, a lap in 1.5 s (Web Animations, so the lap's place can be read
-  // when the save lands); saved closes it from there in 300 ms. Reduced motion: the CSS state alone.
-  useLayoutEffect(() => {
-    const path = line.current;
-    if (!path || typeof path.animate !== 'function') return;
-    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    if (sky.sky === 'saving') {
-      if (!still && lap.current === null) {
-        lap.current = path.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: -1 }], { duration: 1500, iterations: Infinity, easing: 'cubic-bezier(0.45, 0.05, 0.55, 0.95)' });
-      }
-      return;
-    }
-    const running = lap.current;
-    if (running === null) return;
-    lap.current = null;
-    const from = Number.parseFloat(getComputedStyle(path).strokeDashoffset) || 0;
-    running.cancel();
-    if (sky.sky === 'saved') path.animate([{ strokeDashoffset: from }, { strokeDashoffset: 0 }], { duration: 300, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
-  }, [sky.sky]);
-  useEffect(() => () => lap.current?.cancel(), []);
-  return (
-    <p
-      role={bad ? undefined : 'status'}
-      className={bad ? 'save sky save-bad' : 'save sky'}
-      data-sky={sky.sky}
-      data-label={sky.label ? '' : undefined}
-      data-rest={t.editor.saved}
-    >
-      <span className="sky-mark" aria-hidden="true" title={text === '' && sky.sky !== 'rest' ? SKY_WORDS[sky.sky] : undefined}>
-        <svg viewBox={CLOUD_VIEWBOX} className="sky-svg">
-          <g transform={CLOUD_TRANSFORM}>
-            <path className="sky-base" d={CLOUD_PATH} />
-            <path ref={line} className="sky-line" pathLength={1} d={CLOUD_PATH} />
-          </g>
-          <path className="sky-check" pathLength={1} d={CHECK_PATH} />
-        </svg>
-      </span>
-      <span className="sky-label">{text}</span>
-    </p>
   );
 }
 

@@ -1,0 +1,28 @@
+import { t } from '@/i18n/is';
+import { Icon } from '@/ui/Icon';
+import type { AutosaveState } from '../autosave';
+
+/**
+ * Whether the entry is saved, in a quiet word beside the publication's state: „Vistar…“ from the first
+ * keystroke until the save has landed, „Vistað“ with a check when nothing waits, and „Ekki vistað“ in
+ * red when a save did not land. A copy of unsaved changes the tab kept is „Ekki vistað“ in the line's own
+ * grey, since nothing failed. It never says saved before it is so.
+ *
+ * The line's text is exactly the autosave state's, or nothing, and it is `role="status"` except when a
+ * save did not land, where the notice above is the alert. What is seen while that text is empty (at
+ * rest, an edit not yet sent, the tab's copy waiting for the editor's choice) is generated content from
+ * `data-word` with empty alternative text: seen, never announced.
+ */
+export function SaveLine({ state, pending }: { state: AutosaveState; pending: boolean }) {
+  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+  const text = state === 'saving' ? t.editor.saving : state === 'saved' ? t.editor.saved : bad ? t.editor.notSaved : '';
+  const rest = state === 'idle' && !pending;
+  const saved = rest || state === 'saved';
+  const word = saved ? t.editor.saved : state === 'restored' ? t.editor.notSaved : t.editor.saving;
+  return (
+    <p role={bad ? undefined : 'status'} className={bad ? 'save save-bad' : 'save'} data-rest={rest ? '' : undefined} data-word={text === '' ? word : undefined}>
+      {saved ? <Icon name="check" /> : bad ? <Icon name="alert" /> : null}
+      <span>{text}</span>
+    </p>
+  );
+}

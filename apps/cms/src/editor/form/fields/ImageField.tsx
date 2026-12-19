@@ -365,7 +365,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
         </div>
       ) : (
         <div className="drop" data-over={over || undefined} {...drop}>
-          <Icon name="image" size={20} />
+          <Icon name="images" size={20} />
           <div className="acts justify-center">
             {picker}
             {fromLibrary}
