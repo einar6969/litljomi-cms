@@ -13,7 +13,7 @@ export default defineConfig({
   testDir: 'e2e/look',
   outputDir: 'test-results/look',
   timeout: 45_000,
-  // The pictures only read, so they are taken side by side.
+  // The pictures only read, and must: they are taken side by side on one stack.
   fullyParallel: true,
   workers: 3,
   use: { ...base.use, ...devices['Desktop Chrome'], actionTimeout: 8_000 },

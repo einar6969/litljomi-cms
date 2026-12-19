@@ -125,8 +125,9 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 | The change | In a browser, before it merges |
 |---|---|
 | Documentation; code CI covers that no editor screen uses | Nothing |
-| [The presentation lane](#the-presentation-lane) | What its step 2 says: nothing, or that screen's specs |
-| Anything else that touches the editor, however small | The full suite, once, and the specs of what changed after it |
+| [The presentation lane](#the-presentation-lane) | What its step 2 says: nothing, or that screen's specs. The full suite, once, when step 2 applies and the change is in code that screens share (`ui/`, the frame, the base styles) |
+| Anything else that touches the editor, however small, what its requests answer included (SQL, RLS, `privileged/`) | The full suite, once, and the specs of what changed after it |
+| An integration branch (`CLAUDE.md`) | The full suite, on the branch |
 
 - **Everything else is CI's.** Locally, run what covers the change, with typecheck and lint, and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). Run one of CI's suites here only while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed or the stack holds data that breaks a test.
 - **The order that wastes least:** open a draft pull request at the first commit, so CI runs meanwhile. Look at the pictures (below) before anything slow. Then start the review and the full suite together, gather every fix from both, and rerun the specs those fixes touch, once, on the commit to be merged.
