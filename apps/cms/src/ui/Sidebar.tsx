@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { initialsOf } from '@/editor/initials';
 import type { NavSection, NewEntryType } from '@/editor/structure';
 import { onSignOut } from '@/editor/unsaved';
 import { t } from '@/i18n/is';
@@ -29,7 +30,7 @@ type Props = {
   creates?: NewEntryType[];
   /**
    * The signed-in account: its name and address, shown in the account entry, and where that entry
-   * leads. Without a name the entry says „Aðgangur“ over the address.
+   * leads. Without a name the entry says „Aðgangur“ over the address, beside a person's icon.
    */
   account: { email: string; name?: string | null; href: string };
 };
@@ -46,8 +47,8 @@ function NavLink({ href, here, children }: { href: string; here: boolean; childr
 
 /**
  * The sidebar: the wordmark, the tenant (its brand mark or initial, and its name), its content types,
- * media library and trash, help, and the account entry, which says who is signed in (their name and
- * address) and opens the account page ("Skrá út" is there).
+ * media library and trash, help, and the account entry, which says who is signed in (their initials,
+ * name and address) and opens the account page ("Skrá út" is there).
  */
 export function Sidebar({ tenant, sections = [], creates = [], account }: Props) {
   const pathname = usePathname();
@@ -79,7 +80,7 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
   const places: SearchPlace[] = tenant
     ? [
         ...sections.flatMap((section) => section.items.map((item) => ({ label: item.label, href: `${base}/${encodeURIComponent(item.type)}`, icon: item.icon ?? 'file' }) as const)),
-        { label: tenant.documents ? t.library.titleDocuments : t.library.title, href: `${base}/assets`, icon: 'image' },
+        { label: tenant.documents ? t.library.titleDocuments : t.library.title, href: `${base}/assets`, icon: 'images' },
         { label: t.trash.title, href: `${base}/trash`, icon: 'trash' },
         ...(tenant.analytics ? [{ label: t.analytics.title, href: `${base}/analytics`, icon: 'chart' } as const] : []),
       ]
@@ -143,7 +144,7 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
             <ul className="nav nav-fixed">
               <li>
                 <NavLink href={`${base}/assets`} here={pathname === `${base}/assets` || pathname.startsWith(`${base}/assets/`)}>
-                  <Icon name="image" />
+                  <Icon name="images" />
                   {tenant.documents ? t.library.titleDocuments : t.library.title}
                 </NavLink>
               </li>
@@ -174,7 +175,9 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
           </li>
           <li>
             <Link href={account.href} className="acct" aria-current={pathname === account.href ? 'page' : undefined} data-testid="account-entry">
-              <Icon name="user" />
+              <span className="acct-av" aria-hidden="true">
+                {initialsOf(account.name ?? null) || <Icon name="user" />}
+              </span>
               <span className="acct-t">
                 <span className="acct-name" data-testid="account-name">
                   {account.name ?? t.account.title}

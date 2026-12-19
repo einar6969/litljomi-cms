@@ -429,7 +429,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
         <aside className="picker-pane" aria-label={t.picker.pane} data-testid="picker-pane">
           <div className="picker-none">
             <span className="icon-tile">
-              <Icon name="image" size={20} />
+              <Icon name="images" size={20} />
             </span>
             <p className="picker-none-drag">{t.picker.paneEmpty}</p>
             <p className="picker-none-touch">{t.picker.paneEmptyTouch}</p>
@@ -494,7 +494,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     }
     return (
       <button ref={chosenBar} type="button" className="picker-chosen picker-chosen-open" data-testid="picker-chosen" onClick={openDetails}>
-        {paneFile.thumbUrl ? <img src={paneFile.thumbUrl} alt="" /> : <Icon name="image" size={20} />}
+        {paneFile.thumbUrl ? <img src={paneFile.thumbUrl} alt="" /> : <Icon name="images" size={20} />}
         <span className="picker-chosen-text">
           <span className="picker-chosen-name">{selected.length > 1 ? selectedLine(selected.length) : paneFile.filename}</span>
           {withoutAlt > 0 ? (

@@ -21,9 +21,14 @@
     flex: none;
     width: 16px;
     height: 16px;
+    fill: currentColor;
+  }
+
+  /* An icon drawn as lines: the editor's own, and a check that draws. */
+  .ic-line {
     fill: none;
     stroke: currentColor;
-    stroke-width: 1.6;
+    stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
@@ -1315,10 +1320,6 @@
     border-radius: 4px;
     background: #262626;
     color: #fff;
-  }
-
-  .vcard-play .ic {
-    fill: currentColor;
   }
 
   /* A list of groups: each item closes to its summary. */

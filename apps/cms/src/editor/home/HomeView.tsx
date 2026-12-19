@@ -113,7 +113,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
       ) : null}
       {alt ? (
         <Link href={`${base}/assets?filter=missing-alt`} className="home-note" prefetch={false}>
-          <Icon name="image" />
+          <Icon name="images" />
           <span>{alt}</span>
         </Link>
       ) : null}

@@ -16,14 +16,14 @@ const structure: StructureNode[] = [
 ];
 
 describe('the types a new entry can be made of', () => {
-  it('are the lists, in the menu’s order, named and drawn as the module says, by the list’s label where it says nothing', () => {
+  it('are the lists, in the menu’s order, named as the module says or by the list’s label, with the icon for making one or else the type’s', () => {
     const made: StructureNode[] = [
       { type: 'work', label: 'Verk', create: 'Nýtt verk', icon: 'layers' },
       { type: 'home', label: 'Forsíða', singleton: true },
       { workspace: 'Starfsfólk', items: [{ type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' }, { type: 'staff', label: 'Aðrir' }] },
     ];
     expect(newEntryTypes(made)).toEqual([
-      { type: 'work', label: 'Verk', create: 'Nýtt verk', icon: 'layers' },
+      { type: 'work', label: 'Verk', create: 'Nýtt verk', icon: 'folderPlus' },
       { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' },
       { type: 'staff', label: 'Aðrir', create: 'Aðrir', icon: 'file' },
     ]);

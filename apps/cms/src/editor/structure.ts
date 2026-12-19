@@ -1,4 +1,5 @@
 import { introducedBy, withIntro, type EntryIcon, type StructureItem, type StructureNode } from '@litljomi/cms-schema';
+import type { IconName } from '@/ui/Icon';
 import { t } from '@/i18n/is';
 import { entryHref, type EntryAddress } from './entry-url';
 
@@ -46,15 +47,18 @@ function sectionsOf(structure: StructureNode[], itemsOf: (node: Ungrouped) => Na
 /** The module's sections with every content type in them: the tenant home's, and where a type is looked up. */
 export const navSections = (structure: StructureNode[]): NavSection[] => sectionsOf(structure, pages);
 
-/** A type an editor can make an entry of: what the button says, and the type's icon. */
-export type NewEntryType = { type: string; label: string; create: string; icon: EntryIcon };
+/** Where making an entry has an icon of its own; any other type shows its own (`newEntryTypes`). */
+const NEW_ICONS: Partial<Record<EntryIcon, IconName>> = { layers: 'folderPlus', newspaper: 'notebookPencil', user: 'userPlus' };
+
+/** A type an editor can make an entry of: what the button says, and the icon for making one. */
+export type NewEntryType = { type: string; label: string; create: string; icon: IconName };
 
 /** The list types, in declared order, with the module's words for a new entry, or the list's own name. */
 export const newEntryTypes = (structure: StructureNode[]): NewEntryType[] =>
   navSections(structure)
     .flatMap((section) => section.items)
     .filter((i) => !i.singleton)
-    .map(({ type, label, create = label, icon = 'file' }) => ({ type, label, create, icon }));
+    .map(({ type, label, create = label, icon = 'file' }) => ({ type, label, create, icon: NEW_ICONS[icon] ?? icon }));
 
 /** The sidebar's sections: the same, with each workspace as one item. */
 export const sidebarSections = (structure: StructureNode[]): NavSection[] => sectionsOf(structure, entrance);

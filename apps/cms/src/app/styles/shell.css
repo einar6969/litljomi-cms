@@ -222,6 +222,28 @@
     padding-block: 7px;
   }
 
+  /* Who is signed in, in the start page's colours for the reader. It is wider than an icon by what its margins
+     take back, so the words line up with the items above. */
+  .acct-av {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-inline: -4px;
+    border-radius: 50%;
+    background: var(--you-bg);
+    color: var(--you);
+    font: 600 10px/1 var(--body);
+    letter-spacing: 0.02em;
+  }
+
+  .side-foot .acct-av .ic {
+    width: 14px;
+    height: 14px;
+    color: inherit;
+  }
+
   .acct-t {
     display: flex;
     flex-direction: column;

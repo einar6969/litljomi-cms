@@ -230,7 +230,7 @@ export function FileThumb({ file, children }: { file: Pick<LibraryFile, 'id' | '
           }}
         />
       ) : (
-        <Icon name="image" size={20} />
+        <Icon name="images" size={20} />
       )}
       {children}
     </span>
