@@ -13,6 +13,7 @@ import { demoPointer, getJson, newDemoEvent } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
 import { createEvent, pickReference, referenceButton } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
+import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
@@ -185,9 +186,9 @@ test('a list of images from the library with the keyboard only', async ({ page }
   await page.keyboard.press('Enter');
   const options = picker.getByRole('option');
   await expect(options).toHaveCount(2);
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   // WebKit, as Safari by default, passes the upload button by.
-  if (!(await options.nth(0).evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+  if (!(await options.nth(0).evaluate((el) => el === document.activeElement))) await pressTab(page);
   // The second file is chosen first: the selection keeps that order.
   await expect(options.nth(0)).toBeFocused();
   await page.keyboard.press('ArrowRight');

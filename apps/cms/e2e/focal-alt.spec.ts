@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
 import { apiRows, editorHeadersOf, type EditorHeaders } from './support/editor-api';
+import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
@@ -31,7 +32,7 @@ test('sets the focal point with the keyboard, with a visible focus ring, and edi
   const picker = page.getByRole('button', { name: t.editor.image.focalLabel });
   await test.step('the picker is reached with Tab and shows the focus ring', async () => {
     await page.locator('#field-image-alt').focus();
-    await page.keyboard.press('Shift+Tab');
+    await pressTab(page, 'back');
     await expect(picker).toBeFocused();
     const ring = await picker.evaluate((el) => {
       const style = getComputedStyle(el);

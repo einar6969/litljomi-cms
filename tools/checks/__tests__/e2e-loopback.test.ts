@@ -267,6 +267,13 @@ describe('apps/cms/playwright.config.ts', () => {
     // The demo site is started by the guarded script, with this Node binary (no package manager).
     expect(config.webServer[1]!.command).toBe(`${JSON.stringify(process.execPath)} e2e/demo-site-server.ts`);
   });
+
+  it('gives the screenshots’ server (playwright.look.config.ts) the same, on loopback', async () => {
+    const path = pathToFileURL(join(repoRoot, 'apps', 'cms', 'playwright.look.config.ts')).href;
+    const { default: config } = (await import(/* @vite-ignore */ path)) as { default: { webServer: { command: string; env: Record<string, string> } } };
+    expect(config.webServer.env).toMatchObject({ ...SUPABASE_QUIET, NEXT_TELEMETRY_DISABLED: '1', CMS_STACK_SLOT: String(STACK.slot) });
+    expect(config.webServer.command).toBe(`sh ../../tests/integration/scripts/cms-next.sh dev -p ${STACK.ports.cms} -H 127.0.0.1`);
+  });
 });
 
 describe('apps/cms/e2e/demo-site-server.ts', () => {

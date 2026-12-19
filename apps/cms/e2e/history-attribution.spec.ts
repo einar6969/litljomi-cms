@@ -8,6 +8,7 @@ import { t } from '../src/i18n/is';
 import { arrangePublishers, removeUser } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { closeHistory, openHistory, unpublishFromBar } from './support/entry-bar';
+import { pressTab } from './support/keyboard';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -71,7 +72,7 @@ test('the history names each publisher under the date, read once as the panel op
       await expect(panel.getByText(h.confirm)).toBeVisible();
       await expect(restore.nth(1)).toBeFocused();
       await shoot(`history-confirm-${width}`);
-      await page.keyboard.press('Tab');
+      await pressTab(page);
       await expect(panel.getByRole('button', { name: h.confirmRestore })).toBeFocused();
       await panel.getByRole('button', { name: h.cancel }).click();
       await expect(panel.getByText(h.confirm)).toHaveCount(0);

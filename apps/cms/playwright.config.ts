@@ -32,6 +32,11 @@ export default defineConfig({
     baseURL: CMS_URL,
     headless: true,
     trace: 'off',
+    // Without these a control that never comes waits for its whole test, up to 20 minutes here (Phase
+    // II.1 lost about 15 minutes so). They bound one step; what takes long by design says so itself,
+    // with a `timeout` at the step or the assertion.
+    actionTimeout: 15_000,
+    navigationTimeout: 30_000,
   },
   webServer: [
     {

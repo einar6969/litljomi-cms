@@ -1,0 +1,64 @@
+// The pictures: a line each. Add the screen or the state you changed; `open` brings it up, by role and
+// name as a spec does. Take some of them with `-g "picker"`, and again without new content with
+// `--no-deps`. They land in e2e-screenshots/look/<name>-<width>.png.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import type { Page } from '@playwright/test';
+import { t } from '../../src/i18n/is';
+import { chooseFromMenu, openHistory } from '../support/entry-bar';
+import { expect, test } from '../support/test';
+import { LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookIds } from './look';
+
+type Screen = { path: string | ((ids: LookIds) => string); open?: (page: Page) => Promise<unknown> };
+
+const project = ({ project }: LookIds) => `/project/${project}`;
+const picker = (page: Page) => page.getByTestId('library-picker');
+const openPicker = async (page: Page) => {
+  await page.getByRole('button', { name: t.editor.gallery.add }).click();
+  await expect(picker(page).getByRole('option').first()).toBeVisible();
+};
+
+const SCREENS: Record<string, Screen> = {
+  start: { path: '' },
+  list: { path: '/project' },
+  entry: { path: project },
+  workspace: { path: '/home' },
+  library: { path: '/assets' },
+  trash: { path: '/trash' },
+  account: { path: '/account' },
+  'picker-empty': { path: project, open: openPicker },
+  'picker-selected': {
+    path: project,
+    open: async (page) => {
+      await openPicker(page);
+      await picker(page).getByRole('option').nth(1).click();
+    },
+  },
+  history: { path: project, open: openHistory },
+  unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
+};
+
+test.use({ storageState: LOOK_SESSION });
+
+for (const [name, { path, open }] of Object.entries(SCREENS)) {
+  for (const [width, height] of [[1440, 900], [375, 812]] as const) {
+    test(`${name} ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      const ids = JSON.parse(readFileSync(LOOK_IDS, 'utf8')) as LookIds;
+      await page.goto(`/t/dld${typeof path === 'string' ? path : path(ids)}`);
+      await page.waitForLoadState('networkidle');
+      await open?.(page);
+      // Every image in view has loaded, also the ones an opened dialog brought.
+      await page.waitForFunction(() => document.fonts.status === 'loaded' && [...document.images].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight));
+      // A state that was opened is seen as on the screen, a page down to 2400 px (a used stack's lists are long).
+      const tall = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 2400));
+      await page.screenshot({
+        path: join(LOOK_SHOTS, `${name}-${width}.png`),
+        ...(open ? {} : { fullPage: true, clip: { x: 0, y: 0, width, height: Math.max(height, tall) } }),
+        animations: 'disabled',
+        // `next dev`'s own badge.
+        style: 'nextjs-portal { display: none }',
+      });
+    });
+  }
+}
