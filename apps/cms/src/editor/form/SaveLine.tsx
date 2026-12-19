@@ -5,7 +5,8 @@ import type { AutosaveState } from '../autosave';
 /**
  * Whether the entry is saved, in a quiet word beside the publication's state: „Vistar…“ from the first
  * keystroke until the save has landed, „Vistað“ with a check when nothing waits, and „Ekki vistað“ in
- * red when a save did not land. It never says saved before it is so.
+ * red when a save did not land. A copy of unsaved changes the tab kept is „Ekki vistað“ in the line's own
+ * grey, since nothing failed. It never says saved before it is so.
  *
  * The line's text is exactly the autosave state's, or nothing, and it is `role="status"` except when a
  * save did not land, where the notice above is the alert. What is seen while that text is empty (at
