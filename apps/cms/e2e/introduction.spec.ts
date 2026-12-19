@@ -6,12 +6,10 @@ import { randomBytes } from 'node:crypto';
 import type { Page, Route } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { arrangeWorkspace } from './support/console-admin';
+import { pressTab } from './support/keyboard';
 import { PERSONA_PASSWORD } from './support/personas';
 import { submitSignIn } from './support/sign-in';
 import { expect, test } from './support/test';
-
-// One test of many steps: a control that never comes fails its step, not the whole four minutes.
-test.use({ actionTimeout: 20_000 });
 
 const SAVED = { timeout: 15_000 };
 const DECIDED = { timeout: 60_000 };
@@ -112,9 +110,9 @@ test('an introduction above its list, and two lists in one place', async ({ page
   });
 
   await test.step('it publishes by itself, from the keyboard, and its actions then go', async () => {
-    await box(page).press('Tab');
+    await pressTab(page);
     await expect(intro(page).getByRole('button', { name: /^Forskoða/ })).toBeFocused();
-    await page.keyboard.press('Tab');
+    await pressTab(page);
     await expect(publish(page)).toBeFocused();
     const text = (await box(page).boundingBox())!.y;
     await page.keyboard.press('Enter');

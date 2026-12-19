@@ -1,0 +1,74 @@
+// Content for the screenshots: pictures, projects (one of them published) and the front page, in the
+// workspace tenant of console-admin's arrange-workspace, which retires what an earlier run left.
+// `--no-deps` skips this and uses what is there.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname } from 'node:path';
+import sharp from 'sharp';
+import { t } from '../../src/i18n/is';
+import { arrangeWorkspace } from '../support/console-admin';
+import { apiRows, editorHeadersOf } from '../support/editor-api';
+import { requireLoopback, SUPABASE_URL } from '../support/local';
+import { PERSONA_PASSWORD } from '../support/personas';
+import { submitSignIn } from '../support/sign-in';
+import { expect, test } from '../support/test';
+import { LOOK_IDS, LOOK_SESSION, type LookIds } from './look';
+
+const TITLES = ['Torgið við höfnina', 'Garður á þaki – svalir og skjól', 'Leiksvæði', 'Skipulagstillaga að nýju útivistarsvæði við ána', 'Stígar', 'Uppkast án myndar'];
+
+const picture = (i: number) => {
+  const hill = (y: number, light: number) => `<path d="M0 ${y} Q ${250 + i * 70} ${y - 220} 640 ${y - 20} T 1200 ${y - 60} V 900 H 0 Z" fill="hsl(${90 + i * 14} 30% ${light}%)"/>`;
+  return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="hsl(${195 + i * 6} 45% 80%)"/>${hill(520, 58)}${hill(640, 44)}${hill(780, 30)}</svg>`)).jpeg().toBuffer();
+};
+
+test('content', async ({ page }) => {
+  const { email } = await arrangeWorkspace();
+  await submitSignIn(page, email, PERSONA_PASSWORD);
+  await page.waitForURL('**/t/dld');
+  mkdirSync(dirname(LOOK_SESSION), { recursive: true });
+  await page.context().storageState({ path: LOOK_SESSION });
+
+  await page.goto('/t/dld/assets');
+  const run = Date.now().toString(36);
+  const upload = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(`${SUPABASE_URL}/storage/`));
+  await page.locator('input[type=file]').first().setInputFiles(
+    await Promise.all(Array.from({ length: 8 }, async (_, i) => ({ name: `landslag-${run}-${i}.jpg`, mimeType: 'image/jpeg', buffer: await picture(i) }))),
+  );
+  const editor = await editorHeadersOf(await upload);
+  let assets: { id: string }[] = [];
+  await expect(async () => {
+    assets = await apiRows(editor, `asset_list?select=id&filename=like.landslag-${run}*&order=filename`);
+    expect(assets).toHaveLength(8);
+  }).toPass({ timeout: 60_000 });
+
+  const rpc = async (name: string, body: object) => {
+    const response = await fetch(requireLoopback(`${SUPABASE_URL}/rest/v1/rpc/${name}`), {
+      method: 'POST',
+      headers: { ...editor, 'content-type': 'application/json', 'content-profile': 'api' },
+      body: JSON.stringify(body),
+    });
+    const text = await response.text();
+    if (!response.ok) throw new Error(`${name} answered ${response.status}: ${text}`);
+    return text ? (JSON.parse(text) as unknown) : null;
+  };
+  const [tenant] = await apiRows<{ id: string }>(editor, 'my_tenants?select=id&slug=eq.dld');
+  const items = (values: unknown[]) => values.map((value, i) => ({ _key: `k${i}`, value }));
+  const image = (i: number) => ({ _ref: assets[i % assets.length]!.id, _kind: 'asset', alt: i % 2 ? '' : 'Hæðir og himinn' });
+  const save = (id: string, data: object, title: string | null) =>
+    rpc('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: data, p_schema_version: 1, p_title: title, p_sort_at: null, p_preview_detail: null });
+
+  const projects: string[] = [];
+  for (const [i, title] of TITLES.entries()) {
+    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `verk-${run}-${i}`, p_schema_version: 1 })) as string;
+    await save(id, { title, images: items(i === TITLES.length - 1 ? [] : [image(i), image(i + 1), image(i + 2)]) }, title);
+    projects.push(id);
+  }
+  const home = (await rpc('create_singleton_entry', { p_tenant_id: tenant!.id, p_type: 'home', p_schema_version: 1 })) as string;
+  await save(home, { slides: items([0, 1, 2, 3].map(image)), featured: items(projects.slice(0, 3).map((_ref) => ({ _ref, _kind: 'entry' }))), slogans: items(['Frá skipulagi niður í minnstu úrlausn']) }, null);
+
+  // One is published, so the history and „Taka af vef“ have something to show.
+  await page.goto(`/t/dld/project/${projects[0]}`);
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, { timeout: 60_000 });
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]! } satisfies LookIds));
+});

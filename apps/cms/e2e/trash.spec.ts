@@ -176,6 +176,8 @@ test.describe('files', () => {
     await page.getByRole('button', { name: t.library.upload }).click();
     await (await chooser).setFiles([jpeg(`Laus ${token} a.jpg`), jpeg(`Laus ${token} b.jpg`), jpeg(`Laus ${token} c.jpg`)]);
     await expect(page.getByTestId('upload-summary')).toHaveText('3 skrár eru komnar í safnið.', SAVED);
+    // The library reads itself again after an upload. Leaving before that is done collides with it in WebKit.
+    for (const x of ['a', 'b', 'c']) await expect(cards(page).filter({ hasText: `laus-${token}-${x}.jpg` })).toHaveCount(1);
 
     await library(page, token);
     await expect(cards(page)).toHaveCount(4);
@@ -192,6 +194,8 @@ test.describe('files', () => {
     await shots(page, 'library-select');
     await page.getByTestId('library-select').getByRole('button', { name: d.delete, exact: true }).click();
     await expect(page.getByTestId('library-trash-confirm')).toContainText('Viltu eyða 2 skrám?');
+    // The card goes at once and the library reads itself again behind it; that has to be done before the page is left.
+    const refreshed = page.waitForEvent('framenavigated');
     await page.getByTestId('library-trash-confirm').getByRole('button', { name: d.confirmButton }).click();
     const summary = page.getByTestId('library-trash-summary');
     await expect(summary).toContainText('1 skrá fór í ruslakörfuna.');
@@ -200,6 +204,7 @@ test.describe('files', () => {
     await shots(page, 'library-summary');
     await expect(cards(page)).toHaveCount(3);
     await expect(cards(page).filter({ hasText: a })).toHaveCount(0);
+    await refreshed;
 
     // On its own page, a file in use is refused with where it is used.
     await page.goto(`/t/labak/assets/${usedId}`);

@@ -10,6 +10,7 @@ import type { Locator, Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { createNews, NEWS_ENTRY_URL } from './support/editor';
 import { apiRows, editorHeadersOf } from './support/editor-api';
+import { pressTab } from './support/keyboard';
 import { SUPABASE_URL } from './support/local';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
@@ -188,12 +189,12 @@ test('the library with the keyboard only', async ({ page }) => {
   await expect(second).toBeFocused();
   await page.keyboard.press('ArrowLeft');
   await expect(first).toBeFocused();
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(second).not.toBeFocused();
 
   // The current card's checkbox is the stop before it (Phase C, M1): Space ticks it, and the bar says so.
   await first.focus();
-  await page.keyboard.press('Shift+Tab');
+  await pressTab(page, 'back');
   const box = page.getByTestId('library-grid').getByRole('checkbox').first();
   await expect(box).toBeFocused();
   await page.keyboard.press('Space');

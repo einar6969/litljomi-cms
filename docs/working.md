@@ -113,15 +113,31 @@ For a change to how existing screens look: styles, markup, layout, icons and fon
 
 1. **Check:** lint, typecheck and the unit tests of what changed.
 2. **Use it in a browser when it could change how a control is reached, used or announced:** what can be clicked or focused, focus and keyboard order, visibility and stacking (`display`, `overflow`, `z-index`, `pointer-events`, sticky or fixed parts), dialogs, forms, labels and roles, or what fits at 375 px. Then try the screen with the keyboard and the pointer, and run the browser specs of that screen. A change of colour, type or spacing alone needs neither. When in doubt, do both.
-3. **Einar's look:** screenshots at 1440 and 375 px, in the pull request or the chat, and a short recording at normal speed when motion changes. Several changes may share one look.
+3. **Einar's look:** screenshots at 1440 and 375 px ([Testing](#testing), „Pictures“), in the pull request or the chat, and a short recording at normal speed when motion changes. Several changes may share one look.
 4. **Merge** through a pull request with CI green. CI skips its database job when a pull request, or a push to `main`, changes nothing but stylesheets, the CMS's fonts and Markdown; any other file, a `.tsx` included, runs it, and so does any doubt about what a push changed (decision 93).
 5. **Deploy:** Einar's approval of the look authorizes deploying it, but only when every commit between `production` and `main` is in the lane: each belongs to a merged lane pull request whose look he approved, or touches only documentation. Otherwise the deploy needs his authorization as any other. The check after it is in [operations.md](operations.md), section 8.
 6. **A line in the editor changelog,** as for every change an editor sees.
 
 ## Testing
 
-- **Locally, run what covers the change,** with typecheck and lint, and what CI doesn't have: the browser suite (next line) and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). CI runs everything else on the pull request, so don't run it all here first. Run one of CI's suites here while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed.
-- The browser suite isn't in CI: run it before merging a change to what the editor does; for one in [the presentation lane](#the-presentation-lane), step 2 says when. One spec, from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
+**How much depends on what the change can break, not on its size.** In doubt, take the row below.
+
+| The change | In a browser, before it merges |
+|---|---|
+| Documentation; code CI covers that no editor screen uses | Nothing |
+| [The presentation lane](#the-presentation-lane) | What its step 2 says: nothing, or that screen's specs |
+| Anything else that touches the editor, however small | The full suite, once, and the specs of what changed after it |
+
+- **Everything else is CI's.** Locally, run what covers the change, with typecheck and lint, and a migration's upgrade rehearsal ([operations.md](operations.md), section 8). Run one of CI's suites here only while you are working on what it covers, or to find out why it failed. Run `pnpm db:reset` only when a migration changed or the stack holds data that breaks a test.
+- **The order that wastes least:** open a draft pull request at the first commit, so CI runs meanwhile. Look at the pictures (below) before anything slow. Then start the review and the full suite together, gather every fix from both, and rerun the specs those fixes touch, once, on the commit to be merged.
+- **The full suite runs again** when something since could reach further than the specs you can name: shared code (`ui/`, the editor's frame or form, the base styles, sessions, a dependency), the suite's own configuration, or what came in with `main`. Say on the pull request which commit the full run was on, what changed since, and what was rerun.
+- **One spec,** from `apps/cms`: `CMS_STACK_SLOT=1 npx playwright test e2e/<spec>.ts`. The suite starts its own CMS on port 3100, so stop a local preview first.
+- **The full suite in half the time,** when slot 2 is free: `CMS_STACK_SLOT=1 npx playwright test --shard=1/2` here and `CMS_STACK_SLOT=2 npx playwright test --shard=2/2` in a second worktree at the same commit. Both must pass. Never two runs, or more than one worker, on one slot: the tests share its tenants.
+- **Safari's engine:** `npx playwright test -c playwright.webkit.config.ts <specs>`, once, with the specs of what changed, when a change touches focus, the keyboard, touch, dialogs or how a page is laid out. In specs, press Tab with `pressTab` (`e2e/support/keyboard.ts`): Safari passes over buttons with Tab alone.
+- **Pictures:** `npx playwright test -c playwright.look.config.ts` makes content and takes each screen in `e2e/look/screens.look.ts` at 1440 and 375 px, into `e2e-screenshots/look/`. Add a line for what you changed instead of writing a script of your own. `--no-deps -g "picker"` takes some again in seconds. It runs on the same port as the suite, so not at the same time on one slot.
+- **A failure is explained, never made to go away.** Not skipped, not loosened, not run again until it passes, and no limit raised to fit it. Find which it is: the product, the test, or data left on the stack. The same spec on `main` tells whether the change did it. A test that fails now and then is fixed at its cause, or written in [status.md](status.md) (R6, R9). `test.skip` is only for an engine that lacks what the test needs, with the reason in it, while Chromium still runs it.
+- **A step has 15 seconds and a page load 30** (`playwright.config.ts`). What takes longer by design says so at that step.
+- **Don't write rows into a stack by hand** to get a screen: a made-up release or site breaks later runs there. Use the editor, its API or `console-admin.ts`.
 - The demo site's own tests build and serve it for real, with storage failing under it: `pnpm --filter demo-site test:e2e`, no database needed. CI runs them.
 - Unit tests of the CMS: `npx vitest run --project cms` from the root. A bare `vitest` in `apps/cms` collects integration and browser files and fails.
 - `pnpm db:test` runs the database suite and then Supabase's security advisor, which fails it on any warning or error (§8.5); never `supabase test db` directly, which would run `_helpers.sql` outside a transaction.

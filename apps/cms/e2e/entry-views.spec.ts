@@ -44,8 +44,12 @@ const centre = async (of: Locator) => {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
 };
 
+/** After a move the cards slide to their places (drag-order's useSettle): until they stand, what is measured is where they pass. */
+const still = (page: Page) => expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running').length), { intervals: [50] }).toBe(0);
+
 /** Takes `from` with the mouse to a place in `to` (0 the start of it, 1 the end), and leaves it held there. */
 async function carry(page: Page, from: Locator, to: Locator, at: { x?: number; y?: number }) {
+  await still(page);
   await to.scrollIntoViewIfNeeded();
   const a = await centre(from);
   await page.mouse.move(a.x, a.y);
@@ -59,6 +63,7 @@ async function carry(page: Page, from: Locator, to: Locator, at: { x?: number; y
 async function finger(page: Page, from: Locator, to: Locator, at: { x?: number; y?: number }) {
   const touch = await page.context().newCDPSession(page);
   const send = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: { x: number; y: number }[]) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+  await still(page);
   const a = await centre(from);
   const { box } = await centre(to);
   const b = { x: box.x + box.width * (at.x ?? 0.5), y: box.y + box.height * (at.y ?? 0.5) };
@@ -212,7 +217,8 @@ test.describe('image cards', () => {
     }
   });
 
-  test('a finger moves a card by its handle, and scrolls the page from the card itself', async ({ browser }) => {
+  test('a finger moves a card by its handle, and scrolls the page from the card itself', async ({ browser, browserName }) => {
+    test.skip(browserName !== 'chromium', 'A finger is sent through the DevTools protocol, which only Chromium has.');
     const context: BrowserContext = await newLoopbackContext(browser, { storageState: sessionState('editor_demo'), hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
     try {
       const page = await context.newPage();

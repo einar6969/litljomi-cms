@@ -11,6 +11,7 @@ import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
+import { pressTab } from './support/keyboard';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -155,8 +156,8 @@ test('the picker with the keyboard only, and at 375 px filling the screen', asyn
   await page.keyboard.press('Enter');
   await expect(options(page)).toHaveCount(1);
   // The upload button, then the files as one tab stop. (WebKit, as Safari by default, passes buttons by.)
-  await page.keyboard.press('Tab');
-  if (!(await options(page).first().evaluate((el) => el === document.activeElement))) await page.keyboard.press('Tab');
+  await pressTab(page);
+  if (!(await options(page).first().evaluate((el) => el === document.activeElement))) await pressTab(page);
   await expect(options(page).first()).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(picker(page)).toHaveCount(0);

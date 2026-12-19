@@ -1,0 +1,8 @@
+// What the content setup leaves for the pictures, and where the pictures go (both gitignored).
+import { join } from 'node:path';
+import { SESSION_DIR } from '../support/session';
+
+export type LookIds = { project: string };
+export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
+export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
+export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');

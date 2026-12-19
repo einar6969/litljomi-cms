@@ -9,6 +9,7 @@ import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { arrangeAccount, arrangeDemoAccount, arrangeTotpAdmin, removeUser, sessionCount } from './support/console-admin';
+import { pressTab } from './support/keyboard';
 import { CMS_URL } from './support/local';
 import { confirmLinkOf, messageIds, waitForNewMessage } from './support/mailpit';
 import { PERSONA_EMAILS, PERSONA_PASSWORD } from './support/personas';
@@ -254,14 +255,14 @@ async function askForReset(page: Page, email: string): Promise<URL> {
   const seen = await messageIds(email);
   await openForm(page);
   // After the field and its "Sýna lykilorð".
-  await page.keyboard.press('Tab');
-  await page.keyboard.press('Tab');
+  await pressTab(page);
+  await pressTab(page);
   await expect(page.getByRole('button', { name: t.login.forgotLink })).toBeFocused();
   await page.keyboard.press('Enter');
   const ask = page.getByRole('group', { name: t.account.resetTitle });
   await expect(ask).toBeFocused();
   await expect(ask).toHaveAccessibleDescription(t.account.resetText.replace('{email}', email));
-  await page.keyboard.press('Tab');
+  await pressTab(page);
   await expect(page.getByRole('button', { name: t.account.resetSend })).toBeFocused();
   await page.keyboard.press('Enter');
   const asked = page.getByRole('group', { name: t.account.resetAskedTitle });
