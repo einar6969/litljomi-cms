@@ -42,12 +42,12 @@
     margin: 0 -6px 0 -4px;
   }
 
-  /* At rest the pill says enough; Skýið comes when there is something to save. */
+  /* At rest the pill says enough; the save line comes when there is something to save. */
   .intro .save {
     transition: opacity var(--t-1) var(--ease-out);
   }
 
-  .intro .save[data-sky='rest'] {
+  .intro .save[data-rest] {
     opacity: 0;
   }
 

@@ -109,7 +109,7 @@ type BarProps = {
   /** The element whose leaving the screen shows the title in the bar (the heading). */
   heading: RefObject<HTMLElement | null>;
   publication: Publication;
-  /** The save line (Skýið), the page's one status. */
+  /** The save line, the page's one status. */
   save: ReactNode;
   /** True while the form cannot publish or preview what is on the screen. */
   blocked: boolean;
@@ -140,8 +140,8 @@ type Open = 'history' | 'unpublish' | 'trash' | null;
  * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
  * form in a column of their own for an entry of a list, where the window is wide enough; else a bar
  * over the form. In both they stay in view. The way back, the title once the heading is out of view,
- * the publication's state and Skýið; then Forskoða, Birta, the history and Meira. Below 1024 px the
- * bar is at the top (the way back, the name, the state, Skýið, the history and Meira), and Forskoða
+ * the publication's state and the save line; then Forskoða, Birta, the history and Meira. Below 1024 px the
+ * bar is at the top (the way back, the name, the state, the save line, the history and Meira), and Forskoða
  * and Birta are pinned at the bottom.
  */
 export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections }: BarProps) {

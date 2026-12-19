@@ -520,7 +520,7 @@
 
   .ic-drawn path {
     stroke-dasharray: 1 1;
-    animation: sky-draw 220ms var(--ease-out) both;
+    animation: check-draw 220ms var(--ease-out) both;
   }
 
   @media (hover: none) {
