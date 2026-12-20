@@ -87,6 +87,11 @@ export async function openLostProofs(db: SupabaseClient, options: DeliveryOption
     const lost = (await callRpc<ReleaseToOpen[] | null>(db, 'worker_releases_to_open', { p_now: clockOf(options) })) ?? [];
     const storage = supabaseReleaseStorage(db);
     for (const r of lost) {
+      // The sweep's later steps and its own alerts come first: what is left is listed again.
+      if (options.runDeadline !== undefined && options.runDeadline - Date.now() < ENTRY_CHECKS_MARGIN_MS) {
+        console.info('[cms-worker] proofs: opening stopped, no time left in this run');
+        return;
+      }
       try {
         const bundle = await readBundle(storage, r.bundle_path, r.tenant_slug, r.release_number);
         const previousBundle = r.previous_bundle_path ? await readBundle(storage, r.previous_bundle_path, r.tenant_slug, null) : null;

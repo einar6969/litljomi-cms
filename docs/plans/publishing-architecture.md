@@ -300,7 +300,7 @@ Three rounds without a PASS on one stage: stop.
 - **For 2b to settle before a status reads the proofs.** What a reader must treat each as:
   - **The latest delivered release has no `proofs_opened_at`:** unknown, so pending, for every entry and order of the tenant. It is so for the moment before opening, and for as long as a type's `ordered` throws (logged; the sweep tries the release again until it doesn't). A release without `inputs`, built by older code, says nothing of what it changed: unknown too.
   - **No row for an entry or an order:** not proven. An entry from before its site was connected is `site_entry_checks`'. An order has none on a newly connected site until the tenant's next release.
-  - **A site that was switched off and on again:** its rows are from before, until the tenant's next release brings them up to date. Not proven until then.
+  - **A site that was switched off and on again:** its rows are from before, until the tenant's next release brings them up to date. Not proven until then. After more than a hundred releases away, its older rows stay although the release is marked opened: 2b reads a row older than its entry's newest change as not proven, whatever the mark says.
   - **An entry served from its previous projection, or left out** (`releases.error`): not proven by its old hash. Whoever reads a proof reads those too.
   - **A removed entry whose opening was lost, healed by a later release:** its checks can't be computed any more, so it ends `unconfirmed` though the site may be right.
   - **A site that never accepts the latest release** (its notification keeps failing): its rows stay `pending` without end, and no attempt is counted. Pending is what they are. The delivery's own alert says what is wrong.
