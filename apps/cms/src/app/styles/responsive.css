@@ -478,18 +478,6 @@
       align-items: stretch;
     }
 
-    .acct-site {
-      min-height: 44px;
-    }
-
-    .srows {
-      padding: 0 18px;
-    }
-
-    .srow {
-      padding: 20px 0;
-    }
-
     .search .kbd {
       display: none;
     }

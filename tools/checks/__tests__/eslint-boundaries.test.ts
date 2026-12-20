@@ -594,7 +594,7 @@ describe('editor invitations exception', () => {
     expect(await ruleIds(path, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
     expect(await ruleIds(path, `import { createClient } from '@supabase/supabase-js'`)).toEqual([IMPORT]);
   });
-  it.each(['apps/cms/src/account/EditorsRow.tsx', 'apps/cms/src/app/(editor)/account/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/page.tsx', 'apps/cms/src/app/auth/password/actions.ts'])('does not cover %s', async (path) => {
+  it.each(['apps/cms/src/account/SiteCard.tsx', 'apps/cms/src/app/(editor)/account/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/page.tsx', 'apps/cms/src/app/auth/password/actions.ts'])('does not cover %s', async (path) => {
     expect(await ruleIds(path, ENTRY)).toEqual([IMPORT]);
   });
 });

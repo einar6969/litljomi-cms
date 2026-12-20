@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { t } from '@/i18n/is';
+import { Icon } from '@/ui/Icon';
 import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { TenantMark } from '@/ui/TenantMark';
-import { EditorsRow, type EditorsRowProps } from './EditorsRow';
-import { NameRow } from './NameRow';
+import { NameCard } from './NameCard';
 import { PasswordRow } from './PasswordRow';
+import { SiteCard, type SiteCardProps } from './SiteCard';
 
-/** A tenant the account edits, as its row lists it, with its module's brand mark if it has one. */
+/** A tenant the account edits, as the list outside a tenant shows it, with its module's brand mark if it has one. */
 export type AccountSite = { name: string; href: string; mark?: string };
 
 type Props = {
@@ -18,76 +18,64 @@ type Props = {
   name: string | null;
   /** The account has a verified TOTP factor (load.ts). */
   hasAuthenticator: boolean;
-  /** The tenants shown with the account: the one the page is in, or all of the editor's. */
-  sites: AccountSite[];
-  /** The tenant's editors and invitations, inside a tenant only. */
-  editors?: EditorsRowProps;
+  /** Inside a tenant: its website, editors and invitations. */
+  site?: SiteCardProps;
+  /** Outside one: all of the editor's tenants. */
+  sites?: AccountSite[];
   /** The sign-out server action, imported by the route so that it is registered there. */
   signOut: () => Promise<void>;
 };
 
-/** One settings row: its label and a line of help on the left, the value or control on the right. */
-function Row({ id, label, help, children }: { id: string; label: string; help?: string; children: ReactNode }) {
+/**
+ * The account page's content (decision 106): the reader's own two cards, who is signed in and how they
+ * sign in (the password, whose form opens in place, and this device's „Skrá út“), then the website's,
+ * with who else edits it and the invitations (decision 94). Outside a tenant the last one lists the
+ * reader's sites instead. "Editor" is the only role there is, so no role is shown.
+ */
+export function AccountView({ email, name, hasAuthenticator, site, sites = [], signOut }: Props) {
   return (
-    <section className="srow" aria-labelledby={id}>
-      <div className="srow-l">
-        <h2 id={id}>{label}</h2>
-        {help ? <p className="help">{help}</p> : null}
+    <main className="page">
+      <PageHeader title={t.account.title} />
+      <div className="acct-page">
+        <div className="acct-cards">
+          <NameCard email={email} name={name} />
+          <div className="card acct-rows">
+            <PasswordRow email={email} hasAuthenticator={hasAuthenticator} />
+            <section className="acct-row" aria-labelledby="acct-session">
+              <span className="icon-tile">
+                <Icon name="device" />
+              </span>
+              <div className="acct-row-t">
+                <h2 id="acct-session">{t.account.session}</h2>
+                <p className="help">{t.account.sessionHelp}</p>
+              </div>
+              <SignOutForm signOut={signOut} className="btn btn-line acct-out" />
+            </section>
+          </div>
+          {site ? <SiteCard {...site} /> : sites.length > 0 ? <Sites sites={sites} /> : null}
+        </div>
       </div>
-      <div className="srow-r">{children}</div>
-    </section>
+    </main>
   );
 }
 
-/**
- * The account page's content, as settings rows (Phase C, `Adgangur`): the account's name, which
- * opens its field in place; what the system holds about the account, view only (its address and the
- * tenants it edits; "editor" is the only role there is); inside a tenant, who else edits it and the
- * invitations (decision 94); the password, which opens its form in
- * place; and "Skrá út", which lives here and nowhere else in the editor.
- */
-export function AccountView({ email, name, hasAuthenticator, sites, editors, signOut }: Props) {
-  const a = t.account;
+function Sites({ sites }: { sites: AccountSite[] }) {
   return (
-    <main className="page">
-      <PageHeader title={a.title} />
-      <div className="card srows">
-        <Row id="acct-name" label={a.name} help={a.nameHelp}>
-          <NameRow name={name} />
-        </Row>
-        <Row id="acct-email" label={t.login.emailLabel} help={a.emailHelp}>
-          <p className="srow-v" data-testid="account-email">
-            {email}
-          </p>
-        </Row>
-        {sites.length > 0 ? (
-          <Row id="acct-sites" label={sites.length === 1 ? a.site : a.sites}>
-            <ul className="acct-sites">
-              {sites.map((site) => (
-                <li key={site.href}>
-                  <Link href={site.href} className="acct-site">
-                    <TenantMark name={site.name} mark={site.mark} className="acct-mark" />
-                    {site.name}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Row>
-        ) : null}
-        {editors ? (
-          <Row id="acct-editors" label={t.editors.title} help={t.editors.help}>
-            <EditorsRow {...editors} />
-          </Row>
-        ) : null}
-        <Row id="acct-password" label={t.login.passwordLabel} help={a.passwordHelp}>
-          <PasswordRow email={email} hasAuthenticator={hasAuthenticator} />
-        </Row>
-        <Row id="acct-out" label={t.app.signOut} help={a.signOutHelp}>
-          <div className="acct-out">
-            <SignOutForm signOut={signOut} className="btn btn-line" />
-          </div>
-        </Row>
-      </div>
-    </main>
+    <section className="card acct-site-card" aria-labelledby="acct-sites">
+      <h2 id="acct-sites" className="acct-sites-h">
+        {sites.length === 1 ? t.account.site : t.tenants.title}
+      </h2>
+      <ul className="acct-list">
+        {sites.map((site) => (
+          <li key={site.href}>
+            <Link href={site.href} className="acct-site">
+              <TenantMark name={site.name} mark={site.mark} className="acct-mark" />
+              <span>{site.name}</span>
+              <Icon name="chevronRight" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

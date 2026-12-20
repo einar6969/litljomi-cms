@@ -190,70 +190,174 @@
     margin-top: 6px;
   }
 
-  /* ---- account page (account/AccountView.tsx): settings rows on one surface ---- */
-  .srows {
-    padding: 4px 28px;
+  /* ---- account page (account/AccountView.tsx): the reader's two cards, then the website's ---- */
+  .acct-page {
+    container: account / inline-size;
   }
 
-  .srow {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 16px 48px;
-    padding: 24px 0;
-  }
-
-  .srow + .srow {
-    border-top: 1px solid var(--border);
-  }
-
-  .srow-l {
-    display: flex;
-    flex: 1 1 220px;
-    flex-direction: column;
-    gap: 4px;
-    max-width: 280px;
-  }
-
-  .srow-l h2 {
-    font: 600 14px/20px var(--display);
-  }
-
-  .srow-r {
-    display: flex;
-    flex: 999 1 320px;
-    flex-direction: column;
+  .acct-cards {
+    display: grid;
     gap: 14px;
-    min-width: 0;
   }
 
-  .srow-v {
-    font-weight: 500;
+  .acct-cards h2 {
     overflow-wrap: anywhere;
   }
 
-  /* A row's value when the account holds none (the name): quiet. */
-  .srow-none {
+  .acct-none {
     color: var(--ink-muted);
+    font-weight: 400;
   }
 
-  .acct-sites {
+  /* The start page's avatar (home.css), larger. */
+  .acct-face {
+    flex: none;
+    width: 40px;
+    height: 40px;
+    font-size: 13px;
+  }
+
+  .acct-face-lg {
+    width: 56px;
+    height: 56px;
+    font-size: 18px;
+  }
+
+  .acct-face-lg .ic {
+    width: 24px;
+    height: 24px;
+  }
+
+  /* Who is signed in. */
+  .acct-me {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    gap: 12px 14px;
+    padding: 20px;
+  }
+
+  .acct-me-t {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .acct-me h2 {
+    font: 500 22px/26px var(--brand);
+    letter-spacing: -0.03em;
+  }
+
+  .acct-me-t p {
+    margin-top: 2px;
+    color: var(--ink-muted);
+    overflow-wrap: anywhere;
+  }
+
+  /* The form takes the words' place beside the avatar, on its own line where there is no room. */
+  .acct-me .acct-form {
+    flex: 1 1 240px;
+  }
+
+  .acct-me:has(.acct-form) {
+    align-items: flex-start;
+  }
+
+  .acct-edit {
+    width: var(--control-h);
+    margin-right: -10px;
+    padding: 0;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  .acct-edit span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* The password and this device's session: an icon, what it is, and its one action. */
+  .acct-rows {
+    padding: 8px 20px;
+  }
+
+  .acct-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 14px;
+    padding: 14px 0;
+  }
+
+  .acct-row + .acct-row {
+    border-top: 1px solid var(--border);
+  }
+
+  .acct-row-t {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .acct-row h2 {
+    font: 500 14px/20px var(--body);
+  }
+
+  .acct-row .help,
+  .acct-person .help {
+    text-wrap: pretty;
+  }
+
+  .acct-row-form {
+    flex: 1 1 100%;
+  }
+
+  .acct-out .ic {
+    display: none;
+  }
+
+  /* The website, and who edits it. */
+  .acct-site-card {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 18px;
+    padding: 20px;
   }
 
-  .acct-site {
-    display: inline-flex;
+  .acct-site-h {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 10px;
-    min-height: 32px;
-    font-weight: 500;
+    gap: 16px;
+  }
+
+  .acct-site-t {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .acct-site-h h2,
+  .acct-sites-h {
+    font: 500 20px/24px var(--brand);
+    letter-spacing: -0.03em;
+  }
+
+  .acct-site-h h2 a {
     text-decoration: none;
   }
 
-  .acct-site:hover {
+  .acct-site-h h2 a:hover {
     text-decoration: underline;
-    text-underline-offset: 3px;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
+  }
+
+  /* On a phone „Bjóða ritstjóra“ has the header's second line to itself. */
+  .acct-site-h > .btn {
+    flex: 1 1 100%;
   }
 
   .acct-mark {
@@ -269,53 +373,198 @@
     text-decoration: none;
   }
 
-  /* The tenant's editors and invitations: hairline rows, the actions at the end or below. */
-  .acct-eds {
-    display: flex;
-    flex-direction: column;
+  .acct-mark-lg {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    font-size: 20px;
   }
 
-  .acct-ed {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px 16px;
-    padding: 12px 0;
-  }
-
-  .acct-ed:first-child {
-    padding-top: 0;
-  }
-
-  .acct-ed + .acct-ed {
+  .acct-lists,
+  .acct-only {
     border-top: 1px solid var(--border);
   }
 
-  .acct-ed-t {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+  .acct-lists {
+    display: grid;
+    gap: 18px 56px;
+    padding-top: 18px;
+  }
+
+  .acct-lists > div {
     min-width: 0;
   }
 
-  .acct-ed-s {
+  .acct-lists h3 {
     color: var(--ink-muted);
-    font-size: 13px;
-    line-height: 18px;
+    font: 500 13px/18px var(--body);
+  }
+
+  .acct-list > li + li {
+    border-top: 1px solid var(--border);
+  }
+
+  .acct-list > li:last-child {
+    padding-bottom: 0;
+  }
+
+  .acct-person {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 0;
+  }
+
+  .acct-only {
+    padding-block: 18px 0;
+  }
+
+  .acct-person-t {
+    flex: 1;
+    min-width: 0;
     overflow-wrap: anywhere;
   }
 
-  .acct-pw {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 16px;
+  .acct-person-n {
+    font-weight: 500;
   }
 
-  .acct-dots {
+  .acct-person .icbtn {
+    flex: none;
+    margin-left: -8px;
+  }
+
+  /* Where the card is narrow, an invitation's „Senda aftur“ stands under its words, not beside them. */
+  @container account (max-width: 559px) {
+    .acct-person:has(> .btn) {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+
+    .acct-person:has(> .btn) .acct-person-t {
+      flex-basis: calc(100% - 104px);
+    }
+
+    .acct-person > .btn {
+      order: 1;
+      margin-left: 54px;
+    }
+  }
+
+  .acct-is-expired {
+    color: var(--warn);
+  }
+
+  .acct-is-failed {
+    color: var(--danger-text);
+  }
+
+  /* Outside a tenant: the reader's sites. */
+  .acct-site {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 52px;
     font-weight: 500;
-    letter-spacing: 0.2em;
+    text-decoration: none;
+  }
+
+  .acct-site > span:not(.acct-mark) {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .acct-site > .ic {
+    color: var(--ink-muted);
+  }
+
+  .acct-site:hover > span:not(.acct-mark) {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  @container account (min-width: 560px) {
+    .acct-me {
+      gap: 22px;
+      padding: 28px;
+    }
+
+    .acct-face-lg {
+      width: 72px;
+      height: 72px;
+      font-size: 23px;
+    }
+
+    .acct-me h2 {
+      font-size: 28px;
+      line-height: 32px;
+    }
+
+    .acct-edit {
+      width: auto;
+      margin-right: 0;
+      padding: 0 14px;
+      border-color: var(--border);
+      box-shadow: var(--sh-1);
+    }
+
+    .acct-edit span {
+      position: static;
+      width: auto;
+      height: auto;
+      clip-path: none;
+    }
+
+    .acct-edit .ic {
+      display: none;
+    }
+
+    .acct-rows {
+      padding: 12px 28px;
+    }
+
+    .acct-row {
+      padding: 12px 0;
+    }
+
+    .acct-site-card {
+      padding: 28px;
+    }
+
+    .acct-site-h h2 {
+      font-size: 24px;
+      line-height: 28px;
+    }
+
+    .acct-site-h > .btn {
+      flex: none;
+    }
+
+    .acct-mark-lg {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      font-size: 23px;
+    }
+  }
+
+  @container account (min-width: 860px) {
+    .acct-cards {
+      grid-template-columns: minmax(0, 13fr) minmax(0, 11fr);
+    }
+
+    /* The password's form is taller than the card beside it, which then keeps its own height. */
+    .acct-cards:has(.acct-row-form) {
+      align-items: start;
+    }
+
+    .acct-site-card {
+      grid-column: 1 / -1;
+    }
+
+    .acct-lists:has(> div + div) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .acct-form {
@@ -348,8 +597,7 @@
     max-width: 100%;
   }
 
-  .acct-act,
-  .acct-out {
+  .acct-act {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
@@ -360,8 +608,8 @@
     display: none;
   }
 
-  .acct-out .ic {
-    color: var(--ink-muted);
+  .acct-status {
+    flex: 1 1 100%;
   }
 
   /* ---- image detail ---- */

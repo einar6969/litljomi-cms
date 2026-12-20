@@ -18,6 +18,8 @@ const tenants = vi.hoisted(() => ({ currentTenant: vi.fn(), listMyTenants: vi.fn
 vi.mock('@/lib/tenant', () => ({ ...tenants, isActive: (row: { status: string }) => row.status === 'active' }));
 const MARK = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 1"><path d="M0 0h2v1H0z"/></svg>';
 vi.mock('@/modules/registry', () => ({ getModule: () => undefined, getMark: (slug: string) => (slug === 'bolti' ? MARK : undefined) }));
+const siteUrl = vi.hoisted(() => ({ tenantSiteUrl: vi.fn() }));
+vi.mock('@/lib/tenant-site', () => siteUrl);
 vi.mock('@/editor/unsaved', () => ({ onSignOut: () => () => undefined, announceSignOut: vi.fn() }));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: vi.fn() }));
 
@@ -36,47 +38,58 @@ beforeEach(() => {
   vi.clearAllMocks();
   account.loadAccount.mockResolvedValue({ email: EMAIL, name: null, hasAuthenticator: false });
   tenants.currentTenant.mockResolvedValue(ACME);
+  siteUrl.tenantSiteUrl.mockResolvedValue('https://acme.example/');
   editors.listEditorsAsEditor.mockResolvedValue({ ok: true, editors: [{ id: 'e1', email: 'annar@example.is', name: 'Annar Ritstjóri' }], invitations: [] });
   tenants.listMyTenants.mockResolvedValue([ACME, { ...ACME, id: 't2', slug: 'bolti', name: 'Bolti' }]);
 });
 
 describe('the account page in a tenant', () => {
-  it('shows the address, the tenant, the password row and "Skrá út" as settings rows', async () => {
+  const section = (html: string, label: string) => new RegExp(`<section [^>]*aria-label(?:ledby)?="${label}">.*?</section>`, 's').exec(html)?.[0] ?? '';
+
+  it('shows who is signed in, the password, "Skrá út" and the website, in that order', async () => {
     const html = await inTenant();
     expect(html).toContain(`<span class="top-name">Acme</span></header><main class="page"><div class="head"><div class="head-t"><h1>${t.account.title}</h1>`);
-    const row = (id: string) => new RegExp(`<section class="srow" aria-labelledby="${id}">.*?</section>`).exec(html)?.[0] ?? '';
-    expect(row('acct-email')).toContain(`<h2 id="acct-email">${t.login.emailLabel}</h2><p class="help">${t.account.emailHelp}</p>`);
-    expect(row('acct-email')).toContain(`<p class="srow-v" data-testid="account-email">${EMAIL}</p>`);
-    expect(row('acct-sites')).toContain(`<h2 id="acct-sites">${t.account.site}</h2>`);
-    expect(row('acct-sites')).toMatch(/<a href="\/t\/acme" class="acct-site">.*Acme<\/a>/);
-    // The password form opens in place (PasswordRow); closed, the row offers the button.
-    expect(row('acct-password')).toContain(t.account.passwordHelp);
-    expect(row('acct-password')).toContain(`>${t.account.changePassword}</button>`);
-    expect(row('acct-password')).not.toContain('<input');
-    expect(row('acct-out')).toContain(t.account.signOutHelp);
-    expect(row('acct-out')).toMatch(new RegExp(`<button type="submit" class="btn btn-line">.*${t.app.signOut}</button>`));
-    // View only: the address is text, and nothing offers to change it.
-    expect(html).not.toMatch(/<input[^>]*type="email"(?![^>]*hidden)/);
-    // The name row comes first; without a name it says so and offers to change it, its field closed.
-    expect(html.indexOf('aria-labelledby="acct-name"')).toBeLessThan(html.indexOf('aria-labelledby="acct-email"'));
-    expect(row('acct-name')).toContain(`<h2 id="acct-name">${t.account.name}</h2><p class="help">${t.account.nameHelp}</p>`);
-    expect(row('acct-name')).toContain(`<span class="srow-none" data-testid="account-name-value">${t.account.nameNone}</span>`);
-    expect(row('acct-name')).toContain(`>${t.account.changeName}</button>`);
-    expect(row('acct-name')).not.toContain('<input');
-    // The tenant without a brand mark keeps its initial.
-    expect(row('acct-sites')).toContain('<span class="acct-mark" aria-hidden="true">A</span>');
+    expect(html).toMatch(new RegExp(`aria-label="${t.account.name}".*aria-labelledby="acct-password".*aria-labelledby="acct-session".*aria-labelledby="acct-site"`, 's'));
+    // Without a name the card says so and offers to give one; the address is text, and nothing offers to change it.
+    const me = section(html, t.account.name);
+    expect(me).toContain(`<h2 class="acct-none" data-testid="account-name-value">${t.account.nameNone}</h2><p data-testid="account-email">${EMAIL}</p>`);
+    expect(me).toContain(`<span>${t.account.addName}</span></button>`);
+    expect(html).not.toContain('<input');
+    // The password form opens in place (PasswordRow), with what a change does; closed, the row offers the button, and no dots.
+    const password = section(html, 'acct-password');
+    expect(password).not.toContain(t.account.passwordHelp);
+    expect(password).toContain(`aria-label="${t.account.changePassword}">${t.account.change}</button>`);
+    expect(password).not.toContain('•');
+    const session = section(html, 'acct-session');
+    expect(session).toContain(`<h2 id="acct-session">${t.account.session}</h2><p class="help">${t.account.sessionHelp}</p>`);
+    expect(session).toMatch(new RegExp(`<button type="submit" class="btn btn-line acct-out">.*${t.app.signOut}</button>`));
+    // The website: its mark or initial, the way to its start page, and its address.
+    const site = section(html, 'acct-site');
+    expect(site).toContain('<span class="acct-mark acct-mark-lg" aria-hidden="true">A</span>');
+    expect(site).toContain('<h2 id="acct-site"><a href="/t/acme">Acme</a></h2>');
+    expect(site).toMatch(/<a href="https:\/\/acme\.example\/" target="_blank" rel="noopener noreferrer"[^>]*data-testid="account-site"><span>acme\.example<\/span>/);
   });
 
-  it('shows the account\'s name in its row', async () => {
+  it('shows the account\'s name and its initials', async () => {
     account.loadAccount.mockResolvedValue({ email: EMAIL, name: 'Dagný Ósk Jónsdóttir', hasAuthenticator: false });
-    const html = await inTenant();
-    expect(html).toContain('<span class="srow-v" data-testid="account-name-value">Dagný Ósk Jónsdóttir</span>');
+    const me = section(await inTenant(), t.account.name);
+    expect(me).toContain('<h2 data-testid="account-name-value">Dagný Ósk Jónsdóttir</h2>');
+    expect(me).toContain('aria-hidden="true">DJ</span>');
+    expect(me).toContain(`<span>${t.account.changeName}</span></button>`);
   });
 
-  it('shows who edits the tenant below „Vefur“, read for that tenant; a failure there leaves the page', async () => {
+  it('keeps a tenant\'s brand mark, and shows no address where the website has none', async () => {
+    tenants.currentTenant.mockResolvedValue({ ...ACME, slug: 'bolti', name: 'Bolti' });
+    siteUrl.tenantSiteUrl.mockResolvedValue(null);
+    const site = section(await inTenant('bolti'), 'acct-site');
+    expect(site).toContain(`<span class="acct-mark acct-mark-lg has-mark" aria-hidden="true"><img src="data:image/svg+xml,${encodeURIComponent(MARK)}" alt=""/></span>`);
+    expect(site).not.toContain('data-testid="account-site"');
+  });
+
+  it('shows who edits the tenant, read for that tenant; a failure there leaves the page', async () => {
     const html = await inTenant();
     expect(editors.listEditorsAsEditor).toHaveBeenCalledExactlyOnceWith('acme');
-    expect(html).toMatch(/aria-labelledby="acct-sites".*aria-labelledby="acct-editors".*aria-labelledby="acct-password"/s);
+    expect(siteUrl.tenantSiteUrl).toHaveBeenCalledExactlyOnceWith('t1');
     expect(html).toContain('Annar Ritstjóri');
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     editors.listEditorsAsEditor.mockRejectedValue(new Error('invitation_list: XX000'));
@@ -108,8 +121,9 @@ describe('the account page outside a tenant', () => {
     const html = renderToStaticMarkup(await AccountPage());
     // Who edits a tenant is shown inside it alone.
     expect(html).not.toContain('acct-editors');
-    expect(html).toContain(`<h2 id="acct-sites">${t.account.sites}</h2>`);
-    expect(html).toMatch(/href="\/t\/acme" class="acct-site">.*Acme<\/a>.*href="\/t\/bolti" class="acct-site">.*Bolti<\/a>/);
+    expect(html).not.toContain(t.editors.invite);
+    expect(html).toContain(`<h2 id="acct-sites" class="acct-sites-h">${t.tenants.title}</h2>`);
+    expect(html).toMatch(/href="\/t\/acme" class="acct-site">.*Acme<.*href="\/t\/bolti" class="acct-site">.*Bolti</);
     expect(html).not.toContain('class="kicker"');
     expect(html).toMatch(/<button [^>]*data-testid="account-entry" aria-current="page"/);
     expect(html).toContain(t.app.signOut);
@@ -125,7 +139,9 @@ describe('the account page outside a tenant', () => {
     expect(html).toContain(`<span class="acct-name" data-testid="account-name">Einar Zoega</span><span class="acct-mail">${EMAIL}</span>`);
   });
 
-  it('shows no tenant row for someone without one', async () => {
+  it('names an only site „Vefur“, and shows no card for someone without one', async () => {
+    tenants.listMyTenants.mockResolvedValue([ACME]);
+    expect(renderToStaticMarkup(await AccountPage())).toContain(`class="acct-sites-h">${t.account.site}</h2>`);
     tenants.listMyTenants.mockResolvedValue([]);
     const html = renderToStaticMarkup(await AccountPage());
     expect(html).not.toContain('acct-sites');

@@ -8,6 +8,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
+import { tenantSiteUrl } from '@/lib/tenant-site';
 import { getMark } from '@/modules/registry';
 import { listEditorsAsEditor, type ListAnswer } from '@/privileged/editors/editors-route';
 import { TopBar } from '@/ui/TopBar';
@@ -18,7 +19,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return tenantMetadata((await params).tenant, () => t.account.title);
 }
 
-/** The tenant's editors; a failure leaves the rest of the page working and is said in its row. */
+/** The tenant's editors; a failure leaves the rest of the page working and is said in its card. */
 async function editorsOf(slug: string): Promise<ListAnswer> {
   try {
     return await listEditorsAsEditor(slug);
@@ -37,11 +38,12 @@ export default async function TenantAccountPage({ params }: Props) {
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
-  const [account, editors] = await Promise.all([loadAccount(await createEditorClient()), editorsOf(tenant.slug)]);
+  const [account, editors, url] = await Promise.all([loadAccount(await createEditorClient()), editorsOf(tenant.slug), tenantSiteUrl(tenant.id)]);
+  const site = { tenant: tenant.slug, name: tenant.name, mark: getMark(tenant.slug), url, you: account.email, list: editors.ok ? editors : null };
   return (
     <>
       <TopBar title={tenant.name} />
-      <AccountView {...account} sites={[{ name: tenant.name, href: `/t/${encodeURIComponent(tenant.slug)}`, mark: getMark(tenant.slug) }]} editors={{ tenant: tenant.slug, list: editors.ok ? editors : null }} signOut={signOut} />
+      <AccountView {...account} site={site} signOut={signOut} />
     </>
   );
 }

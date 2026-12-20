@@ -7,24 +7,28 @@ import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button } from '@/ui/Button';
 import { Field, describedByOf } from '@/ui/Field';
+import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { useHydrated } from '@/ui/useHydrated';
+import { Face } from './Face';
 
 const FIELD_ID = 'account-name';
 
 type Props = {
+  /** The signed-in account's address, as Auth verifies it: view only. */
+  email: string;
   /** The account's name as the server read it (`accountNameOf`); null without one. */
   name: string | null;
 };
 
 /**
- * The account's „Nafn“ row: the name, or that none is kept, and „Breyta nafni“, which opens the
- * field in place, as the password row does. The name is written from the browser straight to Auth
+ * Who is signed in, the account page's first card: the name, or that none is kept, over the address,
+ * and „Breyta nafni“, which opens the field in place, as the password row does. The name is written from the browser straight to Auth
  * (`user_metadata.full_name`, the session's own account), normalised first (`normalizeAccountName`);
  * then the page is rendered again, so the sidebar and the start page's greeting show it at once.
  * A name is presentation only: nothing reads it for access.
  */
-export function NameRow({ name }: Props) {
+export function NameCard({ email, name }: Props) {
   const [open, setOpen] = useState(false);
   const [changed, setChanged] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
@@ -49,24 +53,30 @@ export function NameRow({ name }: Props) {
   };
 
   return (
-    <>
+    <section className="card acct-me" aria-label={t.account.name}>
+      <Face who="you" name={name} large />
       {open ? (
         <NameForm name={name} inputRef={field} onSaved={() => hide(true)} onCancel={() => hide(false)} />
       ) : (
-        <div className="acct-pw">
-          <span className={name ? 'srow-v' : 'srow-none'} data-testid="account-name-value">
-            {name ?? t.account.nameNone}
-          </span>
-          <Button ref={opener} onClick={show}>
-            {t.account.changeName}
+        <>
+          <div className="acct-me-t">
+            <h2 className={name ? undefined : 'acct-none'} data-testid="account-name-value">
+              {name ?? t.account.nameNone}
+            </h2>
+            <p data-testid="account-email">{email}</p>
+          </div>
+          {/* A pencil alone where the card is narrow; the words are still its name. */}
+          <Button ref={opener} onClick={show} className="acct-edit">
+            <Icon name="pencil" />
+            <span>{name ? t.account.changeName : t.account.addName}</span>
           </Button>
-        </div>
+        </>
       )}
       {/* Always in the page, so a screen reader hears the message when it arrives. */}
       <div role="status" className="acct-status">
         {changed ? <Notice tone="success">{t.account.nameChanged}</Notice> : null}
       </div>
-    </>
+    </section>
   );
 }
 
@@ -108,11 +118,9 @@ function NameForm({ name, inputRef, onSaved, onCancel }: FormProps) {
     onSaved();
   }
 
-  // The row's heading and help are beside the field, so its label is read but not shown, and the help
-  // is not repeated under it.
   return (
     <form method="post" onSubmit={submit} className="acct-form">
-      <Field label={t.account.name} htmlFor={FIELD_ID} error={error ?? undefined} labelHidden>
+      <Field label={t.account.name} htmlFor={FIELD_ID} help={t.account.nameSeen} error={error ?? undefined}>
         <input
           ref={inputRef}
           id={FIELD_ID}
@@ -123,7 +131,7 @@ function NameForm({ name, inputRef, onSaved, onCancel }: FormProps) {
           maxLength={ACCOUNT_NAME_MAX}
           aria-required="true"
           aria-invalid={error ? true : undefined}
-          aria-describedby={describedByOf(FIELD_ID, { error: error ?? undefined })}
+          aria-describedby={describedByOf(FIELD_ID, { help: t.account.nameSeen, error: error ?? undefined })}
         />
       </Field>
       <div className="acct-act">

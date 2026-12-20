@@ -34,6 +34,12 @@ async function shoot(page: Page, name: string): Promise<void> {
   await page.setViewportSize({ width: 1280, height: 720 });
 }
 
+/** Opens an invitation's menu with the keyboard and chooses from it. */
+async function choose(page: Page, email: string, item: string): Promise<void> {
+  await invitation(page, email).getByRole('button', { name: withEmail(t.editors.more, email) }).press('Enter');
+  await page.getByRole('menuitem', { name: item }).press('Enter');
+}
+
 /** Opens the form with the keyboard, types the address and sends it with Enter. */
 async function invite(page: Page, email: string): Promise<void> {
   if ((await field(page).count()) === 0) {
@@ -74,6 +80,8 @@ test('a new person: invited by address, sets a name and password, accepts, and b
     await expect(said(page, withEmail(t.editors.sent, email))).toBeVisible();
     await expect(page.getByRole('button', { name: t.editors.invite })).toBeFocused();
     await expect(invitation(page, email)).toContainText('Boð sent');
+    // One that was sent needs nothing: „Senda aftur“ waits in its menu.
+    await expect(invitation(page, email).getByRole('button', { name: t.editors.resend })).toHaveCount(0);
     await shoot(page, 'editors-sent');
   });
 
@@ -169,10 +177,11 @@ test('cancelled, expired and sent again', async ({ page, browser }) => {
     await invitation(page, late).getByRole('button', { name: t.editors.resend }).click();
     await expect(said(page, t.editors.rateLimited)).toBeVisible();
     await expect(invitation(page, late)).toBeVisible();
+    await expect(invitation(page, late).getByRole('button', { name: withEmail(t.editors.more, late) })).toBeFocused();
   });
 
   await test.step('„Afturkalla boð“ acts at once and keeps the focus in the section', async () => {
-    await invitation(page, cancelled).getByRole('button', { name: t.editors.cancel }).press('Enter');
+    await choose(page, cancelled, t.editors.cancel);
     await expect(said(page, t.editors.cancelled)).toBeVisible();
     await expect(invitation(page, cancelled)).toHaveCount(0);
     await expect(page.getByRole('button', { name: t.editors.invite })).toBeFocused();

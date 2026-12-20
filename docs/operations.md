@@ -926,7 +926,7 @@ pnpm --silent --filter ./tools/cli cli provision litljomi-account --email '<addr
 
 **HOSTED.** Owner: Einar. It changes one key of a production account's Auth metadata.
 
-The name an account shows in the editor: the sidebar's account entry, the start page's greeting (its first word), the account page's „Nafn“ row, and the list of editors that the tenant's other editors see. An editor gives it when accepting the invitation and can change it on the account page. This sets it for an account that has none, or corrects one. It is presentation only: memberships, access and sign-in are untouched. Take the name from the person or the client, never from the address.
+The name an account shows in the editor: the sidebar's account entry, the start page's greeting (its first word), the account page, and the list of editors that the tenant's other editors see. An editor gives it when accepting the invitation and can change it on the account page. This sets it for an account that has none, or corrects one. It is presentation only: memberships, access and sign-in are untouched. Take the name from the person or the client, never from the address.
 
 ```sh
 pnpm --silent --filter ./tools/cli cli provision editor-name --email '<address>' --name '<Full name>' --expect-ref '<project-ref>'

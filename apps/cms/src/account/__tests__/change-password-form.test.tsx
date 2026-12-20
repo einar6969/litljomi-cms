@@ -268,7 +268,7 @@ describe('<ChangePasswordForm />', () => {
 });
 
 describe('<PasswordRow /> (the account page, Phase C)', () => {
-  const byText = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
+  const byText = (text: string) => [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === text) as HTMLButtonElement | undefined;
   const rowStatus = () => document.querySelector('.acct-status')?.textContent ?? '';
 
   async function renderRow(hasAuthenticator = false): Promise<void> {
@@ -283,8 +283,11 @@ describe('<PasswordRow /> (the account page, Phase C)', () => {
     await act(async () => byText(t.account.changePassword)!.click());
     expect(current()).not.toBeNull();
     expect(document.activeElement).toBe(current());
+    // What a change does to other devices is said with the form, and read with it; not at rest.
+    expect(document.getElementById(current().closest('[role="group"]')!.getAttribute('aria-describedby')!)!.textContent).toBe(t.account.passwordHelp);
     await act(async () => byText(t.trash.cancel)!.click());
     expect(current()).toBeNull();
+    expect(document.body.textContent).not.toContain(t.account.passwordHelp);
     expect(document.activeElement).toBe(byText(t.account.changePassword));
     expect(auth.signInWithPassword).not.toHaveBeenCalled();
   });
