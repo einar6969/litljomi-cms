@@ -7,8 +7,12 @@
 //      attempt is due (M3-02).
 //   1. Pending requests (and validating ones whose claim is older than 5 minutes) are processed.
 //   2. Every active tenant with committed requests in no release gets a release built, delivered
-//      and confirmed on its sites (api.worker_tenants_to_release), unless its latest build failed
-//      and the next build attempt is not due yet. A tenant whose latest delivered release withdrew
+//      and confirmed on its sites (api.worker_tenants_to_release_v2), unless its latest build failed
+//      and the next build attempt is not due yet. So does a tenant whose published entries were moved
+//      (§5.1) and, where the switch `shared_releases` is on, one with a change to a file's details or
+//      to an order that no delivered release has read (an automatic release: decision 107; the
+//      SHARED_STATE_* numbers below; no switch is on yet). Only the sweep starts one of those, never
+//      the fast path. A tenant whose latest delivered release withdrew
 //      something (an unpublish, or media the release before it referenced) is listed too, with
 //      nothing committed: its build is the housekeeping release (§7.2), so the release before the
 //      withdrawal expires in step 5 an hour later even if the tenant never publishes again. The
@@ -82,13 +86,23 @@ import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { removeExpiredReleaseFiles } from './retention';
-import { callRpc } from './rpc';
+import { callRpc, WorkerRpcError } from './rpc';
 
 /**
  * A building release older than this is failed by the sweep: the worker's maxDuration (300 s) plus
  * a 120 s margin (decision 37.1). The database function holds the same number.
  */
 export const STALE_RELEASE_SECONDS = 420;
+
+/**
+ * When an automatic release starts (decision 107, point 10: operational parameters, changed by an
+ * ordinary pull request): once the tenant's last change to shared state is this old, or the first
+ * one still waiting is this old, and its latest release began at least this long ago. The sweep
+ * passes them to the database, which applies them only where the switch `shared_releases` is on.
+ */
+export const SHARED_STATE_QUIET_SECONDS = 30;
+export const SHARED_STATE_MAX_WAIT_SECONDS = 120;
+export const SHARED_STATE_MIN_INTERVAL_SECONDS = 60;
 
 /** Trash items purged per sweep at most (step 6); the database allows 1 to 100. */
 export const TRASH_PURGE_PER_SWEEP = 50;
@@ -154,7 +168,7 @@ type RetryRow = {
 const isWithdrawalCheck = (group: RetryRow[]): boolean => group[0]?.withdrawal != null;
 
 /**
- * A row of api.worker_tenants_to_release: a tenant to build. The `unconfirmed_*` columns are set
+ * A row of api.worker_tenants_to_release_v2: a tenant to build. The `unconfirmed_*` columns are set
  * when the housekeeping hold ended by its hour with sites whose delivery of the withdrawing release
  * was never settled; otherwise they are null.
  */
@@ -164,6 +178,30 @@ export type TenantToRelease = {
   unconfirmed_release_number: number | null;
   unconfirmed_site_ids: string[] | null;
 };
+
+/** PostgREST's code for a function the schema cache does not have (as entry-checks.ts). */
+const MISSING_FUNCTION = 'PGRST202';
+
+/**
+ * The tenants to build now (step 2). A database without the selection that knows automatic releases
+ * (the app deployed before the migration) is asked the one before it, which lists the same tenants
+ * while no switch is on.
+ */
+async function tenantsToRelease(db: SupabaseClient, now: string): Promise<TenantToRelease[]> {
+  try {
+    const rows = await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release_v2', {
+      p_now: now,
+      p_quiet: `${SHARED_STATE_QUIET_SECONDS} seconds`,
+      p_max_wait: `${SHARED_STATE_MAX_WAIT_SECONDS} seconds`,
+      p_min_interval: `${SHARED_STATE_MIN_INTERVAL_SECONDS} seconds`,
+    });
+    return rows ?? [];
+  } catch (error) {
+    if (!(error instanceof WorkerRpcError && error.code === MISSING_FUNCTION)) throw error;
+    console.warn('[cms-worker] sweep: the database has no api.worker_tenants_to_release_v2 yet; no automatic release is listed');
+    return (await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release', { p_now: now })) ?? [];
+  }
+}
 
 /**
  * One alert per release and site whose withdrawal the hold ended without confirming (§7.2, §7.4),
@@ -230,7 +268,7 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // for the next sweep, which reads again what is latest.
   let listed: TenantToRelease[] = [];
   try {
-    listed = (await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release', { p_now: clockOf(options) })) ?? [];
+    listed = await tenantsToRelease(db, clockOf(options));
   } catch (error) {
     failed('tenants_to_release')(error);
   }

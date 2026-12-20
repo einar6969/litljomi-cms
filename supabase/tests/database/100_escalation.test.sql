@@ -73,10 +73,11 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- The publishing architecture's stage 1 (20261220100000 to 20261220102000; 128, 129) added
 -- feature_enabled and restore_draft for editors, and worker_feature_enabled,
 -- worker_release_snapshot_v2, worker_record_release_changes and worker_settle_release_inputs.
+-- Its stage 4a (20261220130000, 131) added worker_tenants_to_release_v2.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 84, 'api holds 84 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 53,
-  '53 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_functions()), 85, 'api holds 85 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 54,
+  '54 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();

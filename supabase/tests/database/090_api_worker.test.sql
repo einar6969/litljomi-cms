@@ -160,7 +160,9 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- The switches (128_feature_switches) and the release record (128_release_record).
             ('worker_feature_enabled', 'boolean'),
             ('worker_release_snapshot_v2', 'jsonb'), ('worker_record_release_changes', 'integer'),
-            ('worker_settle_release_inputs', 'void') $$,
+            ('worker_settle_release_inputs', 'void'),
+            -- The automatic releases (131_auto_releases).
+            ('worker_tenants_to_release_v2', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),
   'p_limit integer DEFAULT 10', 'worker_claim_requests: p_limit defaults to 10');

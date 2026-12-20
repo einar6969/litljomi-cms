@@ -194,6 +194,8 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     ['worker_release_snapshot_v2', { p_release_id: randomUUID() }],
     ['worker_record_release_changes', { p_release_id: randomUUID(), p_changes: [] }],
     ['worker_settle_release_inputs', { p_release_id: randomUUID() }],
+    // Decision 107, stage 4a: the selection with automatic releases.
+    ['worker_tenants_to_release_v2', { p_now: new Date().toISOString(), p_quiet: '30 seconds', p_max_wait: '120 seconds', p_min_interval: '60 seconds' }],
     ['admin_create_tenant', { p_slug: 'x-a3', p_name: 'x' }],
     ['admin_create_site', { p_tenant_id: TENANT.labak, p_base_url: 'http://x', p_revalidate_url: 'http://x', p_preview_url: null, p_webhook_secret: 's' }],
     ['admin_add_membership', { p_tenant_id: TENANT.labak, p_user_id: PERSONAS.outsider.id }],
