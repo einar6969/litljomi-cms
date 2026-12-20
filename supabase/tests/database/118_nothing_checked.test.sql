@@ -111,7 +111,7 @@ select is((select pg_catalog.array_agg(a.attname::text order by a.attnum)
   array['request_id', 'tenant_id', 'entry_id', 'action', 'status', 'error', 'requested_at', 'release_number',
         'release_status', 'omitted', 'missing_assets', 'site_count', 'sites_notified', 'sites_live_ok',
         'sites_not_confirmed', 'retries_exhausted', 'live_retrying', 'latest_request_id', 'latest_action', 'nothing_checked',
-        'sites_check_pending', 'sites_check_unconfirmed'],
+        'sites_check_pending', 'sites_check_unconfirmed', 'content_requested_at'],
   'publication_status: nothing_checked is appended after latest_action (the before-site checks append after it)');
 
 -- Grants unchanged by create or replace.

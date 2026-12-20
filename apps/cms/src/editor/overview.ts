@@ -30,6 +30,7 @@ export const OVERVIEW_STATUS_FIELDS = [
   'nothing_checked',
   'sites_check_pending',
   'sites_check_unconfirmed',
+  'content_requested_at',
 ] as const satisfies readonly (keyof PublicationStatusRow)[];
 
 export type OverviewStatusRow = Pick<PublicationStatusRow, (typeof OVERVIEW_STATUS_FIELDS)[number]>;
@@ -66,7 +67,7 @@ export type StatusSummary = {
   failed: boolean;
   /** A publish an unpublish cancelled was counted. Its row can stand in front of a withdrawal never confirmed. */
   cancelledPublish: boolean;
-  /** The newest `requested_at` among proven rows. */
+  /** The newest publish among proven rows: a send again proves its entry and is no publication. */
   lastPublished: string | null;
 };
 
@@ -147,9 +148,10 @@ export function summarizeStatus(rows: readonly OverviewStatusRow[], abandoned: R
   for (const row of rows) {
     if (abandoned.has(row.entry_id) && ENDED_STATUSES.has(row.status)) continue;
     const state = displayState({ ...row, ...UNREAD });
-    if (row.action === 'publish' && state.tone === 'ok') {
+    if (row.action !== 'unpublish' && state.tone === 'ok') {
       proven.add(row.entry_id);
-      if (lastPublished === null || Date.parse(row.requested_at) > Date.parse(lastPublished)) lastPublished = row.requested_at;
+      const published = row.action === 'publish' ? row.requested_at : (row.content_requested_at ?? null);
+      if (published !== null && (lastPublished === null || Date.parse(published) > Date.parse(lastPublished))) lastPublished = published;
     }
     if (state.tone === 'pending' || state.tone === 'error' || state.tone === 'warning') unproven.set(row.entry_id, state);
     // A check of an entry published before its site was connected is no failure (status.ts).

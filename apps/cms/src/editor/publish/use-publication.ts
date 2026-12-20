@@ -280,7 +280,7 @@ export function usePublication({
       // in place of this page's) is read again: the version the page was rendered with may be
       // older, and a "Birt á vef ✓" over unpublished edits is the false success of §7.4.
       let settledVersion: number | null | undefined;
-      if (settled && next && next.status === 'committed' && next.action === 'publish') {
+      if (settled && next && next.status === 'committed' && next.action !== 'unpublish') {
         if (waitingFor !== null && next.request_id === waitingFor && sentVersionRef.current !== null) {
           settledVersion = sentVersionRef.current;
         } else {
@@ -300,7 +300,7 @@ export function usePublication({
       }
       if (settled && next !== undefined) {
         if (next && next.status === 'committed') {
-          setPublished(next.action === 'publish');
+          setPublished(next.action !== 'unpublish');
           if (next.action === 'unpublish') setPublishedVersion(null);
           else if (settledVersion !== undefined) setPublishedVersion(settledVersion);
         }

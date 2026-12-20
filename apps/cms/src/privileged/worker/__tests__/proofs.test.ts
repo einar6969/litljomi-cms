@@ -79,7 +79,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const open = (next: Bundle, previous: Bundle | null) => openProofs(db, { releaseId: 'rel', tenantSlug: 'prufa', number: next.release, bundle: next, previousBundle: previous });
+const open = (next: Bundle, previous: Bundle | null) => openProofs(db, { releaseId: 'rel', tenantSlug: 'prufa', number: next.release, bundle: next, previousBundle: previous, requests: [] });
 
 describe('openProofs', () => {
   it('names only the release for entries added and changed: the database reads those from its own record', async () => {
@@ -140,6 +140,39 @@ describe('openProofs', () => {
     expect(console.error).not.toHaveBeenCalled();
     await expect(openProofs(db, { releaseId: 'rel', tenantSlug: 'other', number: 2, bundle: changed[0], previousBundle: null })).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('openProofs: what a release sends again (decision 107, point 4)', () => {
+  const release = bundle(2, { news: [entry(A, 'h1')] });
+  const opened = (...actions: Array<'publish' | 'unpublish' | 'redeliver'>) =>
+    openProofs(db, { releaseId: 'rel', tenantSlug: 'prufa', number: 2, bundle: release, previousBundle: null, requests: actions.map((action, i) => ({ id: `q${i}`, entryId: A, action, wasDelivered: true })) });
+  const fns = () => calls.map((c) => c.fn);
+
+  it('starts its proofs over before the release is marked opened, once, naming only the release; for no other release', async () => {
+    await opened();
+    await opened('publish', 'unpublish');
+    expect(fns()).toEqual(['worker_open_proofs', 'worker_open_proofs']);
+    calls.length = 0;
+    await opened('publish', 'redeliver', 'redeliver');
+    expect(fns()).toEqual(['worker_prove_again', 'worker_open_proofs']);
+    expect(argsOf('worker_prove_again')).toEqual([{ p_release_id: 'rel' }]);
+  });
+
+  it('a caller that does not know what the release carried (the sweep) has the database asked', async () => {
+    await openProofs(db, { releaseId: 'rel', tenantSlug: 'prufa', number: 2, bundle: release, previousBundle: null });
+    expect(fns()).toEqual(['worker_prove_again', 'worker_open_proofs']);
+  });
+
+  it('a failure leaves the release unopened, so that the sweep does both again; a database without the function has nothing to start over', async () => {
+    handlers.worker_prove_again = () => ({ error: { code: 'XX000', message: 'broken' } });
+    await expect(opened('redeliver')).resolves.toBeUndefined();
+    expect(fns()).toEqual(['worker_prove_again']);
+    expect(console.error).toHaveBeenCalledTimes(1);
+    calls.length = 0;
+    handlers.worker_prove_again = () => ({ error: { code: 'PGRST202', message: 'no function' } });
+    await opened('redeliver');
+    expect(fns()).toEqual(['worker_prove_again', 'worker_open_proofs']);
   });
 });
 

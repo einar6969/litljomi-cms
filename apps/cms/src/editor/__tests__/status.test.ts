@@ -90,6 +90,21 @@ describe('displayState: requested, committed and delivered (§7.4)', () => {
   });
 });
 
+// Decision 107, point 4: what is published goes out again, and is proven the same way.
+describe('displayState: a send again', () => {
+  it('reads as a publish of the same entry in every state, with the published content on its way, proven or not', () => {
+    const states: Array<Partial<PublicationStatusRow>> = [
+      ...(['pending', 'validating', 'rejected', 'failed'] as const).map((status) => ({ status })),
+      { release_status: null, release_number: null },
+      ...[...deliveredCombinations()].filter((r) => r.action === 'publish'),
+      { sites_live_ok: 0, sites_not_confirmed: 2, sites_check_pending: 2 },
+      { sites_live_ok: 0, sites_not_confirmed: 2, sites_check_unconfirmed: 2 },
+      { site_count: 0 },
+    ];
+    for (const state of states) expect(displayState(row({ ...state, action: 'redeliver', latest_action: 'redeliver' })), JSON.stringify(state)).toEqual(displayState(row({ ...state, action: 'publish' })));
+  });
+});
+
 describe('displayState: live (decision 35)', () => {
   it('"Birt á vef" when every active site\'s live_status is ok', () => {
     const state = displayState(row({}));

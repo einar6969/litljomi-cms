@@ -77,7 +77,7 @@
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
-import { alertIfBuildRetriesExhausted, supabaseReleaseStorage } from './build-release';
+import { alertIfBuildRetriesExhausted, supabaseReleaseStorage, type RequestAction } from './build-release';
 import {
   clockOf,
   confirmRelease,
@@ -170,7 +170,7 @@ type RetryRow = {
   notify_status: string;
   notify_attempts: number;
   live_status: string;
-  requests: Array<{ id: string; entry_id: string; action: 'publish' | 'unpublish'; was_delivered: boolean }>;
+  requests: Array<{ id: string; entry_id: string; action: RequestAction; was_delivered: boolean }>;
   notify_release_number?: number;
   withdrawal?: WithdrawalState | null;
 };

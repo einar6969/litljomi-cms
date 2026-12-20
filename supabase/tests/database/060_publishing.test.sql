@@ -264,8 +264,9 @@ select is_empty($$ select tablename, policyname from pg_catalog.pg_policies
   'no platform-admin clause on content tables or memberships');
 
 select triggers_are('cms', 'publish_requests', array['publish_requests_force_actor', 'publish_requests_check_actor',
-    'publish_requests_audit_insert', 'publish_requests_audit_update', 'publish_requests_bound_error'],
-  'publish_requests triggers: force_actor and check_actor on requested_by (decision 11), the audit triggers (Task 10) and the error bound (M5-02)');
+    'publish_requests_audit_insert', 'publish_requests_audit_update', 'publish_requests_bound_error',
+    'publish_requests_redeliver'],
+  'publish_requests triggers: force_actor and check_actor on requested_by (decision 11), the audit triggers (Task 10), the error bound (M5-02) and a send again''s refusals and date (133_send_again)');
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (owner context: auth.uid() is null, so requested_by keeps the given value).

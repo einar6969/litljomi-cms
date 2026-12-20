@@ -7,6 +7,9 @@
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
 import { t } from '@/i18n/is';
 
+/** What the entry's request asks. `redeliver` is „send again“: what is published, delivered again and proven as a publish is. */
+export type RequestAction = 'publish' | 'unpublish' | 'redeliver';
+
 export type RequestStatus = 'pending' | 'validating' | 'committed' | 'failed_validation' | 'superseded' | 'rejected' | 'failed';
 
 /** One row of `api.publication_status` (20261116120000_site_entry_checks.sql): an entry's latest request. */
@@ -14,7 +17,7 @@ export type PublicationStatusRow = {
   request_id: string;
   tenant_id: string;
   entry_id: string;
-  action: 'publish' | 'unpublish';
+  action: RequestAction;
   status: RequestStatus;
   error: unknown;
   requested_at: string;
@@ -41,7 +44,7 @@ export type PublicationStatusRow = {
   live_retrying: boolean;
   /** The entry's newest request, shown or not: the view skips a superseded unpublish (M5-01). */
   latest_request_id: string;
-  latest_action: 'publish' | 'unpublish';
+  latest_action: RequestAction;
   /**
    * A7: the request's delivered release recorded that no page is checked for the entry (its type
    * has no site integration, or the module's checks were empty), so nothing proves it live.
@@ -54,6 +57,11 @@ export type PublicationStatusRow = {
    */
   sites_check_pending: number;
   sites_check_unconfirmed: number;
+  /**
+   * When the content the row speaks of was asked to be published: `requested_at`, but for a send again
+   * (`redeliver`), which publishes nothing, the publish it repeats. The start page reads it; the panel does not.
+   */
+  content_requested_at?: string | null;
 };
 
 /**
@@ -123,6 +131,8 @@ export const isFinal = (state: DisplayState): boolean => state.tone !== 'pending
  *   after its release it shows the retry, after it "Ekki staðfest á vef" until the site confirms
  *   ("Tekið af vef") or the retries run out (the view, 20261104180000_withdrawal_confirmation.sql);
  * - delivered in a tenant with no active site → "Enginn vefur tengdur", a final warning (decision 39.3);
+ * - a send again (`redeliver`, decision 107) reads as a publish in all of the above: the entry is on its
+ *   way to the site with what is published of it, and proven the same way;
  * - the request's own failures: failed_validation, superseded, rejected, failed.
  *
  * A tenant with no active site never reaches a confirmed state: there is nothing to prove it on.
@@ -155,18 +165,18 @@ function deliveryState(row: PublicationStatusRow): DisplayState {
   // §7.4, M3-02: a build that kept failing for 24 hours is not retried; the admin was alerted.
   if (row.release_status !== 'delivered') return row.retries_exhausted ? deliveryFailed : IN_PROGRESS;
   // §7.1: an entry left out of a release is never live. An unpublish has nothing to leave out.
-  if (row.action === 'publish' && row.omitted) return deliveryFailed;
+  if (row.action !== 'unpublish' && row.omitted) return deliveryFailed;
   const sites = row.site_count;
   // Decision 39.3: nothing will ever confirm it, so the panel stops polling. Never a success.
   if (sites === 0) return { label: t.publish.noSite, tone: 'warning' };
   if (row.sites_live_ok === sites) {
     // A7, §7.4: the sites accepted the release, but no page was looked at for this entry.
     if (row.nothing_checked !== false) {
-      return row.action === 'publish'
+      return row.action !== 'unpublish'
         ? { label: t.publish.liveNothingChecked, tone: 'warning', detail: t.publish.liveNothingCheckedDetail }
         : { label: t.publish.removedNothingChecked, tone: 'warning', detail: t.publish.removedNothingCheckedDetail };
     }
-    return row.action === 'publish' ? { label: t.publish.live, tone: 'ok' } : { label: t.publish.removed, tone: 'neutral', detail: t.publish.removedDetail };
+    return row.action !== 'unpublish' ? { label: t.publish.live, tone: 'ok' } : { label: t.publish.removed, tone: 'neutral', detail: t.publish.removedDetail };
   }
   // §7.4, M3-02: the sweep stops retrying 24 hours after the first failure and alerts.
   if (row.retries_exhausted) return deliveryFailed;
@@ -175,7 +185,7 @@ function deliveryState(row: PublicationStatusRow): DisplayState {
     // there decides (a row of an older view carries no counts, and is today's state).
     const pending = row.sites_check_pending ?? 0;
     const ranOut = row.sites_check_unconfirmed ?? 0;
-    if (row.action === 'publish' && row.sites_not_confirmed > 0 && pending + ranOut === row.sites_not_confirmed) {
+    if (row.action !== 'unpublish' && row.sites_not_confirmed > 0 && pending + ranOut === row.sites_not_confirmed) {
       return pending > 0
         ? { label: t.publish.checkPending, tone: 'pending', detail: t.publish.checkPendingDetail, reconciling: true }
         : { label: t.publish.checkFinal, tone: 'warning', detail: t.publish.checkFinalDetail };

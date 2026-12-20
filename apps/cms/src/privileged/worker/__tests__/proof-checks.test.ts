@@ -302,7 +302,9 @@ describe('openLostProofs', () => {
     lost = [release5];
     await openLostProofs(db, fast);
     expect(calls[0]).toEqual({ fn: 'worker_releases_to_open', args: { p_now: '2026-12-20T12:00:00.000Z' } });
-    expect(calls[1]).toEqual({ fn: 'worker_open_proofs', args: { p_release_id: 'rel-5', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [P1, P2] }] }] } });
+    // It doesn't know what the release carried, so what it may have sent again is asked for too.
+    expect(calls[1]).toEqual({ fn: 'worker_prove_again', args: { p_release_id: 'rel-5' } });
+    expect(calls[2]).toEqual({ fn: 'worker_open_proofs', args: { p_release_id: 'rel-5', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [P1, P2] }] }] } });
   });
 
   it('opens one whose earlier bundle expiry has deleted, from what was kept of it', async () => {

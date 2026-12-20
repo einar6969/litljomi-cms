@@ -180,7 +180,9 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_keep_release_entries', 'boolean'),
             ('worker_previous_entries', 'TABLE(release_number integer, bundle_path text, entries jsonb, withdrawals jsonb)'),
             ('worker_unconfirmed_withdrawals', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])'),
-            ('worker_mark_withdrawal_alerted', 'boolean') $$,
+            ('worker_mark_withdrawal_alerted', 'boolean'),
+            -- Send again (133_send_again).
+            ('worker_commit_redeliver', 'text'), ('worker_prove_again', 'integer') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),
   'p_limit integer DEFAULT 10', 'worker_claim_requests: p_limit defaults to 10');

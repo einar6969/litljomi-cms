@@ -344,6 +344,39 @@ describe('processRequestById', () => {
     expect(await processRequestById('r1')).toMatchObject({ action: 'unpublish', status: 'skipped' });
   });
 
+  it('a send again is committed by its own function, with nothing validated or read of the draft', async () => {
+    handlers = {
+      worker_claim_request: () => ({ data: claimed({ action: 'redeliver' }) }),
+      // A draft no publish would accept: it is not what is sent again.
+      worker_read_request: () => ({ data: read({ action: 'redeliver', type: 'evolved', schemaVersion: 1, data: {} }) }),
+      worker_commit_redeliver: () => ({ data: 'committed' }),
+    };
+
+    expect(await processRequestById('r1')).toMatchObject({ action: 'redeliver', status: 'committed' });
+    expect(calls.map((c) => c.fn)).toEqual(['worker_claim_request', 'worker_read_request', 'worker_commit_redeliver']);
+    expect(called('worker_commit_redeliver')[0]!.args).toEqual({ p_request_id: 'r1' });
+
+    handlers.worker_commit_redeliver = () => dbError('P0001', 'forbidden');
+    expect(await processRequestById('r1')).toMatchObject({ action: 'redeliver', status: 'skipped' });
+  });
+
+  it('an action this worker does not know is never a publish: left for retry, then failed with one alert', async () => {
+    handlers = {
+      worker_claim_request: () => ({ data: claimed({ action: 'later', attempts: 1 }) }),
+      worker_read_request: () => ({ data: read({ action: 'later' }) }),
+      worker_reject_request: () => ({}),
+      worker_record_alert: () => ({}),
+      worker_claim_alert_email: () => ({ data: false }),
+    };
+    await expect(processRequestById('r1')).rejects.toThrow('unknown request action: later');
+    expect(called('worker_reject_request')).toEqual([]);
+
+    handlers.worker_claim_request = () => ({ data: claimed({ action: 'later', attempts: 5 }) });
+    expect(await processRequestById('r1')).toMatchObject({ status: 'failed' });
+    expect(called('worker_record_alert').map((c) => c.args.p_event)).toEqual(['publish_request.failed']);
+    expect(called('worker_commit_publish')).toEqual([]);
+  });
+
   it('reports forbidden from a rejection (the request was finished meanwhile) as skipped', async () => {
     handlers = {
       worker_claim_request: () => ({ data: claimed() }),

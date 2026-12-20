@@ -1,7 +1,7 @@
 -- supabase/tests/database/122_status_first_delivery.test.sql
 -- 20261211120000_status_first_delivery.sql changed how api.publication_status finds a site's first
 -- delivery, and nothing else. This file keeps the definition from before it
--- (20261116120000_site_entry_checks.sql, word for word) as tests.publication_status_before and
+-- (20261116120000_site_entry_checks.sql, word for word but for the column a later migration appended) as tests.publication_status_before and
 -- asserts that both return identical rows over a generated history: two tenants, each with
 --   site A  active, first delivery at release #3 (deliveries for #3, #5, #8)
 --   site B  active, connected late: first delivery at release #6 (#6, #8)
@@ -15,7 +15,7 @@
 -- 109, 112, 115, 118, 119); this one only compares.
 begin;
 \ir _helpers.sql
-select plan(9);
+select plan(11);
 
 create view tests.publication_status_before with (security_invoker = true) as
 select r.id as request_id, r.tenant_id, r.entry_id, r.action, r.status, r.error, r.requested_at,
@@ -49,7 +49,9 @@ select r.id as request_id, r.tenant_id, r.entry_id, r.action, r.status, r.error,
                        pg_catalog.jsonb_build_object('entryId', r.entry_id::text)),
                  false)
         or d.check_nothing_checked) as nothing_checked,
-       d.sites_check_pending, d.sites_check_unconfirmed
+       d.sites_check_pending, d.sites_check_unconfirmed,
+       -- Appended by 20261220170200_send_again.sql; for a publish and an unpublish, the request's own time.
+       r.requested_at as content_requested_at
 from (
   select distinct on (pr.tenant_id, pr.entry_id) pr.*
   from cms.publish_requests pr
@@ -294,6 +296,76 @@ select is((select count(*) from api.publication_status where entry_id = tests.u(
 select tests.act_as(tests.persona('outsider'));
 select is((select count(*) from api.publication_status) + (select count(*) from tests.publication_status_before), 0::bigint,
           'a non-member reads nothing from either');
+
+-- api.worker_entry_check_candidates, which 20261220170200_send_again.sql replaced for a third kind of
+-- request: with none in the history it names what the definition before it
+-- (20261204120000_entry_checks_claim_once.sql, word for word) names.
+select tests.act_as_owner();
+create function tests.candidates_before(p_site_id uuid default null)
+returns table (tenant_id uuid, tenant_slug text, site_id uuid, entry_id uuid, request_id uuid, revision_id uuid,
+               release_id uuid, release_number int, bundle_path text, previous_bundle_path text)
+language plpgsql
+stable
+security invoker
+set search_path = ''
+set plan_cache_mode = 'force_generic_plan'
+as $$
+#variable_conflict use_column
+begin
+  return query
+  with latest as (
+    -- Each active tenant's latest delivered release: what its sites serve.
+    select distinct on (r.tenant_id) r.id, r.tenant_id, r.number, r.bundle_path
+    from cms.releases r
+    join cms.tenants t on t.id = r.tenant_id and t.status = 'active'
+    where r.status = 'delivered'
+    order by r.tenant_id, r.number desc
+  )
+  select l.tenant_id, t.slug, s.id, e.id, n.id, n.revision_id, l.id, l.number, l.bundle_path,
+         (select p.bundle_path from cms.releases p
+          where p.tenant_id = l.tenant_id and p.status = 'delivered' and p.number < l.number
+          order by p.number desc limit 1)
+  from latest l
+  join cms.tenants t on t.id = l.tenant_id
+  join cms.sites s on s.tenant_id = l.tenant_id and s.active and (p_site_id is null or s.id = p_site_id)
+  -- The site accepted the latest release.
+  join cms.site_deliveries ld on ld.tenant_id = l.tenant_id and ld.release_id = l.id and ld.site_id = s.id
+                             and ld.notify_status = 'ok'
+  cross join lateral (
+    -- The site's first recorded delivery: when it was connected, as far as the releases tell.
+    select pg_catalog.min(fr.number) as number
+    from cms.site_deliveries fd
+    join cms.releases fr on fr.tenant_id = fd.tenant_id and fr.id = fd.release_id
+    where fd.tenant_id = s.tenant_id and fd.site_id = s.id
+  ) as first_delivery
+  join cms.entries e on e.tenant_id = l.tenant_id and e.published_rev_id is not null and e.archived_at is null
+  cross join lateral (
+    -- The entry's newest request, whatever its status (as api.publication_status's `newest`).
+    select pr.id, pr.action, pr.status, pr.revision_id, pr.release_id
+    from cms.publish_requests pr
+    where pr.tenant_id = e.tenant_id and pr.entry_id = e.id
+    order by pr.requested_at desc, pr.id desc
+    limit 1
+  ) as n
+  join cms.releases own on own.tenant_id = e.tenant_id and own.id = n.release_id and own.status = 'delivered'
+  where n.action = 'publish' and n.status = 'committed' and n.revision_id = e.published_rev_id
+    and own.number < first_delivery.number
+    -- Past its worker's run (420 s, decision 37.1): a delivery still to be recorded is not missing.
+    and own.delivered_at <= pg_catalog.now() - interval '420 seconds'
+    and not exists (select 1 from cms.site_deliveries x
+                    where x.site_id = s.id and x.release_id = own.id);
+end;
+$$;
+grant execute on function tests.candidates_before(uuid) to service_role;
+update cms.entries e set published_rev_id = tests.u(t.slug || '-rev-' || i || '-1'), published_draft_version = 1, first_published_at = now(), last_published_at = now()
+from cms.tenants t, generate_series(1, 48) as i
+where t.id = e.tenant_id and e.id = tests.u(t.slug || '-entry-' || i) and i % 5 <> 0;
+select tests.act_as_service();
+select ok((select count(*) from tests.candidates_before()) > 10, 'the history has entries from before a site was connected');
+select is((select count(*) from (select * from tests.candidates_before() except all select * from api.worker_entry_check_candidates()) x)
+          + (select count(*) from (select * from api.worker_entry_check_candidates() except all select * from tests.candidates_before()) y),
+          0::bigint, 'the candidates: identical rows');
+select tests.act_as_owner();
 
 select * from finish();
 rollback;

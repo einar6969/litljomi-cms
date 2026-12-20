@@ -145,15 +145,18 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 ### 3.6 Send again
 
 - `publish_requests.action` gains `redeliver`. `api.request_redeliver(entry)` asks; `api.worker_commit_redeliver(request)` commits under the same locks and re-checks as a publish, and names the published revision on the request.
-- The build links it like any committed request. Its proof is the entry's current hash on its pages.
-- An old worker never creates one. If code is rolled back while one waits, it ends `failed` with one alert; the rollback step checks for that first.
-- `request_redeliver` refuses, in the database, while the switch `send_again` is off for the entry's tenant.
+- The build links it like any committed request. Its proof is the entry's current hash on its pages: the delivery's own live check, as for a publish. `site_entry_proofs` gets nothing new from it, since the content is the one already proven; a proof that had run out starts over (`worker_prove_again`) and is the sweep's to make, so no send again counts in the evidence for 2b.
+- An old worker never creates one. If code is rolled back while one waits, it ends `failed` with one alert; the rollback step checks for that first. (Tried with production's code: [operations.md](../operations.md), section 8, "Rolling back", which also has what the old editor shows of one already sent.)
+- `request_redeliver` refuses, in the database, while the switch `send_again` is off for the entry's tenant. The commit asks again.
+- **It is refused while any request of the entry is undecided** (`in_flight`): §6.2's commit ends a publish that has a newer request, and is unchanged, so a send again asked meanwhile would cancel the publish. A publish or a withdrawal that began first but isn't visible yet is never the older one either: a send again is dated five seconds back, though just after the entry's newest request (the reasoning is in the migration). An undecided unpublish also ends it at its commit, whatever their times.
 
 ### 3.7 Undo of a file's details
 
 - A new save returns the version it produced. Undo sends the earlier values with that version; the database applies them only if the file is still at it, and answers a conflict otherwise. A later change by anyone is never overwritten.
 - It restores only the five fields that raise the version (focal point, default alt text, caption, credit), so it can't overwrite a change the version doesn't show.
 - The earlier values are held by the browser for that visit only. Nothing is stored.
+- A save that changes nothing returns nothing, so no undo can be offered for it.
+- The save is a function of its own, `save_asset_details`: the two existing ones return nothing, which can't be changed without dropping them, and a version read after the save could already hold another editor's.
 - The conditional restore refuses, in the database, while the switch `asset_undo` is off for the file's tenant.
 
 ### 3.8 Activity
@@ -309,6 +312,7 @@ Three rounds without a PASS on one stage: stop.
   - **A declared page that shows the type's entries twice** (a featured list and the full one): the order check fails for good, as `entry_repeated`, though the page may be right. Such a page must not be declared; an `unconfirmed` order with that reason is a fault in the declaration.
   - **A page that shows one entry twice, once with old content:** the entry's check passes when any of its markers carries the new hash. So has every live check since the first; the proofs inherit it. A confirmed entry means that the page holds the new content, not that it holds no old copy.
   - **A present entry's checks read the release before the current one.** After 3b that bundle may be gone: stage 3a keeps what such a check can see of it (section 3.4), and one made with nothing kept is a miss, never a confirmation.
+  - **An entry sent again while its proof is still being tried** (stage 5): the delivery can show it on the site while the proof waits for its own next turn, up to hours. The send again doesn't touch such a proof, so that nobody can keep one from ending by sending again. A status that needs the proof would read pending until then. 2b settles whether the delivery's pass is recorded on it.
   - **Ten checks that couldn't be made end a proof as `unconfirmed`,** a pointer that moved during the sweep included, though the site may be right. Proofs of entries nobody requested, and of an order, rest on the sweep's one look: the gate's second looks say nothing of them, so 2b gives them one or says so. A second look that couldn't be made, because the module threw, is recorded as `missed`, which reads as a disagreement: the gate explains such a row, or 2b tells the two apart.
   - **An order that stays the same is not looked at again for each release.** Its row moves forward and keeps `confirmed`, so its release number says "unchanged since", not "seen at this release"; `checked_at` says when it was seen. (Both from the reviews of #242.)
 
@@ -378,6 +382,15 @@ Three rounds without a PASS on one stage: stop.
   - an undo after another editor's change answers a conflict and changes nothing.
   - with no switch row, a request to send again and a conditional restore are refused by the database for every caller.
 - **Rollback:** code only, after checking that no `redeliver` request is waiting.
+- **Found while building, for stage 6:**
+  - New refusals to word: `feature_off`, `in_flight`, and `not_published` and `version_conflict` for a send again.
+  - **What a send again that did nothing looks like on an entry still on the site.** With a publish's words, as built:
+    - `rejected`: „Ekki heimilt að birta“, as an error.
+    - `failed`: „Birting mistókst. Reyndu aftur síðar.“, as an error.
+    - Both stand in place of „Birt á vef“, and the start page counts the entry as failed and waiting, until the next request. Nothing is wrong on the site, so stage 6 settles the words, and whether the publication's own state should show through.
+    - `superseded`: not shown. The entry shows the request beside it, the publish or the withdrawal that decided.
+  - A panel that waits for its own send again when another editor's newer request supersedes it goes on waiting, as it does for a publish today: neither id of the row it reads is its own.
+  - An undo is offered only when the save returned a version, and that version is exactly one above the one the page read. Any other means that the page's earlier values aren't the ones the save replaced.
 
 ### Stage 6: the interface
 
@@ -565,5 +578,5 @@ Kept current while the work runs. The pull requests and commits are the record o
 | 2a | Built, not reviewed (branch `claude/publishing-stage-2a`): the proofs of what a release changed and of a manual order, in shadow, with a second look at what a delivery proved; the order declared for `demo` only. Not deployed |
 | 4a | Built (branch `claude/publishing-stage-4a`): the selection `worker_tenants_to_release_v2`, the sweep's three numbers, the restore procedure's amendment. No switch row. Not deployed |
 | 3a | Built (branch `claude/publishing-stage-3a`, on 2a and 4a): the preview and its record `release_expiries`, the claim `worker_claim_release_cleanup_v2`, what is kept of a deleted bundle, the withdrawal alert's own source, and the rollback after real deletion. No switch row. Not deployed |
-| 5 | Authorized, not started |
+| 5 | Built, not reviewed (branch `claude/publishing-stage-5`, on 3a): the action `redeliver`, its request and commit, a run-out proof's new start, `save_asset_details` and the conditional restore. No switch row, nothing in the editor calls them. Not deployed |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |

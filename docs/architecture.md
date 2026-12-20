@@ -55,7 +55,7 @@ The Hub holds editorial content (news, pages, people, events, projects, gallerie
 | **Entry** | One document's identity: tenant, type, slug, publication pointer |
 | **Draft** | An entry's single mutable working copy |
 | **Revision** | An immutable copy of a draft, made only when it is published |
-| **Publish request** | An editor's request to publish or unpublish a specific draft version |
+| **Publish request** | An editor's request to publish a specific draft version, to unpublish, or to send again what is published (§6.2; refused until its switch is on) |
 | **Worker** | Trusted server code in the CMS app that validates, commits and delivers |
 | **Privileged zone** | `apps/cms/src/privileged/`: the only code in the app that holds the Supabase secret key |
 | **Release** | One complete, immutable bundle of a tenant's published content, numbered per tenant |
@@ -409,7 +409,7 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 
 ### 4.6 Functions and views in `api`
 
-Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft (a restore included), setting a slug and uploading into the tenant's private folder are not refused by the database; the editor's pages are closed.
+Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a send again, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft (a restore included), setting a slug and uploading into the tenant's private folder are not refused by the database; the editor's pages are closed.
 
 | Editor function | What holds |
 |---|---|
@@ -421,8 +421,11 @@ Signatures are in the migrations. **Guarantee.** This is the complete set of an 
 | `trash_entry`, `restore_entry` | §4.3 "The trash". Trashing requests the withdrawal first when the entry is, or is about to be, published. A singleton can't be trashed. On restore, a slug that a live entry has since taken is cleared on an entry never published, and refuses the restore of one that has been |
 | `register_asset` | Records an uploaded file; refuses a path outside the file's own folder |
 | `update_asset`, `update_asset_text`, `set_asset_thumbnail` | Focal point and texts; a thumbnail only at the file's own path, and only if the object exists |
+| `save_asset_details` | The five details of the two above in one save. It returns the version (`details_version`, §7.1) that the save produced, or nothing when it changed nothing: the file is then at somebody else's version. Nothing in the editor calls it yet |
+| `restore_asset_details` | The undo of such a save: puts five earlier values back, only while the file is at exactly the version named, checked under its row's lock; otherwise a conflict, and nothing changes. So a later change by anyone is never overwritten. The earlier values are the caller's; none are stored. **Refused (`feature_off`) until the switch `asset_undo` is on** |
 | `trash_assets`, `restore_assets` | Up to 200 files at once, with one answer per file |
 | `request_publish`, `request_unpublish` | Insert a request, nothing more. An unpublish is refused when there is nothing to withdraw |
+| `request_redeliver` | Asks for what is published of an entry to be sent again (§6.2). It names the published draft version, not the draft's: an entry with unpublished changes goes out as it is on the site. Refused when nothing is published or the entry is in the trash, when another version is published than the one named, and while any request of the entry is undecided (`in_flight`). **Refused (`feature_off`) until the switch `send_again` is on.** A trigger refuses the last two for every insert of such a request, by any role |
 | `entry_detail_by_id`, `revision_detail_by_id` | One document, as one JSON value |
 | `asset_summary` | A tenant's library counts |
 
@@ -432,7 +435,7 @@ A site's preview address must be `https:`, or `http:` only to a loopback host.
 
 The editor's other reads are `security_invoker` views, `SELECT` for `authenticated` only. `entry_list` carries who last saved a draft (`updated_by`), and `revision_list` whether a publication's release was delivered (`delivered`) with the revision's type, slug, order and the entry's trash time, for the start page (§2.4). One of them, `draft_asset_refs`, gives the content list each draft's file references with their place in the document (from `cms.draft_refs`): reference ids, never the document, so a document's data is still read one row at a time. The console reads through `console_*` views, which return rows only to a platform admin at `aal2`.
 
-Whether a switch (decision 107; `feature_switches`, §4.3) is on for a tenant is asked through `feature_enabled` by an editor's session, which sees the rows for all tenants and for its own, and through `worker_feature_enabled` by the worker. The sweep's selection of tenants (`worker_tenants_to_release_v2`) asks for `shared_releases` and `housekeeping_off` (§7.1), and its claim of releases to delete (`worker_claim_release_cleanup_v2`) for `retention_expiry` (§7.2). What that switch would delete is read, for every tenant and whatever its switch, by `worker_release_expiry_preview`, and recorded once per release by `worker_record_release_expiry`. No switch is on. The proofs of §7.4 are written through `worker_*` functions, and no function or view an editor has reads them.
+Whether a switch (decision 107; `feature_switches`, §4.3) is on for a tenant is asked through `feature_enabled` by an editor's session, which sees the rows for all tenants and for its own, and through `worker_feature_enabled` by the worker. The sweep's selection of tenants (`worker_tenants_to_release_v2`) asks for `shared_releases` and `housekeeping_off` (§7.1), and its claim of releases to delete (`worker_claim_release_cleanup_v2`) for `retention_expiry` (§7.2). What that switch would delete is read, for every tenant and whatever its switch, by `worker_release_expiry_preview`, and recorded once per release by `worker_record_release_expiry`. `request_redeliver` asks for `send_again`, and its commit asks again; `restore_asset_details` asks for `asset_undo`. No switch is on. The proofs of §7.4 are written through `worker_*` functions, and no function or view an editor has reads them.
 
 ### 4.7 Audit
 
@@ -597,6 +600,12 @@ Editor           CMS app (editor route)       Worker (privileged)               
 
 **Unpublish.** **Guarantee.** The same locks and checks. It is **never refused because other entries refer to the entry: withdrawal takes precedence,** and in releases such a reference becomes `null`. (Publishing new content that refers to an unpublished entry is still refused.) A repeat unpublish with nothing to withdraw ends `superseded`. An older publish can never overwrite a newer withdrawal.
 
+**Send again: built, and refused until its switch is on** (decision 107; `send_again`, §4.6; migration `20261220170200_send_again`). **Guarantee.** `worker_commit_redeliver` takes a part of a publish's commit's locks, in the same order: the request, the entry and the tenant, never the draft, which it doesn't read. It re-checks authorization as that commit does, and the switch with it (`rejected`). It commits only while the entry is published at the draft version the request names; otherwise it ends `superseded`. **It writes no revision and changes neither the publication pointer nor a publication time:** it names the published revision on the request, and the next release links it. A newer request for the entry decides.
+
+- **A withdrawal always wins.** Besides a newer one, an unpublish that is still undecided ends a send again whatever their times: otherwise a send again could commit first and be the entry's latest committed request, which the withdrawal's checks go by (§7.4).
+- **It never cancels a publish.** The publish's commit ends any publish that has a newer request. So a send again is refused while a request of the entry is undecided. Nothing is lost: a publish on its way delivers the entry. A publish or a withdrawal that began just before and isn't committed can't be seen, and must not count as the older of the two: so the trigger dates a send again (`requested_at`) five seconds back, longer than an editor's statement can run (3 s), but always just after the entry's newest request. It is therefore never dated later than a request it didn't see, and that one decides. The request locks the entry as the commits do (`FOR NO KEY UPDATE`), which holds back no other request and no save.
+- The worker validates nothing for it: there is no draft in it. The build projects the published revision, as it does for every entry, and an entry it must leave out fails its delivery as after a publish.
+
 ### 6.3 Request states
 
 `pending` → `validating` → one of `committed`, `failed_validation` (with the fields at fault), `superseded`, `rejected` (authorization failed at commit), `failed`. A request whose worker died is claimed again after 5 minutes. It ends `failed`, for good, after 5 attempts or an hour, and the platform admin is alerted.
@@ -704,6 +713,8 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
 | **Published before the site, not checked yet** | Delivered before the site was connected; the sweep hasn't checked it there | „Bíður athugunar á vefnum“ |
 | **Published before the site, not checked** | As above, and the sweep's checks ran out | „Birt, ekki athugað á vef“ |
 
+**A send again** (§6.2, refused until its switch is on) goes through the same states as a publish, is proven by the same checks with the entry's current content hash, and is retried and alerted the same way. One that ended `superseded` changed nothing, so `publication_status` shows the request beside it. `content_requested_at` there is when the content was asked to be published, which a send again doesn't change.
+
 **What a check proves.** **Guarantee.**
 
 - `present`: the page answers 200 and holds an entry marker with the entry's id **and the new content hash**. A newer release marker, or a page partly from cache, can't satisfy it.
@@ -736,6 +747,7 @@ That alert has a source of its own (`worker_unconfirmed_withdrawals`): the sweep
 - **An older proof never overwrites a newer one.** A proof names the release it is about and only moves forward. A result is recorded in one statement, and only while the proof still names the release and the hash that were checked.
 - **The end.** Misses follow the schedule below; ten, or 24 hours, end a proof as unconfirmed. A proof whose content the site's release no longer holds counts as a miss too, an hour apart, so that none is checked for ever. A check that can't be made (a release that can't be read, a module that throws) is a miss, never a confirmation, and an entry no page is checked for is recorded as such.
 - **An opening that is lost heals.** A release is marked once all its proofs are opened (`proofs_opened_at`); without the mark nothing is known of what it left unproven. Opening a release also opens what earlier ones should have, and the sweep opens a tenant's latest release that has no mark 420 s after it was delivered.
+- **A send again changes no content,** so it opens no proof, and one already made stands: the same hash seen again is no new evidence. A proof of that content that had run out starts over once (`worker_prove_again`), when the release's proofs are opened, and the sweep makes it. One still being tried keeps its schedule and its count, so that sending again can't keep a failing page from ending as unconfirmed. If the delivering process ends before that, the release has no mark, and the sweep does both.
 - **No site, no proof.** A tenant without an active site gets none, and that proves nothing. `site_entry_checks` stays as it is for entries published before a site was connected.
 
 **Failures are shown plainly:** validation failed, delivery or revalidation retrying, delivery failed for this entry, live not confirmed. The exact rules are in `apps/cms/src/privileged/worker/` and `api.publication_status`.

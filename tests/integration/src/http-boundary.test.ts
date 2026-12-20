@@ -204,6 +204,9 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     ['worker_record_order_proof', { p_site_id: randomUUID(), p_type: 't', p_claimed_at: new Date().toISOString(), p_release_id: randomUUID(), p_outcome: 'confirmed', p_error: null, p_now: new Date().toISOString() }],
     ['worker_record_second_look', { p_site_id: randomUUID(), p_entry_id: randomUUID(), p_claimed_at: new Date().toISOString(), p_release_id: randomUUID(), p_content_hash: 'h', p_outcome: 'confirmed', p_error: null, p_now: new Date().toISOString() }],
     ['worker_record_delivery_proofs', { p_release_id: randomUUID(), p_site_id: randomUUID(), p_results: [], p_now: new Date().toISOString() }],
+    // Decision 107, stage 5: send again.
+    ['worker_commit_redeliver', { p_request_id: randomUUID() }],
+    ['worker_prove_again', { p_release_id: randomUUID() }],
     ['admin_create_tenant', { p_slug: 'x-a3', p_name: 'x' }],
     ['admin_create_site', { p_tenant_id: TENANT.labak, p_base_url: 'http://x', p_revalidate_url: 'http://x', p_preview_url: null, p_webhook_secret: 's' }],
     ['admin_add_membership', { p_tenant_id: TENANT.labak, p_user_id: PERSONAS.outsider.id }],
@@ -250,6 +253,42 @@ describe('A3: worker and admin functions are for the secret key only', () => {
       expect(direct.error).not.toBeNull();
     }
     expect(await ownerQuery('select 1 from cms.feature_switches')).toEqual([]);
+  });
+
+  // Decision 107, stage 5. No switch has a row, so both are refused for everyone: the functions are
+  // there to call, and the refusal is the database's.
+  it('A3: send again and the undo of a file’s details are refused over the Data API while their switches are off', async () => {
+    const file = await registerAsset('editor_labak', TENANT.labak);
+    const c = (await editorClient('editor_labak')).schema('api');
+    const { data: entry } = await c.rpc('create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
+    const details = { p_asset_id: file, p_focal_x: 0.1, p_focal_y: 0.1, p_default_alt: 'x', p_caption: 'x', p_credit: 'x' };
+    const calls = [
+      ['request_redeliver', { p_entry_id: entry, p_expected_draft_version: 1 }],
+      ['restore_asset_details', { ...details, p_expected_version: 1 }],
+    ] as const;
+    const refusals = async () => {
+      for (const [fn, args] of calls) {
+        for (const [persona, refusal] of [['editor_labak', 'feature_off'], ['editor_demo', 'not_found'], ['outsider', 'not_found'], ['revoked', 'not_found'], ['platform_admin', 'not_found']] as const) {
+          const { error } = await (await editorClient(persona)).schema('api').rpc(fn, args);
+          expect([error?.code, error?.message], `${fn} as ${persona}`).toEqual(['P0001', refusal]);
+        }
+        for (const other of [anonClient(), secretClient()]) expect((await other.schema('api').rpc(fn, args)).error?.code, fn).toBe('42501');
+      }
+    };
+    await refusals();
+    // Another tenant's rows change nothing.
+    await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) select f, $1 from unnest(array['send_again', 'asset_undo']) f`, [TENANT.demo]);
+    try {
+      await refusals();
+    } finally {
+      await ownerQuery('delete from cms.feature_switches');
+    }
+    expect(await ownerQuery('select 1 from cms.publish_requests where entry_id = $1', [entry])).toEqual([]);
+    expect(await ownerQuery('select details_version, caption from cms.assets where id = $1', [file])).toEqual([{ details_version: 1, caption: null }]);
+    // The save beside them is no new power: it is the two of today in one, with the version it reached.
+    expect((await c.rpc('save_asset_details', details)).data).toBe(2);
+    expect((await (await editorClient('editor_demo')).schema('api').rpc('save_asset_details', details)).error?.message).toBe('not_found');
+    for (const other of [anonClient(), secretClient()]) expect((await other.schema('api').rpc('save_asset_details', details)).error?.code).toBe('42501');
   });
 
   it('A3: restore_draft is the editor’s only: the secret key and anon are refused', async () => {

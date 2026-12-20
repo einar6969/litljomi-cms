@@ -152,6 +152,36 @@ describe('liveTargets', () => {
     expect(t).toMatchObject({ entryId: E3, failure: 'delivery_failed', checks: [] });
   });
 
+  it('a send again is proven as a publish is: present with the hash it has, or delivery failed when left out', () => {
+    const targets = liveTargets(
+      module,
+      {
+        bundle: current,
+        previousBundle: previous,
+        requests: [
+          { id: 'q1', entryId: E1, action: 'redeliver', wasDelivered: true },
+          { id: 'q3', entryId: E3, action: 'redeliver', wasDelivered: true },
+        ],
+      },
+      MEDIA,
+    );
+    expect(targets[0]).toMatchObject({ entryId: E1, failure: null, checks: [{ path: '/n/a', expect: 'present' }, { path: '/n', expect: 'present' }], contentHash: 'h-' + E1 });
+    expect(targets[0]!.mediaUrls).toHaveLength(2);
+    expect(targets.map((t) => t.withdrawal)).toEqual([undefined, undefined]);
+    expect(targets[1]).toMatchObject({ entryId: E3, failure: 'delivery_failed', checks: [] });
+  });
+
+  it('a send again and a later unpublish in one build: the withdrawal is what is proven', () => {
+    const requests = (entryId: string) => [
+      { id: 'q1', entryId, action: 'redeliver' as const, wasDelivered: true },
+      { id: 'q2', entryId, action: 'unpublish' as const, wasDelivered: true },
+    ];
+    const [gone] = liveTargets(module, { bundle: current, previousBundle: previous, requests: requests(E2) }, MEDIA);
+    expect(gone).toMatchObject({ failure: null, withdrawal: true, checks: [{ path: '/n/b', expect: 'absent' }, { path: '/n', expect: 'absent' }], contentHash: null });
+    const [still] = liveTargets(module, { bundle: current, previousBundle: previous, requests: requests(E1) }, MEDIA);
+    expect(still).toMatchObject({ failure: 'still_published', checks: [] });
+  });
+
   it('an unpublished entry that no delivered release contained has nothing to check', () => {
     const [t] = liveTargets(module, { bundle: current, previousBundle: null, requests: [{ id: 'q4', entryId: E4, action: 'unpublish', wasDelivered: false }] }, MEDIA);
     expect(t).toMatchObject({ entryId: E4, failure: null, checks: [], mediaUrls: [] });

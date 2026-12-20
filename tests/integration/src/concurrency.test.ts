@@ -3,8 +3,9 @@
 // connection holds one open transaction impersonating a role the way PostgREST
 // does, so two of them can interleave: expectBlocked() proves that the second
 // one is waiting on a lock before the first commits.
+import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TENANT } from './fixtures.ts';
 import { closeAll, closeClient, draftVersion, expectBlocked, ownerQuery, pgAs, revisionData, withTx } from './sql.ts';
 
@@ -389,5 +390,176 @@ describe('order versions under concurrency (decision 107)', () => {
     await closeClient(second);
 
     expect(await orderVersion()).toBe(before + 2);
+  });
+});
+
+// „Send again“ and the undo of a file's details (decision 107; 20261220170200_send_again.sql,
+// 20261220170300_asset_undo.sql). Both are refused until a switch has a row, so labak's are on here only.
+describe('send again and undo under concurrency (decision 107)', () => {
+  beforeAll(() => ownerQuery(`insert into cms.feature_switches (feature, tenant_id) select f, $1 from unnest(array['send_again', 'asset_undo']) f`, [TENANT.labak]));
+  afterAll(() => ownerQuery(`delete from cms.feature_switches where feature in ('send_again', 'asset_undo')`));
+  const published = async () => {
+    const e = await entryWithDraft([{ title: 'live' }]);
+    await publishNow(e.id, e.version);
+    return e;
+  };
+  const askAgain = 'select api.request_redeliver($1, $2) as id';
+  const claim = (id: string) => withTx('service', (w) => w.query('select api.worker_claim_request($1)', [id]));
+  /** A send again, claimed: validating. */
+  const sentAgain = async (e: { id: string; version: number }) => {
+    const id = await withTx('editor_labak', (c) => one<string>(c, askAgain, [e.id, e.version]));
+    await claim(id);
+    return id;
+  };
+  const refused = async (promise: Promise<unknown>) => promise.then(() => 'accepted', (error: Error) => error.message);
+
+  it('asked while another send again is being requested: it waits, sees it, and is refused', async () => {
+    const e = await published();
+    const first = await pgAs('editor_labak');
+    const second = await pgAs('editor_labak');
+    try {
+      const id = (await first.query(askAgain, [e.id, e.version])).rows[0].id as string; // inserted, not committed
+      const asked = refused(second.query(askAgain, [e.id, e.version]));
+      await expectBlocked(second);
+      await first.query('commit');
+      expect(await asked).toBe('in_flight');
+      expect(await ownerQuery(`select id from cms.publish_requests where entry_id = $1 and status = 'pending'`, [e.id])).toEqual([{ id }]);
+    } finally {
+      await Promise.all([closeClient(first), closeClient(second)]);
+    }
+  });
+
+  // The other request's transaction, and so its requested_at, begins first, and the send again can't see
+  // it: it is inserted but not committed, not inserted yet, or not inserted before the send again has
+  // gone out. None waits for the other. The publish or the withdrawal is always the newer of the two.
+  describe.each(['a publish', 'a withdrawal'] as const)('%s begun before a send again', (what) => {
+    it.each([
+      ['inserted before it, not committed', 'before'],
+      ['inserted while its transaction is open', 'beside'],
+      ['inserted once it has gone out', 'after'],
+    ])('%s: it is never ended by it, and decides the entry', async (_when, order) => {
+      const e = await published();
+      // Once as an entry published long ago, once as one published this second: the two dates of the trigger.
+      if (order === 'after') await ownerQuery(`update cms.publish_requests set requested_at = now() - interval '2 hours' where entry_id = $1`, [e.id]);
+      const version = await withTx('editor_labak', (c) => one<number>(c, `select api.save_draft($1, $2, '{"title":"new"}', 1, 'new', null)`, [e.id, e.version]));
+      const other = await pgAs('editor_labak'); // begun: its now() is set
+      const sender = await pgAs('editor_labak');
+      const started = await one<Date>(other, 'select now()');
+      const ask = () => (what === 'a publish' ? one<string>(other, 'select api.request_publish($1, $2)', [e.id, version]) : one<string>(other, 'select api.request_unpublish($1)', [e.id]));
+      const commitAgain = async (id: string) => {
+        await claim(id);
+        return withTx('service', (w) => one<string>(w, 'select api.worker_commit_redeliver($1)', [id]));
+      };
+      let again: string;
+      let decides: string;
+      try {
+        if (order === 'before') decides = await ask();
+        again = await one<string>(sender, askAgain, [e.id, e.version]);
+        if (order === 'beside') decides = await ask();
+        await sender.query('commit');
+        if (order === 'after') {
+          expect(await commitAgain(again)).toBe('committed');
+          decides = await ask();
+        }
+        await other.query('commit');
+      } finally {
+        await Promise.all([closeClient(other), closeClient(sender)]);
+      }
+      expect(await ownerQuery('select requested_at from cms.publish_requests where id = $1', [decides!])).toEqual([{ requested_at: started }]);
+      if (order !== 'after') expect(await commitAgain(again)).toBe('superseded');
+      await claim(decides!);
+      expect(
+        await withTx('service', (w) =>
+          what === 'a publish' ? one(w, `select api.worker_commit_publish($1, $2, 1, 'new', now())`, [decides!, version]) : one(w, 'select api.worker_commit_unpublish($1)', [decides!]),
+        ),
+      ).toBe('committed');
+      expect(await ownerQuery('select published_draft_version as v from cms.entries where id = $1', [e.id])).toEqual([{ v: what === 'a publish' ? version : null }]);
+      // What §7.4's rules of an unconfirmed withdrawal, and the editor's status, go by.
+      expect(await ownerQuery(`select id from cms.publish_requests where entry_id = $1 and status = 'committed' order by requested_at desc, id desc limit 1`, [e.id])).toEqual([{ id: decides! }]);
+    });
+  });
+
+  it('a withdrawal committing while a send again waits to commit: superseded, and the entry stays withdrawn', async () => {
+    const e = await published();
+    const again = await sentAgain(e);
+    const away = await withTx('editor_labak', (c) => one<string>(c, 'select api.request_unpublish($1)', [e.id]));
+    await claim(away);
+    const wu = await pgAs('service');
+    const wa = await pgAs('service');
+    try {
+      expect(await one(wu, 'select api.worker_commit_unpublish($1)', [away])).toBe('committed');
+      const pending = wa.query('select api.worker_commit_redeliver($1) as status', [again]);
+      await expectBlocked(wa);
+      await wu.query('commit');
+      expect((await pending).rows[0].status).toBe('superseded');
+      await wa.query('commit');
+    } finally {
+      await Promise.all([closeClient(wu), closeClient(wa)]);
+    }
+    expect(await requestStatus(again)).toEqual({ status: 'superseded', error: { code: 'superseded', newer_request_id: away } });
+    expect(await publishedRev(e.id)).toBeNull();
+  });
+
+  it('a publish committing while a send again waits to commit: superseded, and the new content is what is published', async () => {
+    const e = await published();
+    const again = await sentAgain(e);
+    // Asked after it, so that it decides. Its content is new.
+    const version = await withTx('editor_labak', (c) => one<number>(c, `select api.save_draft($1, $2, '{"title":"new"}', 1, 'new', null)`, [e.id, e.version]));
+    const anew = await claimedRequest(e.id, 'publish', version);
+    const wp = await pgAs('service');
+    const wa = await pgAs('service');
+    try {
+      expect(await one(wp, `select api.worker_commit_publish($1, $2, 1, 'new', now())`, [anew, version])).toBe('committed');
+      const pending = wa.query('select api.worker_commit_redeliver($1) as status', [again]);
+      await expectBlocked(wa);
+      await wp.query('commit');
+      expect((await pending).rows[0].status).toBe('superseded');
+      await wa.query('commit');
+    } finally {
+      await Promise.all([closeClient(wp), closeClient(wa)]);
+    }
+    expect(await ownerQuery('select published_draft_version as v from cms.entries where id = $1', [e.id])).toEqual([{ v: version }]);
+  });
+
+  it('a send again committing holds the entry: a withdrawal waits, then takes it away all the same', async () => {
+    const e = await published();
+    const again = await sentAgain(e);
+    const wa = await pgAs('service');
+    const wu = await pgAs('service');
+    try {
+      expect(await one(wa, 'select api.worker_commit_redeliver($1)', [again])).toBe('committed');
+      const away = await withTx('editor_labak', (c) => one<string>(c, 'select api.request_unpublish($1)', [e.id]));
+      await claim(away);
+      const pending = wu.query('select api.worker_commit_unpublish($1) as status', [away]);
+      await expectBlocked(wu);
+      await wa.query('commit');
+      expect((await pending).rows[0].status).toBe('committed');
+      await wu.query('commit');
+    } finally {
+      await Promise.all([closeClient(wa), closeClient(wu)]);
+    }
+    expect((await requestStatus(again))?.status).toBe('committed');
+    expect(await publishedRev(e.id)).toBeNull();
+  });
+
+  it('an undo asked while another editor saves the file: it waits for the save, and is a conflict', async () => {
+    const id = randomUUID();
+    await withTx('editor_labak', (c) =>
+      c.query(`select api.register_asset($1, $2, $3, 'm.jpg', 'image/jpeg', 1, 1, 1, $4)`, [id, TENANT.labak, `${TENANT.labak}/${id}/m.jpg`, 'a'.repeat(64)]),
+    );
+    const save = (c: pg.Client, caption: string) => one<number>(c, 'select api.save_asset_details($1, 0.5, 0.5, null, $2, null)', [id, caption]);
+    const version = await withTx('editor_labak', (c) => save(c, 'Mitt'));
+    const other = await pgAs('editor_labak');
+    const mine = await pgAs('editor_labak');
+    try {
+      await other.query(`select api.update_asset_text($1, null, 'Annars', null)`, [id]);
+      const undone = refused(mine.query('select api.restore_asset_details($1, $2, 0.5, 0.5, null, null, null)', [id, version]));
+      await expectBlocked(mine);
+      await other.query('commit');
+      expect(await undone).toBe('version_conflict');
+    } finally {
+      await Promise.all([closeClient(other), closeClient(mine)]);
+    }
+    expect(await ownerQuery('select caption, details_version as v from cms.assets where id = $1', [id])).toEqual([{ caption: 'Annars', v: version + 1 }]);
   });
 });

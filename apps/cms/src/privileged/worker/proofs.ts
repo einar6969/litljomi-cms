@@ -19,6 +19,7 @@ import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '../../lib/supabase/types';
+import type { LinkedRequest } from './build-release';
 import { liveTargets, type PreviousRelease } from './live-targets';
 import { declaredOrders } from './order-check';
 import { callRpc, WorkerRpcError } from './rpc';
@@ -41,7 +42,15 @@ export type AbsentChecks = { checks: LiveCheck[]; ownPath: string | null; unchec
  * held and what a module's checks see of them, so what expiry keeps of a deleted bundle is enough
  * (bundles.ts, readPrevious).
  */
-export type OpenedRelease = { releaseId: string; tenantSlug: string; number: number; bundle: Bundle; previousBundle: PreviousRelease | null };
+export type OpenedRelease = {
+  releaseId: string;
+  tenantSlug: string;
+  number: number;
+  bundle: Bundle;
+  previousBundle: PreviousRelease | null;
+  /** What the release carried; absent when the caller doesn't know it (the sweep). */
+  requests?: readonly LinkedRequest[];
+};
 
 /**
  * The entries the release no longer holds, by id. None when nothing is known of the release before
@@ -62,11 +71,15 @@ function removedEntries(release: OpenedRelease): string[] {
  * and to which hash, from the releases' own record; what is computed here is what only the bundles and
  * the module can say: the checks of the entries this release removed, and the declared orders. Called
  * for every delivered release, also one that changed nothing: the database marks it opened. Never throws.
+ *
+ * First, what the release sent again starts over, if its proof had run out (startOver). Before the
+ * mark, so that one that is lost or fails heals as the opening does: the sweep opens the release again.
  */
 export async function openProofs(db: SupabaseClient, release: OpenedRelease): Promise<void> {
   try {
     const module = getModule(release.tenantSlug);
     if (!module) throw new Error(`no module for tenant ${release.tenantSlug}`);
+    await startOver(db, release);
     const orders = declaredOrders(module, release.bundle);
     // As a withdrawal is checked (live-targets.ts), whatever removed the entry.
     const removed = removedEntries(release).map((entryId) => ({ id: '', entryId, action: 'unpublish' as const, wasDelivered: true }));
@@ -82,6 +95,23 @@ export async function openProofs(db: SupabaseClient, release: OpenedRelease): Pr
     console.info('[cms-worker] proofs opened', { tenant: release.tenantSlug, release: release.number, ...opened?.[0] });
   } catch (error) {
     logFailure(`release ${release.number}: its proofs could not be opened`, error);
+  }
+}
+
+/**
+ * A send again (decision 107, point 4) changes no content, so it opens no proof, and one already made
+ * stands. One whose checks had run out starts over for the sweep (api.worker_prove_again, once for a
+ * release); one still being tried is left to its schedule. Asked only when the release carries a send
+ * again, or the caller doesn't know.
+ */
+async function startOver(db: SupabaseClient, release: OpenedRelease): Promise<void> {
+  if (release.requests !== undefined && !release.requests.some((r) => r.action === 'redeliver')) return;
+  try {
+    const entries = await callRpc<number>(db, 'worker_prove_again', { p_release_id: release.releaseId });
+    if (entries > 0) console.info('[cms-worker] proofs started over', { tenant: release.tenantSlug, release: release.number, entries });
+  } catch (error) {
+    // A database without the function has no send again either: the opening goes on.
+    if (!isMissingFunction(error)) throw error;
   }
 }
 
