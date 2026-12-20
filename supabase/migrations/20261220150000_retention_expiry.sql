@@ -74,8 +74,9 @@
 -- to today's functions.
 --
 -- Additive and forward-only: one new table, two nullable columns, one index, a trigger, new functions,
--- and one function replaced with the same signature, result and grants. Every function is SECURITY INVOKER with search_path = '' and
--- schema-qualified names, for service_role only. Errors follow decision 3.
+-- and one function replaced with the same signature, result and grants. Every function is SECURITY
+-- INVOKER with search_path = '' and schema-qualified names, for service_role only (the trigger's is
+-- in private, granted to nobody). Errors follow decision 3.
 
 set local lock_timeout = '5s';
 
