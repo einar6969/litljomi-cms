@@ -1,0 +1,106 @@
+// The proof of a type's manual order (decision 107; spec §7.4; docs/plans/publishing-architecture.md,
+// section 3.1). A module declares, for a manually ordered type, the pages that list it and the exact
+// sequence of entry ids each must show (`ordered`, packages/schema/src/module.ts). A page passes only
+// when all of this holds:
+//
+//   1. it answers 200 and the marker scan reached its end;
+//   2. every entry marker on it is of an entry the release holds (one it does not hold at all means
+//      that the page was built from another release);
+//   3. of those, only the markers of the type's entries are read, in document order, and repeats of one
+//      id directly after each other count once; the same id anywhere else twice is ambiguous;
+//   4. the resulting sequence is exactly the declared one: a missing entry, an extra one or another
+//      order fails.
+//
+// What this proves is document order. That a visitor sees the same order is the module's assertion.
+import { isManuallyOrdered, type ModuleManifest, type OrderedPage } from '@litljomi/cms-schema';
+import { scanEntryMarkers, type Bundle } from '@litljomi/cms-sdk';
+import { DEFAULT_POLL_MS, DEFAULT_TIMEOUT_MS, MAX_PAGE_BYTES, createPageFetcher, isSitePath, type FetchedPage, type LiveCheckFailure, type PageFetcher } from './live-check';
+import { manualTypes, releaseView } from './live-targets';
+
+/** The entries of the type, and every entry, in the release the page should show. */
+export type OrderRelease = { ofType: ReadonlySet<string>; inRelease: ReadonlySet<string> };
+
+/** Whether one fetched page shows exactly `ids` (see the top of this file), and why not. */
+export function checkOrder(page: FetchedPage, ids: readonly string[], release: OrderRelease): { pass: boolean; reason: string } {
+  const fail = (reason: string) => ({ pass: false, reason });
+  if (page.error) return fail(page.error);
+  if (page.status !== 200) return fail(`status ${page.status}`);
+  const scanned = scanEntryMarkers(page.body ?? '');
+  if (!scanned.complete) return fail('scan_incomplete');
+  if (scanned.ids.some((id) => !release.inRelease.has(id))) return fail('unknown_entry');
+  const shown = scanned.ids.filter((id) => release.ofType.has(id)).filter((id, i, all) => id !== all[i - 1]);
+  const found = new Set(shown);
+  const declared = new Set(ids);
+  if (found.size !== shown.length) return fail('entry_repeated');
+  if (ids.some((id) => !found.has(id))) return fail('entry_missing');
+  if (shown.some((id) => !declared.has(id))) return fail('entry_extra');
+  return shown.length === ids.length && shown.every((id, i) => id === ids[i]) ? { pass: true, reason: '' } : fail('order_differs');
+}
+
+/**
+ * The sequences the module declares for `type` in the release of `bundle`; null when it declares no
+ * ordered page for it, or the type is not ordered by hand. Throws what the module throws.
+ */
+export function declaredOrder(module: ModuleManifest, type: string, bundle: Bundle): OrderedPage[] | null {
+  const ordered = Object.hasOwn(module.site, type) ? module.site[type]?.ordered : undefined;
+  const contentType = module.types.find((t) => t.name === type);
+  if (!ordered || !contentType || !isManuallyOrdered(contentType)) return null;
+  return ordered(releaseView(bundle, manualTypes(module))).map(({ path, ids }) => ({ path, ids: [...ids] }));
+}
+
+/** The same pages with the same sequences, in the same order. */
+export const samePages = (a: readonly OrderedPage[], b: readonly OrderedPage[]): boolean => canonical(a) === canonical(b);
+const canonical = (pages: readonly OrderedPage[]) => JSON.stringify(pages.map(({ path, ids }) => [path, ids]));
+
+/**
+ * The types whose declared sequences in `bundle` differ from those in `previous`, the delivered bundle
+ * it replaces (null for a tenant's first release), with the new ones: a move, and also an entry of the
+ * type added or withdrawn. A type whose declaration throws is logged and left out.
+ */
+export function changedOrders(module: ModuleManifest, bundle: Bundle, previous: Bundle | null): Array<{ type: string; pages: OrderedPage[] }> {
+  return module.types.flatMap(({ name }) => {
+    try {
+      const pages = declaredOrder(module, name, bundle);
+      if (pages === null) return [];
+      const before = previous ? declaredOrder(module, name, previous) : null;
+      return before !== null && samePages(pages, before) ? [] : [{ type: name, pages }];
+    } catch (error) {
+      console.error(`[cms-worker] the ordered pages of ${module.tenant}/${name} could not be computed`, error);
+      return [];
+    }
+  });
+}
+
+export type OrderCheckInput = OrderRelease & {
+  baseUrl: string;
+  pages: readonly OrderedPage[];
+  /** Shared with the other checks of the same site (createPageFetcher). */
+  fetchPage?: PageFetcher;
+  pollMs?: number;
+  timeoutMs?: number;
+};
+
+/**
+ * Checks the declared pages until every one passes or the window closes; returns the pages still
+ * failing, each with its last reason. It only reads: nothing is resent. Never throws.
+ */
+export async function runOrderChecks(o: OrderCheckInput): Promise<LiveCheckFailure[]> {
+  const pollMs = o.pollMs ?? DEFAULT_POLL_MS;
+  const deadline = Date.now() + (o.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const base = o.baseUrl.replace(/\/+$/, '');
+  const fetchPage = o.fetchPage ?? createPageFetcher();
+  const results = await Promise.all(
+    o.pages.map(async ({ path, ids }): Promise<LiveCheckFailure[]> => {
+      if (!isSitePath(path)) return [{ path, reason: 'invalid_path' }];
+      for (;;) {
+        const { pass, reason } = checkOrder(await fetchPage(`${base}${path}`, deadline, MAX_PAGE_BYTES), ids, o);
+        if (pass) return [];
+        const left = deadline - Date.now();
+        if (left <= 0) return [{ path, reason }];
+        await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, left)));
+        if (Date.now() >= deadline) return [{ path, reason }];
+      }
+    }),
+  );
+  return results.flat();
+}

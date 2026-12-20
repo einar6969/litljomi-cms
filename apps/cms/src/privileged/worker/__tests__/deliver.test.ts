@@ -348,7 +348,7 @@ describe('confirmSite', () => {
       );
       expect(outcome).toBe('ok');
       expect(site.hits('/n')).toBe(1);
-      expect(calls.at(-1)?.args).toMatchObject({ p_live_status: 'ok' });
+      expect(calls.filter((c) => c.fn === 'worker_record_delivery').at(-1)?.args).toMatchObject({ p_live_status: 'ok' });
     } finally {
       await site.close();
     }
