@@ -76,13 +76,13 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- pinned there; worker_feature_enabled from the switches and worker_release_snapshot_v2,
 -- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the five
 -- functions of the sites' proofs, 130;
--- worker_tenants_to_release_v2 from the automatic releases, 131; the
+-- worker_tenants_to_release_v2 from the automatic releases, 131; the seven of retention by expiry, 132; the
 -- same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 59,
-  'api holds the 59 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 66,
+  'api holds the 66 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -169,17 +169,19 @@ select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid
 -- (decision 26): executable by authenticated and service_role, never by anon;
 -- and the trash's helpers, which its api functions call as their caller
 -- (20261203100000_trash): trash_window and trash_uses for both roles,
--- purge_refusal and purge_item for service_role only (pinned in 119_trash).
+-- purge_refusal and purge_item for service_role only (pinned in 119_trash); and release_expiry, which
+-- the preview and the claim of retention share, for service_role only (pinned in 132).
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private'
     and p.oid not in ('private.extract_refs(jsonb)'::regprocedure, 'private.trash_window()'::regprocedure,
                       'private.trash_uses(uuid, text, uuid)'::regprocedure,
                       'private.purge_refusal(text, uuid, uuid)'::regprocedure,
-                      'private.purge_item(text, uuid, uuid)'::regprocedure)
+                      'private.purge_item(text, uuid, uuid)'::regprocedure,
+                      'private.release_expiry(timestamptz)'::regprocedure)
     and (has_function_privilege('anon', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('service_role', p.oid, 'execute')) $$,
-  'anon, authenticated and service_role execute nothing in private except extract_refs and the trash''s helpers');
+  'anon, authenticated and service_role execute nothing in private except extract_refs, the trash''s helpers and release_expiry');
 select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
      from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
      where p.oid = 'private.extract_refs(jsonb)'::regprocedure $$,

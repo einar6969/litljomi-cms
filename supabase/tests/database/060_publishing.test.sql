@@ -56,8 +56,9 @@ select columns_are('cms', 'publish_requests', array['id', 'tenant_id', 'entry_id
 select columns_are('cms', 'releases', array['id', 'tenant_id', 'number', 'status', 'bundle_path', 'created_at',
     'delivered_at', 'error', 'next_attempt_at', 'public_assets', 'cleanup_claimed_at', 'cleanup_assets', 'cleaned_at',
     'pointer_lag_ms', 'pointer_fresh',
-    'inputs'], -- what the release read (128_release_record)
-  'releases columns (M3-02: next_attempt_at; M3-06: the retention columns; M3-08: the pointer lag; the release record: inputs)');
+    'inputs', -- what the release read (128_release_record)
+    'expiry_alerted_sites', 'kept_entries'], -- retention by expiry (132_retention_expiry)
+  'releases columns (M3-02: next_attempt_at; M3-06: the retention columns; M3-08: the pointer lag; the release record: inputs; retention by expiry)');
 select columns_are('cms', 'sites', array['id', 'tenant_id', 'base_url', 'revalidate_url', 'preview_url',
     'webhook_secret_ref', 'preview_secret_ref', 'active'],
   'sites columns');
@@ -193,8 +194,9 @@ select set_eq($$ select * from tests.column_privs('service_role', 'cms.releases'
   $$ values ('status', 'UPDATE'), ('bundle_path', 'UPDATE'), ('delivered_at', 'UPDATE'), ('error', 'UPDATE'),
             ('public_assets', 'UPDATE'), ('cleanup_claimed_at', 'UPDATE'), ('cleanup_assets', 'UPDATE'),
             ('cleaned_at', 'UPDATE'), ('pointer_lag_ms', 'UPDATE'), ('pointer_fresh', 'UPDATE'),
-            ('inputs', 'UPDATE') $$, -- what the release read (128_release_record)
-  'service_role: update (status, bundle_path, delivered_at, error), M3-06''s retention columns, M3-08''s pointer lag and the release record''s inputs on releases only');
+            ('inputs', 'UPDATE'), -- what the release read (128_release_record)
+            ('expiry_alerted_sites', 'UPDATE'), ('kept_entries', 'UPDATE') $$, -- retention by expiry (132_retention_expiry)
+  'service_role: update (status, bundle_path, delivered_at, error), M3-06''s retention columns, M3-08''s pointer lag, the release record''s inputs and retention by expiry''s two on releases only');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.sites') where priv <> 'INSERT' $$,
   $$ values ('preview_secret_ref', 'UPDATE'), ('preview_url', 'UPDATE') $$,
   'service_role: update preview_secret_ref and preview_url on sites only (M3-10 admin_set_preview_secret, fix/preview-url admin_set_preview_url)');
