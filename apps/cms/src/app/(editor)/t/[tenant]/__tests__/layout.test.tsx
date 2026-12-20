@@ -3,10 +3,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
+  useRouter: () => ({ push: vi.fn() }),
   notFound: vi.fn(() => {
     throw new Error('NOT_FOUND');
   }),
 }));
+vi.mock('@/app/login/actions', () => ({ signOut: vi.fn() }));
+// The site's address is read and streamed in; the layout test needs only its place.
+vi.mock('../SidebarSite', () => ({ SidebarSite: () => null }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => ({})) }));
 const session = vi.hoisted(() => ({ currentUser: vi.fn(async () => ({ id: 'user-id', email: 'ritstjori@example.is', name: null as string | null })) }));
 vi.mock('@/lib/auth/session', () => session);
@@ -16,6 +20,7 @@ vi.mock('@/lib/tenant', async (importOriginal) => ({ ...(await importOriginal<ty
 
 const { default: TenantLayout } = await import('../layout');
 const { t } = await import('@/i18n/is');
+const { accountHref } = await import('@/lib/tenant');
 
 const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme', name: 'Acme', status: 'active' as const };
 const render = async (slug = 'acme') =>
@@ -56,15 +61,20 @@ describe('the tenant layout', () => {
     expect(html).not.toContain('content');
   });
 
-  // The account entry says who is signed in and leads to the tenant's account page; "Skrá út" is there.
-  it('shows the account entry with the signed-in address, leading to the tenant\'s account page', async () => {
+  // The account entry says who is signed in and opens a menu with the account page and "Skrá út".
+  it('shows the account entry with the signed-in address, and the tenant\'s name in type', async () => {
     tenants.currentTenant.mockResolvedValue(TENANT);
     const html = await render();
-    expect(html).toMatch(/<a [^>]*href="\/t\/acme\/account"[^>]*>.*ritstjori@example\.is/);
-    expect(html).not.toContain(t.app.signOut);
-    // Without a name the entry keeps „Aðgangur“; the tenant without a brand mark keeps its initial.
+    expect(html).toMatch(/<button [^>]*data-testid="account-entry"[^>]*>.*ritstjori@example\.is/);
+    // Without a name the entry keeps „Aðgangur“; the tenant is its name, with no tile.
     expect(html).toContain(`<span class="acct-name" data-testid="account-name">${t.account.title}</span>`);
-    expect(html).toContain('<span class="tile" aria-hidden="true">A</span>');
+    expect(html).toContain('<span class="side-name">Acme</span>');
+    expect(html).not.toContain('class="tile');
+  });
+
+  it('leads to the tenant\'s account page, or for a suspended tenant to the one outside it', () => {
+    expect(accountHref('acme', true)).toBe('/t/acme/account');
+    expect(accountHref('acme', false)).toBe('/account');
   });
 
   it('names the account in the sidebar by its full name, over its address', async () => {
@@ -75,11 +85,10 @@ describe('the tenant layout', () => {
   });
 
   // A suspended tenant's pages are not shown, so its editor reaches the account page outside it.
-  it('leads a suspended tenant\'s editor to the account page outside the tenant', async () => {
+  it('shows a suspended tenant\'s editor no site address', async () => {
     tenants.currentTenant.mockResolvedValue({ ...TENANT, status: 'suspended' });
     const html = await render();
-    expect(html).toContain('href="/account"');
-    expect(html).not.toContain('/t/acme/account');
+    expect(html).not.toContain('side-site-link');
   });
 
   it('never resolves the tenant without a session', async () => {

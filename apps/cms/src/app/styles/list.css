@@ -240,7 +240,7 @@
   }
 
   /* The list's own width decides, not the window's: the sidebar comes back at 1024 px and takes
-     240 px of it, so a list is narrower there than at 800 px. */
+     240 px of it (288 px from 1100 px), so a list is narrower there than at 800 px. */
   .tbl-w:has(> .entry-table) {
     container: entry-list / inline-size;
   }

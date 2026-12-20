@@ -26,6 +26,15 @@ const SCREENS: Record<string, Screen> = {
   library: { path: '/assets' },
   trash: { path: '/trash' },
   account: { path: '/account' },
+  'account-menu': {
+    path: '/project',
+    open: async (page) => {
+      const entry = page.getByTestId('account-entry');
+      if (!(await entry.isVisible())) await page.getByRole('button', { name: t.app.menu, exact: true }).first().click();
+      await entry.click();
+      await expect(page.getByRole('menuitem', { name: t.app.signOut })).toBeVisible();
+    },
+  },
   'picker-empty': { path: project, open: openPicker },
   'picker-selected': {
     path: project,

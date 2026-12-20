@@ -40,3 +40,6 @@ export async function listMyTenants(client: SupabaseClient): Promise<MyTenant[]>
  * needs the tenant calls this rather than relying on its parent's check.
  */
 export const currentTenant = cache(async (slug: string): Promise<MyTenant | null> => resolveTenant(await createEditorClient(), slug));
+
+/** Where the sidebar's account entry leads: the tenant's own account page, or the one outside it for a suspended tenant, whose pages are not shown. */
+export const accountHref = (slug: string, active: boolean): string => (active ? `/t/${encodeURIComponent(slug)}/account` : '/account');

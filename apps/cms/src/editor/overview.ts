@@ -117,6 +117,9 @@ export function overviewTypes(structure: StructureNode[]): { list: NavItem[]; si
 /** `?breytingar=1`: a search param can be anything, and only this exact value counts. */
 export const parseChangesParam = (value: unknown): boolean => value === '1';
 
+/** A website's address as it is shown: without the scheme and a closing slash. */
+export const siteLabel = (url: string): string => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
+
 /** The base URL when it is safe to link to: an http or https URL. */
 export function usableSiteUrl(baseUrl: string): string | null {
   try {

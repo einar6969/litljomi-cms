@@ -47,7 +47,7 @@ for (const [name, viewport] of [
     await signIn(page, email);
     await page.goto('/t/demo/event');
 
-    await test.step('the entry names the account and replaces the sidebar\'s "Skrá út"', async () => {
+    await test.step('the entry names the account, and „Skrá út“ waits in its menu', async () => {
       await expect(page.getByRole('button', { name: t.app.signOut })).toHaveCount(0);
       await openAccount(page);
       await expect(page).toHaveURL(`${CMS_URL}/t/demo/account`);

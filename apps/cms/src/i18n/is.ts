@@ -177,7 +177,7 @@ export const is = {
     greeting: 'Góðan daginn.',
     // The greeting for an account with a name; `{name}` is the given name (Einar, 2026-12-15).
     greetingNamed: 'Góðan daginn, {name}.',
-    // The tenant's start page, in its browser title.
+    // The tenant's start page, in its browser title, and its item in the sidebar.
     home: 'Yfirlit',
   },
   // The tenant home's overview. `{n}` and `{d}` are numbers; which of the two words applies is

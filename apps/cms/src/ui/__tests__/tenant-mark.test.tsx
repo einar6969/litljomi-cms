@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/t/acme' }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/t/acme', useRouter: () => ({ push: () => undefined }) }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/editor/unsaved', () => ({ onSignOut: () => () => undefined }));
 
@@ -30,9 +30,16 @@ describe('TenantMark', () => {
   });
 });
 
-describe('the sidebar with a brand mark', () => {
-  it('shows the mark beside the tenant name, which stays its link text', () => {
-    const html = renderToStaticMarkup(<Sidebar tenant={{ slug: 'acme', name: 'Acme', mark: MARK }} account={{ email: 'a@b.is', name: null, href: '/account' }} />);
-    expect(html).toMatch(/<a href="\/t\/acme" class="ten" data-testid="header-tenant"><span class="tile has-mark" aria-hidden="true"><img src="data:image\/svg\+xml,[^"]+" alt=""\/><\/span><span>Acme<\/span><\/a>/);
+describe('the sidebar’s tenant', () => {
+  it('is its name in type with its website beneath, and no mark: the marks stay on the chooser and the account page', () => {
+    const html = renderToStaticMarkup(
+      <Sidebar tenant={{ slug: 'acme', name: 'Acme' }} siteLink={<a href="https://acme.is">acme.is</a>} account={{ email: 'a@b.is', name: null, href: '/account' }} signOut={async () => undefined} />,
+    );
+    expect(html).toContain('<div class="side-id" data-testid="header-tenant"><span class="side-name">Acme</span><div class="side-site"><a href="https://acme.is">acme.is</a></div></div>');
+    expect(html).not.toContain('has-mark');
+  });
+  it('has „Yfirlit“ as an item, leading to the tenant’s start page', () => {
+    const html = renderToStaticMarkup(<Sidebar tenant={{ slug: 'acme', name: 'Acme' }} account={{ email: 'a@b.is', name: null, href: '/account' }} signOut={async () => undefined} />);
+    expect(html).toMatch(/<a href="\/t\/acme"[^>]*>.*?Yfirlit/);
   });
 });

@@ -2,7 +2,7 @@
   /* ---- „Tölfræði“ (decision 100; editor/analytics): the site's figures, read from Umami ----
      One overview panel (the three totals over the chart by day), then the lists: the pages on the
      left, the referring sites and the contact actions on the right. The panel's own width decides
-     the columns, not the window's (the sidebar takes 240 px from 1024 px). */
+     the columns, not the window's (the sidebar takes 240 px from 1024 px, 288 px from 1100 px). */
   .stats {
     container: stats / inline-size;
     display: flex;

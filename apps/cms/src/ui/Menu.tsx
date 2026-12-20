@@ -16,6 +16,12 @@ type MenuProps = {
   trigger?: ReactNode;
   /** The menu's own class, beside `menu`. */
   className?: string;
+  /** Which side of the trigger the menu opens on (below it by default), its alignment and its distance. */
+  side?: 'top' | 'right' | 'bottom' | 'left';
+  align?: 'start' | 'center' | 'end';
+  sideOffset?: number;
+  /** Attributes for the trigger button, such as a test id. */
+  triggerProps?: Record<string, string | undefined>;
 };
 
 /**
@@ -23,18 +29,19 @@ type MenuProps = {
  * primitive (docs/design-system.md, "Interaction principles"). Radix gives the menu its roles, the arrow keys,
  * typeahead, Escape and focus back to the trigger.
  */
-export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className }: MenuProps) {
+export function Menu({ label, open, onOpenChange, children, triggerClassName = 'icbtn', trigger: content, className, side, align = 'end', sideOffset = 6, triggerProps }: MenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   return (
     <DropdownMenu.Root open={open} onOpenChange={onOpenChange}>
-      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} aria-label={content === undefined ? label : undefined} title={content === undefined ? label : undefined}>
+      <DropdownMenu.Trigger ref={trigger} className={triggerClassName} {...triggerProps} aria-label={content === undefined ? label : undefined} title={content === undefined ? label : undefined}>
         {content ?? <Icon name="more" size={20} />}
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
           className={className ? `menu ${className}` : 'menu'}
-          align="end"
-          sideOffset={6}
+          side={side}
+          align={align}
+          sideOffset={sideOffset}
           collisionPadding={12}
           // Focus back to the trigger as the menu closes, said outright: WebKit lost it otherwise.
           // While an item's dialog is open the trigger is inert, so the dialog keeps the focus.

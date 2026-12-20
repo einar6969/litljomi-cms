@@ -1,4 +1,6 @@
 import { redirect } from 'next/navigation';
+// Imported here, on the server, so that `signOut` is registered on this route (login/page.tsx).
+import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
 import { requireUser } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -34,7 +36,7 @@ export default async function TenantPicker() {
   if (tenants.length === 1) redirect(`/t/${encodeURIComponent(tenants[0]!.slug)}`);
   if (tenants.length === 0 && (await invitationWaits())) redirect('/invitation');
   return (
-    <Shell sidebar={<Sidebar account={{ email, name, href: '/account' }} />}>
+    <Shell sidebar={<Sidebar account={{ email, name, href: '/account' }} signOut={signOut} />}>
       <TopBar title={t.app.title} />
       <main className="page page-chooser">
         <PageHeader title={t.tenants.title} />
