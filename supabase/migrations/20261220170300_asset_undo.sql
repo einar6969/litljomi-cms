@@ -2,7 +2,8 @@
 -- sections 3.7 and 3.10, stage 5; spec §4.6, §5.6). Generic, every tenant.
 --
 --   1. api.save_asset_details(...): the five details the build reads, in one statement, returning the
---      file's version after it. The two saves the editor has (api.update_asset and
+--      version it produced, or null when it changed nothing: the file is then at a version somebody else
+--      made, and there is nothing of this save to undo. The two saves the editor has (api.update_asset and
 --      api.update_asset_text) return nothing, and what a function returns can't be changed without
 --      dropping it. Reading the version after such a save is no substitute: another editor's save in
 --      between would be in the version read, and an undo made against it would overwrite that save.
@@ -17,8 +18,8 @@
 -- two existing ones do not.
 --
 -- The version is the trigger's (private.assets_details_version, 20261220101000_release_record.sql): a
--- save, or an undo, that changes one of the five raises it by one; one that changes none leaves it, and
--- the version returned is then the one the file already had. An undo is itself a change: it is audited,
+-- save, or an undo, that changes one of the five raises it by one; one that changes none leaves it. An
+-- undo returns the version the file is at afterwards. It is itself a change: it is audited,
 -- recorded as activity and released as any other.
 --
 -- Additive and forward-only: two new functions, no table, grant or existing function touched. Both have
@@ -39,6 +40,7 @@ as $$
 declare
   v_tenant_id uuid;
   v_status text;
+  v_before int;
   v_version int;
 begin
   select a.tenant_id into v_tenant_id from cms.assets a where a.id = p_asset_id;
@@ -49,14 +51,16 @@ begin
   if v_status is distinct from 'active' then
     raise exception 'tenant_inactive' using errcode = 'P0001';
   end if;
+  -- Locked first, so that the version it rises from is the one this save meets.
+  select a.details_version into v_before from cms.assets a where a.id = p_asset_id for no key update;
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   update cms.assets a
   set focal_x = p_focal_x, focal_y = p_focal_y, default_alt = p_default_alt, caption = p_caption, credit = p_credit
   where a.id = p_asset_id
   returning a.details_version into v_version;
-  if not found then
-    raise exception 'not_found' using errcode = 'P0001';
-  end if;
-  return v_version;
+  return nullif(v_version, v_before);
 end;
 $$;
 

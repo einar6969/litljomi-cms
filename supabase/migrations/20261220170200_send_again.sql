@@ -13,13 +13,15 @@
 --   1. api.request_redeliver(p_entry_id, p_expected_draft_version) for authenticated: the request. It
 --      names the *published* draft version, which the caller read; the draft is never looked at.
 --   2. api.worker_commit_redeliver(p_request_id) for service_role: the commit, with the locks, their
---      order and the re-checks of api.worker_commit_publish. It writes the request's own row only.
+--      order and the re-checks of api.worker_commit_publish, but for the draft's. It writes the request's own row only.
 --   3. api.worker_prove_again(p_release_id) for service_role: the proofs (20261220110000_site_proofs) of
 --      what a delivered release sent again, when they had not succeeded.
 --   4. api.publication_status and api.worker_entry_check_candidates know the third value. The view is
 --      replaced from 20261211120000_status_first_delivery.sql. The function is replaced from the
---      deployed definition, 20261204120000_entry_checks_claim_once.sql. It is replaced and not given a
---      second version beside it because its two callers, api.worker_claim_entry_checks and
+--      deployed definition, 20261204120000_entry_checks_claim_once.sql, which no migration since has
+--      replaced (20261220150000_retention_expiry leaves it alone, and so does this one leave what that
+--      migration relies on: it gives the previous bundle's path also once that is deleted, and the worker
+--      asks api.worker_previous_entries). It is replaced and not given a second version beside it because its two callers, api.worker_claim_entry_checks and
 --      api.worker_record_entry_check, call it by name: a second version would need a copy of both. With
 --      no send again in the database both return what they returned (122_status_first_delivery compares
 --      them with the deployed definitions over a generated history).
@@ -32,8 +34,10 @@
 --
 -- **It never cancels a publish.** §6.2's commit ends a publish that has a newer request, whatever that
 -- one asks, and stays as it is. So a send again is refused while any request of the entry is undecided,
--- read under the entry's lock: a publish being requested at the same moment either is seen here or waits
--- for this one. It loses nothing, since a publish on its way delivers the entry anyway.
+-- read under the entry's lock. It loses nothing, since a publish on its way delivers the entry anyway.
+-- A publish that is being requested at the same moment, and waits for that lock, can't be seen. It must
+-- not find itself older than the send again, though its transaction (and so its requested_at) began
+-- first. So a send again is never dated later than such a publish: section 1.
 --
 -- **Every other reader of `action`** was checked and needs no change: the claims, api.worker_read_request
 -- and api.worker_reject_request pass it through or never read it; both snapshots and
@@ -46,7 +50,8 @@
 -- **Deploy order and compatibility.** This migration first, then the code. The code deployed when it
 -- lands never creates a request of this kind, and reads the view by its columns' names.
 --
--- Additive and forward-only: three new functions; one view with a column appended; one function
+-- Additive and forward-only: three new functions in api; one in private with its trigger, which fires for
+-- a send again alone; one view with a column appended; one function
 -- replaced with the same signature. Every function is SECURITY INVOKER with search_path = '' and
 -- schema-qualified names. No table grant changes: authenticated may already insert (tenant_id, entry_id,
 -- action, draft_version) and lock an entry it may update, and service_role already updates the worker's
@@ -65,6 +70,30 @@ set local lock_timeout = '5s';
 --   in_flight         a request of the entry is not decided yet
 -- The lock is the one the trash takes (FOR UPDATE). It waits for an insert that has checked its foreign
 -- key on the entry, and holds back the next one; this function holds nothing else when it waits.
+--
+-- **Its requested_at.** Two requests of an entry are ordered by requested_at, and §6.2's commit ends a
+-- publish that has a newer one. requested_at is the inserting transaction's start. So a publish P whose
+-- transaction began before this one, and which waits for this one's lock, would be the older of the two,
+-- and end for a request that publishes nothing. The trigger below therefore dates a send again at the
+-- later of two moments:
+--   a. one microsecond after the entry's newest request. Nothing it can see is newer than it. And any P
+--      that is not older than that newest request (an older one that request ends already, as ever) is
+--      not older than the send again either: at a tie neither is newer (worker_commit_publish);
+--   b. five seconds before now (the clock, not the transaction's start). By (a) alone the request of an
+--      entry last published a month ago would be dated then, and a claim fails one older than an hour.
+-- That (b) keeps the promise is not a guess. P is unseen here, so it has not checked its foreign key on
+-- the entry: it does that after this transaction ends, and itself ends later still. An editor's
+-- statement runs for at most 3 s (authenticated's statement_timeout, 20261105140000_editor_limits), and
+-- a request is one statement in a transaction of its own, so P began less than 3 s, and the moment
+-- PostgREST takes to send the statement, before this one ended. That is after (b). The test
+-- 133_send_again holds the five seconds above that limit, as 124_move_release does for its margin.
+-- The same holds for an unpublish that waits: it is newer, and wins.
+--
+-- What the up to five seconds do to the readers of requested_at: the sweep may claim it before requests
+-- made in those seconds; its hour runs out that much sooner; the console shows that time. A tenant whose
+-- build failed is built before its next attempt only for a request dated after that build began, so one
+-- asked within five seconds of the build's beginning waits for that attempt, and the editor's
+-- retries_exhausted compares the same two times. Every "newest request" of an entry reads (a).
 create function api.request_redeliver(p_entry_id uuid, p_expected_draft_version int)
 returns uuid
 language plpgsql
@@ -117,10 +146,33 @@ $$;
 revoke all on function api.request_redeliver(uuid, int) from public, anon, service_role;
 grant execute on function api.request_redeliver(uuid, int) to authenticated;
 
+-- authenticated can't name requested_at (§4.5), so the function above can't set it. The trigger dates any
+-- insert of the action, whoever makes it. It reads the entry's requests as its caller, who is a member.
+create function private.redeliver_requested_at()
+returns trigger
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+begin
+  new.requested_at := greatest(
+    pg_catalog.clock_timestamp() - interval '5 seconds',
+    (select pg_catalog.max(r.requested_at) + interval '1 microsecond' from cms.publish_requests r
+     where r.tenant_id = new.tenant_id and r.entry_id = new.entry_id));
+  return new;
+end;
+$$;
+
+create trigger publish_requests_redeliver_requested_at
+  before insert on cms.publish_requests
+  for each row
+  when (new.action = 'redeliver')
+  execute function private.redeliver_requested_at();
+
 -- ---------------------------------------------------------------------------
--- 2. The commit. The locks and their order are api.worker_commit_publish's
+-- 2. The commit. It takes a part of api.worker_commit_publish's locks, in the same order and modes
 -- (20261212090000_publish_entry_lock.sql): the request, the entry FOR NO KEY UPDATE, the tenant FOR
--- SHARE. The draft is not read, so it is not locked. Returns the request's final status:
+-- SHARE. Never the draft or what it refers to, which it does not read. Returns the request's final status:
 --   superseded  a newer request for the entry, or an unpublish not decided yet, decides it; or what is
 --               published is not the version the request names any more
 --   rejected    the tenant is not active, the requester is no member of it any more, or the switch is off
@@ -235,6 +287,8 @@ grant execute on function api.worker_commit_redeliver(uuid) to service_role;
 -- the delivery's own live check, and that is the state the editor reads. What is left is a row whose
 -- checks had run out, or wait for their next turn: nothing would look again at the first, and after 2b
 -- it would hold the entry back for good. So it starts over, due at once, and the sweep proves it.
+-- Once for a release: only a row not touched since the release was delivered. So the worker may call it
+-- again, as it does when a release's proofs are opened late (proofs.ts).
 --   - A row already proven is left alone. The same hash seen again is no new evidence, and would only
 --     call for another second look.
 --   - So is one that this release opened or a newer one: the delivery, or that release, sees to it.
@@ -264,14 +318,16 @@ begin
     raise exception 'forbidden' using errcode = 'P0001';
   end if;
 
-  with sent as (
+  -- The release's send agains once, then each entry's rows by their own index, whatever the planner expects.
+  with sent as materialized (
     select distinct q.entry_id from cms.publish_requests q
     where q.tenant_id = v_release.tenant_id and q.release_id = v_release.id and q.action = 'redeliver'
   ), due as materialized (
     select x.site_id, x.entry_id
     from sent
     join cms.site_entry_proofs x on x.tenant_id = v_release.tenant_id and x.entry_id = sent.entry_id
-    where x.expect = 'present' and x.status in ('pending', 'unconfirmed') and x.release_number < v_release.number
+    where x.entry_id = any (array(select s.entry_id from sent s)) and x.expect = 'present' and x.status in ('pending', 'unconfirmed') and x.release_number < v_release.number
+      and x.updated_at < v_release.delivered_at
     order by x.site_id, x.entry_id
     for no key update of x
   ), again as (

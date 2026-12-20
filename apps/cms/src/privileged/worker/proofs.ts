@@ -42,7 +42,15 @@ export type AbsentChecks = { checks: LiveCheck[]; ownPath: string | null; unchec
  * held and what a module's checks see of them, so what expiry keeps of a deleted bundle is enough
  * (bundles.ts, readPrevious).
  */
-export type OpenedRelease = { releaseId: string; tenantSlug: string; number: number; bundle: Bundle; previousBundle: PreviousRelease | null };
+export type OpenedRelease = {
+  releaseId: string;
+  tenantSlug: string;
+  number: number;
+  bundle: Bundle;
+  previousBundle: PreviousRelease | null;
+  /** What the release carried; absent when the caller doesn't know it (the sweep). */
+  requests?: readonly LinkedRequest[];
+};
 
 /**
  * The entries the release no longer holds, by id. None when nothing is known of the release before
@@ -63,11 +71,15 @@ function removedEntries(release: OpenedRelease): string[] {
  * and to which hash, from the releases' own record; what is computed here is what only the bundles and
  * the module can say: the checks of the entries this release removed, and the declared orders. Called
  * for every delivered release, also one that changed nothing: the database marks it opened. Never throws.
+ *
+ * First, what the release sent again starts over, if its proof had not succeeded (startOver). Before the
+ * mark, so that one that is lost or fails heals as the opening does: the sweep opens the release again.
  */
 export async function openProofs(db: SupabaseClient, release: OpenedRelease): Promise<void> {
   try {
     const module = getModule(release.tenantSlug);
     if (!module) throw new Error(`no module for tenant ${release.tenantSlug}`);
+    await startOver(db, release);
     const orders = declaredOrders(module, release.bundle);
     // As a withdrawal is checked (live-targets.ts), whatever removed the entry.
     const removed = removedEntries(release).map((entryId) => ({ id: '', entryId, action: 'unpublish' as const, wasDelivered: true }));
@@ -86,24 +98,26 @@ export async function openProofs(db: SupabaseClient, release: OpenedRelease): Pr
   }
 }
 
+/**
+ * A send again (decision 107, point 4) changes no content, so it opens no proof, and one already made
+ * stands. One that had run out, or waits its turn, starts over for the sweep to check
+ * (api.worker_prove_again, which does it once for a release). Asked only when the release carries a send
+ * again, or the caller doesn't know.
+ */
+async function startOver(db: SupabaseClient, release: OpenedRelease): Promise<void> {
+  if (release.requests !== undefined && !release.requests.some((r) => r.action === 'redeliver')) return;
+  try {
+    const entries = await callRpc<number>(db, 'worker_prove_again', { p_release_id: release.releaseId });
+    if (entries > 0) console.info('[cms-worker] proofs started over', { tenant: release.tenantSlug, release: release.number, entries });
+  } catch (error) {
+    // A database without the function has no send again either: the opening goes on.
+    if (!isMissingFunction(error)) throw error;
+  }
+}
+
 function logFailure(what: string, error: unknown): void {
   if (isMissingFunction(error)) console.warn(`[cms-worker] proofs: ${(error as WorkerRpcError).fn} is not in the database yet`);
   else console.error(`[cms-worker] ${what}`, error);
-}
-
-/**
- * After the delivery of a release that sends something again (decision 107, point 4): the proofs of
- * those entries that had not succeeded start over, for the sweep to check (api.worker_prove_again). The
- * content is the same, so a proof already made stands. Nothing is called for any other release. Never throws.
- */
-export async function proveAgain(db: SupabaseClient, release: { releaseId: string; tenantSlug: string; number: number; requests: readonly LinkedRequest[] }): Promise<void> {
-  if (!release.requests.some((r) => r.action === 'redeliver')) return;
-  try {
-    const entries = await callRpc<number>(db, 'worker_prove_again', { p_release_id: release.releaseId });
-    console.info('[cms-worker] proofs started over', { tenant: release.tenantSlug, release: release.number, entries });
-  } catch (error) {
-    logFailure(`release ${release.number}: the proofs of what it sent again could not be started over`, error);
-  }
 }
 
 /** What a delivery's live check found for one entry of its requests. */

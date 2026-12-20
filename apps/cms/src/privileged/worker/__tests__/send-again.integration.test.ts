@@ -14,6 +14,7 @@ import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs } from '../../..
 import { displayState, PUBLICATION_STATUS_COLUMNS, type PublicationStatusRow } from '@/editor/publish/status';
 import { modules } from '@/modules/registry';
 import { t } from '@/i18n/is';
+import { createAdminClient } from '../../admin-client';
 import { deliverTenant } from '../deliver';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processRequestById } from '../process-request';
@@ -123,7 +124,7 @@ const content = async (e: Entry) =>
     [e.id],
   ))[0];
 const proof = async (tenant: Tenant, e: Entry) =>
-  (await ownerQuery<{ status: string; attempts: number; release_number: number; content_hash: string }>('select * from cms.site_entry_proofs where site_id = $1 and entry_id = $2', [tenant.siteId, e.id]))[0]!;
+  (await ownerQuery<{ status: string; attempts: number; release_number: number; content_hash: string; updated_at: Date }>('select * from cms.site_entry_proofs where site_id = $1 and entry_id = $2', [tenant.siteId, e.id]))[0]!;
 async function shown(e: Entry) {
   const { data, error } = await editor.schema('api').from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('entry_id', e.id).single();
   if (error) throw error;
@@ -178,7 +179,29 @@ describe('send again', () => {
     expect((await shown(e)).label).toBe(t.publish.live);
     expect(await proof(tenant, e)).toMatchObject({ status: 'pending', attempts: 0, release_number, content_hash });
     await sweep(fast);
-    expect(await proof(tenant, e)).toMatchObject({ status: 'confirmed', attempts: 1, release_number, content_hash });
+    // The sweep's proof calls for no second look, so a send again adds nothing to what 2b is judged on.
+    expect(await proof(tenant, e)).toMatchObject({ status: 'confirmed', attempts: 1, release_number, content_hash, proven_by: 'sweep', second_due_at: null });
+  });
+
+  it('a run that ended before it started the proof over: the sweep does, with the opening', async () => {
+    const tenant = await start();
+    tenant.site.override = (path) => (path.startsWith('/vidburdir/') ? { status: 500, html: '' } : undefined);
+    const e = await publish(tenant, 'Birt', miss);
+    await ownerQuery(`update cms.site_entry_proofs set status = 'unconfirmed', attempts = 10, next_attempt_at = null where site_id = $1 and entry_id = $2`, [tenant.siteId, e.id]);
+    tenant.site.override = null;
+    const real = createAdminClient();
+    const killed = new Proxy(real, {
+      get: (target, property, receiver) =>
+        property === 'rpc'
+          ? (fn: string, args: Record<string, unknown>) => (fn === 'worker_prove_again' ? Promise.resolve({ data: null, error: { code: 'XX000', message: 'killed' }, status: 500 }) : target.rpc(fn, args))
+          : (Reflect.get(target, property, receiver) as unknown),
+    });
+    expect((await processRequestById(await askAgain(e))).status).toBe('committed');
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await deliverTenant(tenant.id, { ...fast, db: killed as never });
+    expect((await proof(tenant, e)).status).toBe('unconfirmed');
+    await sweep({ ...fast, now: () => Date.now() + 8 * MINUTE });
+    expect(await proof(tenant, e)).toMatchObject({ status: 'confirmed', attempts: 1 });
   });
 
   it('asked while a build runs: it waits, and the next build carries it', async () => {
@@ -189,7 +212,10 @@ describe('send again', () => {
     expect(await request(id)).toMatchObject({ status: 'committed', number: null });
     expect((await shown(e)).label).toBe(t.publish.inProgress);
     await admin('worker_finish_release', { p_release_id: building.id, p_status: 'failed', p_bundle_path: null, p_error: { code: 'test' }, p_request_ids: null, p_public_assets: null });
+    // Dated before that build began (by its five seconds), so it waits for the next attempt, a minute on.
     await sweep(fast);
+    expect((await request(id)).number).toBeNull();
+    await sweep({ ...fast, now: () => Date.now() + 2 * MINUTE });
     expect((await request(id)).number).not.toBeNull();
     expect((await shown(e)).label).toBe(t.publish.live);
   });
@@ -307,7 +333,7 @@ describe('locks', () => {
       await snapshot.query('set transaction isolation level repeatable read');
       await snapshot.query('select 1 from cms.tenants limit 1');
       for (let i = 0; i < 100 && (i === 0 || !(await isLast())); i++) {
-        for (const id of [...rest, first]) await ownerQuery(`update cms.site_entry_proofs set status = 'unconfirmed' where entry_id = $1 and ${here}`, [id]);
+        for (const id of [...rest, first]) await ownerQuery(`update cms.site_entry_proofs set status = 'unconfirmed', updated_at = now() - interval '1 hour' where entry_id = $1 and ${here}`, [id]);
       }
     } finally {
       await closeClient(snapshot);

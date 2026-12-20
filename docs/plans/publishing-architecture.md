@@ -148,13 +148,14 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 - The build links it like any committed request. Its proof is the entry's current hash on its pages: the delivery's own live check, as for a publish. `site_entry_proofs` gets nothing new from it, since the content is the one already proven; a proof that had run out or waits starts over (`worker_prove_again`) and is the sweep's to make, so no send again counts in the evidence for 2b.
 - An old worker never creates one. If code is rolled back while one waits, it ends `failed` with one alert; the rollback step checks for that first. (Tried with production's code: [operations.md](../operations.md), section 8, "Rolling back", which also has what the old editor shows of one already sent.)
 - `request_redeliver` refuses, in the database, while the switch `send_again` is off for the entry's tenant. The commit asks again.
-- **It is refused while any request of the entry is undecided** (`in_flight`): §6.2's commit ends a publish that has a newer request, and is unchanged, so a send again asked meanwhile would cancel the publish. An undecided unpublish also ends it at its commit, whatever their times.
+- **It is refused while any request of the entry is undecided** (`in_flight`): §6.2's commit ends a publish that has a newer request, and is unchanged, so a send again asked meanwhile would cancel the publish. A publish that began first but isn't visible yet is never the older one either: a send again is dated five seconds back, though just after the entry's newest request (the reasoning is in the migration). An undecided unpublish also ends it at its commit, whatever their times.
 
 ### 3.7 Undo of a file's details
 
 - A new save returns the version it produced. Undo sends the earlier values with that version; the database applies them only if the file is still at it, and answers a conflict otherwise. A later change by anyone is never overwritten.
 - It restores only the five fields that raise the version (focal point, default alt text, caption, credit), so it can't overwrite a change the version doesn't show.
 - The earlier values are held by the browser for that visit only. Nothing is stored.
+- A save that changes nothing returns nothing, so no undo can be offered for it.
 - The save is a function of its own, `save_asset_details`: the two existing ones return nothing, which can't be changed without dropping them, and a version read after the save could already hold another editor's.
 - The conditional restore refuses, in the database, while the switch `asset_undo` is off for the file's tenant.
 
@@ -381,8 +382,14 @@ Three rounds without a PASS on one stage: stop.
   - with no switch row, a request to send again and a conditional restore are refused by the database for every caller.
 - **Rollback:** code only, after checking that no `redeliver` request is waiting.
 - **Found while building, for stage 6:**
-  - New refusals to word: `feature_off`, `in_flight`, and `not_published` and `version_conflict` for a send again. A send again's states use a publish's words today, „Birting mistókst“ for a failed one included.
-  - A save that changes nothing returns the version the file already has. An undo offered after one would undo whoever made that version, so it is offered only when the version is exactly one above the one the page read. Any other number also means that the page's earlier values aren't the ones the save replaced.
+  - New refusals to word: `feature_off`, `in_flight`, and `not_published` and `version_conflict` for a send again.
+  - **What a send again that did nothing looks like on an entry still on the site.** With a publish's words, as built:
+    - `rejected`: „Ekki heimilt að birta“, as an error.
+    - `failed`: „Birting mistókst. Reyndu aftur síðar.“, as an error.
+    - Both stand in place of „Birt á vef“, and the start page counts the entry as failed and waiting, until the next request. Nothing is wrong on the site, so stage 6 settles the words, and whether the publication's own state should show through.
+    - `superseded`: not shown. The entry shows the request beside it, the publish or the withdrawal that decided.
+  - A panel that waits for its own send again when another editor's newer request supersedes it goes on waiting, as it does for a publish today: neither id of the row it reads is its own.
+  - An undo is offered only when the save returned a version, and that version is exactly one above the one the page read. Any other means that the page's earlier values aren't the ones the save replaced.
 
 ### Stage 6: the interface
 

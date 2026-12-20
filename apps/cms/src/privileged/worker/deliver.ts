@@ -38,7 +38,7 @@ import { liveTargets, type LiveTarget, type PreviousRelease } from './live-targe
 import { notifySite } from './notify';
 import { ORIGIN_WAIT_MAX_MS, pointerWaitEnd, waitForOriginPointer, waitForPublicPointer, type OriginWaitResult, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
 import { publicMediaUrl } from './projection-context';
-import { isMissingFunction, openProofs, proveAgain, recordDeliveryProofs, type DeliveryOutcome } from './proofs';
+import { isMissingFunction, openProofs, recordDeliveryProofs, type DeliveryOutcome } from './proofs';
 import { callRpc } from './rpc';
 
 export { liveTargets, manualTypes, releaseView, type LiveTarget } from './live-targets';
@@ -705,7 +705,7 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
   }
   // Called by the first site whose outcome is recorded (confirmSite), so that it takes no time from a
   // publish. A run killed before then leaves the release unmarked, and the sweep opens it.
-  const opened = { releaseId: result.releaseId, tenantSlug: result.bundle.tenant, number: result.number, bundle: result.bundle, previousBundle: result.previousBundle ?? null };
+  const opened = { releaseId: result.releaseId, tenantSlug: result.bundle.tenant, number: result.number, bundle: result.bundle, previousBundle: result.previousBundle ?? null, requests: result.requests ?? [] };
   let opening: Promise<void> | undefined;
   const openOnce = () => (opening ??= openProofs(db, opened));
   try {
@@ -727,7 +727,6 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
       options,
     );
   } finally {
-    await proveAgain(db, { releaseId: result.releaseId, tenantSlug: result.bundle.tenant, number: result.number, requests: result.requests ?? [] });
     // Also when confirmRelease used no origin wait (no active site) or threw before it did.
     if (originWait) await originWait;
     // Also when there was no site, or none was checked: opened within this run.

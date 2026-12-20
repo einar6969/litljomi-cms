@@ -17,7 +17,7 @@
 --   c335  published before the site a331 was connected (sections 5 and 6)
 begin;
 \ir _helpers.sql
-select plan(84);
+select plan(89);
 
 create function tests.k(p_key text) returns uuid
 language sql
@@ -55,7 +55,9 @@ as $$
   insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, claimed_at, attempts)
   values (tests.k(p_id), tests.tenant('labak'), tests.k(p_entry), p_action, p_version, tests.persona('editor_labak'),
           pg_catalog.now() - pg_catalog.make_interval(mins => p_minutes), p_status,
-          case when p_status <> 'pending' then pg_catalog.now() end, case when p_status = 'pending' then 0 else 1 end)
+          case when p_status <> 'pending' then pg_catalog.now() end, case when p_status = 'pending' then 0 else 1 end);
+  -- A send again dates itself at its insert (section 3); these fixtures are older.
+  update cms.publish_requests r set requested_at = pg_catalog.now() - pg_catalog.make_interval(mins => p_minutes) where r.id = tests.k(p_id);
 $$;
 create function tests.ended(p_id text) returns text
 language sql
@@ -94,7 +96,7 @@ select is(tests.outcome($$ insert into cms.publish_requests (tenant_id, entry_id
                            values (tests.tenant('labak'), tests.k('c331'), 'republish', tests.persona('editor_labak')) $$) ~ '^23514', true,
   'a fourth action is still refused');
 select is_empty($$ select p.oid::regprocedure from pg_catalog.pg_proc p
-                   where p.oid in ('api.request_redeliver(uuid, int)'::regprocedure, 'api.worker_commit_redeliver(uuid)'::regprocedure,
+                   where p.oid in ('private.redeliver_requested_at()'::regprocedure, 'api.request_redeliver(uuid, int)'::regprocedure, 'api.worker_commit_redeliver(uuid)'::regprocedure,
                                    'api.worker_prove_again(uuid)'::regprocedure, 'api.worker_entry_check_candidates(uuid)'::regprocedure)
                      and (p.prosecdef or not p.proconfig @> array['search_path=""']) $$,
   'every function is SECURITY INVOKER with search_path = ''''');
@@ -192,6 +194,34 @@ select results_eq($$ select draft_version, requested_by, status, revision_id, at
 select is((select details ->> 'action' from cms.audit_log where action = 'publish_request.created' and target_id = (select id from cms.publish_requests where action = 'redeliver')),
   'redeliver', 'and the audit log records it as what it is');
 update cms.publish_requests set id = tests.k('e310') where action = 'redeliver';
+
+-- Its date: never later than a publish that began before it ended and could not be seen.
+select ok((select r.requested_at between clock_timestamp() - interval '15 seconds' and clock_timestamp() - interval '5 seconds'
+           from cms.publish_requests r where r.id = tests.k('e310')),
+  'the entry''s newest request is an hour old: dated five seconds ago, by the clock');
+select ok((select coalesce(bool_and(pg_catalog.split_part(c, '=', 2)::interval < interval '5 seconds'), false) and count(*) = 1
+           from pg_roles r, unnest(r.rolconfig) as c where r.rolname = 'authenticated' and c like 'statement_timeout=%'),
+  'the role that asks has a statement timeout shorter than those five seconds');
+select is((select count(*)::int from cms.publish_requests r, pg_catalog.pg_trigger g
+           where r.id = tests.k('e302') and g.tgrelid = 'cms.publish_requests'::regclass
+             and g.tgname = 'publish_requests_redeliver_requested_at' and pg_get_triggerdef(g.oid) ~ 'WHEN .*redeliver'), 1,
+  'and only a send again is dated so');
+create function tests.dated_after(p_status text) returns interval
+language plpgsql
+set search_path = ''
+as $$
+declare v_id uuid; v_result interval;
+begin
+  perform tests.put('e303', 'c335', 'publish', 1, 0, p_status);
+  perform tests.act_as(tests.persona('editor_labak'));
+  v_id := api.request_redeliver(tests.k('c335'), 1);
+  perform tests.act_as_owner();
+  select b.requested_at - a.requested_at into v_result from cms.publish_requests a, cms.publish_requests b where a.id = tests.k('e303') and b.id = v_id;
+  delete from cms.publish_requests r where r.entry_id = tests.k('c335');
+  return v_result;
+end;
+$$;
+select is(tests.dated_after('committed'), interval '1 microsecond', 'the entry''s newest request is seconds old: dated just after it');
 
 -- ---------------------------------------------------------------------------
 -- 4. The commit.
@@ -339,8 +369,8 @@ update cms.publish_requests set release_id = tests.k('b304') where id = tests.k(
 select tests.put('e341', 'c331', 'redeliver', 2, 400, 'committed');
 update cms.publish_requests set revision_id = tests.k('d331'), release_id = tests.k('b303') where id = tests.k('e341');
 insert into cms.releases (id, tenant_id, number, status) values (tests.k('b305'), tests.tenant('labak'), 9305, 'building');
-insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, status, attempts, first_failed_at, next_attempt_at, claimed_at, last_error)
-select tests.k(s), tests.k(e), tests.tenant('labak'), tests.k('b302'), 9302, 'present', 'h-' || e, st, n, now(), due, now(), '{"code": "live_not_confirmed"}'
+insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, status, attempts, first_failed_at, next_attempt_at, claimed_at, last_error, updated_at)
+select tests.k(s), tests.k(e), tests.tenant('labak'), tests.k('b302'), 9302, 'present', 'h-' || e, st, n, now(), due, now(), '{"code": "live_not_confirmed"}', now() - interval '7 hours'
 from (values ('a331', 'c335', 'unconfirmed', 10, null::timestamptz), ('a332', 'c335', 'pending', 4, now() + interval '8 minutes'),
              ('a331', 'c331', 'unconfirmed', 10, null)) as v (s, e, st, n, due);
 create function tests.proofs(p_entry text) returns text
@@ -361,11 +391,12 @@ select is(api.worker_prove_again(tests.k('b301')), 0, 'a release that sent nothi
 select is(api.worker_prove_again(tests.k('b304')), 2, 'what this release sent again, on each site');
 select is(tests.proofs('c335'), 'a331 9302 h-c335 pending 0 / a332 9302 h-c335 pending 0',
   'one that had run out and one waiting its turn start over, due now, about the same release and hash');
+select is(api.worker_prove_again(tests.k('b304')), 0, 'asked again for the release: each has started over once, and is left to its schedule');
 select is(tests.proofs('c331'), 'a331 9302 h-c331 unconfirmed 10 kept', 'what it published, or another release sent again, is not its to touch');
 select tests.act_as_owner();
 delete from cms.site_entry_proofs;
-insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, absent_checks, status, attempts, last_error)
-select tests.k(s), tests.k('c335'), tests.tenant('labak'), tests.k(r), n, case when a is null then 'present' else 'absent' end, case when a is null then 'h' end, a, st, 3, '{}'
+insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, absent_checks, status, attempts, last_error, updated_at)
+select tests.k(s), tests.k('c335'), tests.tenant('labak'), tests.k(r), n, case when a is null then 'present' else 'absent' end, case when a is null then 'h' end, a, st, 3, '{}', now() - interval '7 hours'
 from (values ('a331', 'b304', 9304, null::jsonb, 'pending'), ('a332', 'b302', 9302, '{"checks": []}', 'unconfirmed')) as v (s, r, n, a, st);
 select tests.act_as_service();
 select is(api.worker_prove_again(tests.k('b304')), 0, 'a row this release opened is its delivery''s, and one about a removal is another matter');

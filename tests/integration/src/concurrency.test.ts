@@ -432,6 +432,47 @@ describe('send again and undo under concurrency (decision 107)', () => {
     }
   });
 
+  // The publish's transaction, and so its requested_at, begins before the send again's, which can't see it.
+  it.each([
+    ['while the send again holds the entry', 'waiting'],
+    ['once the send again has committed and gone out', 'after'],
+  ])('a publish begun before a send again, and inserted %s, is never ended by it', async (_what, order) => {
+    const e = await published();
+    if (order === 'after') await ownerQuery(`update cms.publish_requests set requested_at = now() - interval '2 hours' where entry_id = $1`, [e.id]);
+    const version = await withTx('editor_labak', (c) => one<number>(c, `select api.save_draft($1, $2, '{"title":"new"}', 1, 'new', null)`, [e.id, e.version]));
+    const publisher = await pgAs('editor_labak'); // begun: its now() is set
+    const sender = await pgAs('editor_labak');
+    const ask = () => publisher.query('select api.request_publish($1, $2) as id', [e.id, version]);
+    const started = await one<Date>(publisher, 'select now()');
+    let again: string;
+    let anew: string;
+    try {
+      again = await one<string>(sender, askAgain, [e.id, e.version]);
+      if (order === 'waiting') {
+        const asked = ask();
+        await expectBlocked(publisher);
+        await sender.query('commit');
+        anew = (await asked).rows[0].id as string;
+      } else {
+        await sender.query('commit');
+        await claim(again);
+        expect(await withTx('service', (w) => one(w, 'select api.worker_commit_redeliver($1)', [again]))).toBe('committed');
+        anew = (await ask()).rows[0].id as string;
+      }
+      await publisher.query('commit');
+    } finally {
+      await Promise.all([closeClient(publisher), closeClient(sender)]);
+    }
+    expect(await ownerQuery('select requested_at from cms.publish_requests where id = $1', [anew])).toEqual([{ requested_at: started }]);
+    if (order === 'waiting') {
+      await claim(again);
+      expect(await withTx('service', (w) => one(w, 'select api.worker_commit_redeliver($1)', [again]))).toBe('superseded');
+    }
+    await claim(anew);
+    expect(await withTx('service', (w) => one(w, `select api.worker_commit_publish($1, $2, 1, 'new', now())`, [anew, version]))).toBe('committed');
+    expect(await ownerQuery('select published_draft_version as v from cms.entries where id = $1', [e.id])).toEqual([{ v: version }]);
+  });
+
   it('a withdrawal committing while a send again waits to commit: superseded, and the entry stays withdrawn', async () => {
     const e = await published();
     const again = await sentAgain(e);

@@ -64,9 +64,9 @@ select set_eq($$ select p.proname::text, p.prosecdef, p.proconfig::text, pg_cata
 -- ---------------------------------------------------------------------------
 -- 2.
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.save('f341', 0.25, 'Alt', 'Texti', 'Nafn'), '2', 'a save returns the version it reached');
+select is(tests.save('f341', 0.25, 'Alt', 'Texti', 'Nafn'), '2', 'a save returns the version it produced');
 select is(tests.details('f341'), '2|0.25|0.5|Alt|Texti|Nafn', 'all five in one version');
-select is(tests.save('f341', 0.25, 'Alt', 'Texti', 'Nafn'), '2', 'a save that changes nothing: the version the file has');
+select is(tests.save('f341', 0.25, 'Alt', 'Texti', 'Nafn'), null, 'a save that changes nothing produced no version: there is nothing of it to undo');
 select is(tests.save('f341', 0.25, null, null, null), '3', 'null clears a text');
 select is(tests.save('f341', 1.5, 'Alt', null, null), '23514', 'a focal point out of range: the column''s check, as in update_asset');
 select is(tests.save('f341', 0.5, null, repeat('x', 100000), null), '23514', 'a text past its limit: as in update_asset_text');
