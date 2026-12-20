@@ -1,10 +1,9 @@
 // The order check (order-check.ts; decision 107; docs/plans/publishing-architecture.md, section 3.1):
-// every case the plan lists, on the pages a site would serve, and which types' order a release opens
-// a proof for.
+// every case the plan lists, on the pages a site would serve, and what a release declares.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleManifest, ReleaseView } from '@litljomi/cms-schema';
 import type { Bundle, BundleEntry } from '@litljomi/cms-sdk';
-import { changedOrders, checkOrder, declaredOrder, runOrderChecks, samePages } from '../order-check';
+import { checkOrder, declaredOrder, declaredOrders, runOrderChecks, samePages } from '../order-check';
 import { entryMarker, html, startFakeSite, type FakeSite } from './fake-site';
 
 const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((x) => `${x.repeat(8)}-1111-4111-8111-111111111111`) as [string, string, string, string];
@@ -104,32 +103,24 @@ const moduleWith = (ordered: ((r: ReleaseView) => Array<{ path: string; ids: str
 const listed = (r: ReleaseView) => [{ path: '/partners', ids: r.entries('partner').map((e) => e.id) }];
 const firstTwo = (r: ReleaseView) => [{ path: '/', ids: r.entries('partner').slice(0, 2).map((e) => e.id) }];
 
-describe('changedOrders', () => {
-  it('lists a type whose declared sequences differ from the previous release’s, with the new ones', () => {
-    expect(changedOrders(moduleWith(listed), bundle(2, [B, A]), bundle(1, [A, B]))).toEqual([{ type: 'partner', pages: [{ path: '/partners', ids: [B, A] }] }]);
-    // An entry added or withdrawn changes the sequence as a move does.
-    expect(changedOrders(moduleWith(listed), bundle(2, [A]), bundle(1, [A, B]))).toEqual([{ type: 'partner', pages: [{ path: '/partners', ids: [A] }] }]);
-    expect(changedOrders(moduleWith(listed), bundle(1, [A]), null)).toEqual([{ type: 'partner', pages: [{ path: '/partners', ids: [A] }] }]);
+describe('declaredOrders', () => {
+  it('gives every type that declares ordered pages, with this release’s sequences', () => {
+    expect(declaredOrders(moduleWith(listed), bundle(2, [B, A]))).toEqual([{ type: 'partner', pages: [{ path: '/partners', ids: [B, A] }] }]);
+    expect(declaredOrders(moduleWith(firstTwo), bundle(2, [A, B, D, C]))).toEqual([{ type: 'partner', pages: [{ path: '/', ids: [A, B] }] }]);
   });
 
-  it('lists nothing when they are the same, also when the order changed past what the pages show', () => {
-    expect(changedOrders(moduleWith(listed), bundle(2, [A, B]), bundle(1, [A, B]))).toEqual([]);
-    expect(changedOrders(moduleWith(firstTwo), bundle(2, [A, B, D, C]), bundle(1, [A, B, C, D]))).toEqual([]);
-    expect(changedOrders(moduleWith(firstTwo), bundle(2, [B, A, C, D]), bundle(1, [A, B, C, D]))).toHaveLength(1);
-  });
-
-  it('lists nothing for a type that declares no ordered page, or is not ordered by hand', () => {
-    expect(changedOrders(moduleWith(undefined), bundle(2, [B, A]), bundle(1, [A, B]))).toEqual([]);
-    expect(changedOrders(moduleWith(listed, false), bundle(2, [B, A]), bundle(1, [A, B]))).toEqual([]);
+  it('gives nothing for a type that declares no ordered page, or is not ordered by hand', () => {
+    expect(declaredOrders(moduleWith(undefined), bundle(2, [B, A]))).toEqual([]);
+    expect(declaredOrders(moduleWith(listed, false), bundle(2, [B, A]))).toEqual([]);
     expect(declaredOrder(moduleWith(undefined), 'partner', bundle(2, [B, A]))).toBeNull();
   });
 
-  it('a module that throws for one type is logged and leaves that type out; nothing else is affected', () => {
+  it('a module that throws for a type is logged, and that type’s pages are null: not declared is something else', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     const broken = moduleWith(() => {
       throw new Error('module bug');
     });
-    expect(changedOrders(broken, bundle(2, [B, A]), bundle(1, [A, B]))).toEqual([]);
+    expect(declaredOrders(broken, bundle(2, [B, A]))).toEqual([{ type: 'partner', pages: null }]);
     expect(error).toHaveBeenCalledTimes(1);
     error.mockRestore();
   });

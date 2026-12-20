@@ -166,7 +166,9 @@ export default defineModule({
         return [{ path: '/events', expect }];
       },
     },
-    // No `path`: every partner is on the one page, in the editors' order.
+    // No `path`: every partner is on the one page, in the editors' order. With this entry a published
+    // or withdrawn partner is live-checked by its delivery like any other entry, so its status on
+    // `demo` is real („Birt á vef“, or not confirmed), and the demo site must have `/partners`.
     partner: {
       checks(e, release) {
         const expect = release.entries('partner').some((x) => x.id === e.id) ? 'present' : 'absent';

@@ -1,6 +1,6 @@
 // The delivery's side of the proofs (proofs.ts; decision 107; spec §7.4), with a fake database: what
-// is opened for a release, what a delivery's outcomes record and how they are compared with its live
-// status, and that nothing here ever reaches the delivery. The database side is in 130_site_proofs and
+// is opened for a release, what a delivery's outcomes record, and that nothing here ever reaches the
+// delivery. The database side is in 130_site_proofs and
 // site-proofs.integration.test.ts; the sweep's checks are in proof-checks.test.ts.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleManifest, ReleaseView, SiteEntry } from '@litljomi/cms-schema';
@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({ module: { current: undefined as unknown }, ale
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 vi.mock('../alerts', () => ({ alert: mocks.alert }));
 
-const { compareProof, openProofs, recordDeliveryProofs } = await import('../proofs');
+const { openProofs, recordDeliveryProofs } = await import('../proofs');
 const { confirmSite } = await import('../deliver');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type LiveTarget = import('../deliver').LiveTarget;
@@ -84,7 +84,7 @@ const open = (next: Bundle, previous: Bundle | null) => openProofs(db, { release
 describe('openProofs', () => {
   it('names only the release for entries added and changed: the database reads those from its own record', async () => {
     await open(bundle(2, { news: [entry(A, 'h2'), entry(B, 'h1')] }), bundle(1, { news: [entry(A, 'h1')] }));
-    expect(argsOf('worker_open_proofs')).toEqual([{ p_release_id: 'rel', p_absent: [], p_orders: [] }]);
+    expect(argsOf('worker_open_proofs')).toEqual([{ p_release_id: 'rel', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [] }] }] }]);
   });
 
   it('gives the checks of every entry the release removed, computed from the bundle that held it', async () => {
@@ -99,15 +99,10 @@ describe('openProofs', () => {
     ]);
   });
 
-  it('gives a manually ordered type whose declared sequences changed, also when no entry did', async () => {
-    await open(bundle(2, { partner: [entry(B, 'h1'), entry(A, 'h1')] }), bundle(1, { partner: [entry(A, 'h1'), entry(B, 'h1')] }));
-    expect(argsOf('worker_open_proofs')).toEqual([{ p_release_id: 'rel', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [B, A] }] }] }]);
-  });
-
-  it('asks nothing for a release that changed nothing', async () => {
-    const same = { news: [entry(A, 'h1')], partner: [entry(B, 'h1')] };
+  it('gives the declared sequences of every ordered type, for a release that changed nothing too: the database knows what is new', async () => {
+    const same = { partner: [entry(B, 'h1'), entry(A, 'h1')] };
     await open(bundle(2, same), bundle(1, same));
-    expect(calls).toEqual([]);
+    expect(argsOf('worker_open_proofs')).toEqual([{ p_release_id: 'rel', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [B, A] }] }] }]);
   });
 
   it('a deadlock is tried once more; nothing else is', async () => {
@@ -135,29 +130,10 @@ describe('openProofs', () => {
   });
 });
 
-describe('compareProof', () => {
-  const row = (status: string | null, release: number | null = 5) => ({ entry_id: A, release_number: release, status, attempts: 1 });
-  it.each([
-    ['ok', false, row('confirmed'), { agrees: true }],
-    ['ok', false, row('nothing_checked'), { agrees: true }],
-    ['not_confirmed', true, row('pending'), { agrees: true }],
-    ['not_confirmed', true, row('unconfirmed'), { agrees: true }],
-    // The live status is one for the whole delivery; the proof is the entry's own.
-    ['not_confirmed', false, row('confirmed'), { agrees: false, reason: 'another_entry_missed' }],
-    ['not_confirmed', true, row('confirmed'), { agrees: false, reason: 'proven_earlier' }],
-    ['ok', false, row('pending'), { agrees: false, reason: 'not_recorded' }],
-    ['ok', false, row(null, null), { agrees: null, reason: 'no_proof' }],
-    ['ok', false, undefined, { agrees: null, reason: 'no_proof' }],
-    ['ok', false, row('pending', 6), { agrees: null, reason: 'newer_release' }],
-  ] as const)('live %s, missed %s, proof %j: %j', (live, missed, proof, expected) => {
-    expect(compareProof(5, live, missed, proof)).toEqual(expected);
-  });
-});
-
 describe('recordDeliveryProofs', () => {
-  const delivery = { releaseId: 'rel', tenantSlug: 'prufa', number: 5, siteId: 's', live: 'ok' as const, at: '2026-12-20T12:00:00.000Z' };
+  const delivery = { releaseId: 'rel', tenantSlug: 'prufa', number: 5, siteId: 's', at: '2026-12-20T12:00:00.000Z' };
 
-  it('records every outcome in one call and logs one line per entry, ids and codes only', async () => {
+  it('records every outcome in one call, and logs nothing when each pass is on its proof', async () => {
     handlers.worker_record_delivery_proofs = () => ({ data: [{ entry_id: A, release_number: 5, status: 'confirmed', attempts: 1 }, { entry_id: B, release_number: null, status: null, attempts: null }] });
     await recordDeliveryProofs(db, delivery, [
       { entryId: A, contentHash: 'h', outcome: 'confirmed', error: null },
@@ -177,10 +153,23 @@ describe('recordDeliveryProofs', () => {
         },
       },
     ]);
-    expect(vi.mocked(console.info).mock.calls).toEqual([
-      ['[cms-worker] proof', { tenant: 'prufa', release: 5, siteId: 's', entryId: A, live: 'ok', proof: 'confirmed', agrees: true }],
-      ['[cms-worker] proof', { tenant: 'prufa', release: 5, siteId: 's', entryId: B, live: 'ok', proof: null, agrees: null, reason: 'no_proof' }],
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('logs a pass the database refused, and only that: not a miss, nor a proof a newer release has taken over', async () => {
+    handlers.worker_record_delivery_proofs = () => ({
+      data: [
+        { entry_id: A, release_number: 5, status: 'pending', attempts: 0 },
+        { entry_id: B, release_number: 6, status: 'pending', attempts: 0 },
+        { entry_id: C, release_number: 5, status: 'pending', attempts: 1 },
+      ],
+    });
+    await recordDeliveryProofs(db, delivery, [
+      { entryId: A, contentHash: 'h', outcome: 'confirmed', error: null },
+      { entryId: B, contentHash: 'h', outcome: 'confirmed', error: null },
+      { entryId: C, contentHash: 'h', outcome: 'missed', error: { code: 'x' } },
     ]);
+    expect(vi.mocked(console.error).mock.calls).toEqual([['[cms-worker] a proof was not recorded', { tenant: 'prufa', release: 5, siteId: 's', entryId: A, proof: 'pending' }]]);
   });
 
   it('asks nothing for a release without requests, and never throws', async () => {
@@ -204,12 +193,12 @@ describe('confirmSite and the proofs', () => {
     mediaUrls: [],
     ...patch,
   });
-  async function deliver(targets: LiveTarget[], proofsOpened?: Promise<void>, shown = [A]) {
+  async function deliver(targets: LiveTarget[], open?: () => Promise<void>, shown = [A]) {
     const site = await startFakeSite();
     try {
       site.pages.set('/api/revalidate', { status: 200 });
       site.pages.set('/n', { status: 200, html: shown.map((x) => entryMarker(x, 'h')).join('') });
-      const release: DeliveredRelease = { tenantId: 't', tenantSlug: 'prufa', releaseId: 'rel', number: 5, bundle: bundle(5, {}), previousBundle: null, requests: [], ...(proofsOpened ? { proofsOpened } : {}) };
+      const release: DeliveredRelease = { tenantId: 't', tenantSlug: 'prufa', releaseId: 'rel', number: 5, bundle: bundle(5, {}), previousBundle: null, requests: [], ...(open ? { openProofs: open } : {}) };
       return await confirmSite(db, release, { id: 's', base_url: site.origin, revalidate_url: `${site.origin}/api/revalidate`, webhook_secrets: ['leyndo'] }, targets, { pollMs: 20, timeoutMs: 100 });
     } finally {
       await site.close();
@@ -234,15 +223,14 @@ describe('confirmSite and the proofs', () => {
     ]);
   });
 
-  it('waits for the opening of the proofs only once its own outcome is recorded', async () => {
-    let openedNow = () => {};
-    const opening = new Promise<void>((resolve) => (openedNow = resolve));
-    const done = deliver([target(A)], opening);
-    await vi.waitFor(() => expect(argsOf('worker_record_delivery').at(-1)?.p_live_status).toBe('ok'));
-    expect(argsOf('worker_record_delivery_proofs')).toEqual([]);
-    openedNow();
-    expect(await done).toBe('ok');
-    expect(argsOf('worker_record_delivery_proofs')).toHaveLength(1);
+  it('opens the release’s proofs only once its own outcome is recorded, and its outcomes go on them after that', async () => {
+    const order: unknown[] = [];
+    const outcome = await deliver([target(A)], async () => {
+      order.push(...calls.map((c) => c.args.p_live_status ?? c.args.p_notify_status));
+    });
+    expect(outcome).toBe('ok');
+    expect(order).toEqual(['ok', 'ok']); // the notification and the live status, both recorded by then
+    expect(calls.map((c) => c.fn)).toEqual(['worker_record_delivery', 'worker_record_delivery', 'worker_record_delivery_proofs']);
   });
 
   it.each([

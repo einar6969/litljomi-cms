@@ -74,15 +74,15 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- admin_set_preview_detail from the list's contextual column, 125; admin_grant_editor and
 -- admin_revoke_editor from the editor invitations, 126, whose invitation_* are service_role only too,
 -- pinned there; worker_feature_enabled from the switches and worker_release_snapshot_v2,
--- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the five
+-- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the seven
 -- functions of the sites' proofs, 130;
 -- worker_tenants_to_release_v2 from the automatic releases, 131; the eight of retention by expiry, 132; the
 -- same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 67,
-  'api holds the 67 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 69,
+  'api holds the 69 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -371,7 +371,8 @@ select set_eq($$ select 'entry', * from tests.table_grants('cms.site_entry_proof
   'the proofs: SELECT for authenticated; SELECT and INSERT for service_role; no table-level UPDATE, DELETE or TRUNCATE');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.site_entry_proofs') where priv = 'UPDATE' $$,
   $$ select c, 'UPDATE' from unnest(array['release_id', 'release_number', 'expect', 'content_hash', 'absent_checks', 'status', 'attempts',
-       'first_failed_at', 'next_attempt_at', 'claimed_at', 'checked_at', 'last_error', 'updated_at']) as c $$,
+       'first_failed_at', 'next_attempt_at', 'claimed_at', 'checked_at', 'last_error', 'proven_by', 'second_due_at', 'second_status',
+       'second_checked_at', 'second_error', 'updated_at']) as c $$,
   'site_entry_proofs: service_role updates what its functions write, never the key or the tenant');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.site_order_proofs') where priv = 'UPDATE' $$,
   $$ select c, 'UPDATE' from unnest(array['release_id', 'release_number', 'order_version', 'pages', 'status', 'attempts',
@@ -390,10 +391,10 @@ select is_empty($$ select tablename, policyname from pg_catalog.pg_policies
   'and it is the membership, with no platform-admin clause');
 select set_eq($$ select p.proname::text, g from pg_catalog.pg_proc p join pg_namespace n on n.oid = p.pronamespace,
                         tests.function_grantees(p.oid::regprocedure) g
-                 where n.nspname = 'api' and p.proname ~ 'proof' $$,
+                 where n.nspname = 'api' and p.proname ~ '(proof|second_look|releases_to_open)' $$,
   $$ select f, g from unnest(array['worker_open_proofs', 'worker_claim_proofs', 'worker_record_proof', 'worker_record_order_proof',
-                                   'worker_record_delivery_proofs']) as f, unnest(array['postgres', 'service_role']) as g $$,
-  'the five functions of the proofs: service_role only');
+                                   'worker_record_delivery_proofs', 'worker_releases_to_open', 'worker_record_second_look']) as f, unnest(array['postgres', 'service_role']) as g $$,
+  'the seven functions of the proofs: service_role only');
 
 select * from finish();
 rollback;

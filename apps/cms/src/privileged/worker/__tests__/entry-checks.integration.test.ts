@@ -188,6 +188,8 @@ describe('entries published before the site was connected', () => {
     expect(await invariants(tenant.id)).toEqual(unchanged);
 
     // Idempotent: more sweeps, even days later, write nothing and fetch nothing.
+    // (The entry published to the site gets its proof's second look first: proof-checks.ts.)
+    await sweep({ ...fast, now: () => Date.now() + 6 * MINUTE });
     const written = await versions(siteId);
     const fetched = site.requests.length;
     await sweep(fast);

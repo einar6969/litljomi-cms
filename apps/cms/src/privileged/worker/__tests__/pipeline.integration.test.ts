@@ -1052,7 +1052,12 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
         stalePages.clear();
         const otherBefore = other.requests.length;
         await sweep({ ...fast, now: () => t0 + 10 * MINUTE });
-        expect(other.requests.slice(otherBefore).filter((r) => r.path.startsWith('/frettir/'))).toEqual([]);
+        // The withdrawn entry's page; the newer article's may get its proof's second look (proof-checks.ts).
+        const again = other.requests.slice(otherBefore).map((r) => r.path);
+        expect(again).not.toContain(`/frettir/${w.slug}`);
+        for (const path of again.filter((p) => p.startsWith('/frettir/'))) {
+          expect(Object.values(second!.entries).flat().map((e) => `/frettir/${e.slug}`)).toContain(path);
+        }
         expect((await panel(w.entryId)).row).toMatchObject({ site_count: 2, sites_live_ok: 2 });
         expect((await panel(w.entryId)).label).toBe(t.publish.removed);
       } finally {
