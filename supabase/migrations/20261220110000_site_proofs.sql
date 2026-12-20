@@ -277,12 +277,20 @@ begin
   -- The entries are key-locked in id order, before any proof row is: one being deleted for good at
   -- this moment is waited for, and then gone, so it is left out instead of failing the insert. A
   -- conflict is written in the same (site, entry) order the rows are inserted in.
-  with newest as (
-    select distinct on (c.entry_id) c.entry_id, c.change, c.content_hash, r.id as release_id, r.number
+  -- The hundred releases first, then each one's changes by its own key, in that order whatever the
+  -- planner expects: with a tenant's rows newer than its statistics it read all of the tenant's
+  -- releases again for every change. (A change row is of its release's tenant: the foreign key.)
+  with recent as materialized (
+    select r.id, r.number
     from cms.releases r
-    join cms.release_changes c on c.tenant_id = r.tenant_id and c.release_id = r.id
     where r.tenant_id = v_release.tenant_id and r.status = 'delivered'
       and r.number <= v_release.number and r.number > v_release.number - 100
+  ), newest as (
+    select distinct on (c.entry_id) c.entry_id, c.change, c.content_hash, r.id as release_id, r.number
+    from recent r
+    cross join lateral (
+      select k.entry_id, k.change, k.content_hash from cms.release_changes k where k.release_id = r.id offset 0
+    ) as c
     order by c.entry_id, r.number desc
   ), served as materialized (
     -- Once per site: worked out for each entry, it read the site's whole history every time.
@@ -324,7 +332,8 @@ begin
   )
   select pg_catalog.count(*)::int into v_entries from opened;
 
-  -- The rows there are, locked in (site, type) order: the two writes below take no other existing row.
+  -- The rows there are, locked in (site, type) order, before the two writes below. (A row another
+  -- opening inserts just after this is met by the insert, in the same order.)
   perform 1 from cms.site_order_proofs k
   where k.tenant_id = v_release.tenant_id and k.release_number < v_release.number
     and k.type in (select o ->> 'type' from pg_catalog.jsonb_array_elements(p_orders) as o)
@@ -332,7 +341,7 @@ begin
   order by k.site_id, k.type
   for update;
 
-  with same as (
+  with same as materialized (
     select k.site_id, k.type,
            k.status <> 'unconfirmed'
              and not exists (select 1 from cms.releases b
