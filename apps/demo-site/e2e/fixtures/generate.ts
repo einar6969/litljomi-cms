@@ -11,7 +11,7 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), 'delivery', 'demo');
 const stamp = '2026-11-02T09:00:00.000Z';
 const paragraph = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
 
-const records: Array<{ id: string; slug: string; sortAt: string; data: Record<string, unknown> }> = [
+const records: Array<{ id: string; slug: string | null; sortAt: string | null; data: Record<string, unknown> }> = [
   {
     id: '11111111-1111-4111-8111-111111111111',
     slug: 'x',
@@ -67,7 +67,14 @@ const records: Array<{ id: string; slug: string; sortAt: string; data: Record<st
   },
 ];
 
-const entries: BundleEntry[] = records.map((r, i) => {
+// Ordered by hand: the bundle lists them in the editors' order, which is neither by id nor by name.
+const partners: typeof records = [
+  { id: '55555555-5555-4555-8555-555555555555', slug: null, sortAt: null, data: { title: 'Miðbakki', website: { href: 'https://example.is/' } } },
+  { id: '44444444-4444-4444-8444-444444444444', slug: null, sortAt: null, data: { title: 'Ægir', website: null } },
+  { id: '66666666-6666-4666-8666-666666666666', slug: null, sortAt: null, data: { title: 'Austurvör', website: null } },
+];
+
+const toEntry = (r: (typeof records)[number], i: number): BundleEntry => {
   const record = {
     id: r.id,
     revisionId: `00000000-0000-4000-8000-00000000000${i + 1}`,
@@ -81,8 +88,8 @@ const entries: BundleEntry[] = records.map((r, i) => {
   };
   const { id, revisionId, ...rest } = record;
   return { id, revisionId, contentHash: entryContentHash(record), ...rest };
-});
-const bundle: Bundle = { format: 1, tenant: 'demo', release: 1, generatedAt: stamp, entries: { event: entries } };
+};
+const bundle: Bundle = { format: 1, tenant: 'demo', release: 1, generatedAt: stamp, entries: { event: records.map(toEntry), partner: partners.map((p, i) => toEntry(p, records.length + i)) } };
 const pointer: Pointer = { format: 1, tenant: 'demo', release: 1, bundle: 'releases/1.json', generatedAt: stamp };
 
 mkdirSync(join(dir, 'releases'), { recursive: true });

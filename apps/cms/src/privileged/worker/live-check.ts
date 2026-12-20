@@ -70,6 +70,11 @@ export type LiveCheckInput = {
   fetchPage?: PageFetcher;
   pollMs?: number;
   timeoutMs?: number;
+  /**
+   * One look and no more (a proof's second look): every check is made once, so a page that only comes
+   * right on a later request fails, as it would for a visitor.
+   */
+  once?: true;
 };
 
 export type FetchedPage = { status: number; body: string | null; error?: string };
@@ -111,6 +116,9 @@ export function createPageFetcher(maxConcurrent = MAX_CONCURRENT_FETCHES): PageF
   };
 }
 
+/** A root-relative path on the site itself (`/…`, not `//…`): the only kind a check may fetch. */
+export const isSitePath = (path: string): boolean => path.startsWith('/') && !path.startsWith('//') && !path.includes('\\');
+
 /**
  * Polls every check and media URL until all pass or the window closes (§7.4):
  *
@@ -146,7 +154,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
   const failures: LiveCheckFailure[] = [];
   const items: Item[] = [];
   o.checks.forEach((check, i) => {
-    if (!check.path.startsWith('/') || check.path.startsWith('//') || check.path.includes('\\')) {
+    if (!isSitePath(check.path)) {
       failures.push({ path: check.path, reason: 'invalid_path' });
       return;
     }
@@ -227,7 +235,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
   for (let round = 1; ; round++) {
     const roundStartedAt = Date.now();
     const missed = await checkPending();
-    if (pending.size === 0) break;
+    if (pending.size === 0 || o.once) break;
     // Deliberately sticky: once a page missed, the resend goes out when due while any check is still
     // pending, even if that page has passed or failed differently since.
     if (missed && round > 1 && roundStartedAt >= lastResendAt + settle) missSeen = true;

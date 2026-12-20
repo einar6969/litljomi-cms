@@ -97,6 +97,55 @@
           "registration": null
         }
       }
+    ],
+    "partner": [
+      {
+        "id": "55555555-5555-4555-8555-555555555555",
+        "revisionId": "00000000-0000-4000-8000-000000000003",
+        "contentHash": "7d1451fb5fd1fb4dfd29e62feeb6276d6d578d4c847e9345a266150ca3d2b7e0",
+        "slug": null,
+        "title": "Miðbakki",
+        "sortAt": null,
+        "firstPublishedAt": "2026-11-02T09:00:00.000Z",
+        "lastPublishedAt": "2026-11-02T09:00:00.000Z",
+        "schemaVersion": 1,
+        "data": {
+          "title": "Miðbakki",
+          "website": {
+            "href": "https://example.is/"
+          }
+        }
+      },
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "revisionId": "00000000-0000-4000-8000-000000000004",
+        "contentHash": "4d25e37d913d17e28de8ba40519a4847ecb34fa9048a774c7d2c03674c07ef16",
+        "slug": null,
+        "title": "Ægir",
+        "sortAt": null,
+        "firstPublishedAt": "2026-11-02T09:00:00.000Z",
+        "lastPublishedAt": "2026-11-02T09:00:00.000Z",
+        "schemaVersion": 1,
+        "data": {
+          "title": "Ægir",
+          "website": null
+        }
+      },
+      {
+        "id": "66666666-6666-4666-8666-666666666666",
+        "revisionId": "00000000-0000-4000-8000-000000000005",
+        "contentHash": "a2dc5a4cbca47af880819111324e383cebd0d38d1c173da0f83674a3ca029897",
+        "slug": null,
+        "title": "Austurvör",
+        "sortAt": null,
+        "firstPublishedAt": "2026-11-02T09:00:00.000Z",
+        "lastPublishedAt": "2026-11-02T09:00:00.000Z",
+        "schemaVersion": 1,
+        "data": {
+          "title": "Austurvör",
+          "website": null
+        }
+      }
     ]
   }
 }

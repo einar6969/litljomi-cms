@@ -1,5 +1,5 @@
 import { canonicalUuid } from '@litljomi/rich-text';
-import type { ContentType } from './define-type.ts';
+import { isManuallyOrdered, type ContentType } from './define-type.ts';
 
 /** An entry as a site integration sees it: enough to compute its public path and to find it in a release. */
 export interface SiteEntry {
@@ -21,6 +21,13 @@ export interface ReleaseView {
 /** A page of the live site to fetch after delivery: the entry's link must be there (`present`) or gone (`absent`). */
 export type LiveCheck = { path: string; expect: 'present' | 'absent' };
 
+/**
+ * A page of the live site that lists entries of a manually ordered type, and the exact sequence of
+ * entry ids it must show: every one of the type's entries on the page, in order, and no other of the
+ * type. Paging and partial lists („the first six“) are the module's to state as that sequence.
+ */
+export type OrderedPage = { path: string; ids: string[] };
+
 export interface SiteIntegration {
   /**
    * The entry's own public path on the site. Absent for content with no page of its own (a staff
@@ -33,6 +40,15 @@ export interface SiteIntegration {
    * for the first). An entry with no check is delivered but never confirmed live (§7.4).
    */
   checks(e: SiteEntry, release: ReleaseView, previous: ReleaseView | null): LiveCheck[];
+  /**
+   * The pages whose order proves the editors' order of a manually ordered type (decision 107, §7.4),
+   * computed from the release as the checks are. Only for such a type (`defineModule` refuses any
+   * other). What is proven is the order of the markers in the document; declaring a page says that
+   * this is also the order a visitor sees, at every width. A page where the two differ, or that
+   * features an entry out of order, isn't declared. Without any, a new order is delivered and never
+   * confirmed.
+   */
+  ordered?(release: ReleaseView): OrderedPage[];
 }
 
 /**
@@ -294,6 +310,15 @@ export const RESERVED_TYPE_NAMES: readonly string[] = Object.freeze(['assets', '
  */
 export const TYPE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
 
+/** Only a type the editors order has an order to prove: `ordered` on any other is a mistake. */
+function checkOrdered(m: ModuleManifest): void {
+  for (const [name, integration] of Object.entries(m.site)) {
+    if (integration.ordered === undefined) continue;
+    const type = m.types.find((t) => t.name === name);
+    if (!type || !isManuallyOrdered(type)) throw new Error(`site: type "${name}" declares ordered pages but is not ordered by hand`);
+  }
+}
+
 function checkTypeNames(m: ModuleManifest): void {
   for (const type of m.types) {
     if (!TYPE_NAME.test(type.name)) throw new Error(`types: type name "${type.name}" is not a lower-case kebab name`);
@@ -329,8 +354,9 @@ function checkAnalytics(analytics: ModuleAnalytics | undefined): void {
 
 /**
  * Declares a module. Throws when a type has a name that is not lower-case kebab (`TYPE_NAME`), a reserved name (`RESERVED_TYPE_NAMES`) or its
- * structure does not fit its types (see `checkStructure`), its brand mark is not one it accepts (`checkMark`), or its
- * analytics name no canonical website id (`checkAnalytics`).
+ * structure does not fit its types (see `checkStructure`), its brand mark is not one it accepts (`checkMark`), its
+ * analytics name no canonical website id (`checkAnalytics`), or a type that isn't ordered by hand
+ * declares ordered pages (`checkOrdered`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
   if (m.branding.shortName !== undefined && blank(m.branding.shortName)) throw new Error('branding: shortName is blank');
@@ -339,5 +365,6 @@ export function defineModule(m: ModuleManifest): ModuleManifest {
   checkTypeNames(m);
   checkStructure(m);
   checkShortcuts(m);
+  checkOrdered(m);
   return m;
 }

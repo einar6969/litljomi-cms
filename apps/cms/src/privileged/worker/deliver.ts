@@ -21,6 +21,9 @@
 // M5-01: a release's withdrawal state is stored on each delivery before that wait, so a run killed
 // during the poll or the live window leaves a row the sweep retries and alerts on.
 // What each entry is checked by is decided in live-targets.ts, shared with the release build (A7).
+// Decision 107: once a site's outcome is recorded, a proof is opened for every entry the release
+// changed, and what the live check found for the requests' own entries is recorded there too
+// (proofs.ts). In shadow: nothing here waits for it but the run's end, and nothing reads it.
 import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
@@ -34,6 +37,7 @@ import { liveTargets, type LiveTarget } from './live-targets';
 import { notifySite } from './notify';
 import { ORIGIN_WAIT_MAX_MS, pointerWaitEnd, waitForOriginPointer, waitForPublicPointer, type OriginWaitResult, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
 import { publicMediaUrl } from './projection-context';
+import { openProofs, recordDeliveryProofs, type DeliveryOutcome } from './proofs';
 import { callRpc } from './rpc';
 
 export { liveTargets, manualTypes, releaseView, type LiveTarget } from './live-targets';
@@ -92,6 +96,8 @@ export type DeliveredRelease = {
    * read-back and `finish`); absent when it was not, and `confirmRelease` starts it itself.
    */
   originWait?: Promise<OriginWaitResult | null>;
+  /** Opens the release's proofs (decision 107), once however often it is called; never rejects. Absent on a retry. */
+  openProofs?: () => Promise<void>;
 };
 
 /**
@@ -277,10 +283,16 @@ export async function confirmSite(
   // page fetches and at most MAX_CONCURRENT_FETCHES run at a time against the site.
   const fetchPage = createPageFetcher();
   const failures: Array<LiveCheckFailure & { entryId: string }> = [];
+  const outcomes: DeliveryOutcome[] = [];
+  const prove = async () => {
+    await release.openProofs?.();
+    await recordDeliveryProofs(db, { releaseId: release.releaseId, tenantSlug: release.tenantSlug, number: release.number, siteId: site.id, at: clockOf(options) }, outcomes.sort(byEntry));
+  };
   await Promise.all(
     targets.map(async (t) => {
       if (t.failure !== null) {
         failures.push({ entryId: t.entryId, path: t.ownPath ?? '', reason: t.failure });
+        outcomes.push({ entryId: t.entryId, contentHash: t.contentHash, outcome: 'missed', error: { code: t.failure } });
         return;
       }
       const result = await runLiveChecks({
@@ -302,6 +314,13 @@ export async function confirmSite(
         timeoutMs: options.timeoutMs,
       });
       for (const f of result.failures) failures.push({ entryId: t.entryId, ...f });
+      const missed = result.failures.length > 0;
+      outcomes.push({
+        entryId: t.entryId,
+        contentHash: t.contentHash,
+        outcome: missed ? 'missed' : t.nothingChecked ? 'nothing_checked' : 'confirmed',
+        error: missed ? missError(result.failures) : null,
+      });
     }),
   );
   // The targets settle in any order; sorted by entry (stable, so each entry's failures keep their
@@ -310,6 +329,7 @@ export async function confirmSite(
   if (failures.length === 0) {
     await record(db, release.releaseId, site.id, null, 'ok', null, options);
     console.info('[cms-worker] live check', { ...log, status: 'ok', failures: 0, ...durations() });
+    await prove();
     return 'ok';
   }
   const missed = new Set(failures.map((f) => f.entryId));
@@ -336,6 +356,7 @@ export async function confirmSite(
       failures: failures.length,
     });
   }
+  await prove();
   return 'not_confirmed';
 }
 
@@ -654,6 +675,11 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
     if (originWait) await originWait;
     return result;
   }
+  // Called by the first site whose outcome is recorded (confirmSite), so that it takes no time from a
+  // publish. A run killed before then leaves the release unmarked, and the sweep opens it.
+  const opened = { releaseId: result.releaseId, tenantSlug: result.bundle.tenant, number: result.number, bundle: result.bundle, previousBundle: result.previousBundle ?? null };
+  let opening: Promise<void> | undefined;
+  const openOnce = () => (opening ??= openProofs(db, opened));
   try {
     await confirmRelease(
       db,
@@ -668,12 +694,15 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
         pointerWrittenAt: result.pointerWrittenAt,
         ...(result.pointerMetadata ? { pointerMetadata: true as const } : {}),
         ...(originWait ? { originWait } : {}),
+        openProofs: openOnce,
       },
       options,
     );
   } finally {
     // Also when confirmRelease used no origin wait (no active site) or threw before it did.
     if (originWait) await originWait;
+    // Also when there was no site, or none was checked: opened within this run.
+    await openOnce();
   }
   return result;
 }

@@ -79,6 +79,18 @@ describe.each(SITE_BUILDS)('demo site (%s) against the fixture bundle', (build) 
     }
     expect(parseReleaseMarker(html)).toBe(bundle.release);
   });
+  // Decision 107: the page that proves the editors' order, by its markers in document order.
+  it('/partners lists every partner with its marker, in the bundle\'s order', async () => {
+    const partners = bundle.entries['partner'] ?? [];
+    const ids = partners.map((e) => e.id);
+    expect(ids, 'an order that sorting by id would also give proves nothing').not.toEqual([...ids].sort());
+    const res = await get('/partners');
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(parseEntryMarkers(html)).toEqual(partners.map((e) => ({ id: e.id, hash: e.contentHash })));
+    for (const e of partners) expect(html).toContain(String(e.title));
+    expect(html).toContain('<a href="https://example.is/" target="_blank" rel="noopener noreferrer">');
+  });
   it('an unknown slug gives 404', async () => {
     expect((await get('/events/no-such-event')).status).toBe(404);
   });
