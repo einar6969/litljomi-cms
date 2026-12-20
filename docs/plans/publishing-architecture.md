@@ -308,6 +308,7 @@ Three rounds without a PASS on one stage: stop.
   - **A site that was switched off and on again:** its rows are from before, until the tenant's next release brings them up to date. Not proven until then. After more than a hundred releases away, its older rows stay although the release is marked opened: 2b reads a row older than its entry's newest change as not proven, whatever the mark says.
   - **An entry served from its previous projection, or left out** (`releases.error`): not proven by its old hash. Whoever reads a proof reads those too.
   - **A removed entry whose opening was lost, healed by a later release:** its checks can't be computed any more, so it ends `unconfirmed` though the site may be right.
+  - **After a restore, an entry withdrawn since the backup:** the tenant's next release looks for it as the backup had it, so it ends `unconfirmed` though it is rightly gone, and no release clears that without publishing it, which nobody may do ([operations.md](../operations.md), section 7, "The records of decision 107"). An entry that isn't published, with a row that expects it on the site, isn't a fault of the site.
   - **A site that never accepts the latest release** (its notification keeps failing): its rows stay `pending` without end, and no attempt is counted. Pending is what they are. The delivery's own alert says what is wrong.
   - **A declared page that shows the type's entries twice** (a featured list and the full one): the order check fails for good, as `entry_repeated`, though the page may be right. Such a page must not be declared; an `unconfirmed` order with that reason is a fault in the declaration.
   - **A page that shows one entry twice, once with old content:** the entry's check passes when any of its markers carries the new hash. So has every live check since the first; the proofs inherit it. A confirmed entry means that the page holds the new content, not that it holds no old copy.
@@ -574,8 +575,8 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | Stage | State |
 |---|---|
 | 0 | Merged (#240) |
-| 1 | Live since 09:02, 56fa264b (#241): what each release read and changed, the versions, the activity record |
-| 2a | Live since 11:09, 5ed721d7 (#242): proofs in shadow. **The gate for 2b counts from here** |
+| 1 | Live since 09:05, 56fa264b (#241): what each release read and changed, the versions, the activity record |
+| 2a | Live since 11:10, 5ed721d7 (#242): proofs in shadow. **The gate for 2b counts from here** |
 | 4a, 3a | Live since 11:40, 93b63d02 (#243, #244): the selection for automatic releases, dark; the retention's dry run, which records and deletes nothing. **The gate for 3b counts from here** |
 | 5 | Live since 11:49, 544f07c5 (#245): „Send again“ and the undo, refused by the database |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
