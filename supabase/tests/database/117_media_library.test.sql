@@ -144,7 +144,8 @@ select set_eq($$ select * from tests.column_privs('authenticated', 'cms.assets')
             ('caption', 'UPDATE'), ('credit', 'UPDATE'), ('thumb_path', 'UPDATE') $$,
   'authenticated: UPDATE gains caption, credit and thumb_path; INSERT is unchanged');
 select set_eq($$ select * from tests.column_privs('service_role', 'cms.assets') $$,
-  $$ values ('public_path', 'UPDATE') $$, 'service_role: still update (public_path) only');
+  $$ values ('public_path', 'UPDATE'), ('details_pending_since', 'UPDATE') $$, -- 128_release_record
+  'service_role: still update (public_path) only, and since the release record its pending mark');
 select is_empty($$ select * from tests.column_privs('anon', 'cms.assets') $$, 'anon: still no column privilege on assets');
 select table_privs_are('cms', 'assets', 'authenticated', array['SELECT'], 'authenticated: still table-level select only');
 select policies_are('cms', 'assets', array['assets_select_member', 'assets_insert_member', 'assets_update_member'],

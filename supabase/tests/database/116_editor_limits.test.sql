@@ -172,7 +172,8 @@ select set_eq($$ select conname::text from pg_catalog.pg_constraint
   $$ values ('assets_default_alt_length'), ('assets_filename_length'), ('assets_original_path_length'),
             ('assets_caption_length'), ('assets_credit_length'), -- media library L1 (117_media_library)
             ('drafts_title_length'), ('entries_slug_length'), ('entries_type_length'), ('revisions_title_length'),
-            ('drafts_preview_detail_length') $$, -- the list's contextual column (125_preview_detail)
+            ('drafts_preview_detail_length'), -- the list's contextual column (125_preview_detail)
+            ('type_orders_type_length'), ('activity_entry_type_length') $$, -- entries.type's limit, where a type is copied (128, 129)
   'the length limits');
 
 -- ---------------------------------------------------------------------------

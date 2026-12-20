@@ -156,7 +156,11 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('admin_grant_editor', 'void'), ('admin_revoke_editor', 'boolean'),
             ('worker_purge_expired', 'TABLE(kind text, id uuid, tenant_id uuid, result text)'),
             -- R13 (121_worker_unreleased_commits).
-            ('worker_has_unreleased_commits', 'boolean') $$,
+            ('worker_has_unreleased_commits', 'boolean'),
+            -- The switches (128_feature_switches) and the release record (128_release_record).
+            ('worker_feature_enabled', 'boolean'),
+            ('worker_release_snapshot_v2', 'jsonb'), ('worker_record_release_changes', 'integer'),
+            ('worker_settle_release_inputs', 'void') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),
   'p_limit integer DEFAULT 10', 'worker_claim_requests: p_limit defaults to 10');
@@ -466,9 +470,14 @@ select is((select l.modes from cms.assets a join extensions.pgrowlocks('cms.asse
 select is((select l.modes from cms.entries e join extensions.pgrowlocks('cms.entries') l on l.locked_row = e.ctid
            where e.id = tests.entry('c907')),
   array['For Share'], 'the commit locked the referenced entry c907 FOR SHARE, not only the foreign key''s FOR KEY SHARE');
-select is_empty($$ select 1 from cms.assets a join extensions.pgrowlocks('cms.assets') l on l.locked_row = a.ctid
-                   where a.id = tests.asset('f905') $$,
-  'an asset the draft does not reference is not locked');
+-- Since the activity record (20261220102000_activity), the fixture's own insert of an asset, in
+-- this transaction, writes its asset.uploaded row, whose foreign key holds FOR KEY SHARE on the
+-- asset until the transaction ends. So f905 shows that lock and no other: the commit's FOR SHARE
+-- would appear beside or instead of it, as it does on f901.
+select is((select l.modes from cms.assets a join extensions.pgrowlocks('cms.assets') l on l.locked_row = a.ctid
+           where a.id = tests.asset('f905')),
+  array['For Key Share'],
+  'an asset the draft does not reference is not locked by the commit (only its own upload''s foreign-key lock, from this transaction''s fixture)');
 select is((select count(*)::int from cms.audit_log where target_id = tests.pub('e910')
            and action = 'publish_request.committed' and actor_id = tests.persona('editor_labak')), 1,
   'the commit is audited with the requester as actor');

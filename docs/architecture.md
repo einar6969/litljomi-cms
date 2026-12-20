@@ -270,9 +270,11 @@ All in `cms`. Columns are in `supabase/migrations/`; this table holds what each 
 | `drafts` | The one working copy | `data` is a JSON object of at most 1 MB; `title` at most 500 characters; `preview_detail`, the list's contextual fact derived from `data` by the writer, at most 300. `version` rises by exactly 1 on every update, and `data` can't change without it. `same_as_published` is set by trigger only |
 | `revisions` | What was published | **Append-only:** no API role may update or delete. They go only with their entry's permanent deletion. `title` is at most 500 characters |
 | `draft_refs`, `revision_refs` | Every reference in a document | Written by trigger from the document; same-tenant targets only |
-| `assets` | A file: storage path, metadata, texts, trash time | `filename` at most 255 characters, `original_path` 400, `default_alt` and `caption` 1,000, `credit` 300. A thumbnail's path can only be in the file's own folder |
+| `assets` | A file: storage path, metadata, texts, trash time, and the version of its details (§7.1) | `filename` at most 255 characters, `original_path` 400, `default_alt` and `caption` 1,000, `credit` 300. A thumbnail's path can only be in the file's own folder. **`details_version` rises by exactly 1 whenever the focal point, the alt text, the caption or the credit changes, and by nothing else.** It, the time of the change and the pending mark are set by trigger only; the worker can clear the mark and nothing more |
 | `publish_requests` | Each request and its outcome | Editors insert and read; only the worker updates. An `error` over 64 KB is cut to its code before it is stored or audited |
-| `releases` | Each build | Numbers are unique per tenant; **at most one `building` release per tenant** |
+| `releases` | Each build, and the versions of shared state its snapshot read (`inputs`, §7.1) | Numbers are unique per tenant; **at most one `building` release per tenant** |
+| `type_orders` | The version of a type's manual order in a tenant (§7.1) | Raised by exactly 1, by trigger and in the move's own transaction, whenever a published entry outside the trash is moved, and by nothing else. Nobody deletes it |
+| `release_changes` | The entries whose delivered record a release added, changed or removed, with the new content hash (§7.1) | Only the worker writes it, while the release is building; nobody updates or deletes it. A removed entry has no hash, every other has one |
 | `sites` | A site's addresses and references to its secrets | The secrets themselves are in Vault (§8.2) |
 | `site_deliveries` | Each release's delivery to each site | — |
 | `site_entry_checks` | The live check of an entry published before its site was connected (§7.4) | Only the worker writes it; nobody deletes it, except with its entry |
@@ -280,8 +282,10 @@ All in `cms`. Columns are in `supabase/migrations/`; this table holds what each 
 | `invitations` | An editor's invitation of an address to their tenant (§4.4) | One open invitation per tenant and address. The address is there exactly as long as the invitation is open. Only `service_role` reads or writes it; nobody deletes |
 | `revoked_editors` | Whose editing of a tenant was ended, by account and by address (§4.4) | Written by trigger whenever a membership ends, and by `admin_revoke_editor` with the address. (The trigger can read the address only for the owner, so for `service_role` the function requires it.) It outlives the account. Only `service_role` reads or writes it |
 | `audit_log` | Who did what, when (§4.7) | **Append-only.** The actor and the time are set by the database |
+| `activity` | What editors may read of their own tenant's operations (§4.7) | **Append-only:** no API role may update or delete. The actor and the time are set by the database. Each kind of row names its subject and nothing else, and `ref` is a small object |
+| `feature_switches` | Which behaviour that waits for an activation is switched on, for one tenant or for all (decision 107) | **No API role can write it.** One row per feature for all tenants and one per feature and tenant, of a known feature only. No row means off |
 
-**Tenant tables** (rule 3 and the catalog tests): `memberships`, `entries`, `drafts`, `revisions`, `draft_refs`, `revision_refs`, `assets`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`, `invitations`, `revoked_editors`. Not tenant tables: `tenants`, `platform_admins`, and `audit_log`, whose `tenant_id` may be null and which has its own policies.
+**Tenant tables** (rule 3 and the catalog tests): `memberships`, `entries`, `drafts`, `revisions`, `draft_refs`, `revision_refs`, `assets`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`, `invitations`, `revoked_editors`, `type_orders`, `release_changes`, `activity`. Not tenant tables: `tenants`, `platform_admins`, and `audit_log` and `feature_switches`, whose `tenant_id` may be null and which have their own policies.
 
 **References inside JSON.** **Guarantee.** Every reference in a document, at any depth, has the shape `{ "_ref": "<uuid>", "_kind": "entry" | "asset", … }` plus properties of the use, such as `alt`. A trigger walks the document and records each one with its location; tests check that the walk finds exactly what the recursive path `strict $.**._ref` finds. A write fails when a `_ref` is not a canonical lowercase UUID (the schema and rich-text validators require the same form), or when the target is missing or in another tenant. Data is refused, before the walk and in linear time, when it is nested deeper than 128 levels, holds an object key that doesn't match `^[A-Za-z0-9_-]{1,64}$`, or holds more than 1,000 references. That bounds the worst case at about 10 MB of temporary space per statement (decisions 27–29).
 
@@ -303,7 +307,7 @@ All in `cms`. Columns are in `supabase/migrations/`; this table holds what each 
 - Trashing a published entry withdraws it exactly as „Taka af vef“ does. **A restore never publishes.**
 - **A file in use can't be trashed.** It is in use when the current draft of an entry outside the trash refers to it, or the current published revision of any entry does. Older revisions don't count: history only grows, so counting it would keep every file ever published for good.
 - Permanent deletion is refused for the same use, while a request for the entry is pending or validating, and **while a public copy may remain:** for a file, while it has a public path or a release not yet cleaned lists it; for an entry ever published, until its withdrawal is in a release and every earlier release of the tenant is cleaned.
-- Deletion takes what the item owns with it (draft, revisions, references, requests, checks) and leaves a tombstone. A draft that still names a deleted item saves, with that reference skipped and shown as missing; a publish refuses it. A reference to any other missing id, or to another tenant's row, still fails the write.
+- Deletion takes what the item owns with it (draft, revisions, references, requests, checks, its rows in the activity record and in the releases' changes) and leaves a tombstone. A draft that still names a deleted item saves, with that reference skipped and shown as missing; a publish refuses it. A reference to any other missing id, or to another tenant's row, still fails the write.
 
 **Query columns.** `title` and `sort_at` are copied out of the document by the type's `preview.title` and `orderBy`, on drafts by the save and on revisions by the worker. A title past the limit is cut, so a long heading is never refused. Everything else is filtered inside the JSON, within a tenant and type. A type's manual order is `entries.order_key` (§5.1), which belongs to the entry and isn't versioned.
 
@@ -381,7 +385,10 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 | `publish_requests` | `SELECT`; `INSERT (tenant_id, entry_id, action, draft_version, requested_by)` |
 | `memberships`, `platform_admins` | `SELECT`, own rows |
 | `tenants` | `SELECT`, own tenants; `UPDATE (name)` as a **lock-only** grant: its policy refuses every update, and the grant only lets a function lock the row while it reads the tenant's status |
-| `releases`, `site_deliveries`, `site_entry_checks`, `purged_items` | `SELECT`, own tenants |
+| `releases`, `site_deliveries`, `site_entry_checks`, `purged_items`, `release_changes` | `SELECT`, own tenants |
+| `type_orders` | `SELECT`; `INSERT`; `UPDATE (version, changed_at, pending_since)`, under the membership policies: the trigger that raises a type's order version runs as the editor who moves the entry (§7.1) |
+| `activity` | `SELECT`, own tenants; `INSERT (tenant_id, actor_id, kind, entry_id, asset_id, entry_type, ref)`, through its triggers and `restore_draft` (§4.7), and only a row whose actor is the signed-in user |
+| `feature_switches` | `SELECT`: the rows for all tenants and those of their own tenants |
 | `sites` | `SELECT (id, tenant_id, base_url, preview_url, active)`. Secret references are never readable |
 | `audit_log` | `INSERT`, through the audit triggers (§4.7); `SELECT` for platform admins at `aal2` |
 | `invitations`, `revoked_editors`, and everything else | none |
@@ -389,7 +396,7 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 **The other roles.** **Guarantee.**
 
 - `anon` has nothing on `cms`.
-- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions` or `audit_log`**. Of `audit_log` it reads only `tenant_id`, `action`, `target_id` and `at`, for the moves (§5.1) and the limit on invitation emails (§4.4). It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), `memberships` and `platform_admins` (the CLI), and `revoked_editors` (an operator giving access again). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`, `invitations` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
+- `service_role` has what the worker and the CLI need, and **never `UPDATE` or `DELETE` on `revisions`, `audit_log`, `activity` or `release_changes`**. Of the release record (§7.1) it may insert into `release_changes`, set a release's `inputs`, and clear the pending marks (`assets.details_pending_since`, `type_orders.pending_since`); it can't set a version. Into `activity` it may only insert, and it reads none of it. **It writes nothing to `feature_switches`, which it reads: a switch is the database owner's statement.** Of `audit_log` it reads only `tenant_id`, `action`, `target_id` and `at`, for the moves (§5.1) and the limit on invitation emails (§4.4). It may delete only from `entries` and `assets` (permanent deletion), `draft_refs` (the reference trigger during the CLI's draft migration), `memberships` and `platform_admins` (the CLI), and `revoked_editors` (an operator giving access again). It has no `DELETE` on `revisions`, `revision_refs`, `drafts`, `publish_requests`, `releases`, `sites`, `site_deliveries`, `site_entry_checks`, `purged_items`, `invitations`, `type_orders`, `release_changes`, `activity`, `feature_switches` or `audit_log`; what goes with a deleted entry goes by cascade, as the table's owner. It can't change a tenant's id or slug (decision 33).
 - `EXECUTE` is revoked from `PUBLIC` by default privileges and granted per function. `worker_*`, `admin_*`, `purge_*` and `invitation_*` are executable by `service_role` only. The secret key bypasses RLS, so `worker_*`, `purge_*` and `invitation_*` check authorization themselves (but `invitation_delivery`, which only notes how an email's sending went, for the attempt its caller has just made); `admin_*` rest on the operator holding the key.
 - Removing history (offboarding, §8.3) needs an owner-run procedure, never the API.
 
@@ -399,12 +406,13 @@ Mail goes through Litljómi's own SMTP, in Icelandic and Litljómi's branding. T
 
 ### 4.6 Functions and views in `api`
 
-Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft, setting a slug and uploading into the tenant's private folder are not refused by the database; the editor's pages are closed.
+Signatures are in the migrations. **Guarantee.** This is the complete set of an editor's writes. For a suspended tenant, a publish request, a move, a trash, a restore and every change to a registered file are refused, and an unpublish request ends `rejected` at its commit. Creating an entry, saving a draft (a restore included), setting a slug and uploading into the tenant's private folder are not refused by the database; the editor's pages are closed.
 
 | Editor function | What holds |
 |---|---|
 | `create_entry`, `create_singleton_entry` | Creates an entry with an empty draft. A singleton type has one live entry: opening it returns that one, or creates it |
 | `save_draft` | Saves only if the draft is still at the version the editor last saw; otherwise a conflict |
+| `restore_draft` | `save_draft`'s save, for a restore from a publication (§5.5): refused unless the revision named is one of that entry's that the editor can see, and the restore is recorded (§4.7) in the same transaction as the save. `save_draft`'s errors pass through unchanged |
 | `set_slug` | Refused once the entry has been published. Only the server's autosave calls it, to keep the slug in step with the title (decision 81). That includes a slug an import set, until the entry is first published |
 | `move_entry` | Moves one entry just before or after another of the same tenant and type (§5.1) |
 | `trash_entry`, `restore_entry` | §4.3 "The trash". Trashing requests the withdrawal first when the entry is, or is about to be, published. A singleton can't be trashed. On restore, a slug that a live entry has since taken is cleared on an entry never published, and refuses the restore of one that has been |
@@ -421,11 +429,25 @@ A site's preview address must be `https:`, or `http:` only to a loopback host.
 
 The editor's other reads are `security_invoker` views, `SELECT` for `authenticated` only. `entry_list` carries who last saved a draft (`updated_by`), and `revision_list` whether a publication's release was delivered (`delivered`) with the revision's type, slug, order and the entry's trash time, for the start page (§2.4). One of them, `draft_asset_refs`, gives the content list each draft's file references with their place in the document (from `cms.draft_refs`): reference ids, never the document, so a document's data is still read one row at a time. The console reads through `console_*` views, which return rows only to a platform admin at `aal2`.
 
+Whether a switch (decision 107; `feature_switches`, §4.3) is on for a tenant is asked through `feature_enabled` by an editor's session, which sees the rows for all tenants and for its own, and through `worker_feature_enabled` by the worker. Nothing asks yet, and no switch is on.
+
 ### 4.7 Audit
 
 **Guarantee.** Audit events are written by **triggers**, never by an editor's call. The one exception is alerts, which two `service_role` functions write as `system.` events. The trigger sets the actor from the session, or from the person the row records when trusted code acts for them (a request's editor, an invitation's inviter or invitee), and the time from the database. An event with no person behind it has no actor and is prefixed `system.`. Nobody can record an event as someone else: actor columns an editor may insert are overwritten with their own id (decision 11).
 
 Audited: entries created, moved, trashed, restored and deleted, and slug changes; files registered, edited, trashed, restored and deleted; publish and unpublish requests, commits, rejections and supersessions; releases delivered or failed; memberships; invitations created, renewed, sent, not sent, cancelled and accepted, without the address; a tenant's status; alerts. Autosaves, thumbnails and changes to `platform_admins` are not.
+
+**The activity record** (decision 107). Beside the audit log, and never in its place, `cms.activity` holds what editors may read of their own tenant's operations: an entry created, moved, put in the trash, taken out of it or deleted for good; a file uploaded, its details changed, put in the trash, taken out or deleted; a draft restored from a publication. **The audit log stays console-only,** and its triggers are untouched.
+
+**Guarantee.**
+
+- **Rows are written only by the database,** in the operation's own transaction: by triggers on the same conditions as the audit events above, and by `restore_draft` together with its save. No role updates or deletes one.
+- **The actor is never taken from the caller.** It is the signed-in user; for a permanent deletion, which runs in the privileged zone, the editor it was made for, as the audit log names them; and nobody for the system. The time is the database's.
+- **It holds no content values.** A row names an entry or a file by id and an entry by its type. Beyond that it holds only which of a file's detail fields changed and the version reached, or the source revision of a restore and the draft version that resulted.
+- **Only members of the tenant may read it,** under the membership policy. Platform admins have no clause on it, and the worker can't read it. No view in `api` carries it yet.
+- **An item's rows go with its permanent deletion,** except the deletion's own row, which keeps a deleted entry's type and nothing of a deleted file. Otherwise the record is kept for the tenant's life.
+
+Publications aren't copied into it: each is a row of `publish_requests`. A restore's source is what the application names, checked to be a revision of that entry that the editor can see; the record says who restored from which publication, not what was saved. **Nothing in the editor shows the record yet.**
 
 ---
 
@@ -754,7 +776,7 @@ The database is the main boundary, so most security tests run there: pgTAP again
 
 | Suite | Covers |
 |---|---|
-| **Catalog** | RLS on every `cms` table; `anon` has nothing; `authenticated` has exactly §4.5's grants; no `SECURITY DEFINER`; `api` holds only invoker functions and views; every function pinned and not executable by `PUBLIC`; `worker_*` executable only by `service_role`; every tenant table has `tenant_id` and composite keys; no update or delete on `revisions` and `audit_log`; secret columns unreadable |
+| **Catalog** | RLS on every `cms` table; `anon` has nothing; `authenticated` has exactly §4.5's grants; no `SECURITY DEFINER`; `api` holds only invoker functions and views; every function pinned and not executable by `PUBLIC`; `worker_*` executable only by `service_role`; every tenant table has `tenant_id` and composite keys; no update or delete on `revisions`, `audit_log`, `activity` and `release_changes`; no write to `feature_switches`; secret columns unreadable |
 | **Personas** | Anonymous, an editor of each of two tenants, a user with no membership, a revoked member, a platform admin with and without `aal2`: each against every function, table and bucket, allowed or denied |
 | **Integrity** | Malformed or oversized data; bad references; a slug change after publish; an update of a revision; a data change without a version bump |
 | **Concurrency** | Two saves at one version; a draft changed, or a membership revoked, between request and commit; two builds for one tenant; the pointer never going back |

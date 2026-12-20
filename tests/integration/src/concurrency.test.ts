@@ -284,3 +284,110 @@ describe('exactness under concurrency (consideration 1)', () => {
     await withTx('service', (w) => w.query(`select api.worker_finish_release($1, 'failed', null, '{"test":"cleanup"}', '{}', '[]')`, [first]));
   });
 });
+
+// What a release read (decision 107; migration 20261220101000_release_record; spec §7.1): a type's
+// order version is raised in the move's own transaction, and the snapshot is one statement, so a
+// move is in a release with its version or it is in neither. The database knows no content types
+// (§4.1 rule 1), so labak's `news` entries are moved here as any type's are.
+describe('order versions under concurrency (decision 107)', () => {
+  type Snapshot = { entries: Array<{ entry_id: string; order_rank: number }>; order_versions: Record<string, number> };
+  const orderVersion = async () =>
+    (await ownerQuery<{ version: number }>(`select version from cms.type_orders where tenant_id = $1 and type = 'news'`, [TENANT.labak]))[0]?.version ?? 0;
+  const moved: string[] = [];
+  const publishedPair = async () => {
+    const a = await entryWithDraft([{ title: 'a' }]);
+    const b = await entryWithDraft([{ title: 'b' }]);
+    await publishNow(a.id, a.version);
+    await publishNow(b.id, b.version);
+    moved.push(a.id, b.id);
+    return [a.id, b.id] as const;
+  };
+  // A move of a published entry lists its tenant for a release (§5.1: the sweep reads the moves of
+  // entries published now). These entries are withdrawn again, so the files that test the sweep on
+  // labak, which run after this one on the same database, meet no move of theirs.
+  afterAll(async () => {
+    await ownerQuery('update cms.entries set published_rev_id = null, published_draft_version = null where id = any($1::uuid[])', [moved]);
+  });
+  /** A building release of labak, finished `failed` when the test is over (a made-up delivered one would break later builds). */
+  const building = async () => {
+    const leftovers = await ownerQuery<{ id: string }>(`select id from cms.releases where tenant_id = $1 and status = 'building'`, [TENANT.labak]);
+    for (const { id } of leftovers) {
+      await withTx('service', (w) => w.query(`select api.worker_finish_release($1, 'failed', null, '{"test":"cleanup"}', '{}', '[]')`, [id]));
+    }
+    const id = await withTx('service', (w) => one<string>(w, 'select r.id from api.worker_begin_release($1) r', [TENANT.labak]));
+    expect(id).not.toBeNull();
+    return id;
+  };
+  const snapshot = (releaseId: string) =>
+    withTx('service', (w) => one<Snapshot>(w, 'select api.worker_release_snapshot_v2($1)', [releaseId]));
+  const recorded = async (releaseId: string) =>
+    (await ownerQuery<{ inputs: { order: Record<string, number> } }>('select inputs from cms.releases where id = $1', [releaseId]))[0]!.inputs.order['news'] ?? 0;
+  const rank = (snap: Snapshot, id: string) => snap.entries.find((e) => e.entry_id === id)!.order_rank;
+
+  it('a move still open when the snapshot is read is in neither its order nor its version; committed, it is above the recorded version', async () => {
+    const [a, b] = await publishedPair();
+    const releaseId = await building();
+    try {
+      const before = await orderVersion();
+      // b was created after a, so it comes first (newest first, until moved).
+      const mover = await pgAs('editor_labak');
+      await mover.query(`select api.move_entry($1, $2, 'before')`, [a, b]); // tx open
+
+      const read = await snapshot(releaseId);
+      expect(rank(read, b)).toBeLessThan(rank(read, a));
+      expect(read.order_versions['news'] ?? 0).toBe(before);
+      expect(await recorded(releaseId)).toBe(before);
+
+      await mover.query('commit');
+      await closeClient(mover);
+      // Committed after the snapshot: above what the release recorded.
+      expect(await orderVersion()).toBe(before + 1);
+      expect(await recorded(releaseId)).toBe(before);
+
+      // A snapshot read now holds the move and its version together.
+      const again = await snapshot(releaseId);
+      expect(rank(again, a)).toBeLessThan(rank(again, b));
+      expect(again.order_versions['news']).toBe(before + 1);
+      expect(await recorded(releaseId)).toBe(before + 1);
+    } finally {
+      await withTx('service', (w) => w.query(`select api.worker_finish_release($1, 'failed', null, '{"test":"cleanup"}', '{}', '[]')`, [releaseId]));
+    }
+  });
+
+  it('two moves of one type in two sessions: the second waits for the first, and the version rises by exactly two', async () => {
+    const [a, b] = await publishedPair();
+    const before = await orderVersion();
+
+    const first = await pgAs('editor_labak');
+    const second = await pgAs('editor_labak');
+    await first.query(`select api.move_entry($1, $2, 'before')`, [a, b]); // tx open
+    const pending = second.query(`select api.move_entry($1, $2, 'before')`, [b, a]);
+    await expectBlocked(second);
+    await first.query('commit');
+    await pending;
+    await second.query('commit');
+    await closeClient(first);
+    await closeClient(second);
+
+    expect(await orderVersion()).toBe(before + 2);
+  });
+
+  // The version does not rest on api.move_entry's own lock: the trigger's upsert takes the row.
+  it('two writes of order_key outside move_entry still raise the version one after the other, losing neither', async () => {
+    const [a, b] = await publishedPair();
+    const before = await orderVersion();
+
+    const first = await pgAs('owner');
+    const second = await pgAs('owner');
+    await first.query('update cms.entries set order_key = -1 where id = $1', [a]); // tx open
+    const pending = second.query('update cms.entries set order_key = -2 where id = $1', [b]);
+    await expectBlocked(second); // on the type's order row
+    await first.query('commit');
+    await pending;
+    await second.query('commit');
+    await closeClient(first);
+    await closeClient(second);
+
+    expect(await orderVersion()).toBe(before + 2);
+  });
+});
