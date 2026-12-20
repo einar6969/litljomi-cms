@@ -1,18 +1,19 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { initialsOf } from '@/editor/initials';
 import type { NavSection, NewEntryType } from '@/editor/structure';
 import { onSignOut } from '@/editor/unsaved';
 import { t } from '@/i18n/is';
 import { HelpDialog } from './HelpDialog';
-import { Icon } from './Icon';
-import { useShell } from './Shell';
-import { Wordmark } from './Wordmark';
+import { Icon, type IconName } from './Icon';
 import { LinkPending } from './LinkPending';
-import { TenantMark } from './TenantMark';
+import { Menu, MenuItem } from './Menu';
+import { useShell } from './Shell';
+import { SignOutForm } from './SignOutForm';
+import { Wordmark } from './Wordmark';
 import type { SearchPlace } from './SearchPalette';
 
 // The palette's code loads when it first opens, never with the page.
@@ -21,10 +22,11 @@ const SearchPalette = lazy(() => import('./SearchPalette'));
 type Props = {
   /**
    * `documents`: the module takes PDFs (`supportsDocuments`), so the library is „Myndir og skjöl“.
-   * `mark`: the module's brand mark (`branding.mark`), shown in place of the initial.
    * `analytics`: the module has `analytics`, so the tenant has „Tölfræði“ (decision 100).
    */
-  tenant?: { slug: string; name: string; documents?: boolean; mark?: string; analytics?: boolean };
+  tenant?: { slug: string; name: string; documents?: boolean; analytics?: boolean };
+  /** The tenant's website, as a link under its name: streamed in by the layout, so the page never waits for it. */
+  siteLink?: ReactNode;
   sections?: NavSection[];
   /** The types the search offers to make an entry of. */
   creates?: NewEntryType[];
@@ -33,7 +35,12 @@ type Props = {
    * leads. Without a name the entry says „Aðgangur“ over the address, beside a person's icon.
    */
   account: { email: string; name?: string | null; href: string };
+  /** „Skrá út“ in the account menu (a server action, imported by the page that renders the sidebar). */
+  signOut: () => Promise<void>;
 };
+
+/** What an item without an icon of its own shows: a workspace of several pages, or a single page. */
+const defaultIcon = (item: { types?: string[] }): IconName => (item.types ? 'grid' : 'file');
 
 /** A sidebar link, with `aria-current` on its page. */
 function NavLink({ href, here, children }: { href: string; here: boolean; children: ReactNode }) {
@@ -46,16 +53,27 @@ function NavLink({ href, here, children }: { href: string; here: boolean; childr
 }
 
 /**
- * The sidebar: the wordmark, the tenant (its brand mark or initial, and its name), its content types,
- * media library and trash, help, and the account entry, which says who is signed in (their initials,
- * name and address) and opens the account page ("Skrá út" is there).
+ * The sidebar (decision 105): the tenant's name in type, with its website under it; „Yfirlit“, the
+ * content types, the media library and trash; the Litljómi wordmark, „Hjálp“, and the account entry,
+ * which says who is signed in and opens a menu with the account page and „Skrá út“.
  */
-export function Sidebar({ tenant, sections = [], creates = [], account }: Props) {
+export function Sidebar({ tenant, siteLink, sections = [], creates = [], account, signOut }: Props) {
   const pathname = usePathname();
   // While an editor page is open the tab listens for a sign-out in another tab; the tab's copies of
   // unsaved changes are removed then (unsaved.ts), whether or not a form is open.
   useEffect(() => onSignOut(() => undefined), []);
   const { close } = useShell();
+  const router = useRouter();
+  const signOutForm = useRef<HTMLDivElement>(null);
+  // The account menu opens beside the sidebar where it stands beside the work, above the entry in the drawer.
+  const [menuSide, setMenuSide] = useState<'top' | 'right'>('top');
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setMenuSide(wide.matches ? 'right' : 'top');
+    sync();
+    wide.addEventListener('change', sync);
+    return () => wide.removeEventListener('change', sync);
+  }, []);
   const base = tenant ? `/t/${encodeURIComponent(tenant.slug)}` : '';
   const [searching, setSearching] = useState(false);
   const [shortcut, setShortcut] = useState('⌘K');
@@ -90,15 +108,12 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
       <button type="button" className="icbtn side-close" aria-label={t.app.closeMenu} onClick={close}>
         <Icon name="close" size={20} />
       </button>
-      <Link href="/" className="wm">
-        <Wordmark />
-      </Link>
       {tenant ? (
         <>
-          <Link href={base} className="ten" data-testid="header-tenant">
-            <TenantMark name={tenant.name} mark={tenant.mark} className="tile" />
-            <span>{tenant.name}</span>
-          </Link>
+          <div className="side-id" data-testid="header-tenant">
+            <span className="side-name">{tenant.name}</span>
+            <div className="side-site">{siteLink}</div>
+          </div>
           <button
             ref={searchButton}
             type="button"
@@ -120,7 +135,15 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
               <SearchPalette tenantSlug={tenant.slug} places={places} creates={creates} onClosed={() => setSearching(false)} returnFocus={searchButton} />
             </Suspense>
           ) : null}
-          <nav aria-label={t.tenant.navigation}>
+          <nav aria-label={t.tenant.navigation} className="side-nav">
+            <ul className="nav">
+              <li>
+                <NavLink href={base} here={pathname === base}>
+                  <Icon name="home" />
+                  {t.tenant.home}
+                </NavLink>
+              </li>
+            </ul>
             {sections.map((section) => (
               <div key={section.heading + section.items[0]?.type}>
                 <p className="navh">{section.heading}</p>
@@ -132,6 +155,7 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
                     return (
                       <li key={item.type}>
                         <NavLink href={href} here={here}>
+                          <Icon name={item.icon ?? defaultIcon(item)} />
                           {item.label}
                         </NavLink>
                       </li>
@@ -168,24 +192,48 @@ export function Sidebar({ tenant, sections = [], creates = [], account }: Props)
           </nav>
         </>
       ) : null}
+      <Link href="/" className="side-brand">
+        <Wordmark />
+      </Link>
       <div className="side-foot">
         <ul className="nav">
           <li>
             <HelpDialog />
           </li>
           <li>
-            <Link href={account.href} className="acct" aria-current={pathname === account.href ? 'page' : undefined} data-testid="account-entry">
-              <span className="acct-av" aria-hidden="true">
-                {initialsOf(account.name ?? null) || <Icon name="user" />}
-              </span>
-              <span className="acct-t">
-                <span className="acct-name" data-testid="account-name">
-                  {account.name ?? t.account.title}
-                </span>
-                <span className="acct-mail">{account.email}</span>
-              </span>
-              <LinkPending />
-            </Link>
+            <Menu
+              label={t.account.title}
+              side={menuSide}
+              align="end"
+              sideOffset={8}
+              triggerClassName="acct"
+              triggerProps={{ 'data-testid': 'account-entry', 'aria-current': pathname === account.href ? 'page' : undefined }}
+              trigger={
+                <>
+                  <span className="acct-av" aria-hidden="true">
+                    {initialsOf(account.name ?? null) || <Icon name="user" />}
+                  </span>
+                  <span className="acct-t">
+                    <span className="acct-name" data-testid="account-name">
+                      {account.name ?? t.account.title}
+                    </span>
+                    <span className="acct-mail">{account.email}</span>
+                  </span>
+                  <Icon name="chevronRight" />
+                </>
+              }
+            >
+              <MenuItem icon="user" onSelect={() => router.push(account.href)}>
+                {t.account.title}
+              </MenuItem>
+              <MenuItem icon="signOut" onSelect={() => signOutForm.current?.querySelector('form')?.requestSubmit()}>
+                {t.app.signOut}
+              </MenuItem>
+            </Menu>
+            {/* „Skrá út“ is this form, so the sign-out runs as it always has (ui/SignOutForm). */}
+            <div ref={signOutForm} hidden>
+              <SignOutForm signOut={signOut} />
+            </div>
           </li>
         </ul>
       </div>

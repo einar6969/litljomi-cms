@@ -111,7 +111,7 @@ describe('the account page outside a tenant', () => {
     expect(html).toContain(`<h2 id="acct-sites">${t.account.sites}</h2>`);
     expect(html).toMatch(/href="\/t\/acme" class="acct-site">.*Acme<\/a>.*href="\/t\/bolti" class="acct-site">.*Bolti<\/a>/);
     expect(html).not.toContain('class="kicker"');
-    expect(html).toMatch(/<a [^>]*href="\/account"[^>]*aria-current="page"/);
+    expect(html).toMatch(/<button [^>]*data-testid="account-entry" aria-current="page"/);
     expect(html).toContain(t.app.signOut);
     // A tenant with a brand mark shows it in place of its initial, as an image of the SVG.
     expect(html).toContain(`<span class="acct-mark has-mark" aria-hidden="true"><img src="data:image/svg+xml,${encodeURIComponent(MARK)}" alt=""/></span>`);

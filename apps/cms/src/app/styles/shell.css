@@ -40,16 +40,81 @@
     flex: none;
     display: flex;
     flex-direction: column;
-    width: 240px;
+    width: 288px;
     height: 100vh;
     overflow-y: auto;
-    padding: 12px 12px 12px;
+    padding: 16px 16px 12px;
     border-right: 1px solid var(--border);
     background: var(--sidebar);
   }
 
-  .side > .wm {
-    padding: 0 8px;
+  /* The tenant's name in type, its website beneath (decision 105). The wordmark closes the navigation. */
+  .side-id {
+    padding: 6px 12px 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .side-name {
+    display: block;
+    color: var(--ink);
+    font: 500 26px/28px var(--brand);
+    letter-spacing: -0.03em;
+    overflow-wrap: anywhere;
+  }
+
+  /* Its height is kept while the address streams in, so nothing moves when it arrives. */
+  .side-site {
+    min-height: 18px;
+    margin-top: 6px;
+  }
+
+  .side-site-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    max-width: 100%;
+    border-radius: 4px;
+    color: var(--ink-muted);
+    font: 400 13px/18px var(--body);
+    text-decoration: none;
+  }
+
+  .side-site-link span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .side-site-link .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  .side-site-link:hover {
+    color: var(--ink);
+  }
+
+  .side-brand {
+    margin-top: auto;
+    padding: 14px 12px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+
+  .side-brand .wm {
+    gap: 10px;
+    min-height: 0;
+    font-size: 21px;
+  }
+
+  .side-brand .wm-sub {
+    margin-left: 0;
+    font-size: 17px;
+  }
+
+  .side-brand .cloud {
+    width: 32px;
+    height: 20px;
   }
 
   .side-close {
@@ -62,11 +127,11 @@
     align-items: center;
     gap: 8px;
     width: 100%;
-    min-height: 36px;
-    margin-top: 8px;
-    padding: 0 8px 0 10px;
+    min-height: 38px;
+    margin-top: 12px;
+    padding: 0 10px 0 12px;
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: 10px;
     background: var(--subtle);
     color: var(--ink-muted);
     font: 400 14px/20px var(--body);
@@ -91,40 +156,8 @@
     border-color: var(--border-strong);
   }
 
-  .ten {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 44px;
-    margin-top: 6px;
-    padding: 6px 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--surface);
-    font: 500 14px/20px var(--body);
-    text-decoration: none;
-    transition: border-color var(--t-0-out) var(--ease-out);
-  }
-
-  .ten:hover {
-    border-color: var(--border-strong);
-  }
-
-  .tile {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 26px;
-    height: 26px;
-    border-radius: 6px;
-    background: var(--ink);
-    color: var(--surface);
-    font: 600 12px/1 var(--display);
-  }
-
   /* A module's brand mark in place of the initial (ui/TenantMark): the box's height, its own width
      up to twice that, no fill, and the mark scaled to fit without distortion. */
-  .tile.has-mark,
   .acct-mark.has-mark {
     width: auto;
     height: var(--mark-h);
@@ -133,10 +166,6 @@
     overflow: hidden;
     border-radius: 0;
     background: none;
-  }
-
-  .tile.has-mark {
-    --mark-h: 26px;
   }
 
   .acct-mark.has-mark {
@@ -153,10 +182,21 @@
     object-fit: contain;
   }
 
+  .side-nav {
+    margin-top: 6px;
+  }
+
   .navh {
-    margin: 20px 8px 6px;
-    color: var(--ink-subtle);
-    font: 500 12px/16px var(--mono);
+    margin: 18px 12px 6px;
+    color: var(--ink-muted);
+    font: 500 12px/16px var(--body);
+  }
+
+  /* The library, the trash and the figures follow the content types after a hairline. */
+  .nav-fixed {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--border);
   }
 
   .nav {
@@ -171,10 +211,10 @@
     align-items: center;
     gap: 10px;
     width: 100%;
-    min-height: 34px;
-    padding: 0 8px;
+    min-height: 36px;
+    padding: 0 12px;
     border: 0;
-    border-radius: 6px;
+    border-radius: 10px;
     background: transparent;
     color: var(--ink-muted);
     font: 500 14px/20px var(--body);
@@ -206,8 +246,7 @@
   }
 
   .side-foot {
-    margin-top: auto;
-    padding-top: 8px;
+    padding-top: 6px;
     border-top: 1px solid var(--border);
   }
 
@@ -220,6 +259,13 @@
   .side-foot .acct {
     min-height: 52px;
     padding-block: 7px;
+  }
+
+  /* A quiet chevron: the entry opens a menu. */
+  .side-foot .acct > .ic:last-child {
+    width: 14px;
+    height: 14px;
+    color: var(--ink-subtle);
   }
 
   /* Who is signed in, in the start page's colours for the reader. It is wider than an icon by what its margins

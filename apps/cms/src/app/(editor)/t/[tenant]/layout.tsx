@@ -1,16 +1,19 @@
 import type { Viewport } from 'next';
 import { notFound } from 'next/navigation';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { supportsDocuments } from '@litljomi/cms-schema';
+// Imported here, on the server, so that `signOut` is registered on this route (login/page.tsx).
+import { signOut } from '@/app/login/actions';
 import { newEntryTypes, sidebarSections } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { currentUser } from '@/lib/auth/session';
-import { currentTenant, isActive } from '@/lib/tenant';
-import { getAnalyticsWebsiteId, getMark, getModule } from '@/modules/registry';
+import { accountHref, currentTenant, isActive } from '@/lib/tenant';
+import { getAnalyticsWebsiteId, getModule } from '@/modules/registry';
 import { Notice } from '@/ui/Notice';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
+import { SidebarSite } from './SidebarSite';
 
 type Props = { children: ReactNode; params: Promise<{ tenant: string }> };
 
@@ -32,11 +35,16 @@ export default async function TenantLayout({ children, params }: Props) {
   const sections = active ? sidebarSections(getModule(tenant.slug)?.structure ?? []) : [];
   const creates = active ? newEntryTypes(getModule(tenant.slug)?.structure ?? []) : [];
   // A suspended tenant's pages are not shown, its account page included: the entry leads outside it.
-  const account = { email, name, href: active ? `/t/${encodeURIComponent(tenant.slug)}/account` : '/account' };
+  const account = { email, name, href: accountHref(tenant.slug, active) };
   const documents = supportsDocuments(getModule(tenant.slug) ?? { types: [] });
   // „Tölfræði“ only for an active tenant whose module has `analytics` (decision 100).
   const analytics = active && getAnalyticsWebsiteId(tenant.slug) !== undefined;
-  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, mark: getMark(tenant.slug), analytics }} sections={sections} creates={creates} account={account} />;
+  const siteLink = active ? (
+    <Suspense fallback={null}>
+      <SidebarSite tenantId={tenant.id} />
+    </Suspense>
+  ) : null;
+  const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, analytics }} siteLink={siteLink} sections={sections} creates={creates} account={account} signOut={signOut} />;
   return (
     <Shell sidebar={sidebar}>
       {active ? (

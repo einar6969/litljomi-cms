@@ -2,7 +2,7 @@ import type { StructureNode } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { EntryThumb } from '@/editor/EntryThumb';
-import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSingular, TRASH_WARNING_DAYS, type OverviewEntry } from '@/editor/overview';
+import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSingular, siteLabel, TRASH_WARNING_DAYS, type OverviewEntry } from '@/editor/overview';
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref, type NewEntryType } from '@/editor/structure';
 import { t } from '@/i18n/is';
@@ -20,7 +20,6 @@ export function greeting(givenName: string | null | undefined): string {
 }
 
 /** The site's address as the link shows it: its host and path, without the scheme or a last slash. */
-const siteLabel = (url: string): string => url.replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 /**
  * How many entries the trash deletes for good within `TRASH_WARNING_DAYS`, and when: one entry by its

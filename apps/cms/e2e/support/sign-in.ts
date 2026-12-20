@@ -81,13 +81,14 @@ export async function signIn(page: Page, email: string, password = PERSONA_PASSW
 }
 
 /**
- * Opens the account page from the sidebar's account entry (through the menu where the sidebar is a
- * drawer) and waits for it.
+ * Opens the account page from the sidebar's account entry, whose menu leads to it (through the menu
+ * button where the sidebar is a drawer), and waits for it.
  */
 export async function openAccount(page: Page): Promise<void> {
   const entry = page.getByTestId('account-entry');
   if (!(await entry.isVisible())) await page.getByRole('button', { name: t.app.menu, exact: true }).first().click();
   await entry.click();
+  await page.getByRole('menuitem', { name: t.account.title }).click();
   await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toHaveText(t.account.title);
 }
 
