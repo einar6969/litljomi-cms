@@ -35,6 +35,8 @@ describe('dld module', () => {
       ['Ný frétt', ['table', 'grid']],
       ['Nýr starfsmaður', ['cards']],
     ]);
+    // Einar, 2026-12-20: the start page's „Ný færsla“ makes a project or a news post; staff are made from their list or the search.
+    expect(structureItems(dld).filter((s) => s.createOnHome === false).map((s) => s.type)).toEqual(['person']);
     for (const t of ['home', 'contact', 'services', 'site-images']) expect(isSingleton(dld, t)).toBe(true);
     for (const t of ['project', 'news', 'person']) expect(isSingleton(dld, t)).toBe(false);
   });

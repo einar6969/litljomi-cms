@@ -45,7 +45,7 @@ type Props = {
   givenName: string | null;
   structure: StructureNode[];
   typeLabel: (type: string) => string | undefined;
-  /** The module's list types, for „Ný færsla“. */
+  /** The types „Ný færsla“ offers (`homeEntryTypes`). */
   newTypes: readonly NewEntryType[];
   overview: TenantOverviewData;
   missingAlt: number | null;

@@ -1,7 +1,7 @@
 import type { StructureNode } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { getModule } from '@/modules/registry';
-import { editingHref, navSections, newEntryTypes, sidebarSections, structureLabel } from '../structure';
+import { editingHref, homeEntryTypes, navSections, newEntryTypes, sidebarSections, structureLabel } from '../structure';
 
 const words = { publish: 'p', published: 'q', within: 'r' };
 const structure: StructureNode[] = [
@@ -27,6 +27,11 @@ describe('the types a new entry can be made of', () => {
       { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' },
       { type: 'staff', label: 'Aðrir', create: 'Aðrir', icon: 'file' },
     ]);
+  });
+  it('are all offered by the search, and on the start page without those the module keeps out of it', () => {
+    const made: StructureNode[] = [{ group: 'Efni', items: [{ type: 'work', label: 'Verk' }, { type: 'staff', label: 'Starfsfólk', createOnHome: false }] }];
+    expect(newEntryTypes(made).map((i) => i.type)).toEqual(['work', 'staff']);
+    expect(homeEntryTypes(made)).toEqual([{ type: 'work', label: 'Verk', create: 'Verk', icon: 'file' }]);
   });
 });
 

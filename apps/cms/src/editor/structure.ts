@@ -4,17 +4,18 @@ import { t } from '@/i18n/is';
 import { entryHref, type EntryAddress } from './entry-url';
 
 /** `types`: every type the item leads to, for a workspace, which is one item in the sidebar. */
-export type NavItem = { type: string; label: string; singleton: boolean; types?: string[]; create?: string; icon?: EntryIcon };
+export type NavItem = { type: string; label: string; singleton: boolean; types?: string[]; create?: string; icon?: EntryIcon; createOnHome?: false };
 export type NavSection = { heading: string; items: NavItem[]; grouped: boolean };
 
 type Ungrouped = Exclude<StructureNode, { group: string }>;
 
-const item = ({ type, label, singleton, create, icon }: StructureItem): NavItem => ({
+const item = ({ type, label, singleton, create, icon, createOnHome }: StructureItem): NavItem => ({
   type,
   label,
   singleton: singleton === true,
   ...(create ? { create } : {}),
   ...(icon ? { icon } : {}),
+  ...(createOnHome === false ? { createOnHome } : {}),
 });
 
 const itemsIn = (node: Ungrouped) => ('workspace' in node ? node.items : [node]);
@@ -53,12 +54,18 @@ const NEW_ICONS: Partial<Record<EntryIcon, IconName>> = { layers: 'folderPlus', 
 /** A type an editor can make an entry of: what the button says, and the icon for making one. */
 export type NewEntryType = { type: string; label: string; create: string; icon: IconName };
 
+const lists = (structure: StructureNode[]): NavItem[] => navSections(structure).flatMap((section) => section.items).filter((i) => !i.singleton);
+
+const newEntry = ({ type, label, create = label, icon = 'file' }: NavItem): NewEntryType => ({ type, label, create, icon: NEW_ICONS[icon] ?? icon });
+
 /** The list types, in declared order, with the module's words for a new entry, or the list's own name. */
-export const newEntryTypes = (structure: StructureNode[]): NewEntryType[] =>
-  navSections(structure)
-    .flatMap((section) => section.items)
-    .filter((i) => !i.singleton)
-    .map(({ type, label, create = label, icon = 'file' }) => ({ type, label, create, icon: NEW_ICONS[icon] ?? icon }));
+export const newEntryTypes = (structure: StructureNode[]): NewEntryType[] => lists(structure).map(newEntry);
+
+/** The same for the start page's „Ný færsla“, without the lists the module keeps out of it (`createOnHome`). */
+export const homeEntryTypes = (structure: StructureNode[]): NewEntryType[] =>
+  lists(structure)
+    .filter((i) => i.createOnHome !== false)
+    .map(newEntry);
 
 /** The sidebar's sections: the same, with each workspace as one item. */
 export const sidebarSections = (structure: StructureNode[]): NavSection[] => sectionsOf(structure, entrance);

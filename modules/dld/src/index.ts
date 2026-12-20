@@ -318,7 +318,7 @@ export default defineModule({
       items: [
         { type: 'project', label: 'Verk', create: 'Nýtt verk', icon: 'layers', views: ['table', 'grid'] },
         { type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper', views: ['table', 'grid'] },
-        { type: 'person', label: 'Starfsfólk', create: 'Nýr starfsmaður', icon: 'user', views: ['cards'] },
+        { type: 'person', label: 'Starfsfólk', create: 'Nýr starfsmaður', icon: 'user', views: ['cards'], createOnHome: false },
       ],
     },
     {

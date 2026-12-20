@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-20 | „Ný færsla“ without staff | **DLD only, the start page:** the menu under „Ný færsla“ has „Nýtt verk“ and „Ný frétt“. A new staff member is made on „Starfsfólk“ or from „Leita“, under „Búa til“, as before. |
 | 2026-12-20 | The greeting follows the time of day | **Every tenant, the start page:** the greeting says „Góðan daginn“ from 05:00, „Gott kvöld“ from 18:00 and „Gaman að sjá þig“ from midnight, Icelandic time, with your first name if the account has one. |
 | 2026-12-20 | A new sidebar: your site's name and address on top | **Every tenant, the sidebar:** it is wider. It starts with the site's name in large type and its address beneath, which opens the site; there is no logo tile any more (logos stay on the page that lists your sites and on the account page). „Yfirlit“ is an item, every item has an icon, and the Litljómi name stands above „Hjálp“ at the foot. Clicking your name at the foot opens a small menu with „Aðgangur“ and „Skrá út“, which was on the account page. |
 | 2026-12-19 | Saving says itself in a word | **Every tenant, an entry:** beside the status it says „Vistar…“ from the moment you type, and „Vistað“ with a small check once it is saved, in place of the cloud. „Ekki vistað“ is still red. The cloud is only Litljómi's mark now. |
