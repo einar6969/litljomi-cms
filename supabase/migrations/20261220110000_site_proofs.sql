@@ -64,7 +64,7 @@
 -- **Deploy order and compatibility.** This migration first, then the code. The code deployed when it
 -- lands never touches these objects. New code on a database without them logs that and goes on.
 --
--- Additive and forward-only: one new column on cms.releases, two new tables, their policies and grants,
+-- Additive and forward-only: two new tables, their policies and grants,
 -- seven new functions. Nothing existing is replaced or dropped. Every function is SECURITY INVOKER with search_path = ''
 -- and schema-qualified names, for service_role only (PUBLIC has no EXECUTE through the global default
 -- privileges; anon and authenticated are revoked explicitly). Errors follow decision 3: P0001 with
@@ -72,13 +72,9 @@
 
 -- A foreign key briefly locks the table it refers to against writes. The constraints below name
 -- them in the order running code takes them (releases, entries, sites), and no wait may be long:
--- past 5 s the migration fails, whole, having changed nothing, and is simply run again.
+-- past 5 s the migration fails, whole, having changed nothing, and is simply run again. The mark on
+-- cms.releases, proofs_opened_at, is 20261220105000_release_proofs_opened's.
 set local lock_timeout = '5s';
-
--- When every proof the release calls for was opened; none while that is not so, also for every release
--- delivered before this migration. Only the tenant's latest delivered release is ever looked at.
-alter table cms.releases add column proofs_opened_at timestamptz;
-grant update (proofs_opened_at) on cms.releases to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 1. The entries.
@@ -209,14 +205,20 @@ grant update (release_id, release_number, order_version, pages, status, attempts
 --             did not remove is ignored.
 --   p_orders  [{ "type": "<name>", "pages": [{ "path", "ids" }] | null }], every type the module
 --             declares ordered pages for, with the sequences it declares for this release. A row is
---             opened when there is none, or it holds other sequences. null: the module could not say.
+--             opened when there is none, or it holds other sequences. One that holds the same moves
+--             forward to this release, so that an opening of a release in between, made late, finds a
+--             newer row. It keeps what was shown of it only when every release in between reached the
+--             site and was opened: one that was not may have shown another order meanwhile, and the row
+--             then starts over. So does an unconfirmed one: the site rendered its pages again.
+--             null: the module could not say.
 -- Returns how many rows it opened. A call repeated, or made after a newer release opened a row,
 -- leaves that row as it is.
 --
 -- **What earlier releases left unopened is opened too.** For every entry that the tenant's last hundred
 -- releases changed, the newest change counts, and a site whose row is older than it, or missing, gets
 -- it. So an opening that was lost, or made while the site was switched off, leaves no row behind about
--- content a later release replaced. A site has no part in the releases before its first delivery: an
+-- content a later release replaced. Past a hundred releases it can: a site switched off for longer keeps
+-- older rows, though the release is marked opened. A site has no part in the releases before its first delivery: an
 -- entry from before it was connected is cms.site_entry_checks' (§7.4). An entry an earlier release
 -- removed has no checks here any more, so it is opened as `unchecked`.
 --
@@ -275,14 +277,23 @@ begin
   -- The entries are key-locked in id order, before any proof row is: one being deleted for good at
   -- this moment is waited for, and then gone, so it is left out instead of failing the insert. A
   -- conflict is written in the same (site, entry) order the rows are inserted in.
-  with newest as (
-    select distinct on (c.entry_id) c.entry_id, c.change, c.content_hash, r.id as release_id, r.number
+  -- The hundred releases first, then each one's changes by its own key, in that order whatever the
+  -- planner expects: with a tenant's rows newer than its statistics it read all of the tenant's
+  -- releases again for every change. (A change row is of its release's tenant: the foreign key.)
+  with recent as materialized (
+    select r.id, r.number
     from cms.releases r
-    join cms.release_changes c on c.tenant_id = r.tenant_id and c.release_id = r.id
     where r.tenant_id = v_release.tenant_id and r.status = 'delivered'
       and r.number <= v_release.number and r.number > v_release.number - 100
+  ), newest as (
+    select distinct on (c.entry_id) c.entry_id, c.change, c.content_hash, r.id as release_id, r.number
+    from recent r
+    cross join lateral (
+      select k.entry_id, k.change, k.content_hash from cms.release_changes k where k.release_id = r.id offset 0
+    ) as c
     order by c.entry_id, r.number desc
-  ), served as (
+  ), served as materialized (
+    -- Once per site: worked out for each entry, it read the site's whole history every time.
     select s.id as site_id,
            (select pg_catalog.min(f.number) from cms.site_deliveries d
             join cms.releases f on f.tenant_id = d.tenant_id and f.id = d.release_id
@@ -320,6 +331,44 @@ begin
     returning 1
   )
   select pg_catalog.count(*)::int into v_entries from opened;
+
+  -- The rows there are, locked in (site, type) order, before the two writes below. (A row another
+  -- opening inserts just after this is met by the insert, in the same order.)
+  perform 1 from cms.site_order_proofs k
+  where k.tenant_id = v_release.tenant_id and k.release_number < v_release.number
+    and k.type in (select o ->> 'type' from pg_catalog.jsonb_array_elements(p_orders) as o)
+    and exists (select 1 from cms.sites s where s.id = k.site_id and s.active)
+  order by k.site_id, k.type
+  for update;
+
+  with same as materialized (
+    select k.site_id, k.type,
+           k.status <> 'unconfirmed'
+             and not exists (select 1 from cms.releases b
+                             where b.tenant_id = k.tenant_id and b.status = 'delivered'
+                               and b.number > k.release_number and b.number < v_release.number
+                               and (b.proofs_opened_at is null
+                                    or not exists (select 1 from cms.site_deliveries d
+                                                   where d.release_id = b.id and d.site_id = k.site_id))) as keeps
+    from cms.site_order_proofs k
+    join pg_catalog.jsonb_array_elements(p_orders) as o on o ->> 'type' = k.type and o -> 'pages' = k.pages
+    join cms.sites s on s.id = k.site_id and s.active
+    where k.tenant_id = v_release.tenant_id and k.release_number < v_release.number
+  )
+  update cms.site_order_proofs x
+  set release_id = v_release.id, release_number = v_release.number,
+      order_version = (v_release.inputs -> 'order' ->> x.type)::int,
+      status = case when m.keeps then x.status else 'pending' end,
+      attempts = case when m.keeps then x.attempts else 0 end,
+      first_failed_at = case when m.keeps then x.first_failed_at end,
+      next_attempt_at = case when m.keeps then x.next_attempt_at end,
+      checked_at = case when m.keeps then x.checked_at end,
+      last_error = case when m.keeps then x.last_error end,
+      -- A check under way was of the older release: its result is refused, and the row is claimed again.
+      claimed_at = null,
+      updated_at = pg_catalog.now()
+  from same m
+  where x.site_id = m.site_id and x.type = m.type and x.release_number < v_release.number;
 
   with opened as (
     insert into cms.site_order_proofs as x (site_id, type, tenant_id, release_id, release_number, order_version, pages)

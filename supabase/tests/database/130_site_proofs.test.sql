@@ -23,7 +23,7 @@
 --   demo   no site; entry c950; release a9f5 #9500 delivered, which added c950
 begin;
 \ir _helpers.sql
-select plan(111);
+select plan(118);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -138,7 +138,10 @@ select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f1'), jsonb
 select is(tests.proof('5c01', 'c902'), '9001 present h902-1 confirmed 1', 'open: and changes nothing');
 select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f2'), '[]', '[{"type": "card", "pages": [{"path": "/", "ids": []}]}]') $$,
   $$ values (2, 0) $$, 'open: a newer release opens what it changed, and no order whose sequences are the same');
-select is(tests.order_proof('5c02', 'card'), '9001 v7 confirmed 1', 'open: such an order keeps its proof');
+select is(tests.order_proof('5c02', 'card'), '9002 v7 confirmed 1', 'open: such an order keeps its proof, and is about the newer release from now on');
+select tests.act_as_owner();
+update cms.site_order_proofs set release_id = tests.k('a9f1'), release_number = 9001;
+select tests.act_as_service();
 select is((select orders from api.worker_open_proofs(tests.k('a9f2'), '[]', '[{"type": "card", "pages": [{"path": "/", "ids": ["x"]}]}]')), 2,
   'open: other sequences do open it');
 select is(tests.proof('5c01', 'c901'), '9002 present h901-2 pending 0', 'open: the row moves forward to the new hash and starts over');
@@ -437,6 +440,48 @@ values (tests.k('a9f7'), tests.k('5c04'), tests.tenant('labak'), 'ok', 1, 'ok');
 select tests.act_as_service();
 select is((select entries from api.worker_open_proofs(tests.k('a9f7'), '[]', '[]')), 0, 'open: nothing from before a site''s first delivery');
 select tests.act_as_owner();
+
+-- An order that went there and back: #9101 and #9103 have the same one, #9102 another, opened last.
+insert into cms.releases (id, tenant_id, number, status, bundle_path, delivered_at)
+select tests.k(k), tests.tenant('labak'), n, 'delivered', 'b/' || n || '.json', now()
+from (values ('a9e1', 9101), ('a9e2', 9102), ('a9e3', 9103), ('a9e4', 9104), ('a9e5', 9105), ('a9e6', 9106), ('a9e7', 9107)) as v (k, n);
+create function tests.open_tile(p_release text, p_id text) returns int
+language sql
+set search_path = ''
+as $$ select orders from api.worker_open_proofs(tests.k(p_release), '[]', pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object(
+        'type', 'tile', 'pages', pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('path', '/t', 'ids', pg_catalog.jsonb_build_array(p_id)))))) $$;
+grant execute on function tests.open_tile(text, text) to service_role;
+select tests.act_as_service();
+select is(tests.open_tile('a9e1', 'a'), 3, 'open: a new order on each of the three active sites');
+select tests.act_as_owner();
+update cms.site_order_proofs set status = 'confirmed', attempts = 1 where type = 'tile';
+select tests.act_as_service();
+select tests.open_tile('a9e3', 'a');
+select is(tests.order_proof('5c01', 'tile'), '9103 v- pending 0',
+  'open: the same order after a release that was not opened: shown before, but maybe not since, so it starts over');
+select is(tests.open_tile('a9e2', 'b'), 0, 'open: the release in between, opened last, opens nothing');
+select is(tests.order_proof('5c01', 'tile'), '9103 v- pending 0', 'open: and the newer release''s row stands');
+select tests.act_as_owner();
+update cms.site_order_proofs set status = 'confirmed', attempts = 1, claimed_at = now() where type = 'tile';
+select tests.act_as_service();
+select tests.open_tile('a9e4', 'a');
+select is((select tests.order_proof('5c01', 'tile') || ' ' || (claimed_at is null) from cms.site_order_proofs where site_id = tests.k('5c01') and type = 'tile'),
+  '9104 v- confirmed 1 true', 'open: the same order in the very next release keeps its proof, and a check under way no longer counts');
+select tests.act_as_owner();
+update cms.releases set proofs_opened_at = now() where number = 9105;
+insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, live_status)
+values (tests.k('a9e5'), tests.k('5c01'), tests.tenant('labak'), 'ok', 1, 'ok');
+select tests.act_as_service();
+select tests.open_tile('a9e6', 'a');
+select is(tests.order_proof('5c01', 'tile') || ', ' || tests.order_proof('5c02', 'tile'), '9106 v- confirmed 1, 9106 v- pending 0',
+  'open: over a release in between it keeps its proof only where that release reached the site');
+select tests.act_as_owner();
+update cms.site_order_proofs set status = 'unconfirmed', attempts = 10 where type = 'tile';
+select tests.act_as_service();
+select tests.open_tile('a9e7', 'a');
+select is(tests.order_proof('5c01', 'tile'), '9107 v- pending 0', 'open: an unconfirmed order is tried again with the next release');
+select tests.act_as_owner();
+delete from cms.site_order_proofs where type = 'tile';
 
 -- ---------------------------------------------------------------------------
 -- 7. RLS, the status an editor sees, and the cascade.
