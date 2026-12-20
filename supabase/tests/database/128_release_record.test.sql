@@ -340,11 +340,11 @@ select is(tests.outcome($$ insert into cms.release_changes (tenant_id, release_i
   '42501 permission denied for table release_changes', 'nor write the table');
 select tests.act_as_service();
 select is(tests.outcome($$ select api.worker_record_release_changes(null, '[]') $$),
-  '22023 p_release_id and p_changes (an array) are required', 'a null release: 22023');
+  '22023 p_release_id, p_changes (an array) and p_left_out are required', 'a null release: 22023');
 select is(tests.outcome($$ select api.worker_record_release_changes(tests.k('a8f1'), null) $$),
-  '22023 p_release_id and p_changes (an array) are required', 'null changes: 22023');
+  '22023 p_release_id, p_changes (an array) and p_left_out are required', 'null changes: 22023');
 select is(tests.outcome($$ select api.worker_record_release_changes(tests.k('a8f1'), '{"entry_id": "x"}') $$),
-  '22023 p_release_id and p_changes (an array) are required', 'changes that are not an array: 22023');
+  '22023 p_release_id, p_changes (an array) and p_left_out are required', 'changes that are not an array: 22023');
 select is_empty($$
   select bad from (values
     ('["c801"]'::jsonb),

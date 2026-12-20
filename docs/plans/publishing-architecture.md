@@ -137,6 +137,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 - The sweep lists an active tenant with pending shared state (section 2.4, point 4) when the last change is 30 s old, or the first pending change is 120 s old, and the tenant's last release began at least 60 s ago.
 - The three numbers are constants in the worker, passed to the database, changed by an ordinary pull request.
 - A tenant is listed this way only while the switch `shared_releases` is on for it (section 3.10). Without it the selection lists exactly what it lists today.
+- **Before a version decides anything for an editor or a release (2b, 4b), the restore procedure carries it.** A restored database can hold versions below what its newer releases recorded, so a later change would read as delivered ([operations.md](../operations.md), section 7, path A; a restore isn't allowed today). Stage 4a amends that procedure: the restored tenant's releases lose their `inputs`, which reads as unknown and so as pending.
 - Moves use the same rule through `type_orders`. The audit-log read and the 15-second margin stay in place until stage 4b is proven, then leave in a later cleanup.
 - Only the sweep starts an automatic release, never the fast path.
 

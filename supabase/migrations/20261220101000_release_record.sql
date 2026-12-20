@@ -57,6 +57,10 @@
 -- The ALTERs are metadata changes; creating a trigger takes a lock that lets reads through.
 set local lock_timeout = '5s';
 
+-- The releases' new column first (section 3): a build's snapshot takes releases before assets, so
+-- this migration does too, and the two can wait for each other only one way.
+alter table cms.releases add column inputs jsonb;
+
 -- ---------------------------------------------------------------------------
 -- 1. A file's details version.
 
@@ -198,9 +202,7 @@ create trigger entries_bump_type_order
   execute function private.entries_bump_type_order();
 
 -- ---------------------------------------------------------------------------
--- 3. What a release read.
-
-alter table cms.releases add column inputs jsonb;
+-- 3. What a release read: cms.releases.inputs, added at the top.
 
 grant update (inputs) on cms.releases to service_role;
 
@@ -460,6 +462,9 @@ grant execute on function api.worker_record_release_changes(uuid, jsonb, uuid[])
 -- first unsettled change. A write racing this one is safe either way: each row is re-read under
 -- its lock, so a version raised just before is seen and left alone, and one raised just after
 -- finds no mark and sets its own.
+-- The rows are locked in id order (and type order) before any is written, as
+-- worker_commit_publish, trash_assets, restore_assets and purge_assets lock a tenant's files: one
+-- unordered UPDATE deadlocked with a commit that used the same files (the security review of #241).
 --   22023      a null argument
 --   not_found  no such release
 --   forbidden  the release is not delivered (only a delivered release's record counts)
@@ -489,6 +494,11 @@ begin
   end if;
 
   if pg_catalog.jsonb_typeof(v_inputs -> 'assets') = 'object' then
+    perform 1 from cms.assets a
+    where a.tenant_id = v_tenant_id and a.details_pending_since is not null
+      and a.id in (select k.key::uuid from pg_catalog.jsonb_object_keys(v_inputs -> 'assets') as k (key))
+    order by a.id
+    for no key update;
     update cms.assets a
     set details_pending_since = null
     from pg_catalog.jsonb_each(v_inputs -> 'assets') as i
@@ -497,6 +507,10 @@ begin
       and a.details_version <= (i.value)::int;
   end if;
   if pg_catalog.jsonb_typeof(v_inputs -> 'order') = 'object' then
+    perform 1 from cms.type_orders o
+    where o.tenant_id = v_tenant_id and o.pending_since is not null and v_inputs -> 'order' ? o.type
+    order by o.type
+    for no key update;
     update cms.type_orders o
     set pending_since = null
     from pg_catalog.jsonb_each(v_inputs -> 'order') as i

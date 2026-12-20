@@ -359,24 +359,59 @@ describe('what a release read (cms.releases.inputs)', () => {
   });
 });
 
+/**
+ * The admin client with the build's own settling held back, as when the worker stops between the
+ * finish and the settling: the release it builds is delivered and has settled nothing.
+ */
+const withoutSettling = () =>
+  new Proxy(createAdminClient(), {
+    get(target, property, receiver) {
+      if (property !== 'rpc') return Reflect.get(target, property, receiver) as unknown;
+      return (fn: string, args: Record<string, unknown>) =>
+        fn === 'worker_settle_release_inputs' ? Promise.resolve({ data: null, error: null, status: 204 }) : target.rpc(fn, args);
+    },
+  });
+
 describe('settling against a change made at the same moment (api.worker_settle_release_inputs)', () => {
+  // A commit, a trash, a restore and a purge lock a tenant's files in id order. Settling in any
+  // other order deadlocked with them and could cancel an editor's publish (security review, #241).
+  it('locks the files in id order, so it never holds a later one while it waits for an earlier', async () => {
+    const files = [await file(), await file(), await file()].sort();
+    const first = files[0]!;
+    const rest = files.slice(1);
+    await published('event', event('Þrjár myndir', { program: { gallery: files.map((id, i) => ({ _key: `g${i}`, value: { _ref: id, _kind: 'asset', alt: 'Alt' } })) } }));
+    // The first by id is written last, so in the table's own order it comes after the others.
+    for (const id of [...rest, first]) await rpc('update_asset_text', { p_asset_id: id, p_default_alt: null, p_caption: 'Texti', p_credit: null });
+    const result = await buildRelease(TENANT.demo, { db: withoutSettling() });
+    expect(result.status, JSON.stringify(result)).toBe('delivered');
+
+    const holder = await pgAs('owner');
+    const worker = await pgAs('service');
+    const other = await pgAs('owner');
+    try {
+      await holder.query('select 1 from cms.assets where id = $1 for share', [first]); // tx open, as a commit's lock
+      const settling = worker.query('select api.worker_settle_release_inputs($1)', [result.releaseId]);
+      await expectBlocked(worker); // on the first file
+      // Every later file is still free: nowait would fail if the settling held one.
+      await other.query('select 1 from cms.assets where id = any($1::uuid[]) order by id for share nowait', [rest]);
+      await other.query('commit');
+      await holder.query('commit');
+      await settling;
+      await worker.query('commit');
+    } finally {
+      for (const c of [holder, worker, other]) await closeClient(c);
+    }
+    for (const id of files) expect((await details(id)).pending).toBe(false);
+  });
+
   it('a change still open when the release settles is seen once it commits: the file stays pending at its new version', async () => {
     const picture = await file();
     await published('event', event('Breytt um leið og smíði lýkur', inGallery(picture)));
     await rpc('update_asset_text', { p_asset_id: picture, p_default_alt: null, p_caption: 'Lesið af útgáfunni', p_credit: null });
     const read = await details(picture);
 
-    // A delivered release that has read the file and not settled it yet: the build's own settling
-    // is held back, as when the worker stops between the finish and the settling.
-    const admin = createAdminClient();
-    const withoutSettling = new Proxy(admin, {
-      get(target, property, receiver) {
-        if (property !== 'rpc') return Reflect.get(target, property, receiver) as unknown;
-        return (fn: string, args: Record<string, unknown>) =>
-          fn === 'worker_settle_release_inputs' ? Promise.resolve({ data: null, error: null, status: 204 }) : target.rpc(fn, args);
-      },
-    });
-    const result = await buildRelease(TENANT.demo, { db: withoutSettling });
+    // A delivered release that has read the file and not settled it yet.
+    const result = await buildRelease(TENANT.demo, { db: withoutSettling() });
     expect(result.status, JSON.stringify(result)).toBe('delivered');
     expect((await inputsOf(result.releaseId!)).inputs?.assets[picture]).toBe(read.version);
     expect(await details(picture)).toEqual({ version: read.version, pending: true });
