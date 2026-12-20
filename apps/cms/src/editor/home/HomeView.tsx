@@ -16,15 +16,13 @@ import { PendingActions } from './PendingActions';
 
 
 /**
- * The greeting for an account with a name, by the clock in Reykjavík: „Góðan daginn, Anna.“ from 05:00,
- * „Gott kvöld, Anna.“ from 18:00 and „Gaman að sjá þig, Anna.“ from midnight. An account without a name
- * gets „Góðan daginn.“ at any hour.
+ * The greeting by the clock in Reykjavík: „Góðan daginn, Anna.“ from 05:00, „Gott kvöld, Anna.“ from
+ * 18:00 and „Gaman að sjá þig, Anna.“ from midnight; for an account without a name, the same without it.
  */
 export function greeting(givenName: string | null | undefined, now: Date): string {
-  if (!givenName) return t.tenant.greeting;
   const { hour } = reykjavikParts(now)!;
-  const { day, evening, night } = t.tenant.greetingNamed;
-  return (hour < 5 ? night : hour < 18 ? day : evening).replace('{name}', () => givenName);
+  const time = hour < 5 ? 'night' : hour < 18 ? 'day' : 'evening';
+  return givenName ? t.tenant.greetingNamed[time].replace('{name}', () => givenName) : t.tenant.greeting[time];
 }
 
 /**

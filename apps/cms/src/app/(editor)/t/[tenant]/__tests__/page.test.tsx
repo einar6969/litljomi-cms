@@ -130,7 +130,7 @@ describe('the tenant home', () => {
     expect(html).toContain('<main class="page page-home">');
     expect(html).toContain('<h1 class="kicker home-kicker">Acme</h1>');
     expect(html).toContain('Staðan');
-    expect(html).toContain('<p class="greet home-greet">Góðan daginn.</p>');
+    expect(html).toMatch(/<p class="greet home-greet">(Góðan daginn|Gott kvöld|Gaman að sjá þig)\.<\/p>/);
     expect(html).toContain('data-new-entry="news"');
     expect(html).toContain('data-activity=""');
     expect(html).toContain('data-editors=""');
