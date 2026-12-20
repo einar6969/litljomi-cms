@@ -230,7 +230,8 @@ describe('an order', () => {
   it('is missed when the page shows another, with the reason', async () => {
     claims = [order([P1, P2])];
     show('/p', [P2, 'h'], [P1, 'h']);
-    await checkProofs(db, fast);
+    // A window a busy machine can't use up before the first look: that would end as `timeout`.
+    await checkProofs(db, { ...fast, timeoutMs: 1_000 });
     expect(outcomes()).toEqual({ partner: 'missed' });
     expect(errorOf('partner')).toEqual({ code: 'live_not_confirmed', failures: [{ path: '/p', reason: 'order_differs' }] });
   });
