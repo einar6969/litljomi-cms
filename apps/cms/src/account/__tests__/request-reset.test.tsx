@@ -30,7 +30,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const button = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement;
+const button = (text: string) => [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === text) as HTMLButtonElement;
 const press = (text: string) => act(async () => button(text).click());
 const panel = () => document.querySelector('[role="group"]') as HTMLElement | null;
 const named = (attribute: string) => document.getElementById(panel()!.getAttribute(attribute)!)!.textContent;

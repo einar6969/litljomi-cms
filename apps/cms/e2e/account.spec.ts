@@ -112,7 +112,7 @@ for (const [name, viewport] of [
   });
 }
 
-test('the „Nafn“ row: a name given here shows at once in the sidebar and the start page\'s greeting', async ({ page }) => {
+test('the name card: a name given here shows at once in the sidebar and the start page\'s greeting', async ({ page }) => {
   const { id, email } = await arrangeDemoAccount();
   try {
     await signIn(page, email, PERSONA_PASSWORD);
@@ -122,7 +122,7 @@ test('the „Nafn“ row: a name given here shows at once in the sidebar and the
 
     await page.goto('/t/demo/account');
     await expect(page.getByTestId('account-name-value')).toHaveText(t.account.nameNone);
-    await page.getByRole('button', { name: t.account.changeName }).click();
+    await page.getByRole('button', { name: t.account.addName }).click();
     const field = page.getByRole('textbox', { name: t.account.name });
     await expect(field).toBeFocused();
 
@@ -135,12 +135,12 @@ test('the „Nafn“ row: a name given here shows at once in the sidebar and the
 
     await test.step('„Hætta við“ closes the field and gives the focus back', async () => {
       await page.getByRole('button', { name: t.trash.cancel }).click();
-      await expect(page.getByRole('button', { name: t.account.changeName })).toBeFocused();
+      await expect(page.getByRole('button', { name: t.account.addName })).toBeFocused();
       await expect(page.getByTestId('account-name-value')).toHaveText(t.account.nameNone);
     });
 
     await test.step('a saved name shows in the row and the sidebar without reloading, and is said', async () => {
-      await page.getByRole('button', { name: t.account.changeName }).click();
+      await page.getByRole('button', { name: t.account.addName }).click();
       await field.fill('  Jón-Gunnar   Ólafsson ');
       await page.getByRole('button', { name: t.account.saveName }).click();
       await expect(page.getByRole('main').getByRole('status')).toHaveText(t.account.nameChanged);

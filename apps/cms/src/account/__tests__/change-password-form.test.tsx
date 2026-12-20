@@ -268,7 +268,7 @@ describe('<ChangePasswordForm />', () => {
 });
 
 describe('<PasswordRow /> (the account page, Phase C)', () => {
-  const byText = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === text) as HTMLButtonElement | undefined;
+  const byText = (text: string) => [...document.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === text) as HTMLButtonElement | undefined;
   const rowStatus = () => document.querySelector('.acct-status')?.textContent ?? '';
 
   async function renderRow(hasAuthenticator = false): Promise<void> {

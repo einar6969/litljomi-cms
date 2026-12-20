@@ -41,6 +41,9 @@ const SCREENS: Record<string, Screen> = {
   library: { path: '/assets' },
   trash: { path: '/trash' },
   account: { path: '/account' },
+  'account-name': { path: '/account', open: (page) => page.getByRole('button', { name: t.account.changeName }).click() },
+  'account-password': { path: '/account', open: (page) => page.getByRole('button', { name: t.account.changePassword }).click() },
+  'account-invite': { path: '/account', open: (page) => page.getByRole('button', { name: t.editors.invite }).click() },
   'account-menu': {
     path: '/project',
     open: async (page) => {

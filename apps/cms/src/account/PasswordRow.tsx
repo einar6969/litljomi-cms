@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
+import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { ChangePasswordForm } from './ChangePasswordForm';
 import { RequestReset } from './RequestReset';
@@ -10,7 +11,7 @@ import { RequestReset } from './RequestReset';
 type Props = { email: string; hasAuthenticator: boolean };
 
 /**
- * The account's „Lykilorð“ row: dots and „Breyta lykilorði“, which opens the password form in place
+ * The account's „Lykilorð“ row: „Breyta“ (read as „Breyta lykilorði“), which opens the password form in place
  * (ChangePasswordForm, unchanged in what it sends and when). „Hætta við“ closes it; a change closes
  * it too and says so here, in a region that is always in the page so the message is heard. The
  * fields take the focus as the form opens, and the button takes it back as it closes.
@@ -51,9 +52,16 @@ export function PasswordRow({ email, hasAuthenticator }: Props) {
   };
 
   return (
-    <>
+    <section className="acct-row" aria-labelledby="acct-password">
+      <span className="icon-tile">
+        <Icon name="lock" />
+      </span>
+      <div className="acct-row-t">
+        <h2 id="acct-password">{t.login.passwordLabel}</h2>
+        <p className="help">{t.account.passwordHelp}</p>
+      </div>
       {view === 'form' ? (
-        <div ref={formBox}>
+        <div ref={formBox} className="acct-row-form">
           <ChangePasswordForm
             email={email}
             hasAuthenticator={hasAuthenticator}
@@ -63,21 +71,18 @@ export function PasswordRow({ email, hasAuthenticator }: Props) {
           />
         </div>
       ) : view === 'reset' ? (
-        <RequestReset email={email} onCancel={backToForm} onBack={() => hide(false)} />
-      ) : (
-        <div className="acct-pw">
-          <span className="acct-dots" aria-hidden="true">
-            ••••••••••
-          </span>
-          <Button ref={opener} onClick={show}>
-            {t.account.changePassword}
-          </Button>
+        <div className="acct-row-form">
+          <RequestReset email={email} onCancel={backToForm} onBack={() => hide(false)} />
         </div>
+      ) : (
+        <Button ref={opener} onClick={show} aria-label={t.account.changePassword}>
+          {t.account.change}
+        </Button>
       )}
       {/* Always in the page, so a screen reader hears the message when it arrives. */}
       <div role="status" className="acct-status">
         {changed ? <Notice tone="success">{t.account.changed}</Notice> : null}
       </div>
-    </>
+    </section>
   );
 }

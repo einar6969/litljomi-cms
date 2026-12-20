@@ -1,21 +1,11 @@
-import { siteLabel, usableSiteUrl } from '@/editor/overview';
-import { createEditorClient } from '@/lib/supabase/server';
-import { Icon } from '@/ui/Icon';
+import { tenantSiteUrl } from '@/lib/tenant-site';
+import { SiteLink } from '@/ui/SiteLink';
 
 /**
- * The tenant's website under its name in the sidebar: its first active site, as „Afrita slóð“ reads
- * it. The layout streams it (Suspense), so the sidebar and the page never wait for this read
- * (decision 102). Nothing without a usable address, and a failed read says nothing.
+ * The tenant's website under its name in the sidebar. The layout streams it (Suspense), so the
+ * sidebar and the page never wait for this read (decision 102). Nothing without a usable address.
  */
 export async function SidebarSite({ tenantId }: { tenantId: string }) {
-  const client = await createEditorClient();
-  const { data } = await client.from('tenant_sites').select('base_url').eq('tenant_id', tenantId).eq('active', true).order('base_url').limit(1);
-  const url = usableSiteUrl(((data ?? []) as { base_url: string }[])[0]?.base_url ?? '');
-  if (!url) return null;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer" className="side-site-link" data-testid="side-site">
-      <span>{siteLabel(url)}</span>
-      <Icon name="arrowUpRight" />
-    </a>
-  );
+  const url = await tenantSiteUrl(tenantId);
+  return url ? <SiteLink url={url} testId="side-site" /> : null;
 }

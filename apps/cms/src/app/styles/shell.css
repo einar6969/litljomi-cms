@@ -172,6 +172,10 @@
     --mark-h: 28px;
   }
 
+  .acct-mark-lg.has-mark {
+    --mark-h: 48px;
+  }
+
   /* Sized in pixels, not percentages, so a tall mark is held to the box's height as a wide one is
      to twice its width. */
   .has-mark img {

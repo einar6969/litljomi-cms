@@ -1,4 +1,4 @@
-// Who edits a tenant, as its account page shows it (EditorsRow.tsx) and privileged/editors reads it.
+// Who edits a tenant, as its account page shows it (SiteCard.tsx) and privileged/editors reads it.
 
 /** An editor of the tenant. The name is the account's own writing, so it is always shown with the address. */
 export type Editor = { id: string; email: string; name: string | null };

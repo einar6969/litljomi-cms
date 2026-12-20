@@ -83,9 +83,9 @@ export const is = {
   // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17.
   account: {
     title: 'Aðgangur', // the sidebar entry, the page's heading and browser title
-    site: 'Vefur', // the label of the tenant's name
-    sites: 'Vefir', // the same for someone with several
-    changePassword: 'Breyta lykilorði', // the form's heading
+    site: 'Vefur', // the heading over an only site, outside a tenant; several have `tenants.title`
+    change: 'Breyta', // the password row's button, whose name for a screen reader is `changePassword`
+    changePassword: 'Breyta lykilorði',
     currentPassword: 'Núverandi lykilorð', // the first field's label
     wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
     codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
@@ -100,16 +100,17 @@ export const is = {
     resetAskedTitle: 'Athugaðu pósthólfið þitt',
     resetAsked: 'Opnaðu hlekkinn í tölvupóstinum til að velja nýtt lykilorð. Ef pósturinn berst ekki skaltu athuga ruslpóstinn eða reyna aftur síðar.',
     resetBack: 'Til baka',
-    // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the help line under each settings row's label.
-    emailHelp: 'Þú skráir þig inn með því.',
-    passwordHelp: 'Ef þú breytir lykilorðinu þarftu að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-14
-    signOutHelp: 'Á þessu tæki.',
-    // Account names, approved by Einar on 2026-12-15: the „Nafn“ row, whose field the invitation's
-    // set-password page reuses. `nameNone` stands in the row when the account has no name; the form
-    // reuses `trash.cancel` („Hætta við“).
+    passwordHelp: 'Þú þarft að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-20
+    session: 'Innskráning', // the row with „Skrá út“
+    sessionHelp: 'Opin á þessu tæki.',
+    // Account names, approved by Einar on 2026-12-15. The invitation's set-password page shares the
+    // field's label and has `nameHelp` under it; the account page has `nameSeen`. `nameNone` and
+    // `addName` stand in the card when the account has no name; the form reuses `trash.cancel`.
     name: 'Nafn',
     nameHelp: 'Fullt nafn þitt birtist í valmyndinni og hjá öðrum ritstjórum vefsins, og fornafnið í kveðjunni á forsíðunni.',
-    nameNone: 'Ekki skráð',
+    nameSeen: 'Aðrir ritstjórar sjá nafnið þitt.',
+    nameNone: 'Nafn vantar',
+    addName: 'Skrá nafn',
     changeName: 'Breyta nafni',
     saveName: 'Vista nafn',
     nameRequired: 'Sláðu inn nafnið þitt.',
@@ -121,14 +122,17 @@ export const is = {
   // `trash.cancel`. `{email}`, `{date}` and `{site}` are filled in.
   editors: {
     title: 'Ritstjórar',
-    help: 'Ritstjórar geta breytt efni vefsins, birt það og boðið öðrum að gerast ritstjórar.',
+    help: 'Ritstjórar geta breytt efni, birt það og boðið öðrum.', // beside `only`
+    only: 'Þú ert eini ritstjórinn',
+    waiting: 'Boð í bið', // over the invitations
+    more: 'Fleiri aðgerðir: {email}', // an invitation's menu
     invite: 'Bjóða ritstjóra',
     emailHelp: 'Viðkomandi fær boð í tölvupósti.',
     submit: 'Senda boð',
     sending: 'Sendi…',
     sent: 'Boð sent á {email}.',
     pendingSent: 'Boð sent {date}',
-    pendingExpired: 'Boðið er útrunnið',
+    pendingExpired: 'Boð útrunnið',
     pendingFailed: 'Ekki tókst að senda póstinn',
     resend: 'Senda aftur',
     cancel: 'Afturkalla boð',
