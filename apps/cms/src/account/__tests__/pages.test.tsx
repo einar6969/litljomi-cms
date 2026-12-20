@@ -55,9 +55,9 @@ describe('the account page in a tenant', () => {
     expect(me).toContain(`<h2 class="acct-none" data-testid="account-name-value">${t.account.nameNone}</h2><p data-testid="account-email">${EMAIL}</p>`);
     expect(me).toContain(`<span>${t.account.addName}</span></button>`);
     expect(html).not.toContain('<input');
-    // The password form opens in place (PasswordRow); closed, the row offers the button, and no dots.
+    // The password form opens in place (PasswordRow), with what a change does; closed, the row offers the button, and no dots.
     const password = section(html, 'acct-password');
-    expect(password).toContain(t.account.passwordHelp);
+    expect(password).not.toContain(t.account.passwordHelp);
     expect(password).toContain(`aria-label="${t.account.changePassword}">${t.account.change}</button>`);
     expect(password).not.toContain('•');
     const session = section(html, 'acct-session');

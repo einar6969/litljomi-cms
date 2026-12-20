@@ -100,7 +100,7 @@ export const is = {
     resetAskedTitle: 'Athugaðu pósthólfið þitt',
     resetAsked: 'Opnaðu hlekkinn í tölvupóstinum til að velja nýtt lykilorð. Ef pósturinn berst ekki skaltu athuga ruslpóstinn eða reyna aftur síðar.',
     resetBack: 'Til baka',
-    passwordHelp: 'Þú þarft að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-20
+    passwordHelp: 'Þú þarft að skrá þig inn aftur á öðrum tækjum.', // Einar, 2026-12-20; shown while the form is open
     session: 'Innskráning', // the row with „Skrá út“
     sessionHelp: 'Opin á þessu tæki.',
     // Account names, approved by Einar on 2026-12-15. The invitation's set-password page shares the

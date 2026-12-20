@@ -58,10 +58,15 @@ export function PasswordRow({ email, hasAuthenticator }: Props) {
       </span>
       <div className="acct-row-t">
         <h2 id="acct-password">{t.login.passwordLabel}</h2>
-        <p className="help">{t.account.passwordHelp}</p>
+        {/* What a change does to other devices is said once the form is open: at rest it would read as a thing to do. */}
+        {view === 'form' ? (
+          <p id="acct-password-help" className="help">
+            {t.account.passwordHelp}
+          </p>
+        ) : null}
       </div>
       {view === 'form' ? (
-        <div ref={formBox} className="acct-row-form">
+        <div ref={formBox} role="group" aria-labelledby="acct-password" aria-describedby="acct-password-help" className="acct-row-form">
           <ChangePasswordForm
             email={email}
             hasAuthenticator={hasAuthenticator}
