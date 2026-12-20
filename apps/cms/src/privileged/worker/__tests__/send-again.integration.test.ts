@@ -167,11 +167,15 @@ describe('send again', () => {
 
   it('an entry whose proof had run out is proven again, by the sweep and not by the delivery', async () => {
     const tenant = await start();
-    const e = await publish(tenant, 'Birt');
-    const { release_number, content_hash } = await proof(tenant, e);
-    // As ten misses leave it (2a's own tests make them). Written by hand on this test's own tenant.
-    await ownerQuery(`update cms.site_entry_proofs set status = 'unconfirmed', attempts = 10, first_failed_at = now() where site_id = $1 and entry_id = $2`, [tenant.siteId, e.id]);
+    tenant.site.override = (path) => (path.startsWith('/vidburdir/') ? { status: 500, html: '' } : undefined);
+    const e = await publish(tenant, 'Birt', miss);
+    const { release_number, content_hash, status } = await proof(tenant, e);
+    expect(status).toBe('pending');
+    // As the tenth miss leaves it (2a's own tests make all ten).
+    await ownerQuery(`update cms.site_entry_proofs set status = 'unconfirmed', attempts = 10, next_attempt_at = null where site_id = $1 and entry_id = $2`, [tenant.siteId, e.id]);
+    tenant.site.override = null;
     await sendAgain(e);
+    expect((await shown(e)).label).toBe(t.publish.live);
     expect(await proof(tenant, e)).toMatchObject({ status: 'pending', attempts: 0, release_number, content_hash });
     await sweep(fast);
     expect(await proof(tenant, e)).toMatchObject({ status: 'confirmed', attempts: 1, release_number, content_hash });
@@ -287,7 +291,9 @@ describe('the code of today with a send again waiting (a rollback, plan section 
 describe('locks', () => {
   it('starting proofs over locks them by site and entry', async () => {
     const tenant = await start();
-    const entries = [await publish(tenant, 'A'), await publish(tenant, 'B'), await publish(tenant, 'C')];
+    tenant.site.override = () => ({ status: 500, html: '' }); // none is proven, so each may run out
+    const entries = [await publish(tenant, 'A', miss), await publish(tenant, 'B', miss), await publish(tenant, 'C', miss)];
+    tenant.site.override = null;
     for (const e of entries) expect((await processRequestById(await askAgain(e))).status).toBe('committed');
     const built = await deliverTenant(tenant.id, fast);
     const [first, ...rest] = entries.map((e) => e.id).sort() as [string, ...string[]];
