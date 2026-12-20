@@ -62,10 +62,14 @@
 -- releases (SKIP LOCKED), then their files, now in id order, as a commit, a settling, the trash and a
 -- purge lock a tenant's files (the review of #241). Then, which today's does not, the building releases
 -- again. A build may begin while the claim waits for a file: it records the file, is told that it is
--- public and that nobody is deleting it, and relies on it. So once the claim waits for nothing more, it
--- leaves every file that a release made since refers to; one that records later waits for this claim,
--- and is told. One claim runs at a time (a lock tried, never waited for), since two of them could
--- otherwise each wait for what the other holds. The deployed claim has the same gap, and is left.
+-- public and that nobody is deleting it, and relies on it. So the claim writes nothing until it has
+-- every lock: the files', then the tenants' FOR KEY SHARE, which only a beginning build conflicts with
+-- (worker_begin_release holds its tenant FOR UPDATE, and waits for nothing the claim holds), then the
+-- building releases'. A build that began before is therefore seen here: what it has recorded stays, and
+-- if it records later it waits for this claim and is told that the file is being deleted. One that
+-- begins after waits for this claim, and is told the same. The claim and its files are then written in
+-- one update, which waits for nobody. One claim runs at a time (a lock tried, never waited for), since
+-- two of them could otherwise each wait for what the other holds.
 -- worker_keep_release_entries locks in id order; nothing else here writes more than one row that
 -- another writer also locks.
 --
@@ -276,6 +280,7 @@ as $$
 declare
   v_expired uuid[];
   v_claimed uuid[];
+  v_files uuid[];
   v_previous uuid[];
   -- { "<release id>": ["<site id>", …] }, for the releases a switched tenant loses at the deadline.
   v_unsettled jsonb;
@@ -323,38 +328,37 @@ begin
     return;
   end if;
 
-  -- The media of each claimed release that no unexpired release of its tenant references.
+  -- The files that may go: of the claimed releases, and referred to by no release that stays. Locked in
+  -- id order before anything is written, and every one: a file without a public path now may be given
+  -- one by a build before the update below, which must not be the first to lock it.
+  select pg_catalog.array_agg(distinct u) into v_files
+  from cms.releases r
+  cross join lateral pg_catalog.unnest(r.public_assets) as u
+  where r.id = any (v_claimed)
+    and not exists (select 1 from cms.releases k
+                    where k.tenant_id = r.tenant_id and k.cleaned_at is null
+                      and not (k.id = any (v_expired)) and u = any (k.public_assets));
+  perform 1 from cms.assets a where a.id = any (v_files) order by a.id for no key update;
+
+  -- From here on no build of these tenants can begin, and those made while this waited are seen (see
+  -- the header): what they refer to stays. The releases are written once: a second update of a row this
+  -- transaction has written would check its foreign key again.
+  perform 1 from cms.tenants t
+  where t.id in (select r.tenant_id from cms.releases r where r.id = any (v_claimed))
+  order by t.id
+  for key share;
+  perform 1 from cms.releases b where b.status = 'building' order by b.id for update;
   update cms.releases r
   set cleanup_claimed_at = pg_catalog.now(),
       cleanup_assets = coalesce((select pg_catalog.array_agg(distinct u order by u)
                                  from pg_catalog.unnest(r.public_assets) as u
-                                 where not exists (select 1 from cms.releases k
+                                 where u = any (v_files)
+                                   and not exists (select 1 from cms.releases k
                                                    where k.tenant_id = r.tenant_id
                                                      and k.cleaned_at is null
                                                      and not (k.id = any (v_expired))
                                                      and u = any (k.public_assets))), '{}')
   where r.id = any (v_claimed);
-
-  -- In id order, before any is written, and every one: a file without a public path now may be given one
-  -- by a build before the update below, which must not be the first to lock it.
-  perform 1
-  from cms.assets a
-  where exists (select 1 from cms.releases r
-                where r.id = any (v_claimed) and r.tenant_id = a.tenant_id and a.id = any (r.cleanup_assets))
-  order by a.id
-  for no key update;
-
-  -- The releases made while this waited (see the header): what they refer to stays.
-  perform 1 from cms.releases b where b.status = 'building' order by b.id for update;
-  update cms.releases r
-  set cleanup_assets = coalesce((select pg_catalog.array_agg(u order by u)
-                                 from pg_catalog.unnest(r.cleanup_assets) as u
-                                 where not exists (select 1 from cms.releases k
-                                                   where k.tenant_id = r.tenant_id
-                                                     and k.cleaned_at is null
-                                                     and not (k.id = any (v_expired))
-                                                     and u = any (k.public_assets))), '{}')
-  where r.id = any (v_claimed) and r.cleanup_assets <> '{}';
 
   update cms.assets a
   set public_path = null

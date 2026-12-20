@@ -627,7 +627,7 @@ Editor           CMS app (editor route)       Worker (privileged)               
 - **What lists nobody:** a file no published entry uses, and a version the latest release tried and left out (`left_out`), whose entry has its own alert.
 - **A failed build** is tried again on the usual schedule; a change made after it may build at once.
 - A move is found by this rule or by §5.1's, and built once for both. A publish that builds first carries whatever was waiting.
-- `housekeeping_off` waits for its switch in the same way: where it is on, and `retention_expiry` too, the tenant isn't listed for a housekeeping release (§7.2). **It isn't to be turned on before the hour's alert for an unconfirmed withdrawal (§7.4) has a source other than that listing.**
+- `housekeeping_off` waits for its switch in the same way: where it is on, and `retention_expiry` too, the tenant isn't listed for a housekeeping release (§7.2). The hour's alert for an unconfirmed withdrawal doesn't depend on that listing (§7.4).
 
 With no switch on, the selection lists exactly the tenants it listed before.
 
