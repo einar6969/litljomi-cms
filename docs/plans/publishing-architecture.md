@@ -1,0 +1,426 @@
+# Publishing architecture: decision and staged plan
+
+**Status: approved by Einar on 2026-12-20 (decision 107). Stages 0, 1, 2a, 3a, 4a and 5 are authorized through production deployment; every activation (2b, 3b, 3c, 4b, the cleanup) and stage 6 wait for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
+
+The publication history and timeline redesign is a separate initiative. It reads what this one records and is not planned here.
+
+**Sections:** 1 The decision · 2 Target architecture · 3 Details settled · 4 Whose decision · 5 How the work runs · 6 Stages · 7 Stop rules · 8 Activation gates · 9 Out of scope · 10 Evidence · 11 Progress
+
+---
+
+## 1. The decision (decision 107)
+
+Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them.
+
+1. **An entry's content is published explicitly.** The commit of §6.2 is unchanged: every publish writes a revision.
+2. **Shared website properties propagate by themselves:** a file's details that the build reads (focal point, caption, credit, default alt text where a use relies on it) and manual order. The saved change is the act of publication; a release follows.
+3. **Four records are kept apart:** a revision is content; a publication event is a request and its outcome; a release is what was delivered for a tenant; a proof is what a site was shown to hold.
+4. **„Send again“ is an operation of its own.** It writes no revision, moves no pointer and changes no publication time. It asks for a release and proves the entry's current content.
+5. **Proof follows what changed.** After any release, every entry whose delivered record changed is proven on every active site, whoever or whatever caused the release. Order is proven on the pages a module declares.
+6. **State is known, not inferred from time.** Shared state carries versions; a release records the versions it read. Pending and confirmed are derived from those and from proofs only. Unknown counts as pending.
+7. **Replaced public content expires.** A superseded release, and the media only it used, leaves public storage after a one-hour grace period and within two hours, with no further release. Media that any still-public release refers to is kept.
+8. **Editors get a narrow activity record** of their own tenant. The audit log stays console-only. Every publication stays individually recorded.
+9. **Recovery of shared state** is an immediate undo that never overwrites a later change, and the operator's reading of the audit log. No per-file value history.
+10. **Operational parameters, not guarantees:** a 30-second quiet period, a 120-second maximum batching wait, at most one automatic release per tenant per minute.
+11. **Deferred until a concrete need:** release markers and any SDK change. Icelandic terms are settled with the interface work.
+
+**What this amends.** Each amendment is made in the architecture in the same change as the code that makes it true.
+
+| Where | Change |
+|---|---|
+| §4.3, §4.5 | New tenant tables and their grants (section 3.9); `assets` gains a version it cannot be given by a caller |
+| §5.1, decision 89 | A move still needs no publish; it is detected by an order version, not from the audit log and a margin. A maximum wait is added |
+| §5.6 | A file's details reach the site without a publish |
+| §6 | „Send again“: its guarantee, beside publish and unpublish |
+| §7.1 | A release records what it read and what it changed. The housekeeping release is retired (stage 3c) |
+| §7.2, decision 51.4 | Retention by expiry, for all superseded content: one hour of grace, two hours at most |
+| §7.4 | Proof by change, order proof, and a status that speaks of the content now delivered |
+| §4.7 | The activity record, beside the audit log and never in its place |
+
+---
+
+## 2. Target architecture
+
+### 2.1 Records
+
+| Record | What it is | Where |
+|---|---|---|
+| Content version | An entry's document at one draft version. Equal draft version means equal content | `drafts.version`, `revisions.draft_version` (exist) |
+| Revision | An immutable copy made by a publish commit | `revisions` (unchanged) |
+| Publication event | A request to publish, withdraw or send again, with its outcome | `publish_requests` (one new action) |
+| Release | A snapshot of everything delivered for a tenant, with what it read and what it changed | `releases` (+ inputs), `release_changes` (new) |
+| Proof | Per site and entry, the content the site was shown to hold; per site and type, the order | `site_entry_proofs`, `site_order_proofs` (new) |
+| Shared state | A file's details; a type's manual order | `assets` (+ version), `type_orders` (new) |
+| Activity | What editors may read of their tenant's operations | `activity` (new) |
+
+### 2.2 Operations
+
+| Operation | Revision | Event | Release | Proof |
+|---|---|---|---|---|
+| Publish | New | `publish` | At once (fast path) | The entry's pages show the new hash; other changed entries follow |
+| Send again | None | `redeliver` | At once (fast path) | The entry's pages show the current hash |
+| Withdraw | None | `unpublish` | At once | The entry's pages no longer show it |
+| Restore from a publication | None (a draft save) | Activity | None until published | None |
+| Move | None | Activity | By the sweep, batched | Order proof on declared pages |
+| File details changed | None | Activity | By the sweep, batched | Changed entries' pages show their new hash |
+| System retry | None | None: an attempt on a delivery or proof | Only if the build failed | As the original |
+
+### 2.3 Lifecycle of a publication event
+
+`pending` → `validating` → `committed` → released (in a delivered release) → notified (per site) → proven (per site).
+
+- Before the commit it can end `failed_validation`, `superseded`, `rejected` or `failed`. None of these is a publication.
+- After it, a delivery can be retrying, unconfirmed or exhausted (§7.4, unchanged).
+- A system retry is never an event. An editor's „Send again“ is.
+- A restoration is a draft operation. It shows as a publication only once published.
+
+### 2.4 Guarantees, in their target form
+
+1. **Commit.** As §6.2 today, unchanged.
+2. **Send again.** Authorization is re-checked at its commit as for a publish. It commits only while the entry is published at the draft version the request names; otherwise it ends `superseded`. It writes no revision and changes neither the pointer nor a publication time. A newer request for the entry decides.
+3. **Release inputs.** A release's snapshot reads values and versions in one statement, and the release records those versions. Only a delivered release's record counts.
+4. **Shared-state status.** Pending: the saved version is above what the latest delivered release recorded, or that release recorded nothing. Delivered: it is not. Confirmed: every entry that release changed, or the order it carried, is proven on every active site.
+5. **Proof.** An entry is shown as on the site only when, for every active site, the proven hash is the hash of its record in the latest delivered release. Order is confirmed only by the rule of section 3.1. A check that can't be made is never a confirmation.
+6. **Automatic releases.** Only for a change in scope (decision point 2) to something a published entry uses. One build per tenant at a time. A publish is never delayed by one. Failure follows the existing retry schedule and alerts.
+7. **Retention.** A superseded release and the media only it used are deleted when its successor was delivered at least an hour ago and every active site has proven the successor, and at two hours regardless, with one alert per unsettled site. Media that a release still public refers to is never deleted.
+8. **Activity.** Tenant rows under the membership policy, written only by the database in the operation's own transaction, never updated or deleted by a role, the actor never taken from the caller. It holds no content values.
+
+---
+
+## 3. Details settled
+
+### 3.1 Order proof
+
+**Declaration.** For a manually ordered type, a module may declare ordered pages, computed from the release as its checks are: for each page, the exact sequence of entry ids it must show. Paging and partial lists ("the first six") are the module's to state as that exact sequence.
+
+**The check passes only when all of this holds:**
+
+1. The page answers 200 and the marker scan reached its end.
+2. Among the page's markers, only those of the type's entries are read, in document order.
+3. Repeats of one id directly after each other count once. The same id anywhere else twice is ambiguous: the check fails.
+4. The resulting sequence equals the declared one exactly. A missing entry, an extra entry of the type, or another order fails.
+
+**Document order and visual order.** The check proves document order. That it is what a visitor sees is the module's assertion, made once per page and verified when it is declared: a browser check on the site that compares the on-screen positions of the markers' elements with their document order, at desktop and phone widths. A page where the two differ, or that features an entry out of order, is not declared.
+
+**States.** Confirmed · not confirmed, retried on the usual schedule · nothing declared, shown as delivered and not confirmed. A move never reads as confirmed without rule 4 passing.
+
+### 3.2 Versions
+
+- `assets.details_version`, raised by trigger whenever a field the build reads changes, with `details_changed_at` and `details_pending_since` for batching only.
+- `type_orders (tenant_id, type, version, changed_at, pending_since)`, raised by `move_entry` inside the lock that already serializes a type's moves, so versions commit in order.
+- `releases.inputs`: the versions the snapshot read, stored from the same statement's result.
+- **Which file fields the build reads** is established by a test in stage 1 that changes each one and compares bundles. A field that never changes a bundle still raises the version; the release it causes changes nothing and is harmless.
+- **Before stage 1,** a release has no inputs. That reads as unknown, so pending: each tenant gets at most one catch-up release when automatic releases are switched on.
+
+### 3.3 Proof by change
+
+- At the end of a build the worker compares the new bundle with the one it replaces and records, per entry, added, changed or removed, with the new hash (`release_changes`). It also records which types' order versions moved.
+- Entries of the release's own requests are proven as today, in the same time. Publishing latency does not change.
+- Other changed entries get a proof row. Up to a fixed number are checked in the same delivery, pages fetched once however many entries share them; the rest by the sweep, a few a minute, on the existing retry schedule and alert.
+- A newer release that changes an entry again resets its proof to the new hash.
+- Entries delivered before stage 1 have no change record. Their status falls back to today's request-based status until their next change.
+
+### 3.4 Retention by expiry
+
+- The claim's rule changes from "the second newer delivered release is an hour old" to "the next newer delivered release is an hour old and settled on every active site, or two hours old".
+- The media rule is unchanged and already right: a file is deleted only when no unexpired release refers to it.
+- What a delivery's retry needs from the replaced release is stored when the delivery is first made, as unconfirmed withdrawals already are, so no retry reads a deleted bundle.
+- **Dry run first:** a read-only function lists what the new rule would claim; the sweep logs it beside what the current rule claims. Nothing is deleted by the new rule until the gate in section 8.
+
+### 3.5 Automatic releases
+
+- The sweep lists an active tenant with pending shared state (section 2.4, point 4) when the last change is 30 s old, or the first pending change is 120 s old, and the tenant's last release began at least 60 s ago.
+- The three numbers are constants in the worker, passed to the database, changed by an ordinary pull request.
+- A tenant is listed this way only while the switch `shared_releases` is on for it (section 3.10). Without it the selection lists exactly what it lists today.
+- Moves use the same rule through `type_orders`. The audit-log read and the 15-second margin stay in place until stage 4b is proven, then leave in a later cleanup.
+- Only the sweep starts an automatic release, never the fast path.
+
+### 3.6 Send again
+
+- `publish_requests.action` gains `redeliver`. `api.request_redeliver(entry)` asks; `api.worker_commit_redeliver(request)` commits under the same locks and re-checks as a publish, and names the published revision on the request.
+- The build links it like any committed request. Its proof is the entry's current hash on its pages.
+- An old worker never creates one. If code is rolled back while one waits, it ends `failed` with one alert; the rollback step checks for that first.
+- `request_redeliver` refuses, in the database, while the switch `send_again` is off for the entry's tenant.
+
+### 3.7 Undo of a file's details
+
+- A new save returns the version it produced. Undo sends the earlier values with that version; the database applies them only if the file is still at it, and answers a conflict otherwise. A later change by anyone is never overwritten.
+- The earlier values are held by the browser for that visit only. Nothing is stored.
+- The conditional restore refuses, in the database, while the switch `asset_undo` is off for the file's tenant.
+
+### 3.8 Activity
+
+| Kind | Holds |
+|---|---|
+| `entry.created`, `entry.moved`, `entry.trashed`, `entry.untrashed` | Entry, type |
+| `entry.deleted` | Type only |
+| `draft.restored` | Entry, the source revision, the draft version that resulted |
+| `asset.uploaded`, `asset.trashed`, `asset.untrashed`, `asset.deleted` | File (none for a deleted one) |
+| `asset.details_changed` | File, which fields, the version reached |
+
+- **Attribution:** the session's user, set by the database; none means the system. Names are resolved as decision 95 resolves a publisher's.
+- **Restoration:** `api.restore_draft` saves through `save_draft` and writes the row in one transaction. A later publish of that same draft version is that restored content, unchanged. The source is what the application asserts; the record is attribution inside a tenant, not evidence.
+- **Retention:** kept for the tenant's life. An item's rows go with its permanent deletion, except the deletion row.
+- **Publications are not copied into it.** They are read from `publish_requests`, each one individually.
+- **No consumer is built here.** What the history and the start page show is the UI initiative's.
+
+### 3.9 New tables and grants (amend §4.3 and §4.5)
+
+| Table | `authenticated` | `service_role` |
+|---|---|---|
+| `type_orders` | `SELECT`; `INSERT`, `UPDATE` through `move_entry` | The same, for the CLI's moves; clears `pending_since` |
+| `release_changes`, `site_entry_proofs`, `site_order_proofs` | `SELECT`, own tenants | Written by the worker |
+| `activity` | `SELECT`, own tenants; `INSERT` through triggers and `restore_draft`, actor forced | `INSERT` for system events |
+| `assets` | No new column grant: the trigger sets the version | `UPDATE (details_pending_since)` |
+
+All are tenant tables under rule 3: `tenant_id`, composite keys, RLS by membership, no platform-admin clause. The catalog tests assert them. `feature_switches` (section 3.10) is the one table here that is not a tenant table.
+
+### 3.10 Switches: dark means refused by the database
+
+Behaviour that waits for an activation is not merely uncalled. The database refuses it.
+
+- `cms.feature_switches (feature, tenant_id)`: a row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all. No row, which is how every migration leaves it, means off.
+- **No API role can write it:** no `INSERT`, `UPDATE` or `DELETE` for `authenticated` or `service_role`. A member reads the rows of their own tenants and the rows for all; the worker reads every row.
+- **Every dark operation asks it inside the database,** in the function that would act: a request to send again, a conditional restore of a file's details, the claim under the new expiry rule, the listing of a tenant for an automatic release, leaving a tenant out of housekeeping, and the status that speaks of delivered content. Off, each either refuses or behaves exactly as today, and a test holds each to that.
+- **An activation is one statement by the database's owner,** shown to Einar as written and run on his word (`CLAUDE.md`): one `insert`. Taking it back is one `delete`. Neither is a migration, and no deployment is needed.
+- **A demo-only activation** is the same statement with `demo`'s tenant id. That is how automatic releases, expiry and the rest are verified on production before any client has them.
+
+| Switch | Turns on | Activation |
+|---|---|---|
+| `status_by_content` | The editor's status requires proof of the content now delivered | 2b |
+| `retention_expiry` | The sweep claims by the new expiry rule | 3b |
+| `housekeeping_off` | The tenant is no longer listed for a housekeeping release | 3c |
+| `shared_releases` | The sweep releases pending shared state by itself | 4b |
+| `send_again`, `asset_undo` | The two new editor operations | Stage 6 |
+
+---
+
+## 4. Whose decision
+
+**Einar's:**
+
+- Decision 107 and the amendments in section 1.
+- Every production deploy, unless he authorizes them as part of this initiative (section 5.4).
+- Every activation in section 8, on the evidence named there.
+- All editor-facing copy and the look of stage 6.
+- Withdrawing the worker's read of the audit log (the cleanup after stage 4b), since it changes a production grant.
+- Anything a stop rule names.
+
+**Engineering, settled by the session:** names of tables, columns, functions and files; whether a table is new or an existing one is extended; the fixed numbers of section 3.3; test design; the shape of the dry run's log; which pages each module declares, once verified; the order of work inside a stage.
+
+---
+
+## 5. How the work runs
+
+### 5.1 Branches and landing
+
+- Every stage brings a migration, so stages land one after another, each through its own pull request, up to date with `main`.
+- Work inside a stage that is built side by side lands through that stage's one branch.
+- One worktree and one stack slot per session at a time. A slot another session holds is never stopped or reset.
+
+### 5.2 Review, by risk
+
+| Stage | Reviews |
+|---|---|
+| 0 | One independent review (an architectural decision) |
+| 1 to 5 | Independent security review and independent check against the architecture, every stage: each has migrations, grants or RLS, and `privileged/` code |
+| 6 | Einar's look and copy batch; an independent review of the behaviour behind the controls |
+| Each activation | The stage's reviews already cover the switched-on behaviour; the activation itself is the one statement Einar approves |
+
+Three rounds without a PASS on one stage: stop.
+
+### 5.3 Verification, per stage
+
+- Unit, database (`pnpm db:test`) and integration tests of what changed; typecheck and lint.
+- The upgrade rehearsal of [operations.md](../operations.md), section 8, in full: rows first, the new migrations without a reset, the old code on the new database, then the new code.
+- The full browser suite once on the stage's branch, and the specs of what changed after fixes.
+- CI green on the commit that merges.
+
+### 5.4 Deploying
+
+- By [operations.md](../operations.md), section 8, with nothing between `db push` and the push to `production`.
+- **Dark by default.** New behaviour ships refused by the database until its switch is on (section 3.10). An activation is one approved statement, per tenant or for all, so taking it back needs neither a migration nor a deployment.
+- After each deploy: one publish, one unpublish and one publish again on `demo`, each reaching its proven state; the security advisor clean; the next sweeps without a failed step.
+- A deploy made while this plan's authorization is in force follows section 7 without exception.
+
+### 5.5 Rollback
+
+- **Code:** move `production` back to the previous release commit, by section 8's rollback. Migrations stay; every stage's rehearsal has shown the previous code working on the new database.
+- **Behaviour:** delete the switch's row.
+- **A rollback under stop rule 7** is authorized by Einar's approval of this plan, for the stages he authorized. It follows [operations.md](../operations.md), section 8, "Rolling back", and is reported at once.
+- **Never:** a migration undone, a row rewritten, a release pointer moved back.
+
+---
+
+## 6. Stages
+
+### Stage 0: the decision
+
+- **Does:** records decision 107 in `decisions.md` and commits this plan.
+- **Accepted when:** the pull request has its review and is merged.
+
+### Stage 1: what a release read and changed; the activity record
+
+- **Depends on:** stage 0.
+- **Migration:** `assets` version columns and trigger; `type_orders` and its use in `move_entry` (a new function beside the old); `releases.inputs`; `release_changes`; a new snapshot function that returns and stores versions; `activity`, its triggers and `api.restore_draft`.
+- **Code:** the build calls the new snapshot, compares bundles and records changes; restore calls `restore_draft`; the editor's move calls the new function.
+- **Editors see:** nothing new.
+- **Compatible with:** the previous worker, which keeps calling the old snapshot and `move_entry`. A move made by old code raises no order version; that is covered because stage 4 treats a tenant without recorded inputs as pending, and the audit-log rule stays until then.
+- **Accepted when:**
+  - a test changes each file field in turn and the recorded version and the bundle agree on which matter;
+  - concurrent moves and a build give a release whose recorded order version is exactly the moves it contains;
+  - a write that commits during a build is above the recorded version afterwards;
+  - `release_changes` equals an independent comparison of two bundles, for added, changed, removed and unchanged entries;
+  - each activity kind is written once, by the right actor, in the operation's transaction, and no role can update, delete or forge one;
+  - the catalog tests assert the new tables and grants; the security advisor is clean.
+- **Checkpoint after deploy:** on `demo`, a publish records inputs and one change; a caption change raises the file's version; a move raises the type's; each writes its activity row.
+- **Rollback:** code only.
+
+### Stage 2a: proofs in shadow
+
+- **Depends on:** stage 1 deployed.
+- **Migration:** `site_entry_proofs`, `site_order_proofs` and the worker's functions to claim and record them.
+- **Code:** proof rows for changed entries; the order check of section 3.1; module declarations for `demo` only. The status an editor sees is untouched.
+- **Accepted when:**
+  - for an entry with a request, the proof row and the existing live status agree in every integration case, misses and retries included;
+  - a change from outside an entry (a caption, a referenced entry's title) produces a proof for that entry and no other;
+  - the order check fails on each of: a missing entry, an extra one, a swapped pair, a non-adjacent duplicate, an incomplete scan, a page that isn't 200; and passes on an exact sequence, a declared partial list and a declared page of a paged list;
+  - publishing time on the local stack is within noise of `main`.
+- **Rollback:** code only.
+
+### Stage 2b: status by content (activation)
+
+- **Depends on:** the gate in section 8.
+- **Does:** the editor's status requires the proof of the content now delivered; client modules declare their ordered pages, each verified for document and visual order on the live site, read-only.
+- **Editors see:** an entry can read „Bíður eftir vefnum“ or „Ekki staðfest á vef“ after a change made elsewhere reached it. Existing words; a line in the editor changelog.
+- **Accepted when:** the full browser suite passes, and every state an entry can reach has a test for the words it shows.
+- **Rollback:** delete the switch's row.
+
+### Stage 3a: retention in dry run
+
+- **Depends on:** stage 2a deployed.
+- **Migration:** `feature_switches`; the read-only preview of the new expiry rule; the new claim function beside the old, which claims by the new rule only for tenants whose switch is on and by today's rule for the rest.
+- **Code:** the sweep logs the preview beside the current claim; deliveries store what a retry needs from the replaced release.
+- **Accepted when:**
+  - the preview never names the current release, a building one, or a release whose successor is under an hour old;
+  - a file that a still-public release refers to is never in its media list, shown with two releases sharing a file;
+  - at two hours with a site unsettled, it names the release and an alert is due once;
+  - a retry of a delivery succeeds after the replaced bundle is gone;
+  - with no switch row, the new claim returns exactly what the current one returns;
+  - **rollback after real deletion:** on a local stack with the switch on, the sweep deletes a superseded bundle and the media only it used; then the code `production` runs today saves, publishes, unpublishes, builds, retries an unconfirmed delivery and runs its housekeeping against that database and storage. What it cannot do is written into the rollback procedure, and reported, before 3b is asked for.
+- **Rollback:** code only.
+
+### Stage 3b: expiry on; stage 3c: housekeeping off (activations)
+
+- **Depends on:** the gates in section 8, in that order.
+- **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
+- **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
+- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code can and cannot do once bundles have been deleted is as stage 3a established.
+
+### Stage 4a: automatic releases, built dark
+
+- **Depends on:** stage 1 deployed.
+- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters; the worker's clearing of `pending_since`.
+- **Accepted when:**
+  - quiet period, maximum wait and minimum interval each hold in a test that moves the clock;
+  - a publish that builds first carries the pending change, and no second release follows;
+  - a failed build leaves the change pending and it is built on the retry schedule;
+  - a file no published entry uses, and a suspended tenant, cause nothing;
+  - with no switch row, the function lists exactly what the current one lists, and with a row for one tenant, only that tenant is listed for shared state.
+- **Rollback:** code only.
+
+### Stage 4b: automatic releases on (activation)
+
+- **Depends on:** 2b and 3b active; the gate in section 8.
+- **Order:** `demo` alone first, by its own switch row, verified as the gate says; then all tenants.
+- **Editors see:** a file's details and a new order reach the site within about two minutes. A line in the editor changelog.
+- **The library's copy changes with the activation, not later.** Its two sentences about "the next publish" would mislead from that moment. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
+  - „Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.“
+  - „Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.“
+- **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again.
+
+### Stage 5: „Send again“ and undo, the back end
+
+- **Depends on:** stage 2a deployed.
+- **Migration:** the widened action; `request_redeliver`, `worker_commit_redeliver`; the file save that returns its version and the conditional restore.
+- **Accepted when:**
+  - „Send again“ writes no revision, changes no pointer or time, and ends `superseded` when the entry was withdrawn or published anew meanwhile;
+  - it is refused for a non-member and for an inactive tenant, at request and at commit;
+  - an undo after another editor's change answers a conflict and changes nothing.
+  - with no switch row, a request to send again and a conditional restore are refused by the database for every caller.
+- **Rollback:** code only, after checking that no `redeliver` request is waiting.
+
+### Stage 6: the interface
+
+- **Depends on:** stages 4b and 5.
+- **Does:** „Birta“ only when something is unpublished; „Send again“ and a retry on a failed delivery; the pending and confirmed state on a file and for order; the undo; the library's copy.
+- **Needs Einar:** the copy batch and the look, before it merges.
+
+### Cleanup
+
+After stage 4b has held for the period in section 8: remove the audit-log rule for moves and the 15-second margin, and, with Einar's word, withdraw the worker's read of the audit log's moves.
+
+---
+
+## 7. Stop rules
+
+Stop, leave production as it is, and report, when any of these holds:
+
+1. A change would break a Guarantee that section 1 does not amend, or the code is found to break one already.
+2. A migration can't be additive: a drop, a changed signature, a lost column, a row rewritten.
+3. Anything would change production data other than by ordinary use or an additive migration. No backfill is planned; if one seems needed, that is this rule.
+4. The upgrade rehearsal fails, or the previous code fails on the upgraded database.
+5. A security review finds a Critical or Major that the approved design can't absorb, or three rounds pass without a PASS.
+6. A test fails and the cause isn't established. Nothing is skipped, loosened or rerun until green.
+7. After a deploy, the check of section 5.4 fails: roll back first, then stop.
+8. Production is not in a normal state before a deploy: a failed release unexplained, a sweep step failing, a failed run on `main`.
+9. A shadow or dry-run result disagrees with the current mechanism and the cause isn't established.
+10. The work would need a change in a client's site repository, a client's content, or a client's tenant.
+11. The work would need new copy, or would change how a screen looks, outside stage 6.
+12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Every activation is Einar's, on the gate's evidence.
+13. Two rules that bind conflict, or the plan doesn't fit what the code turns out to be.
+
+Trying things is done on `demo` or a local stack only.
+
+---
+
+## 8. Activation gates
+
+Each is Einar's to give, on this evidence, read from production as counts only. **The periods and counts are minimums, not deadlines:** an activation is asked for when its evidence is complete and convincing, however long that takes, and never because a period has ended.
+
+| Activation | Evidence |
+|---|---|
+| 2b | 2a live for 48 hours and 30 delivered releases over at least two tenants; every proof row for a requested entry agrees with its live status; every disagreement explained |
+| 3b | 3a live for 72 hours and at least 10 releases named by the preview, each one checked against the three invariants of stage 3a |
+| 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page |
+| 4b for `demo` | 2b and 3b active |
+| 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
+| Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
+
+---
+
+## 9. Out of scope
+
+The history and timeline redesign · release markers and any SDK or site change · a value history for files · splitting the bundle and targeted revalidation · schema changes that leave unchanged entries reading as changed · folding or hiding any publication.
+
+---
+
+## 10. Evidence (production, read 2026-12-20, counts only)
+
+- 771 revisions; 163 of 520 consecutive pairs identical, 52 of them a client's publish straight after a library change.
+- 797 releases, one failed; 130 delivered with no publish behind them. Builds take 1–2 s at the median; a publish is proven in 3–6 s.
+- 9 of 724 site deliveries unconfirmed, none on DLD's 501.
+- 334 library changes; on DLD the next release came after 20 s at the median, 16 waited over an hour, one on LABAK 18 days; 39 went out on someone else's or an automatic release.
+- Housekeeping runs only after an unpublish or removed media, so text removed by an ordinary edit stays in the previous public bundle until the tenant's next release.
+
+---
+
+## 11. Progress
+
+Kept current while the work runs. The pull requests and commits are the record of what was done.
+
+| Stage | State |
+|---|---|
+| 0 | In progress |
+| 1, 2a, 3a, 4a, 5 | Authorized, not started |
+| 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |
