@@ -434,6 +434,23 @@
     margin-left: -8px;
   }
 
+  /* Where the card is narrow, an invitation's „Senda aftur“ stands under its words, not beside them. */
+  @container account (max-width: 559px) {
+    .acct-person:has(> .btn) {
+      flex-wrap: wrap;
+      row-gap: 8px;
+    }
+
+    .acct-person:has(> .btn) .acct-person-t {
+      flex-basis: calc(100% - 104px);
+    }
+
+    .acct-person > .btn {
+      order: 1;
+      margin-left: 54px;
+    }
+  }
+
   .acct-is-expired {
     color: var(--warn);
   }
