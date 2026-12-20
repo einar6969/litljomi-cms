@@ -97,6 +97,8 @@ export interface StructureItem {
   create?: string;
   /** On a list: the type's icon, where the editor offers to make one. */
   icon?: EntryIcon;
+  /** On a list: `false` leaves it out of the start page's „Ný færsla“. The list's own button and the search still offer it. */
+  createOnHome?: false;
   /** On a list: the single page that introduces it on the site, edited in place above the list. */
   intro?: StructureIntro;
 }
@@ -257,7 +259,7 @@ function checkStructure(m: ModuleManifest): void {
     if (seen.has(item.type)) throw new Error(`structure: type "${item.type}" is listed twice`);
     seen.add(item.type);
     if (blank(item.label)) throw new Error(`structure: type "${item.type}" has no label`);
-    if (item.singleton && (item.views ?? item.create ?? item.icon) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, create or icon`);
+    if (item.singleton && (item.views ?? item.create ?? item.icon ?? item.createOnHome) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, create, icon or createOnHome`);
     if (item.create !== undefined && blank(item.create)) throw new Error(`structure: type "${item.type}" has an empty create`);
     if (item.icon !== undefined && !ENTRY_ICONS.includes(item.icon)) throw new Error(`structure: type "${item.type}" has an unknown icon "${item.icon}"`);
     if (item.views !== undefined && (item.views.length === 0 || new Set(item.views).size !== item.views.length || item.views.some((view) => !ENTRY_VIEWS.includes(view))))

@@ -23,9 +23,10 @@ vi.mock('@/lib/tenant', () => ({
   isActive: (row: { status: string }) => row.status === 'active',
 }));
 const moduleTypes: Record<string, string> = vi.hoisted(() => ({ news: 'Frétt', notice: 'Tilkynning' }));
+const extra = vi.hoisted(() => ({ structure: [] as object[] }));
 const website = vi.hoisted(() => ({ id: null as string | null }));
 vi.mock('@/modules/registry', () => ({
-  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }], types: [] }),
+  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, ...extra.structure], types: [] }),
   getType: (slug: string, type: string) => (slug === 'acme' && moduleTypes[type] ? { name: type, label: moduleTypes[type] } : undefined),
   getAnalyticsWebsiteId: () => website.id,
 }));
@@ -114,6 +115,7 @@ beforeEach(() => {
   missingAlt.calls = [];
   missingAlt.answer = [2];
   tenant.current = ACTIVE;
+  extra.structure = [];
   website.id = null;
   summary.calls = [];
   people.calls = [];
@@ -134,6 +136,11 @@ describe('the tenant home', () => {
     expect(html).toContain('data-new-entry="news"');
     expect(html).toContain('data-activity=""');
     expect(html).toContain('data-editors=""');
+  });
+
+  it('leaves a list out of „Ný færsla“ when the module says so', async () => {
+    extra.structure = [{ type: 'staff', label: 'Starfsfólk', createOnHome: false }, { type: 'work', label: 'Verk' }];
+    expect(await render()).toContain('data-new-entry="news,work"');
   });
 
   it('greets the editor by the first word of their full name, by the hour the page is rendered', async () => {

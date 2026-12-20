@@ -20,6 +20,21 @@ const openPicker = async (page: Page) => {
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  'start-new': {
+    path: '',
+    open: async (page) => {
+      await page.getByRole('button', { name: t.entries.new }).click();
+      await expect(page.getByRole('menuitem').first()).toBeVisible();
+    },
+  },
+  'search-create': {
+    path: '',
+    open: async (page) => {
+      await page.keyboard.press('ControlOrMeta+k');
+      await page.getByRole('combobox').fill('starfsm');
+      await expect(page.getByText(t.search.creates)).toBeVisible();
+    },
+  },
   list: { path: '/project' },
   entry: { path: project },
   workspace: { path: '/home' },

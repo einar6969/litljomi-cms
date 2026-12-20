@@ -11,7 +11,7 @@ import { tenantMetadata } from '@/editor/page-title';
 import { countLibraryFiles } from '@/editor/server/library';
 import { loadTenantOverview } from '@/editor/server/tenant-overview';
 import { resolveTopPages } from '@/editor/server/top-pages';
-import { newEntryTypes, structureLabel } from '@/editor/structure';
+import { homeEntryTypes, structureLabel } from '@/editor/structure';
 import { t } from '@/i18n/is';
 import { loadSummary } from '@/lib/analytics/umami';
 import { currentUser } from '@/lib/auth/session';
@@ -77,7 +77,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
     },
     { exclude: shown, since: new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000) },
   );
-  const newTypes = newEntryTypes(structure);
+  const newTypes = homeEntryTypes(structure);
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
     <>
