@@ -380,13 +380,21 @@ describe('settling against a change made at the same moment (api.worker_settle_r
     const first = files[0]!;
     const rest = files.slice(1);
     await published('event', event('Þrjár myndir', { program: { gallery: files.map((id, i) => ({ _key: `g${i}`, value: { _ref: id, _kind: 'asset', alt: 'Alt' } })) } }));
-    // The first by id is written last, so in the table's own order it comes after the others.
-    for (const id of [...rest, first]) await rpc('update_asset_text', { p_asset_id: id, p_default_alt: null, p_caption: 'Texti', p_credit: null });
+    for (const id of files) await rpc('update_asset_text', { p_asset_id: id, p_default_alt: null, p_caption: 'Texti', p_credit: null });
     const result = await buildRelease(TENANT.demo, { db: withoutSettling() });
     expect(result.status, JSON.stringify(result)).toBe('delivered');
 
+    // The table's own order is made the opposite of the id order for the first file, and the worker's
+    // session may only read the table in its own order: the plan that deadlocked. (With an index, or
+    // the keys of the recorded versions, the rows can come in id order by luck.)
+    const isLast = async () =>
+      (await ownerQuery<{ last: boolean }>('select (select ctid from cms.assets where id = $1) > all (select ctid from cms.assets where id = any($2::uuid[])) as last', [first, rest]))[0]!.last;
+    for (let i = 0; i < 200 && !(await isLast()); i++) await ownerQuery('update cms.assets set public_path = public_path where id = $1', [first]);
+    expect(await isLast()).toBe(true);
+
     const holder = await pgAs('owner');
     const worker = await pgAs('service');
+    for (const path of ['indexscan', 'bitmapscan', 'nestloop', 'mergejoin']) await worker.query(`set local enable_${path} = off`);
     const other = await pgAs('owner');
     try {
       await holder.query('select 1 from cms.assets where id = $1 for share', [first]); // tx open, as a commit's lock
