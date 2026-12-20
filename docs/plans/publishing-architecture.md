@@ -1,6 +1,6 @@
 # Publishing architecture: decision and staged plan
 
-**Status: approved by Einar on 2026-12-20 (decision 107). Stages 0, 1, 2a, 3a, 4a and 5 are authorized through production deployment; every activation (2b, 3b, 3c, 4b, the cleanup) and stage 6 wait for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
+**Status: approved by Einar on 2026-12-20 (decision 107). Stages 0, 1, 2a, 3a, 4a and 5 are on production since that day, with no switch on (section 11); every activation (2b, 3b, 3c, 4b, the cleanup) and stage 6 wait for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
 
 The publication history and timeline redesign is a separate initiative. It reads what this one records and is not planned here.
 
@@ -308,6 +308,7 @@ Three rounds without a PASS on one stage: stop.
   - **A site that was switched off and on again:** its rows are from before, until the tenant's next release brings them up to date. Not proven until then. After more than a hundred releases away, its older rows stay although the release is marked opened: 2b reads a row older than its entry's newest change as not proven, whatever the mark says.
   - **An entry served from its previous projection, or left out** (`releases.error`): not proven by its old hash. Whoever reads a proof reads those too.
   - **A removed entry whose opening was lost, healed by a later release:** its checks can't be computed any more, so it ends `unconfirmed` though the site may be right.
+  - **After a restore, an entry withdrawn since the backup:** the tenant's next release looks for it as the backup had it, so it ends `unconfirmed` though it is rightly gone, and no release clears that without publishing it, which nobody may do ([operations.md](../operations.md), section 7, "The records of decision 107"). An entry that isn't published, with a row that expects it on the site: the row says nothing of the withdrawal. Whether it is gone is the withdrawal's own check (§7.4).
   - **A site that never accepts the latest release** (its notification keeps failing): its rows stay `pending` without end, and no attempt is counted. Pending is what they are. The delivery's own alert says what is wrong.
   - **A declared page that shows the type's entries twice** (a featured list and the full one): the order check fails for good, as `entry_repeated`, though the page may be right. Such a page must not be declared; an `unconfirmed` order with that reason is a fault in the declaration.
   - **A page that shows one entry twice, once with old content:** the entry's check passes when any of its markers carries the new hash. So has every live check since the first; the proofs inherit it. A confirmed entry means that the page holds the new content, not that it holds no old copy.
@@ -569,14 +570,15 @@ The history and timeline redesign · release markers and any SDK or site change 
 
 ## 11. Progress
 
-Kept current while the work runs. The pull requests and commits are the record of what was done.
+The pull requests hold what was done, the reviews and the checks. All of it on 2026-12-20; times are UTC.
 
 | Stage | State |
 |---|---|
-| 0 | In progress |
-| 1 | Built, in review (branch `claude/publishing-stage-1`): three migrations, the worker's record of what a release read and changed, restore through `restore_draft`. Not deployed |
-| 2a | Built, not reviewed (branch `claude/publishing-stage-2a`): the proofs of what a release changed and of a manual order, in shadow, with a second look at what a delivery proved; the order declared for `demo` only. Not deployed |
-| 4a | Built (branch `claude/publishing-stage-4a`): the selection `worker_tenants_to_release_v2`, the sweep's three numbers, the restore procedure's amendment. No switch row. Not deployed |
-| 3a | Built (branch `claude/publishing-stage-3a`, on 2a and 4a): the preview and its record `release_expiries`, the claim `worker_claim_release_cleanup_v2`, what is kept of a deleted bundle, the withdrawal alert's own source, and the rollback after real deletion. No switch row. Not deployed |
-| 5 | Built, not reviewed (branch `claude/publishing-stage-5`, on 3a): the action `redeliver`, its request and commit, a run-out proof's new start, `save_asset_details` and the conditional restore. No switch row, nothing in the editor calls them. Not deployed |
-| 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |
+| 0 | Merged (#240) |
+| 1 | Live since 09:05, 56fa264b (#241): what each release read and changed, the versions, the activity record |
+| 2a | Live since 11:10, 5ed721d7 (#242): proofs in shadow. **The gate for 2b counts from here** |
+| 4a, 3a | Live since 11:40, 93b63d02 (#243, #244): the selection for automatic releases, dark; the retention's dry run, which records and deletes nothing. **The gate for 3b counts from here** |
+| 5 | Live since 11:49, 544f07c5 (#245): „Send again“ and the undo, refused by the database |
+| 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
+
+**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b, the list "Before 3b", and the library's two sentences with 4b.
