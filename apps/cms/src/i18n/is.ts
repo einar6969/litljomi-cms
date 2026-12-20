@@ -174,9 +174,18 @@ export const is = {
     inactiveBody: 'Ekki er hægt að breyta efni þessa vefs eins og er.',
     contentTypes: 'Efnisflokkar',
     navigation: 'Efni vefsins',
-    greeting: 'Góðan daginn.',
-    // The greeting for an account with a name; `{name}` is the given name (Einar, 2026-12-15).
-    greetingNamed: 'Góðan daginn, {name}.',
+    // The start page's greeting by the hour in Reykjavík (editor/home/HomeView.tsx `greeting`), without
+    // and with the account's given name, `{name}` (Einar, 2026-12-15 and 2026-12-20).
+    greeting: {
+      day: 'Góðan daginn.',
+      evening: 'Gott kvöld.',
+      night: 'Gaman að sjá þig.',
+    },
+    greetingNamed: {
+      day: 'Góðan daginn, {name}.',
+      evening: 'Gott kvöld, {name}.',
+      night: 'Gaman að sjá þig, {name}.',
+    },
     // The tenant's start page, in its browser title, and its item in the sidebar.
     home: 'Yfirlit',
   },

@@ -6,6 +6,7 @@ import { altMissingLine, compactPillLabel, entryPill, formatOverviewTime, isSing
 import type { TenantOverviewData } from '@/editor/server/tenant-overview';
 import { editingHref, type NewEntryType } from '@/editor/structure';
 import { t } from '@/i18n/is';
+import { reykjavikParts } from '@/lib/icelandic-date';
 import { HelpDialog } from '@/ui/HelpDialog';
 import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
@@ -14,9 +15,14 @@ import { NewEntryMenu } from './NewEntryMenu';
 import { PendingActions } from './PendingActions';
 
 
-/** „Góðan daginn, Anna.“ for an account with a name, else „Góðan daginn.“ */
-export function greeting(givenName: string | null | undefined): string {
-  return givenName ? t.tenant.greetingNamed.replace('{name}', () => givenName) : t.tenant.greeting;
+/**
+ * The greeting by the clock in Reykjavík: „Góðan daginn, Anna.“ from 05:00, „Gott kvöld, Anna.“ from
+ * 18:00 and „Gaman að sjá þig, Anna.“ from midnight; for an account without a name, the same without it.
+ */
+export function greeting(givenName: string | null | undefined, now: Date): string {
+  const { hour } = reykjavikParts(now)!;
+  const time = hour < 5 ? 'night' : hour < 18 ? 'day' : 'evening';
+  return givenName ? t.tenant.greetingNamed[time].replace('{name}', () => givenName) : t.tenant.greeting[time];
 }
 
 /**
@@ -122,7 +128,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
         <div className="home-hello">
           {/* The page's h1 names the tenant, as every page's names itself; the greeting is the large line. */}
           <h1 className="kicker home-kicker">{tenantName}</h1>
-          <p className="greet home-greet">{greeting(givenName)}</p>
+          <p className="greet home-greet">{greeting(givenName, now)}</p>
           <p className="home-status">
             <span className={`home-dot home-dot-${waits ? 'wait' : band.tag ? 'live' : 'none'}`} aria-hidden="true" />
             <span>

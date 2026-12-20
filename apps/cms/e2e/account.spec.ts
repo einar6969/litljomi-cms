@@ -117,7 +117,7 @@ test('the „Nafn“ row: a name given here shows at once in the sidebar and the
   try {
     await signIn(page, email, PERSONA_PASSWORD);
     await page.goto('/t/demo');
-    await expect(page.locator('.greet')).toHaveText(t.tenant.greeting);
+    await expect(page.locator('.greet')).toHaveText(/^(Góðan daginn|Gott kvöld|Gaman að sjá þig)\.$/);
     await expect(page.getByTestId('account-name')).toHaveText(t.account.title);
 
     await page.goto('/t/demo/account');
@@ -151,7 +151,7 @@ test('the „Nafn“ row: a name given here shows at once in the sidebar and the
 
     await test.step('the start page greets by the first word of the name, and it lasts', async () => {
       await page.goto('/t/demo');
-      await expect(page.locator('.greet')).toHaveText('Góðan daginn, Jón-Gunnar.');
+      await expect(page.locator('.greet')).toHaveText(/^(Góðan daginn|Gott kvöld|Gaman að sjá þig), Jón-Gunnar\.$/);
       await expect(page.locator('h1.kicker')).toBeVisible();
       await page.reload();
       await expect(page.getByTestId('account-name')).toHaveText('Jón-Gunnar Ólafsson');

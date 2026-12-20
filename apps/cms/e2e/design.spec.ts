@@ -151,7 +151,7 @@ test.describe('labak: shell, list and news form', () => {
     await page.goto('/t/labak');
     // The start page's h1 is the seeded tenant name (tests/integration/src/seed.ts); the greeting is under it.
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Landssamband bakarameistara');
-    await expect(page.locator('.home-greet')).toHaveText(t.tenant.greeting);
+    await expect(page.locator('.home-greet')).toHaveText(/^(Góðan daginn|Gott kvöld|Gaman að sjá þig)\.$/);
     await shoot(page, 'tenant-home');
 
     for (const width of [375, 768]) {
@@ -364,7 +364,7 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
 
   test('tenant home with a group and a singleton, and the singleton opening', async ({ page }) => {
     await page.goto('/t/demo');
-    await expect(page.getByText(t.tenant.greeting)).toBeVisible();
+    await expect(page.locator('.home-greet')).toHaveText(/^(Góðan daginn|Gott kvöld|Gaman að sjá þig)\.$/);
     await shoot(page, 'tenant-home-groups');
 
     // The opening step is the first open only: a singleton that has its entry shows the entry's
