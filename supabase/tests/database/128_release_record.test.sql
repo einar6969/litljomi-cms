@@ -21,7 +21,7 @@
 --   demo   c850, c851 news, published (d850 refers to a850); file a850; release a8f5 #8500 building
 begin;
 \ir _helpers.sql
-select plan(138);
+select plan(144);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -379,8 +379,10 @@ select is(tests.outcome(format('select api.worker_record_release_changes(%L, %L)
   'P0001 forbidden', 'a changed entry of another tenant: forbidden, and nothing is recorded');
 select is(tests.outcome(format('select api.worker_record_release_changes(%L, %L)', tests.k('a8f1'),
             jsonb_build_array(tests.change('cfff', 'added', 'h')))),
-  'P0001 forbidden', 'an added entry that does not exist: forbidden');
-select is_empty($$ select 1 from cms.release_changes $$, 'none of the refused calls recorded anything');
+  'ok', 'an added entry that no longer exists (deleted for good during the build) is skipped, not refused');
+select is(tests.outcome($$ select api.worker_record_release_changes(tests.k('a8f1'), '[]', null) $$),
+  '22023 p_release_id, p_changes (an array) and p_left_out are required', 'a null list of files left out: 22023');
+select is_empty($$ select 1 from cms.release_changes $$, 'none of these calls recorded anything');
 
 select is(api.worker_record_release_changes(tests.k('a8f1'), jsonb_build_array(
             tests.change('c801', 'added', 'hash-1'), tests.change('c802', 'changed', 'hash-2'),
@@ -405,6 +407,21 @@ select results_eq($$ select change, content_hash from cms.release_changes
   $$ values ('added', 'hash-1') $$, 'a recorded change is never rewritten by a later call');
 select is((select count(*)::int from cms.release_changes), 4, 'and the skipped entries have no row');
 select is(api.worker_record_release_changes(tests.k('a8f1'), '[]'), 0, 'an empty array records nothing');
+-- Files whose details the release did not carry (a fallback or omitted entry's).
+select is((select inputs from cms.releases where id = tests.k('a8f1')),
+  jsonb_build_object('assets', jsonb_build_object(tests.k('a801')::text, 7, tests.k('a802')::text, 3),
+                     'order', '{"news": 2, "cards": 1}'::jsonb),
+  'with no file left out, what the snapshot recorded stands');
+select is(api.worker_record_release_changes(tests.k('a8f1'), '[]', array[tests.k('a802'), tests.k('a803'), tests.k('a850')]), 0,
+  'files left out are recorded with the changes; ones the snapshot did not record are ignored');
+select is((select inputs from cms.releases where id = tests.k('a8f1')),
+  jsonb_build_object('assets', jsonb_build_object(tests.k('a801')::text, 7),
+                     'order', '{"news": 2, "cards": 1}'::jsonb,
+                     'left_out', jsonb_build_object(tests.k('a802')::text, 3)),
+  'the file left out no longer counts as delivered, and its version is kept apart');
+select is(api.worker_record_release_changes(tests.k('a8f1'), '[]', array[tests.k('a802')]), 0, 'the same call again');
+select is((select inputs -> 'left_out' from cms.releases where id = tests.k('a8f1')),
+  jsonb_build_object(tests.k('a802')::text, 3), 'changes nothing');
 select is(api.worker_record_release_changes(tests.k('a8f5'), jsonb_build_array(tests.change('c850', 'added', 'hash-d'))), 1,
   'demo''s release records demo''s entry');
 select is(tests.outcome($$ update cms.release_changes set change = 'changed' $$),
@@ -449,7 +466,8 @@ select tests.act_as_owner();
 update cms.assets set caption = 'Demo' where id = tests.k('a850');
 update cms.releases
   set inputs = jsonb_set(jsonb_set(inputs, array['assets', tests.k('a801')::text], '8'),
-                         array['assets', tests.k('a850')::text], '99'),
+                         array['assets', tests.k('a850')::text], '99')
+               || jsonb_build_object('left_out', jsonb_build_object(tests.k('a803')::text, 3)),
       status = 'delivered', bundle_path = 'labak/releases/8001.json', delivered_at = now()
   where id = tests.k('a8f1');
 create temp table before_settle on commit drop as
@@ -465,7 +483,7 @@ select lives_ok($$ select api.worker_settle_release_inputs(tests.k('a8f1')) $$, 
 select tests.act_as_owner();
 select is(tests.details('a801'), '8 true false', 'a file at the recorded version is no longer pending');
 select is(tests.details('a802'), '4 true true', 'a file above the recorded version stays pending');
-select is(tests.details('a803'), '3 true true', 'a file the release did not read stays pending');
+select is(tests.details('a803'), '3 true true', 'a file the release left out stays pending, though it recorded the version it tried');
 select is(tests.details('a850'), '2 true true', 'another tenant''s file named in the inputs is not touched');
 select is_empty($$ select 1 from cms.assets a join before_settle b on b.id = a.id
                    where a.details_version <> b.details_version or a.details_changed_at is distinct from b.details_changed_at $$,

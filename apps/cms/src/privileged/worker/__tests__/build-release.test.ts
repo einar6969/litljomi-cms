@@ -923,6 +923,7 @@ describe('buildRelease: what the release changed and read (decision 107)', () =>
     expect(recorded()).toEqual([
       {
         p_release_id: RELEASE,
+        p_left_out: [],
         p_changes: [
           { entry_id: E1, change: 'added', content_hash: one!.contentHash },
           { entry_id: E2, change: 'added', content_hash: two!.contentHash },
@@ -953,6 +954,7 @@ describe('buildRelease: what the release changed and read (decision 107)', () =>
     expect(recorded()).toEqual([
       {
         p_release_id: RELEASE,
+        p_left_out: [],
         p_changes: [
           { entry_id: E2, change: 'changed', content_hash: two!.contentHash },
           { entry_id: E3, change: 'removed', content_hash: null },
@@ -972,7 +974,35 @@ describe('buildRelease: what the release changed and read (decision 107)', () =>
     clockReads = 0;
 
     expect((await build()).status).toBe('delivered');
-    expect(recorded()).toEqual([{ p_release_id: RELEASE, p_changes: [] }]);
+    expect(recorded()).toEqual([{ p_release_id: RELEASE, p_left_out: [], p_changes: [] }]);
+  });
+
+  // The release holds the old details of the files such an entry uses, or none: it must not count as
+  // having delivered the versions its snapshot read.
+  it('names the files of an entry it left out, and of one it served from the previous projection', async () => {
+    snapshot.entries[1] = entry(E2, { pic: { _ref: A2, _kind: 'asset', alt: '' } }, { refs: [picRef(A2)] });
+    snapshot.assets = [asset(A1), asset(A2, { public_path: `prufa/${A2}/a.jpg` })];
+    const omitting = await build();
+    expect(omitting.omitted.map((o) => o.entryId)).toEqual([E2]);
+    expect(recorded().map((r) => r.p_left_out)).toEqual([[A2]]);
+
+    const [one] = omitting.bundle!.entries['article']!;
+    mem = memoryStorage();
+    mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: ORIGINAL });
+    mem.put('delivery/prufa/releases/2.json', {
+      format: 1,
+      tenant: 'prufa',
+      release: 2,
+      generatedAt: STAMP,
+      entries: { article: [one, { ...one!, id: E2, revisionId: snapshot.entries[1]!.revision_id, data: { title: 'Áður', pic: null, related: null } }] },
+    });
+    mem.put('delivery/prufa/current.json', OLD_POINTER);
+    previous = { id: 'prev', number: 2, bundle_path: 'prufa/releases/2.json', status: 'delivered' };
+    calls.length = 0;
+    clockReads = 0;
+    const reusing = await build();
+    expect(reusing.fallback?.map((f) => f.entryId)).toEqual([E2]);
+    expect(recorded().map((r) => r.p_left_out)).toEqual([[A2]]);
   });
 
   it('records the changes once the bundle is verified and the pointer checks have passed, and before the pointer is written', async () => {

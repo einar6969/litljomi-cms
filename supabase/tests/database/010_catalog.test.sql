@@ -340,11 +340,11 @@ select set_eq($$ select p.oid::regprocedure::text, g
                  from pg_catalog.pg_proc p, tests.function_grantees(p.oid::regprocedure) g
                  where p.oid in ('api.worker_feature_enabled(text, uuid)'::regprocedure,
                                  'api.worker_release_snapshot_v2(uuid)'::regprocedure,
-                                 'api.worker_record_release_changes(uuid, jsonb)'::regprocedure,
+                                 'api.worker_record_release_changes(uuid, jsonb, uuid[])'::regprocedure,
                                  'api.worker_settle_release_inputs(uuid)'::regprocedure) $$,
   $$ values ('api.worker_feature_enabled(text,uuid)', 'postgres'), ('api.worker_feature_enabled(text,uuid)', 'service_role'),
             ('api.worker_release_snapshot_v2(uuid)', 'postgres'), ('api.worker_release_snapshot_v2(uuid)', 'service_role'),
-            ('api.worker_record_release_changes(uuid,jsonb)', 'postgres'), ('api.worker_record_release_changes(uuid,jsonb)', 'service_role'),
+            ('api.worker_record_release_changes(uuid,jsonb,uuid[])', 'postgres'), ('api.worker_record_release_changes(uuid,jsonb,uuid[])', 'service_role'),
             ('api.worker_settle_release_inputs(uuid)', 'postgres'), ('api.worker_settle_release_inputs(uuid)', 'service_role') $$,
   'the four new worker functions: service_role only');
 -- The stage's trigger functions are in private and granted to nobody (the private check above

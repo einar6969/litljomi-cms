@@ -356,13 +356,20 @@ grant select, insert on cms.release_changes to service_role;
 --              whose content_hash is missing or over 200 characters for added or changed, or set
 --              for removed; an entry named twice
 --   not_found  no such release
---   forbidden  the release is not building, or an added or changed entry is not an entry of the
---              release's tenant
--- A removed entry that is no longer in the tenant is skipped: its rows went with it (the cascade
--- above), and refusing would fail every build of the tenant for an entry nobody can bring back.
+--   forbidden  the release is not building, or an added or changed entry is another tenant's
+-- An entry that no longer exists is skipped: it was deleted for good, before or during this build,
+-- its rows went with it (the cascade above), and refusing would fail a build that can be delivered.
+--
+-- p_left_out names the files whose saved details this release did not carry for every entry that
+-- uses them: the files of an entry served from the previous release's projection, which keeps the
+-- details that projection held, or left out altogether (§7.1). Their versions move from the
+-- release's inputs.assets to inputs.left_out, in this same transaction. inputs.assets then holds
+-- only what the release delivered, so such a change stays pending, which is what is known of it;
+-- left_out says that a release has tried that version. A file the snapshot did not record is
+-- ignored. The order needs none of this: an order is of the entries a release does hold.
 -- A call repeated with the same elements records nothing twice (the worker's retry of a call
 -- whose answer was lost).
-create function api.worker_record_release_changes(p_release_id uuid, p_changes jsonb)
+create function api.worker_record_release_changes(p_release_id uuid, p_changes jsonb, p_left_out uuid[] default '{}')
 returns int
 language plpgsql
 security invoker
@@ -373,8 +380,8 @@ declare
   v_status text;
   v_count int;
 begin
-  if p_release_id is null or p_changes is null or pg_catalog.jsonb_typeof(p_changes) <> 'array' then
-    raise exception 'p_release_id and p_changes (an array) are required' using errcode = '22023';
+  if p_release_id is null or p_changes is null or pg_catalog.jsonb_typeof(p_changes) <> 'array' or p_left_out is null then
+    raise exception 'p_release_id, p_changes (an array) and p_left_out are required' using errcode = '22023';
   end if;
   if exists (
     select 1 from pg_catalog.jsonb_array_elements(p_changes) as e
@@ -407,18 +414,32 @@ begin
   end if;
   if exists (
     select 1 from pg_catalog.jsonb_array_elements(p_changes) as e
-    where (e ->> 'change') <> 'removed'
-      and not exists (select 1 from cms.entries x
-                      where x.tenant_id = v_tenant_id and x.id = (e ->> 'entry_id')::uuid)
+    join cms.entries x on x.id = (e ->> 'entry_id')::uuid
+    where (e ->> 'change') <> 'removed' and x.tenant_id <> v_tenant_id
   ) then
     raise exception 'forbidden' using errcode = 'P0001';
   end if;
 
+  -- Key-locked as the foreign key would: an entry being deleted for good at this moment is waited
+  -- for, and then gone, so it is skipped instead of failing the insert.
   insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash)
   select v_tenant_id, p_release_id, x.id, e ->> 'change', e ->> 'content_hash'
   from pg_catalog.jsonb_array_elements(p_changes) as e
   join cms.entries x on x.tenant_id = v_tenant_id and x.id = (e ->> 'entry_id')::uuid
+  order by x.id
+  for key share of x
   on conflict (release_id, entry_id) do nothing;
+
+  -- A repeated call finds the versions already moved and changes nothing.
+  update cms.releases r
+  set inputs = pg_catalog.jsonb_set(r.inputs, '{assets}', (r.inputs -> 'assets') - p_left_out::text[])
+               || pg_catalog.jsonb_build_object('left_out', coalesce(r.inputs -> 'left_out', '{}'::jsonb) || m.moved)
+  from (select pg_catalog.jsonb_object_agg(i.key, i.value) as moved
+        from cms.releases s
+        cross join lateral pg_catalog.jsonb_each(s.inputs -> 'assets') as i
+        where s.id = p_release_id and pg_catalog.jsonb_typeof(s.inputs -> 'assets') = 'object'
+          and i.key = any (p_left_out::text[])) as m
+  where r.id = p_release_id and m.moved is not null;
 
   select pg_catalog.count(*)::int into v_count
   from cms.release_changes c
@@ -428,8 +449,8 @@ begin
 end;
 $$;
 
-revoke all on function api.worker_record_release_changes(uuid, jsonb) from public, anon, authenticated;
-grant execute on function api.worker_record_release_changes(uuid, jsonb) to service_role;
+revoke all on function api.worker_record_release_changes(uuid, jsonb, uuid[]) from public, anon, authenticated;
+grant execute on function api.worker_record_release_changes(uuid, jsonb, uuid[]) to service_role;
 
 -- ---------------------------------------------------------------------------
 -- 6. Settling: a delivered release's inputs are on the site's pointer, so state at or below the

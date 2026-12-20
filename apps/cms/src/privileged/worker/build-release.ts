@@ -383,9 +383,18 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
     // the pointer moves: a release whose changes could not be recorded is never delivered. The
     // database refuses the record unless the release is still building, under the release's own row
     // lock; the deadline below stays the last thing before the write.
+    //
+    // With it go the files whose new details this release does not carry everywhere they are used:
+    // those of an entry served from the previous projection, or left out. The snapshot read their
+    // versions, but the release did not deliver them, so they must not count as delivered.
+    const notProjected = new Set([...omitted, ...fallback].map((e) => e.entryId));
+    const leftOut = new Set(
+      snapshot.entries.filter((e) => notProjected.has(e.entry_id)).flatMap((e) => e.refs.filter((r) => r.kind === 'asset').map((r) => r.id)),
+    );
     await at('record_changes', () =>
       callRpc<number>(db, 'worker_record_release_changes', {
         p_release_id: releaseId,
+        p_left_out: [...leftOut].sort(),
         p_changes: releaseChanges(previousBundle, bundle).map((c) => ({ entry_id: c.entryId, change: c.change, content_hash: c.contentHash })),
       }),
     );
