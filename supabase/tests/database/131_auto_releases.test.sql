@@ -21,7 +21,7 @@
 --            c704 (published, uses a705); demo entry c751 (published, uses a751)
 begin;
 \ir _helpers.sql
-select plan(59);
+select plan(60);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -268,6 +268,12 @@ select tests.act_as_owner();
 delete from cms.feature_switches;
 insert into cms.feature_switches (feature, tenant_id) values ('housekeeping_off', tests.k('7005'));
 select tests.act_as_service();
+select is_empty($$ (select * from api.worker_tenants_to_release(tests.at(7200)) except select * from tests.v2(7200))
+                   union all (select * from tests.v2(7200) except select * from api.worker_tenants_to_release(tests.at(7200))) $$,
+  'housekeeping_off without retention_expiry changes nothing: something must take withdrawn content out of public storage');
+select tests.act_as_owner();
+insert into cms.feature_switches (feature, tenant_id) values ('retention_expiry', tests.k('7005'));
+select tests.act_as_service();
 select results_eq($$ select * from api.worker_tenants_to_release(tests.at(7200)) except select * from tests.v2(7200) $$,
   $$ values (tests.k('7005'), null::uuid, null::int, null::uuid[]) $$,
   'housekeeping_off for tenant 05: no housekeeping listing for it, and every other row as before');
@@ -434,8 +440,9 @@ select ok(tests.first_listed() is null and not tests.listed(86400), 'a version t
 select is((select a.details_version > coalesce((r.inputs -> 'assets' ->> a.id::text)::int, 0) and a.details_pending_since is not null
            from cms.assets a, cms.releases r where a.id = tests.k('a701') and r.tenant_id = a.tenant_id and r.number = 2), true,
   'though it is still pending: no release delivered it');
-select tests.file('a701', 3, 200, 200);
-select is(tests.first_listed(), 230, 'a later change of the same file is tried once');
+-- The trigger keeps the first mark, so this change has waited p_max_wait already.
+select tests.file('a701', 3, 200, 0);
+select ok(tests.listed(200), 'a later change of the same file is tried, at once: its mark is old');
 
 -- What never lists a tenant.
 select tests.fresh();

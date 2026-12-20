@@ -17,7 +17,7 @@ import { createAdminClient } from '../../admin-client';
 import { deliverTenant } from '../deliver';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processRequestById } from '../process-request';
-import { checkProofs } from '../proof-checks';
+import { checkProofs, openLostProofs } from '../proof-checks';
 import { startBundleSite, type BundleSite } from './bundle-site';
 import { entryMarker, html } from './fake-site';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
@@ -164,7 +164,7 @@ const caption = (assetId: string, value: string) => rpc('update_asset_text', { p
 const withPhoto = (title: string, assetId: string) => ({ title, photo: { _ref: assetId, _kind: 'asset', alt: 'Mynd' } });
 const referring = (title: string, to: Entry) => ({ title, related: { _ref: to.id, _kind: 'entry' } });
 
-type Proof = { entry_id: string; release_number: number; expect: string; content_hash: string | null; status: string; attempts: number; next_attempt_at: Date | null; updated_at: Date };
+type Proof = { entry_id: string; release_number: number; expect: string; content_hash: string | null; status: string; attempts: number; next_attempt_at: Date | null; updated_at: Date; last_error: unknown; proven_by: string | null; second_due_at: Date | null; second_status: string | null; second_error: unknown };
 const proofs = async (siteId: string) =>
   new Map((await ownerQuery<Proof>('select * from cms.site_entry_proofs where site_id = $1 order by entry_id', [siteId])).map((r) => [r.entry_id, r]));
 const orderProof = async (siteId: string) =>
@@ -179,8 +179,9 @@ const hashIn = (b: Bundle | null, id: string) => Object.values(b?.entries ?? {})
 const about = async (siteId: string, number: number) => [...(await proofs(siteId)).values()].filter((p) => p.release_number === number).map((p) => p.entry_id).sort();
 
 /**
- * The gate's evidence from the tables alone (the plan, section 8, 2b): every request whose delivery to
- * a site and whose entry's proof there are about the same release. The plan groups the same comparison.
+ * Every request whose delivery to a site and whose entry's proof there are about the same release. The
+ * proof is written from the delivery's own look, so that the two agree shows that it was recorded
+ * right, and nothing about the check: that is what the second look is for (below).
  */
 const EVIDENCE = `
   select q.entry_id, r.number, d.live_status as live, x.status as proof,
@@ -199,12 +200,11 @@ async function expectAgreement(tenantId: string, live: string, proof: string, e:
   expect(rows.filter((r) => r.entry_id === e.id).at(-1)).toMatchObject({ live, proof });
 }
 
-describe('a requested entry: its proof and the live status agree', () => {
+describe('a requested entry: its proof records what its delivery found', () => {
   it('published, published again and withdrawn, each proven by the delivery itself', async () => {
     const { tenant, site, siteId } = await withSite();
     await publish(tenant, 'event', { title: 'Stendur' }); // the list keeps a page when the other goes
     await sweep(fast);
-    const logged = vi.spyOn(console, 'info');
     const e = await publish(tenant, 'event', { title: 'Einn' });
     expect((await proofs(siteId)).get(e.id)).toMatchObject({ expect: 'present', content_hash: hashIn(site.rendered(), e.id), status: 'confirmed', attempts: 1, release_number: await latest(tenant.id) });
     await expectAgreement(tenant.id, 'ok', 'confirmed', e);
@@ -217,8 +217,6 @@ describe('a requested entry: its proof and the live status agree', () => {
     expect((await proofs(siteId)).get(e.id)).toMatchObject({ expect: 'absent', content_hash: null, status: 'confirmed', release_number: await latest(tenant.id) });
     await expectAgreement(tenant.id, 'ok', 'confirmed', e);
 
-    const lines = logged.mock.calls.filter((c) => c[0] === '[cms-worker] proof').map((c) => c[1] as Record<string, unknown>);
-    expect(lines.map((l) => [l.entryId, l.live, l.proof, l.agrees])).toEqual(Array.from({ length: 3 }, () => [e.id, 'ok', 'confirmed', true]));
     // A later sweep has nothing to check on the entry's page.
     const fetched = site.hits(`/vidburdir/${e.slug}`);
     await sweep(fast);
@@ -231,6 +229,7 @@ describe('a requested entry: its proof and the live status agree', () => {
     await expectAgreement(tenant.id, 'ok', 'nothing_checked', e);
   });
 
+  // The retries here are the sweep's: each runs the delivery again and records its outcome on the proof.
   it.each(['publish', 'unpublish'] as const)('a missed %s is missed on both, retried on one schedule without fetching twice, and confirmed on both', async (kind) => {
     const { tenant, site, siteId } = await withSite();
     await publish(tenant, 'event', { title: 'Stendur' });
@@ -257,12 +256,12 @@ describe('a requested entry: its proof and the live status agree', () => {
     site.override = null;
     await sweep({ ...fast, now: () => t0 + 10 * MINUTE });
     await expectAgreement(tenant.id, 'ok', 'confirmed', e);
-    expect((await proofs(siteId)).get(e.id)!.attempts).toBe(3);
+    // Three attempts, the last two by the sweep's retries of the delivery, and the proof is the delivery's.
+    expect((await proofs(siteId)).get(e.id)).toMatchObject({ attempts: 3, proven_by: 'delivery' });
   });
 
-  it('one of two entries missing: the delivery is unconfirmed for both, the proof only for the one, and the row and the log say why', async () => {
+  it('one of two entries missing: the delivery is unconfirmed for both, the proof only for the one', async () => {
     const { tenant, site } = await withSite();
-    const logged = vi.spyOn(console, 'info');
     const good = await draft(tenant, 'event', { title: 'Í lagi' });
     const bad = await draft(tenant, 'event', { title: 'Bregst' });
     await commit(good);
@@ -271,9 +270,6 @@ describe('a requested entry: its proof and the live status agree', () => {
     const rows = new Map((await evidence(tenant.id)).map((r) => [r.entry_id, r]));
     expect(rows.get(bad.id)).toMatchObject({ live: 'not_confirmed', proof: 'pending', agrees: true, missed: true });
     expect(rows.get(good.id)).toMatchObject({ live: 'not_confirmed', proof: 'confirmed', agrees: false, missed: false });
-    expect(logged.mock.calls.filter((c) => c[0] === '[cms-worker] proof').map((c) => c[1])).toContainEqual(
-      expect.objectContaining({ entryId: good.id, agrees: false, reason: 'another_entry_missed' }),
-    );
   });
 
   it('a delivery superseded before it was confirmed: the sweep proves the entry, which the new release left as it was', async () => {
@@ -286,7 +282,182 @@ describe('a requested entry: its proof and the live status agree', () => {
     await publish(tenant, 'event', { title: 'Seinni' });
     expect((await proofs(siteId)).get(e.id)).toMatchObject({ status: 'pending', release_number: number });
     await sweep({ ...fast, now: () => Date.now() + 2 * MINUTE });
-    expect((await proofs(siteId)).get(e.id)).toMatchObject({ status: 'confirmed', release_number: number });
+    expect((await proofs(siteId)).get(e.id)).toMatchObject({ status: 'confirmed', release_number: number, proven_by: 'sweep' });
+  });
+});
+
+describe('a second, independent look at what a delivery proved', () => {
+  const second = async (siteId: string, e: Entry) => {
+    const { status, proven_by, second_status, second_due_at } = (await proofs(siteId)).get(e.id)!;
+    return { status, proven_by, second_status, due: second_due_at !== null };
+  };
+  const at = (minutes: number) => ({ ...fast, now: () => Date.now() + minutes * MINUTE });
+
+  it('is made by the sweep, once, five minutes later, with one fetch of its own', async () => {
+    const { tenant, site, siteId } = await withSite();
+    const e = await publish(tenant, 'event', { title: 'Einu sinni enn' });
+    const page = `/vidburdir/${e.slug}`;
+    const hits = site.hits(page);
+    expect(await second(siteId, e)).toEqual({ status: 'confirmed', proven_by: 'delivery', second_status: null, due: true });
+    await sweep(at(4));
+    expect(site.hits(page)).toBe(hits);
+    await sweep(at(6));
+    expect(site.hits(page)).toBe(hits + 1);
+    expect(await second(siteId, e)).toEqual({ status: 'confirmed', proven_by: 'delivery', second_status: 'confirmed', due: false });
+    await sweep(at(30));
+    expect(site.hits(page)).toBe(hits + 1);
+  });
+
+  it('disagrees when the page no longer shows the content, beside the proof and after one retry; a new release starts over', async () => {
+    const { tenant, site, siteId } = await withSite();
+    const e = await publish(tenant, 'event', { title: 'Hverfur' });
+    const page = `/vidburdir/${e.slug}`;
+    site.override = (path) => (path === page ? { status: 200, html: html('', entryMarker(e.id, 'annað')) } : undefined);
+    await checkProofs(createAdminClient(), at(6));
+    expect(await second(siteId, e)).toEqual({ status: 'confirmed', proven_by: 'delivery', second_status: 'missed', due: true });
+    await checkProofs(createAdminClient(), at(12));
+    expect(await second(siteId, e)).toEqual({ status: 'confirmed', proven_by: 'delivery', second_status: 'missed', due: false });
+    expect((await proofs(siteId)).get(e.id)!.second_error).toEqual({ code: 'live_not_confirmed', failures: [{ path: page, reason: 'stale_hash' }] });
+    site.override = null;
+    await republish(e, { title: 'Aftur' });
+    expect(await second(siteId, e)).toEqual({ status: 'confirmed', proven_by: 'delivery', second_status: null, due: true });
+  });
+});
+
+describe('an opening that was lost', () => {
+  /** The admin client whose openings are lost, as when the worker is killed before they are made. */
+  const losingOpenings = () =>
+    new Proxy(createAdminClient(), {
+      get(target, property, receiver) {
+        if (property !== 'rpc') return Reflect.get(target, property, receiver) as unknown;
+        return (fn: string, args: Record<string, unknown>) =>
+          fn === 'worker_open_proofs' ? Promise.resolve({ data: null, error: { code: '57014', message: 'canceled' }, status: 500 }) : target.rpc(fn, args);
+      },
+    }) as never;
+  const opened = async (tenantId: string, number: number) =>
+    (await ownerQuery<{ opened: boolean }>('select proofs_opened_at is not null as opened from cms.releases where tenant_id = $1 and number = $2', [tenantId, number]))[0]!.opened;
+
+  it('is made by a sweep once the worker can no longer be running: the proof of the old content does not stand', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { tenant, siteId } = await withSite();
+    const picture = await photo(tenant);
+    const e = await publish(tenant, 'event', withPhoto('Mynd', picture));
+    const before = (await proofs(siteId)).get(e.id)!;
+    await caption(picture, 'Nýr texti');
+    const number = await build(tenant, { ...fast, db: losingOpenings() });
+    expect(await opened(tenant.id, number)).toBe(false);
+    expect((await proofs(siteId)).get(e.id)).toMatchObject({ status: 'confirmed', release_number: before.release_number });
+
+    await sweep({ ...fast, now: () => Date.now() + 6 * MINUTE });
+    expect(await opened(tenant.id, number)).toBe(false); // its worker could still be running
+    await sweep({ ...fast, now: () => Date.now() + 8 * MINUTE });
+    expect(await opened(tenant.id, number)).toBe(true);
+    expect((await proofs(siteId)).get(e.id)).toMatchObject({ status: 'confirmed', proven_by: 'sweep', release_number: number });
+  });
+
+  it('or by the next release’s, which covers it, an order included', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { tenant, siteId } = await withSite();
+    const picture = await photo(tenant);
+    const e = await publish(tenant, 'event', withPhoto('Mynd', picture));
+    const cards = [await publish(tenant, 'card', { title: 'Eitt' }), await publish(tenant, 'card', { title: 'Tvö' })] as const;
+    await caption(picture, 'Nýr texti');
+    await rpc('move_entry', { p_entry_id: cards[0].id, p_target_id: cards[1].id, p_place: 'before' });
+    const lost = await build(tenant, { ...fast, db: losingOpenings() });
+    await publish(tenant, 'setting', { title: 'Óskylt' });
+    const number = await latest(tenant.id);
+    expect((await proofs(siteId)).get(e.id)).toMatchObject({ status: 'pending', release_number: lost });
+    expect(await orderProof(siteId)).toMatchObject({ status: 'pending', release_number: number, pages: [{ path: '/spjold', ids: [cards[0].id, cards[1].id] }] });
+  });
+});
+
+// The proofs' negative cases, each on a page a site would really serve: it is not confirmed while the
+// page is wrong, with the reason; it is once the page is right; and left wrong, it ends unconfirmed.
+describe('a page that is wrong', () => {
+  type Row = { status: string; attempts: number; last_error: unknown; next_attempt_at: Date | null };
+  type Case = {
+    site: BundleSite;
+    /** Puts something new to prove on the site, while the page is wrong. */
+    change: () => Promise<unknown>;
+    wrong: NonNullable<BundleSite['override']>;
+    row: () => Promise<Row>;
+    look: (options: { pollMs: number; timeoutMs: number; now: () => number }) => Promise<void>;
+    failure: { path: string; reason: string };
+  };
+  const bySweepStep: Case['look'] = (options) => checkProofs(createAdminClient(), options);
+
+  async function caseOf(kind: string): Promise<Case> {
+    const { tenant, site, siteId } = await withSite();
+    const other = await publish(tenant, 'event', { title: 'Stendur' });
+    const cards: Entry[] = [];
+    if (kind.startsWith('list')) for (const title of ['Eitt', 'Tvö', 'Þrjú']) cards.push(await publish(tenant, 'card', { title }));
+    const picture = await photo(tenant);
+    const e = await publish(tenant, 'event', withPhoto('Mynd', picture));
+    await sweep(fast);
+    const page = (path: string, ...ids: string[]) => (asked: string) =>
+      asked === path ? { status: 200, html: html('', ids.map((id) => entryMarker(id, hashIn(site.rendered(), id) ?? 'x')).join('')) } : undefined;
+    const entryRow = async () => (await proofs(siteId)).get(e.id)!;
+    let n = 0;
+    const shared = async () => {
+      await caption(picture, `Texti ${++n}`);
+      await build(tenant, miss);
+    };
+    const order = () => cards.map((c) => c.id);
+    const moved = async () => {
+      await rpc('move_entry', { p_entry_id: cards[2]!.id, p_target_id: cards[0]!.id, p_place: 'after' });
+      cards.splice(0, 3, cards[0]!, cards[2]!, cards[1]!);
+      await build(tenant, miss);
+    };
+    switch (kind) {
+      case 'the old content': {
+        const old = entryMarker(e.id, hashIn(site.rendered(), e.id)!);
+        return { site, change: shared, wrong: (asked) => (asked === `/vidburdir/${e.slug}` ? { status: 200, html: html('', old) } : undefined), row: entryRow, look: bySweepStep, failure: { path: `/vidburdir/${e.slug}`, reason: 'stale_hash' } };
+      }
+      case 'a list without the entry':
+        return { site, change: shared, wrong: page('/vidburdir', other.id), row: entryRow, look: bySweepStep, failure: { path: '/vidburdir', reason: 'marker_missing' } };
+      case 'list in another order':
+      case 'list with one missing': {
+        const reordered = kind === 'list in another order';
+        const wrong: Case['wrong'] = (asked) => page('/spjold', ...(reordered ? order().reverse() : order().slice(1)))(asked);
+        return { site, change: moved, wrong, row: async () => (await orderProof(siteId)) as unknown as Row, look: bySweepStep, failure: { path: '/spjold', reason: reordered ? 'order_differs' : 'entry_missing' } };
+      }
+      default: {
+        // Withdrawn by request, so its delivery and then the sweep check it.
+        const change = async () => {
+          if (n++ > 0) {
+            site.override = null;
+            await republish(e, { title: 'Aftur' });
+            site.override = wrong;
+          }
+          await unpublish(e, miss);
+        };
+        const wrong = page('/vidburdir', other.id, e.id);
+        return { site, change, wrong, row: entryRow, look: (options) => sweep(options), failure: { path: '/vidburdir', reason: 'marker_present' } };
+      }
+    }
+  }
+
+  it.each(['the old content', 'a list without the entry', 'list in another order', 'list with one missing', 'a list with a removed entry still on it'])('%s', { timeout: 300_000 }, async (kind) => {
+    const c = await caseOf(kind);
+    c.site.override = c.wrong;
+    await c.change();
+    if ((await c.row()).attempts === 0) await c.look({ ...miss, now: Date.now });
+    const missed = await c.row();
+    expect(missed).toMatchObject({ status: 'pending', attempts: 1, last_error: { code: 'live_not_confirmed', failures: [c.failure] } });
+
+    c.site.override = null;
+    await c.look({ ...fast, now: () => missed.next_attempt_at!.getTime() });
+    expect(await c.row()).toMatchObject({ status: 'confirmed', attempts: 2 });
+
+    // Wrong again after the next change, and left so.
+    c.site.override = c.wrong;
+    await c.change();
+    let now = Date.now();
+    for (let i = 0; i < 25 && (await c.row()).status === 'pending'; i++) {
+      await c.look({ ...miss, now: () => now });
+      now = Math.max(now, (await c.row()).next_attempt_at?.getTime() ?? now);
+    }
+    expect(await c.row()).toMatchObject({ status: 'unconfirmed', last_error: { failures: [c.failure] } });
   });
 });
 
@@ -388,11 +559,18 @@ describe('a manual order', () => {
     expect(await orderProof(siteId)).toMatchObject({ status: 'pending', attempts: 1, last_error: { code: 'live_not_confirmed', failures: [{ path: '/spjold', reason: 'order_differs' }] } });
     site.override = null;
     await sweep({ ...fast, now: () => Date.now() + 2 * MINUTE });
-    expect(await orderProof(siteId)).toMatchObject({ status: 'confirmed', release_number: number });
+    // That sweep also built a release for the move (§5.1's margin); the order is the same in it, so the
+    // row is about that release now, and is proven there.
+    const built = await latest(tenant.id);
+    expect(built).toBeGreaterThan(number);
+    const proven = { status: 'confirmed', order_version: version, pages: [{ path: '/spjold', ids: [one.id, three.id, two.id] }] };
+    expect(await orderProof(siteId)).toMatchObject({ ...proven, release_number: built });
 
-    // A release that changes neither the order nor the list leaves it alone.
+    // A release that changes neither the order nor the list keeps the proof, and the row follows it.
     await publish(tenant, 'event', { title: 'Óskylt' });
-    expect(await orderProof(siteId)).toMatchObject({ status: 'confirmed', release_number: number });
+    const next = await latest(tenant.id);
+    expect(next).toBeGreaterThan(built);
+    expect(await orderProof(siteId)).toMatchObject({ ...proven, release_number: next });
   });
 });
 
@@ -402,7 +580,7 @@ describe('in shadow', () => {
     new Proxy(createAdminClient(), {
       get(target, property, receiver) {
         if (property !== 'rpc') return Reflect.get(target, property, receiver) as unknown;
-        return (fn: string, args: Record<string, unknown>) => (/proof/.test(fn) ? Promise.resolve({ data: null, error, status: 404 }) : target.rpc(fn, args));
+        return (fn: string, args: Record<string, unknown>) => (/proof|releases_to_open|second_look/.test(fn) ? Promise.resolve({ data: null, error, status: 404 }) : target.rpc(fn, args));
       },
     });
 
@@ -424,7 +602,10 @@ describe('in shadow', () => {
       const e = await draft(tenant, 'event', { title: 'Eins' });
       await commit(e);
       await build(tenant, { ...fast, ...(db ? { db: db as never } : {}) });
-      if (db) await checkProofs(db as never, fast);
+      if (db) {
+        await openLostProofs(db as never, fast);
+        await checkProofs(db as never, fast);
+      }
       return { records: await record(tenant, siteId, e), proofs: (await proofs(siteId)).size };
     };
     const today = await run(undefined);
@@ -502,8 +683,8 @@ describe('several workers at once', () => {
   type Statement = { sql: string; args: unknown[] };
   /**
    * Blocks `call` on the one row `hold` locks, and requires every later row (`free`, nowait) to be
-   * unlocked meanwhile. `unordered` is the control: the same rows locked by a statement that names no
-   * order must be caught holding a later one, or the arrangement would show nothing about `call`.
+   * unlocked meanwhile. `unordered` is the control: the same rows locked in no order, or another, must
+   * be caught holding a later one, or the arrangement would show nothing about `call`.
    */
   async function locksInOrder(hold: Statement, unordered: Statement, call: Statement, free: Statement) {
     await expect(whileBlocked(hold, unordered, free)).rejects.toThrow('could not obtain lock');
@@ -533,7 +714,7 @@ describe('several workers at once', () => {
   it('a delivery’s outcomes lock a site’s proofs in entry order', async () => {
     const { siteId, releaseId, first, rest } = await threeEntries();
     const here = `site_id = '${siteId}'`;
-    await ownerQuery(`update cms.site_entry_proofs set status = 'pending' where ${here}`);
+    await ownerQuery(`update cms.site_entry_proofs set status = 'pending', proven_by = null, second_due_at = null where ${here}`);
     await moveLast('cms.site_entry_proofs', 'entry_id', first, rest, here);
     const results = [first, ...rest].map((id) => ({ entry_id: id, outcome: 'missed', content_hash: null, error: null }));
     await locksInOrder(
@@ -544,7 +725,7 @@ describe('several workers at once', () => {
     );
   });
 
-  it('opening locks the entries in id order, and then writes the proofs in entry order', async () => {
+  it('opening locks the entries in id order', async () => {
     const { siteId, releaseId, first, rest } = await threeEntries();
     const here = `site_id = '${siteId}'`;
     // The rows as an older release left them, so that opening has something to move forward.
@@ -559,19 +740,31 @@ describe('several workers at once', () => {
       { sql: 'select 1 from cms.entries where id = any($1::uuid[]) for update nowait', args: [rest] },
     );
 
-    await ownerQuery(`update cms.site_entry_proofs set release_number = 0 where ${here}`);
-    await moveLast('cms.site_entry_proofs', 'entry_id', first, rest, here);
+  });
+
+  it('and then writes the proofs by site and entry, as a delivery’s outcomes lock them', async () => {
+    const { tenant, siteId: one } = await withSite();
+    const { siteId: two } = await connect(tenant);
+    const entries = [await draft(tenant, 'event', { title: 'A' }), await draft(tenant, 'event', { title: 'B' })];
+    for (const e of entries) await commit(e);
+    const number = await build(tenant);
+    const releaseId = (await ownerQuery<{ id: string }>('select id from cms.releases where tenant_id = $1 and number = $2', [tenant.id, number]))[0]!.id;
+    const [siteA, siteB] = [one, two].sort() as [string, string];
+    const [first, second] = entries.map((e) => e.id).sort() as [string, string];
+    await ownerQuery('update cms.site_entry_proofs set release_number = 0 where tenant_id = $1', [tenant.id]);
+    // The entries are locked entry by entry, with both sites of one before the next: written in that
+    // order, the first entry's proof on site B would be held while the second's on site A is waited for.
     await locksInOrder(
-      { sql: `select 1 from cms.site_entry_proofs where entry_id = $1 and ${here} for update`, args: [first] },
-      { sql: `select 1 from cms.site_entry_proofs where entry_id = any($1::uuid[]) and ${here} for no key update`, args: [[first, ...rest]] },
-      open,
-      { sql: `select 1 from cms.site_entry_proofs where entry_id = any($1::uuid[]) and ${here} for update nowait`, args: [rest] },
+      { sql: 'select 1 from cms.site_entry_proofs where site_id = $1 and entry_id = $2 for update', args: [siteA, second] },
+      { sql: 'select 1 from cms.site_entry_proofs where tenant_id = $1 order by entry_id, site_id for no key update', args: [tenant.id] },
+      { sql: `select * from api.worker_open_proofs($1, '[]', '[]')`, args: [releaseId] },
+      { sql: 'select 1 from cms.site_entry_proofs where site_id = $1 and entry_id = $2 for update nowait', args: [siteB, first] },
     );
   });
 
-  it('a claim waits for nobody, and an editor reads the proofs of their own tenants only', async () => {
+  it('a claim passes over a row that is held, and an editor reads the proofs of their own tenants only', async () => {
     const { siteId, first, rest } = await threeEntries();
-    await ownerQuery(`update cms.site_entry_proofs set status = 'pending' where site_id = $1`, [siteId]);
+    await ownerQuery(`update cms.site_entry_proofs set status = 'pending', proven_by = null, second_due_at = null where site_id = $1`, [siteId]);
     const holder = await pgAs('owner');
     try {
       await holder.query('select 1 from cms.site_entry_proofs where site_id = $1 and entry_id = $2 for update', [siteId, first]);

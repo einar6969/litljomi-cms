@@ -20,7 +20,7 @@ import { createAdminClient } from '../../admin-client';
 import { deliverTenant } from '../deliver';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processRequestById } from '../process-request';
-import { removeExpiredReleaseFiles } from '../retention';
+import { recordExpiry, removeExpiredReleaseFiles } from '../retention';
 import { startBundleSite, type BundleSite } from './bundle-site';
 import { entryMarker, html } from './fake-site';
 import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
@@ -230,22 +230,28 @@ describe('a replaced release leaves public storage by itself', () => {
     expect(await fileOf(tenant, gone)).toBe(true);
   });
 
-  it('not without the switch: it is named in the log, and stays', async () => {
+  it('not without the switch: it is recorded once, logged once, and stays', async () => {
     const { tenant } = await withSite();
-    await publish(tenant, event('Einn', '2026-01-01'));
-    await publish(tenant, event('Tveir', '2026-01-02'));
+    const picture = await photo(tenant);
+    const e = await publish(tenant, event('Með mynd', '2026-01-01', picture));
+    await republish(e, event('Án myndar', '2026-01-01'));
+    const [first, second] = await releases(tenant);
     const logged = vi.spyOn(console, 'info');
-    await sweep(at(24 * 60));
-    const line = logged.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith('[cms-worker] retention preview'))!;
-    // The line names 20 releases at most, and other files' tenants have theirs: it counts them all.
-    const named = await withTx('service', async (c) => (await c.query<{ tenant_slug: string }>('select * from api.worker_release_expiry_preview(now() + interval \'1 day\')')).rows);
-    expect((JSON.parse(line.slice(line.indexOf('{'))) as { releases: number }).releases).toBe(named.length);
-    const [first] = await releases(tenant);
-    expect(named.filter((n) => n.tenant_slug === tenant.slug)).toEqual([
-      { release_id: first!.id, tenant_id: tenant.id, tenant_slug: tenant.slug, release_number: 1, reason: 'settled', unsettled_site_ids: [], media_count: 0, today: false },
-    ]);
+    const clock = new Date(Date.now() + 61 * MINUTE).toISOString();
+    await recordExpiry(createAdminClient(), clock);
+    await recordExpiry(createAdminClient(), new Date(Date.now() + 62 * MINUTE).toISOString());
+    const lines = logged.mock.calls.map((c) => String(c[0])).filter((l) => l.startsWith('[cms-worker] retention: due by expiry') && l.includes(first!.id));
+    expect(lines).toHaveLength(1);
+    expect(
+      await ownerQuery(
+        `select e.release_id, e.release_number, e.successor_number, e.successor_delivered_at = r.delivered_at as successor, e.named_at, e.reason, e.unsettled_site_ids, e.asset_ids
+         from cms.release_expiries e join cms.releases r on r.id = $2 where e.tenant_id = $1`,
+        [tenant.id, second!.id],
+      ),
+    ).toEqual([{ release_id: first!.id, release_number: 1, successor_number: 2, successor: true, named_at: new Date(clock), reason: 'settled', unsettled_site_ids: [], asset_ids: [picture] }]);
+    await removeExpiredReleaseFiles(createAdminClient(), { now: () => new Date(Date.now() + 24 * 60 * MINUTE) });
     expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([false, false]);
-    expect(await bundleOf(tenant, 1)).toBe(true);
+    expect([await bundleOf(tenant, 1), await fileOf(tenant, picture)]).toEqual([true, true]);
   });
 
   it('at two hours without a site that never confirmed, with one alert', async () => {
@@ -393,6 +399,50 @@ describe('a claim and other work at the same moment', () => {
       await closeClient(sweeper);
     }
     expect(await ownerQuery('select public_path is not null as public from cms.assets where id = $1', [picture])).toEqual([{ public: true }]);
+    await ownerQuery(`update cms.releases set status = 'failed', next_attempt_at = null where id = $1`, [building]);
+  });
+
+  // The claim has chosen a file and waits for its lock; a build begins meanwhile, records the file, and
+  // is told that it is public and that nobody deletes it.
+  it('leaves a file that a build begun while it waited has recorded', async () => {
+    const { tenant } = await withSite('retention_expiry', 'housekeeping_off');
+    const [back, gone] = [await photo(tenant), await photo(tenant)];
+    const e = await publish(tenant, event('Með mynd', '2026-02-01', back));
+    const other = await publish(tenant, event('Önnur', '2026-02-02', gone));
+    await republish(e, event('Án myndar', '2026-02-01'));
+    await republish(other, event('Önnur án', '2026-02-02'));
+    const claimSql = `select release_number, asset_id from api.worker_claim_release_cleanup_v2(now() + interval '61 minutes', 100) where tenant_id = $1`;
+
+    const holder = await pgAs('owner');
+    const sweeper = await pgAs('service');
+    let building: string;
+    try {
+      await holder.query('select 1 from cms.assets where id = $1 for share', [back]); // as a commit holds it
+      const claiming = sweeper.query<{ release_number: number; asset_id: string | null }>(claimSql, [tenant.id]);
+      await expectBlocked(sweeper);
+      building = await withTx('service', async (c) => (await c.query<{ id: string }>('select id from api.worker_begin_release($1)', [tenant.id])).rows[0]!.id);
+      const told = await withTx('service', async (c) => (await c.query('select copy, deleting from api.worker_record_release_media($1, $2::uuid[])', [building, [back]])).rows);
+      expect(told).toEqual([{ copy: false, deleting: false }]);
+      // A second sweep's claim waits for nobody.
+      expect(await withTx('service', async (c) => (await c.query(claimSql, [tenant.id])).rows)).toEqual([]);
+      await holder.query('commit');
+      const { rows } = await claiming;
+      await sweeper.query('commit');
+      expect([...new Set(rows.map((r) => r.release_number))]).toEqual([1, 2, 3]);
+      const files = rows.map((r) => r.asset_id).filter((id) => id !== null);
+      expect(files).toContain(gone);
+      expect(files).not.toContain(back);
+    } finally {
+      await closeClient(holder);
+      await closeClient(sweeper);
+    }
+    expect(await ownerQuery('select id, public_path is not null as public from cms.assets where id = any($1::uuid[]) order by public_path nulls last', [[back, gone]])).toEqual([
+      { id: back, public: true },
+      { id: gone, public: false },
+    ]);
+    // And one that records after the claim is told to wait, and then to copy.
+    const late = await withTx('service', async (c) => (await c.query('select copy, deleting from api.worker_record_release_media($1, $2::uuid[])', [building, [gone]])).rows);
+    expect(late).toEqual([{ copy: true, deleting: true }]);
     await ownerQuery(`update cms.releases set status = 'failed', next_attempt_at = null where id = $1`, [building]);
   });
 

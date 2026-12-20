@@ -118,7 +118,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 
 - Once a build's bundle is verified, and before its pointer is written, the worker compares it with the delivered bundle it replaces and records, per entry, added, changed or removed, with the new hash (`release_changes`). Which types' order moved is the difference between the release's recorded order versions (`inputs`) and those of the delivered release before it.
 - Entries of the release's own requests are proven as today, in the same time. Publishing latency does not change.
-- Other changed entries get a proof row and are checked by the sweep, not in the delivery, a few a minute (10, of which at most half orders), pages fetched once however many entries share them, on the existing retry schedule. In shadow a miss resends nothing and alerts nobody; what 2b makes of an unconfirmed one is settled with it.
+- Other changed entries get a proof row and are checked by the sweep, not in the delivery, a few a minute (10, of which at most half orders), pages fetched once however many entries share them, on the existing retry schedule. What is left of the ten goes to second looks (section 8). In shadow a miss resends nothing and alerts nobody; what 2b makes of an unconfirmed one is settled with it.
 - A newer release that changes an entry again resets its proof to the new hash.
 - **An older proof never overwrites a newer one.** A check is claimed with a token, as `site_entry_checks` does, and its result is recorded in one statement only while the row still names the hash that was checked.
 - **`site_entry_checks` stays as it is** for entries published before a site was connected. A proof row supersedes it for an entry once a later release changes that entry.
@@ -130,15 +130,15 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 - The claim's rule changes from "the second newer delivered release is an hour old" to "the next newer delivered release is an hour old and settled on every active site, or two hours old".
 - The media rule is unchanged and already right: a file is deleted only when no unexpired release refers to it.
 - "Settled" means an `ok` live status for some delivered release newer than the one deleted. A tenant with no active site is settled: nobody reads the old release. (For a proof the opposite holds, section 3.3.)
-- **Nothing reads a deleted bundle.** What a check may ask of the replaced release isn't only what a withdrawal needs: LABAK's news checks that a published article is gone from the page it left. So what every check can see of it, its entries' ids, slugs and dates, is stored on the release just before its bundle is deleted (`releases.kept_entries`; at most one release of a tenant holds it). That serves a delivery's retry, the checks before a site and the proofs alike, and costs the publish nothing. The withdrawal checks a delivery stored are the second source, when nothing was kept. What is asked of the database about the release before names no bundle that is deleted or claimed for deletion.
-- **Dry run first:** a read-only function lists what the new rule would claim; the sweep logs it beside what the current rule claims. The preview and the claim read one function, so what is measured is what would be deleted. Nothing is deleted by the new rule until the gate in section 8.
+- **Nothing is confirmed for want of a deleted bundle.** What a check may ask of the replaced release isn't only what a withdrawal needs: LABAK's news checks that a published article is gone from the page it left. So what every check can see of it, its entries' ids, slugs and dates, is stored on the release just before its bundle is deleted (`releases.kept_entries`; at most one release of a tenant holds it). That serves a delivery's retry, the checks before a site and the proofs alike, and costs the publish nothing. Keeping it is tried three times, then alerted (`release.entries_not_kept`), and the deletion goes ahead. The withdrawal checks a delivery stored are the second source, when nothing was kept. The database goes on naming the deleted bundle: code that can't ask what was kept, after a rollback, must fail to read it. Given no path it would take the release for a first one and confirm with a check missing (point 4). An entry deleted for good leaves what was kept.
+- **Dry run first:** a read-only function lists what the new rule would claim; the sweep records it, once per release when it is first named (`release_expiries`, which the worker only adds to), and logs that once. The preview and the claim read one function, so what is measured is what would be deleted. Nothing is deleted by the new rule until the gate in section 8.
 
 ### 3.5 Automatic releases
 
 - The sweep lists an active tenant with pending shared state (section 2.4, point 4) when the last change is 30 s old, or the first pending change is 120 s old, and the tenant's last release began at least 60 s ago.
 - The three numbers are constants in the worker, passed to the database, changed by an ordinary pull request.
 - A tenant is listed this way only while the switch `shared_releases` is on for it (section 3.10). Without it the selection lists exactly what it lists today.
-- **Before a version decides anything for an editor or a release (2b, 4b), the restore procedure carries it.** A restored database can hold versions below what its newer releases recorded, so a later change would read as delivered ([operations.md](../operations.md), section 7, path A; a restore isn't allowed today). Stage 4a amends that procedure: the restored tenant's releases lose their `inputs`, which reads as unknown and so as pending.
+- **Before a version decides anything for an editor or a release (2b, 4b), the restore procedure carries it.** A restored database can hold versions below what its newer releases recorded, so a later change would read as delivered ([operations.md](../operations.md), section 7, path A; a restore isn't allowed today). Stage 4a amends that procedure: the restored tenant's releases lose their `inputs`, so no version reads as delivered. **Pending as a state (2.4, point 4) is read from versions alone; the marks only time a release.** A reader built for 2b doesn't take the selection's listing for the state.
 - Moves use the same rule through `type_orders`. The audit-log read and the 15-second margin stay in place until stage 4b is proven, then leave in a later cleanup.
 - Only the sweep starts an automatic release, never the fast path.
 
@@ -181,6 +181,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 | `type_orders` | `SELECT`; `INSERT`, `UPDATE` of the version and its times, through the trigger of a move | `SELECT`; clears `pending_since`. Nothing more: it has no route to `order_key`, and the CLI's import moves entries signed in as an editor |
 | `release_changes`, `site_entry_proofs`, `site_order_proofs` | `SELECT`, own tenants | Written by the worker |
 | `activity` | `SELECT`, own tenants; `INSERT` through triggers and `restore_draft`, actor forced | `INSERT`, for a permanent deletion; no `SELECT` |
+| `release_expiries` | Nothing: no editor reads it | `SELECT`, `INSERT`: the dry run's record (stage 3a) |
 | `assets` | No new column grant: the trigger sets the version | `UPDATE (details_pending_since)` |
 
 All are tenant tables under rule 3: `tenant_id`, composite keys, RLS by membership, no platform-admin clause. The catalog tests assert them. `feature_switches` (section 3.10) is the one table here that is not a tenant table.
@@ -200,7 +201,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 |---|---|---|
 | `status_by_content` | The editor's status requires proof of the content now delivered | 2b |
 | `retention_expiry` | The sweep claims by the new expiry rule | 3b |
-| `housekeeping_off` | The tenant is no longer listed for a housekeeping release | 3c |
+| `housekeeping_off` | The tenant is no longer listed for a housekeeping release. The database honours it only where `retention_expiry` is on too | 3c |
 | `shared_releases` | The sweep releases pending shared state by itself | 4b |
 | `send_again`, `asset_undo` | The two new editor operations | Stage 6 |
 
@@ -298,11 +299,20 @@ Three rounds without a PASS on one stage: stop.
   - the order check fails on each of: a missing entry, an extra one, a swapped pair, a non-adjacent duplicate, an incomplete scan, a page that isn't 200; and passes on an exact sequence, a declared partial list and a declared page of a paged list;
   - publishing time on the local stack is within noise of `main`.
 - **Rollback:** code only.
-- **Found while building, for 2b to settle before a status reads the proofs:**
-  - A proof is opened beside the delivery. If the worker is killed between a release's finish and that moment, or the call fails, the release has changes and no proofs. The status must read that as not proven (`release_changes` without a proof at or above its release), and something must open what is missing.
-  - A type's order gets its first proof when its declared sequences next change. A module that starts to declare a page, or a site connected later, has none until then.
-  - An entry the release served from its previous projection, or left out (`releases.error`), is not proven by its old hash: whoever reads a proof reads those too.
-  - A present entry's checks read the release before the current one. After 3b that bundle may be gone: stage 3a keeps what such a check can see of it (section 3.4), and one made with nothing kept is a miss, never a confirmation.
+- **`demo`'s partners are live-checked from this stage on,** which is the one thing an editor can see change, on `demo` only. A proof of order needs a page, so the module now declares `/partners`, and with it the existing delivery checks a published or withdrawn partner there: its status becomes real instead of „Birt, ekki staðfest á vef“, with the retries and alerts of any entry. The demo site must have `/partners`. Both projects deploy from one push, so a partner published in the minute between them can miss, and heals on the retry schedule.
+- **An opening that is lost heals.** Proofs are opened once the delivery has recorded its own outcome, so that a publish takes as long as before. A worker killed first, or a failed call, leaves a release without them. The release then has no `proofs_opened_at`. The next release's opening covers it, and otherwise the sweep opens it 420 s after it was delivered, trying each minute for an hour and then early in each hour.
+- **For 2b to settle before a status reads the proofs.** What a reader must treat each as:
+  - **The latest delivered release has no `proofs_opened_at`:** unknown, so pending, for every entry and order of the tenant. It is so for the moment before opening, and for as long as a type's `ordered` throws (logged; the sweep tries the release again until it doesn't). A release without `inputs`, built by older code, says nothing of what it changed: unknown too.
+  - **No row for an entry or an order:** not proven. An entry from before its site was connected is `site_entry_checks`'. An order has none on a newly connected site until the tenant's next release.
+  - **A site that was switched off and on again:** its rows are from before, until the tenant's next release brings them up to date. Not proven until then. After more than a hundred releases away, its older rows stay although the release is marked opened: 2b reads a row older than its entry's newest change as not proven, whatever the mark says.
+  - **An entry served from its previous projection, or left out** (`releases.error`): not proven by its old hash. Whoever reads a proof reads those too.
+  - **A removed entry whose opening was lost, healed by a later release:** its checks can't be computed any more, so it ends `unconfirmed` though the site may be right.
+  - **A site that never accepts the latest release** (its notification keeps failing): its rows stay `pending` without end, and no attempt is counted. Pending is what they are. The delivery's own alert says what is wrong.
+  - **A declared page that shows the type's entries twice** (a featured list and the full one): the order check fails for good, as `entry_repeated`, though the page may be right. Such a page must not be declared; an `unconfirmed` order with that reason is a fault in the declaration.
+  - **A page that shows one entry twice, once with old content:** the entry's check passes when any of its markers carries the new hash. So has every live check since the first; the proofs inherit it. A confirmed entry means that the page holds the new content, not that it holds no old copy.
+  - **A present entry's checks read the release before the current one.** After 3b that bundle may be gone: stage 3a keeps what such a check can see of it (section 3.4), and one made with nothing kept is a miss, never a confirmation.
+  - **Ten checks that couldn't be made end a proof as `unconfirmed`,** a pointer that moved during the sweep included, though the site may be right. Proofs of entries nobody requested, and of an order, rest on the sweep's one look: the gate's second looks say nothing of them, so 2b gives them one or says so. A second look that couldn't be made, because the module threw, is recorded as `missed`, which reads as a disagreement: the gate explains such a row, or 2b tells the two apart.
+  - **An order that stays the same is not looked at again for each release.** Its row moves forward and keeps `confirmed`, so its release number says "unchanged since", not "seen at this release"; `checked_at` says when it was seen. (Both from the reviews of #242.)
 
 ### Stage 2b: status by content (activation)
 
@@ -316,7 +326,7 @@ Three rounds without a PASS on one stage: stop.
 
 - **Depends on:** stage 2a deployed.
 - **Migration:** the read-only preview of the new expiry rule; the new claim function beside the old, which claims by the new rule only for tenants whose switch is on and by today's rule for the rest. (`feature_switches` itself is stage 1's.)
-- **Code:** the sweep logs the preview beside the current claim; what a later check needs from the replaced release is stored before its bundle is deleted (section 3.4); the alert of an unconfirmed withdrawal gets a source of its own (below, 3c).
+- **Code:** the sweep records what the rule names (section 3.4); what a later check needs from the replaced release is stored before its bundle is deleted (section 3.4); the alert of an unconfirmed withdrawal gets a source of its own (below, 3c).
 - **Accepted when:**
   - the preview never names the current release, a building one, or a release whose successor is under an hour old;
   - a file that a still-public release refers to is never in its media list, shown with two releases sharing a file;
@@ -329,15 +339,19 @@ Three rounds without a PASS on one stage: stop.
 ### Stage 3b: expiry on; stage 3c: housekeeping off (activations)
 
 - **Depends on:** the gates in section 8, in that order.
+- **Before 3b,** settled or written with what is asked for:
+  - the architecture's sentences that only the current and the previous release stay public (§7.2 "Retention", §5.6 "Withdrawal", and §7.2 "Housekeeping release" at 3c) are amended in the change that comes with the activation, as decision 107 has it;
+  - how many `release.expired_unsettled` a site that is down would raise: today one per replaced release and site, so a tenant that releases often would fill the inbox. `release_expiries` shows how often the deadline was the reason; one email per site and outage is the alternative;
+  - how it is seen that no cached page points at a deleted file: a page the site rendered before the successor, and still serves after an hour, would show a broken image. The live checks cover the pages of changed entries, not every page. Proposed: on `demo` first, every page of the site read an hour and two after a replaced image, and its media addresses answered; then the same read-only for the clients' sites on the first days.
 - **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
 - **Before 3c** (found in stage 4a, closed in stage 3a): the alert that a withdrawal is still unconfirmed an hour after its release (§7.4, a Guarantee this plan doesn't amend) came only from the housekeeping listing as long as that release is the latest. It now has a listing of its own, asked every sweep for every active tenant (`worker_unconfirmed_withdrawals`), and is still raised once. The editor's word for it never came from that listing but from the stored withdrawal and the time; only a site for which no run had recorded anything would have gone on reading „Í birtingu…“, and the alert's mark now covers it. `retention-expiry.integration.test.ts` shows both, with the switch on and off.
 - **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
-- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code can and cannot do once bundles have been deleted is as stage 3a established, against stage 1's code ([operations.md](../operations.md), section 8, "Rolling back"). At 3b the target is the release just before, which is then later code.
+- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code does once bundles have been deleted is as stage 3a established, against stage 1's code ([operations.md](../operations.md), section 8, "Rolling back"): it confirms nothing it can't check, and its sweep fails meanwhile. At 3b the target is the code of 2a, 4a and 3a, and the run is repeated against it.
 
 ### Stage 4a: automatic releases, built dark
 
 - **Depends on:** stage 1 deployed.
-- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters. (The worker's clearing of the pending marks is stage 1's.)
+- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters, and leaves a tenant out of housekeeping where `housekeeping_off` is on (the switch of 3c). (The worker's clearing of the pending marks is stage 1's.)
 - **Accepted when:**
   - quiet period, maximum wait and minimum interval each hold in a test that moves the clock;
   - a publish that builds first carries the pending change, and no second release follows;
@@ -378,7 +392,7 @@ Three rounds without a PASS on one stage: stop.
 
 ### Cleanup
 
-After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes.
+After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes. The old selection, `worker_tenants_to_release`, and the sweep's fallback to it go too, once no deployed code calls it.
 
 **The grant itself can't simply go with it.** The same four columns of `audit_log` are what the limit on invitation emails reads (§4.4, `20261215120000_editor_invitations.sql`), and a column grant can't be withdrawn for moves alone. Einar approved the removal before this was known. Either the read stays for the invitations, or their limit first gets a source of its own; that is put to him at the cleanup. A revoke is made only once no deployed code, the rollback target included, reads what it takes away.
 
@@ -412,32 +426,120 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 
 | Activation | Evidence |
 |---|---|
-| 2b | 2a live for 48 hours and 30 delivered releases over at least two tenants; every proof row for a requested entry agrees with its live status; every disagreement explained |
-| 3b | 3a live for 72 hours and at least 10 releases named by the preview, each one checked against the three invariants of stage 3a |
-| 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page |
-| 4b for `demo` | 2b and 3b active |
+| 2b | 2a live for 48 hours and 30 delivered releases over at least two tenants; at least 30 second looks over at least two tenants, every one agreeing with the delivery, or explained; every proof of an entry nobody requested confirmed, or its miss explained; every proof row for a requested entry agreeing with its live status, or explained |
+| 3b | 3a live for 72 hours and at least 10 releases recorded as due by the rule (`release_expiries`), over at least two tenants; the query below returns no row, or every row is explained; the rollback after a real deletion tried again against the code of 2a, 4a and 3a, which is then the target; what is listed under "Before 3b" (stage 3b) settled |
+| 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page; the hour's alert for an unconfirmed withdrawal shown to come without a housekeeping release (stage 3a), on production's own code |
+| 4b for `demo` | 2b and 3b active; the sweep's log shows no fallback to the old selection, which would leave the switch without effect |
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
 | `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
 | Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
 
-**2b's comparison, from the tables alone** (the worker also logs one `[cms-worker] proof` line per comparison). It only reads. Each row is a group of requested entries whose delivery and proof are about the same release. `explained` is true when the delivery missed for another of its entries, which makes its one status unconfirmed for them all; a row that neither agrees nor is explained is a disagreement to account for.
+**What 2b's evidence rests on.** A requested entry's proof is written from the delivery's own look at the page, so that it agrees with the live status shows only that it was recorded right. The evidence that the proofs are true is in two looks the delivery has no part in:
+
+1. **The second look.** At least five minutes after a delivery proved a published entry, the sweep fetches its pages once, by itself, with the checks of the release the pointer names then. It records what it saw beside the proof (`second_status`, `second_checked_at`), with one retry after a miss, and never in its status. `retried` marks one that missed first: a pass on the retry is a page that was wrong for a while, so it is looked into as well.
+2. **The entries nobody requested,** whose proofs are the sweep's alone.
+
+A row is cleared when a later release changes its entry, so the tables show the newest per entry and the log every one (`[cms-worker] second look`). The statements only read.
 
 ```sql
-select agrees, not agrees and live = 'not_confirmed' and not missed as explained, live, proof, count(*)
-from (
-  select d.live_status as live, x.status as proof,
-         (d.live_status = 'ok') = (x.status in ('confirmed', 'nothing_checked')) as agrees,
-         exists (select 1 from pg_catalog.jsonb_array_elements(d.last_error -> 'failures') f
-                 where f ->> 'entryId' = q.entry_id::text) as missed
-  from cms.publish_requests q
-  join cms.releases r on r.id = q.release_id and r.status = 'delivered'
-  join cms.site_deliveries d on d.release_id = r.id
-  join cms.site_entry_proofs x on x.site_id = d.site_id and x.entry_id = q.entry_id and x.release_id = r.id
-) c
-group by 1, 2, 3, 4 order by 1, 2;
+-- 1. Second looks: what an independent look said of what the delivery confirmed.
+select t.slug, coalesce(x.second_status, case when x.second_due_at is null then 'not made' else 'due' end) as second_look,
+       x.second_error is not null and x.second_status = 'confirmed' as retried, count(*)
+from cms.site_entry_proofs x
+join cms.tenants t on t.id = x.tenant_id
+join cms.site_deliveries d on d.release_id = x.release_id and d.site_id = x.site_id and d.live_status = 'ok'
+where x.proven_by = 'delivery' and x.status = 'confirmed' and x.expect = 'present'
+group by 1, 2, 3 order by 1, 2, 3;
+
+-- 2. What releases changed and nobody requested, and why it missed.
+select t.slug, x.expect, x.status, x.last_error ->> 'code' as code, x.last_error -> 'failures' -> 0 ->> 'reason' as reason, count(*)
+from cms.site_entry_proofs x
+join cms.tenants t on t.id = x.tenant_id
+where not exists (select 1 from cms.publish_requests q where q.tenant_id = x.tenant_id and q.entry_id = x.entry_id and q.release_id = x.release_id)
+group by 1, 2, 3, 4, 5 order by 1, 2, 3;
+
+-- 3. Requested entries: that the delivery's outcome is on the proof, and every miss with its reason.
+-- `other_missed`: the delivery has one status for all its entries, and it was another that missed.
+select t.slug, d.live_status as live, x.status as proof, x.proven_by,
+       d.live_status = 'not_confirmed' and x.proven_by is not null
+         and not (coalesce(d.last_error -> 'failures', '[]') @> jsonb_build_array(jsonb_build_object('entryId', x.entry_id::text))) as other_missed,
+       x.last_error -> 'failures' -> 0 ->> 'reason' as reason, count(distinct (x.site_id, x.entry_id))
+from cms.site_entry_proofs x
+join cms.tenants t on t.id = x.tenant_id
+join cms.publish_requests q on q.tenant_id = x.tenant_id and q.entry_id = x.entry_id and q.release_id = x.release_id
+join cms.site_deliveries d on d.release_id = x.release_id and d.site_id = x.site_id
+group by 1, 2, 3, 4, 5, 6 order by 1, 2, 3;
+
+-- 4. Releases whose proofs are not opened yet, or could not be: none but the newest few minutes'.
+select t.slug, r.number, r.delivered_at
+from cms.tenants t
+cross join lateral (select * from cms.releases r where r.tenant_id = t.id and r.status = 'delivered' order by r.number desc limit 1) r
+where r.proofs_opened_at is null and exists (select 1 from cms.sites s where s.tenant_id = t.id and s.active);
 ```
 
-A proof moves on with the next release that changes its entry, so this shows the latest one per entry. The log has every one. A delivery superseded before it was confirmed, whose entry the sweep then proved, shows as `not_confirmed` beside `confirmed`, with the entry among those missed.
+In the third, `ok` beside a proof that isn't proven is a fault in the recording (also logged as an error). `not_confirmed` beside `confirmed` by the sweep is a delivery that a newer release superseded before it was confirmed, whose entry the sweep then proved.
+
+
+**3b's evidence** is in `release_expiries`: one row per release, written when the rule first names it, with its successor, the reason, the sites not confirmed and the files it would delete. How many there are:
+
+```sql
+select t.slug, e.reason, count(*), sum(cardinality(e.asset_ids)) as files, min(e.named_at) as first, max(e.named_at) as last
+from cms.release_expiries e join cms.tenants t on t.id = e.tenant_id group by 1, 2 order by 1, 2;
+```
+
+And whether stage 3a's three invariants held, judged against the other tables and not by the rule's own functions. **No row means that they did.** It only reads:
+
+```sql
+with named as (
+  select e.*, t.slug, r.status, s.number as next_number, s.delivered_at as next_at
+  from cms.release_expiries e
+  join cms.tenants t on t.id = e.tenant_id
+  join cms.releases r on r.id = e.release_id
+  left join lateral (select n.number, n.delivered_at from cms.releases n
+                     where n.tenant_id = e.tenant_id and n.status = 'delivered' and n.number > e.release_number
+                     order by n.number limit 1) s on true
+), started as (
+  select min(created_at) as at from cms.release_expiries
+)
+-- 1. Never the latest or a building release, and never under an hour after its successor.
+select slug, release_number, '1: latest or building, another successor, or under an hour' as broken,
+       format('%s, next %s at %s, named %s', status, next_number, next_at, named_at) as seen
+from named
+where status = 'building' or next_number is null or (next_number, next_at) is distinct from (successor_number, successor_delivered_at)
+   or named_at < next_at + interval '1 hour'
+union all
+-- 2. No file that a release still public at that moment refers to: made by then, its files not deleted, and not named itself.
+select e.slug, e.release_number, '2: a file of a release still public', format('file %s, release %s (%s)', a.id, k.number, k.status)
+from named e
+cross join lateral unnest(e.asset_ids) as a (id)
+join cms.releases k on k.tenant_id = e.tenant_id and k.id <> e.release_id and a.id = any (k.public_assets)
+where k.created_at <= e.created_at and coalesce(k.cleaned_at > e.created_at, true)
+  and not exists (select 1 from cms.release_expiries x where x.release_id = k.id and x.created_at <= e.created_at)
+union all
+-- 3. At two hours, and not before, for the deadline, with exactly the sites that had confirmed nothing newer.
+select slug, release_number, '3: the deadline named early, late or without its sites', format('next at %s, named %s, sites %s', next_at, named_at, unsettled_site_ids)
+from named, started
+where reason = 'deadline' and (named_at < next_at + interval '2 hours' or unsettled_site_ids = '{}'
+                               or created_at > greatest(next_at + interval '2 hours', started.at) + interval '5 minutes')
+union all
+select e.slug, e.release_number, '3: settled, or a site named, against what the site had confirmed', format('%s, site %s, confirmed %s', e.reason, s.id, c.at)
+from named e
+join cms.sites s on s.tenant_id = e.tenant_id and (s.active or s.id = any (e.unsettled_site_ids))
+left join lateral (select min(d.live_confirmed_at) as at from cms.site_deliveries d join cms.releases n on n.id = d.release_id
+                   where d.site_id = s.id and d.live_status = 'ok' and n.status = 'delivered' and n.number > e.release_number) c on true
+where (s.id = any (e.unsettled_site_ids)) = coalesce(c.at <= e.named_at, false)
+union all
+select t.slug, r.number, '3: due for over two hours and never named', format('next at %s', s.delivered_at)
+from started, cms.releases r
+join cms.tenants t on t.id = r.tenant_id
+cross join lateral (select n.delivered_at from cms.releases n
+                    where n.tenant_id = r.tenant_id and n.status = 'delivered' and n.number > r.number order by n.number limit 1) s
+where r.status <> 'building' and not exists (select 1 from cms.release_expiries e where e.release_id = r.id)
+  and greatest(s.delivered_at + interval '2 hours', started.at) + interval '5 minutes' < least(coalesce(r.cleaned_at, now()), now())
+order by 1, 2, 3;
+```
+
+Tried on a local stack on 2026-12-20: no row over eleven releases of four tenants, four of them recorded, and the right one for each row made wrong on purpose. **What can show without a fault,** and is then looked into: a site connected, or switched off, after a release was named (the third); a build that was running and recorded the file only after the release was named (the second; the claim itself waits for such a build); sweeps that didn't run for a while (named late).
 
 ---
 
@@ -465,8 +567,8 @@ Kept current while the work runs. The pull requests and commits are the record o
 |---|---|
 | 0 | In progress |
 | 1 | Built, in review (branch `claude/publishing-stage-1`): three migrations, the worker's record of what a release read and changed, restore through `restore_draft`. Not deployed |
-| 2a | Built, not reviewed (branch `claude/publishing-stage-2a`): the proofs of what a release changed and of a manual order, in shadow; the order declared for `demo` only. Not deployed |
+| 2a | Built, not reviewed (branch `claude/publishing-stage-2a`): the proofs of what a release changed and of a manual order, in shadow, with a second look at what a delivery proved; the order declared for `demo` only. Not deployed |
 | 4a | Built (branch `claude/publishing-stage-4a`): the selection `worker_tenants_to_release_v2`, the sweep's three numbers, the restore procedure's amendment. No switch row. Not deployed |
-| 3a | Built (branch `claude/publishing-stage-3a`, on 2a and 4a): the preview, the claim `worker_claim_release_cleanup_v2`, what is kept of a deleted bundle, the withdrawal alert's own source, and the rollback after real deletion. No switch row. Not deployed |
+| 3a | Built (branch `claude/publishing-stage-3a`, on 2a and 4a): the preview and its record `release_expiries`, the claim `worker_claim_release_cleanup_v2`, what is kept of a deleted bundle, the withdrawal alert's own source, and the rollback after real deletion. No switch row. Not deployed |
 | 5 | Built, not reviewed (branch `claude/publishing-stage-5`, on 3a): the action `redeliver`, its request and commit, the proofs' new start, `save_asset_details` and the conditional restore. No switch row, nothing in the editor calls them. Not deployed |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |

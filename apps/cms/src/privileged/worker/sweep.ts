@@ -44,16 +44,17 @@
 //      per sweep, on M3-02's schedule after a miss (entry-checks.ts; nothing is published again).
 //      After steps 2 and 3, so it reads the latest release they delivered.
 //   3c. The proofs no delivery checks (decision 107; proof-checks.ts): what a release changed without
-//      a request, and the manually ordered pages, at most PROOFS_PER_SWEEP per sweep. In shadow: it
-//      resends nothing, alerts nobody and never fails the sweep.
+//      a request, the manually ordered pages, and a second look at what a delivery proved, at most
+//      PROOFS_PER_SWEEP per sweep. First, the proofs of a latest release whose opening was lost are
+//      opened. In shadow: it resends nothing, alerts nobody and never fails the sweep.
 //   4. Originals in media-private with no assets row, older than a day, are removed
 //      (api.worker_private_orphans; M3-07).
 //   5. Releases older than the previous one, an hour after the newer delivery, are removed from
 //      `delivery` with the `media-public` objects no remaining release references, failed builds'
 //      objects included (api.worker_claim_release_cleanup_v2; M3-06, §7.2). The hour is read at the
 //      options' clock. Where the switch `retention_expiry` is on, by expiry instead (decision 107;
-//      retention.ts); no switch is on yet. What that rule would delete is logged first, for every
-//      tenant, and never fails the sweep.
+//      retention.ts); no switch is on yet. What falls due by that rule is recorded first, for
+//      every tenant and once per release, and never fails the sweep.
 //   6. Items in the trash past their window (30 days, private.trash_window) are deleted for good,
 //      at most TRASH_PURGE_PER_SWEEP per sweep, oldest first, at the options' clock
 //      (api.worker_purge_expired; H2, docs-1.0:docs/plans/2026-12-03-trash.md section 5). The database
@@ -93,9 +94,9 @@ import { checkEntriesBeforeSite } from './entry-checks';
 import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
-import { checkProofs } from './proof-checks';
+import { checkProofs, openLostProofs } from './proof-checks';
 import { isMissingFunction } from './proofs';
-import { previewExpiry, removeExpiredReleaseFiles } from './retention';
+import { recordExpiry, removeExpiredReleaseFiles } from './retention';
 import { callRpc } from './rpc';
 
 /**
@@ -339,15 +340,16 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 3b. Entries published before a site was connected.
   await checkEntriesBeforeSite(db, options).catch(failed('entry_checks'));
 
-  // 3c. What releases changed and no delivery checks. It never throws: in shadow, nothing here is a
-  // failed step.
+  // 3c. Proofs that were never opened, then what no delivery checks. Neither throws: in shadow,
+  // nothing here is a failed step.
+  await openLostProofs(db, options);
   await checkProofs(db, options);
 
   // 4. Orphaned private originals.
   await removePrivateOrphans(db).catch(failed('private_orphans'));
 
-  // 5. Expired releases and the public media only they referenced; first, what expiry would name.
-  await previewExpiry(db, clockOf(options));
+  // 5. Expired releases and the public media only they referenced; first, what falls due by expiry is recorded.
+  await recordExpiry(db, clockOf(options));
   await removeExpiredReleaseFiles(db, { now: () => new Date(clockOf(options)) }).catch(failed('release_cleanup'));
 
   // 6. The trash past its window.

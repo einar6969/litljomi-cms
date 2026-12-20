@@ -1633,11 +1633,13 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 
 **The records of decision 107** ([architecture.md](architecture.md), §7.1). **Not rehearsed as a whole restore.** `put-back.sql` and `compare.sql` were tried on a local stack on 2026-12-20, on a dump restored beside the database it came from: a file came back at version 9 where the newest release had recorded 13, and afterwards no release had a record and every number was 0.
 
-- `releases.inputs`: `put-back.sql` takes it from every release. Everything then reads as unknown, and so as pending, until each tenant's next release records it again. Where automatic releases are on, a tenant with changes marked as waiting gets one release when it is opened.
+- `releases.inputs`: `put-back.sql` takes it from every release, so no version reads as delivered until each tenant's next release records it again. Where automatic releases are on, a tenant gets one release when it is opened if a file or an order is **marked as waiting**: one the put-back itself changed, or one that was marked in the backup. **What can be missed:** a change that was undone, or a move made, after the last release before the restore leaves no mark, and the site keeps the older value until the tenant's next release. Publish something in each tenant once it is open. Path B needs none of this: it puts back one backup whole, whose versions and records agree.
 - `type_orders` isn't in the ledger. Its rows are the backup's, raised wherever the put-back changes an order. A number lower than before does no harm once no release's record is left to compare it with.
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
+- `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing.
+- `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
 - **The proofs of stage 2a** (`site_entry_proofs`, `site_order_proofs`), where those tables exist, are the backup's, and say what a site showed then. They must be emptied before a tenant is opened. No statement here does it yet: it is written once their stage has landed, and until then this is a reason to stop.
-- `feature_switches` is the backup's too: a switch turned on since is off, and **one taken back since is on again.** Before a tenant is opened, Einar compares the rows with what he has activated, and puts them right.
+- `feature_switches` is the backup's too: step 9 begins with it.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
 
@@ -1850,11 +1852,16 @@ select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) fro
 
 **Step 9. Open again, one tenant at a time.**
 
-1. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
-2. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
-3. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
-4. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
-5. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
+1. **The switches of decision 107, in both paths, before the project is resumed:** the sweep's clearing away of files covers suspended tenants too. The restored database has the backup's: one turned on since is off, and **one taken back since is on again.** Read them, and Einar compares them with what he has activated and puts them right before any tenant is opened:
+
+   ```sql
+   select f.feature, coalesce(t.slug, 'all tenants') as tenant, f.created_at from cms.feature_switches f left join cms.tenants t on t.id = f.tenant_id order by 1, 2;
+   ```
+2. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
+3. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
+4. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
+5. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
+6. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
 
 ```sh
 bash run.sh tenants.sql | jq -c '.[]'
@@ -2119,21 +2126,24 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
 
 - **The database.** Without migrations in between it is the one the target knew. With one, only the release just before it has been rehearsed on the newer database (step 4 of the rehearsal above). Further back, read each migration against the target's code, and tell Einar that it is untested. Never undo a migration to fit a rollback.
 - **What is stored.** The target refuses to publish a draft written at a newer version of its type (`draft_schema_ahead`), and may not know a new field, kind of content or client's module. If anything of the kind came in between, name what its editors would meet.
-- **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted, and code from before stage 3a (migration `20261220150000_retention_expiry`) doesn't know it. Tried locally on 2026-12-20 with stage 1's code (`56fa264b`), after the sweep had really deleted the bundles and files: it saves, publishes, publishes again with a deleted file (which it copies back), unpublishes, builds, confirms a withdrawal left unconfirmed, builds its housekeeping release and goes back to today's retention by itself, so the switch may stay. **What it can't do,** for a release still unconfirmed when the one before it was deleted:
-  - **It can show a publish as „Birt á vef“ with one check too few.** The check that the entry is gone from a page it left (only LABAK's news declares one) isn't made, because the code takes the missing release for a first one. Before the rollback, list what it concerns (below); afterwards, look at the pages those entries left, or publish the entries again.
-  - **It can lose the stored checks of a withdrawal** if it retries one that is still in the latest release, which it does only while the housekeeping build fails or is busy. It never shows the withdrawal as confirmed, but it can't confirm it either, and once another release has followed, no code can. Going forward again before that confirms it. The editor sees „Ekki staðfest á vef“, and the platform admin has been alerted. Look at the page.
+- **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted, and code from before stage 3a (migration `20261220150000_retention_expiry`) can't ask what was kept of it. Tried locally on 2026-12-20 with stage 1's code (`56fa264b`), after the sweep had really deleted the bundles and files:
+  - **It works:** it saves, publishes, publishes again with a deleted file (which it copies back), unpublishes, builds, confirms a withdrawal left unconfirmed, builds its housekeeping release, and goes back to today's retention by itself. The switch may stay.
+  - **Where a check still needs the deleted release, its sweep fails,** each minute until that tenant's next release: the steps `delivery_retry` and `entry_checks`, one alert each an hour (`worker.step_failed`, code `storage_400` or `storage_404`), and no heartbeat, so Healthchecks.io alerts too. The other steps and tenants go on. **Nothing is confirmed meanwhile:** the editor goes on reading „Ekki enn staðfest á vef, reynt aftur…“ or „Bíður athugunar á vefnum“. After the next release the sweep succeeds; a publish that was unconfirmed then reads „Ekki staðfest á vef“ until it is published again, and entries from before their site are checked as usual.
+
+  Before the rollback, list whom it concerns. It only reads, and no row means the sweep doesn't fail for this:
 
   ```sql
-  select t.slug, r.number, s.id as site_id, d.live_status
+  select t.slug, r.number as latest, p.number as deleted, s.id as site_id, d.live_status,
+         (select count(*) from cms.site_entry_checks c where c.site_id = s.id and c.status = 'pending') as entries_waiting
   from cms.tenants t
   join cms.sites s on s.tenant_id = t.id and s.active
   cross join lateral (select * from cms.releases x where x.tenant_id = t.id and x.status = 'delivered' order by x.number desc limit 1) r
   cross join lateral (select * from cms.releases x where x.tenant_id = t.id and x.status = 'delivered' and x.number < r.number order by x.number desc limit 1) p
   left join cms.site_deliveries d on d.release_id = r.id and d.site_id = s.id
-  where t.status = 'active' and p.cleanup_claimed_at is not null and d.live_status is distinct from 'ok';
+  where t.status = 'active' and (p.cleaned_at is not null or p.cleanup_claimed_at is not null or p.kept_entries is not null)
+    and (d.live_status is distinct from 'ok' or exists (select 1 from cms.site_entry_checks c where c.site_id = s.id and c.status = 'pending'));
   ```
 
-  It only reads, and no row means neither can happen. Code from stage 3a on has neither limit.
 - **„Send again“** (decision 107; migration `20261220170200_send_again`). Code from before it doesn't know the action `redeliver`. No such request can exist before the switch `send_again` is on for a tenant. Once it has been, look before the rollback:
 
   ```sql

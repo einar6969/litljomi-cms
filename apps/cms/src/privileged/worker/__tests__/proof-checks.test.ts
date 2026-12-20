@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({ alert: vi.fn(async () => {}), module: { curren
 vi.mock('../alerts', () => ({ alert: mocks.alert }));
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 
-const { checkProofs, PROOFS_PER_SWEEP } = await import('../proof-checks');
+const { checkProofs, openLostProofs, PROOFS_PER_SWEEP } = await import('../proof-checks');
 
 const id = (x: string) => `${x.repeat(8)}-1111-4111-8111-111111111111`;
 const [A, B, C, P1, P2] = ['a', 'b', 'c', 'd', 'e'].map(id) as [string, string, string, string, string];
@@ -67,10 +67,15 @@ const base = {
   previous_bundle_path: 'prufa/releases/4.json',
 };
 const present = (entryId: string, hash = 'h-' + entryId) => ({ ...base, kind: 'entry', entry_id: entryId, expect: 'present', content_hash: hash, absent_checks: null });
+const second = (entryId: string, hash = 'h-' + entryId) => ({ ...base, kind: 'second', entry_id: entryId, expect: 'present', content_hash: hash });
 const absent = (entryId: string, checks: unknown) => ({ ...base, kind: 'entry', entry_id: entryId, expect: 'absent', content_hash: null, absent_checks: checks });
 const order = (ids: string[], type = 'partner') => ({ ...base, kind: 'order', type, pages: [{ ids, path: '/p' }] });
 
 let claims: unknown[] = [];
+let lost: unknown[] = [];
+/** What the database kept of the release before, once its bundle is gone (api.worker_previous_entries). */
+let previousEntries: unknown[] = [];
+const GONE = id('f');
 let objects = new Map<string, unknown>();
 let failing: Record<string, { code: string; message: string }> = {};
 const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
@@ -84,6 +89,9 @@ const db = {
     calls.push({ fn, args });
     if (failing[fn]) return { data: null, error: failing[fn], status: 400 };
     if (fn === 'worker_claim_proofs') return { data: claims, error: null };
+    if (fn === 'worker_releases_to_open') return { data: lost, error: null };
+    if (fn === 'worker_previous_entries') return { data: previousEntries, error: null };
+    if (fn === 'worker_record_second_look') return { data: [{ second_status: args.p_outcome, retried: false }], error: null };
     if (fn === 'worker_sites') return { data: [{ id: 's', base_url: site.origin, revalidate_url: `${site.origin}/api/revalidate`, webhook_secrets: ['x'] }], error: null };
     return { data: [{ status: 'x', attempts: 1 }], error: null };
   },
@@ -107,6 +115,8 @@ beforeEach(() => {
   mocks.module.current = module;
   calls.length = 0;
   claims = [];
+  lost = [];
+  previousEntries = [];
   failing = {};
   site.pages.clear();
   site.requests.length = 0;
@@ -225,7 +235,8 @@ describe('an order', () => {
   it('is missed when the page shows another, with the reason', async () => {
     claims = [order([P1, P2])];
     show('/p', [P2, 'h'], [P1, 'h']);
-    await checkProofs(db, fast);
+    // A window a busy machine can't use up before the first look: that would end as `timeout`.
+    await checkProofs(db, { ...fast, timeoutMs: 1_000 });
     expect(outcomes()).toEqual({ partner: 'missed' });
     expect(errorOf('partner')).toEqual({ code: 'live_not_confirmed', failures: [{ path: '/p', reason: 'order_differs' }] });
   });
@@ -244,17 +255,90 @@ describe('an order', () => {
   });
 });
 
+describe('a second look at what a delivery proved', () => {
+  const looks = () => vi.mocked(console.info).mock.calls.filter((c) => c[0] === '[cms-worker] second look').map((c) => c[1]);
+
+  it('fetches each page once, by itself, and records apart from the proof', async () => {
+    claims = [second(A)];
+    show('/n/a', [A, 'h-' + A]);
+    show('/', [A, 'h-' + A]);
+    await checkProofs(db, fast);
+    expect(records().map((a) => a.p_outcome)).toEqual(['confirmed']);
+    expect(calls.map((c) => c.fn)).not.toContain('worker_record_proof');
+    expect([site.hits('/n/a'), site.hits('/')]).toEqual([1, 1]);
+    expect(looks()).toEqual([{ tenant: 'prufa', release: 3, siteId: 's', entryId: A, agrees: true, retried: false }]);
+  });
+
+  it('a page that comes right only on a later request is a miss: one look is one look', async () => {
+    claims = [second(B)];
+    let served = 0;
+    site.pages.set('/n/b', () => ({ status: 200, html: html('', entryMarker(B, ++served === 1 ? 'old' : 'h-' + B)) }));
+    await checkProofs(db, fast);
+    expect(served).toBe(1);
+    expect(records()).toEqual([expect.objectContaining({ p_entry_id: B, p_outcome: 'missed', p_error: { code: 'live_not_confirmed', failures: [{ path: '/n/b', reason: 'stale_hash' }] } })]);
+    expect(looks()).toEqual([expect.objectContaining({ entryId: B, agrees: false })]);
+  });
+
+  it('when the release holds other content by now, no look is made and none is recorded', async () => {
+    claims = [second(A, 'an older hash')];
+    await checkProofs(db, fast);
+    expect(records().map((a) => a.p_outcome)).toEqual(['moved']);
+    expect(site.requests).toEqual([]);
+    expect(looks()).toEqual([]);
+  });
+
+  it('is put off when no look could be made', async () => {
+    claims = [second(A)];
+    objects.delete('prufa/current.json');
+    await checkProofs(db, fast);
+    expect(records().map((a) => a.p_outcome)).toEqual(['released']);
+  });
+});
+
+describe('openLostProofs', () => {
+  const release5 = { release_id: 'rel-5', tenant_slug: 'prufa', release_number: 5, bundle_path: 'prufa/releases/5.json', previous_bundle_path: 'prufa/releases/4.json' };
+
+  it('opens a release from its bundles, as the delivery would have', async () => {
+    lost = [release5];
+    await openLostProofs(db, fast);
+    expect(calls[0]).toEqual({ fn: 'worker_releases_to_open', args: { p_now: '2026-12-20T12:00:00.000Z' } });
+    expect(calls[1]).toEqual({ fn: 'worker_open_proofs', args: { p_release_id: 'rel-5', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [P1, P2] }] }] } });
+  });
+
+  it('opens one whose earlier bundle expiry has deleted, from what was kept of it', async () => {
+    lost = [release5];
+    objects.delete('prufa/releases/4.json');
+    previousEntries = [{ bundle_path: null, entries: { news: [{ id: GONE, slug: 'farin', sortAt: null }] }, withdrawals: {} }];
+    await openLostProofs(db, fast);
+    const opened = calls.find((c) => c.fn === 'worker_open_proofs');
+    expect((opened?.args.p_absent as Array<{ entry_id: string }>).map((x) => x.entry_id)).toEqual([GONE]);
+    expect(console.error).not.toHaveBeenCalled();
+  });
+
+  it('one that can’t be read holds up no other, and nothing is thrown', async () => {
+    lost = [{ ...release5, release_id: 'rel-9', release_number: 9, bundle_path: 'prufa/releases/9.json' }, release5];
+    await expect(openLostProofs(db, fast)).resolves.toBeUndefined();
+    expect(calls.filter((c) => c.fn === 'worker_open_proofs').map((c) => c.args.p_release_id)).toEqual(['rel-5']);
+    expect(console.error).toHaveBeenCalledTimes(1);
+    failing = { worker_releases_to_open: { code: 'PGRST202', message: 'x' } };
+    await expect(openLostProofs(db, fast)).resolves.toBeUndefined();
+    expect(console.warn).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('the step', () => {
-  it('releases its claims when the pointer names another release, or a bundle cannot be read', async () => {
+  it('a check that can’t be made is a miss with its reason, so it is put off and ends: the pointer names another release, or can’t be read', async () => {
     claims = [present(A), order([P1, P2])];
     objects.set('prufa/current.json', { format: 1, tenant: 'prufa', release: 6, bundle: 'releases/6.json', generatedAt: 'x' });
     await checkProofs(db, fast);
-    expect(outcomes()).toEqual({ [A]: 'released', partner: 'released' });
+    expect(outcomes()).toEqual({ [A]: 'missed', partner: 'missed' });
+    expect(errorOf(A)).toEqual({ code: 'pointer_moved' });
 
     calls.length = 0;
     objects.delete('prufa/current.json');
     await expect(checkProofs(db, fast)).resolves.toBeUndefined();
-    expect(outcomes()).toEqual({ [A]: 'released', partner: 'released' });
+    expect(outcomes()).toEqual({ [A]: 'missed', partner: 'missed' });
+    expect(errorOf('partner')).toEqual({ code: 'release_unreadable' });
     expect(console.error).toHaveBeenCalled();
     expect(site.requests).toEqual([]);
   });

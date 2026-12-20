@@ -39,10 +39,11 @@ export type Previous = {
 };
 
 /**
- * The delivered release before `releaseId`, for its checks: its bundle at `path`, when the database
- * gave one. Without a path, or when that bundle can't be read (deleted since the path was read, or by
- * a claim that names it all the same), the database says whether there was one and what was kept of it
- * (api.worker_previous_entries). A bundle that should be there and can't be read is thrown.
+ * The delivered release before `releaseId`, for its checks: its bundle at `path`. The database gives
+ * the path also once expiry has deleted the bundle, on purpose: code that can't ask what was kept must
+ * fail here, and not take the release for a first one. So when the bundle can't be read, the database
+ * is asked whether it is deleted and what was kept of it (api.worker_previous_entries). One that should
+ * be there is thrown. Without a path there was none.
  */
 export async function readPrevious(
   db: SupabaseClient,
@@ -51,19 +52,15 @@ export async function readPrevious(
   path: string | null,
   tenantSlug: string,
 ): Promise<Previous> {
-  let unread: unknown = null;
-  if (path !== null) {
-    try {
-      return { previous: await readBundle(storage, path, tenantSlug, null) };
-    } catch (error) {
-      unread = error;
-    }
+  if (path === null) return { previous: null };
+  let unread: unknown;
+  try {
+    return { previous: await readBundle(storage, path, tenantSlug, null) };
+  } catch (error) {
+    unread = error;
   }
   const known = await previousEntries(db, releaseId);
-  if (known === null || known.bundle_path !== null) {
-    if (path !== null) throw unread;
-    return { previous: known ? await readBundle(storage, known.bundle_path!, tenantSlug, null) : null };
-  }
+  if (known === null || known.bundle_path !== null) throw unread;
   if (known.entries !== null) return { previous: { entries: known.entries } };
   return { previous: 'gone', stored: new Map(Object.entries(known.withdrawals)) };
 }

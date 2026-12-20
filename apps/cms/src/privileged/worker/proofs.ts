@@ -4,10 +4,13 @@
 //
 //   - openProofs: after a delivered build, a proof is opened on every active site for each entry the
 //     release changed (cms.release_changes), and for each manually ordered type whose declared
-//     sequences it changed. Beside the delivery, never in its way.
+//     sequences it changed. Once a site's outcome is recorded, never before, so a publish takes as
+//     long as without it. What is lost here (a worker killed first, a failed call) the sweep opens
+//     later.
 //   - recordDeliveryProofs: what a delivery's live check found for the entries of its own requests is
 //     recorded on their proofs, after the delivery's own record, so they are proven as before and in
-//     the same time.
+//     the same time. Such a proof repeats the delivery's own look, so the sweep looks once more by
+//     itself, later: that second look is the evidence that the two agree.
 //
 // **In shadow.** Nothing an editor sees reads the proofs, and nothing here may fail or hold back what
 // exists: both functions log what goes wrong and never throw, a database without the functions (the
@@ -17,9 +20,8 @@ import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import type { LinkedRequest } from './build-release';
-import { liveTargets } from './live-targets';
-import { changedOrders } from './order-check';
-import { releaseChanges } from './release-changes';
+import { liveTargets, type PreviousRelease } from './live-targets';
+import { declaredOrders } from './order-check';
 import { callRpc, WorkerRpcError } from './rpc';
 
 /** PostgREST's code for a function the schema cache does not have. */
@@ -35,25 +37,40 @@ const DEADLOCK = '40P01';
  */
 export type AbsentChecks = { checks: LiveCheck[]; ownPath: string | null; unchecked?: true };
 
-/** A delivered release, as opening its proofs needs it. */
-export type OpenedRelease = { releaseId: string; tenantSlug: string; number: number; bundle: Bundle; previousBundle: Bundle | null };
+/**
+ * A delivered release, as opening its proofs needs it. Of the release before it only which entries it
+ * held and what a module's checks see of them, so what expiry keeps of a deleted bundle is enough
+ * (bundles.ts, readPrevious).
+ */
+export type OpenedRelease = { releaseId: string; tenantSlug: string; number: number; bundle: Bundle; previousBundle: PreviousRelease | null };
+
+/**
+ * The entries the release no longer holds, by id. None when nothing is known of the release before
+ * (`gone`): the database then opens the removals its own record names with no checks, and they end
+ * unconfirmed, never confirmed.
+ */
+function removedEntries(release: OpenedRelease): string[] {
+  if (release.previousBundle === null || release.previousBundle === 'gone') return [];
+  const held = new Set(Object.values(release.bundle.entries).flatMap((list) => list.map((e) => e.id)));
+  return Object.values(release.previousBundle.entries)
+    .flatMap((list) => list.map((e) => e.id))
+    .filter((id) => !held.has(id))
+    .sort();
+}
 
 /**
  * Opens the proofs of a delivered release (api.worker_open_proofs). The database reads what changed,
- * and to which hash, from the release's own record; what is computed here is what only the bundles and
- * the module can say: the checks of the removed entries, and the changed orders. Never throws.
+ * and to which hash, from the releases' own record; what is computed here is what only the bundles and
+ * the module can say: the checks of the entries this release removed, and the declared orders. Called
+ * for every delivered release, also one that changed nothing: the database marks it opened. Never throws.
  */
 export async function openProofs(db: SupabaseClient, release: OpenedRelease): Promise<void> {
   try {
-    // Yields first: the delivery this runs beside has sent its own first request before this computes.
-    await Promise.resolve();
     const module = getModule(release.tenantSlug);
     if (!module) throw new Error(`no module for tenant ${release.tenantSlug}`);
-    const changes = releaseChanges(release.previousBundle, release.bundle);
-    const orders = changedOrders(module, release.bundle, release.previousBundle);
-    if (changes.length === 0 && orders.length === 0) return;
+    const orders = declaredOrders(module, release.bundle);
     // As a withdrawal is checked (live-targets.ts), whatever removed the entry.
-    const removed = changes.filter((c) => c.change === 'removed').map((c) => ({ id: '', entryId: c.entryId, action: 'unpublish' as const, wasDelivered: true }));
+    const removed = removedEntries(release).map((entryId) => ({ id: '', entryId, action: 'unpublish' as const, wasDelivered: true }));
     const absent = liveTargets(module, { bundle: release.bundle, previousBundle: release.previousBundle, requests: removed }, '').map((t) => ({
       entry_id: t.entryId,
       absent_checks: { checks: t.checks, ownPath: t.ownPath, ...(t.failure !== null ? { unchecked: true as const } : {}) } satisfies AbsentChecks,
@@ -96,30 +113,13 @@ export type DeliveryOutcome = { entryId: string; contentHash: string | null; out
 export type ProofRow = { entry_id: string; release_number: number | null; status: string | null; attempts: number | null };
 
 /**
- * Whether an entry's proof says what the delivery's live status says (the shadow's evidence, plan
- * section 8, gate 2b). `agrees` is null when there is nothing to compare: no proof (the release did not
- * change what the site holds of the entry, or it could not be opened), or one a newer release has taken
- * over. The live status is the delivery's, one for all its entries, so a disagreement has a reason:
- *
- *   another_entry_missed  the delivery is not confirmed for another of its entries; this one passed
- *   proven_earlier        this one missed now, and the same content was proven on the site before
- *   not_recorded          the delivery is confirmed and the proof is not: never expected
- */
-export function compareProof(release: number, live: 'ok' | 'not_confirmed', missed: boolean, row: ProofRow | undefined): { agrees: boolean | null; reason?: string } {
-  if (!row || row.status === null) return { agrees: null, reason: 'no_proof' };
-  if (row.release_number !== release) return { agrees: null, reason: 'newer_release' };
-  const proven = row.status === 'confirmed' || row.status === 'nothing_checked';
-  if (proven === (live === 'ok')) return { agrees: true };
-  return { agrees: false, reason: proven ? (missed ? 'proven_earlier' : 'another_entry_missed') : 'not_recorded' };
-}
-
-/**
- * Records a delivery's outcomes on the proofs of the same release (api.worker_record_delivery_proofs)
- * and logs one comparison line per entry: ids and codes only. Never throws.
+ * Records a delivery's outcomes on the proofs of the same release (api.worker_record_delivery_proofs).
+ * An entry the delivery just passed whose proof still names this release and is not proven is logged:
+ * the record was refused, which is never expected. Never throws.
  */
 export async function recordDeliveryProofs(
   db: SupabaseClient,
-  delivery: { releaseId: string; tenantSlug: string; number: number; siteId: string; live: 'ok' | 'not_confirmed'; at: string },
+  delivery: { releaseId: string; tenantSlug: string; number: number; siteId: string; at: string },
   outcomes: DeliveryOutcome[],
 ): Promise<void> {
   if (outcomes.length === 0) return;
@@ -130,18 +130,10 @@ export async function recordDeliveryProofs(
       p_results: outcomes.map((o) => ({ entry_id: o.entryId, outcome: o.outcome, content_hash: o.contentHash, error: o.error ?? null })),
       p_now: delivery.at,
     });
-    const byEntry = new Map((rows ?? []).map((r) => [r.entry_id, r]));
-    for (const o of outcomes) {
-      const row = byEntry.get(o.entryId);
-      console.info('[cms-worker] proof', {
-        tenant: delivery.tenantSlug,
-        release: delivery.number,
-        siteId: delivery.siteId,
-        entryId: o.entryId,
-        live: delivery.live,
-        proof: row?.status ?? null,
-        ...compareProof(delivery.number, delivery.live, o.outcome === 'missed', row),
-      });
+    const passed = new Set(outcomes.filter((o) => o.outcome !== 'missed').map((o) => o.entryId));
+    for (const row of rows ?? []) {
+      if (!passed.has(row.entry_id) || row.release_number !== delivery.number || row.status === 'confirmed' || row.status === 'nothing_checked') continue;
+      console.error('[cms-worker] a proof was not recorded', { tenant: delivery.tenantSlug, release: delivery.number, siteId: delivery.siteId, entryId: row.entry_id, proof: row.status });
     }
   } catch (error) {
     logFailure(`release ${delivery.number}: the delivery's proofs on site ${delivery.siteId} could not be recorded`, error);

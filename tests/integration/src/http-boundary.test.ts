@@ -196,6 +196,14 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     ['worker_settle_release_inputs', { p_release_id: randomUUID() }],
     // Decision 107, stage 4a: the selection with automatic releases.
     ['worker_tenants_to_release_v2', { p_now: new Date().toISOString(), p_quiet: '30 seconds', p_max_wait: '120 seconds', p_min_interval: '60 seconds' }],
+    // Its stage 2a: what each site was shown to hold.
+    ['worker_open_proofs', { p_release_id: randomUUID(), p_absent: [], p_orders: [] }],
+    ['worker_releases_to_open', { p_now: new Date().toISOString() }],
+    ['worker_claim_proofs', { p_now: new Date().toISOString() }],
+    ['worker_record_proof', { p_site_id: randomUUID(), p_entry_id: randomUUID(), p_claimed_at: new Date().toISOString(), p_release_id: randomUUID(), p_content_hash: 'h', p_outcome: 'confirmed', p_error: null, p_now: new Date().toISOString() }],
+    ['worker_record_order_proof', { p_site_id: randomUUID(), p_type: 't', p_claimed_at: new Date().toISOString(), p_release_id: randomUUID(), p_outcome: 'confirmed', p_error: null, p_now: new Date().toISOString() }],
+    ['worker_record_second_look', { p_site_id: randomUUID(), p_entry_id: randomUUID(), p_claimed_at: new Date().toISOString(), p_release_id: randomUUID(), p_content_hash: 'h', p_outcome: 'confirmed', p_error: null, p_now: new Date().toISOString() }],
+    ['worker_record_delivery_proofs', { p_release_id: randomUUID(), p_site_id: randomUUID(), p_results: [], p_now: new Date().toISOString() }],
     // Decision 107, stage 5: send again.
     ['worker_commit_redeliver', { p_request_id: randomUUID() }],
     ['worker_prove_again', { p_release_id: randomUUID() }],

@@ -92,9 +92,8 @@ beforeEach(() => {
     worker_unconfirmed_withdrawals: () => ({ data: [] }),
     worker_tenants_to_release_v2: () => ({ data: [{ tenant_id: 't1' }] }),
     worker_deliveries_to_retry: () => ({ data: [] }),
-    worker_previous_entries: () => ({ data: [] }),
     worker_private_orphans: () => ({ data: [] }),
-    worker_release_expiry_preview: () => ({ data: [] }),
+    worker_record_release_expiry: () => ({ data: [] }),
     worker_claim_release_cleanup_v2: () => ({ data: [] }),
     worker_claim_entry_checks: () => ({ data: [] }),
     worker_purge_expired: () => ({ data: [] }),
@@ -150,9 +149,10 @@ describe('runSweep', () => {
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
+      'worker_releases_to_open',
       'worker_claim_proofs',
       'worker_private_orphans',
-      'worker_release_expiry_preview',
+      'worker_record_release_expiry',
       'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
     ]);
@@ -187,9 +187,10 @@ describe('runSweep', () => {
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
+      'worker_releases_to_open',
       'worker_claim_proofs',
       'worker_private_orphans',
-      'worker_release_expiry_preview',
+      'worker_record_release_expiry',
       'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
     ]);
@@ -471,17 +472,19 @@ describe('runSweep', () => {
     describe('a retry whose previous bundle is not there', () => {
       const retried = async (known: unknown[]) => {
         handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
-        handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
         handlers.worker_previous_entries = () => ({ data: known });
         await runSweep();
         expect(args.find((a) => a.fn === 'worker_previous_entries')?.args).toEqual({ p_release_id: 'rel-prufa-3' });
         return confirmReleaseMock.mock.calls[0]![1] as unknown as Record<string, unknown>;
       };
 
-      it('has none when the release is the first', async () => {
-        const release = await retried([]);
-        expect(release.previousBundle).toBeNull();
-        expect(release).not.toHaveProperty('storedWithdrawals');
+      it('has none, and asks nothing, when the release is the first: the database gives no path', async () => {
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
+        await runSweep();
+        expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toBeNull();
+        expect(order).not.toContain('worker_previous_entries');
       });
 
       it('has what was kept of it', async () => {
@@ -501,22 +504,17 @@ describe('runSweep', () => {
       it('a path that is given is read, and one that cannot be read fails the retry: nothing is checked without it', async () => {
         handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
         handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
-        await expect(runSweep()).rejects.toThrow(AggregateError);
+        // Not deleted as far as the database knows, or a database that can't say.
+        for (const reply of [{ data: [{ release_number: 2, bundle_path: 'prufa/releases/2.json', entries: null, withdrawals: {} }] }, { data: [] }, { error: { code: 'PGRST202', message: 'no function' } }]) {
+          handlers.worker_previous_entries = () => reply;
+          await expect(runSweep()).rejects.toThrow(AggregateError);
+        }
         expect(confirmReleaseMock).not.toHaveBeenCalled();
         bundles.set('prufa/releases/2.json', bundle('prufa', 2));
         order.length = 0;
         await runSweep();
         expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toEqual(bundle('prufa', 2));
         expect(order).not.toContain('worker_previous_entries');
-      });
-
-      it('one deleted since the path was read is what was kept of it', async () => {
-        const entries = { news: [] };
-        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
-        handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
-        handlers.worker_previous_entries = () => ({ data: [{ release_number: 2, bundle_path: null, entries, withdrawals: {} }] });
-        await runSweep();
-        expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toEqual({ entries });
       });
     });
 
@@ -673,13 +671,13 @@ describe('runSweep', () => {
     });
   });
 
-  it('a preview of expiry that fails is logged and changes nothing (decision 107)', async () => {
+  it('a record of what expiry names that fails is logged and changes nothing (decision 107)', async () => {
     handlers.worker_fail_stale_releases = () => ({ data: [] });
-    handlers.worker_release_expiry_preview = () => ({ error: { code: '57014', message: 'timeout' } });
+    handlers.worker_record_release_expiry = () => ({ error: { code: '57014', message: 'timeout' } });
 
     await runSweep(clock);
 
-    expect(args.find((c) => c.fn === 'worker_release_expiry_preview')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(args.find((c) => c.fn === 'worker_record_release_expiry')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
     expect(order).toContain('worker_claim_release_cleanup_v2');
     expect(alertMock).not.toHaveBeenCalled();
   });

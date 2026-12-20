@@ -21,9 +21,9 @@
 // M5-01: a release's withdrawal state is stored on each delivery before that wait, so a run killed
 // during the poll or the live window leaves a row the sweep retries and alerts on.
 // What each entry is checked by is decided in live-targets.ts, shared with the release build (A7).
-// Decision 107: beside the delivery, a proof is opened for every entry the release changed, and what
-// the live check found for the requests' own entries is recorded there too, after the delivery's own
-// record (proofs.ts). In shadow: nothing here waits for it but the run's end, and nothing reads it.
+// Decision 107: once a site's outcome is recorded, a proof is opened for every entry the release
+// changed, and what the live check found for the requests' own entries is recorded there too
+// (proofs.ts). In shadow: nothing here waits for it but the run's end, and nothing reads it.
 import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
@@ -99,8 +99,8 @@ export type DeliveredRelease = {
    * read-back and `finish`); absent when it was not, and `confirmRelease` starts it itself.
    */
   originWait?: Promise<OriginWaitResult | null>;
-  /** The opening of the release's proofs (decision 107), awaited before outcomes are recorded on them; never rejects. Absent on a retry. */
-  proofsOpened?: Promise<void>;
+  /** Opens the release's proofs (decision 107), once however often it is called; never rejects. Absent on a retry. */
+  openProofs?: () => Promise<void>;
 };
 
 /**
@@ -300,9 +300,9 @@ export async function confirmSite(
   const fetchPage = createPageFetcher();
   const failures: Array<LiveCheckFailure & { entryId: string }> = [];
   const outcomes: DeliveryOutcome[] = [];
-  const prove = async (live: 'ok' | 'not_confirmed') => {
-    await release.proofsOpened;
-    await recordDeliveryProofs(db, { releaseId: release.releaseId, tenantSlug: release.tenantSlug, number: release.number, siteId: site.id, live, at: clockOf(options) }, outcomes.sort(byEntry));
+  const prove = async () => {
+    await release.openProofs?.();
+    await recordDeliveryProofs(db, { releaseId: release.releaseId, tenantSlug: release.tenantSlug, number: release.number, siteId: site.id, at: clockOf(options) }, outcomes.sort(byEntry));
   };
   await Promise.all(
     targets.map(async (t) => {
@@ -345,7 +345,7 @@ export async function confirmSite(
   if (failures.length === 0) {
     await record(db, release.releaseId, site.id, null, 'ok', null, options);
     console.info('[cms-worker] live check', { ...log, status: 'ok', failures: 0, ...durations() });
-    await prove('ok');
+    await prove();
     return 'ok';
   }
   const missed = new Set(failures.map((f) => f.entryId));
@@ -372,7 +372,7 @@ export async function confirmSite(
       failures: failures.length,
     });
   }
-  await prove('not_confirmed');
+  await prove();
   return 'not_confirmed';
 }
 
@@ -703,14 +703,11 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
     if (originWait) await originWait;
     return result;
   }
-  // Beside the delivery, which waits for it only once its own outcome is recorded.
-  const proofsOpened = openProofs(db, {
-    releaseId: result.releaseId,
-    tenantSlug: result.bundle.tenant,
-    number: result.number,
-    bundle: result.bundle,
-    previousBundle: result.previousBundle ?? null,
-  });
+  // Called by the first site whose outcome is recorded (confirmSite), so that it takes no time from a
+  // publish. A run killed before then leaves the release unmarked, and the sweep opens it.
+  const opened = { releaseId: result.releaseId, tenantSlug: result.bundle.tenant, number: result.number, bundle: result.bundle, previousBundle: result.previousBundle ?? null };
+  let opening: Promise<void> | undefined;
+  const openOnce = () => (opening ??= openProofs(db, opened));
   try {
     await confirmRelease(
       db,
@@ -725,7 +722,7 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
         pointerWrittenAt: result.pointerWrittenAt,
         ...(result.pointerMetadata ? { pointerMetadata: true as const } : {}),
         ...(originWait ? { originWait } : {}),
-        proofsOpened,
+        openProofs: openOnce,
       },
       options,
     );
@@ -733,8 +730,8 @@ export async function deliverTenant(tenantId: string, options: DeliveryOptions &
     await proveAgain(db, { releaseId: result.releaseId, tenantSlug: result.bundle.tenant, number: result.number, requests: result.requests ?? [] });
     // Also when confirmRelease used no origin wait (no active site) or threw before it did.
     if (originWait) await originWait;
-    // Also when there was no site, or none was checked: it ends within this run.
-    await proofsOpened;
+    // Also when there was no site, or none was checked: opened within this run.
+    await openOnce();
   }
   return result;
 }
