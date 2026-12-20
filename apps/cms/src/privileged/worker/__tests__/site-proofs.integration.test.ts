@@ -180,7 +180,7 @@ const about = async (siteId: string, number: number) => [...(await proofs(siteId
 
 /**
  * The gate's evidence from the tables alone (the plan, section 8, 2b): every request whose delivery to
- * a site and whose entry's proof there are about the same release. The plan holds the same statement.
+ * a site and whose entry's proof there are about the same release. The plan groups the same comparison.
  */
 const EVIDENCE = `
   select q.entry_id, r.number, d.live_status as live, x.status as proof,
