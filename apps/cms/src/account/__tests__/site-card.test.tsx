@@ -185,10 +185,23 @@ describe('the website\'s card', () => {
     await render();
     if (open) await press(button(t.editors.invite));
     await choose('late@example.is', t.editors.cancel);
-    const left = { ...list, invitations: list.invitations.filter((i) => i.id !== 'i2') };
-    await act(async () => root!.render(<SiteCard tenant="acme" name="Acme" url={null} you={YOU} list={left} />));
+    const again = (invitations: List['invitations']) => act(async () => root!.render(<SiteCard tenant="acme" name="Acme" url={null} you={YOU} list={{ ...list, invitations }} />));
+    // A list that still has it: the focus waits in the row.
+    await again([...list.invitations]);
+    expect(row('late@example.is').contains(document.activeElement)).toBe(true);
+    await again(list.invitations.filter((i) => i.id !== 'i2'));
     expect(row('late@example.is')).toBeUndefined();
     expect(document.activeElement).toBe(open ? box.querySelector('input[name="email"]') : button(t.editors.invite));
+  });
+
+  it('leaves the focus where the reader moved it before the cancelled row went', async () => {
+    actions.cancelInvitationAction.mockResolvedValue({ ok: true, result: 'cancelled' });
+    await render();
+    await choose('late@example.is', t.editors.cancel);
+    const elsewhere = row('sent@example.is').querySelector<HTMLElement>('[aria-haspopup="menu"]')!;
+    elsewhere.focus();
+    await act(async () => root!.render(<SiteCard tenant="acme" name="Acme" url={null} you={YOU} list={{ ...list, invitations: list.invitations.filter((i) => i.id !== 'i2') }} />));
+    expect(document.activeElement).toBe(elsewhere);
   });
 
   it('sends an invitation again by its address, from its button or its menu, and keeps the focus in its row', async () => {
@@ -196,7 +209,7 @@ describe('the website\'s card', () => {
     await render();
     await press(button(t.editors.resend, row('late@example.is')));
     expect(said()).toBe('Boð sent á late@example.is.');
-    expect(row('late@example.is').contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(row('late@example.is').querySelector('[aria-haspopup="menu"]'));
     await choose('sent@example.is', t.editors.resend);
     expect(said()).toBe('Boð sent á sent@example.is.');
     expect(actions.inviteEditorAction.mock.calls).toEqual([['acme', 'late@example.is'], ['acme', 'sent@example.is']]);

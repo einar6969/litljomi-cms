@@ -90,12 +90,13 @@ export function SiteCard({ tenant, name, mark, url, you, list }: SiteCardProps) 
   }, [open]);
 
   // A cancelled invitation's row goes when the page is rendered again, and the focus with it (its menu
-  // gave it back to the row as it closed): it then goes to the header's button, or the form if it is open.
+  // gave it back to the row as it closed): it then goes to the header's button, or the form if it is open,
+  // unless the reader has moved it elsewhere meanwhile.
   const leaving = useRef<string | null>(null);
   useEffect(() => {
     if (leaving.current === null || list?.invitations.some(({ id }) => id === leaving.current)) return;
     leaving.current = null;
-    (opener.current ?? field.current)?.focus();
+    if (document.activeElement === document.body) (opener.current ?? field.current)?.focus();
   }, [list]);
 
   const toggle = (next: boolean) => {
@@ -128,7 +129,7 @@ export function SiteCard({ tenant, name, mark, url, you, list }: SiteCardProps) 
     if (answer === null) return;
     const refused = refusal(answer, email);
     setSaid({ at: 'lists', ...(refused === null ? { tone: 'success', text: withEmail(t.editors.sent, email) } : { tone: 'error', text: refused }) });
-    // A button in view was disabled meanwhile and goes once the invitation is sent: the focus stays in its row.
+    // A button in view lost the focus as it was disabled, and goes once the invitation is sent: the focus stays in its row.
     document.getElementById(menuId(id))?.focus();
   }
 
