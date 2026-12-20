@@ -81,17 +81,19 @@ set local lock_timeout = '5s';
 -- began before this transaction and is not visible to it would be the older of the two, and end for a
 -- request that publishes nothing. The trigger below therefore dates a send again at the later of:
 --   a. one microsecond after the entry's newest request. So nothing it can see is newer than it, and any
---      P that is not older than that newest request (an older one that request ends already, as ever) is
---      not older than the send again either: at a tie neither is newer (worker_commit_publish);
+--      P that is newer than that newest request is not older than the send again either (at a tie
+--      neither is newer: worker_commit_publish). An older one, that request ends already, as ever. Only
+--      one begun in the very microsecond of that request is a microsecond older than the send again;
 --   b. five seconds before now (the clock, not the transaction's start). By (a) alone the request of an
 --      entry last published a month ago would be dated then, and a claim fails one older than an hour.
 -- That (b) keeps the promise is not a guess. The trigger reads the clock, and then, in one statement, the
 -- entry's newest request and whether any is undecided. A P that statement does not see had not committed
 -- when the clock was read. It is one statement in a transaction of its own; an editor's statement runs
 -- for at most 3 s (authenticated's statement_timeout, 20261105140000_editor_limits); so P began less
--- than 3 s, and the moment PostgREST takes to send the statement, before that reading. That is after
--- (b). The test 133_send_again holds the five seconds above that limit, as 124_move_release does for its
--- margin. A P it does see is undecided, and refuses the send again, or decided, and (a) covers it.
+-- than 3 s, and the moments PostgREST takes to send the statement and the COMMIT, which the limit does
+-- not cover, before that reading. Those moments have the other two seconds: were they longer, P would be
+-- the older again, and end, and the editor would publish once more. The test 133_send_again holds the
+-- five seconds above that limit, as 124_move_release does for its margin. A P it does see is undecided, and refuses the send again, or decided, and (a) covers it.
 -- The same holds for an unpublish that began first and was inserted last: it is the newer of the two,
 -- and so ends a send again not yet committed, and is the entry's latest committed request after one that
 -- is (§7.4). Both are tested with two sessions (concurrency.test.ts).
