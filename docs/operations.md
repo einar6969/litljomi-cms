@@ -1510,6 +1510,10 @@ begin
   -- What a release read counts by version, and the restored versions can be lower than the newer releases
   -- recorded: a later change would read as delivered. Without the record it reads as unknown, so as pending.
   update cms.releases set inputs = null where inputs is not null;
+  -- What each site was shown to hold is the backup's: emptied, so nothing reads as proven that no look has
+  -- confirmed since. An entry or an order is proven again by the next release that changes it.
+  delete from cms.site_entry_proofs;
+  delete from cms.site_order_proofs;
 
   -- What each site was told, with the withdrawals it had not confirmed: the sweep goes on checking them.
   delete from cms.site_deliveries d using jsonb_populate_recordset(null::cms.site_deliveries, l -> 'deliveries') x
@@ -1619,6 +1623,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
        (select count(*) from g where exists (select 1 from cms.entries d where d.id = g.id) or exists (select 1 from cms.assets d where d.id = g.id)) as deleted_but_back,
        (select count(*) from r left join cms.releases d on d.id = r.id and d.status = r.status and (d.cleaned_at is null) = (r.cleaned_at is null) and d.error is not distinct from r.error where d.id is null) as releases,
        (select count(*) from cms.releases where inputs is not null) as release_inputs,
+       (select count(*) from cms.site_entry_proofs) + (select count(*) from cms.site_order_proofs) as proofs,
        (select count(*) from o left join storage.objects d on d.bucket_id = o.bucket_id and d.name = o.name
           and d.metadata ->> 'size' = o.metadata ->> 'size' and coalesce(d.user_metadata, '{}') = coalesce(o.user_metadata, '{}') where d.id is null) as file_rows,
        (select count(*) from storage.objects d where d.bucket_id = 'delivery' and d.name like '%/current.json' and d.user_metadata ? 'recovery') as still_held,
@@ -1638,7 +1643,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
 - `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing.
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
-- **The proofs of stage 2a** (`site_entry_proofs`, `site_order_proofs`), where those tables exist, are the backup's, and say what a site showed then. They must be emptied before a tenant is opened. No statement here does it yet: it is written once their stage has landed, and until then this is a reason to stop.
+- **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed: an entry or an order is proven again by the next release that changes it. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
 - `feature_switches` is the backup's too: step 9 begins with it.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
@@ -1723,6 +1728,10 @@ begin
   if n <> 0 then raise exception 'REFUSED: % of the entries to keep are not published in these tenants at that revision', n; end if;
   select count(*) into n from these where these.number <= coalesce((select max(r.number) from cms.releases r where r.tenant_id = these.id), 0);
   if n <> 0 then raise exception 'REFUSED: % tenants have a number that is not above their last', n; end if;
+
+  -- The backup's word on what each site was shown to hold: emptied, as in path A.
+  delete from cms.site_entry_proofs p using these where p.tenant_id = these.id;
+  delete from cms.site_order_proofs p using these where p.tenant_id = these.id;
 
   insert into cms.releases (tenant_id, number, status, bundle_path, delivered_at, public_assets)
   select these.id, these.number, 'delivered', these.slug || '/releases/' || these.number || '.json', now(), '{}' from these;
