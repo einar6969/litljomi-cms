@@ -136,9 +136,14 @@ describe('the tenant home', () => {
     expect(html).toContain('data-editors=""');
   });
 
-  it('greets the editor by the first word of their full name', async () => {
+  it('greets the editor by the first word of their full name, by the hour the page is rendered', async () => {
     user.name = 'Jón-Gunnar Ólafsson';
-    expect(await render()).toContain('<p class="greet home-greet">Góðan daginn, Jón-Gunnar.</p>');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-20T20:00:00Z') });
+    try {
+      expect(await render()).toContain('<p class="greet home-greet">Gott kvöld, Jón-Gunnar.</p>');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('loads under the editor client, for the resolved tenant, at one instant', async () => {
