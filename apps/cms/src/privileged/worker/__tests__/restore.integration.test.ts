@@ -2,10 +2,11 @@
 // copies its data into the draft (a normal versioned save). Revisions are never modified", §7.1
 // per-entry rollback). A demo notice is published as v1, edited and published as v2; v1 is restored
 // with the editor's own session (`restoreRevision`: read through api.revision_detail_by_id, upcast, a
-// normal versioned save) and published: the release carries v1's content under a new revisionId,
-// and no revision changes. An editor of the other tenant can neither list nor restore it. A
-// revision written at schema version 1 is restored at version 2 through the type's transform.
-// Run by `pnpm test:integration`.
+// normal versioned save through api.restore_draft) and published: the release carries v1's content
+// under a new revisionId, and no revision changes. The restore writes the tenant's activity record
+// (draft.restored, decision 107) with the save; a refused restore writes none. An editor of the
+// other tenant can neither list nor restore it. A revision written at schema version 1 is restored
+// at version 2 through the type's transform. Run by `pnpm test:integration`.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -82,6 +83,13 @@ const revisionsOf = async (entryId: string): Promise<RevisionRow[]> =>
     hash: createHash('sha256').update(`${r.text}|${r.committed_at.toISOString()}`).digest('hex'),
   }));
 
+/** The entry's draft.restored rows in the activity record (decision 107, §4.7), oldest first. */
+const restores = (entryId: string) =>
+  ownerQuery<{ tenant_id: string; actor_id: string | null; entry_type: string; ref: unknown }>(
+    `select tenant_id, actor_id, entry_type, ref from cms.activity where entry_id = $1 and kind = 'draft.restored' order by id`,
+    [entryId],
+  );
+
 async function newNotice() {
   const id = await rpc<string>('create_entry', { p_tenant_id: TENANT.demo, p_type: 'notice', p_slug: null, p_schema_version: 2 });
   created.push(id);
@@ -112,9 +120,15 @@ describe('restore from a revision (M2-16)', () => {
 
     // Restore v1: a normal versioned save of its data into the draft.
     expect(await restoreRevision(editor, id, rev1!.id, version - 1)).toEqual({ ok: false, code: 'version_conflict' });
+    // A restore that did not save recorded nothing.
+    expect(await restores(id)).toEqual([]);
     const restored = await restoreRevision(editor, id, rev1!.id, version);
     expect(restored).toEqual({ ok: true, version: version + 1 });
     expect(await detail(id)).toEqual({ data: v1, schema_version: 2, draft_version: version + 1 });
+    // The activity record: who restored, from which publication, and the draft version that resulted.
+    expect(await restores(id)).toEqual([
+      { tenant_id: TENANT.demo, actor_id: me, entry_type: 'notice', ref: { revision_id: rev1!.id, draft_version: version + 1 } },
+    ]);
     const [draft] = await ownerQuery<{ title: string }>('select title from cms.drafts where entry_id = $1', [id]);
     expect(draft!.title).toBe(v1.title);
     // Restoring changes no revision and publishes nothing by itself.
@@ -157,6 +171,15 @@ describe('restore from a revision (M2-16)', () => {
     expect(await restoreRevision(editor, target, rev!.id, 1)).toEqual({ ok: false, code: 'error' });
     expect(await detail(target)).toMatchObject({ data: {}, draft_version: 1 });
     expect(await detail(id)).toMatchObject({ data, draft_version: version });
+    // The database refuses the same over the Data API, whatever the application checked: another
+    // tenant's editor, and another entry's revision, are not_found, and nothing is saved or recorded.
+    const args = { p_expected_version: 1, p_data: { title: 'x' }, p_schema_version: 2, p_title: 'x', p_sort_at: null, p_preview_detail: null };
+    const foreign = await other.rpc('restore_draft', { p_entry_id: id, p_revision_id: rev!.id, ...args, p_expected_version: version });
+    expect([foreign.error?.code, foreign.error?.message]).toEqual(['P0001', 'not_found']);
+    const crossed = await editor.rpc('restore_draft', { p_entry_id: target, p_revision_id: rev!.id, ...args });
+    expect([crossed.error?.code, crossed.error?.message]).toEqual(['P0001', 'not_found']);
+    expect(await detail(target)).toMatchObject({ data: {}, draft_version: 1 });
+    expect([...(await restores(id)), ...(await restores(target))]).toEqual([]);
   });
 
   it('restores a revision written at schema version 1 at version 2, through the transform', async () => {
