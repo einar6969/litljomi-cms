@@ -107,7 +107,8 @@ const eventsPageType = defineType({
 
 /**
  * A manually ordered test type (A12; spec §5.1): editors put the partners in order in the entry
- * list, and the bundle lists them in that order. It has no site pages.
+ * list, and the bundle lists them in that order. It has no page of its own: the site's `/partners`
+ * lists them all in that order, which is what proves the order there (decision 107).
  */
 const partnerType = defineType({
   name: 'partner',
@@ -164,6 +165,14 @@ export default defineModule({
         const expect = release.entries('events-page').some((x) => x.id === e.id) ? 'present' : 'absent';
         return [{ path: '/events', expect }];
       },
+    },
+    // No `path`: every partner is on the one page, in the editors' order.
+    partner: {
+      checks(e, release) {
+        const expect = release.entries('partner').some((x) => x.id === e.id) ? 'present' : 'absent';
+        return [{ path: '/partners', expect }];
+      },
+      ordered: (release) => [{ path: '/partners', ids: release.entries('partner').map((e) => e.id) }],
     },
   },
 });

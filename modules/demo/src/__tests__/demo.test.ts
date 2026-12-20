@@ -31,14 +31,14 @@ describe('demo module', () => {
     expect(event.orderBy).toBe('startDate');
     expect(event.version).toBe(1);
   });
-  it('has one manually ordered type, partner, in the Content group and with no site pages (A12)', () => {
+  it('has one manually ordered type, partner, in the Content group and with no page of its own (A12)', () => {
     const partner = demo.types.find((t) => t.name === 'partner')!;
     expect(demo.types.filter((t) => isManuallyOrdered(t)).map((t) => t.name)).toEqual(['partner']);
     expect(partner.orderBy).toBe('manual');
     expect(partner.version).toBe(1);
     expect(demo.structure[0]).toMatchObject({ group: 'Content', items: [{ type: 'event' }, { type: 'partner', label: 'Partners' }] });
     expect(isSingleton(demo, 'partner')).toBe(false);
-    expect(demo.site.partner).toBeUndefined();
+    expect(demo.site.partner!.path).toBeUndefined();
     expect(partner.publishValidator().safeParse({ title: 'Samstarfsaðili' }).success).toBe(true);
     expect(partner.publishValidator().safeParse({}).success).toBe(false);
     expect(partner.queryColumns({ title: 'Samstarfsaðili' })).toEqual({ title: 'Samstarfsaðili', sortAt: null, detail: null });
@@ -109,6 +109,27 @@ describe('demo module', () => {
     const noSlug: SiteEntry = { ...e, slug: null };
     expect(() => s.path!(noSlug)).toThrow(/has no slug/);
     expect(() => s.checks(noSlug, release(true), null)).toThrow(/has no slug/);
+  });
+});
+
+// Decision 107: the demo site's /partners lists every partner in the editors' order.
+describe('demo partners', () => {
+  const partner = (n: number): SiteEntry => ({ id: `00000000-0000-4000-8000-00000000000${n}`, type: 'partner', slug: null, sortAt: null });
+  const view = (...ids: number[]): ReleaseView => ({ entries: (t) => (t === 'partner' ? ids.map(partner) : []) });
+
+  it('are checked on the partners page: present while published, absent once withdrawn', () => {
+    const s = demo.site.partner!;
+    expect(s.checks(partner(1), view(1, 2), null)).toEqual([{ path: '/partners', expect: 'present' }]);
+    expect(s.checks(partner(1), view(2), view(1, 2))).toEqual([{ path: '/partners', expect: 'absent' }]);
+  });
+
+  it('declare that page’s order: every partner, in the release’s order', () => {
+    expect(demo.site.partner!.ordered!(view(3, 1, 2))).toEqual([{ path: '/partners', ids: [partner(3).id, partner(1).id, partner(2).id] }]);
+    expect(demo.site.partner!.ordered!(view())).toEqual([{ path: '/partners', ids: [] }]);
+  });
+
+  it('only a type ordered by hand declares ordered pages', () => {
+    expect(Object.entries(demo.site).filter(([, s]) => s.ordered).map(([name]) => name)).toEqual(['partner']);
   });
 });
 

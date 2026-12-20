@@ -204,6 +204,28 @@ describe('how a list is shown and added to (views, create, icon)', () => {
   });
 });
 
+describe('defineModule: site.ordered (decision 107)', () => {
+  const m = (orderBy: string, site: ModuleManifest['site']): ModuleManifest => ({
+    tenant: 't',
+    locale: 'is',
+    branding: { name: 'T' },
+    types: [defineType({ name: 'card', version: 1, label: 'Card', fields: { title: text({ label: 'Title' }) }, preview: { title: 'title' }, orderBy: orderBy as 'manual' })],
+    structure: [],
+    site,
+  });
+  const ordered = { checks: () => [], ordered: () => [{ path: '/', ids: [] }] };
+
+  it('accepts ordered pages for a type ordered by hand', () => {
+    expect(() => defineModule(m('manual', { card: ordered }))).not.toThrow();
+  });
+
+  it('refuses them for a type ordered by a field, and for a type the module does not have', () => {
+    expect(() => defineModule(m('title', { card: ordered }))).toThrow('site: type "card" declares ordered pages but is not ordered by hand');
+    expect(() => defineModule(m('manual', { other: ordered }))).toThrow('site: type "other" declares ordered pages');
+    expect(() => defineModule(m('title', { card: { checks: () => [] } }))).not.toThrow();
+  });
+});
+
 describe('structureItems and isSingleton', () => {
   const m = {
     structure: [
