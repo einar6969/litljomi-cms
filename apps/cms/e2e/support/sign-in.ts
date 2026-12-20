@@ -93,11 +93,13 @@ export async function openAccount(page: Page): Promise<void> {
 }
 
 /**
- * "Skrá út" from an editor page: it lives on the account page, reached through the sidebar's account
- * entry. Waits for the sign-in page.
+ * "Skrá út" from an editor page: an item of the menu the sidebar's account entry opens (through the
+ * menu button where the sidebar is a drawer). Waits for the sign-in page.
  */
 export async function signOutFromEditor(page: Page): Promise<void> {
-  if (!/\/account$/.test(new URL(page.url()).pathname)) await openAccount(page);
-  await page.getByRole('button', { name: t.app.signOut }).click();
+  const entry = page.getByTestId('account-entry');
+  if (!(await entry.isVisible())) await page.getByRole('button', { name: t.app.menu, exact: true }).first().click();
+  await entry.click();
+  await page.getByRole('menuitem', { name: t.app.signOut }).click();
   await page.waitForURL(`${CMS_URL}/login`);
 }

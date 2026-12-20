@@ -338,6 +338,16 @@
     }
   }
 
+  /* From 1024 to 1099 px the sidebar keeps its former 240 px: the lists' and the entries' layouts are
+     measured for the page that leaves (list.css, stats.css), and at 288 px a list overflows by
+     46 px at 1024. */
+  @media (min-width: 1024px) and (max-width: 1099px) {
+    .side {
+      width: 240px;
+      padding-inline: 12px;
+    }
+  }
+
   .work {
     flex: 1;
     min-width: 0;

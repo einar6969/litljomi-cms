@@ -19,8 +19,6 @@ export function greeting(givenName: string | null | undefined): string {
   return givenName ? t.tenant.greetingNamed.replace('{name}', () => givenName) : t.tenant.greeting;
 }
 
-/** The site's address as the link shows it: its host and path, without the scheme or a last slash. */
-
 /**
  * How many entries the trash deletes for good within `TRASH_WARNING_DAYS`, and when: one entry by its
  * own day („1 færsla eyðist varanlega eftir 4 daga“); several by the window and the first of them
