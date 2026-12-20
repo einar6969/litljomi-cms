@@ -17,7 +17,7 @@
 --   c335  published before the site a331 was connected (sections 5 and 6)
 begin;
 \ir _helpers.sql
-select plan(89);
+select plan(92);
 
 create function tests.k(p_key text) returns uuid
 language sql
@@ -53,11 +53,11 @@ language sql
 set search_path = ''
 as $$
   insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, claimed_at, attempts)
-  values (tests.k(p_id), tests.tenant('labak'), tests.k(p_entry), p_action, p_version, tests.persona('editor_labak'),
+  values (tests.k(p_id), tests.tenant('labak'), tests.k(p_entry), case when p_action = 'redeliver' then 'publish' else p_action end, p_version, tests.persona('editor_labak'),
           pg_catalog.now() - pg_catalog.make_interval(mins => p_minutes), p_status,
           case when p_status <> 'pending' then pg_catalog.now() end, case when p_status = 'pending' then 0 else 1 end);
-  -- A send again dates itself at its insert (section 3); these fixtures are older.
-  update cms.publish_requests r set requested_at = pg_catalog.now() - pg_catalog.make_interval(mins => p_minutes) where r.id = tests.k(p_id);
+  -- The trigger on the insert of a send again (sections 2 and 3) refuses and dates it; a fixture is put past it.
+  update cms.publish_requests r set action = p_action where r.id = tests.k(p_id) and p_action = 'redeliver';
 $$;
 create function tests.ended(p_id text) returns text
 language sql
@@ -96,7 +96,7 @@ select is(tests.outcome($$ insert into cms.publish_requests (tenant_id, entry_id
                            values (tests.tenant('labak'), tests.k('c331'), 'republish', tests.persona('editor_labak')) $$) ~ '^23514', true,
   'a fourth action is still refused');
 select is_empty($$ select p.oid::regprocedure from pg_catalog.pg_proc p
-                   where p.oid in ('private.redeliver_requested_at()'::regprocedure, 'api.request_redeliver(uuid, int)'::regprocedure, 'api.worker_commit_redeliver(uuid)'::regprocedure,
+                   where p.oid in ('private.redeliver_requested()'::regprocedure, 'api.request_redeliver(uuid, int)'::regprocedure, 'api.worker_commit_redeliver(uuid)'::regprocedure,
                                    'api.worker_prove_again(uuid)'::regprocedure, 'api.worker_entry_check_candidates(uuid)'::regprocedure)
                      and (p.prosecdef or not p.proconfig @> array['search_path=""']) $$,
   'every function is SECURITY INVOKER with search_path = ''''');
@@ -136,16 +136,21 @@ select tests.act_as(tests.persona('editor_labak'));
 select is(tests.ask('c331', 2), 'P0001 feature_off', 'another tenant''s row, and another feature for all: still refused');
 select tests.act_as_owner();
 select is_empty($$ select 1 from cms.publish_requests where action = 'redeliver' $$, 'nothing was requested');
--- A request that got in without the function (authenticated may insert one) is refused at its commit.
+-- Past the function: authenticated holds INSERT on the table (the Data API doesn't reach it). Refused as well,
+-- for every role, so that no such row ever stands beside a publish as its newer request.
+create function tests.insert_one() returns text
+language sql
+set search_path = ''
+as $$ select tests.outcome(pg_catalog.format('insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by) values (%L, %L, %L, 2, %L)',
+                                             tests.tenant('labak'), tests.k('c331'), 'redeliver', tests.persona('editor_labak'))) $$;
+grant execute on function tests.insert_one() to anon, authenticated, service_role;
+select is(tests.insert_one(), 'P0001 feature_off', 'a row inserted past the function: refused, for the owner too');
 select tests.act_as(tests.persona('editor_labak'));
-insert into cms.publish_requests (tenant_id, entry_id, action, draft_version) values (tests.tenant('labak'), tests.k('c331'), 'redeliver', 2);
-select tests.act_as_owner();
-update cms.publish_requests set id = tests.k('e300'), status = 'validating' where action = 'redeliver';
+select is(tests.insert_one(), 'P0001 feature_off', 'for a member');
 select tests.act_as_service();
-select is(api.worker_commit_redeliver(tests.k('e300')), 'rejected', 'a row inserted past the function: refused at the commit');
-select is(tests.ended('e300'), 'rejected {"code": "feature_off"}', 'and says why, names no revision');
+select is(tests.insert_one() ~ '^42501', true, 'and the worker may insert no request at all');
 select tests.act_as_owner();
-delete from cms.publish_requests where id = tests.k('e300');
+select is_empty($$ select 1 from cms.publish_requests where action = 'redeliver' $$, 'none is there');
 
 -- ---------------------------------------------------------------------------
 -- 3. The request, with the switch on for labak.
@@ -188,6 +193,7 @@ update cms.publish_requests set revision_id = tests.k('d331') where id = tests.k
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.ask('c331', 2), 'ok', 'a published entry with unpublished changes can be sent again as it is on the site');
 select is(tests.ask('c331', 2), 'P0001 in_flight', 'twice: the second is refused while the first waits');
+select is(tests.insert_one(), 'P0001 in_flight', 'also past the function');
 select tests.act_as_owner();
 select results_eq($$ select draft_version, requested_by, status, revision_id, attempts from cms.publish_requests where action = 'redeliver' $$,
   $$ values (2, tests.persona('editor_labak'), 'pending', null::uuid, 0) $$, 'the request names the published version and its requester');
@@ -204,8 +210,8 @@ select ok((select coalesce(bool_and(pg_catalog.split_part(c, '=', 2)::interval <
   'the role that asks has a statement timeout shorter than those five seconds');
 select is((select count(*)::int from cms.publish_requests r, pg_catalog.pg_trigger g
            where r.id = tests.k('e302') and g.tgrelid = 'cms.publish_requests'::regclass
-             and g.tgname = 'publish_requests_redeliver_requested_at' and pg_get_triggerdef(g.oid) ~ 'WHEN .*redeliver'), 1,
-  'and only a send again is dated so');
+             and g.tgname = 'publish_requests_redeliver' and pg_get_triggerdef(g.oid) ~ 'WHEN .*redeliver'), 1,
+  'and only a send again goes through that trigger');
 create function tests.dated_after(p_status text) returns interval
 language plpgsql
 set search_path = ''
@@ -388,16 +394,16 @@ select is(tests.outcome($$ select api.worker_prove_again(null) $$) ~ '^22023', t
 select is(tests.outcome($$ select api.worker_prove_again(tests.k('bfff')) $$), 'P0001 not_found', 'an unknown release');
 select is(tests.outcome($$ select api.worker_prove_again(tests.k('b305')) $$), 'P0001 forbidden', 'one still building');
 select is(api.worker_prove_again(tests.k('b301')), 0, 'a release that sent nothing again');
-select is(api.worker_prove_again(tests.k('b304')), 2, 'what this release sent again, on each site');
-select is(tests.proofs('c335'), 'a331 9302 h-c335 pending 0 / a332 9302 h-c335 pending 0',
-  'one that had run out and one waiting its turn start over, due now, about the same release and hash');
-select is(api.worker_prove_again(tests.k('b304')), 0, 'asked again for the release: each has started over once, and is left to its schedule');
+select is(api.worker_prove_again(tests.k('b304')), 1, 'what this release sent again and had run out');
+select is(tests.proofs('c335'), 'a331 9302 h-c335 pending 0 / a332 9302 h-c335 pending 4 kept',
+  'it starts over, due now, about the same release and hash; on the other site one still being tried keeps its count and its schedule');
+select is(api.worker_prove_again(tests.k('b304')), 0, 'asked again for the release: it has started over once');
 select is(tests.proofs('c331'), 'a331 9302 h-c331 unconfirmed 10 kept', 'what it published, or another release sent again, is not its to touch');
 select tests.act_as_owner();
 delete from cms.site_entry_proofs;
 insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, absent_checks, status, attempts, last_error, updated_at)
 select tests.k(s), tests.k('c335'), tests.tenant('labak'), tests.k(r), n, case when a is null then 'present' else 'absent' end, case when a is null then 'h' end, a, st, 3, '{}', now() - interval '7 hours'
-from (values ('a331', 'b304', 9304, null::jsonb, 'pending'), ('a332', 'b302', 9302, '{"checks": []}', 'unconfirmed')) as v (s, r, n, a, st);
+from (values ('a331', 'b304', 9304, null::jsonb, 'unconfirmed'), ('a332', 'b302', 9302, '{"checks": []}', 'unconfirmed')) as v (s, r, n, a, st);
 select tests.act_as_service();
 select is(api.worker_prove_again(tests.k('b304')), 0, 'a row this release opened is its delivery''s, and one about a removal is another matter');
 select tests.act_as_owner();

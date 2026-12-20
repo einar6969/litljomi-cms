@@ -72,7 +72,7 @@ function removedEntries(release: OpenedRelease): string[] {
  * the module can say: the checks of the entries this release removed, and the declared orders. Called
  * for every delivered release, also one that changed nothing: the database marks it opened. Never throws.
  *
- * First, what the release sent again starts over, if its proof had not succeeded (startOver). Before the
+ * First, what the release sent again starts over, if its proof had run out (startOver). Before the
  * mark, so that one that is lost or fails heals as the opening does: the sweep opens the release again.
  */
 export async function openProofs(db: SupabaseClient, release: OpenedRelease): Promise<void> {
@@ -100,8 +100,8 @@ export async function openProofs(db: SupabaseClient, release: OpenedRelease): Pr
 
 /**
  * A send again (decision 107, point 4) changes no content, so it opens no proof, and one already made
- * stands. One that had run out, or waits its turn, starts over for the sweep to check
- * (api.worker_prove_again, which does it once for a release). Asked only when the release carries a send
+ * stands. One whose checks had run out starts over for the sweep (api.worker_prove_again, once for a
+ * release); one still being tried is left to its schedule. Asked only when the release carries a send
  * again, or the caller doesn't know.
  */
 async function startOver(db: SupabaseClient, release: OpenedRelease): Promise<void> {

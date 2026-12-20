@@ -60,6 +60,10 @@ begin
   set focal_x = p_focal_x, focal_y = p_focal_y, default_alt = p_default_alt, caption = p_caption, credit = p_credit
   where a.id = p_asset_id
   returning a.details_version into v_version;
+  -- A membership that ended since the lock: the row is no longer the caller's to change, and was not.
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   return nullif(v_version, v_before);
 end;
 $$;
@@ -101,6 +105,10 @@ begin
   set focal_x = p_focal_x, focal_y = p_focal_y, default_alt = p_default_alt, caption = p_caption, credit = p_credit
   where a.id = p_asset_id
   returning a.details_version into v_version;
+  -- A membership that ended since the lock: the row is no longer the caller's to change, and was not.
+  if not found then
+    raise exception 'not_found' using errcode = 'P0001';
+  end if;
   return v_version;
 end;
 $$;
