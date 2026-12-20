@@ -74,10 +74,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- feature_enabled and restore_draft for editors, and worker_feature_enabled,
 -- worker_release_snapshot_v2, worker_record_release_changes and worker_settle_release_inputs.
 -- Its stage 2a (20261220110000_site_proofs; 130) added the seven worker functions of the sites' proofs.
+-- Its stage 4a (20261220130000, 131) added worker_tenants_to_release_v2.
+-- Its stage 3a (20261220150000, 132) added nine worker functions of retention by expiry.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 91, 'api holds 91 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 60,
-  '60 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_functions()), 101, 'api holds 101 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 70,
+  '70 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();

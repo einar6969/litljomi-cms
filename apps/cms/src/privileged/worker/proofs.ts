@@ -19,9 +19,8 @@ import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '../../lib/supabase/types';
-import { liveTargets } from './live-targets';
+import { liveTargets, type PreviousRelease } from './live-targets';
 import { declaredOrders } from './order-check';
-import { releaseChanges } from './release-changes';
 import { callRpc, WorkerRpcError } from './rpc';
 
 /** PostgREST's code for a function the schema cache does not have. */
@@ -37,8 +36,26 @@ const DEADLOCK = '40P01';
  */
 export type AbsentChecks = { checks: LiveCheck[]; ownPath: string | null; unchecked?: true };
 
-/** A delivered release, as opening its proofs needs it. */
-export type OpenedRelease = { releaseId: string; tenantSlug: string; number: number; bundle: Bundle; previousBundle: Bundle | null };
+/**
+ * A delivered release, as opening its proofs needs it. Of the release before it only which entries it
+ * held and what a module's checks see of them, so what expiry keeps of a deleted bundle is enough
+ * (bundles.ts, readPrevious).
+ */
+export type OpenedRelease = { releaseId: string; tenantSlug: string; number: number; bundle: Bundle; previousBundle: PreviousRelease | null };
+
+/**
+ * The entries the release no longer holds, by id. None when nothing is known of the release before
+ * (`gone`): the database then opens the removals its own record names with no checks, and they end
+ * unconfirmed, never confirmed.
+ */
+function removedEntries(release: OpenedRelease): string[] {
+  if (release.previousBundle === null || release.previousBundle === 'gone') return [];
+  const held = new Set(Object.values(release.bundle.entries).flatMap((list) => list.map((e) => e.id)));
+  return Object.values(release.previousBundle.entries)
+    .flatMap((list) => list.map((e) => e.id))
+    .filter((id) => !held.has(id))
+    .sort();
+}
 
 /**
  * Opens the proofs of a delivered release (api.worker_open_proofs). The database reads what changed,
@@ -50,10 +67,9 @@ export async function openProofs(db: SupabaseClient, release: OpenedRelease): Pr
   try {
     const module = getModule(release.tenantSlug);
     if (!module) throw new Error(`no module for tenant ${release.tenantSlug}`);
-    const changes = releaseChanges(release.previousBundle, release.bundle);
     const orders = declaredOrders(module, release.bundle);
     // As a withdrawal is checked (live-targets.ts), whatever removed the entry.
-    const removed = changes.filter((c) => c.change === 'removed').map((c) => ({ id: '', entryId: c.entryId, action: 'unpublish' as const, wasDelivered: true }));
+    const removed = removedEntries(release).map((entryId) => ({ id: '', entryId, action: 'unpublish' as const, wasDelivered: true }));
     const absent = liveTargets(module, { bundle: release.bundle, previousBundle: release.previousBundle, requests: removed }, '').map((t) => ({
       entry_id: t.entryId,
       absent_checks: { checks: t.checks, ownPath: t.ownPath, ...(t.failure !== null ? { unchecked: true as const } : {}) } satisfies AbsentChecks,

@@ -1,7 +1,14 @@
 // Reading a delivered release back from the `delivery` bucket (spec §7.2): a sweep's retry and its
 // checks of entries published before a site was connected read what the tenant's sites serve.
+// The release before it may be deleted (decision 107; migration 20261220150000_retention_expiry): what
+// a check may see of it is kept on the release (releaseEntries) and read back here (readPrevious).
 import type { Bundle, Pointer } from '@litljomi/cms-sdk';
+import type { SupabaseClient } from '../../lib/supabase/types';
 import type { ReleaseStorage } from './build-release';
+import type { StoredWithdrawal } from './deliver';
+import type { PreviousRelease, ReleaseEntries } from './live-targets';
+import { isMissingFunction } from './proofs';
+import { callRpc } from './rpc';
 import { deliveryPointerPath } from './storage-paths';
 
 const DELIVERY = 'delivery';
@@ -15,6 +22,59 @@ export async function readBundle(storage: Pick<ReleaseStorage, 'download'>, path
     throw new Error(`bundle ${path} is not release ${String(release)} of ${tenantSlug}`);
   }
   return bundle;
+}
+
+/** What is kept of a bundle once it is deleted: all a module's checks can see of a release (live-targets.ts). */
+export const releaseEntries = (bundle: Bundle): ReleaseEntries => ({
+  entries: Object.fromEntries(Object.entries(bundle.entries).map(([type, list]) => [type, list.map(({ id, slug, sortAt }) => ({ id, slug, sortAt }))])),
+});
+
+/** The withdrawals a delivery stored when it was first made (W1): the ones its site has not confirmed, and the entries it has. */
+export type StoredWithdrawals = { withdrawals: StoredWithdrawal[]; withdrawn: string[] };
+
+export type Previous = {
+  previous: PreviousRelease | null;
+  /** By site id, only when the previous release is `gone`: what the release's deliveries stored of its withdrawals. */
+  stored?: ReadonlyMap<string, StoredWithdrawals>;
+};
+
+/**
+ * The delivered release before `releaseId`, for its checks: its bundle at `path`. The database gives
+ * the path also once expiry has deleted the bundle, on purpose: code that can't ask what was kept must
+ * fail here, and not take the release for a first one. So when the bundle can't be read, the database
+ * is asked whether it is deleted and what was kept of it (api.worker_previous_entries). One that should
+ * be there is thrown. Without a path there was none.
+ */
+export async function readPrevious(
+  db: SupabaseClient,
+  storage: Pick<ReleaseStorage, 'download'>,
+  releaseId: string,
+  path: string | null,
+  tenantSlug: string,
+): Promise<Previous> {
+  if (path === null) return { previous: null };
+  let unread: unknown;
+  try {
+    return { previous: await readBundle(storage, path, tenantSlug, null) };
+  } catch (error) {
+    unread = error;
+  }
+  const known = await previousEntries(db, releaseId);
+  if (known === null || known.bundle_path !== null) throw unread;
+  if (known.entries !== null) return { previous: { entries: known.entries } };
+  return { previous: 'gone', stored: new Map(Object.entries(known.withdrawals)) };
+}
+
+type KnownPrevious = { bundle_path: string | null; entries: ReleaseEntries['entries'] | null; withdrawals: Record<string, StoredWithdrawals> };
+
+/** api.worker_previous_entries; null when there is no release before, or no such function (a database that deletes none). */
+async function previousEntries(db: SupabaseClient, releaseId: string): Promise<KnownPrevious | null> {
+  try {
+    return (await callRpc<KnownPrevious[] | null>(db, 'worker_previous_entries', { p_release_id: releaseId }))?.[0] ?? null;
+  } catch (error) {
+    if (isMissingFunction(error)) return null;
+    throw error;
+  }
 }
 
 /** The tenant's pointer (`current.json`), as its sites read it; throws when it is not the tenant's. */

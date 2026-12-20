@@ -194,6 +194,8 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     ['worker_release_snapshot_v2', { p_release_id: randomUUID() }],
     ['worker_record_release_changes', { p_release_id: randomUUID(), p_changes: [] }],
     ['worker_settle_release_inputs', { p_release_id: randomUUID() }],
+    // Decision 107, stage 4a: the selection with automatic releases.
+    ['worker_tenants_to_release_v2', { p_now: new Date().toISOString(), p_quiet: '30 seconds', p_max_wait: '120 seconds', p_min_interval: '60 seconds' }],
     // Its stage 2a: what each site was shown to hold.
     ['worker_open_proofs', { p_release_id: randomUUID(), p_absent: [], p_orders: [] }],
     ['worker_releases_to_open', { p_now: new Date().toISOString() }],

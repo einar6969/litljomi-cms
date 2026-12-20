@@ -37,11 +37,11 @@ import type { Bundle, BundleEntry } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { supabaseReleaseStorage, type ReleaseStorage } from './build-release';
-import { readBundle, readPointer } from './bundles';
+import { readBundle, readPointer, readPrevious } from './bundles';
 import { clockOf, mediaPrefix, type DeliveryOptions, type WorkerSite } from './deliver';
 import { ENTRY_CHECKS_MARGIN_MS } from './entry-checks';
 import { createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
-import { liveTargets } from './live-targets';
+import { liveTargets, type PreviousRelease } from './live-targets';
 import { declaredOrder, runOrderChecks, samePages } from './order-check';
 import { isMissingFunction, openProofs, type AbsentChecks } from './proofs';
 import { callRpc } from './rpc';
@@ -94,8 +94,8 @@ export async function openLostProofs(db: SupabaseClient, options: DeliveryOption
       }
       try {
         const bundle = await readBundle(storage, r.bundle_path, r.tenant_slug, r.release_number);
-        const previousBundle = r.previous_bundle_path ? await readBundle(storage, r.previous_bundle_path, r.tenant_slug, null) : null;
-        await openProofs(db, { releaseId: r.release_id, tenantSlug: r.tenant_slug, number: r.release_number, bundle, previousBundle });
+        const { previous } = await readPrevious(db, storage, r.release_id, r.previous_bundle_path, r.tenant_slug);
+        await openProofs(db, { releaseId: r.release_id, tenantSlug: r.tenant_slug, number: r.release_number, bundle, previousBundle: previous });
       } catch (error) {
         console.error(`[cms-worker] proofs: release ${r.release_number} of ${r.tenant_slug} could not be opened`, error);
       }
@@ -183,7 +183,7 @@ async function checkSite(
   const module = getModule(slug);
   let site: WorkerSite | undefined;
   let bundle: Bundle;
-  let previousBundle: Bundle | null;
+  let previousBundle: PreviousRelease | null;
   try {
     if (!module) throw new Error(`no module for tenant ${slug}`);
     if (first.bundle_path === null) throw new Error(`release ${first.current_release_number} of ${slug} has no bundle path`);
@@ -195,7 +195,7 @@ async function checkSite(
       return;
     }
     bundle = await readBundle(storage, first.bundle_path, slug, first.current_release_number);
-    previousBundle = first.previous_bundle_path ? await readBundle(storage, first.previous_bundle_path, slug, null) : null;
+    ({ previous: previousBundle } = await readPrevious(db, storage, first.current_release_id, first.previous_bundle_path, slug));
   } catch (error) {
     await putOff('release_unreadable');
     throw error;

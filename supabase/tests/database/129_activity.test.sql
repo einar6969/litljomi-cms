@@ -141,8 +141,8 @@ select is((select pg_catalog.count(*)::int from pg_catalog.pg_constraint c
   'an entry''s and a file''s rows cascade with its deletion');
 select ok((select c.relrowsecurity from pg_catalog.pg_class c where c.oid = 'cms.activity'::regclass), 'RLS enabled on activity');
 select triggers_are('cms', 'activity', array['activity_force_actor'], 'activity triggers: the forced actor and time');
-select triggers_are('cms', 'purged_items', array['purged_items_audit', 'purged_items_activity'],
-  'purged_items triggers: the audit event and the activity row');
+select triggers_are('cms', 'purged_items', array['purged_items_audit', 'purged_items_activity', 'purged_items_kept_entries'],
+  'purged_items triggers: the audit event, the activity row, and what is kept of a deleted release (132)');
 -- The eleven kinds of the plan's section 3.8, and no other.
 select is_empty($$
   select k from unnest(array['entry.created', 'entry.moved', 'entry.trashed', 'entry.untrashed', 'entry.deleted',

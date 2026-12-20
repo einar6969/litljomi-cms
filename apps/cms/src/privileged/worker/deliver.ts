@@ -32,12 +32,13 @@ import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
 import { buildRelease, type BuildOptions, type BuildResult, type LinkedRequest } from './build-release';
+import type { StoredWithdrawals } from './bundles';
 import { DEFAULT_TIMEOUT_MS, RESEND_INTERVAL_MS, createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
-import { liveTargets, type LiveTarget } from './live-targets';
+import { liveTargets, type LiveTarget, type PreviousRelease } from './live-targets';
 import { notifySite } from './notify';
 import { ORIGIN_WAIT_MAX_MS, pointerWaitEnd, waitForOriginPointer, waitForPublicPointer, type OriginWaitResult, type PointerSeams, type PointerWaitResult } from './pointer-fresh';
 import { publicMediaUrl } from './projection-context';
-import { openProofs, recordDeliveryProofs, type DeliveryOutcome } from './proofs';
+import { isMissingFunction, openProofs, recordDeliveryProofs, type DeliveryOutcome } from './proofs';
 import { callRpc } from './rpc';
 
 export { liveTargets, manualTypes, releaseView, type LiveTarget } from './live-targets';
@@ -85,7 +86,9 @@ export type DeliveredRelease = {
   releaseId: string;
   number: number;
   bundle: Bundle;
-  previousBundle: Bundle | null;
+  previousBundle: PreviousRelease | null;
+  /** On a retry whose previous release is `gone`: what each site's delivery stored of the withdrawals (bundles.ts). */
+  storedWithdrawals?: ReadonlyMap<string, StoredWithdrawals>;
   requests: LinkedRequest[];
   /** When the pointer was written (epoch ms), for the live check's resend; absent on a retry (decision 48). */
   pointerWrittenAt?: number;
@@ -127,6 +130,19 @@ const stored = (t: LiveTarget): StoredWithdrawal => ({
   ownPath: t.ownPath,
   ...(t.failure !== null ? { unchecked: true as const } : {}),
 });
+
+/**
+ * A withdrawal nothing here can check (the previous release is gone) as its site's own delivery
+ * stored it: by the checks made then, or as confirmed, when the site was shown without it. One that
+ * was stored `unchecked`, or not at all, stays a failure: never confirmed with nothing checked.
+ */
+function fromStored(t: LiveTarget, state: StoredWithdrawals | undefined): LiveTarget {
+  if (t.failure !== 'withdrawal_unchecked' || !state) return t;
+  if (state.withdrawn.includes(t.entryId)) return { ...t, failure: null };
+  const w = state.withdrawals.find((s) => s.entryId === t.entryId);
+  if (!w || w.unchecked) return t;
+  return { ...t, failure: null, checks: w.checks, ownPath: w.ownPath, ...(w.checks.length === 0 ? { nothingChecked: true as const } : {}) };
+}
 
 /** Whether a target keeps its delivery from settling on withdrawal checks alone: not a withdrawal, or one nothing can prove. */
 const beyondWithdrawalChecks = (t: LiveTarget): boolean => !t.withdrawal || t.failure !== null;
@@ -373,11 +389,17 @@ const missError = (failures: unknown[]) => ({
 });
 
 /**
- * Marks on a delivery that `delivery.withdrawal_unconfirmed` was raised for it (W1): a record with
- * neither status, which only merges into the delivery's last_error (none is created). Never throws.
+ * Marks on a delivery that `delivery.withdrawal_unconfirmed` was raised for it (W1), also on a site
+ * with no record of the release (api.worker_mark_withdrawal_alerted). A database without that function
+ * is given a record with neither status, which only merges into an existing delivery. Never throws.
  */
 export async function markWithdrawalAlerted(db: SupabaseClient, releaseId: string, siteId: string, options: DeliveryOptions): Promise<void> {
-  await record(db, releaseId, siteId, null, null, { withdrawal_alerted: clockOf(options) }, options);
+  try {
+    await callRpc<boolean>(db, 'worker_mark_withdrawal_alerted', { p_release_id: releaseId, p_site_id: siteId, p_now: clockOf(options) });
+  } catch (error) {
+    if (isMissingFunction(error)) await record(db, releaseId, siteId, null, null, { withdrawal_alerted: clockOf(options) }, options);
+    else console.error(`[cms-worker] the withdrawal alert of release ${releaseId} on site ${siteId} could not be marked`, error);
+  }
 }
 
 /**
@@ -523,7 +545,8 @@ export function mediaPrefix(): string {
  * the live check reports it. The pointer lag is recorded only when the public URL was polled. The
  * release's withdrawal state is stored on each site's delivery before any of that (M5-01). Every
  * site's confirmation settles before this returns; one site's error does not stop the others, and
- * the errors are thrown together as an AggregateError.
+ * the errors are thrown together as an AggregateError. A retry whose previous release is gone checks
+ * each site's withdrawals as its own delivery stored them (`storedWithdrawals`).
  */
 export async function confirmRelease(
   db: SupabaseClient,
@@ -533,17 +556,22 @@ export async function confirmRelease(
 ): Promise<void> {
   const module = getModule(release.tenantSlug);
   if (!module) throw new Error(`no module for tenant ${release.tenantSlug}`);
-  const targets = liveTargets(module, release, mediaPrefix());
+  const all = liveTargets(module, release, mediaPrefix());
+  const targetsOf = (site: WorkerSite) => (release.storedWithdrawals ? all.map((t) => fromStored(t, release.storedWithdrawals!.get(site.id))) : all);
   const active = (await callRpc<WorkerSite[] | null>(db, 'worker_sites', { p_tenant_id: release.tenantId })) ?? [];
   const sites = retry ? active.filter((site) => retry.has(site.id)) : active;
   // M5-01: before anything that can outlast the run. A notify status of 'pending' stores the state
   // and leaves a delivery with a record of its own as it is (a retry comes here too).
-  const state = unconfirmedState(targets);
-  if (state) await Promise.all(sites.map((site) => record(db, release.releaseId, site.id, 'pending', null, state, options)));
+  await Promise.all(
+    sites.map(async (site) => {
+      const state = unconfirmedState(targetsOf(site));
+      if (state) await record(db, release.releaseId, site.id, 'pending', null, state, options);
+    }),
+  );
   let results: PromiseSettledResult<SiteOutcome>[];
   if (release.pointerWrittenAt === undefined || sites.length === 0) {
     // A retry (decision 48): no pointer wait, as before.
-    results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
+    results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targetsOf(site), options)));
   } else {
     // Phase 1b (docs-1.0:docs/plans/2026-12-03-publish-latency.md §4.5): when the origin route names the
     // release, every site is notified now and branches on its answer; otherwise every site waits for
@@ -565,10 +593,10 @@ export async function confirmRelease(
     };
     const origin = release.pointerMetadata ? await (release.originWait ?? awaitOriginPointer(release, written, options)) : null;
     if (origin?.fresh) {
-      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options, { cdn: cdnPoll })));
+      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targetsOf(site), options, { cdn: cdnPoll })));
     } else {
       await cdnPoll();
-      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targets, options)));
+      results = await Promise.allSettled(sites.map((site) => confirmSite(db, release, site, targetsOf(site), options)));
     }
     if (cdn.poll !== null) await cdn.poll;
   }

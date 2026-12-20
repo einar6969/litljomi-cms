@@ -73,6 +73,9 @@ const order = (ids: string[], type = 'partner') => ({ ...base, kind: 'order', ty
 
 let claims: unknown[] = [];
 let lost: unknown[] = [];
+/** What the database kept of the release before, once its bundle is gone (api.worker_previous_entries). */
+let previousEntries: unknown[] = [];
+const GONE = id('f');
 let objects = new Map<string, unknown>();
 let failing: Record<string, { code: string; message: string }> = {};
 const calls: Array<{ fn: string; args: Record<string, unknown> }> = [];
@@ -87,6 +90,7 @@ const db = {
     if (failing[fn]) return { data: null, error: failing[fn], status: 400 };
     if (fn === 'worker_claim_proofs') return { data: claims, error: null };
     if (fn === 'worker_releases_to_open') return { data: lost, error: null };
+    if (fn === 'worker_previous_entries') return { data: previousEntries, error: null };
     if (fn === 'worker_record_second_look') return { data: [{ second_status: args.p_outcome, retried: false }], error: null };
     if (fn === 'worker_sites') return { data: [{ id: 's', base_url: site.origin, revalidate_url: `${site.origin}/api/revalidate`, webhook_secrets: ['x'] }], error: null };
     return { data: [{ status: 'x', attempts: 1 }], error: null };
@@ -112,6 +116,7 @@ beforeEach(() => {
   calls.length = 0;
   claims = [];
   lost = [];
+  previousEntries = [];
   failing = {};
   site.pages.clear();
   site.requests.length = 0;
@@ -298,6 +303,16 @@ describe('openLostProofs', () => {
     await openLostProofs(db, fast);
     expect(calls[0]).toEqual({ fn: 'worker_releases_to_open', args: { p_now: '2026-12-20T12:00:00.000Z' } });
     expect(calls[1]).toEqual({ fn: 'worker_open_proofs', args: { p_release_id: 'rel-5', p_absent: [], p_orders: [{ type: 'partner', pages: [{ path: '/p', ids: [P1, P2] }] }] } });
+  });
+
+  it('opens one whose earlier bundle expiry has deleted, from what was kept of it', async () => {
+    lost = [release5];
+    objects.delete('prufa/releases/4.json');
+    previousEntries = [{ bundle_path: null, entries: { news: [{ id: GONE, slug: 'farin', sortAt: null }] }, withdrawals: {} }];
+    await openLostProofs(db, fast);
+    const opened = calls.find((c) => c.fn === 'worker_open_proofs');
+    expect((opened?.args.p_absent as Array<{ entry_id: string }>).map((x) => x.entry_id)).toEqual([GONE]);
+    expect(console.error).not.toHaveBeenCalled();
   });
 
   it('one that can’t be read holds up no other, and nothing is thrown', async () => {

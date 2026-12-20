@@ -35,15 +35,24 @@ export type LiveTarget = {
   nothingChecked?: true;
 };
 
+/** What a module's checks can see of a release: its entries' ids, slugs and sortAt, per type, in the release's order. A bundle is one. */
+export type ReleaseEntries = { entries: Record<string, ReadonlyArray<Pick<BundleEntry, 'id' | 'slug' | 'sortAt'>>> };
+
+/**
+ * The release before the one checked: its bundle, or what was kept of it when retention deleted the
+ * bundle (retention.ts); `gone` when nothing was kept, which is not the same as there being none (null).
+ */
+export type PreviousRelease = ReleaseEntries | 'gone';
+
 /** The releases a target is computed from. */
-export type TargetRelease = { bundle: Bundle; previousBundle: Bundle | null; requests: LinkedRequest[] };
+export type TargetRelease = { bundle: Bundle; previousBundle: PreviousRelease | null; requests: LinkedRequest[] };
 
 /**
  * A bundle as the module's `checks` see it: each type's entries by sortAt descending, except a
  * manually ordered type's (`manual`, A12), which keep the bundle's order: the editors' order, as
  * the build wrote it (§7.2).
  */
-export function releaseView(bundle: Bundle | null, manual: ReadonlySet<string> = new Set()): ReleaseView {
+export function releaseView(bundle: ReleaseEntries | null, manual: ReadonlySet<string> = new Set()): ReleaseView {
   return {
     entries(type: string): SiteEntry[] {
       const list = bundle && Object.hasOwn(bundle.entries, type) ? (bundle.entries[type] ?? []) : [];
@@ -58,11 +67,18 @@ export function releaseView(bundle: Bundle | null, manual: ReadonlySet<string> =
 export const manualTypes = (module: Pick<ModuleManifest, 'types'>): ReadonlySet<string> =>
   new Set(module.types.filter((t) => isManuallyOrdered(t)).map((t) => t.name));
 
-const siteEntry = (type: string, e: BundleEntry): SiteEntry => ({ id: e.id, type, slug: e.slug, sortAt: e.sortAt });
+/** A release nothing is known of any more: a check that asks for it throws, so it is never made without it. */
+const goneView: ReleaseView = {
+  entries() {
+    throw new Error('the release before is deleted, and nothing was kept of it');
+  },
+};
 
-function find(bundle: Bundle | null, id: string): { type: string; entry: BundleEntry } | null {
-  if (!bundle) return null;
-  for (const [type, list] of Object.entries(bundle.entries)) {
+const siteEntry = (type: string, e: Pick<BundleEntry, 'id' | 'slug' | 'sortAt'>): SiteEntry => ({ id: e.id, type, slug: e.slug, sortAt: e.sortAt });
+
+function find<E extends { id: string }>(release: { entries: Record<string, readonly E[]> } | null, id: string): { type: string; entry: E } | null {
+  if (!release) return null;
+  for (const [type, list] of Object.entries(release.entries)) {
     const entry = list.find((e) => e.id === id);
     if (entry) return { type, entry };
   }
@@ -104,13 +120,20 @@ function mediaUrlsIn(data: unknown, mediaPrefix: string): string[] {
  *   the entry's own present checks would pass and show it removed (§7.1: withdrawal always wins).
  *
  * A target with a record, no failure and no page check is `nothingChecked` (A7).
+ *
+ * When the previous release is `gone`, nothing is confirmed for want of it: a withdrawal is
+ * `withdrawal_unchecked`, also one no site ever had, since nothing here can tell, and an entry whose
+ * module asks for that release is `checks_failed`. (A delivery's retry then uses the withdrawal checks
+ * it stored: deliver.ts.)
  */
 export function liveTargets(module: ModuleManifest, release: TargetRelease, mediaPrefix: string): LiveTarget[] {
   const byEntry = new Map<string, LinkedRequest[]>();
   for (const r of release.requests) byEntry.set(r.entryId, [...(byEntry.get(r.entryId) ?? []), r]);
   const manual = manualTypes(module);
   const current = releaseView(release.bundle, manual);
-  const previous = release.previousBundle ? releaseView(release.previousBundle, manual) : null;
+  const gone = release.previousBundle === 'gone';
+  const before = release.previousBundle === 'gone' ? null : release.previousBundle;
+  const previous = gone ? goneView : before ? releaseView(before, manual) : null;
 
   return [...byEntry].map(([entryId, requests]): LiveTarget => {
     const base = { entryId, requestIds: requests.map((r) => r.id), failure: null, checks: [], ownPath: null, contentHash: null, mediaUrls: [] };
@@ -118,9 +141,9 @@ export function liveTargets(module: ModuleManifest, release: TargetRelease, medi
     const last = requests[requests.length - 1]!;
     if (!inRelease && last.action === 'publish') return { ...base, failure: 'delivery_failed' };
     if (inRelease && last.action === 'unpublish') return { ...base, failure: 'still_published' };
-    const record = inRelease ?? find(release.previousBundle, entryId);
+    const record = inRelease ?? find(before, entryId);
     const withdrawal = !inRelease && last.action === 'unpublish' ? ({ withdrawal: true } as const) : {};
-    if (!record) return last.wasDelivered === false ? { ...base, ...withdrawal } : { ...base, ...withdrawal, failure: 'withdrawal_unchecked' };
+    if (!record) return last.wasDelivered === false && !gone ? { ...base, ...withdrawal } : { ...base, ...withdrawal, failure: 'withdrawal_unchecked' };
     const own = inRelease ? { contentHash: inRelease.entry.contentHash, mediaUrls: mediaUrlsIn(inRelease.entry.data, mediaPrefix) } : {};
     const nothingChecked = { nothingChecked: true } as const;
     const integration = Object.hasOwn(module.site, record.type) ? module.site[record.type] : undefined;

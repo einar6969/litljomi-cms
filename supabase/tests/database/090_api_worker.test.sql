@@ -168,7 +168,19 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_record_second_look', 'TABLE(second_status text, retried boolean)'),
             ('worker_releases_to_open', 'TABLE(release_id uuid, tenant_slug text, release_number integer, bundle_path text, previous_bundle_path text)'),
             ('worker_record_order_proof', 'TABLE(status text, attempts integer)'),
-            ('worker_record_delivery_proofs', 'TABLE(entry_id uuid, release_number integer, status text, attempts integer)') $$,
+            ('worker_record_delivery_proofs', 'TABLE(entry_id uuid, release_number integer, status text, attempts integer)'),
+            -- The automatic releases (131_auto_releases).
+            ('worker_tenants_to_release_v2', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])'),
+            -- Retention by expiry (132_retention_expiry).
+            ('worker_release_expiry', 'TABLE(release_id uuid, tenant_id uuid, number integer, today boolean, due text, unsettled uuid[], successor_number integer, successor_delivered_at timestamp with time zone, previous boolean, public_assets uuid[])'),
+            ('worker_release_expiry_preview', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, successor_number integer, successor_delivered_at timestamp with time zone, reason text, unsettled_site_ids uuid[], asset_ids uuid[], today boolean)'),
+            ('worker_record_release_expiry', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, successor_number integer, successor_delivered_at timestamp with time zone, reason text, unsettled_site_ids uuid[], asset_ids uuid[], today boolean)'),
+            ('worker_claim_release_cleanup_v2', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, asset_id uuid, filename text, unsettled_site_ids uuid[], keep_entries boolean)'),
+            ('worker_mark_expiry_alerted', 'void'),
+            ('worker_keep_release_entries', 'boolean'),
+            ('worker_previous_entries', 'TABLE(release_number integer, bundle_path text, entries jsonb, withdrawals jsonb)'),
+            ('worker_unconfirmed_withdrawals', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])'),
+            ('worker_mark_withdrawal_alerted', 'boolean') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),
   'p_limit integer DEFAULT 10', 'worker_claim_requests: p_limit defaults to 10');

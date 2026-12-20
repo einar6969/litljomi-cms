@@ -59,7 +59,14 @@ vi.mock('../deliver', async (importOriginal) => ({
     confirmReleaseMock(db, release, o, retry),
 }));
 
-const { failStaleReleases, runSweep, STALE_RELEASE_SECONDS } = await import('../sweep');
+const {
+  failStaleReleases,
+  runSweep,
+  SHARED_STATE_MAX_WAIT_SECONDS,
+  SHARED_STATE_MIN_INTERVAL_SECONDS,
+  SHARED_STATE_QUIET_SECONDS,
+  STALE_RELEASE_SECONDS,
+} = await import('../sweep');
 
 const STALE = [
   { release_id: 'r1', tenant_id: 't1', number: 4, created_at: '2026-11-02T09:00:00+00:00' },
@@ -82,10 +89,12 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   handlers = {
     worker_fail_stale_releases: () => ({ data: STALE }),
-    worker_tenants_to_release: () => ({ data: [{ tenant_id: 't1' }] }),
+    worker_unconfirmed_withdrawals: () => ({ data: [] }),
+    worker_tenants_to_release_v2: () => ({ data: [{ tenant_id: 't1' }] }),
     worker_deliveries_to_retry: () => ({ data: [] }),
     worker_private_orphans: () => ({ data: [] }),
-    worker_claim_release_cleanup: () => ({ data: [] }),
+    worker_record_release_expiry: () => ({ data: [] }),
+    worker_claim_release_cleanup_v2: () => ({ data: [] }),
     worker_claim_entry_checks: () => ({ data: [] }),
     worker_purge_expired: () => ({ data: [] }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
@@ -135,14 +144,16 @@ describe('runSweep', () => {
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
       'processPendingRequests',
-      'worker_tenants_to_release',
+      'worker_unconfirmed_withdrawals',
+      'worker_tenants_to_release_v2',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
       'worker_releases_to_open',
       'worker_claim_proofs',
       'worker_private_orphans',
-      'worker_claim_release_cleanup',
+      'worker_record_release_expiry',
+      'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
     ]);
   });
@@ -171,14 +182,16 @@ describe('runSweep', () => {
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
       'processPendingRequests',
-      'worker_tenants_to_release',
+      'worker_unconfirmed_withdrawals',
+      'worker_tenants_to_release_v2',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
       'worker_releases_to_open',
       'worker_claim_proofs',
       'worker_private_orphans',
-      'worker_claim_release_cleanup',
+      'worker_record_release_expiry',
+      'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
     ]);
   });
@@ -187,7 +200,7 @@ describe('runSweep', () => {
   // bucket of the sweep's clock for the email's incident key.
   it('alerts worker.step_failed once per failed step, with the step, the first failure\'s code, the count and the hour', async () => {
     handlers.worker_fail_stale_releases = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
-    handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
+    handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
     deliverTenantMock.mockRejectedValueOnce(new Error('t1 broke')).mockRejectedValueOnce(new Error('t2 broke'));
 
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
@@ -220,7 +233,7 @@ describe('runSweep', () => {
   });
 
   it('a failing retention step is reported like any other step (M3-06)', async () => {
-    handlers.worker_claim_release_cleanup = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    handlers.worker_claim_release_cleanup_v2 = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
 
     const error = await runSweep().then(
       () => null,
@@ -228,7 +241,7 @@ describe('runSweep', () => {
     );
 
     expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual([
-      'worker_claim_release_cleanup: 57014 canceling statement due to statement timeout',
+      'worker_claim_release_cleanup_v2: 57014 canceling statement due to statement timeout',
     ]);
   });
 
@@ -274,7 +287,7 @@ describe('runSweep', () => {
   });
 
   it('a failing step before it does not stop the purge of expired trash', async () => {
-    handlers.worker_claim_release_cleanup = () => ({ error: { code: '08006', message: 'connection failure' } });
+    handlers.worker_claim_release_cleanup_v2 = () => ({ error: { code: '08006', message: 'connection failure' } });
 
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
 
@@ -290,14 +303,49 @@ describe('runSweep', () => {
   it('reads retention at its clock: the hour after delivery is the database\'s to decide (M3-06)', async () => {
     await runSweep(clock);
 
-    expect(args.find((c) => c.fn === 'worker_claim_release_cleanup')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 20 });
+    expect(args.find((c) => c.fn === 'worker_claim_release_cleanup_v2')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 20 });
   });
 
   it('reads the schedule at its clock: both selections get p_now (M3-02)', async () => {
     await runSweep(clock);
 
-    expect(args.find((c) => c.fn === 'worker_tenants_to_release')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(args.find((c) => c.fn === 'worker_tenants_to_release_v2')?.args).toMatchObject({ p_now: '2026-11-03T12:00:00.000Z' });
     expect(args.find((c) => c.fn === 'worker_deliveries_to_retry')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+  });
+
+  // Decision 107, stage 4a: whether a tenant is listed for shared state is the database's, by its switch.
+  it('passes the quiet period, the maximum wait and the minimum interval of an automatic release', async () => {
+    await runSweep(clock);
+
+    expect([SHARED_STATE_QUIET_SECONDS, SHARED_STATE_MAX_WAIT_SECONDS, SHARED_STATE_MIN_INTERVAL_SECONDS]).toEqual([30, 120, 60]);
+    expect(args.find((c) => c.fn === 'worker_tenants_to_release_v2')?.args).toEqual({
+      p_now: '2026-11-03T12:00:00.000Z',
+      p_quiet: '30 seconds',
+      p_max_wait: '120 seconds',
+      p_min_interval: '60 seconds',
+    });
+  });
+
+  it('a database without the new selection is asked the old one, with a log line, and the sweep goes on', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    handlers.worker_tenants_to_release_v2 = () => ({ error: { code: 'PGRST202', message: 'Could not find the function' } });
+    handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 't1' }] });
+
+    await runSweep(clock);
+
+    expect(args.find((c) => c.fn === 'worker_tenants_to_release')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(deliverTenantMock).toHaveBeenCalledWith('t1');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('worker_tenants_to_release_v2'));
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([]);
+  });
+
+  it('any other failure of the selection is the step\'s failure: the old one is not asked', async () => {
+    handlers.worker_tenants_to_release_v2 = () => ({ error: { code: '42501', message: 'permission denied' } });
+
+    await expect(runSweep(clock)).rejects.toBeInstanceOf(AggregateError);
+
+    expect(order).not.toContain('worker_tenants_to_release');
+    expect(deliverTenantMock).not.toHaveBeenCalled();
   });
 
   it('a later clock is passed as it is: the database decides what is due', async () => {
@@ -328,7 +376,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant with nothing to build retries at once, without waiting for another tenant’s build', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('demo', 8, 'sd1'), row('demo', 8, 'sd2')] });
       let finishBuild!: () => void;
       deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
@@ -349,7 +397,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build delivered a release drops the retries of the release it superseded', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
 
       await runSweep();
@@ -359,7 +407,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build did not deliver (busy, failed, nothing to build) retries after it', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
       deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
         order.push(`deliverTenant ${tenantId}`);
@@ -373,7 +421,7 @@ describe('runSweep', () => {
 
     // R13: the sweep's build is followed on as the fast path's is.
     it('a tenant whose build delivered a release is followed on, with the sweep’s client and options', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       const options = { ...clock, runDeadline: clock.now() + 300_000 };
 
       await runSweep(options);
@@ -384,7 +432,7 @@ describe('runSweep', () => {
     });
 
     it.each(['busy', 'failed'])('a tenant whose build was %s is not followed on, and retries as before', async (status) => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
       deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
         order.push(`deliverTenant ${tenantId}`);
@@ -398,7 +446,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build threw is not followed on', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       deliverTenantMock.mockRejectedValueOnce(new Error('prufa broke'));
 
       await expect(runSweep()).rejects.toThrow(AggregateError);
@@ -407,7 +455,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build threw leaves its retries to the next sweep, and the error is reported', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1'), row('demo', 8, 'sd1')] });
       deliverTenantMock.mockRejectedValueOnce(new Error('prufa broke'));
 
@@ -418,6 +466,56 @@ describe('runSweep', () => {
 
       expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual(['prufa broke']);
       expect(confirmReleaseMock.mock.calls.map((c) => c[1].tenantId)).toEqual(['demo']);
+    });
+
+    // Decision 107: retention by expiry may have deleted the release before the latest.
+    describe('a retry whose previous bundle is not there', () => {
+      const retried = async (known: unknown[]) => {
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
+        handlers.worker_previous_entries = () => ({ data: known });
+        await runSweep();
+        expect(args.find((a) => a.fn === 'worker_previous_entries')?.args).toEqual({ p_release_id: 'rel-prufa-3' });
+        return confirmReleaseMock.mock.calls[0]![1] as unknown as Record<string, unknown>;
+      };
+
+      it('has none, and asks nothing, when the release is the first: the database gives no path', async () => {
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
+        await runSweep();
+        expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toBeNull();
+        expect(order).not.toContain('worker_previous_entries');
+      });
+
+      it('has what was kept of it', async () => {
+        const entries = { news: [{ id: 'e1', slug: 'a', sortAt: null }] };
+        const release = await retried([{ release_number: 2, bundle_path: null, entries, withdrawals: { sp1: { withdrawals: [], withdrawn: [] } } }]);
+        expect(release.previousBundle).toEqual({ entries });
+        expect(release).not.toHaveProperty('storedWithdrawals');
+      });
+
+      it('knows that it is gone when nothing was kept, with what each delivery stored', async () => {
+        const state = { withdrawals: [{ entryId: 'e1', requestIds: [], checks: [], ownPath: null }], withdrawn: ['e2'] };
+        const release = await retried([{ release_number: 2, bundle_path: null, entries: null, withdrawals: { sp1: state } }]);
+        expect(release.previousBundle).toBe('gone');
+        expect(release.storedWithdrawals).toEqual(new Map([['sp1', state]]));
+      });
+
+      it('a path that is given is read, and one that cannot be read fails the retry: nothing is checked without it', async () => {
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
+        // Not deleted as far as the database knows, or a database that can't say.
+        for (const reply of [{ data: [{ release_number: 2, bundle_path: 'prufa/releases/2.json', entries: null, withdrawals: {} }] }, { data: [] }, { error: { code: 'PGRST202', message: 'no function' } }]) {
+          handlers.worker_previous_entries = () => reply;
+          await expect(runSweep()).rejects.toThrow(AggregateError);
+        }
+        expect(confirmReleaseMock).not.toHaveBeenCalled();
+        bundles.set('prufa/releases/2.json', bundle('prufa', 2));
+        order.length = 0;
+        await runSweep();
+        expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toEqual(bundle('prufa', 2));
+        expect(order).not.toContain('worker_previous_entries');
+      });
     });
 
     // W1: a superseded release's unconfirmed withdrawals.
@@ -431,7 +529,7 @@ describe('runSweep', () => {
     });
 
     it('checks a superseded release\'s withdrawals per site, without reading its bundles, while the tenant builds', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [withdrawalRow('prufa', 2, 'sp1', 3), withdrawalRow('prufa', 2, 'sp2', 3), row('prufa', 3, 'sp1')] });
 
       await runSweep();
@@ -447,7 +545,7 @@ describe('runSweep', () => {
     });
 
     it('a withdrawal check failing is reported like any other retry', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
       handlers.worker_deliveries_to_retry = () => ({ data: [withdrawalRow('demo', 7, 'sd1', 9)] });
       confirmWithdrawalRetryMock.mockRejectedValueOnce(new Error('demo site broke'));
 
@@ -460,7 +558,7 @@ describe('runSweep', () => {
     });
 
     it('when the tenants cannot be listed, the retries still run', async () => {
-      handlers.worker_tenants_to_release = () => ({ error: { code: '08006', message: 'connection failure' } });
+      handlers.worker_tenants_to_release_v2 = () => ({ error: { code: '08006', message: 'connection failure' } });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
 
       await expect(runSweep()).rejects.toThrow(AggregateError);
@@ -480,7 +578,7 @@ describe('runSweep', () => {
 
     it('raises one delivery.withdrawal_unconfirmed alert per site the hold left unconfirmed, then builds', async () => {
       handlers.worker_fail_stale_releases = () => ({ data: [] });
-      handlers.worker_tenants_to_release = () => ({
+      handlers.worker_tenants_to_release_v2 = () => ({
         data: [row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1', 's2'] })],
       });
       alertMock.mockImplementation(async (event: string) => {
@@ -502,28 +600,69 @@ describe('runSweep', () => {
 
     it('marks each alerted site on its delivery, so the alert is not raised again (W1)', async () => {
       handlers.worker_fail_stale_releases = () => ({ data: [] });
-      handlers.worker_tenants_to_release = () => ({
+      handlers.worker_tenants_to_release_v2 = () => ({
         data: [row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1', 's2'] })],
       });
-      handlers.worker_record_delivery = () => ({ data: [] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ data: true });
 
       await runSweep(clock);
 
-      expect(args.filter((a) => a.fn === 'worker_record_delivery').map((a) => a.args)).toEqual(
-        ['s1', 's2'].map((siteId) => ({
-          p_release_id: 'rel-7',
-          p_site_id: siteId,
-          p_notify_status: null,
-          p_live_status: null,
-          p_error: { withdrawal_alerted: '2026-11-03T12:00:00.000Z' },
-          p_now: '2026-11-03T12:00:00.000Z',
-        })),
+      expect(args.filter((a) => a.fn === 'worker_mark_withdrawal_alerted').map((a) => a.args)).toEqual(
+        ['s1', 's2'].map((siteId) => ({ p_release_id: 'rel-7', p_site_id: siteId, p_now: '2026-11-03T12:00:00.000Z' })),
       );
+    });
+
+    // Decision 107, before stage 3c: the alert does not depend on the housekeeping listing.
+    const unconfirmed = row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1'] });
+
+    it('raises and marks it for a tenant nothing lists for a build, and builds nothing', async () => {
+      handlers.worker_fail_stale_releases = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+      handlers.worker_unconfirmed_withdrawals = () => ({ data: [unconfirmed] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ data: true });
+
+      await runSweep(clock);
+
+      expect(args.find((a) => a.fn === 'worker_unconfirmed_withdrawals')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+      expect(alertMock.mock.calls).toEqual([['delivery.withdrawal_unconfirmed', { tenantId: 'prufa', releaseId: 'rel-7', number: 7, siteId: 's1' }]]);
+      expect(args.filter((a) => a.fn === 'worker_mark_withdrawal_alerted')).toHaveLength(1);
+      expect(deliverTenantMock).not.toHaveBeenCalled();
+    });
+
+    it('raises it once when the housekeeping listing names the site too (a mark that could not be written)', async () => {
+      handlers.worker_fail_stale_releases = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [unconfirmed] });
+      handlers.worker_unconfirmed_withdrawals = () => ({ data: [unconfirmed] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ error: { code: '57014', message: 'timeout' } });
+
+      await runSweep(clock);
+
+      expect(alertMock.mock.calls.map((c) => c[0])).toEqual(['delivery.withdrawal_unconfirmed']);
+      expect(deliverTenantMock).toHaveBeenCalledWith('prufa');
+    });
+
+    it('is left to the housekeeping listing when the new one fails, or is not in the database yet', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      handlers.worker_fail_stale_releases = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [unconfirmed] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ data: true });
+
+      handlers.worker_unconfirmed_withdrawals = () => ({ error: { code: 'PGRST202', message: 'Could not find the function' } });
+      await runSweep(clock);
+      expect(alertMock.mock.calls.map((c) => c[0])).toEqual(['delivery.withdrawal_unconfirmed']);
+
+      alertMock.mockClear();
+      handlers.worker_unconfirmed_withdrawals = () => ({ error: { code: '57014', message: 'timeout' } });
+      await expect(runSweep(clock)).rejects.toThrow(AggregateError);
+      expect(alertMock.mock.calls.map((c) => [c[0], c[1].step])).toEqual([
+        ['delivery.withdrawal_unconfirmed', undefined],
+        ['worker.step_failed', 'unconfirmed_withdrawals'],
+      ]);
     });
 
     it('raises nothing for a tenant listed without unconfirmed sites', async () => {
       handlers.worker_fail_stale_releases = () => ({ data: [] });
-      handlers.worker_tenants_to_release = () => ({ data: [row(), row({ tenant_id: 'labak', unconfirmed_site_ids: [] })] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [row(), row({ tenant_id: 'labak', unconfirmed_site_ids: [] })] });
 
       await runSweep(clock);
 
@@ -532,8 +671,19 @@ describe('runSweep', () => {
     });
   });
 
+  it('a record of what expiry names that fails is logged and changes nothing (decision 107)', async () => {
+    handlers.worker_fail_stale_releases = () => ({ data: [] });
+    handlers.worker_record_release_expiry = () => ({ error: { code: '57014', message: 'timeout' } });
+
+    await runSweep(clock);
+
+    expect(args.find((c) => c.fn === 'worker_record_release_expiry')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(order).toContain('worker_claim_release_cleanup_v2');
+    expect(alertMock).not.toHaveBeenCalled();
+  });
+
   it('one tenant’s failing release does not stop the others', async () => {
-    handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
+    handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
     deliverTenantMock.mockRejectedValueOnce(new Error('t1 broke'));
 
     await expect(runSweep()).rejects.toThrow(AggregateError);

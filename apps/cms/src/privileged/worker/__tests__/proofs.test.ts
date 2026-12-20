@@ -99,6 +99,19 @@ describe('openProofs', () => {
     ]);
   });
 
+  // Once expiry has deleted the bundle before (bundles.ts, readPrevious).
+  it('needs of the release before only what expiry keeps of it; with nothing kept it names no removal, and the database opens those unchecked', async () => {
+    const next = bundle(2, { news: [entry(B, 'h1')] });
+    const kept = { entries: { news: [{ id: B, slug: 'b', sortAt: null }, { id: A, slug: 'a', sortAt: null }] } };
+    const release = { releaseId: 'rel', tenantSlug: 'prufa', number: 2, bundle: next };
+    await openProofs(db, { ...release, previousBundle: kept });
+    await openProofs(db, { ...release, previousBundle: 'gone' });
+    expect(argsOf('worker_open_proofs').map((x) => x.p_absent)).toEqual([
+      [{ entry_id: A, absent_checks: { checks: [{ path: '/n/a', expect: 'absent' }, { path: '/n', expect: 'absent' }], ownPath: '/n/a' } }],
+      [],
+    ]);
+  });
+
   it('gives the declared sequences of every ordered type, for a release that changed nothing too: the database knows what is new', async () => {
     const same = { partner: [entry(B, 'h1'), entry(A, 'h1')] };
     await open(bundle(2, same), bundle(1, same));
