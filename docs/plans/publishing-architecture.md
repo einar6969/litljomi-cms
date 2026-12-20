@@ -36,6 +36,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 | §7.2, decision 51.4 | Retention by expiry, for all superseded content: one hour of grace, two hours at most |
 | §7.4 | Proof by change, order proof, and a status that speaks of the content now delivered |
 | §4.7 | The activity record, beside the audit log and never in its place |
+| §4.1, §4.5 | `feature_switches`, which is no tenant table and which no API role can write (section 3.10) |
 
 ---
 
@@ -118,6 +119,9 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 - Entries of the release's own requests are proven as today, in the same time. Publishing latency does not change.
 - Other changed entries get a proof row. Up to a fixed number are checked in the same delivery, pages fetched once however many entries share them; the rest by the sweep, a few a minute, on the existing retry schedule and alert.
 - A newer release that changes an entry again resets its proof to the new hash.
+- **An older proof never overwrites a newer one.** A check is claimed with a token, as `site_entry_checks` does, and its result is recorded in one statement only while the row still names the hash that was checked.
+- **`site_entry_checks` stays as it is** for entries published before a site was connected. A proof row supersedes it for an entry once a later release changes that entry.
+- **A tenant without an active site proves nothing.** "Every active site" is never satisfied by there being none: the state stays „Enginn vefur tengdur“.
 - Entries delivered before stage 1 have no change record. Their status falls back to today's request-based status until their next change.
 
 ### 3.4 Retention by expiry
@@ -145,6 +149,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 ### 3.7 Undo of a file's details
 
 - A new save returns the version it produced. Undo sends the earlier values with that version; the database applies them only if the file is still at it, and answers a conflict otherwise. A later change by anyone is never overwritten.
+- It restores only the five fields that raise the version (focal point, default alt text, caption, credit), so it can't overwrite a change the version doesn't show.
 - The earlier values are held by the browser for that visit only. Nothing is stored.
 - The conditional restore refuses, in the database, while the switch `asset_undo` is off for the file's tenant.
 
@@ -203,7 +208,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 - Every production deploy, unless he authorizes them as part of this initiative (section 5.4).
 - Every activation in section 8, on the evidence named there.
 - All editor-facing copy and the look of stage 6.
-- Withdrawing the worker's read of the audit log (the cleanup after stage 4b), since it changes a production grant.
+- What becomes of the worker's read of the audit log after the cleanup (below, "Cleanup"), since it changes a production grant.
 - Anything a stop rule names.
 
 **Engineering, settled by the session:** names of tables, columns, functions and files; whether a table is new or an existing one is extended; the fixed numbers of section 3.3; test design; the shape of the dry run's log; which pages each module declares, once verified; the order of work inside a stage.
@@ -215,7 +220,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 ### 5.1 Branches and landing
 
 - Every stage brings a migration, so stages land one after another, each through its own pull request, up to date with `main`.
-- Work inside a stage that is built side by side lands through that stage's one branch.
+- Work inside a stage that is built side by side lands through that stage's one branch. Stages 3a, 4a and 5 may be prepared side by side, but each is brought up to date with the one that landed before it, rehearsed and tested on top of it, before it lands. If that can't be shown, they land through one integration branch.
 - One worktree and one stack slot per session at a time. A slot another session holds is never stopped or reset.
 
 ### 5.2 Review, by risk
@@ -245,9 +250,9 @@ Three rounds without a PASS on one stage: stop.
 
 ### 5.5 Rollback
 
-- **Code:** move `production` back to the previous release commit, by section 8's rollback. Migrations stay; every stage's rehearsal has shown the previous code working on the new database.
+- **Code:** Vercel's Instant Rollback to the release just before, by [operations.md](../operations.md), section 8, "Rolling back", with its checks of the target. The `production` branch is never moved back. A correction forward is preferred when it is about as fast. Migrations stay; every stage's rehearsal has shown the previous code working on the new database.
 - **Behaviour:** delete the switch's row.
-- **A rollback under stop rule 7** is authorized by Einar's approval of this plan, for the stages he authorized. It follows [operations.md](../operations.md), section 8, "Rolling back", and is reported at once.
+- **When a session may roll back without asking first:** only in the case of stop rule 7, which Einar approved with this plan: the check after a deploy of an authorized stage fails. Only to the release just before, only when the target passes the procedure's checks, and it is reported at once. Any other rollback, and the promotion that ends one, waits for his word as that procedure says.
 - **Never:** a migration undone, a row rewritten, a release pointer moved back.
 
 ---
@@ -290,7 +295,7 @@ Three rounds without a PASS on one stage: stop.
 
 ### Stage 2b: status by content (activation)
 
-- **Depends on:** the gate in section 8.
+- **Depends on:** the gate in section 8. The module declarations need a deploy, which is part of what the activation asks for.
 - **Does:** the editor's status requires the proof of the content now delivered; client modules declare their ordered pages, each verified for document and visual order on the live site, read-only.
 - **Editors see:** an entry can read „Bíður eftir vefnum“ or „Ekki staðfest á vef“ after a change made elsewhere reached it. Existing words; a line in the editor changelog.
 - **Accepted when:** the full browser suite passes, and every state an entry can reach has a test for the words it shows.
@@ -334,7 +339,7 @@ Three rounds without a PASS on one stage: stop.
 - **Depends on:** 2b and 3b active; the gate in section 8.
 - **Order:** `demo` alone first, by its own switch row, verified as the gate says; then all tenants.
 - **Editors see:** a file's details and a new order reach the site within about two minutes. A line in the editor changelog.
-- **The library's copy changes with the activation, not later.** Its two sentences about "the next publish" would mislead from that moment. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
+- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Its two sentences about "the next publish" would mislead from that moment. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
   - „Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.“
   - „Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.“
 - **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again.
@@ -358,7 +363,9 @@ Three rounds without a PASS on one stage: stop.
 
 ### Cleanup
 
-After stage 4b has held for the period in section 8: remove the audit-log rule for moves and the 15-second margin, and, with Einar's word, withdraw the worker's read of the audit log's moves.
+After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes.
+
+**The grant itself can't simply go with it.** The same four columns of `audit_log` are what the limit on invitation emails reads (§4.4, `20261215120000_editor_invitations.sql`), and a column grant can't be withdrawn for moves alone. Einar approved the removal before this was known. Either the read stays for the invitations, or their limit first gets a source of its own; that is put to him at the cleanup. A revoke is made only once no deployed code, the rollback target included, reads what it takes away.
 
 ---
 
@@ -377,7 +384,7 @@ Stop, leave production as it is, and report, when any of these holds:
 9. A shadow or dry-run result disagrees with the current mechanism and the cause isn't established.
 10. The work would need a change in a client's site repository, a client's content, or a client's tenant.
 11. The work would need new copy, or would change how a screen looks, outside stage 6.
-12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Every activation is Einar's, on the gate's evidence.
+12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Every activation is Einar's, on the gate's evidence, and so is any deploy it needs.
 13. Two rules that bind conflict, or the plan doesn't fit what the code turns out to be.
 
 Trying things is done on `demo` or a local stack only.
@@ -395,6 +402,7 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 | 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page |
 | 4b for `demo` | 2b and 3b active |
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
+| `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
 | Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
 
 ---
