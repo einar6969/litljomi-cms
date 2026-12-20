@@ -118,7 +118,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 
 - Once a build's bundle is verified, and before its pointer is written, the worker compares it with the delivered bundle it replaces and records, per entry, added, changed or removed, with the new hash (`release_changes`). Which types' order moved is the difference between the release's recorded order versions (`inputs`) and those of the delivered release before it.
 - Entries of the release's own requests are proven as today, in the same time. Publishing latency does not change.
-- Other changed entries get a proof row. Up to a fixed number are checked in the same delivery, pages fetched once however many entries share them; the rest by the sweep, a few a minute, on the existing retry schedule and alert.
+- Other changed entries get a proof row and are checked by the sweep, not in the delivery, a few a minute (10, of which at most half orders), pages fetched once however many entries share them, on the existing retry schedule. In shadow a miss resends nothing and alerts nobody; what 2b makes of an unconfirmed one is settled with it.
 - A newer release that changes an entry again resets its proof to the new hash.
 - **An older proof never overwrites a newer one.** A check is claimed with a token, as `site_entry_checks` does, and its result is recorded in one statement only while the row still names the hash that was checked.
 - **`site_entry_checks` stays as it is** for entries published before a site was connected. A proof row supersedes it for an entry once a later release changes that entry.
@@ -295,6 +295,11 @@ Three rounds without a PASS on one stage: stop.
   - the order check fails on each of: a missing entry, an extra one, a swapped pair, a non-adjacent duplicate, an incomplete scan, a page that isn't 200; and passes on an exact sequence, a declared partial list and a declared page of a paged list;
   - publishing time on the local stack is within noise of `main`.
 - **Rollback:** code only.
+- **Found while building, for 2b to settle before a status reads the proofs:**
+  - A proof is opened beside the delivery. If the worker is killed between a release's finish and that moment, or the call fails, the release has changes and no proofs. The status must read that as not proven (`release_changes` without a proof at or above its release), and something must open what is missing.
+  - A type's order gets its first proof when its declared sequences next change. A module that starts to declare a page, or a site connected later, has none until then.
+  - An entry the release served from its previous projection, or left out (`releases.error`), is not proven by its old hash: whoever reads a proof reads those too.
+  - A present entry's checks read the release before the current one. After 3b that bundle may be gone, and such a check is then put off, never made without it: stage 3a decides what replaces it.
 
 ### Stage 2b: status by content (activation)
 
@@ -408,6 +413,25 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 | `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
 | Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
 
+**2b's comparison, from the tables alone** (the worker also logs one `[cms-worker] proof` line per comparison). It only reads. Each row is a group of requested entries whose delivery and proof are about the same release. `explained` is true when the delivery missed for another of its entries, which makes its one status unconfirmed for them all; a row that neither agrees nor is explained is a disagreement to account for.
+
+```sql
+select agrees, not agrees and live = 'not_confirmed' and not missed as explained, live, proof, count(*)
+from (
+  select d.live_status as live, x.status as proof,
+         (d.live_status = 'ok') = (x.status in ('confirmed', 'nothing_checked')) as agrees,
+         exists (select 1 from pg_catalog.jsonb_array_elements(d.last_error -> 'failures') f
+                 where f ->> 'entryId' = q.entry_id::text) as missed
+  from cms.publish_requests q
+  join cms.releases r on r.id = q.release_id and r.status = 'delivered'
+  join cms.site_deliveries d on d.release_id = r.id
+  join cms.site_entry_proofs x on x.site_id = d.site_id and x.entry_id = q.entry_id and x.release_id = r.id
+) c
+group by 1, 2, 3, 4 order by 1, 2;
+```
+
+A proof moves on with the next release that changes its entry, so this shows the latest one per entry. The log has every one. A delivery superseded before it was confirmed, whose entry the sweep then proved, shows as `not_confirmed` beside `confirmed`, with the entry among those missed.
+
 ---
 
 ## 9. Out of scope
@@ -434,5 +458,6 @@ Kept current while the work runs. The pull requests and commits are the record o
 |---|---|
 | 0 | In progress |
 | 1 | Built, in review (branch `claude/publishing-stage-1`): three migrations, the worker's record of what a release read and changed, restore through `restore_draft`. Not deployed |
-| 2a, 3a, 4a, 5 | Authorized, not started |
+| 2a | Built, not reviewed (branch `claude/publishing-stage-2a`): the proofs of what a release changed and of a manual order, in shadow; the order declared for `demo` only. Not deployed |
+| 3a, 4a, 5 | Authorized, not started |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |
