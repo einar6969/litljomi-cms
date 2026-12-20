@@ -283,8 +283,8 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4. The claim: at most p_limit pending rows that are due, the orders first (there is at most one per
--- type and site), then the entries, each site in turn, so that one release that changed many entries
+-- 4. The claim: at most p_limit pending rows that are due: orders for up to half of it, then entries,
+-- each site in turn, so that neither kind holds up the other and one release that changed many entries
 -- of one site does not hold up another's. A row is claimed only on an active site of an active tenant
 -- that accepted the tenant's latest delivered release (notify ok): that release is what the site
 -- serves, and the caller checks against it (current_*).
@@ -347,7 +347,7 @@ begin
       and (x.next_attempt_at is null or x.next_attempt_at <= p_now)
       and (x.claimed_at is null or x.claimed_at <= pg_catalog.now() - interval '420 seconds')
     order by x.next_attempt_at nulls first, x.site_id, x.type
-    limit p_limit
+    limit (p_limit + 1) / 2
     for update of x skip locked
   ), claimed_orders as (
     update cms.site_order_proofs x
