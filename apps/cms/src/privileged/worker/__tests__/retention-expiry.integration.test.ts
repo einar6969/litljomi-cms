@@ -402,6 +402,35 @@ describe('a claim and other work at the same moment', () => {
     await ownerQuery(`update cms.releases set status = 'failed', next_attempt_at = null where id = $1`, [building]);
   });
 
+  // A build that begins during the claim: the claim waits for it to have begun, and it is then told that
+  // the file is being deleted, so it copies it again. Without the tenant's lock it recorded the file
+  // unseen, and the file was deleted under its release (the review of #244).
+  it('waits for a beginning build, which is then told that the file is being deleted', async () => {
+    const { tenant } = await withSite('retention_expiry', 'housekeeping_off');
+    const picture = await photo(tenant);
+    const e = await publish(tenant, event('Með mynd', '2026-02-01', picture));
+    await republish(e, event('Án myndar', '2026-02-01'));
+    const builder = await pgAs('service');
+    const recorder = await pgAs('service');
+    const sweeper = await pgAs('service');
+    try {
+      const building = (await builder.query<{ id: string }>('select id from api.worker_begin_release($1)', [tenant.id])).rows[0]!.id; // tx open
+      const claiming = sweeper.query<{ asset_id: string | null }>(`select * from api.worker_claim_release_cleanup_v2(now() + interval '61 minutes', 100) where tenant_id = $1`, [tenant.id]);
+      await expectBlocked(sweeper); // on the tenant
+      await builder.query('commit');
+      expect((await claiming).rows.map((r) => r.asset_id)).toContain(picture);
+
+      const recording = recorder.query<{ copy: boolean; deleting: boolean }>('select copy, deleting from api.worker_record_release_media($1, $2::uuid[])', [building, [picture]]);
+      await expectBlocked(recorder); // on its release, which the claim holds
+      await sweeper.query('commit');
+      expect((await recording).rows).toEqual([{ copy: true, deleting: true }]);
+      await recorder.query('commit');
+      await ownerQuery(`update cms.releases set status = 'failed', next_attempt_at = null where id = $1`, [building]);
+    } finally {
+      for (const c of [builder, recorder, sweeper]) await closeClient(c);
+    }
+  });
+
   // The claim has chosen a file and waits for its lock; a build begins meanwhile, records the file, and
   // is told that it is public and that nobody deletes it.
   it('leaves a file that a build begun while it waited has recorded', async () => {
