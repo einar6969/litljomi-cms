@@ -39,9 +39,10 @@ export type Previous = {
 };
 
 /**
- * The delivered release before `releaseId`, for its checks: the bundle at `path`, when the database
- * gave one. Without a path there was none, or its bundle is deleted (or about to be): the database says
- * which, with what was kept (api.worker_previous_entries). A bundle that can't be read is thrown.
+ * The delivered release before `releaseId`, for its checks: its bundle at `path`, when the database
+ * gave one. Without a path, or when that bundle can't be read (deleted since the path was read, or by
+ * a claim that names it all the same), the database says whether there was one and what was kept of it
+ * (api.worker_previous_entries). A bundle that should be there and can't be read is thrown.
  */
 export async function readPrevious(
   db: SupabaseClient,
@@ -50,19 +51,33 @@ export async function readPrevious(
   path: string | null,
   tenantSlug: string,
 ): Promise<Previous> {
-  if (path !== null) return { previous: await readBundle(storage, path, tenantSlug, null) };
-  let rows: Array<{ entries: ReleaseEntries['entries'] | null; withdrawals: Record<string, StoredWithdrawals> }> | null;
-  try {
-    rows = await callRpc(db, 'worker_previous_entries', { p_release_id: releaseId });
-  } catch (error) {
-    // A database that has no such function deletes no such bundle either: there was none.
-    if (isMissingFunction(error)) return { previous: null };
-    throw error;
+  let unread: unknown = null;
+  if (path !== null) {
+    try {
+      return { previous: await readBundle(storage, path, tenantSlug, null) };
+    } catch (error) {
+      unread = error;
+    }
   }
-  const known = rows?.[0];
-  if (!known) return { previous: null };
+  const known = await previousEntries(db, releaseId);
+  if (known === null || known.bundle_path !== null) {
+    if (path !== null) throw unread;
+    return { previous: known ? await readBundle(storage, known.bundle_path!, tenantSlug, null) : null };
+  }
   if (known.entries !== null) return { previous: { entries: known.entries } };
   return { previous: 'gone', stored: new Map(Object.entries(known.withdrawals)) };
+}
+
+type KnownPrevious = { bundle_path: string | null; entries: ReleaseEntries['entries'] | null; withdrawals: Record<string, StoredWithdrawals> };
+
+/** api.worker_previous_entries; null when there is no release before, or no such function (a database that deletes none). */
+async function previousEntries(db: SupabaseClient, releaseId: string): Promise<KnownPrevious | null> {
+  try {
+    return (await callRpc<KnownPrevious[] | null>(db, 'worker_previous_entries', { p_release_id: releaseId }))?.[0] ?? null;
+  } catch (error) {
+    if (isMissingFunction(error)) return null;
+    throw error;
+  }
 }
 
 /** The tenant's pointer (`current.json`), as its sites read it; throws when it is not the tenant's. */

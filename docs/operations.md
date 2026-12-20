@@ -1502,7 +1502,8 @@ begin
 
   -- The releases since the backup, so the next one gets a number no site has seen.
   update cms.releases r set status = x.status, bundle_path = x.bundle_path, delivered_at = x.delivered_at, next_attempt_at = x.next_attempt_at,
-    public_assets = x.public_assets, cleanup_assets = x.cleanup_assets, cleaned_at = x.cleaned_at, error = x.error
+    public_assets = x.public_assets, cleanup_assets = x.cleanup_assets, cleaned_at = x.cleaned_at, error = x.error,
+    kept_entries = x.kept_entries, expiry_alerted_sites = x.expiry_alerted_sites
   from jsonb_populate_recordset(null::cms.releases, l -> 'releases') x where r.id = x.id;
   insert into cms.releases select x.* from jsonb_populate_recordset(null::cms.releases, l -> 'releases') x
   where not exists (select 1 from cms.releases r where r.id = x.id);
@@ -2118,6 +2119,21 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
 
 - **The database.** Without migrations in between it is the one the target knew. With one, only the release just before it has been rehearsed on the newer database (step 4 of the rehearsal above). Further back, read each migration against the target's code, and tell Einar that it is untested. Never undo a migration to fit a rollback.
 - **What is stored.** The target refuses to publish a draft written at a newer version of its type (`draft_schema_ahead`), and may not know a new field, kind of content or client's module. If anything of the kind came in between, name what its editors would meet.
+- **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted, and code from before stage 3a (migration `20261220150000_retention_expiry`) doesn't know it. Tried locally on 2026-12-20 with stage 1's code (`56fa264b`), after the sweep had really deleted the bundles and files: it saves, publishes, publishes again with a deleted file (which it copies back), unpublishes, builds, confirms a withdrawal left unconfirmed, builds its housekeeping release and goes back to today's retention by itself, so the switch may stay. **What it can't do,** for a release still unconfirmed when the one before it was deleted:
+  - **It can show a publish as „Birt á vef“ with one check too few.** The check that the entry is gone from a page it left (only LABAK's news declares one) isn't made, because the code takes the missing release for a first one. Before the rollback, list what it concerns (below); afterwards, look at the pages those entries left, or publish the entries again.
+  - **It can lose the stored checks of a withdrawal** if it retries one that is still in the latest release, which it does only while the housekeeping build fails or is busy. It never shows the withdrawal as confirmed, but it can't confirm it either, and once another release has followed, no code can. Going forward again before that confirms it. The editor sees „Ekki staðfest á vef“, and the platform admin has been alerted. Look at the page.
+
+  ```sql
+  select t.slug, r.number, s.id as site_id, d.live_status
+  from cms.tenants t
+  join cms.sites s on s.tenant_id = t.id and s.active
+  cross join lateral (select * from cms.releases x where x.tenant_id = t.id and x.status = 'delivered' order by x.number desc limit 1) r
+  cross join lateral (select * from cms.releases x where x.tenant_id = t.id and x.status = 'delivered' and x.number < r.number order by x.number desc limit 1) p
+  left join cms.site_deliveries d on d.release_id = r.id and d.site_id = s.id
+  where t.status = 'active' and p.cleanup_claimed_at is not null and d.live_status is distinct from 'ok';
+  ```
+
+  It only reads, and no row means neither can happen. Code from stage 3a on has neither limit.
 - **The secrets.** A deployment keeps the values it was built with. If a secret was rotated after the target was built (sections 3 and 4) and the old one no longer works, the target can't do what needs it: **stop** when that is the database's key. `CRON_SECRET` and `CMS_INTERNAL_SECRET` come back with the deployment that checks them, so they go on working, and one that was rotated because it leaked is accepted again: say so.
 - **What was fixed since comes back,** security faults included. **Never to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, go forward again soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
 

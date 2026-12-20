@@ -13,7 +13,7 @@
 -- Every time is an offset in minutes from T = now(). Ids are the md5 of a name (tests.id).
 begin;
 \ir _helpers.sql
-select plan(84);
+select plan(85);
 
 create function tests.id(p_name text) returns uuid language sql set search_path = ''
 as $$ select pg_catalog.md5(p_name)::uuid $$;
@@ -167,7 +167,7 @@ update cms.publish_requests set status = 'failed' where status in ('pending', 'v
 -- 1. The definitions.
 create temporary table fns (sig text primary key, vol "char", plan text[]) on commit drop;
 insert into fns values
-  ('private.release_expiry(timestamptz)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']),
+  ('api.worker_release_expiry(timestamptz)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']),
   ('api.worker_release_expiry_preview(timestamptz)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']),
   ('api.worker_claim_release_cleanup_v2(timestamptz,integer)', 'v', array['search_path=""']),
   ('api.worker_mark_expiry_alerted(uuid,uuid[])', 'v', array['search_path=""']),
@@ -176,14 +176,13 @@ insert into fns values
   ('api.worker_unconfirmed_withdrawals(timestamptz)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']),
   ('api.worker_mark_withdrawal_alerted(uuid,uuid,timestamptz)', 'v', array['search_path=""']),
   ('api.worker_deliveries_to_retry(timestamptz)', 's', array['search_path=""']),
-  ('api.worker_entry_check_candidates(uuid)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']),
-  ('api.worker_claim_proofs(timestamptz,integer)', 'v', array['search_path=""']);
+  ('api.worker_entry_check_candidates(uuid)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']);
 select is_empty($$ select f.sig from fns f left join pg_catalog.pg_proc p on p.oid = to_regprocedure(f.sig)
   where p.oid is null or p.prosecdef or p.provolatile <> f.vol or p.proconfig is distinct from f.plan $$,
   'the functions exist, security invoker, search_path pinned, the ones that only read stable');
 select is_empty($$ select f.sig, a.grantee from fns f join pg_catalog.pg_proc p on p.oid = to_regprocedure(f.sig), pg_catalog.aclexplode(p.proacl) a
   where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'service_role') $$, 'nobody but service_role and the owner may call them');
-select is((select count(*)::int from fns f where has_function_privilege('service_role', f.sig, 'execute')), 11, 'and service_role may');
+select is((select count(*)::int from fns f where has_function_privilege('service_role', f.sig, 'execute')), 10, 'and service_role may');
 select set_eq($$ select a.attname::text from pg_catalog.pg_attribute a
   where a.attrelid = 'cms.releases'::regclass and a.attname in ('expiry_alerted_sites', 'kept_entries')
     and has_column_privilege('service_role', 'cms.releases', a.attname, 'update')
@@ -333,7 +332,7 @@ select is(api.worker_keep_release_entries(tests.id('e/3'), '{}'), false, 'a rele
 select throws_ok($$ select api.worker_keep_release_entries(tests.id('e/2'), '[]') $$, '22023', null, 'entries that are no object are refused');
 select throws_ok($$ select api.worker_keep_release_entries(tests.id('e/2'), '{"news": 1}') $$, '22023', null, 'nor a type that is no list');
 select results_eq($$ select * from api.worker_previous_entries(tests.id('e/3')) $$,
-  $$ values (2, '{"news": [{"id": "e2", "slug": "b", "sortAt": null}]}'::jsonb, '{}'::jsonb) $$, 'what is known of the release before the latest');
+  $$ values (2, null::text, '{"news": [{"id": "e2", "slug": "b", "sortAt": null}]}'::jsonb, '{}'::jsonb) $$, 'what is known of the release before the latest');
 select is_empty($$ select * from api.worker_previous_entries(tests.id('m/1')) $$, 'nothing before a tenant''s first release');
 -- A retry of the latest release, at each step of the deletion of the one before it.
 select tests.act_as_owner();
@@ -341,11 +340,12 @@ update cms.site_deliveries set last_error = '{"withdrawals": [{"entryId": "w1", 
 where release_id = tests.id('c/2');
 select tests.act_as_service();
 select is(tests.before('c'), 'none', 'the release before is claimed for deletion: a retry is given no path');
-select results_eq($$ select entries, withdrawals from api.worker_previous_entries(tests.id('c/2')) $$,
-  $$ values (null::jsonb, jsonb_build_object(tests.id('c/s1'), '{"withdrawals": [{"entryId": "w1", "requestIds": [], "checks": [{"path": "/x", "expect": "absent"}], "ownPath": "/x"}], "withdrawn": ["w0"]}'::jsonb)) $$,
+select results_eq($$ select bundle_path, entries, withdrawals from api.worker_previous_entries(tests.id('c/2')) $$,
+  $$ values (null::text, null::jsonb, jsonb_build_object(tests.id('c/s1'), '{"withdrawals": [{"entryId": "w1", "requestIds": [], "checks": [{"path": "/x", "expect": "absent"}], "ownPath": "/x"}], "withdrawn": ["w0"]}'::jsonb)) $$,
   'nothing was kept of it, and the checks its successor''s delivery stored are there');
 select is(api.worker_finish_release_cleanup(array[tests.id('c/1')], false), 1, 'the deletion fails with nothing kept');
 select is(tests.before('c'), 'lok-c/releases/1.json', 'and its bundle, which no one touched, is named again');
+select is((select bundle_path from api.worker_previous_entries(tests.id('c/2'))), 'lok-c/releases/1.json', 'to whoever asks');
 select is(api.worker_finish_release_cleanup(array[tests.id('d/1')], true), 1, 'd''s is deleted');
 select is(tests.before('d'), 'none', 'no path for a cleaned one either: never an older release''s in its place');
 select tests.act_as_owner();

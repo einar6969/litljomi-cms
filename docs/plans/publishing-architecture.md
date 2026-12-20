@@ -129,8 +129,9 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 
 - The claim's rule changes from "the second newer delivered release is an hour old" to "the next newer delivered release is an hour old and settled on every active site, or two hours old".
 - The media rule is unchanged and already right: a file is deleted only when no unexpired release refers to it.
-- What a delivery's retry needs from the replaced release is stored when the delivery is first made, as unconfirmed withdrawals already are, so no retry reads a deleted bundle.
-- **Dry run first:** a read-only function lists what the new rule would claim; the sweep logs it beside what the current rule claims. Nothing is deleted by the new rule until the gate in section 8.
+- "Settled" means an `ok` live status for some delivered release newer than the one deleted. A tenant with no active site is settled: nobody reads the old release. (For a proof the opposite holds, section 3.3.)
+- **Nothing reads a deleted bundle.** What a check may ask of the replaced release isn't only what a withdrawal needs: LABAK's news checks that a published article is gone from the page it left. So what every check can see of it, its entries' ids, slugs and dates, is stored on the release just before its bundle is deleted (`releases.kept_entries`; at most one release of a tenant holds it). That serves a delivery's retry, the checks before a site and the proofs alike, and costs the publish nothing. The withdrawal checks a delivery stored are the second source, when nothing was kept. What is asked of the database about the release before names no bundle that is deleted or claimed for deletion.
+- **Dry run first:** a read-only function lists what the new rule would claim; the sweep logs it beside what the current rule claims. The preview and the claim read one function, so what is measured is what would be deleted. Nothing is deleted by the new rule until the gate in section 8.
 
 ### 3.5 Automatic releases
 
@@ -299,7 +300,7 @@ Three rounds without a PASS on one stage: stop.
   - A proof is opened beside the delivery. If the worker is killed between a release's finish and that moment, or the call fails, the release has changes and no proofs. The status must read that as not proven (`release_changes` without a proof at or above its release), and something must open what is missing.
   - A type's order gets its first proof when its declared sequences next change. A module that starts to declare a page, or a site connected later, has none until then.
   - An entry the release served from its previous projection, or left out (`releases.error`), is not proven by its old hash: whoever reads a proof reads those too.
-  - A present entry's checks read the release before the current one. After 3b that bundle may be gone, and such a check is then put off, never made without it: stage 3a decides what replaces it.
+  - A present entry's checks read the release before the current one. After 3b that bundle may be gone: stage 3a keeps what such a check can see of it (section 3.4), and one made with nothing kept is a miss, never a confirmation.
 
 ### Stage 2b: status by content (activation)
 
@@ -313,7 +314,7 @@ Three rounds without a PASS on one stage: stop.
 
 - **Depends on:** stage 2a deployed.
 - **Migration:** the read-only preview of the new expiry rule; the new claim function beside the old, which claims by the new rule only for tenants whose switch is on and by today's rule for the rest. (`feature_switches` itself is stage 1's.)
-- **Code:** the sweep logs the preview beside the current claim; deliveries store what a retry needs from the replaced release.
+- **Code:** the sweep logs the preview beside the current claim; what a later check needs from the replaced release is stored before its bundle is deleted (section 3.4); the alert of an unconfirmed withdrawal gets a source of its own (below, 3c).
 - **Accepted when:**
   - the preview never names the current release, a building one, or a release whose successor is under an hour old;
   - a file that a still-public release refers to is never in its media list, shown with two releases sharing a file;
@@ -327,9 +328,9 @@ Three rounds without a PASS on one stage: stop.
 
 - **Depends on:** the gates in section 8, in that order.
 - **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
-- **Before 3c** (found in stage 4a): the alert that a withdrawal is still unconfirmed an hour after its release, and the editor's word for it (§7.4, a Guarantee this plan doesn't amend), come today from the housekeeping listing as long as that release is the latest. With housekeeping off nothing raises them at the hour. They need another source, shown by a test, before 3c is asked for.
+- **Before 3c** (found in stage 4a, closed in stage 3a): the alert that a withdrawal is still unconfirmed an hour after its release (§7.4, a Guarantee this plan doesn't amend) came only from the housekeeping listing as long as that release is the latest. It now has a listing of its own, asked every sweep for every active tenant (`worker_unconfirmed_withdrawals`), and is still raised once. The editor's word for it never came from that listing but from the stored withdrawal and the time; only a site for which no run had recorded anything would have gone on reading „Í birtingu…“, and the alert's mark now covers it. `retention-expiry.integration.test.ts` shows both, with the switch on and off.
 - **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
-- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code can and cannot do once bundles have been deleted is as stage 3a established.
+- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code can and cannot do once bundles have been deleted is as stage 3a established, against stage 1's code ([operations.md](../operations.md), section 8, "Rolling back"). At 3b the target is the release just before, which is then later code.
 
 ### Stage 4a: automatic releases, built dark
 
@@ -461,5 +462,6 @@ Kept current while the work runs. The pull requests and commits are the record o
 | 1 | Built, in review (branch `claude/publishing-stage-1`): three migrations, the worker's record of what a release read and changed, restore through `restore_draft`. Not deployed |
 | 2a | Built, not reviewed (branch `claude/publishing-stage-2a`): the proofs of what a release changed and of a manual order, in shadow; the order declared for `demo` only. Not deployed |
 | 4a | Built (branch `claude/publishing-stage-4a`): the selection `worker_tenants_to_release_v2`, the sweep's three numbers, the restore procedure's amendment. No switch row. Not deployed |
-| 3a, 5 | Authorized, not started |
+| 3a | Built (branch `claude/publishing-stage-3a`, on 2a and 4a): the preview, the claim `worker_claim_release_cleanup_v2`, what is kept of a deleted bundle, the withdrawal alert's own source, and the rollback after real deletion. No switch row. Not deployed |
+| 5 | Authorized, not started |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |

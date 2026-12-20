@@ -486,14 +486,14 @@ describe('runSweep', () => {
 
       it('has what was kept of it', async () => {
         const entries = { news: [{ id: 'e1', slug: 'a', sortAt: null }] };
-        const release = await retried([{ release_number: 2, entries, withdrawals: { sp1: { withdrawals: [], withdrawn: [] } } }]);
+        const release = await retried([{ release_number: 2, bundle_path: null, entries, withdrawals: { sp1: { withdrawals: [], withdrawn: [] } } }]);
         expect(release.previousBundle).toEqual({ entries });
         expect(release).not.toHaveProperty('storedWithdrawals');
       });
 
       it('knows that it is gone when nothing was kept, with what each delivery stored', async () => {
         const state = { withdrawals: [{ entryId: 'e1', requestIds: [], checks: [], ownPath: null }], withdrawn: ['e2'] };
-        const release = await retried([{ release_number: 2, entries: null, withdrawals: { sp1: state } }]);
+        const release = await retried([{ release_number: 2, bundle_path: null, entries: null, withdrawals: { sp1: state } }]);
         expect(release.previousBundle).toBe('gone');
         expect(release.storedWithdrawals).toEqual(new Map([['sp1', state]]));
       });
@@ -504,9 +504,19 @@ describe('runSweep', () => {
         await expect(runSweep()).rejects.toThrow(AggregateError);
         expect(confirmReleaseMock).not.toHaveBeenCalled();
         bundles.set('prufa/releases/2.json', bundle('prufa', 2));
+        order.length = 0;
         await runSweep();
         expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toEqual(bundle('prufa', 2));
         expect(order).not.toContain('worker_previous_entries');
+      });
+
+      it('one deleted since the path was read is what was kept of it', async () => {
+        const entries = { news: [] };
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
+        handlers.worker_previous_entries = () => ({ data: [{ release_number: 2, bundle_path: null, entries, withdrawals: {} }] });
+        await runSweep();
+        expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toEqual({ entries });
       });
     });
 

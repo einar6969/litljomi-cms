@@ -21,7 +21,7 @@
 --
 --   1. cms.releases gets expiry_alerted_sites (the sites an alert was raised for at the deadline) and
 --      kept_entries (what is kept of a deleted bundle, below).
---   2. private.release_expiry(p_now): both rules, for every release that is not building. The preview
+--   2. api.worker_release_expiry(p_now): both rules, for every release that is not building. The preview
 --      and the claim read this one function, so what is measured is what would be claimed.
 --   3. api.worker_release_expiry_preview(p_now): read-only. What the new rule names for every tenant,
 --      whatever the switch.
@@ -30,9 +30,11 @@
 --   5. api.worker_mark_expiry_alerted, api.worker_keep_release_entries: what the sweep records on a
 --      release it has claimed, before it deletes anything.
 --   6. Nothing may need a bundle that expiry has deleted. api.worker_previous_entries says what is
---      known of the release before one; api.worker_deliveries_to_retry,
+--      known of the release before one; api.worker_deliveries_to_retry and
 --      api.worker_entry_check_candidates (and so api.worker_claim_entry_checks, which returns its
---      rows) and api.worker_claim_proofs are replaced in place to name no deleted bundle.
+--      rows) are replaced in place to name no deleted bundle. The claim of the proofs
+--      (20261220110000_site_proofs.sql) is left as it is: the worker asks the first of these when the
+--      bundle the claim names can't be read.
 --   7. api.worker_unconfirmed_withdrawals and api.worker_mark_withdrawal_alerted: the alert of §7.4,
 --      an hour after a withdrawing release, for every tenant and whatever its switches.
 --
@@ -42,7 +44,7 @@
 -- entry was listed before (it left a page), so such a check made without the previous release would
 -- prove less than it says. A module's checks see an entry's id, slug and sortAt and nothing else, so
 -- that is what the sweep stores, per type and in the bundle's order, just before it deletes the
--- bundle of the release before the latest. At most one release of a tenant holds it. The three
+-- bundle of the release before the latest. At most one release of a tenant holds it. The two replaced
 -- functions then give no path (null) from the moment the release is claimed, so code that knows
 -- nothing of this, production's today, reads a missing previous release instead of failing on it.
 --
@@ -55,7 +57,7 @@
 -- this goes on calling today's claim, which is untouched. New code on a database without it falls back
 -- to today's functions.
 --
--- Additive and forward-only: two nullable columns, new functions, and three functions replaced with
+-- Additive and forward-only: two nullable columns, new functions, and two functions replaced with
 -- the same signature, result and grants. Every function is SECURITY INVOKER with search_path = '' and
 -- schema-qualified names, for service_role only. Errors follow decision 3.
 
@@ -79,9 +81,10 @@ grant update (expiry_alerted_sites, kept_entries) on cms.releases to service_rol
 --   unsettled  two hours after the successor: the active sites with no `ok` for any newer release,
 --              in id order (null when there are none)
 --   newer      how many delivered releases are newer
+-- In api like the worker's other functions: what service_role may run in private is closed (§4.5).
 -- plpgsql with a generic plan, because the sweep asks twice a minute and a SQL function with a SET
 -- clause is planned again at every call (20261204120000_entry_checks_claim_once.sql).
-create function private.release_expiry(p_now timestamptz)
+create function api.worker_release_expiry(p_now timestamptz)
 returns table (release_id uuid, tenant_id uuid, number int, today boolean, due text, unsettled uuid[], newer int)
 language plpgsql
 stable
@@ -158,7 +161,7 @@ begin
   end if;
   return query
   with expiry as materialized (
-    select * from private.release_expiry(p_now)
+    select * from api.worker_release_expiry(p_now)
   ), public_files as materialized (
     -- What the unexpired releases refer to, the building ones (which have no row in `expiry`) too.
     select distinct k.tenant_id, u as asset_id
@@ -222,7 +225,7 @@ begin
          pg_catalog.array_agg(x.release_id) filter (where s.is_on and x.newer = 1),
          pg_catalog.jsonb_object_agg(x.release_id, pg_catalog.to_jsonb(x.unsettled)) filter (where s.is_on and x.due = 'deadline')
   into v_expired, v_previous, v_unsettled
-  from private.release_expiry(p_now) x
+  from api.worker_release_expiry(p_now) x
   join switched s on s.id = x.tenant_id
   where case when s.is_on then x.due is not null else x.today end;
   if v_expired is null then
@@ -350,21 +353,24 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 6. What a check may know of the delivered release before p_release_id, asked when the functions
--- below give no path for it. No row: there is none, p_release_id is the tenant's first. Otherwise:
+-- 6. What a check may know of the delivered release before p_release_id. No row: there is none,
+-- p_release_id is the tenant's first. Otherwise:
 --   release_number  the release before it
---   entries         what was kept of it; null when its bundle is gone, or going, and nothing was kept
+--   bundle_path     its bundle; null once that is deleted, claimed for deletion, or its entries were
+--                   kept (a deletion that failed half way may have taken it)
+--   entries         what was kept of it; with neither, nothing is known of it any more
 --   withdrawals     { "<site id>": { "withdrawals": [...], "withdrawn": [...] } }: the withdrawal
 --                   checks p_release_id's own deliveries stored when they were first made (§7.4), and
 --                   the entries each site was already shown without
 create function api.worker_previous_entries(p_release_id uuid)
-returns table (release_number int, entries jsonb, withdrawals jsonb)
+returns table (release_number int, bundle_path text, entries jsonb, withdrawals jsonb)
 language sql
 stable
 security invoker
 set search_path = ''
 as $$
-  select p.number, p.kept_entries,
+  select p.number, case when p.cleaned_at is null and p.cleanup_claimed_at is null and p.kept_entries is null then p.bundle_path end,
+         p.kept_entries,
          coalesce((select pg_catalog.jsonb_object_agg(sd.site_id, pg_catalog.jsonb_build_object(
                             'withdrawals', sd.last_error -> 'withdrawals',
                             'withdrawn', case when pg_catalog.jsonb_typeof(sd.last_error -> 'withdrawn') = 'array'
@@ -374,16 +380,15 @@ as $$
                      and pg_catalog.jsonb_typeof(sd.last_error -> 'withdrawals') = 'array'), '{}'::jsonb)
   from cms.releases l
   cross join lateral (
-    select r.number, r.kept_entries from cms.releases r
+    select r.number, r.bundle_path, r.cleaned_at, r.cleanup_claimed_at, r.kept_entries from cms.releases r
     where r.tenant_id = l.tenant_id and r.status = 'delivered' and r.number < l.number
     order by r.number desc limit 1
   ) as p
   where l.id = p_release_id;
 $$;
 
--- The three functions that name the bundle of the release before, as they were, but with no path for
--- one that is deleted, claimed for deletion, or whose entries were kept (a deletion that failed half
--- way may have taken the bundle). By today's rule that release is none of these, so nothing changes.
+-- The two functions, as they were, but with that same path for the release before. By today's rule it
+-- is never deleted, so nothing changes.
 
 -- As in 20261105130000_withdrawal_safety.sql.
 create or replace function api.worker_deliveries_to_retry(p_now timestamptz)
@@ -543,109 +548,6 @@ begin
 end;
 $$;
 
--- As in 20261220110000_site_proofs.sql.
-create or replace function api.worker_claim_proofs(p_now timestamptz, p_limit int default 10)
-returns table (kind text, tenant_id uuid, tenant_slug text, site_id uuid, entry_id uuid, type text, release_id uuid,
-               release_number int, expect text, content_hash text, absent_checks jsonb, order_version int, pages jsonb,
-               attempts int, claimed_at timestamptz, current_release_id uuid, current_release_number int,
-               bundle_path text, previous_bundle_path text)
-language plpgsql
-security invoker
-set search_path = ''
-as $$
-#variable_conflict use_column
-declare
-  -- The claim token: unique per call in practice (the clock, not the transaction start).
-  v_token timestamptz := pg_catalog.clock_timestamp();
-begin
-  if p_now is null then
-    raise exception 'p_now is required' using errcode = '22023';
-  end if;
-  if p_limit is null or p_limit < 1 then
-    raise exception 'p_limit must be at least 1' using errcode = '22023';
-  end if;
-  -- The usual minute: nothing is pending, and nothing more is read.
-  if not exists (select 1 from cms.site_entry_proofs x where x.status = 'pending')
-     and not exists (select 1 from cms.site_order_proofs x where x.status = 'pending') then
-    return;
-  end if;
-
-  return query
-  with serving as materialized (
-    select t.id as tenant_id, t.slug, s.id as site_id, l.id as release_id, l.number, l.bundle_path, p.bundle_path as previous_bundle_path,
-           (d.live_status = 'pending' or (d.live_status = 'not_confirmed' and d.next_attempt_at is not null)) as delivery_checks
-    from cms.tenants t
-    join cms.sites s on s.tenant_id = t.id and s.active
-    cross join lateral (
-      select r.id, r.number, r.bundle_path from cms.releases r
-      where r.tenant_id = t.id and r.status = 'delivered' order by r.number desc limit 1
-    ) as l
-    left join lateral (
-      select case when r.cleaned_at is null and r.cleanup_claimed_at is null and r.kept_entries is null then r.bundle_path end as bundle_path
-      from cms.releases r
-      where r.tenant_id = t.id and r.status = 'delivered' and r.number < l.number order by r.number desc limit 1
-    ) as p on true
-    join cms.site_deliveries d on d.tenant_id = t.id and d.release_id = l.id and d.site_id = s.id and d.notify_status = 'ok'
-    where t.status = 'active'
-  ), due_orders as (
-    select x.site_id, x.type
-    from cms.site_order_proofs x
-    join serving v on v.site_id = x.site_id
-    where x.status = 'pending'
-      and (x.next_attempt_at is null or x.next_attempt_at <= p_now)
-      and (x.claimed_at is null or x.claimed_at <= pg_catalog.now() - interval '420 seconds')
-    order by x.next_attempt_at nulls first, x.site_id, x.type
-    limit (p_limit + 1) / 2
-    for update of x skip locked
-  ), claimed_orders as (
-    update cms.site_order_proofs x
-    set claimed_at = v_token
-    from due_orders k
-    where x.site_id = k.site_id and x.type = k.type
-    returning x.*
-  ), ranked as (
-    select x.site_id, x.entry_id,
-           pg_catalog.row_number() over (partition by x.site_id order by x.next_attempt_at nulls first, x.entry_id) as place
-    from cms.site_entry_proofs x
-    join serving v on v.site_id = x.site_id
-    where x.status = 'pending'
-      and (x.next_attempt_at is null or x.next_attempt_at <= p_now)
-      and (x.claimed_at is null or x.claimed_at <= pg_catalog.now() - interval '420 seconds')
-      and not (v.delivery_checks and x.release_id = v.release_id
-               and exists (select 1 from cms.publish_requests q
-                           where q.tenant_id = x.tenant_id and q.entry_id = x.entry_id and q.release_id = x.release_id))
-  ), due_entries as (
-    -- The conditions again, on the row itself: one claimed or settled since `ranked` read it is
-    -- re-read under its lock and left out.
-    select x.site_id, x.entry_id
-    from cms.site_entry_proofs x
-    join ranked k on k.site_id = x.site_id and k.entry_id = x.entry_id
-    where x.status = 'pending'
-      and (x.next_attempt_at is null or x.next_attempt_at <= p_now)
-      and (x.claimed_at is null or x.claimed_at <= pg_catalog.now() - interval '420 seconds')
-    order by k.place, x.site_id, x.entry_id
-    limit (select greatest(p_limit - pg_catalog.count(*), 0) from claimed_orders)
-    for update of x skip locked
-  ), claimed_entries as (
-    update cms.site_entry_proofs x
-    set claimed_at = v_token
-    from due_entries k
-    where x.site_id = k.site_id and x.entry_id = k.entry_id
-    returning x.*
-  )
-  select 'order'::text, x.tenant_id, v.slug, x.site_id, null::uuid, x.type, x.release_id, x.release_number, null::text,
-         null::text, null::jsonb, x.order_version, x.pages, x.attempts, v_token, v.release_id, v.number, v.bundle_path,
-         v.previous_bundle_path
-  from claimed_orders x join serving v on v.site_id = x.site_id
-  union all
-  select 'entry'::text, x.tenant_id, v.slug, x.site_id, x.entry_id, null::text, x.release_id, x.release_number, x.expect,
-         x.content_hash, x.absent_checks, null::int, null::jsonb, x.attempts, v_token, v.release_id, v.number, v.bundle_path,
-         v.previous_bundle_path
-  from claimed_entries x join serving v on v.site_id = x.site_id
-  order by 4, 1, 5, 6;
-end;
-$$;
-
 -- ---------------------------------------------------------------------------
 -- 7. The alert of §7.4: a site that has not confirmed a withdrawing release an hour after it. While
 -- that release is the tenant's latest, only the listing for a housekeeping release named such sites
@@ -768,12 +670,12 @@ $$;
 
 -- ---------------------------------------------------------------------------
 -- Grants: service_role only (PUBLIC has no EXECUTE through the global default privileges).
-revoke all on function private.release_expiry(timestamptz), api.worker_release_expiry_preview(timestamptz),
+revoke all on function api.worker_release_expiry(timestamptz), api.worker_release_expiry_preview(timestamptz),
   api.worker_claim_release_cleanup_v2(timestamptz, int), api.worker_mark_expiry_alerted(uuid, uuid[]),
   api.worker_keep_release_entries(uuid, jsonb), api.worker_previous_entries(uuid),
   api.worker_unconfirmed_withdrawals(timestamptz), api.worker_mark_withdrawal_alerted(uuid, uuid, timestamptz)
   from public, anon, authenticated;
-grant execute on function private.release_expiry(timestamptz), api.worker_release_expiry_preview(timestamptz),
+grant execute on function api.worker_release_expiry(timestamptz), api.worker_release_expiry_preview(timestamptz),
   api.worker_claim_release_cleanup_v2(timestamptz, int), api.worker_mark_expiry_alerted(uuid, uuid[]),
   api.worker_keep_release_entries(uuid, jsonb), api.worker_previous_entries(uuid),
   api.worker_unconfirmed_withdrawals(timestamptz), api.worker_mark_withdrawal_alerted(uuid, uuid, timestamptz)
