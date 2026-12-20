@@ -76,10 +76,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Its stage 2a (20261220110000_site_proofs; 130) added the five worker functions of the sites' proofs.
 -- Its stage 4a (20261220130000, 131) added worker_tenants_to_release_v2.
 -- Its stage 3a (20261220150000, 132) added eight worker functions of retention by expiry.
+-- Its stage 5 (20261220170200 and 20261220170300; 133, 134) added request_redeliver, save_asset_details and
+-- restore_asset_details for editors, and worker_commit_redeliver and worker_prove_again.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 98, 'api holds 98 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 67,
-  '67 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_functions()), 103, 'api holds 103 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 69,
+  '69 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();

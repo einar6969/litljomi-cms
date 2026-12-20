@@ -24,6 +24,7 @@ import { supabaseUrl } from '../../lib/supabase/env';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
+import type { RequestAction } from './build-release';
 import { contextFromRead, localStackOrigin, publicMediaUrl, type ReadRef } from './projection-context';
 import { hasPublicCopy, hasPublicPdfCopy } from './public-copy';
 import { inspectPdf, looksLikePdf, PDF_MIME } from '../../lib/public-pdf';
@@ -44,7 +45,7 @@ export type RequestOutcome = {
   tenantId: string;
   tenantSlug: string | null;
   entryId: string;
-  action: 'publish' | 'unpublish';
+  action: RequestAction;
   type: string | null;
   status: RequestStatus;
   errors?: unknown;
@@ -75,7 +76,7 @@ type ClaimedRow = {
   id: string | null;
   tenant_id: string;
   entry_id: string;
-  action: 'publish' | 'unpublish';
+  action: RequestAction;
   /** 'validating' when claimed; 'failed' when the claim failed it instead (attempts or deadline). */
   status: string;
   error: unknown;
@@ -189,10 +190,7 @@ async function processClaimed(db: SupabaseClient, row: ClaimedRequest, originals
   let read: WorkerRead | null = null;
   try {
     read = await callRpc<WorkerRead>(db, 'worker_read_request', { p_request_id: row.id });
-    const result: Result =
-      row.action === 'unpublish'
-        ? { status: await callRpc<CommitStatus>(db, 'worker_commit_unpublish', { p_request_id: row.id }) }
-        : await publish(db, read, originals);
+    const result = await commitAs(db, row, read, originals);
     if (result.status !== 'committed' && result.errors === undefined) await addRecordedErrors(db, row.id, result);
     return { ...outcomeOf(read), ...result };
   } catch (error) {
@@ -200,6 +198,22 @@ async function processClaimed(db: SupabaseClient, row: ClaimedRequest, originals
     // finished it first (decision 35).
     if (read !== null && isApiError(error, 'forbidden', 'not_found')) return { ...outcomeOf(read), status: 'skipped' };
     return failUnexpected(db, row, read, error);
+  }
+}
+
+/** Commits a request as what it asks. An action this worker does not know is an unexpected error, never a publish. */
+async function commitAs(db: SupabaseClient, row: ClaimedRequest, read: WorkerRead, originals: Originals): Promise<Result> {
+  switch (row.action) {
+    case 'publish':
+      return publish(db, read, originals);
+    case 'unpublish':
+      return { status: await callRpc<CommitStatus>(db, 'worker_commit_unpublish', { p_request_id: row.id }) };
+    case 'redeliver':
+      // Decision 107: what is published goes out again. There is no draft to validate; the build
+      // projects the published revision, as it does for every entry.
+      return { status: await callRpc<CommitStatus>(db, 'worker_commit_redeliver', { p_request_id: row.id }) };
+    default:
+      throw new Error(`unknown request action: ${String(row.action satisfies never)}`);
   }
 }
 

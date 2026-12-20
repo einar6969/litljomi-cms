@@ -140,8 +140,8 @@ select is((select pg_catalog.array_agg(a.attname::text order by a.attnum)
   array['request_id', 'tenant_id', 'entry_id', 'action', 'status', 'error', 'requested_at', 'release_number',
         'release_status', 'omitted', 'missing_assets', 'site_count', 'sites_notified', 'sites_live_ok',
         'sites_not_confirmed', 'retries_exhausted', 'live_retrying', 'latest_request_id', 'latest_action', 'nothing_checked',
-        'sites_check_pending', 'sites_check_unconfirmed'],
-  'publication_status: the two columns are appended last');
+        'sites_check_pending', 'sites_check_unconfirmed', 'content_requested_at'],
+  'publication_status: the two columns are appended after nothing_checked (send again appends after them)');
 select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
      from pg_catalog.pg_class c, pg_catalog.aclexplode(c.relacl) a
      where c.oid = to_regclass('api.publication_status') and a.grantee <> c.relowner $$,

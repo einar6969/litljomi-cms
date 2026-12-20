@@ -108,8 +108,8 @@ function mediaUrlsIn(data: unknown, mediaPrefix: string): string[] {
  *
  * - in the release: the module's checks for it (given this release and the previous one), its new
  *   content hash, its own path (none for a type without one, A7) and its media URLs;
- * - not in the release, with a publish as its last request: left out of the build (omitted), so
- *   `delivery_failed` (§7.1: never live);
+ * - not in the release, with a publish or a send again as its last request: left out of the build
+ *   (omitted), so `delivery_failed` (§7.1: never live);
  * - not in the release after an unpublish: the checks for the record the previous release had
  *   (no hash, no media). With no such record, nothing to check when no site ever had it (§7.4;
  *   api.worker_entry_was_delivered); otherwise `withdrawal_unchecked`: a site may still hold it
@@ -139,7 +139,7 @@ export function liveTargets(module: ModuleManifest, release: TargetRelease, medi
     const base = { entryId, requestIds: requests.map((r) => r.id), failure: null, checks: [], ownPath: null, contentHash: null, mediaUrls: [] };
     const inRelease = find(release.bundle, entryId);
     const last = requests[requests.length - 1]!;
-    if (!inRelease && last.action === 'publish') return { ...base, failure: 'delivery_failed' };
+    if (!inRelease && last.action !== 'unpublish') return { ...base, failure: 'delivery_failed' };
     if (inRelease && last.action === 'unpublish') return { ...base, failure: 'still_published' };
     const record = inRelease ?? find(before, entryId);
     const withdrawal = !inRelease && last.action === 'unpublish' ? ({ withdrawal: true } as const) : {};

@@ -16,6 +16,7 @@ import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '../../lib/supabase/types';
+import type { LinkedRequest } from './build-release';
 import { liveTargets } from './live-targets';
 import { changedOrders } from './order-check';
 import { releaseChanges } from './release-changes';
@@ -71,6 +72,21 @@ export async function openProofs(db: SupabaseClient, release: OpenedRelease): Pr
 function logFailure(what: string, error: unknown): void {
   if (isMissingFunction(error)) console.warn(`[cms-worker] proofs: ${(error as WorkerRpcError).fn} is not in the database yet`);
   else console.error(`[cms-worker] ${what}`, error);
+}
+
+/**
+ * After the delivery of a release that sends something again (decision 107, point 4): the proofs of
+ * those entries that had not succeeded start over, for the sweep to check (api.worker_prove_again). The
+ * content is the same, so a proof already made stands. Nothing is called for any other release. Never throws.
+ */
+export async function proveAgain(db: SupabaseClient, release: { releaseId: string; tenantSlug: string; number: number; requests: readonly LinkedRequest[] }): Promise<void> {
+  if (!release.requests.some((r) => r.action === 'redeliver')) return;
+  try {
+    const entries = await callRpc<number>(db, 'worker_prove_again', { p_release_id: release.releaseId });
+    console.info('[cms-worker] proofs started over', { tenant: release.tenantSlug, release: release.number, entries });
+  } catch (error) {
+    logFailure(`release ${release.number}: the proofs of what it sent again could not be started over`, error);
+  }
 }
 
 /** What a delivery's live check found for one entry of its requests. */

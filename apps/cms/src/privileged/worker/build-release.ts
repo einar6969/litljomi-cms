@@ -150,11 +150,14 @@ export type BuildResult = {
 /** The build's per-step durations (ms, whole), logged once per release as `[cms-worker] build`. */
 export type BuildTimings = { totalMs: number; steps: Record<string, number> };
 
+/** What a request asks (cms.publish_requests.action). `redeliver` is „send again“: what is published, delivered and proven again. */
+export type RequestAction = 'publish' | 'unpublish' | 'redeliver';
+
 /** A committed request linked to a delivered release. */
 export type LinkedRequest = {
   id: string;
   entryId: string;
-  action: 'publish' | 'unpublish';
+  action: RequestAction;
   /** Whether an earlier release reached a site with the entry (api.worker_entry_was_delivered). */
   wasDelivered: boolean;
 };
@@ -210,7 +213,7 @@ type Snapshot = {
   tenant: { id: string; slug: string };
   entries: SnapshotEntry[];
   assets: SnapshotAsset[];
-  requests: Array<{ id: string; entry_id: string; action: 'publish' | 'unpublish'; revision_id: string | null; was_delivered: boolean }>;
+  requests: Array<{ id: string; entry_id: string; action: RequestAction; revision_id: string | null; was_delivered: boolean }>;
   /** The version of each type's manual order the snapshot read, for the types that have one (decision 107). */
   order_versions?: Record<string, number>;
 };
