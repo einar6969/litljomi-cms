@@ -456,7 +456,7 @@ describe('the alert of an unconfirmed withdrawal, whatever the switches', () => 
     ownerQuery('update cms.releases set delivered_at = delivered_at - make_interval(mins => $2) where id = $1', [release.id, minutes]);
 
   it('with housekeeping off: one alert and one mark at the hour, no release, and the editor reads it; a second sweep is silent', async () => {
-    const { tenant, siteId, e, release } = await unconfirmed('housekeeping_off');
+    const { tenant, siteId, e, release } = await unconfirmed('retention_expiry', 'housekeeping_off');
     await sweep(miss);
     expect(await alerts(tenant, 'delivery.withdrawal_unconfirmed')).toEqual([]);
     expect(await word(e.id)).toBe(t.publish.notConfirmedRetrying);
@@ -492,7 +492,7 @@ describe('the alert of an unconfirmed withdrawal, whatever the switches', () => 
   });
 
   it('a site no run recorded anything for: one alert, the mark holds, the editor reads it, and the delivery still follows', async () => {
-    const { tenant, site, siteId, e, release } = await unconfirmed('housekeeping_off');
+    const { tenant, site, siteId, e, release } = await unconfirmed('retention_expiry', 'housekeeping_off');
     await ownerQuery('delete from cms.site_deliveries where release_id = $1', [release.id]);
     await age(release, 61);
     expect(await word(e.id)).toBe(t.publish.inProgress);

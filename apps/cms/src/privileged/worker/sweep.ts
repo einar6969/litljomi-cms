@@ -24,9 +24,10 @@
 //      (its first live check not recorded yet, or a retry scheduled), for at most an hour after
 //      that delivery, so step 3's retries of it run (Thread E). When the hour ends with sites still
 //      unsettled, the housekeeping release is built anyway; the selection names the sites not alerted
-//      yet, which is none once step 1b has run and marked them. A delivered build is followed by at most MAX_FOLLOW_ON_BUILDS more
-//      while committed requests remain unreleased and the run has time (followOnBuilds, R13), as
-//      on the fast path; a build that did not deliver retries the tenant's deliveries as before.
+//      yet, which is none once step 1b has run and marked them. A delivered build is followed by at
+//      most MAX_FOLLOW_ON_BUILDS more while committed requests remain unreleased and the run has time
+//      (followOnBuilds, R13), as on the fast path; a build that did not deliver retries the tenant's
+//      deliveries as before.
 //   3. Deliveries of each tenant's latest delivered release that still need a notification or a
 //      live check, or whose live check missed (not_confirmed, M3-03), are retried when their next
 //      attempt is due (api.worker_deliveries_to_retry): the site is notified again and the full
