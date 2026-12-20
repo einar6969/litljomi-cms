@@ -165,6 +165,8 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_open_proofs', 'TABLE(entries integer, orders integer)'),
             ('worker_claim_proofs', 'TABLE(kind text, tenant_id uuid, tenant_slug text, site_id uuid, entry_id uuid, type text, release_id uuid, release_number integer, expect text, content_hash text, absent_checks jsonb, order_version integer, pages jsonb, attempts integer, claimed_at timestamp with time zone, current_release_id uuid, current_release_number integer, bundle_path text, previous_bundle_path text)'),
             ('worker_record_proof', 'TABLE(status text, attempts integer)'),
+            ('worker_record_second_look', 'TABLE(second_status text, retried boolean)'),
+            ('worker_releases_to_open', 'TABLE(release_id uuid, tenant_slug text, release_number integer, bundle_path text, previous_bundle_path text)'),
             ('worker_record_order_proof', 'TABLE(status text, attempts integer)'),
             ('worker_record_delivery_proofs', 'TABLE(entry_id uuid, release_number integer, status text, attempts integer)') $$,
   'worker and admin functions: return types, and no others');

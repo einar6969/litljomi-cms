@@ -70,6 +70,11 @@ export type LiveCheckInput = {
   fetchPage?: PageFetcher;
   pollMs?: number;
   timeoutMs?: number;
+  /**
+   * One look and no more (a proof's second look): every check is made once, so a page that only comes
+   * right on a later request fails, as it would for a visitor.
+   */
+  once?: true;
 };
 
 export type FetchedPage = { status: number; body: string | null; error?: string };
@@ -230,7 +235,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
   for (let round = 1; ; round++) {
     const roundStartedAt = Date.now();
     const missed = await checkPending();
-    if (pending.size === 0) break;
+    if (pending.size === 0 || o.once) break;
     // Deliberately sticky: once a page missed, the resend goes out when due while any check is still
     // pending, even if that page has passed or failed differently since.
     if (missed && round > 1 && roundStartedAt >= lastResendAt + settle) missSeen = true;

@@ -36,8 +36,9 @@
 //      per sweep, on M3-02's schedule after a miss (entry-checks.ts; nothing is published again).
 //      After steps 2 and 3, so it reads the latest release they delivered.
 //   3c. The proofs no delivery checks (decision 107; proof-checks.ts): what a release changed without
-//      a request, and the manually ordered pages, at most PROOFS_PER_SWEEP per sweep. In shadow: it
-//      resends nothing, alerts nobody and never fails the sweep.
+//      a request, the manually ordered pages, and a second look at what a delivery proved, at most
+//      PROOFS_PER_SWEEP per sweep. First, the proofs of a latest release whose opening was lost are
+//      opened. In shadow: it resends nothing, alerts nobody and never fails the sweep.
 //   4. Originals in media-private with no assets row, older than a day, are removed
 //      (api.worker_private_orphans; M3-07).
 //   5. Releases older than the previous one, an hour after the newer delivery, are removed from
@@ -84,7 +85,7 @@ import { checkEntriesBeforeSite } from './entry-checks';
 import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
-import { checkProofs } from './proof-checks';
+import { checkProofs, openLostProofs } from './proof-checks';
 import { removeExpiredReleaseFiles } from './retention';
 import { callRpc } from './rpc';
 
@@ -273,8 +274,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 3b. Entries published before a site was connected.
   await checkEntriesBeforeSite(db, options).catch(failed('entry_checks'));
 
-  // 3c. What releases changed and no delivery checks. It never throws: in shadow, nothing here is a
-  // failed step.
+  // 3c. Proofs that were never opened, then what no delivery checks. Neither throws: in shadow,
+  // nothing here is a failed step.
+  await openLostProofs(db, options);
   await checkProofs(db, options);
 
   // 4. Orphaned private originals.

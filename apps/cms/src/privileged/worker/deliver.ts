@@ -284,9 +284,9 @@ export async function confirmSite(
   const fetchPage = createPageFetcher();
   const failures: Array<LiveCheckFailure & { entryId: string }> = [];
   const outcomes: DeliveryOutcome[] = [];
-  const prove = async (live: 'ok' | 'not_confirmed') => {
+  const prove = async () => {
     await release.proofsOpened;
-    await recordDeliveryProofs(db, { releaseId: release.releaseId, tenantSlug: release.tenantSlug, number: release.number, siteId: site.id, live, at: clockOf(options) }, outcomes.sort(byEntry));
+    await recordDeliveryProofs(db, { releaseId: release.releaseId, tenantSlug: release.tenantSlug, number: release.number, siteId: site.id, at: clockOf(options) }, outcomes.sort(byEntry));
   };
   await Promise.all(
     targets.map(async (t) => {
@@ -329,7 +329,7 @@ export async function confirmSite(
   if (failures.length === 0) {
     await record(db, release.releaseId, site.id, null, 'ok', null, options);
     console.info('[cms-worker] live check', { ...log, status: 'ok', failures: 0, ...durations() });
-    await prove('ok');
+    await prove();
     return 'ok';
   }
   const missed = new Set(failures.map((f) => f.entryId));
@@ -356,7 +356,7 @@ export async function confirmSite(
       failures: failures.length,
     });
   }
-  await prove('not_confirmed');
+  await prove();
   return 'not_confirmed';
 }
 

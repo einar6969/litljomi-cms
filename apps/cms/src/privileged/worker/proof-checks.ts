@@ -18,12 +18,19 @@
 //   - an order: the sequences the module declares for that release, `outdated` when they aren't the
 //     proof's.
 //
+// **The second look** (`second`). A proof a delivery recorded repeats the delivery's own look at the
+// page, so that the two agree says nothing. At least five minutes later the sweep fetches the entry's
+// pages once, by itself, with the checks of the release the pointer names then, and records what it saw
+// beside the first, with one retry after a miss. It has what the pending proofs leave of the ten.
+//
+// Before the checks, releases whose proofs were never opened are opened (openLostProofs).
+//
 // Outcomes are recorded under the claim, and only while the proof still names the release and hash that
 // was checked (api.worker_record_proof, api.worker_record_order_proof): an older proof never overwrites
 // a newer one.
 //
 // **In shadow.** No webhook is sent and no alert raised, and nothing an editor sees reads the result.
-// The step never fails the sweep: it logs and returns. It looks at a page for PROOF_TIMEOUT_MS only, so
+// The steps never fail the sweep: they log and return. It looks at a page for PROOF_TIMEOUT_MS only, so
 // a page that misses does not hold up the sweep's later steps.
 import type { OrderedPage } from '@litljomi/cms-schema';
 import type { Bundle, BundleEntry } from '@litljomi/cms-sdk';
@@ -36,7 +43,7 @@ import { ENTRY_CHECKS_MARGIN_MS } from './entry-checks';
 import { createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
 import { liveTargets } from './live-targets';
 import { declaredOrder, runOrderChecks, samePages } from './order-check';
-import { isMissingFunction, type AbsentChecks } from './proofs';
+import { isMissingFunction, openProofs, type AbsentChecks } from './proofs';
 import { callRpc } from './rpc';
 
 /** At most this many proofs are checked per sweep, as many as the checks before a site (entry-checks.ts). */
@@ -61,11 +68,42 @@ export type ProofClaim = {
   previous_bundle_path: string | null;
 } & (
   | { kind: 'entry'; entry_id: string; expect: 'present' | 'absent'; content_hash: string | null; absent_checks: AbsentChecks | null }
+  | { kind: 'second'; entry_id: string; content_hash: string }
   | { kind: 'order'; type: string; pages: OrderedPage[] }
 );
 
 type Outcome = 'confirmed' | 'nothing_checked' | 'missed' | 'released' | 'outdated';
 type Result = { outcome: Outcome; error?: unknown };
+
+/** A row of api.worker_releases_to_open. */
+type ReleaseToOpen = { release_id: string; tenant_slug: string; release_number: number; bundle_path: string; previous_bundle_path: string | null };
+
+/**
+ * Opens the proofs of every latest release that has none opened 420 s after it was delivered: its
+ * worker was killed first, or the call failed (api.worker_releases_to_open). Never throws.
+ */
+export async function openLostProofs(db: SupabaseClient, options: DeliveryOptions = {}): Promise<void> {
+  try {
+    const lost = (await callRpc<ReleaseToOpen[] | null>(db, 'worker_releases_to_open', { p_now: clockOf(options) })) ?? [];
+    const storage = supabaseReleaseStorage(db);
+    for (const r of lost) {
+      try {
+        const bundle = await readBundle(storage, r.bundle_path, r.tenant_slug, r.release_number);
+        const previousBundle = r.previous_bundle_path ? await readBundle(storage, r.previous_bundle_path, r.tenant_slug, null) : null;
+        await openProofs(db, { releaseId: r.release_id, tenantSlug: r.tenant_slug, number: r.release_number, bundle, previousBundle });
+      } catch (error) {
+        console.error(`[cms-worker] proofs: release ${r.release_number} of ${r.tenant_slug} could not be opened`, error);
+      }
+    }
+  } catch (error) {
+    logStep('worker_releases_to_open', error);
+  }
+}
+
+function logStep(fn: string, error: unknown): void {
+  if (isMissingFunction(error)) console.warn(`[cms-worker] proofs: skipped, the database has no api.${fn} yet`);
+  else console.error('[cms-worker] proofs: the step failed', error);
+}
 
 /** Claims, checks and records the proofs that are due (see the top of this file). Never throws. */
 export async function checkProofs(db: SupabaseClient, options: DeliveryOptions = {}): Promise<void> {
@@ -82,8 +120,7 @@ export async function checkProofs(db: SupabaseClient, options: DeliveryOptions =
     const results = await Promise.allSettled([...bySite.values()].map((rows) => checkSite(db, storage, rows, { ...options, timeoutMs })));
     for (const r of results) if (r.status === 'rejected') console.error('[cms-worker] proofs: a site could not be checked', r.reason);
   } catch (error) {
-    if (isMissingFunction(error)) console.warn('[cms-worker] proofs: skipped, the database has no api.worker_claim_proofs yet');
-    else console.error('[cms-worker] proofs: the step failed', error);
+    logStep('worker_claim_proofs', error);
   }
 }
 
@@ -98,10 +135,17 @@ async function record(db: SupabaseClient, row: ProofClaim, result: Result, optio
     p_now: clockOf(options),
   };
   try {
-    if (row.kind === 'entry') await callRpc(db, 'worker_record_proof', { ...common, p_entry_id: row.entry_id, p_content_hash: row.content_hash });
+    if (row.kind === 'second') {
+      // The entry's release holds other content by now: no look was made, and none is due any more.
+      const outcome = result.outcome === 'outdated' ? 'moved' : result.outcome;
+      const [saw] = (await callRpc<Array<{ second_status: string; retried: boolean }> | null>(db, 'worker_record_second_look', { ...common, p_outcome: outcome, p_entry_id: row.entry_id, p_content_hash: row.content_hash })) ?? [];
+      if (saw && (outcome === 'confirmed' || outcome === 'missed')) {
+        console.info('[cms-worker] second look', { tenant: row.tenant_slug, release: row.release_number, siteId: row.site_id, entryId: row.entry_id, agrees: outcome === 'confirmed', retried: saw.retried });
+      }
+    } else if (row.kind === 'entry') await callRpc(db, 'worker_record_proof', { ...common, p_entry_id: row.entry_id, p_content_hash: row.content_hash });
     else await callRpc(db, 'worker_record_order_proof', { ...common, p_type: row.type });
   } catch (error) {
-    console.error(`[cms-worker] proofs: the check of ${row.kind === 'entry' ? row.entry_id : row.type} on site ${row.site_id} could not be recorded`, error);
+    console.error(`[cms-worker] proofs: the check of ${row.kind === 'order' ? row.type : row.entry_id} on site ${row.site_id} could not be recorded`, error);
   }
 }
 
@@ -165,7 +209,9 @@ async function checkSite(
     rows.map(async (row) => {
       let result: Result;
       try {
-        result = row.kind === 'order' ? await checkOrderOf(row.type, row.pages) : row.expect === 'present' ? await checkPresent(row.entry_id, row.content_hash) : await checkAbsent(row.entry_id, row.absent_checks);
+        if (row.kind === 'order') result = await checkOrderOf(row.type, row.pages);
+        else if (row.kind === 'second') result = await checkPresent(row.entry_id, row.content_hash, true);
+        else result = row.expect === 'present' ? await checkPresent(row.entry_id, row.content_hash) : await checkAbsent(row.entry_id, row.absent_checks);
       } catch (error) {
         // A module that throws (§7.4: a check that can't be made is never a confirmation).
         console.error(`[cms-worker] proofs: a check of ${slug} could not be made`, error);
@@ -176,11 +222,13 @@ async function checkSite(
   );
   console.info('[cms-worker] proofs checked', { ...log, ...counts });
 
-  async function checkPresent(entryId: string, hash: string | null): Promise<Result> {
+  async function checkPresent(entryId: string, hash: string | null, once = false): Promise<Result> {
     if (hash === null || findEntry(bundle, entryId)?.contentHash !== hash) return outdated;
     const [target] = liveTargets(module!, { bundle, previousBundle, requests: [{ id: '', entryId, action: 'publish', wasDelivered: true }] }, prefix);
     if (!target || target.failure !== null) return { outcome: 'missed', error: { code: target?.failure ?? 'checks_failed' } };
-    const { failures } = await runLiveChecks({ ...pages, checks: target.checks, ownPath: target.ownPath, entry: { id: entryId, contentHash: hash }, mediaUrls: target.mediaUrls });
+    const { failures } = await runLiveChecks({ ...pages, checks: target.checks, ownPath: target.ownPath, entry: { id: entryId, contentHash: hash }, mediaUrls: target.mediaUrls, ...(once ? { once: true as const } : {}) });
+    // A second look with no page to look at is not one.
+    if (once && target.nothingChecked) return outdated;
     return outcomeOf(failures, target.nothingChecked === true);
   }
 

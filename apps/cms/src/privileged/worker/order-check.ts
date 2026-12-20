@@ -53,20 +53,20 @@ export const samePages = (a: readonly OrderedPage[], b: readonly OrderedPage[]):
 const canonical = (pages: readonly OrderedPage[]) => JSON.stringify(pages.map(({ path, ids }) => [path, ids]));
 
 /**
- * The types whose declared sequences in `bundle` differ from those in `previous`, the delivered bundle
- * it replaces (null for a tenant's first release), with the new ones: a move, and also an entry of the
- * type added or withdrawn. A type whose declaration throws is logged and left out.
+ * Every type the module declares ordered pages for, with the sequences it declares for the release of
+ * `bundle`. The database opens a proof where a site's holds other sequences, or there is none: so a
+ * move, an entry of the type added or withdrawn, and a module that starts to declare a page are all
+ * the same to it. `pages` is null for a type whose declaration throws, which is logged: that order
+ * can't be proven, and the release doesn't count as opened.
  */
-export function changedOrders(module: ModuleManifest, bundle: Bundle, previous: Bundle | null): Array<{ type: string; pages: OrderedPage[] }> {
-  return module.types.flatMap(({ name }) => {
+export function declaredOrders(module: ModuleManifest, bundle: Bundle): Array<{ type: string; pages: OrderedPage[] | null }> {
+  return module.types.flatMap(({ name }): Array<{ type: string; pages: OrderedPage[] | null }> => {
     try {
       const pages = declaredOrder(module, name, bundle);
-      if (pages === null) return [];
-      const before = previous ? declaredOrder(module, name, previous) : null;
-      return before !== null && samePages(pages, before) ? [] : [{ type: name, pages }];
+      return pages === null ? [] : [{ type: name, pages }];
     } catch (error) {
       console.error(`[cms-worker] the ordered pages of ${module.tenant}/${name} could not be computed`, error);
-      return [];
+      return [{ type: name, pages: null }];
     }
   });
 }
