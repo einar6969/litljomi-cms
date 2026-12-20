@@ -59,7 +59,14 @@ vi.mock('../deliver', async (importOriginal) => ({
     confirmReleaseMock(db, release, o, retry),
 }));
 
-const { failStaleReleases, runSweep, STALE_RELEASE_SECONDS } = await import('../sweep');
+const {
+  failStaleReleases,
+  runSweep,
+  SHARED_STATE_MAX_WAIT_SECONDS,
+  SHARED_STATE_MIN_INTERVAL_SECONDS,
+  SHARED_STATE_QUIET_SECONDS,
+  STALE_RELEASE_SECONDS,
+} = await import('../sweep');
 
 const STALE = [
   { release_id: 'r1', tenant_id: 't1', number: 4, created_at: '2026-11-02T09:00:00+00:00' },
@@ -82,7 +89,7 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   handlers = {
     worker_fail_stale_releases: () => ({ data: STALE }),
-    worker_tenants_to_release: () => ({ data: [{ tenant_id: 't1' }] }),
+    worker_tenants_to_release_v2: () => ({ data: [{ tenant_id: 't1' }] }),
     worker_deliveries_to_retry: () => ({ data: [] }),
     worker_private_orphans: () => ({ data: [] }),
     worker_claim_release_cleanup: () => ({ data: [] }),
@@ -135,7 +142,7 @@ describe('runSweep', () => {
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
       'processPendingRequests',
-      'worker_tenants_to_release',
+      'worker_tenants_to_release_v2',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
@@ -170,7 +177,7 @@ describe('runSweep', () => {
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
       'processPendingRequests',
-      'worker_tenants_to_release',
+      'worker_tenants_to_release_v2',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
@@ -185,7 +192,7 @@ describe('runSweep', () => {
   // bucket of the sweep's clock for the email's incident key.
   it('alerts worker.step_failed once per failed step, with the step, the first failure\'s code, the count and the hour', async () => {
     handlers.worker_fail_stale_releases = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
-    handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
+    handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
     deliverTenantMock.mockRejectedValueOnce(new Error('t1 broke')).mockRejectedValueOnce(new Error('t2 broke'));
 
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
@@ -294,8 +301,43 @@ describe('runSweep', () => {
   it('reads the schedule at its clock: both selections get p_now (M3-02)', async () => {
     await runSweep(clock);
 
-    expect(args.find((c) => c.fn === 'worker_tenants_to_release')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(args.find((c) => c.fn === 'worker_tenants_to_release_v2')?.args).toMatchObject({ p_now: '2026-11-03T12:00:00.000Z' });
     expect(args.find((c) => c.fn === 'worker_deliveries_to_retry')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+  });
+
+  // Decision 107, stage 4a: whether a tenant is listed for shared state is the database's, by its switch.
+  it('passes the quiet period, the maximum wait and the minimum interval of an automatic release', async () => {
+    await runSweep(clock);
+
+    expect([SHARED_STATE_QUIET_SECONDS, SHARED_STATE_MAX_WAIT_SECONDS, SHARED_STATE_MIN_INTERVAL_SECONDS]).toEqual([30, 120, 60]);
+    expect(args.find((c) => c.fn === 'worker_tenants_to_release_v2')?.args).toEqual({
+      p_now: '2026-11-03T12:00:00.000Z',
+      p_quiet: '30 seconds',
+      p_max_wait: '120 seconds',
+      p_min_interval: '60 seconds',
+    });
+  });
+
+  it('a database without the new selection is asked the old one, with a log line, and the sweep goes on', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    handlers.worker_tenants_to_release_v2 = () => ({ error: { code: 'PGRST202', message: 'Could not find the function' } });
+    handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 't1' }] });
+
+    await runSweep(clock);
+
+    expect(args.find((c) => c.fn === 'worker_tenants_to_release')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(deliverTenantMock).toHaveBeenCalledWith('t1');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('worker_tenants_to_release_v2'));
+    expect(alertMock.mock.calls.filter((c) => c[0] === 'worker.step_failed')).toEqual([]);
+  });
+
+  it('any other failure of the selection is the step\'s failure: the old one is not asked', async () => {
+    handlers.worker_tenants_to_release_v2 = () => ({ error: { code: '42501', message: 'permission denied' } });
+
+    await expect(runSweep(clock)).rejects.toBeInstanceOf(AggregateError);
+
+    expect(order).not.toContain('worker_tenants_to_release');
+    expect(deliverTenantMock).not.toHaveBeenCalled();
   });
 
   it('a later clock is passed as it is: the database decides what is due', async () => {
@@ -326,7 +368,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant with nothing to build retries at once, without waiting for another tenant’s build', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('demo', 8, 'sd1'), row('demo', 8, 'sd2')] });
       let finishBuild!: () => void;
       deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
@@ -347,7 +389,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build delivered a release drops the retries of the release it superseded', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
 
       await runSweep();
@@ -357,7 +399,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build did not deliver (busy, failed, nothing to build) retries after it', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
       deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
         order.push(`deliverTenant ${tenantId}`);
@@ -371,7 +413,7 @@ describe('runSweep', () => {
 
     // R13: the sweep's build is followed on as the fast path's is.
     it('a tenant whose build delivered a release is followed on, with the sweep’s client and options', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       const options = { ...clock, runDeadline: clock.now() + 300_000 };
 
       await runSweep(options);
@@ -382,7 +424,7 @@ describe('runSweep', () => {
     });
 
     it.each(['busy', 'failed'])('a tenant whose build was %s is not followed on, and retries as before', async (status) => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
       deliverTenantMock.mockImplementationOnce(async (tenantId: string) => {
         order.push(`deliverTenant ${tenantId}`);
@@ -396,7 +438,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build threw is not followed on', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       deliverTenantMock.mockRejectedValueOnce(new Error('prufa broke'));
 
       await expect(runSweep()).rejects.toThrow(AggregateError);
@@ -405,7 +447,7 @@ describe('runSweep', () => {
     });
 
     it('a tenant whose build threw leaves its retries to the next sweep, and the error is reported', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1'), row('demo', 8, 'sd1')] });
       deliverTenantMock.mockRejectedValueOnce(new Error('prufa broke'));
 
@@ -429,7 +471,7 @@ describe('runSweep', () => {
     });
 
     it('checks a superseded release\'s withdrawals per site, without reading its bundles, while the tenant builds', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 'prufa' }] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 'prufa' }] });
       handlers.worker_deliveries_to_retry = () => ({ data: [withdrawalRow('prufa', 2, 'sp1', 3), withdrawalRow('prufa', 2, 'sp2', 3), row('prufa', 3, 'sp1')] });
 
       await runSweep();
@@ -445,7 +487,7 @@ describe('runSweep', () => {
     });
 
     it('a withdrawal check failing is reported like any other retry', async () => {
-      handlers.worker_tenants_to_release = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
       handlers.worker_deliveries_to_retry = () => ({ data: [withdrawalRow('demo', 7, 'sd1', 9)] });
       confirmWithdrawalRetryMock.mockRejectedValueOnce(new Error('demo site broke'));
 
@@ -458,7 +500,7 @@ describe('runSweep', () => {
     });
 
     it('when the tenants cannot be listed, the retries still run', async () => {
-      handlers.worker_tenants_to_release = () => ({ error: { code: '08006', message: 'connection failure' } });
+      handlers.worker_tenants_to_release_v2 = () => ({ error: { code: '08006', message: 'connection failure' } });
       handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
 
       await expect(runSweep()).rejects.toThrow(AggregateError);
@@ -478,7 +520,7 @@ describe('runSweep', () => {
 
     it('raises one delivery.withdrawal_unconfirmed alert per site the hold left unconfirmed, then builds', async () => {
       handlers.worker_fail_stale_releases = () => ({ data: [] });
-      handlers.worker_tenants_to_release = () => ({
+      handlers.worker_tenants_to_release_v2 = () => ({
         data: [row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1', 's2'] })],
       });
       alertMock.mockImplementation(async (event: string) => {
@@ -500,7 +542,7 @@ describe('runSweep', () => {
 
     it('marks each alerted site on its delivery, so the alert is not raised again (W1)', async () => {
       handlers.worker_fail_stale_releases = () => ({ data: [] });
-      handlers.worker_tenants_to_release = () => ({
+      handlers.worker_tenants_to_release_v2 = () => ({
         data: [row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1', 's2'] })],
       });
       handlers.worker_record_delivery = () => ({ data: [] });
@@ -521,7 +563,7 @@ describe('runSweep', () => {
 
     it('raises nothing for a tenant listed without unconfirmed sites', async () => {
       handlers.worker_fail_stale_releases = () => ({ data: [] });
-      handlers.worker_tenants_to_release = () => ({ data: [row(), row({ tenant_id: 'labak', unconfirmed_site_ids: [] })] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [row(), row({ tenant_id: 'labak', unconfirmed_site_ids: [] })] });
 
       await runSweep(clock);
 
@@ -531,7 +573,7 @@ describe('runSweep', () => {
   });
 
   it('one tenant’s failing release does not stop the others', async () => {
-    handlers.worker_tenants_to_release = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
+    handlers.worker_tenants_to_release_v2 = () => ({ data: [{ tenant_id: 't1' }, { tenant_id: 't2' }] });
     deliverTenantMock.mockRejectedValueOnce(new Error('t1 broke'));
 
     await expect(runSweep()).rejects.toThrow(AggregateError);

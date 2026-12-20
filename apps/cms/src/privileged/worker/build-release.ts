@@ -34,7 +34,8 @@
 // delivered release's (release-changes.ts); a release whose changes could not be recorded is never
 // delivered. After the finish it clears the pending marks of the versions it read
 // (api.worker_settle_release_inputs): bookkeeping for batching, so a failure there is logged and
-// changes nothing. Nothing reads these records yet.
+// changes nothing. The sweep reads the versions where the switch `shared_releases` is on (sweep.ts,
+// step 2); no switch is on yet.
 import {
   ProjectionError,
   UpcastError,
