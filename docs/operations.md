@@ -1632,12 +1632,12 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 
 **The records of decision 107** ([architecture.md](architecture.md), §7.1). **Not rehearsed as a whole restore.** `put-back.sql` and `compare.sql` were tried on a local stack on 2026-12-20, on a dump restored beside the database it came from: a file came back at version 9 where the newest release had recorded 13, and afterwards no release had a record and every number was 0.
 
-- `releases.inputs`: `put-back.sql` takes it from every release, so no version reads as delivered until each tenant's next release records it again. Where automatic releases are on, a tenant gets one release when it is opened if a file or an order is **marked as waiting**: one the put-back itself changed, or one that was marked in the backup. A file changed and changed back since the backup has no mark and needs none. Path B needs none of this: it puts back one backup whole, whose versions and records agree.
+- `releases.inputs`: `put-back.sql` takes it from every release, so no version reads as delivered until each tenant's next release records it again. Where automatic releases are on, a tenant gets one release when it is opened if a file or an order is **marked as waiting**: one the put-back itself changed, or one that was marked in the backup. **What can be missed:** a change that was undone, or a move made, after the last release before the restore leaves no mark, and the site keeps the older value until the tenant's next release. Publish something in each tenant once it is open. Path B needs none of this: it puts back one backup whole, whose versions and records agree.
 - `type_orders` isn't in the ledger. Its rows are the backup's, raised wherever the put-back changes an order. A number lower than before does no harm once no release's record is left to compare it with.
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
 - **The proofs of stage 2a** (`site_entry_proofs`, `site_order_proofs`), where those tables exist, are the backup's, and say what a site showed then. They must be emptied before a tenant is opened. No statement here does it yet: it is written once their stage has landed, and until then this is a reason to stop.
-- `feature_switches` is the backup's too: a switch turned on since is off, and **one taken back since is on again.** Before a tenant is opened, Einar compares the rows with what he has activated, and puts them right.
+- `feature_switches` is the backup's too: step 9 begins with it.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
 
@@ -1852,9 +1852,14 @@ select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) fro
 
 1. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
 2. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
-3. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
-4. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
-5. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
+3. **The switches of decision 107, in both paths.** The restored database has the backup's: one turned on since is off, and **one taken back since is on again.** Read them, and Einar compares them with what he has activated and puts them right before any tenant is opened:
+
+   ```sql
+   select f.feature, coalesce(t.slug, 'all tenants') as tenant, f.created_at from cms.feature_switches f left join cms.tenants t on t.id = f.tenant_id order by 1, 2;
+   ```
+4. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
+5. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
+6. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
 
 ```sh
 bash run.sh tenants.sql | jq -c '.[]'

@@ -13,7 +13,8 @@
 --   1. `shared_releases`: the tenant is also listed for pending shared state (`shared`).
 --   2. `housekeeping_off`: the tenant is not listed for a housekeeping release. It is listed for
 --      everything else, with the same row as before. Built here because it is this function's;
---      stage 3c activates it. **What goes with that listing today:** the alert that a withdrawal is
+--      stage 3c activates it. It counts only where `retention_expiry` is on too: without expiry the
+--      housekeeping release is what takes withdrawn content out of public storage (§7.2). **What goes with that listing today:** the alert that a withdrawal is
 --      unconfirmed an hour after the latest release (§7.4) is raised from this row, so stage 3c must
 --      first have that alert from somewhere else (the plan, stage 3c).
 --
@@ -46,7 +47,12 @@
 --
 -- **After a failed build** the existing schedule holds: the tenant waits for next_attempt_at, and
 -- for good once the retries are exhausted. A change made after the failed build began may build at
--- once (after its quiet period and the interval), as a move or a publish made after it does.
+-- once (when due, as above), as a move or a publish made after it does.
+--
+-- **An old mark shortens the wait.** The mark keeps the time of the first change not yet settled, so
+-- a change on top of one that a release left out, or that waits on a failed build, has usually waited
+-- p_max_wait already: it is due at once, held only by the interval. At most one build a minute, and
+-- only while such changes go on.
 --
 -- **Moves** are found by two rules: the audit log's with its margin, unchanged for every tenant
 -- until stage 4b has held, and the order version's here. A tenant is one row whichever rules hold,
@@ -111,7 +117,8 @@ begin
     from cms.tenants t
     cross join lateral (
       select api.worker_feature_enabled('shared_releases', t.id) as shared_releases,
-             api.worker_feature_enabled('housekeeping_off', t.id) as housekeeping_off
+             api.worker_feature_enabled('housekeeping_off', t.id)
+               and api.worker_feature_enabled('retention_expiry', t.id) as housekeeping_off
     ) as f
     left join lateral (
       select pg_catalog.max(a.at) as last_move
@@ -136,9 +143,17 @@ begin
       from (
         select a.details_changed_at as changed_at, a.details_pending_since as pending_since
         from cms.assets a
+        -- D's two records, opened once per tenant: looked up in the document for each file, the cost
+        -- grew with the square of the files (the security review measured seconds at thousands).
+        left join (
+          select k.key, pg_catalog.max(k.value::int) as version
+          from (select i.key, i.value from pg_catalog.jsonb_each_text(coalesce(rec.inputs -> 'assets', '{}'::jsonb)) as i
+                union all
+                select i.key, i.value from pg_catalog.jsonb_each_text(coalesce(rec.inputs -> 'left_out', '{}'::jsonb)) as i) as k
+          group by k.key
+        ) as tried on tried.key = a.id::text
         where f.shared_releases and a.tenant_id = t.id and a.details_pending_since is not null
-          and a.details_version > greatest(coalesce((rec.inputs -> 'assets' ->> a.id::text)::int, 0),
-                                           coalesce((rec.inputs -> 'left_out' ->> a.id::text)::int, 0))
+          and a.details_version > coalesce(tried.version, 0)
           and exists (select 1 from cms.revision_refs rr
                       join cms.entries e on e.tenant_id = rr.tenant_id and e.published_rev_id = rr.revision_id
                       where rr.tenant_id = a.tenant_id and rr.target_asset_id = a.id and e.archived_at is null)

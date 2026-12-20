@@ -197,7 +197,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 |---|---|---|
 | `status_by_content` | The editor's status requires proof of the content now delivered | 2b |
 | `retention_expiry` | The sweep claims by the new expiry rule | 3b |
-| `housekeeping_off` | The tenant is no longer listed for a housekeeping release | 3c |
+| `housekeeping_off` | The tenant is no longer listed for a housekeeping release. The database honours it only where `retention_expiry` is on too | 3c |
 | `shared_releases` | The sweep releases pending shared state by itself | 4b |
 | `send_again`, `asset_undo` | The two new editor operations | Stage 6 |
 
@@ -403,7 +403,7 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 |---|---|
 | 2b | 2a live for 48 hours and 30 delivered releases over at least two tenants; every proof row for a requested entry agrees with its live status; every disagreement explained |
 | 3b | 3a live for 72 hours and at least 10 releases named by the preview, each one checked against the three invariants of stage 3a |
-| 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page |
+| 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page; the hour's alert for an unconfirmed withdrawal shown to come without a housekeeping release (stage 3a), on production's own code |
 | 4b for `demo` | 2b and 3b active; the sweep's log shows no fallback to the old selection, which would leave the switch without effect |
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
 | `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
