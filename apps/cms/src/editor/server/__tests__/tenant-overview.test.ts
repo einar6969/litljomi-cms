@@ -189,7 +189,7 @@ describe('the reads', () => {
     const status = calls.find(isStatus)!;
     expect(status.columns).toBe(OVERVIEW_STATUS_COLUMNS);
     expect(status.columns).toBe(
-      'entry_id, action, status, requested_at, release_status, omitted, site_count, sites_notified, sites_live_ok, sites_not_confirmed, retries_exhausted, live_retrying, latest_action, nothing_checked, sites_check_pending, sites_check_unconfirmed',
+      'entry_id, action, status, requested_at, release_status, omitted, site_count, sites_notified, sites_live_ok, sites_not_confirmed, retries_exhausted, live_retrying, latest_action, nothing_checked, sites_check_pending, sites_check_unconfirmed, content_requested_at',
     );
     expect(status.columns.split(', ')).not.toContain('error');
     expect(status.columns.split(', ')).not.toContain('missing_assets');

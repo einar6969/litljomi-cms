@@ -424,6 +424,17 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe('Birt á vef');
   });
 
+  it('a send again that settles leaves the entry published at the version read, with its later edits still unpublished', async () => {
+    const onSiteChange = vi.fn();
+    const loadStatus = vi.fn(async () => live({ action: 'redeliver', latest_action: 'redeliver' }));
+    const loadPublishedVersion = vi.fn(async () => 4);
+    await renderPanel({ loadStatus, initiallyPublished: true, publishedVersion: 4, version: 5, loadPublishedVersion, onSiteChange });
+    expect(loadPublishedVersion).toHaveBeenCalledWith(ENTRY);
+    expect(stateText()).toBe(t.publish.changed);
+    expect(button(t.publish.unpublish)).toBeDefined();
+    expect(onSiteChange).not.toHaveBeenCalledWith(false);
+  });
+
   it('claims nothing while the published version cannot be read, and reads it again', async () => {
     const loadStatus = vi.fn(async () => live());
     const loadPublishedVersion = vi.fn<(id: string) => Promise<number | null>>(async () => {

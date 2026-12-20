@@ -2134,6 +2134,20 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
   ```
 
   It only reads, and no row means neither can happen. Code from stage 3a on has neither limit.
+- **„Send again“** (decision 107; migration `20261220170200_send_again`). Code from before it doesn't know the action `redeliver`. No such request can exist before the switch `send_again` is on for a tenant. Once it has been, look before the rollback:
+
+  ```sql
+  select q.status, q.release_id is null as unreleased, count(*)
+  from cms.publish_requests q
+  where q.action = 'redeliver'
+    and (q.status in ('pending', 'validating')
+         or (q.status = 'committed' and not exists (select 1 from cms.publish_requests n
+                                                    where n.tenant_id = q.tenant_id and n.entry_id = q.entry_id and n.requested_at > q.requested_at)))
+  group by 1, 2;
+  ```
+
+  - **`pending` or `validating`:** wait a minute for the sweep. Left waiting, it commits nothing: the database refuses the old worker's commit, and after its five attempts, about 25 minutes, it ends `failed` with one alert. The entry stays published as it was, and publishing works meanwhile. Tried locally on 2026-12-20 with stage 1's code (`56fa264b`).
+  - **`committed`, and the entry's newest request:** the old editor takes any request that isn't a publish for an unpublish, so it **shows such an entry as „Tekið af vef“ though it is on the site.** Nothing is wrong on the site. It ends with the entry's next publish, or when the code is forward again. Name the entries to Einar, or correct forward instead.
 - **The secrets.** A deployment keeps the values it was built with. If a secret was rotated after the target was built (sections 3 and 4) and the old one no longer works, the target can't do what needs it: **stop** when that is the database's key. `CRON_SECRET` and `CMS_INTERNAL_SECRET` come back with the deployment that checks them, so they go on working, and one that was rotated because it leaked is accepted again: say so.
 - **What was fixed since comes back,** security faults included. **Never to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, go forward again soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
 

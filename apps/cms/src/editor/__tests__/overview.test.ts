@@ -144,6 +144,18 @@ describe('the status summary', () => {
     expect(summary.lastPublished).toBe('2026-11-03T10:00:00+00:00');
   });
 
+  // Decision 107: a send again proves its entry, and no time of publication changes.
+  it('an entry sent again is proven, and its time is the publication\'s, not the send again\'s', () => {
+    const summary = summarizeStatus([
+      row({ entry_id: 'a', requested_at: '2026-11-01T10:00:00+00:00' }),
+      row({ entry_id: 'b', action: 'redeliver', requested_at: '2026-11-09T10:00:00+00:00', content_requested_at: '2026-11-02T10:00:00+00:00' }),
+    ]);
+    expect([...summary.proven].sort()).toEqual(['a', 'b']);
+    expect(summary.lastPublished).toBe('2026-11-02T10:00:00+00:00');
+    expect(summarizeStatus([row({ entry_id: 'b', action: 'redeliver', content_requested_at: null })]).lastPublished).toBeNull();
+    expect(OVERVIEW_STATUS_FIELDS).toContain('content_requested_at');
+  });
+
   // A7: delivered, but nothing on the site was checked for it.
   it('never counts an entry with nothing to check as proven; its pill says why, and it neither waits nor fails', () => {
     const summary = summarizeStatus([row({ entry_id: 'a', nothing_checked: true }), row({ entry_id: 'b', action: 'unpublish', nothing_checked: true })]);

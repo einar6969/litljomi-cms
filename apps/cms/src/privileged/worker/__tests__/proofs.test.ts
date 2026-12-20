@@ -12,7 +12,7 @@ const mocks = vi.hoisted(() => ({ module: { current: undefined as unknown }, ale
 vi.mock('@/modules/registry', () => ({ getModule: (slug: string) => (slug === 'prufa' ? mocks.module.current : undefined) }));
 vi.mock('../alerts', () => ({ alert: mocks.alert }));
 
-const { compareProof, openProofs, recordDeliveryProofs } = await import('../proofs');
+const { compareProof, openProofs, proveAgain, recordDeliveryProofs } = await import('../proofs');
 const { confirmSite } = await import('../deliver');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type LiveTarget = import('../deliver').LiveTarget;
@@ -131,6 +131,25 @@ describe('openProofs', () => {
     expect(console.warn).toHaveBeenCalledTimes(1);
     expect(console.error).not.toHaveBeenCalled();
     await expect(openProofs(db, { releaseId: 'rel', tenantSlug: 'other', number: 2, bundle: changed[0], previousBundle: null })).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('proveAgain', () => {
+  const again = (...actions: Array<'publish' | 'unpublish' | 'redeliver'>) =>
+    proveAgain(db, { releaseId: 'rel', tenantSlug: 'prufa', number: 2, requests: actions.map((action, i) => ({ id: `q${i}`, entryId: A, action, wasDelivered: true })) });
+
+  it('asks the database once for a release that sends something again, naming only the release, and nothing for any other', async () => {
+    await again();
+    await again('publish', 'unpublish');
+    expect(calls).toEqual([]);
+    await again('publish', 'redeliver', 'redeliver');
+    expect(calls).toEqual([{ fn: 'worker_prove_again', args: { p_release_id: 'rel' } }]);
+  });
+
+  it('never throws', async () => {
+    handlers.worker_prove_again = () => ({ error: { code: 'XX000', message: 'broken' } });
+    await expect(again('redeliver')).resolves.toBeUndefined();
     expect(console.error).toHaveBeenCalledTimes(1);
   });
 });
