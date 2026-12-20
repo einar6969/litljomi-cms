@@ -281,7 +281,7 @@ describe('a second look at what a delivery proved', () => {
     expect(looks()).toEqual([]);
   });
 
-  it('stays due when no look could be made', async () => {
+  it('is put off when no look could be made', async () => {
     claims = [second(A)];
     objects.delete('prufa/current.json');
     await checkProofs(db, fast);
@@ -311,16 +311,18 @@ describe('openLostProofs', () => {
 });
 
 describe('the step', () => {
-  it('releases its claims when the pointer names another release, or a bundle cannot be read', async () => {
+  it('a check that can’t be made is a miss with its reason, so it is put off and ends: the pointer names another release, or can’t be read', async () => {
     claims = [present(A), order([P1, P2])];
     objects.set('prufa/current.json', { format: 1, tenant: 'prufa', release: 6, bundle: 'releases/6.json', generatedAt: 'x' });
     await checkProofs(db, fast);
-    expect(outcomes()).toEqual({ [A]: 'released', partner: 'released' });
+    expect(outcomes()).toEqual({ [A]: 'missed', partner: 'missed' });
+    expect(errorOf(A)).toEqual({ code: 'pointer_moved' });
 
     calls.length = 0;
     objects.delete('prufa/current.json');
     await expect(checkProofs(db, fast)).resolves.toBeUndefined();
-    expect(outcomes()).toEqual({ [A]: 'released', partner: 'released' });
+    expect(outcomes()).toEqual({ [A]: 'missed', partner: 'missed' });
+    expect(errorOf('partner')).toEqual({ code: 'release_unreadable' });
     expect(console.error).toHaveBeenCalled();
     expect(site.requests).toEqual([]);
   });

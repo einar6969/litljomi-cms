@@ -193,12 +193,12 @@ describe('confirmSite and the proofs', () => {
     mediaUrls: [],
     ...patch,
   });
-  async function deliver(targets: LiveTarget[], proofsOpened?: Promise<void>, shown = [A]) {
+  async function deliver(targets: LiveTarget[], open?: () => Promise<void>, shown = [A]) {
     const site = await startFakeSite();
     try {
       site.pages.set('/api/revalidate', { status: 200 });
       site.pages.set('/n', { status: 200, html: shown.map((x) => entryMarker(x, 'h')).join('') });
-      const release: DeliveredRelease = { tenantId: 't', tenantSlug: 'prufa', releaseId: 'rel', number: 5, bundle: bundle(5, {}), previousBundle: null, requests: [], ...(proofsOpened ? { proofsOpened } : {}) };
+      const release: DeliveredRelease = { tenantId: 't', tenantSlug: 'prufa', releaseId: 'rel', number: 5, bundle: bundle(5, {}), previousBundle: null, requests: [], ...(open ? { openProofs: open } : {}) };
       return await confirmSite(db, release, { id: 's', base_url: site.origin, revalidate_url: `${site.origin}/api/revalidate`, webhook_secrets: ['leyndo'] }, targets, { pollMs: 20, timeoutMs: 100 });
     } finally {
       await site.close();
@@ -223,15 +223,14 @@ describe('confirmSite and the proofs', () => {
     ]);
   });
 
-  it('waits for the opening of the proofs only once its own outcome is recorded', async () => {
-    let openedNow = () => {};
-    const opening = new Promise<void>((resolve) => (openedNow = resolve));
-    const done = deliver([target(A)], opening);
-    await vi.waitFor(() => expect(argsOf('worker_record_delivery').at(-1)?.p_live_status).toBe('ok'));
-    expect(argsOf('worker_record_delivery_proofs')).toEqual([]);
-    openedNow();
-    expect(await done).toBe('ok');
-    expect(argsOf('worker_record_delivery_proofs')).toHaveLength(1);
+  it('opens the release’s proofs only once its own outcome is recorded, and its outcomes go on them after that', async () => {
+    const order: unknown[] = [];
+    const outcome = await deliver([target(A)], async () => {
+      order.push(...calls.map((c) => c.args.p_live_status ?? c.args.p_notify_status));
+    });
+    expect(outcome).toBe('ok');
+    expect(order).toEqual(['ok', 'ok']); // the notification and the live status, both recorded by then
+    expect(calls.map((c) => c.fn)).toEqual(['worker_record_delivery', 'worker_record_delivery', 'worker_record_delivery_proofs']);
   });
 
   it.each([

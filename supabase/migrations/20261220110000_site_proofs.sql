@@ -51,11 +51,15 @@
 --   - opening key-locks the entries in id order, as the foreign key would, and so waits for an entry
 --     being deleted for good before it holds any proof row; then it writes the proofs by (site,
 --     entry) and the orders by (site, type);
---   - a delivery's outcomes are one site's, locked by entry;
---   - the claim waits for nobody (SKIP LOCKED), and a check's result is one row.
--- A permanent deletion holds the entry before its cascade reaches the proofs, and an entry in a
--- delivery's hands has been neither 30 days in the trash nor out of the public releases, which the
--- deletion requires.
+--   - a delivery's outcomes are one site's, locked by entry, and only the locked rows are written;
+--   - a check's result is one row.
+-- Two places can still meet another transaction in the other order. Either way PostgreSQL ends one of
+-- the two, nothing is half written, and it is made good:
+--   - the claim locks by what is due, with SKIP LOCKED. That passes over a held row, but can wait for
+--     one that was just written and is being written again. The next sweep claims again;
+--   - a permanent deletion of several entries locks them by how long they have been in the trash. An
+--     entry it may delete left every public release long ago, so opening names one only for a site that
+--     was switched off all that time. Opening is tried once more, and then by the sweep.
 --
 -- **Deploy order and compatibility.** This migration first, then the code. The code deployed when it
 -- lands never touches these objects. New code on a database without them logs that and goes on.
@@ -349,7 +353,9 @@ $$;
 -- The releases whose opening was lost or is not complete: the latest delivered release of each active
 -- tenant with an active site, when it has no mark and its own worker's run is over (420 s, decision
 -- 37.1). Newest first, so that one that keeps failing does not hold up the others. An older release
--- needs none: the latest one's opening covers it.
+-- needs none: the latest one's opening covers it. Listed every minute for an hour after the release
+-- was delivered, and from then on in the first five minutes of each hour: one that can't be opened
+-- (a bundle that can't be read, a module that throws) is not read and logged every minute for ever.
 create function api.worker_releases_to_open(p_now timestamptz, p_limit int default 5)
 returns table (release_id uuid, tenant_slug text, release_number int, bundle_path text, previous_bundle_path text)
 language plpgsql
@@ -376,6 +382,7 @@ begin
   ) as l
   where t.status = 'active' and l.proofs_opened_at is null and l.bundle_path is not null
     and l.delivered_at <= p_now - interval '420 seconds'
+    and (l.delivered_at > p_now - interval '1 hour' or extract(minute from p_now) < 5)
     and exists (select 1 from cms.sites s where s.tenant_id = t.id and s.active)
   order by l.delivered_at desc, l.id
   limit p_limit;
@@ -527,9 +534,9 @@ $$;
 -- took it over.
 --   confirmed        every check passed
 --   nothing_checked  what there is passed, and no page is checked for it
---   missed           one attempt; the next on M3-02's schedule, or unconfirmed after the tenth or 24 hours
---   released         the check did not run (the pointer moved, a bundle could not be read): the claim
---                    is cleared, no attempt is counted, and the next sweep may claim it
+--   missed           one attempt; the next on M3-02's schedule, or unconfirmed after the tenth or 24 hours.
+--                    Also a check that could not be made (a bundle that can't be read, a module that
+--                    throws): it confirms nothing, and it must end
 --   outdated         the release the site serves holds something else than the row is about. The
 --                    release that made it so reopens the row when its proofs are opened, as a rule at
 --                    once. Until then it counts as a miss, the next look an hour later, so that a row
@@ -545,13 +552,12 @@ as $$
 declare
   -- The tenth miss ends the checks, as a before-site check's (20261116120000_site_entry_checks).
   v_max int := 10;
-  v_checked boolean := p_outcome in ('confirmed', 'nothing_checked', 'missed', 'outdated');
 begin
   if p_site_id is null or p_entry_id is null or p_claimed_at is null or p_release_id is null or p_now is null then
     raise exception 'p_site_id, p_entry_id, p_claimed_at, p_release_id and p_now are required' using errcode = '22023';
   end if;
-  if p_outcome is null or p_outcome not in ('confirmed', 'nothing_checked', 'missed', 'released', 'outdated') then
-    raise exception 'p_outcome must be confirmed, nothing_checked, missed, released or outdated' using errcode = '22023';
+  if p_outcome is null or p_outcome not in ('confirmed', 'nothing_checked', 'missed', 'outdated') then
+    raise exception 'p_outcome must be confirmed, nothing_checked, missed or outdated' using errcode = '22023';
   end if;
   return query
   update cms.site_entry_proofs x
@@ -563,18 +569,17 @@ begin
                    then 'unconfirmed'
                  else 'pending'
                end,
-      attempts = x.attempts + case when v_checked then 1 else 0 end,
+      attempts = x.attempts + 1,
       first_failed_at = case when p_outcome in ('missed', 'outdated') then coalesce(x.first_failed_at, p_now) else x.first_failed_at end,
       next_attempt_at = case
                           when p_outcome = 'missed' and x.attempts + 1 < v_max
                             then api.worker_next_attempt_at(coalesce(x.first_failed_at, p_now), x.attempts + 1, p_now)
-                          when p_outcome = 'released' then x.next_attempt_at
                           when p_outcome = 'outdated' and x.attempts + 1 < v_max and p_now < coalesce(x.first_failed_at, p_now) + interval '24 hours'
                             then p_now + interval '1 hour'
                         end,
-      last_error = case when p_outcome in ('missed', 'outdated') then p_error when p_outcome = 'released' then x.last_error end,
+      last_error = case when p_outcome in ('missed', 'outdated') then p_error end,
       claimed_at = null,
-      checked_at = case when v_checked then p_now else x.checked_at end,
+      checked_at = p_now,
       proven_by = case when p_outcome in ('confirmed', 'nothing_checked') then 'sweep' end,
       updated_at = pg_catalog.now()
   where x.site_id = p_site_id and x.entry_id = p_entry_id and x.claimed_at = p_claimed_at and x.status = 'pending'
@@ -594,13 +599,12 @@ as $$
 #variable_conflict use_column
 declare
   v_max int := 10;
-  v_checked boolean := p_outcome in ('confirmed', 'nothing_checked', 'missed', 'outdated');
 begin
   if p_site_id is null or p_type is null or p_claimed_at is null or p_release_id is null or p_now is null then
     raise exception 'p_site_id, p_type, p_claimed_at, p_release_id and p_now are required' using errcode = '22023';
   end if;
-  if p_outcome is null or p_outcome not in ('confirmed', 'nothing_checked', 'missed', 'released', 'outdated') then
-    raise exception 'p_outcome must be confirmed, nothing_checked, missed, released or outdated' using errcode = '22023';
+  if p_outcome is null or p_outcome not in ('confirmed', 'nothing_checked', 'missed', 'outdated') then
+    raise exception 'p_outcome must be confirmed, nothing_checked, missed or outdated' using errcode = '22023';
   end if;
   return query
   update cms.site_order_proofs x
@@ -612,18 +616,17 @@ begin
                    then 'unconfirmed'
                  else 'pending'
                end,
-      attempts = x.attempts + case when v_checked then 1 else 0 end,
+      attempts = x.attempts + 1,
       first_failed_at = case when p_outcome in ('missed', 'outdated') then coalesce(x.first_failed_at, p_now) else x.first_failed_at end,
       next_attempt_at = case
                           when p_outcome = 'missed' and x.attempts + 1 < v_max
                             then api.worker_next_attempt_at(coalesce(x.first_failed_at, p_now), x.attempts + 1, p_now)
-                          when p_outcome = 'released' then x.next_attempt_at
                           when p_outcome = 'outdated' and x.attempts + 1 < v_max and p_now < coalesce(x.first_failed_at, p_now) + interval '24 hours'
                             then p_now + interval '1 hour'
                         end,
-      last_error = case when p_outcome in ('missed', 'outdated') then p_error when p_outcome = 'released' then x.last_error end,
+      last_error = case when p_outcome in ('missed', 'outdated') then p_error end,
       claimed_at = null,
-      checked_at = case when v_checked then p_now else x.checked_at end,
+      checked_at = p_now,
       updated_at = pg_catalog.now()
   where x.site_id = p_site_id and x.type = p_type and x.claimed_at = p_claimed_at and x.status = 'pending'
     and x.release_id = p_release_id
@@ -635,7 +638,7 @@ $$;
 -- touched. Returns whether it was recorded, and nothing when the row has moved on.
 --   confirmed  the look said the same: done
 --   missed     it did not. One retry, five minutes later; a second miss stands
---   released   no look was made: the claim is cleared and the look stays due
+--   released   no look could be made: it is due again in an hour, until a day after the proof
 --   moved      the site's release holds other content by now: nothing is recorded, and no look is
 --              due any more (the release that changed the entry reopens the row)
 create function api.worker_record_second_look(p_site_id uuid, p_entry_id uuid, p_claimed_at timestamptz, p_release_id uuid,
@@ -660,7 +663,7 @@ begin
       second_error = case when p_outcome = 'missed' then p_error else x.second_error end,
       second_due_at = case
                         when p_outcome = 'missed' and x.second_status is null then p_now + interval '5 minutes'
-                        when p_outcome = 'released' then x.second_due_at
+                        when p_outcome = 'released' and p_now < x.checked_at + interval '24 hours' then p_now + interval '1 hour'
                       end,
       claimed_at = null,
       updated_at = pg_catalog.now()
@@ -697,6 +700,7 @@ declare
   v_max int := 10;
   v_tenant_id uuid;
   v_status text;
+  v_locked uuid[];
 begin
   if p_release_id is null or p_site_id is null or p_now is null or pg_catalog.jsonb_typeof(p_results) is distinct from 'array' then
     raise exception 'p_release_id, p_site_id, p_results (an array) and p_now are required' using errcode = '22023';
@@ -721,12 +725,15 @@ begin
     raise exception 'forbidden' using errcode = 'P0001';
   end if;
 
-  -- In entry order, as opening writes a site's rows.
-  perform 1 from cms.site_entry_proofs x
-  where x.site_id = p_site_id and x.release_id = p_release_id
-    and x.entry_id in (select (e ->> 'entry_id')::uuid from pg_catalog.jsonb_array_elements(p_results) as e)
-  order by x.entry_id
-  for no key update;
+  -- In entry order, as opening writes a site's rows. Only these are written below: the update is a
+  -- statement of its own, and would otherwise also take, in no order, a row opened for this release
+  -- between the two.
+  select pg_catalog.array_agg(k.entry_id) into v_locked
+  from (select x.entry_id from cms.site_entry_proofs x
+        where x.site_id = p_site_id and x.release_id = p_release_id
+          and x.entry_id in (select (e ->> 'entry_id')::uuid from pg_catalog.jsonb_array_elements(p_results) as e)
+        order by x.entry_id
+        for no key update) as k;
 
   update cms.site_entry_proofs x
   set status = case
@@ -752,6 +759,7 @@ begin
                nullif(e -> 'error', 'null'::jsonb) as error
         from pg_catalog.jsonb_array_elements(p_results) as e) as i
   where x.site_id = p_site_id and x.entry_id = i.entry_id and x.release_id = p_release_id
+    and x.entry_id = any (v_locked)
     and case
           when i.outcome = 'missed' then x.status = 'pending'
           else x.status in ('pending', 'unconfirmed') and x.content_hash is not distinct from i.content_hash

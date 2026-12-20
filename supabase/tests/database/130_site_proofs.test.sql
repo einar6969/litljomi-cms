@@ -23,7 +23,7 @@
 --   demo   no site; entry c950; release a9f5 #9500 delivered, which added c950
 begin;
 \ir _helpers.sql
-select plan(109);
+select plan(111);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -239,7 +239,7 @@ as $$ update cms.site_entry_proofs set claimed_at = '2026-12-20 12:00+00' where 
 grant execute on function tests.record(text, text, timestamptz, timestamptz, text) to service_role;
 select tests.act_as_service();
 select is(tests.outcome($$ select tests.record('h901-2', 'fine') $$),
-  '22023 p_outcome must be confirmed, nothing_checked, missed, released or outdated', 'record: an unknown outcome is refused');
+  '22023 p_outcome must be confirmed, nothing_checked, missed or outdated', 'record: an unknown outcome is refused');
 select is_empty($$ select tests.record('h901-2', 'confirmed', p_claim => '2026-12-20 11:59+00') $$, 'record: nothing under another claim');
 select is_empty($$ select tests.record('h901-1', 'confirmed') $$, 'record: nothing for another hash than the row''s');
 select is_empty($$ select tests.record('h901-2', 'confirmed', p_release => 'a9f1') $$, 'record: nothing for another release than the row''s');
@@ -248,12 +248,6 @@ select results_eq($$ select tests.record('h901-2', 'missed') $$, array['pending 
 select is((select next_attempt_at from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c901')),
   '2026-12-20 12:02+00'::timestamptz, 'record: the next is due a minute later');
 select is_empty($$ select tests.record('h901-2', 'confirmed') $$, 'record: the claim is spent');
-select tests.act_as_owner();
-select tests.claim_again();
-select tests.act_as_service();
-select results_eq($$ select tests.record('h901-2', 'released', '2026-12-20 12:03+00') $$, array['pending 1'], 'record: a check that did not run counts no attempt');
-select is((select next_attempt_at from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c901')),
-  '2026-12-20 12:02+00'::timestamptz, 'record: and keeps the schedule');
 select tests.act_as_owner();
 select tests.claim_again();
 select tests.act_as_service();
@@ -379,8 +373,14 @@ select tests.act_as_owner();
 select tests.claim_second();
 select tests.act_as_service();
 select is((select count(*)::int from tests.look('released', '2026-12-20 12:11+00')), 1, 'second look: one that was not made is released');
-select is(tests.second(), 'confirmed delivery missed 12:11', 'second look: and stays due');
+select is(tests.second(), 'confirmed delivery missed 13:11', 'second look: and is due again in an hour');
 select tests.act_as_owner();
+select tests.claim_second();
+select tests.act_as_service();
+select is((select count(*)::int from tests.look('released', '2026-12-21 12:01+00')), 1, 'second look: not for ever');
+select is(tests.second(), 'confirmed delivery missed -', 'second look: a day after the proof, none is due');
+select tests.act_as_owner();
+update cms.site_entry_proofs set second_due_at = '2026-12-20 12:11+00' where site_id = tests.k('5c02') and entry_id = tests.k('c901');
 select tests.claim_second();
 select tests.act_as_service();
 select results_eq($$ select tests.look('missed', '2026-12-20 12:12+00') $$, array['missed true'], 'second look: the retry''s miss');
@@ -425,6 +425,8 @@ select is((select absent_checks ->> 'unchecked' from cms.site_entry_proofs where
   'open: an entry an earlier release removed has no checks, whatever the caller names for it');
 select is(tests.proof('5c01', 'c901'), '9002 present h901-2 confirmed 4', 'open: a row at its entry''s newest change is left alone');
 select isnt_empty($$ select * from api.worker_releases_to_open('2026-12-20 12:07+00') $$, 'to open: a release with an order the module could not say stays to be opened');
+select is_empty($$ select * from api.worker_releases_to_open('2026-12-20 13:05+00') $$, 'to open: after an hour no longer every minute');
+select isnt_empty($$ select * from api.worker_releases_to_open('2026-12-20 14:04+00') $$, 'to open: but early in each hour');
 select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f7'), '[]', '[]') $$, $$ values (0, 0) $$, 'open: again, with nothing left to open');
 select is_empty($$ select * from api.worker_releases_to_open('2026-12-20 12:07+00') $$, 'to open: and then it is done');
 select tests.act_as_owner();

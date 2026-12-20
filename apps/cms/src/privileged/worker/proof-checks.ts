@@ -171,7 +171,9 @@ async function checkSite(
     counts[result.outcome]++;
     await record(db, row, result, options);
   };
-  const releaseAll = () => Promise.all(rows.map((row) => settle(row, { outcome: 'released' })));
+  // No look could be made. For a proof that is a miss, on the schedule of any other, so that one that
+  // never can be made ends; a second look is put off.
+  const putOff = (code: string) => Promise.all(rows.map((row) => settle(row, row.kind === 'second' ? { outcome: 'released' } : { outcome: 'missed', error: { code } })));
 
   const module = getModule(slug);
   let site: WorkerSite | undefined;
@@ -184,13 +186,13 @@ async function checkSite(
     const pointer = await readPointer(storage, slug);
     // The site was deactivated, or the pointer moved, since the claim: checked by a later sweep.
     if (!site || pointer.release !== first.current_release_number) {
-      await releaseAll();
+      await putOff(site ? 'pointer_moved' : 'site_inactive');
       return;
     }
     bundle = await readBundle(storage, first.bundle_path, slug, first.current_release_number);
     previousBundle = first.previous_bundle_path ? await readBundle(storage, first.previous_bundle_path, slug, null) : null;
   } catch (error) {
-    await releaseAll();
+    await putOff('release_unreadable');
     throw error;
   }
 

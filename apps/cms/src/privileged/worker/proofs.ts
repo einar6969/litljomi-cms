@@ -4,8 +4,9 @@
 //
 //   - openProofs: after a delivered build, a proof is opened on every active site for each entry the
 //     release changed (cms.release_changes), and for each manually ordered type whose declared
-//     sequences it changed. Beside the delivery, never in its way. What is lost here (a worker killed
-//     in between, a failed call) the sweep opens later.
+//     sequences it changed. Once a site's outcome is recorded, never before, so a publish takes as
+//     long as without it. What is lost here (a worker killed first, a failed call) the sweep opens
+//     later.
 //   - recordDeliveryProofs: what a delivery's live check found for the entries of its own requests is
 //     recorded on their proofs, after the delivery's own record, so they are proven as before and in
 //     the same time. Such a proof repeats the delivery's own look, so the sweep looks once more by
@@ -47,8 +48,6 @@ export type OpenedRelease = { releaseId: string; tenantSlug: string; number: num
  */
 export async function openProofs(db: SupabaseClient, release: OpenedRelease): Promise<void> {
   try {
-    // Yields first: the delivery this runs beside has sent its own first request before this computes.
-    await Promise.resolve();
     const module = getModule(release.tenantSlug);
     if (!module) throw new Error(`no module for tenant ${release.tenantSlug}`);
     const changes = releaseChanges(release.previousBundle, release.bundle);

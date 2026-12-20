@@ -676,8 +676,8 @@ describe('several workers at once', () => {
   type Statement = { sql: string; args: unknown[] };
   /**
    * Blocks `call` on the one row `hold` locks, and requires every later row (`free`, nowait) to be
-   * unlocked meanwhile. `unordered` is the control: the same rows locked by a statement that names no
-   * order must be caught holding a later one, or the arrangement would show nothing about `call`.
+   * unlocked meanwhile. `unordered` is the control: the same rows locked in no order, or another, must
+   * be caught holding a later one, or the arrangement would show nothing about `call`.
    */
   async function locksInOrder(hold: Statement, unordered: Statement, call: Statement, free: Statement) {
     await expect(whileBlocked(hold, unordered, free)).rejects.toThrow('could not obtain lock');
@@ -718,7 +718,7 @@ describe('several workers at once', () => {
     );
   });
 
-  it('opening locks the entries in id order, and then writes the proofs in entry order', async () => {
+  it('opening locks the entries in id order', async () => {
     const { siteId, releaseId, first, rest } = await threeEntries();
     const here = `site_id = '${siteId}'`;
     // The rows as an older release left them, so that opening has something to move forward.
@@ -733,17 +733,29 @@ describe('several workers at once', () => {
       { sql: 'select 1 from cms.entries where id = any($1::uuid[]) for update nowait', args: [rest] },
     );
 
-    await ownerQuery(`update cms.site_entry_proofs set release_number = 0 where ${here}`);
-    await moveLast('cms.site_entry_proofs', 'entry_id', first, rest, here);
+  });
+
+  it('and then writes the proofs by site and entry, as a delivery’s outcomes lock them', async () => {
+    const { tenant, siteId: one } = await withSite();
+    const { siteId: two } = await connect(tenant);
+    const entries = [await draft(tenant, 'event', { title: 'A' }), await draft(tenant, 'event', { title: 'B' })];
+    for (const e of entries) await commit(e);
+    const number = await build(tenant);
+    const releaseId = (await ownerQuery<{ id: string }>('select id from cms.releases where tenant_id = $1 and number = $2', [tenant.id, number]))[0]!.id;
+    const [siteA, siteB] = [one, two].sort() as [string, string];
+    const [first, second] = entries.map((e) => e.id).sort() as [string, string];
+    await ownerQuery('update cms.site_entry_proofs set release_number = 0 where tenant_id = $1', [tenant.id]);
+    // The entries are locked entry by entry, with both sites of one before the next: written in that
+    // order, the first entry's proof on site B would be held while the second's on site A is waited for.
     await locksInOrder(
-      { sql: `select 1 from cms.site_entry_proofs where entry_id = $1 and ${here} for update`, args: [first] },
-      { sql: `select 1 from cms.site_entry_proofs where entry_id = any($1::uuid[]) and ${here} for no key update`, args: [[first, ...rest]] },
-      open,
-      { sql: `select 1 from cms.site_entry_proofs where entry_id = any($1::uuid[]) and ${here} for update nowait`, args: [rest] },
+      { sql: 'select 1 from cms.site_entry_proofs where site_id = $1 and entry_id = $2 for update', args: [siteA, second] },
+      { sql: 'select 1 from cms.site_entry_proofs where tenant_id = $1 order by entry_id, site_id for no key update', args: [tenant.id] },
+      { sql: `select * from api.worker_open_proofs($1, '[]', '[]')`, args: [releaseId] },
+      { sql: 'select 1 from cms.site_entry_proofs where site_id = $1 and entry_id = $2 for update nowait', args: [siteB, first] },
     );
   });
 
-  it('a claim waits for nobody, and an editor reads the proofs of their own tenants only', async () => {
+  it('a claim passes over a row that is held, and an editor reads the proofs of their own tenants only', async () => {
     const { siteId, first, rest } = await threeEntries();
     await ownerQuery(`update cms.site_entry_proofs set status = 'pending', proven_by = null, second_due_at = null where site_id = $1`, [siteId]);
     const holder = await pgAs('owner');
