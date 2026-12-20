@@ -1506,6 +1506,9 @@ begin
   from jsonb_populate_recordset(null::cms.releases, l -> 'releases') x where r.id = x.id;
   insert into cms.releases select x.* from jsonb_populate_recordset(null::cms.releases, l -> 'releases') x
   where not exists (select 1 from cms.releases r where r.id = x.id);
+  -- What a release read counts by version, and the restored versions can be lower than the newer releases
+  -- recorded: a later change would read as delivered. Without the record it reads as unknown, so as pending.
+  update cms.releases set inputs = null where inputs is not null;
 
   -- What each site was told, with the withdrawals it had not confirmed: the sweep goes on checking them.
   delete from cms.site_deliveries d using jsonb_populate_recordset(null::cms.site_deliveries, l -> 'deliveries') x
@@ -1614,6 +1617,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
         where (d.archived_at, d.public_path, d.default_alt, d.caption, d.credit) is distinct from (a.archived_at, a.public_path, a.default_alt, a.caption, a.credit)) as files,
        (select count(*) from g where exists (select 1 from cms.entries d where d.id = g.id) or exists (select 1 from cms.assets d where d.id = g.id)) as deleted_but_back,
        (select count(*) from r left join cms.releases d on d.id = r.id and d.status = r.status and (d.cleaned_at is null) = (r.cleaned_at is null) and d.error is not distinct from r.error where d.id is null) as releases,
+       (select count(*) from cms.releases where inputs is not null) as release_inputs,
        (select count(*) from o left join storage.objects d on d.bucket_id = o.bucket_id and d.name = o.name
           and d.metadata ->> 'size' = o.metadata ->> 'size' and coalesce(d.user_metadata, '{}') = coalesce(o.user_metadata, '{}') where d.id is null) as file_rows,
        (select count(*) from storage.objects d where d.bucket_id = 'delivery' and d.name like '%/current.json' and d.user_metadata ? 'recovery') as still_held,
@@ -1625,6 +1629,14 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 ```
 
 **Verify:** `put-files.sh` ends with `PASSED`, and every number of `compare.sql` is 0. `new_sites` lists sites connected since the backup: they are provisioned again in step 7. The sites are now where they were in step 2, with their photos, and each tenant's next release gets the number after its last. **A refusal changed nothing:** stop, and read the message. **A number other than 0: stop.** Don't open any tenant. Then `bash run.sh published.sql` (below) and look for what the clients named in step 1: if something they took off is still there, the withdrawal never reached the database. Write it down, and press „Taka af vef“ as soon as the tenant is open.
+
+**The records of decision 107** ([architecture.md](architecture.md), §7.1). **Not rehearsed as a whole restore.** `put-back.sql` and `compare.sql` were tried on a local stack on 2026-12-20, on a dump restored beside the database it came from: a file came back at version 9 where the newest release had recorded 13, and afterwards no release had a record and every number was 0.
+
+- `releases.inputs`: `put-back.sql` takes it from every release. Everything then reads as unknown, and so as pending, until each tenant's next release records it again. Where automatic releases are on, a tenant with changes marked as waiting gets one release when it is opened.
+- `type_orders` isn't in the ledger. Its rows are the backup's, raised wherever the put-back changes an order. A number lower than before does no harm once no release's record is left to compare it with.
+- `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
+- **The proofs of stage 2a** (`site_entry_proofs`, `site_order_proofs`), where those tables exist, are the backup's, and say what a site showed then. They must be emptied before a tenant is opened. No statement here does it yet: it is written once their stage has landed, and until then this is a reason to stop.
+- `feature_switches` is the backup's too: a switch turned on since is off, and **one taken back since is on again.** Before a tenant is opened, Einar compares the rows with what he has activated, and puts them right.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
 

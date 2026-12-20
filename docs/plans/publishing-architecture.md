@@ -322,6 +322,7 @@ Three rounds without a PASS on one stage: stop.
 
 - **Depends on:** the gates in section 8, in that order.
 - **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
+- **Before 3c** (found in stage 4a): the alert that a withdrawal is still unconfirmed an hour after its release, and the editor's word for it (§7.4, a Guarantee this plan doesn't amend), come today from the housekeeping listing as long as that release is the latest. With housekeeping off nothing raises them at the hour. They need another source, shown by a test, before 3c is asked for.
 - **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
 - **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code can and cannot do once bundles have been deleted is as stage 3a established.
 
@@ -434,5 +435,6 @@ Kept current while the work runs. The pull requests and commits are the record o
 |---|---|
 | 0 | In progress |
 | 1 | Built, in review (branch `claude/publishing-stage-1`): three migrations, the worker's record of what a release read and changed, restore through `restore_draft`. Not deployed |
-| 2a, 3a, 4a, 5 | Authorized, not started |
+| 4a | Built (branch `claude/publishing-stage-4a`): the selection `worker_tenants_to_release_v2`, the sweep's three numbers, the restore procedure's amendment. No switch row. Not deployed |
+| 2a, 3a, 5 | Authorized, not started |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |
