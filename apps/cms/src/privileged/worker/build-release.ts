@@ -25,6 +25,16 @@
 // The sweep's retention step (retention.ts) deletes what expired releases recorded, failed builds
 // included, and clears public_path for the media it deletes, so whether to copy an asset is the
 // record's answer (no public object known), not the snapshot's.
+//
+// A release records what it read and what it changed (decision 107; §7.1). The snapshot
+// (api.worker_release_snapshot_v2) returns the version of every file's details and of every type's
+// manual order with the values themselves, read by one statement, and stores those versions on the
+// release. Once the bundle is verified and the forward-only checks have passed, and before the
+// pointer is written, the build records the entries whose delivered record differs from the previous
+// delivered release's (release-changes.ts); a release whose changes could not be recorded is never
+// delivered. After the finish it clears the pending marks of the versions it read
+// (api.worker_settle_release_inputs): bookkeeping for batching, so a failure there is logged and
+// changes nothing. Nothing reads these records yet.
 import {
   ProjectionError,
   UpcastError,
@@ -45,6 +55,7 @@ import { alert } from './alerts';
 import { liveTargets } from './live-targets';
 import { buildProjectionContext, localStackOrigin, publicMediaUrl, type ContextAsset, type ContextEntry } from './projection-context';
 import { MEDIA_CACHE_CONTROL } from './public-copy';
+import { releaseChanges } from './release-changes';
 import { callRpc, isApiError } from './rpc';
 import {
   deliveryBundlePath,
@@ -187,13 +198,20 @@ type SnapshotEntry = {
   order_rank?: number;
   refs: Array<{ path: string; kind: 'entry' | 'asset'; id: string }>;
 };
-type SnapshotAsset = ContextAsset & { original_path: string; archived: boolean };
+type SnapshotAsset = ContextAsset & {
+  original_path: string;
+  archived: boolean;
+  /** The version of the file's details the snapshot read (decision 107). The database records it on the release. */
+  details_version?: number;
+};
 type Snapshot = {
   release: { id: string; tenant_id: string; number: number; status: string };
   tenant: { id: string; slug: string };
   entries: SnapshotEntry[];
   assets: SnapshotAsset[];
   requests: Array<{ id: string; entry_id: string; action: 'publish' | 'unpublish'; revision_id: string | null; was_delivered: boolean }>;
+  /** The version of each type's manual order the snapshot read, for the types that have one (decision 107). */
+  order_versions?: Record<string, number>;
 };
 
 /**
@@ -277,7 +295,7 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
         });
         return { previous, bundle };
       })(),
-      at('snapshot', () => callRpc<Snapshot>(db, 'worker_release_snapshot', { p_release_id: releaseId })),
+      at('snapshot', () => callRpc<Snapshot>(db, 'worker_release_snapshot_v2', { p_release_id: releaseId })),
     ]);
     if (previousRead.status === 'rejected') throw previousRead.reason;
     if (snapshotRead.status === 'rejected') throw snapshotRead.reason;
@@ -359,6 +377,27 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
         throw refused('pointer_check', `release ${state.latest_delivered} is already delivered`);
       }
     });
+    // What this release changes (decision 107): every entry whose record differs from the previous
+    // delivered release's. Recorded once the two checks above have let the release through (a
+    // release the sweep failed as stale is refused there, as before, and records nothing) and before
+    // the pointer moves: a release whose changes could not be recorded is never delivered. The
+    // database refuses the record unless the release is still building, under the release's own row
+    // lock; the deadline below stays the last thing before the write.
+    //
+    // With it go the files whose new details this release does not carry everywhere they are used:
+    // those of an entry served from the previous projection, or left out. The snapshot read their
+    // versions, but the release did not deliver them, so they must not count as delivered.
+    const notProjected = new Set([...omitted, ...fallback].map((e) => e.entryId));
+    const leftOut = new Set(
+      snapshot.entries.filter((e) => notProjected.has(e.entry_id)).flatMap((e) => e.refs.filter((r) => r.kind === 'asset').map((r) => r.id)),
+    );
+    await at('record_changes', () =>
+      callRpc<number>(db, 'worker_record_release_changes', {
+        p_release_id: releaseId,
+        p_left_out: [...leftOut].sort(),
+        p_changes: releaseChanges(previousBundle, bundle).map((c) => ({ entry_id: c.entryId, change: c.change, content_hash: c.contentHash })),
+      }),
+    );
     const elapsed = clock() - begunAt;
     // Deliberately outside `at()`: `refused` already is a BuildFailure carrying its own step
     // ('pointer_deadline') and the `pointer_refused` reason, and wrapping would only rewrite `step`.
@@ -405,6 +444,16 @@ export async function buildRelease(tenantId: string, options: BuildOptions = {})
         throw isApiError(error, 'forbidden') ? new BuildFailure('finish', error, 'finish_refused') : error;
       }),
     );
+
+    // Delivered: the pointer names the release that read these versions, so their pending marks are
+    // cleared. Bookkeeping for batching only: whether a change is delivered is decided by the
+    // versions the release recorded, never by these marks, so a failure is logged and the release
+    // stays delivered. Deliberately outside `at()`: nothing here may fail the build or rename its step.
+    const settleStarted = clock();
+    await callRpc(db, 'worker_settle_release_inputs', { p_release_id: releaseId }).catch((error: unknown) => {
+      console.error(`[cms-worker] release ${number}: what it read could not be settled`, error);
+    });
+    steps['settle_inputs'] = Math.round(clock() - settleStarted);
 
     // Step 10. Failed entries are visible and alerted ("Withdrawal and failure visibility"; §7.1).
     if (omitted.length > 0) await alert('release.entry_omitted', { tenantId, releaseId, number, omitted: stored });

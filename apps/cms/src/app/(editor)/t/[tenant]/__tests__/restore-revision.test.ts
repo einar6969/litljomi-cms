@@ -1,7 +1,9 @@
 // Restore from a revision (plan M2-16; spec §5.5): the editor's action reads the revision under the
 // editor's own session from api.revision_list, filtered to the entry and its tenant, upcasts it to
-// the type's current version and saves it as a normal versioned draft update. The module here is
-// a test module (a type at version 3 with transforms 1 → 2 → 3), as in update-draft-schema.test.
+// the type's current version and saves it as a normal versioned draft update, through
+// api.restore_draft, which names the revision it came from (decision 107: the save and its
+// draft.restored activity row are one transaction). The module here is a test module (a type at
+// version 3 with transforms 1 → 2 → 3), as in update-draft-schema.test.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineType, text } from '@litljomi/cms-schema';
 
@@ -100,19 +102,20 @@ beforeEach(() => {
     entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name } },
   };
   state.rpc = {
-    save_draft: { data: 6 },
+    restore_draft: { data: 6 },
     revision_detail_by_id: { data: { tenant_id: TENANT_ID, entry_id: ENTRY, data: { heading: 'Lokað á morgun', body: 'Vegna veðurs', stray: 1 }, schema_version: 1 } },
   };
 });
 
 describe('restoreRevisionAction', () => {
-  it("upcasts the revision's data and saves it into the draft at the type's version, expecting the editor's version", async () => {
+  it("upcasts the revision's data and saves it into the draft at the type's version, expecting the editor's version, naming the revision", async () => {
     await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: true, version: 6 });
     expect(state.calls).toEqual([
       {
-        name: 'save_draft',
+        name: 'restore_draft',
         args: {
           p_entry_id: ENTRY,
+          p_revision_id: REVISION,
           p_expected_version: 5,
           p_data: { title: 'Lokað á morgun', body: 'Vegna veðurs' },
           p_schema_version: 3,
@@ -141,9 +144,19 @@ describe('restoreRevisionAction', () => {
     expect((state.calls[0]!.args as { p_data: unknown }).p_data).toEqual({ title: 'Opið' });
   });
 
-  it('a draft that moved on since the editor loaded it is a version conflict from save_draft', async () => {
-    state.rpc.save_draft = { error: { code: 'P0001', message: 'version_conflict' } };
+  it('a draft that moved on since the editor loaded it is a version conflict, passed through from save_draft', async () => {
+    state.rpc.restore_draft = { error: { code: 'P0001', message: 'version_conflict' } };
     await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'version_conflict' });
+  });
+
+  it("a revision the database refuses (no longer visible, or not this entry's) is the generic error", async () => {
+    state.rpc.restore_draft = { error: { code: 'P0001', message: 'not_found' } };
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'error' });
+  });
+
+  it('never saves through save_draft: a restore without its record would be a restore nobody made', async () => {
+    await restoreRevisionAction(ENTRY, REVISION, 5);
+    expect(state.calls.map((c) => c.name)).toEqual(['restore_draft']);
   });
 
   it('a failing transform or a revision newer than the type is upcast_failed; refused data is invalid; no save', async () => {
@@ -176,7 +189,7 @@ describe('restoreRevisionAction', () => {
     await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'auth' });
     expect(state.queries).toEqual([]);
     state.user = { id: 'u1' };
-    state.rpc.save_draft = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
+    state.rpc.restore_draft = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
     await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'auth' });
   });
 

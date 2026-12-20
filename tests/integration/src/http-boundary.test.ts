@@ -189,6 +189,11 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     ['worker_deliveries_to_retry', { p_now: new Date().toISOString() }],
     // R13.
     ['worker_has_unreleased_commits', { p_tenant_id: TENANT.labak }],
+    // Decision 107, stage 1: the switches and the release record.
+    ['worker_feature_enabled', { p_feature: 'send_again', p_tenant_id: TENANT.labak }],
+    ['worker_release_snapshot_v2', { p_release_id: randomUUID() }],
+    ['worker_record_release_changes', { p_release_id: randomUUID(), p_changes: [] }],
+    ['worker_settle_release_inputs', { p_release_id: randomUUID() }],
     ['admin_create_tenant', { p_slug: 'x-a3', p_name: 'x' }],
     ['admin_create_site', { p_tenant_id: TENANT.labak, p_base_url: 'http://x', p_revalidate_url: 'http://x', p_preview_url: null, p_webhook_secret: 's' }],
     ['admin_add_membership', { p_tenant_id: TENANT.labak, p_user_id: PERSONAS.outsider.id }],
@@ -218,6 +223,34 @@ describe('A3: worker and admin functions are for the secret key only', () => {
   it('A3: the secret key is refused the editor functions (no EXECUTE for service_role)', async () => {
     const { error } = await secretClient().schema('api').rpc('create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
     expect(error?.code).toBe('42501');
+  });
+
+  // Decision 107, stage 1. A switch is the database owner's to write: the Data API reaches the
+  // table through no function, and the two questions answer off while no row exists.
+  it('A3: the switches are asked, never written, over the Data API; each role has its own question', async () => {
+    const e = (await editorClient('editor_labak')).schema('api');
+    const s = secretClient().schema('api');
+    expect((await e.rpc('feature_enabled', { p_feature: 'send_again', p_tenant_id: TENANT.labak })).data).toBe(false);
+    expect((await s.rpc('worker_feature_enabled', { p_feature: 'send_again', p_tenant_id: TENANT.labak })).data).toBe(false);
+    expect((await s.rpc('feature_enabled', { p_feature: 'send_again', p_tenant_id: TENANT.labak })).error?.code).toBe('42501');
+    expect((await anonClient().schema('api').rpc('feature_enabled', { p_feature: 'send_again', p_tenant_id: TENANT.labak })).error?.code).toBe('42501');
+    // cms is not exposed: no role reaches the table itself, to read or to write.
+    for (const c of [await editorClient('editor_labak'), secretClient()]) {
+      const direct = await c.schema('cms' as 'api').from('feature_switches').insert({ feature: 'send_again', tenant_id: TENANT.labak });
+      expect(direct.error).not.toBeNull();
+    }
+    expect(await ownerQuery('select 1 from cms.feature_switches')).toEqual([]);
+  });
+
+  it('A3: restore_draft is the editor’s only: the secret key and anon are refused', async () => {
+    const args = {
+      p_entry_id: randomUUID(), p_revision_id: randomUUID(), p_expected_version: 1, p_data: {}, p_schema_version: 1,
+      p_title: null, p_sort_at: null, p_preview_detail: null,
+    };
+    expect((await secretClient().schema('api').rpc('restore_draft', args)).error?.code).toBe('42501');
+    expect((await anonClient().schema('api').rpc('restore_draft', args)).error?.code).toBe('42501');
+    const { error } = await (await editorClient('editor_labak')).schema('api').rpc('restore_draft', args);
+    expect([error?.code, error?.message]).toEqual(['P0001', 'not_found']);
   });
 });
 

@@ -108,14 +108,15 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 ### 3.2 Versions
 
 - `assets.details_version`, raised by trigger whenever a field the build reads changes, with `details_changed_at` and `details_pending_since` for batching only.
-- `type_orders (tenant_id, type, version, changed_at, pending_since)`, raised by `move_entry` inside the lock that already serializes a type's moves, so versions commit in order.
-- `releases.inputs`: the versions the snapshot read, stored from the same statement's result.
-- **Which file fields the build reads** is established by a test in stage 1 that changes each one and compares bundles. A field that never changes a bundle still raises the version; the release it causes changes nothing and is harmless.
+- `type_orders (tenant_id, type, version, changed_at, pending_since)`, raised by a trigger on `entries` whenever a published entry outside the trash is moved, in the move's own transaction. `move_entry` is untouched, and so is its lock, which already serializes a type's moves; the upsert's row lock makes versions commit in order whoever writes `order_key`.
+- `releases.inputs`: the versions the snapshot read, stored from the same statement's result. The files of an entry the build served from its previous projection, or left out, are then moved from `assets` to `left_out`: the release did not deliver them, so they stay pending. Stage 4a lists no tenant again for a version a delivered release already tried and left out: that entry's failure has its own alert, and its next release carries the change.
+- **The pending marks** are cleared by the worker after a delivered release, for state at or below the version that release recorded (`worker_settle_release_inputs`, built in stage 1). They time the batching of stage 4 and decide nothing else.
+- **Which file fields the build reads** is established by a test in stage 1 that changes each one and compares bundles. A field that never changes a bundle still raises the version; the release it causes changes nothing and is harmless. **Result (local, 2026-12-20):** an image field delivers the file's focal point, caption and credit, and its alt text is the use's own; rich text delivers none of the file's details. So the default alt text never changes a bundle today: no use relies on it.
 - **Before stage 1,** a release has no inputs. That reads as unknown, so pending: each tenant gets at most one catch-up release when automatic releases are switched on.
 
 ### 3.3 Proof by change
 
-- At the end of a build the worker compares the new bundle with the one it replaces and records, per entry, added, changed or removed, with the new hash (`release_changes`). It also records which types' order versions moved.
+- Once a build's bundle is verified, and before its pointer is written, the worker compares it with the delivered bundle it replaces and records, per entry, added, changed or removed, with the new hash (`release_changes`). Which types' order moved is the difference between the release's recorded order versions (`inputs`) and those of the delivered release before it.
 - Entries of the release's own requests are proven as today, in the same time. Publishing latency does not change.
 - Other changed entries get a proof row. Up to a fixed number are checked in the same delivery, pages fetched once however many entries share them; the rest by the sweep, a few a minute, on the existing retry schedule and alert.
 - A newer release that changes an entry again resets its proof to the new hash.
@@ -136,6 +137,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 - The sweep lists an active tenant with pending shared state (section 2.4, point 4) when the last change is 30 s old, or the first pending change is 120 s old, and the tenant's last release began at least 60 s ago.
 - The three numbers are constants in the worker, passed to the database, changed by an ordinary pull request.
 - A tenant is listed this way only while the switch `shared_releases` is on for it (section 3.10). Without it the selection lists exactly what it lists today.
+- **Before a version decides anything for an editor or a release (2b, 4b), the restore procedure carries it.** A restored database can hold versions below what its newer releases recorded, so a later change would read as delivered ([operations.md](../operations.md), section 7, path A; a restore isn't allowed today). Stage 4a amends that procedure: the restored tenant's releases lose their `inputs`, which reads as unknown and so as pending.
 - Moves use the same rule through `type_orders`. The audit-log read and the 15-second margin stay in place until stage 4b is proven, then leave in a later cleanup.
 - Only the sweep starts an automatic release, never the fast path.
 
@@ -173,9 +175,9 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 
 | Table | `authenticated` | `service_role` |
 |---|---|---|
-| `type_orders` | `SELECT`; `INSERT`, `UPDATE` through `move_entry` | The same, for the CLI's moves; clears `pending_since` |
+| `type_orders` | `SELECT`; `INSERT`, `UPDATE` of the version and its times, through the trigger of a move | `SELECT`; clears `pending_since`. Nothing more: it has no route to `order_key`, and the CLI's import moves entries signed in as an editor |
 | `release_changes`, `site_entry_proofs`, `site_order_proofs` | `SELECT`, own tenants | Written by the worker |
-| `activity` | `SELECT`, own tenants; `INSERT` through triggers and `restore_draft`, actor forced | `INSERT` for system events |
+| `activity` | `SELECT`, own tenants; `INSERT` through triggers and `restore_draft`, actor forced | `INSERT`, for a permanent deletion; no `SELECT` |
 | `assets` | No new column grant: the trigger sets the version | `UPDATE (details_pending_since)` |
 
 All are tenant tables under rule 3: `tenant_id`, composite keys, RLS by membership, no platform-admin clause. The catalog tests assert them. `feature_switches` (section 3.10) is the one table here that is not a tenant table.
@@ -186,6 +188,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 
 - `cms.feature_switches (feature, tenant_id)`: a row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all. No row, which is how every migration leaves it, means off.
 - **No API role can write it:** no `INSERT`, `UPDATE` or `DELETE` for `authenticated` or `service_role`. A member reads the rows of their own tenants and the rows for all; the worker reads every row.
+- **Built in stage 1,** so that later stages can be built side by side. The question is `api.feature_enabled(feature, tenant)` for an editor's session and `api.worker_feature_enabled(feature, tenant)` for the worker: two functions with one body, because no `api` function is executable by both roles (the catalog tests hold that). A function that acts asks the one its own caller may execute, or reads the table.
 - **Every dark operation asks it inside the database,** in the function that would act: a request to send again, a conditional restore of a file's details, the claim under the new expiry rule, the listing of a tenant for an automatic release, leaving a tenant out of housekeeping, and the status that speaks of delivered content. Off, each either refuses or behaves exactly as today, and a test holds each to that.
 - **An activation is one statement by the database's owner,** shown to Einar as written and run on his word (`CLAUDE.md`): one `insert`. Taking it back is one `delete`. Neither is a migration, and no deployment is needed.
 - **A demo-only activation** is the same statement with `demo`'s tenant id. That is how automatic releases, expiry and the rest are verified on production before any client has them.
@@ -267,10 +270,10 @@ Three rounds without a PASS on one stage: stop.
 ### Stage 1: what a release read and changed; the activity record
 
 - **Depends on:** stage 0.
-- **Migration:** `assets` version columns and trigger; `type_orders` and its use in `move_entry` (a new function beside the old); `releases.inputs`; `release_changes`; a new snapshot function that returns and stores versions; `activity`, its triggers and `api.restore_draft`.
-- **Code:** the build calls the new snapshot, compares bundles and records changes; restore calls `restore_draft`; the editor's move calls the new function.
+- **Migration:** `feature_switches` and its two questions (section 3.10); `assets` version columns and trigger; `type_orders` and the trigger on `entries` that raises it (`move_entry` is untouched); `releases.inputs`; `release_changes`; a new snapshot function that returns and stores versions; the worker's clearing of the pending marks after a delivered release; `activity`, its triggers and `api.restore_draft`.
+- **Code:** the build calls the new snapshot, compares bundles, records changes and settles what it read; restore calls `restore_draft`. The editor's move is unchanged.
 - **Editors see:** nothing new.
-- **Compatible with:** the previous worker, which keeps calling the old snapshot and `move_entry`. A move made by old code raises no order version; that is covered because stage 4 treats a tenant without recorded inputs as pending, and the audit-log rule stays until then.
+- **Compatible with:** the previous worker, which keeps calling the old snapshot. Its releases record no inputs and no changes, which read as unknown. A move raises the order version whichever code makes it, since the trigger is in the database; the audit-log rule stays until stage 4 is proven.
 - **Accepted when:**
   - a test changes each file field in turn and the recorded version and the bundle agree on which matter;
   - concurrent moves and a build give a release whose recorded order version is exactly the moves it contains;
@@ -304,7 +307,7 @@ Three rounds without a PASS on one stage: stop.
 ### Stage 3a: retention in dry run
 
 - **Depends on:** stage 2a deployed.
-- **Migration:** `feature_switches`; the read-only preview of the new expiry rule; the new claim function beside the old, which claims by the new rule only for tenants whose switch is on and by today's rule for the rest.
+- **Migration:** the read-only preview of the new expiry rule; the new claim function beside the old, which claims by the new rule only for tenants whose switch is on and by today's rule for the rest. (`feature_switches` itself is stage 1's.)
 - **Code:** the sweep logs the preview beside the current claim; deliveries store what a retry needs from the replaced release.
 - **Accepted when:**
   - the preview never names the current release, a building one, or a release whose successor is under an hour old;
@@ -325,7 +328,7 @@ Three rounds without a PASS on one stage: stop.
 ### Stage 4a: automatic releases, built dark
 
 - **Depends on:** stage 1 deployed.
-- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters; the worker's clearing of `pending_since`.
+- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters. (The worker's clearing of the pending marks is stage 1's.)
 - **Accepted when:**
   - quiet period, maximum wait and minimum interval each hold in a test that moves the clock;
   - a publish that builds first carries the pending change, and no second release follows;
@@ -430,5 +433,6 @@ Kept current while the work runs. The pull requests and commits are the record o
 | Stage | State |
 |---|---|
 | 0 | In progress |
-| 1, 2a, 3a, 4a, 5 | Authorized, not started |
+| 1 | Built, in review (branch `claude/publishing-stage-1`): three migrations, the worker's record of what a release read and changed, restore through `restore_draft`. Not deployed |
+| 2a, 3a, 4a, 5 | Authorized, not started |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar |

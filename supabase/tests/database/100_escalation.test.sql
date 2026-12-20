@@ -70,10 +70,13 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- overloads with p_preview_detail and admin_set_preview_detail.
 -- The editor invitations (20261215120000, 126) added six invitation_* functions, service_role only like
 -- purge_*, and admin_grant_editor and admin_revoke_editor.
+-- The publishing architecture's stage 1 (20261220100000 to 20261220102000; 128, 129) added
+-- feature_enabled and restore_draft for editors, and worker_feature_enabled,
+-- worker_release_snapshot_v2, worker_record_release_changes and worker_settle_release_inputs.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 78, 'api holds 78 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 49,
-  '49 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_functions()), 84, 'api holds 84 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 53,
+  '53 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();

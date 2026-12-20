@@ -36,9 +36,12 @@ export async function updateDraftSchema(client: SupabaseClient, entryId: string,
 /**
  * Data written at `fromVersion`, brought to the type's current version and saved as the entry's
  * draft (spec §5.3, §5.5): upcast through the type's transforms (M2-05), stripped of unknown keys
- * by the type's draft validator, its query columns derived by the type, and saved through
- * `api.save_draft` expecting `expectedVersion`. Used by the outdated-draft update (M2-14) and by
- * restore from a revision (M2-16).
+ * by the type's draft validator, its query columns derived by the type, and saved expecting
+ * `expectedVersion`. Used by the outdated-draft update (M2-14), which saves through
+ * `api.save_draft`, and by restore from a revision (M2-16), which names the revision the data came
+ * from (`restoredFrom`) and saves through `api.restore_draft`: the same save, with its
+ * `draft.restored` activity row written in the same transaction (decision 107, §4.7). That function
+ * passes `save_draft`'s errors through unchanged, so both answer with the same codes.
  */
 export async function upcastAndSave(
   client: SupabaseClient,
@@ -46,6 +49,7 @@ export async function upcastAndSave(
   data: unknown,
   fromVersion: number,
   expectedVersion: number,
+  restoredFrom?: string,
 ): Promise<UpdateDraftSchemaResult> {
   const { type } = context;
   let upcast: unknown;
@@ -58,7 +62,7 @@ export async function upcastAndSave(
   const parsed = type.draftValidator().safeParse(upcast);
   if (!parsed.success) return { ok: false, code: 'invalid' };
   const { title, sortAt, detail } = type.queryColumns(parsed.data);
-  const result = await client.rpc('save_draft', {
+  const save = {
     p_entry_id: context.entryId,
     p_expected_version: expectedVersion,
     p_data: parsed.data,
@@ -66,7 +70,9 @@ export async function upcastAndSave(
     p_title: title,
     p_sort_at: sortAt,
     p_preview_detail: detail,
-  });
+  };
+  const result =
+    restoredFrom === undefined ? await client.rpc('save_draft', save) : await client.rpc('restore_draft', { ...save, p_revision_id: restoredFrom });
   if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
   return typeof result.data === 'number' ? { ok: true, version: result.data } : { ok: false, code: 'error' };
 }

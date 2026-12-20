@@ -3,7 +3,7 @@
 -- that need tables.
 begin;
 \ir _helpers.sql
-select plan(40);
+select plan(61);
 
 select has_schema('api');
 select has_schema('cms');
@@ -73,12 +73,14 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- admin_remove_membership from M4-01; admin_migrate_draft's overload with p_preview_detail and
 -- admin_set_preview_detail from the list's contextual column, 125; admin_grant_editor and
 -- admin_revoke_editor from the editor invitations, 126, whose invitation_* are service_role only too,
--- pinned there; the same counts as
+-- pinned there; worker_feature_enabled from the switches and worker_release_snapshot_v2,
+-- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the
+-- same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 49,
-  'api holds the 49 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 53,
+  'api holds the 53 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -190,15 +192,16 @@ set search_path = ''
 as $$
   select array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
                'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
-               'invitations', 'revoked_editors']
+               'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
--- escape the checks below. audit_log is the one exception (§4.3: nullable
--- tenant_id, its own policies; Task 10).
+-- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
+-- own policies) are audit_log (Task 10) and feature_switches, where no tenant
+-- means every tenant (20261220100000_feature_switches; pinned below).
 select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
   where n.nspname = 'cms' and c.relkind in ('r', 'p')
-    and c.relname <> all (tests.tenant_tables()) and c.relname <> 'audit_log' $$,
+    and c.relname <> all (tests.tenant_tables()) and c.relname not in ('audit_log', 'feature_switches') $$,
   'every cms table with a tenant_id column is a §4.3 tenant table');
 -- Every tenant table that exists has tenant_id not null (§4.1 rule 3).
 select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -212,8 +215,8 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
   where n.nspname = 'cms' and c.relkind in ('r', 'p') and c.relname = any (tests.tenant_tables()) $$,
   array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
         'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
-        'invitations', 'revoked_editors'],
-  'tenant tables created so far: all fifteen of the §4.3 list');
+        'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity'],
+  'tenant tables created so far: all eighteen of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c
@@ -235,6 +238,124 @@ select is_empty($$ select r.rolname, t.tbl from pg_roles r
     and (has_table_privilege(r.rolname, t.tbl, 'UPDATE, DELETE, TRUNCATE')
          or has_any_column_privilege(r.rolname, t.tbl, 'UPDATE')) $$,
   'no UPDATE, DELETE or TRUNCATE on revisions or audit_log for anon, authenticated or service_role');
+
+-- ---------------------------------------------------------------------------
+-- The publishing architecture's stage 1 (decision 107; 20261220100000_feature_switches,
+-- 20261220101000_release_record, 20261220102000_activity): the new tables' grants and policies
+-- and the new functions' grantees, exactly (§4.5, §4.6). Their behaviour is in 128 and 129.
+create function tests.table_grants(p_table regclass)
+returns table (grantee text, privilege text)
+language sql
+set search_path = ''
+as $$
+  select r.rolname::text, v.priv
+  from pg_catalog.pg_roles r
+  cross join (values ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) as v (priv)
+  where r.rolname in ('anon', 'authenticated', 'service_role')
+    and pg_catalog.has_table_privilege(r.rolname, p_table, v.priv)
+$$;
+create function tests.function_grantees(p_function regprocedure)
+returns setof text
+language sql
+set search_path = ''
+as $$
+  select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end
+  from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
+  where p.oid = p_function and a.privilege_type = 'EXECUTE'
+$$;
+
+-- feature_switches: read by both roles, written by none, in any column.
+select set_eq($$ select * from tests.table_grants('cms.feature_switches') $$,
+  $$ values ('authenticated', 'SELECT'), ('service_role', 'SELECT') $$,
+  'feature_switches: SELECT for authenticated and service_role, nothing else for any API role');
+select is_empty($$ select 'authenticated', * from tests.column_privs('authenticated', 'cms.feature_switches')
+                   union all select 'service_role', * from tests.column_privs('service_role', 'cms.feature_switches')
+                   union all select 'anon', * from tests.column_privs('anon', 'cms.feature_switches') $$,
+  'feature_switches: no column INSERT or UPDATE for any API role');
+select policies_are('cms', 'feature_switches', array['feature_switches_select_member'],
+  'feature_switches: one select policy (the rows for all, and a member''s own tenants)');
+
+-- type_orders: the mover's trigger writes as authenticated; the worker reads and clears the mark.
+select set_eq($$ select * from tests.table_grants('cms.type_orders') $$,
+  $$ values ('authenticated', 'SELECT'), ('authenticated', 'INSERT'), ('service_role', 'SELECT') $$,
+  'type_orders: SELECT and INSERT for authenticated, SELECT for service_role, no table-level UPDATE or DELETE');
+select set_eq($$ select * from tests.column_privs('authenticated', 'cms.type_orders') where priv = 'UPDATE' $$,
+  $$ values ('version', 'UPDATE'), ('changed_at', 'UPDATE'), ('pending_since', 'UPDATE') $$,
+  'type_orders: authenticated updates the version and its times, never the key');
+select set_eq($$ select * from tests.column_privs('service_role', 'cms.type_orders') $$,
+  $$ values ('pending_since', 'UPDATE') $$,
+  'type_orders: service_role updates pending_since only');
+select policies_are('cms', 'type_orders',
+  array['type_orders_select_member', 'type_orders_insert_member', 'type_orders_update_member'],
+  'type_orders: the member policies, one per granted command');
+
+-- release_changes: written once by the worker, read by members.
+select set_eq($$ select * from tests.table_grants('cms.release_changes') $$,
+  $$ values ('authenticated', 'SELECT'), ('service_role', 'SELECT'), ('service_role', 'INSERT') $$,
+  'release_changes: SELECT for authenticated; SELECT and INSERT for service_role; nothing else');
+select is_empty($$ select * from tests.column_privs('authenticated', 'cms.release_changes')
+                   union all select * from tests.column_privs('service_role', 'cms.release_changes') where priv <> 'INSERT'
+                   union all select * from tests.column_privs('anon', 'cms.release_changes') $$,
+  'release_changes: no column UPDATE for anyone, no INSERT for authenticated');
+select policies_are('cms', 'release_changes', array['release_changes_select_member'],
+  'release_changes: one select policy for members');
+
+-- activity: read by members; inserted per column by both roles (never id or at); append-only.
+select set_eq($$ select * from tests.table_grants('cms.activity') $$,
+  $$ values ('authenticated', 'SELECT') $$,
+  'activity: SELECT for authenticated, and no table-level write for any API role');
+select set_eq($$ select * from tests.column_privs('authenticated', 'cms.activity') $$,
+  $$ values ('tenant_id', 'INSERT'), ('actor_id', 'INSERT'), ('kind', 'INSERT'), ('entry_id', 'INSERT'),
+            ('asset_id', 'INSERT'), ('entry_type', 'INSERT'), ('ref', 'INSERT') $$,
+  'activity: authenticated inserts the seven columns the triggers write, never id or at');
+select set_eq($$ select * from tests.column_privs('service_role', 'cms.activity') $$,
+  $$ values ('tenant_id', 'INSERT'), ('actor_id', 'INSERT'), ('kind', 'INSERT'), ('entry_id', 'INSERT'),
+            ('asset_id', 'INSERT'), ('entry_type', 'INSERT'), ('ref', 'INSERT') $$,
+  'activity: service_role inserts the same seven columns, and reads nothing');
+select policies_are('cms', 'activity', array['activity_select_member', 'activity_insert_member'],
+  'activity: a member select policy and an insert policy');
+-- No console policy on any of the four (§4.5 "Console reads" names the six tables that have one).
+select is_empty($$ select tablename, policyname from pg_catalog.pg_policies
+                   where schemaname = 'cms' and tablename in ('feature_switches', 'type_orders', 'release_changes', 'activity')
+                     and (qual ilike '%platform_admins%' or with_check ilike '%platform_admins%') $$,
+  'no platform-admin clause on the four new tables');
+-- The records are append-only for the API roles, as revisions and audit_log are above.
+select is_empty($$ select r.rolname, t.tbl from pg_roles r
+  cross join (values ('cms.activity'), ('cms.release_changes'), ('cms.feature_switches')) as t(tbl)
+  where r.rolname in ('anon', 'authenticated', 'service_role')
+    and (has_table_privilege(r.rolname, t.tbl, 'UPDATE, DELETE, TRUNCATE')
+         or has_any_column_privilege(r.rolname, t.tbl, 'UPDATE')) $$,
+  'no UPDATE, DELETE or TRUNCATE on activity, release_changes or feature_switches for anon, authenticated or service_role');
+select is_empty($$ select r.rolname from pg_roles r
+  where r.rolname in ('anon', 'authenticated', 'service_role')
+    and has_table_privilege(r.rolname, 'cms.type_orders', 'DELETE, TRUNCATE') $$,
+  'no DELETE or TRUNCATE on type_orders for anon, authenticated or service_role');
+
+-- The new functions' grantees: the owner and one role each.
+select set_eq($$ select tests.function_grantees('api.feature_enabled(text, uuid)') $$,
+  array['postgres', 'authenticated'], 'feature_enabled: authenticated only');
+select set_eq($$ select tests.function_grantees('api.restore_draft(uuid, uuid, integer, jsonb, integer, text, timestamp with time zone, text)') $$,
+  array['postgres', 'authenticated'], 'restore_draft: authenticated only');
+select set_eq($$ select p.oid::regprocedure::text, g
+                 from pg_catalog.pg_proc p, tests.function_grantees(p.oid::regprocedure) g
+                 where p.oid in ('api.worker_feature_enabled(text, uuid)'::regprocedure,
+                                 'api.worker_release_snapshot_v2(uuid)'::regprocedure,
+                                 'api.worker_record_release_changes(uuid, jsonb, uuid[])'::regprocedure,
+                                 'api.worker_settle_release_inputs(uuid)'::regprocedure) $$,
+  $$ values ('api.worker_feature_enabled(text,uuid)', 'postgres'), ('api.worker_feature_enabled(text,uuid)', 'service_role'),
+            ('api.worker_release_snapshot_v2(uuid)', 'postgres'), ('api.worker_release_snapshot_v2(uuid)', 'service_role'),
+            ('api.worker_record_release_changes(uuid,jsonb,uuid[])', 'postgres'), ('api.worker_record_release_changes(uuid,jsonb,uuid[])', 'service_role'),
+            ('api.worker_settle_release_inputs(uuid)', 'postgres'), ('api.worker_settle_release_inputs(uuid)', 'service_role') $$,
+  'the four new worker functions: service_role only');
+-- The stage's trigger functions are in private and granted to nobody (the private check above
+-- covers them); they exist, so that check is not vacuous for them.
+select set_eq($$ select p.proname::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+                 where n.nspname = 'private'
+                   and p.proname in ('assets_details_version', 'entries_bump_type_order', 'activity_force_actor',
+                                     'activity_entries', 'activity_assets', 'activity_purged_items') $$,
+  array['assets_details_version', 'entries_bump_type_order', 'activity_force_actor', 'activity_entries',
+        'activity_assets', 'activity_purged_items'],
+  'the six new trigger functions are in private');
 
 select * from finish();
 rollback;

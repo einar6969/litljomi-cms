@@ -260,7 +260,7 @@ beforeEach(() => {
   handlers = {
     worker_begin_release: () => ({ data: { id: RELEASE, tenant_id: TENANT, number: 3, status: 'building' } }),
     worker_previous_release: () => ({ data: previous }),
-    worker_release_snapshot: () => ({
+    worker_release_snapshot_v2: () => ({
       data: { release: { id: RELEASE, tenant_id: TENANT, number: 3, status: 'building' }, tenant: { id: TENANT, slug: 'prufa' }, ...snapshot },
     }),
     worker_pointer_check: () => ({ data: [{ building: true, latest_delivered: null }] }),
@@ -275,6 +275,9 @@ beforeEach(() => {
     }),
     // M3-02: after a failure, the tenant's next build is scheduled (retries left).
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
+    // Decision 107: what the release changed is recorded before the pointer; what it read is settled after it.
+    worker_record_release_changes: (args) => ({ data: (args.p_changes as unknown[]).length }),
+    worker_settle_release_inputs: () => ({ data: null }),
   };
 });
 
@@ -299,7 +302,7 @@ describe('buildRelease: delivery', () => {
     expect(lines).toEqual([{ tenant: 'prufa', release: 3, status: 'delivered', totalMs: expect.any(Number), steps: expect.any(Object) }]);
     // Each step is timed by its own two clock reads (7 ms apart here).
     expect(Object.keys(lines[0]!.steps)).toEqual(
-      expect.arrayContaining(['previous_release', 'snapshot', 'project', 'copy_media', 'bundle_upload', 'bundle_verify', 'pointer_upload', 'pointer_verify', 'finish']),
+      expect.arrayContaining(['previous_release', 'snapshot', 'project', 'copy_media', 'bundle_upload', 'bundle_verify', 'record_changes', 'pointer_upload', 'pointer_verify', 'finish', 'settle_inputs']),
     );
     for (const ms of Object.values(lines[0]!.steps)) expect(ms).toBeGreaterThanOrEqual(7);
   });
@@ -379,10 +382,12 @@ describe('buildRelease: delivery', () => {
     expect(calls.map((c) => c.fn)).toEqual([
       'worker_begin_release',
       'worker_previous_release',
-      'worker_release_snapshot',
+      'worker_release_snapshot_v2',
       'worker_record_release_media',
       'worker_pointer_check',
+      'worker_record_release_changes',
       'worker_finish_release',
+      'worker_settle_release_inputs',
     ]);
     expect(calls.find((c) => c.fn === 'worker_pointer_check')!.args).toEqual({ p_release_id: RELEASE });
     expect(alertMock).not.toHaveBeenCalled();
@@ -457,7 +462,7 @@ describe('buildRelease: delivery', () => {
     expect(result.previousBundle).toEqual(old);
     expect(mem.ops[0]).toBe('download delivery/prufa/releases/2.json');
     expect(mem.json<Pointer>('delivery/prufa/current.json').release).toBe(3);
-    expect(calls.map((c) => c.fn).slice(0, 3)).toEqual(['worker_begin_release', 'worker_previous_release', 'worker_release_snapshot']);
+    expect(calls.map((c) => c.fn).slice(0, 3)).toEqual(['worker_begin_release', 'worker_previous_release', 'worker_release_snapshot_v2']);
   });
 
   it('writes over an object an earlier build left there, so nothing from before S35 stays', async () => {
@@ -907,6 +912,186 @@ describe('buildRelease: public objects are recorded before they are written (pla
   });
 });
 
+// Decision 107 (spec §7.1): a release records the versions its snapshot read (the database stores
+// them, api.worker_release_snapshot_v2) and the entries whose delivered record it changed.
+describe('buildRelease: what the release changed and read (decision 107)', () => {
+  const recorded = () => calls.filter((c) => c.fn === 'worker_record_release_changes').map((c) => c.args);
+
+  it("a tenant's first release records every entry as added, with its hash in the bundle", async () => {
+    const { bundle } = await build();
+    const [one, two] = bundle!.entries['article']!;
+    expect(recorded()).toEqual([
+      {
+        p_release_id: RELEASE,
+        p_left_out: [],
+        p_changes: [
+          { entry_id: E1, change: 'added', content_hash: one!.contentHash },
+          { entry_id: E2, change: 'added', content_hash: two!.contentHash },
+        ],
+      },
+    ]);
+  });
+
+  it('against the previous bundle: changed, added and removed entries, and nothing for an unchanged one', async () => {
+    const first = (await build()).bundle!;
+    const [one, two] = first.entries['article']!;
+    // The previous release held E1 as it is now, E2 with other content, and E3, which is gone.
+    mem = memoryStorage();
+    mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: ORIGINAL });
+    mem.put('delivery/prufa/releases/2.json', {
+      format: 1,
+      tenant: 'prufa',
+      release: 2,
+      generatedAt: STAMP,
+      entries: { article: [one, { ...two!, contentHash: 'sha256:older' }], blurb: [{ ...two!, id: E3 }] },
+    });
+    mem.put('delivery/prufa/current.json', OLD_POINTER);
+    previous = { id: 'prev', number: 2, bundle_path: 'prufa/releases/2.json', status: 'delivered' };
+    calls.length = 0;
+    clockReads = 0;
+
+    expect((await build()).status).toBe('delivered');
+    expect(recorded()).toEqual([
+      {
+        p_release_id: RELEASE,
+        p_left_out: [],
+        p_changes: [
+          { entry_id: E2, change: 'changed', content_hash: two!.contentHash },
+          { entry_id: E3, change: 'removed', content_hash: null },
+        ],
+      },
+    ]);
+  });
+
+  it('a release that changes nothing records an empty list', async () => {
+    const first = (await build()).bundle!;
+    mem = memoryStorage();
+    mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: ORIGINAL });
+    mem.put('delivery/prufa/releases/2.json', { ...first, release: 2 });
+    mem.put('delivery/prufa/current.json', OLD_POINTER);
+    previous = { id: 'prev', number: 2, bundle_path: 'prufa/releases/2.json', status: 'delivered' };
+    calls.length = 0;
+    clockReads = 0;
+
+    expect((await build()).status).toBe('delivered');
+    expect(recorded()).toEqual([{ p_release_id: RELEASE, p_left_out: [], p_changes: [] }]);
+  });
+
+  // The release holds the old details of the files such an entry uses, or none: it must not count as
+  // having delivered the versions its snapshot read.
+  it('names the files of an entry it left out, and of one it served from the previous projection', async () => {
+    snapshot.entries[1] = entry(E2, { pic: { _ref: A2, _kind: 'asset', alt: '' } }, { refs: [picRef(A2)] });
+    snapshot.assets = [asset(A1), asset(A2, { public_path: `prufa/${A2}/a.jpg` })];
+    const omitting = await build();
+    expect(omitting.omitted.map((o) => o.entryId)).toEqual([E2]);
+    expect(recorded().map((r) => r.p_left_out)).toEqual([[A2]]);
+
+    const [one] = omitting.bundle!.entries['article']!;
+    mem = memoryStorage();
+    mem.objects.set(`media-private/${TENANT}/${A1}/a.jpg`, { body: ORIGINAL });
+    mem.put('delivery/prufa/releases/2.json', {
+      format: 1,
+      tenant: 'prufa',
+      release: 2,
+      generatedAt: STAMP,
+      entries: { article: [one, { ...one!, id: E2, revisionId: snapshot.entries[1]!.revision_id, data: { title: 'Áður', pic: null, related: null } }] },
+    });
+    mem.put('delivery/prufa/current.json', OLD_POINTER);
+    previous = { id: 'prev', number: 2, bundle_path: 'prufa/releases/2.json', status: 'delivered' };
+    calls.length = 0;
+    clockReads = 0;
+    const reusing = await build();
+    expect(reusing.fallback?.map((f) => f.entryId)).toEqual([E2]);
+    expect(recorded().map((r) => r.p_left_out)).toEqual([[A2]]);
+  });
+
+  it('records the changes once the bundle is verified and the pointer checks have passed, and before the pointer is written', async () => {
+    let opsWhenRecorded: string[] = [];
+    let callsWhenRecorded: string[] = [];
+    handlers.worker_record_release_changes = (args) => {
+      opsWhenRecorded = [...mem.ops];
+      callsWhenRecorded = calls.map((c) => c.fn);
+      return { data: (args.p_changes as unknown[]).length };
+    };
+    await build();
+    // The bundle written and read back, the current pointer read (none yet), and nothing written to it.
+    expect(opsWhenRecorded).toEqual([
+      ...published(A1),
+      'upload delivery/prufa/releases/3.json',
+      'download delivery/prufa/releases/3.json',
+      'download delivery/prufa/current.json',
+    ]);
+    expect(callsWhenRecorded.slice(-2)).toEqual(['worker_pointer_check', 'worker_record_release_changes']);
+  });
+
+  // A release the sweep failed as stale is refused by the pointer check, as before this step existed.
+  it('a release that is no longer building is refused by the pointer check, before anything is recorded', async () => {
+    handlers.worker_pointer_check = () => ({ data: [{ building: false, latest_delivered: null }] });
+
+    const result = await build();
+
+    expect(result.status).toBe('failed');
+    expect(finishCalls()[0]!.p_error).toMatchObject({ code: 'pointer_refused', step: 'pointer_check', pointerWritten: false });
+    expect(recorded()).toEqual([]);
+  });
+
+  it('writes no pointer past the deadline, even when recording the changes is what took the time', async () => {
+    handlers.worker_record_release_changes = (args) => {
+      clockAt = POINTER_DEADLINE_MS;
+      return { data: (args.p_changes as unknown[]).length };
+    };
+
+    const result = await build();
+
+    expect(result.status).toBe('failed');
+    expect(finishCalls()[0]!.p_error).toMatchObject({ code: 'pointer_refused', step: 'pointer_deadline', pointerWritten: false });
+    expect(mem.objects.has('delivery/prufa/current.json')).toBe(false);
+  });
+
+  it('a record that fails fails the build at its own step, with no pointer written', async () => {
+    handlers.worker_record_release_changes = () => ({ error: { code: 'P0001', message: 'forbidden' } });
+
+    const result = await build();
+
+    expect(result.status).toBe('failed');
+    expect(finishCalls()).toHaveLength(1);
+    expect(finishCalls()[0]).toMatchObject({ p_status: 'failed', p_request_ids: null });
+    expect(finishCalls()[0]!.p_error).toMatchObject({ code: 'build_failed', step: 'record_changes', pointerWritten: false });
+    expect(mem.objects.has('delivery/prufa/current.json')).toBe(false);
+    // The current pointer was read (the check before the record); nothing was written to it.
+    expect(mem.ops.filter((o) => o.includes('current.json'))).toEqual(['download delivery/prufa/current.json']);
+    expect(calls.map((c) => c.fn)).not.toContain('worker_settle_release_inputs');
+    expect(alertMock).toHaveBeenCalledWith('release.failed', expect.objectContaining({ step: 'record_changes', pointerWritten: false }));
+  });
+
+  it('settles what the release read only once it is delivered', async () => {
+    await build();
+    const names = calls.map((c) => c.fn);
+    expect(calls.filter((c) => c.fn === 'worker_settle_release_inputs').map((c) => c.args)).toEqual([{ p_release_id: RELEASE }]);
+    expect(names.indexOf('worker_settle_release_inputs')).toBeGreaterThan(names.indexOf('worker_finish_release'));
+  });
+
+  it('a build that fails settles nothing', async () => {
+    mem.fail.upload = (p) => p.endsWith('current.json');
+    expect((await build()).status).toBe('failed');
+    expect(calls.map((c) => c.fn)).not.toContain('worker_settle_release_inputs');
+  });
+
+  it('a failing settle is logged and the release stays delivered: it is batching bookkeeping only', async () => {
+    handlers.worker_settle_release_inputs = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    onTestFinished(() => logged.mockRestore());
+
+    const result = await build();
+
+    expect(result.status).toBe('delivered');
+    expect(finishCalls()).toHaveLength(1);
+    expect(finishCalls()[0]).toMatchObject({ p_status: 'delivered' });
+    expect(alertMock).not.toHaveBeenCalled();
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining('could not be settled'), expect.anything());
+  });
+});
+
 describe('buildRelease: busy and failures', () => {
   it('returns busy when a build is running (begin_release returns a row of nulls)', async () => {
     handlers.worker_begin_release = () => ({ data: { id: null, tenant_id: null, number: null, status: null } });
@@ -1022,7 +1207,7 @@ describe('buildRelease: busy and failures', () => {
   });
 
   it('a tenant without a module fails the release (nothing is withdrawn)', async () => {
-    handlers.worker_release_snapshot = () => ({
+    handlers.worker_release_snapshot_v2 = () => ({
       data: { release: { id: RELEASE, tenant_id: TENANT, number: 3, status: 'building' }, tenant: { id: TENANT, slug: 'onnur' }, ...snapshot },
     });
     await expectFailed('module', false);
@@ -1318,7 +1503,7 @@ describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
     withPreviousRelease();
     const release = gatePreviousBundle();
     const running = build();
-    await vi.waitFor(() => expect(calls.map((c) => c.fn)).toContain('worker_release_snapshot'));
+    await vi.waitFor(() => expect(calls.map((c) => c.fn)).toContain('worker_release_snapshot_v2'));
     expect(calls.map((c) => c.fn)).not.toContain('worker_record_release_media');
     release();
     const result = await running;
@@ -1335,7 +1520,7 @@ describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
     const snapshotGate = new Promise<void>((r) => (releaseSnapshot = r));
     const rpc = fakeClient.rpc.getMockImplementation()!;
     fakeClient.rpc.mockImplementation(async (fn, args) => {
-      if (fn === 'worker_release_snapshot') {
+      if (fn === 'worker_release_snapshot_v2') {
         const reply = rpc(fn, args);
         await snapshotGate;
         events.push('snapshot settled');
@@ -1362,7 +1547,7 @@ describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
   it('when both fail, the previous release is the failure reported, as when they ran in turn', async () => {
     withPreviousRelease();
     mem.fail.download = (path) => path === 'prufa/releases/2.json';
-    handlers.worker_release_snapshot = () => ({ error: { code: 'XX000', message: 'snapshot failed' } });
+    handlers.worker_release_snapshot_v2 = () => ({ error: { code: 'XX000', message: 'snapshot failed' } });
     const result = await build();
     expect(result.status).toBe('failed');
     expect(finishCalls()).toEqual([expect.objectContaining({ p_error: expect.objectContaining({ step: 'previous_bundle' }) })]);
@@ -1370,7 +1555,7 @@ describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
 
   it('a failed snapshot is the failure when the previous release was read', async () => {
     withPreviousRelease();
-    handlers.worker_release_snapshot = () => ({ error: { code: 'XX000', message: 'snapshot failed' } });
+    handlers.worker_release_snapshot_v2 = () => ({ error: { code: 'XX000', message: 'snapshot failed' } });
     const result = await build();
     expect(result.status).toBe('failed');
     expect(finishCalls()).toEqual([expect.objectContaining({ p_error: expect.objectContaining({ step: 'snapshot' }) })]);
@@ -1391,9 +1576,9 @@ describe('buildRelease: independent reads side by side (Phase 5, P2)', () => {
     expect(told[0]).toMatchObject({ tenantSlug: 'prufa', number: 3, pointerWrittenAt: result.pointerWrittenAt });
     const ops = told[0]!.opsSoFar;
     expect(ops.at(-1)).toBe('upload delivery/prufa/current.json');
-    // The read-back and finish come after it.
+    // The read-back and finish come after it, and after the finish the settling of what the release read (decision 107).
     expect(mem.ops.slice(ops.length)).toEqual(['download delivery/prufa/current.json']);
-    expect(calls.at(-1)!.fn).toBe('worker_finish_release');
+    expect(calls.slice(-2).map((c) => c.fn)).toEqual(['worker_finish_release', 'worker_settle_release_inputs']);
   });
 
   it('does not tell onPointerWritten when the build fails before the pointer upload', async () => {
