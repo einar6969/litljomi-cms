@@ -1055,7 +1055,8 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
         // The withdrawn entry's page; the newer article's may get its proof's second look (proof-checks.ts).
         const again = other.requests.slice(otherBefore).map((r) => r.path);
         expect(again).not.toContain(`/frettir/${w.slug}`);
-        for (const path of again.filter((p) => p.startsWith('/frettir/'))) {
+        // Its list page may be a later one: the articles share a day, so their ids decide the order.
+        for (const path of again.filter((p) => p.startsWith('/frettir/') && !p.startsWith('/frettir/sida/'))) {
           expect(Object.values(second!.entries).flat().map((e) => `/frettir/${e.slug}`)).toContain(path);
         }
         expect((await panel(w.entryId)).row).toMatchObject({ site_count: 2, sites_live_ok: 2 });
