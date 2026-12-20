@@ -42,6 +42,11 @@ beforeAll(async () => {
   vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', env.apiUrl);
   vi.stubEnv('SUPABASE_SECRET_KEY', env.secretKey);
   editor = await editorClient('editor_demo');
+  // What earlier files left to delete goes first: a sweep takes 20 releases, and theirs could fill it.
+  for (let i = 0; i < 100; i++) {
+    const { releaseIds } = await removeExpiredReleaseFiles(createAdminClient(), { now: () => new Date(Date.now() + 24 * 60 * MINUTE) });
+    if (releaseIds.length === 0) break;
+  }
 });
 // No switch and no active tenant is left behind: the sweeps of other files are not this one's.
 afterEach(async () => {
@@ -232,9 +237,13 @@ describe('a replaced release leaves public storage by itself', () => {
     const logged = vi.spyOn(console, 'info');
     await sweep(at(24 * 60));
     const line = logged.mock.calls.map((c) => String(c[0])).find((l) => l.startsWith('[cms-worker] retention preview'))!;
-    const { named } = JSON.parse(line.slice(line.indexOf('{'))) as { named: Array<{ tenant: string }> };
+    // The line names 20 releases at most, and other files' tenants have theirs: it counts them all.
+    const named = await withTx('service', async (c) => (await c.query<{ tenant_slug: string }>('select * from api.worker_release_expiry_preview(now() + interval \'1 day\')')).rows);
+    expect((JSON.parse(line.slice(line.indexOf('{'))) as { releases: number }).releases).toBe(named.length);
     const [first] = await releases(tenant);
-    expect(named.find((n) => n.tenant === tenant.slug)).toEqual({ tenant: tenant.slug, release: 1, releaseId: first!.id, reason: 'settled', media: 0, today: false });
+    expect(named.filter((n) => n.tenant_slug === tenant.slug)).toEqual([
+      { release_id: first!.id, tenant_id: tenant.id, tenant_slug: tenant.slug, release_number: 1, reason: 'settled', unsettled_site_ids: [], media_count: 0, today: false },
+    ]);
     expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([false, false]);
     expect(await bundleOf(tenant, 1)).toBe(true);
   });
