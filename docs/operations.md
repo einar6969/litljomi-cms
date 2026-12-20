@@ -1511,7 +1511,7 @@ begin
   -- recorded: a later change would read as delivered. Without the record it reads as unknown, so as pending.
   update cms.releases set inputs = null where inputs is not null;
   -- What each site was shown to hold is the backup's: emptied, so nothing reads as proven that no look has
-  -- confirmed since. An entry or an order is proven again by the next release that changes it.
+  -- confirmed since. What the next releases prove again is said below ("The records of decision 107").
   delete from cms.site_entry_proofs;
   delete from cms.site_order_proofs;
 
@@ -1643,7 +1643,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
 - `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing.
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
-- **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed: an entry or an order is proven again by the next release that changes it. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
+- **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed. An order is proven again by the tenant's next release, and an entry by the next one that changes it. **On path A that next release also opens what the backup's `release_changes` name:** an entry edited or withdrawn since the backup is then looked for as it was, misses, and ends as `unconfirmed` although the site is right, until a release changes it. One first published since has no proof until then. So the evidence for activation 2b ([plans/publishing-architecture.md](plans/publishing-architecture.md), section 8) starts over after a restore, and where 2b is already on, publish those entries again. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
 - `feature_switches` is the backup's too: step 9 begins with it.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
