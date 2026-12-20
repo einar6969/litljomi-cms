@@ -1632,9 +1632,10 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 
 **The records of decision 107** ([architecture.md](architecture.md), §7.1). **Not rehearsed as a whole restore.** `put-back.sql` and `compare.sql` were tried on a local stack on 2026-12-20, on a dump restored beside the database it came from: a file came back at version 9 where the newest release had recorded 13, and afterwards no release had a record and every number was 0.
 
-- `releases.inputs`: `put-back.sql` takes it from every release. Everything then reads as unknown, and so as pending, until each tenant's next release records it again. Where automatic releases are on, a tenant with changes marked as waiting gets one release when it is opened.
+- `releases.inputs`: `put-back.sql` takes it from every release, so no version reads as delivered until each tenant's next release records it again. Where automatic releases are on, a tenant gets one release when it is opened if a file or an order is **marked as waiting**: one the put-back itself changed, or one that was marked in the backup. A file changed and changed back since the backup has no mark and needs none. Path B needs none of this: it puts back one backup whole, whose versions and records agree.
 - `type_orders` isn't in the ledger. Its rows are the backup's, raised wherever the put-back changes an order. A number lower than before does no harm once no release's record is left to compare it with.
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
+- `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
 - **The proofs of stage 2a** (`site_entry_proofs`, `site_order_proofs`), where those tables exist, are the backup's, and say what a site showed then. They must be emptied before a tenant is opened. No statement here does it yet: it is written once their stage has landed, and until then this is a reason to stop.
 - `feature_switches` is the backup's too: a switch turned on since is off, and **one taken back since is on again.** Before a tenant is opened, Einar compares the rows with what he has activated, and puts them right.
 

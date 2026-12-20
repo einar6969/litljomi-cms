@@ -137,7 +137,7 @@ Recorded in [decisions.md](../decisions.md), in Einar's words where he gave them
 - The sweep lists an active tenant with pending shared state (section 2.4, point 4) when the last change is 30 s old, or the first pending change is 120 s old, and the tenant's last release began at least 60 s ago.
 - The three numbers are constants in the worker, passed to the database, changed by an ordinary pull request.
 - A tenant is listed this way only while the switch `shared_releases` is on for it (section 3.10). Without it the selection lists exactly what it lists today.
-- **Before a version decides anything for an editor or a release (2b, 4b), the restore procedure carries it.** A restored database can hold versions below what its newer releases recorded, so a later change would read as delivered ([operations.md](../operations.md), section 7, path A; a restore isn't allowed today). Stage 4a amends that procedure: the restored tenant's releases lose their `inputs`, which reads as unknown and so as pending.
+- **Before a version decides anything for an editor or a release (2b, 4b), the restore procedure carries it.** A restored database can hold versions below what its newer releases recorded, so a later change would read as delivered ([operations.md](../operations.md), section 7, path A; a restore isn't allowed today). Stage 4a amends that procedure: the restored tenant's releases lose their `inputs`, so no version reads as delivered. **Pending as a state (2.4, point 4) is read from versions alone; the marks only time a release.** A reader built for 2b doesn't take the selection's listing for the state.
 - Moves use the same rule through `type_orders`. The audit-log read and the 15-second margin stay in place until stage 4b is proven, then leave in a later cleanup.
 - Only the sweep starts an automatic release, never the fast path.
 
@@ -329,7 +329,7 @@ Three rounds without a PASS on one stage: stop.
 ### Stage 4a: automatic releases, built dark
 
 - **Depends on:** stage 1 deployed.
-- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters. (The worker's clearing of the pending marks is stage 1's.)
+- **Migration:** a new selection function that also lists tenants by pending shared state, with the three parameters, and leaves a tenant out of housekeeping where `housekeeping_off` is on (the switch of 3c). (The worker's clearing of the pending marks is stage 1's.)
 - **Accepted when:**
   - quiet period, maximum wait and minimum interval each hold in a test that moves the clock;
   - a publish that builds first carries the pending change, and no second release follows;
@@ -367,7 +367,7 @@ Three rounds without a PASS on one stage: stop.
 
 ### Cleanup
 
-After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes.
+After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes. The old selection, `worker_tenants_to_release`, and the sweep's fallback to it go too, once no deployed code calls it.
 
 **The grant itself can't simply go with it.** The same four columns of `audit_log` are what the limit on invitation emails reads (§4.4, `20261215120000_editor_invitations.sql`), and a column grant can't be withdrawn for moves alone. Einar approved the removal before this was known. Either the read stays for the invitations, or their limit first gets a source of its own; that is put to him at the cleanup. A revoke is made only once no deployed code, the rollback target included, reads what it takes away.
 
@@ -404,7 +404,7 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 | 2b | 2a live for 48 hours and 30 delivered releases over at least two tenants; every proof row for a requested entry agrees with its live status; every disagreement explained |
 | 3b | 3a live for 72 hours and at least 10 releases named by the preview, each one checked against the three invariants of stage 3a |
 | 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page |
-| 4b for `demo` | 2b and 3b active |
+| 4b for `demo` | 2b and 3b active; the sweep's log shows no fallback to the old selection, which would leave the switch without effect |
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
 | `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
 | Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
