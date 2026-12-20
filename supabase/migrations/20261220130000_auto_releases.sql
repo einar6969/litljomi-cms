@@ -14,9 +14,10 @@
 --   2. `housekeeping_off`: the tenant is not listed for a housekeeping release. It is listed for
 --      everything else, with the same row as before. Built here because it is this function's;
 --      stage 3c activates it. It counts only where `retention_expiry` is on too: without expiry the
---      housekeeping release is what takes withdrawn content out of public storage (§7.2). **What goes with that listing today:** the alert that a withdrawal is
---      unconfirmed an hour after the latest release (§7.4) is raised from this row, so stage 3c must
---      first have that alert from somewhere else (the plan, stage 3c).
+--      housekeeping release is what takes withdrawn content out of public storage (§7.2). **What
+--      goes with that listing today:** the alert that a withdrawal is unconfirmed an hour after the
+--      latest release (§7.4) is raised from this row, so stage 3c must first have that alert from
+--      somewhere else (the plan, stage 3c).
 --
 -- With no switch row it lists exactly what api.worker_tenants_to_release lists, row for row,
 -- whatever the three intervals are. 131_auto_releases compares the two over every listing reason.
@@ -154,8 +155,12 @@ begin
         ) as tried on tried.key = a.id::text
         where f.shared_releases and a.tenant_id = t.id and a.details_pending_since is not null
           and a.details_version > coalesce(tried.version, 0)
+          -- Through the revision to its entry, by their keys: entries has no index on
+          -- published_rev_id, and a join on it alone read all of a tenant's entries for each
+          -- reference when the planner's statistics were behind.
           and exists (select 1 from cms.revision_refs rr
-                      join cms.entries e on e.tenant_id = rr.tenant_id and e.published_rev_id = rr.revision_id
+                      join cms.revisions v on v.tenant_id = rr.tenant_id and v.id = rr.revision_id
+                      join cms.entries e on e.tenant_id = v.tenant_id and e.id = v.entry_id and e.published_rev_id = v.id
                       where rr.tenant_id = a.tenant_id and rr.target_asset_id = a.id and e.archived_at is null)
         union all
         select o.changed_at, o.pending_since

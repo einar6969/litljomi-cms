@@ -1850,13 +1850,13 @@ select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) fro
 
 **Step 9. Open again, one tenant at a time.**
 
-1. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
-2. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
-3. **The switches of decision 107, in both paths.** The restored database has the backup's: one turned on since is off, and **one taken back since is on again.** Read them, and Einar compares them with what he has activated and puts them right before any tenant is opened:
+1. **The switches of decision 107, in both paths, before the project is resumed:** the sweep's clearing away of files covers suspended tenants too. The restored database has the backup's: one turned on since is off, and **one taken back since is on again.** Read them, and Einar compares them with what he has activated and puts them right before any tenant is opened:
 
    ```sql
    select f.feature, coalesce(t.slug, 'all tenants') as tenant, f.created_at from cms.feature_switches f left join cms.tenants t on t.id = f.tenant_id order by 1, 2;
    ```
+2. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
+3. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
 4. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
 5. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
 6. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:

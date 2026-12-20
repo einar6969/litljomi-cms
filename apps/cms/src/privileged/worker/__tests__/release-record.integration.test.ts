@@ -389,7 +389,19 @@ describe('settling against a change made at the same moment (api.worker_settle_r
     // the keys of the recorded versions, the rows can come in id order by luck.)
     const isLast = async () =>
       (await ownerQuery<{ last: boolean }>('select (select ctid from cms.assets where id = $1) > all (select ctid from cms.assets where id = any($2::uuid[])) as last', [first, rest]))[0]!.last;
-    for (let i = 0; i < 200 && !(await isLast()); i++) await ownerQuery('update cms.assets set public_path = public_path where id = $1', [first]);
+    // An older snapshot held open keeps the space of replaced row versions from being used again, so
+    // each new version lands after the one before it; without it the first row could go round in
+    // freed places for ever.
+    const snapshot = await pgAs('owner');
+    try {
+      await snapshot.query('set transaction isolation level repeatable read');
+      await snapshot.query('select 1 from cms.tenants limit 1');
+      for (let i = 0; i < 100 && !(await isLast()); i++) {
+        for (const id of [...rest, first]) await ownerQuery('update cms.assets set public_path = public_path where id = $1', [id]);
+      }
+    } finally {
+      await closeClient(snapshot);
+    }
     expect(await isLast()).toBe(true);
 
     const holder = await pgAs('owner');
