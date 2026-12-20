@@ -1,0 +1,327 @@
+-- supabase/tests/database/130_site_proofs.test.sql
+-- What each site was shown to hold (20261220110000_site_proofs.sql; decision 107;
+-- docs/plans/publishing-architecture.md, sections 3.1 and 3.3, stage 2a; spec §4.3, §4.5, §7.4):
+--   1. api.worker_open_proofs: a delivered release only, from its own record, one row per active site,
+--      only ever forward.
+--   2. api.worker_claim_proofs: what is due and where, the delivery's own entries left to it.
+--   3. api.worker_record_proof and worker_record_order_proof: under the claim, for the same release
+--      and hash; the schedule and its end.
+--   4. api.worker_record_delivery_proofs: a delivery's outcomes.
+--   5. RLS, the cascade, and that api.publication_status reads none of it.
+-- The grants and policies are pinned exactly in 010_catalog. Two sessions at once, and the order in
+-- which rows are locked, are in site-proofs.integration.test.ts.
+--
+-- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx):
+--   labak  sites 5c01 and 5c02 active, 5c03 not
+--          entries c901..c904 news, c905 card; releases a9f1 #9001 and a9f2 #9002 delivered,
+--          a9f3 #9003 failed, a9f4 #9004 building
+--          #9001 added c901, c902 and removed c903; #9002 changed c901
+--          #9003 recorded a change of c904 and was never delivered
+--   demo   no site; entry c950; release a9f5 #9500 delivered, which added c950
+begin;
+\ir _helpers.sql
+select plan(76);
+
+create function tests.k(p_key text) returns uuid
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if p_key is null or p_key !~ '^[0-9a-f]{4}$' then
+    raise exception 'unknown key: %', coalesce(p_key, '<null>');
+  end if;
+  return ('00000000-0000-4000-8000-00000000' || p_key)::uuid;
+end;
+$$;
+create function tests.outcome(p_sql text) returns text
+language plpgsql
+set search_path = ''
+as $$
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end;
+$$;
+-- One proof as text: release, expectation, hash, status, attempts.
+create function tests.proof(p_site text, p_entry text) returns text
+language sql
+set search_path = ''
+as $$
+  select pg_catalog.concat_ws(' ', x.release_number, x.expect, coalesce(x.content_hash, '-'), x.status, x.attempts)
+  from cms.site_entry_proofs x where x.site_id = tests.k(p_site) and x.entry_id = tests.k(p_entry)
+$$;
+create function tests.order_proof(p_site text, p_type text) returns text
+language sql
+set search_path = ''
+as $$
+  select pg_catalog.concat_ws(' ', x.release_number, 'v' || coalesce(x.order_version::text, '-'), x.status, x.attempts)
+  from cms.site_order_proofs x where x.site_id = tests.k(p_site) and x.type = p_type
+$$;
+create function tests.gone(p_entry text) returns jsonb
+language sql
+set search_path = ''
+as $$ select pg_catalog.jsonb_build_object('entry_id', tests.k(p_entry), 'absent_checks',
+               '{"checks": [{"path": "/frettir", "expect": "absent"}], "ownPath": null}'::jsonb) $$;
+grant execute on function tests.k(text), tests.outcome(text), tests.proof(text, text), tests.order_proof(text, text),
+  tests.gone(text) to anon, authenticated, service_role;
+
+select tests.seed();
+
+insert into cms.entries (id, tenant_id, type, created_by)
+select tests.k(k), tests.tenant(t), ty, tests.persona(case when t = 'labak' then 'editor_labak' else 'editor_demo' end)
+from (values ('c901', 'labak', 'news'), ('c902', 'labak', 'news'), ('c903', 'labak', 'news'), ('c904', 'labak', 'news'),
+             ('c905', 'labak', 'card'), ('c950', 'demo', 'news')) as v (k, t, ty);
+insert into cms.sites (id, tenant_id, base_url, revalidate_url, webhook_secret_ref, active)
+select tests.k(k), tests.tenant('labak'), 'https://' || k || '.example.is', 'https://' || k || '.example.is/api', gen_random_uuid(), a
+from (values ('5c01', true), ('5c02', true), ('5c03', false)) as v (k, a);
+insert into cms.releases (id, tenant_id, number, status, bundle_path, delivered_at, inputs)
+select tests.k(k), tests.tenant(t), n, s, case when s = 'delivered' then 'b/' || n || '.json' end,
+       case when s = 'delivered' then now() - interval '1 hour' end, '{"assets": {}, "order": {"card": 7}}'::jsonb
+from (values ('a9f1', 'labak', 9001, 'delivered'), ('a9f2', 'labak', 9002, 'delivered'), ('a9f3', 'labak', 9003, 'failed'),
+             ('a9f4', 'labak', 9004, 'building'), ('a9f5', 'demo', 9500, 'delivered')) as v (k, t, n, s);
+insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash)
+select tests.tenant(t), tests.k(r), tests.k(e), c, h
+from (values ('labak', 'a9f1', 'c901', 'added', 'h901-1'), ('labak', 'a9f1', 'c902', 'added', 'h902-1'),
+             ('labak', 'a9f1', 'c903', 'removed', null), ('labak', 'a9f2', 'c901', 'changed', 'h901-2'),
+             ('labak', 'a9f3', 'c904', 'added', 'h904-3'), ('demo', 'a9f5', 'c950', 'added', 'h950')) as v (t, r, e, c, h);
+
+-- ---------------------------------------------------------------------------
+-- 1. Opening.
+select tests.act_as_service();
+select is(tests.outcome($$ select * from api.worker_open_proofs(null, '[]', '[]') $$),
+  '22023 p_release_id, p_absent and p_orders (arrays) are required', 'open: a null release is refused');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f1'), '{}', '[]') $$),
+  '22023 p_release_id, p_absent and p_orders (arrays) are required', 'open: p_absent must be an array');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f1'), '[]', null) $$),
+  '22023 p_release_id, p_absent and p_orders (arrays) are required', 'open: p_orders must be an array');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f1'), '[{"entry_id": "x", "absent_checks": {"checks": []}}]', '[]') $$),
+  '22023 p_absent holds a malformed element', 'open: an entry id that is not a uuid is refused');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f1'), jsonb_build_array(jsonb_build_object('entry_id', tests.k('c903'))), '[]') $$),
+  '22023 p_absent holds a malformed element', 'open: an element without checks is refused');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f1'), '[]', '[{"type": "card"}]') $$),
+  '22023 p_orders holds a malformed element', 'open: an order without pages is refused');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f1'), jsonb_build_array(tests.gone('c903'), tests.gone('c903')), '[]') $$),
+  '22023 an entry or a type is named twice', 'open: an entry named twice is refused');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('ffff'), '[]', '[]') $$), 'P0001 not_found', 'open: no such release');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f3'), '[]', '[]') $$), 'P0001 forbidden', 'open: a failed release opens nothing');
+select is(tests.outcome($$ select * from api.worker_open_proofs(tests.k('a9f4'), '[]', '[]') $$), 'P0001 forbidden', 'open: nor does one still building');
+select is((select count(*)::int from cms.site_entry_proofs), 0, 'open: the refusals wrote nothing');
+
+select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f1'), jsonb_build_array(tests.gone('c903'), tests.gone('c902')),
+                       '[{"type": "card", "pages": [{"path": "/", "ids": []}]}]') $$,
+  $$ values (6, 2) $$, 'open: three changed entries and one order, on each of the two active sites');
+select is(tests.proof('5c01', 'c901'), '9001 present h901-1 pending 0', 'open: an added entry is expected present, with the recorded hash');
+select is(tests.proof('5c02', 'c902'), '9001 present h902-1 pending 0', 'open: checks given for an entry the release did not remove are ignored');
+select is(tests.proof('5c01', 'c903'), '9001 absent - pending 0', 'open: a removed entry is expected absent');
+select is((select absent_checks from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c903')),
+  '{"checks": [{"path": "/frettir", "expect": "absent"}], "ownPath": null}'::jsonb, 'open: with its checks stored');
+select is((select count(*)::int from cms.site_entry_proofs where site_id = tests.k('5c03')), 0, 'open: an inactive site gets no row');
+select is(tests.order_proof('5c01', 'card'), '9001 v7 pending 0', 'open: the order names the version the release read');
+select is((select count(distinct tenant_id)::int from cms.site_entry_proofs), 1, 'open: every row is the release''s own tenant''s');
+select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f5'), '[]', '[{"type": "card", "pages": []}]') $$,
+  $$ values (0, 0) $$, 'open: a tenant with no active site gets no rows');
+
+-- Progress on the rows, to see what opening again does to it.
+select tests.act_as_owner();
+update cms.site_entry_proofs set status = 'unconfirmed', attempts = 10, first_failed_at = now(), claimed_at = now(), checked_at = now(),
+  last_error = '{"code": "x"}', next_attempt_at = now() where entry_id = tests.k('c901');
+update cms.site_entry_proofs set status = 'confirmed', attempts = 1 where entry_id = tests.k('c902');
+update cms.site_order_proofs set status = 'confirmed', attempts = 1;
+select tests.act_as_service();
+select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f1'), jsonb_build_array(tests.gone('c903')), '[{"type": "card", "pages": []}]') $$,
+  $$ values (0, 0) $$, 'open: the same release again opens nothing');
+select is(tests.proof('5c01', 'c902'), '9001 present h902-1 confirmed 1', 'open: and changes nothing');
+select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f2'), '[]', '[{"type": "card", "pages": [{"path": "/", "ids": []}]}]') $$,
+  $$ values (2, 2) $$, 'open: a newer release opens what it changed');
+select is(tests.proof('5c01', 'c901'), '9002 present h901-2 pending 0', 'open: the row moves forward to the new hash and starts over');
+select ok((select first_failed_at is null and next_attempt_at is null and claimed_at is null and checked_at is null and last_error is null
+           from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c901')), 'open: its schedule, claim and error are cleared');
+select is(tests.proof('5c01', 'c902'), '9001 present h902-1 confirmed 1', 'open: an entry the newer release did not change keeps its proof');
+select is(tests.order_proof('5c02', 'card'), '9002 v7 pending 0', 'open: the order starts over');
+select results_eq($$ select * from api.worker_open_proofs(tests.k('a9f1'), jsonb_build_array(tests.gone('c903')), '[{"type": "card", "pages": []}]') $$,
+  $$ values (0, 0) $$, 'open: an older release, opened late, moves nothing back');
+select is(tests.proof('5c01', 'c901'), '9002 present h901-2 pending 0', 'open: the newer row stands');
+
+-- A removed entry no checks were given for can never pass.
+select tests.act_as_owner();
+delete from cms.site_entry_proofs where entry_id = tests.k('c903');
+select tests.act_as_service();
+select is((select entries from api.worker_open_proofs(tests.k('a9f1'), '[]', '[]')), 2, 'open: a removed entry without checks is opened all the same');
+select is((select absent_checks ->> 'unchecked' from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c903')),
+  'true', 'open: as unchecked');
+
+-- ---------------------------------------------------------------------------
+-- 2. The claim.
+select is(tests.outcome($$ select * from api.worker_claim_proofs(null, 10) $$), '22023 p_now is required', 'claim: p_now is required');
+select is(tests.outcome($$ select * from api.worker_claim_proofs(now(), 0) $$), '22023 p_limit must be at least 1', 'claim: p_limit is at least 1');
+select is_empty($$ select * from api.worker_claim_proofs(now(), 10) $$, 'claim: nothing on a site that has not accepted the latest release');
+
+select tests.act_as_owner();
+insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, live_status)
+values (tests.k('a9f1'), tests.k('5c01'), tests.tenant('labak'), 'ok', 1, 'ok'),
+       (tests.k('a9f2'), tests.k('5c01'), tests.tenant('labak'), 'failed', 1, 'pending');
+select tests.act_as_service();
+select is_empty($$ select * from api.worker_claim_proofs(now(), 10) $$, 'claim: an older release accepted, the latest not, is not enough');
+select tests.act_as_owner();
+update cms.site_deliveries set notify_status = 'ok' where release_id = tests.k('a9f2');
+-- c901's own request is in the latest release; its delivery there has not been settled.
+insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, status, release_id)
+values (tests.k('e901'), tests.tenant('labak'), tests.k('c901'), 'publish', 1, tests.persona('editor_labak'), 'committed', tests.k('a9f2'));
+update cms.site_order_proofs set status = 'confirmed' where site_id = tests.k('5c02');
+select tests.act_as_service();
+
+create temporary table claimed on commit drop as select * from api.worker_claim_proofs(now(), 10);
+select results_eq($$ select kind, site_id, coalesce(entry_id::text, type) from claimed order by 1, 3 $$,
+  $$ values ('entry', tests.k('5c01'), tests.k('c903')::text), ('order', tests.k('5c01'), 'card') $$,
+  'claim: the due rows of the site that accepted the latest release; a requested entry is left to its delivery');
+select results_eq($$ select distinct current_release_number, bundle_path, previous_bundle_path, tenant_slug from claimed $$,
+  $$ values (9002, 'b/9002.json', 'b/9001.json', 'labak') $$, 'claim: with the release the site serves, and the one before it');
+select is_empty($$ select * from api.worker_claim_proofs(now(), 10) $$, 'claim: a claimed row is not claimed again');
+
+-- The delivery missed and will look again: still its own. Once it has given up, or passed, the row is claimed.
+select tests.act_as_owner();
+update cms.site_deliveries set live_status = 'not_confirmed', next_attempt_at = now() + interval '1 minute', first_failed_at = now()
+where release_id = tests.k('a9f2');
+select tests.act_as_service();
+select is_empty($$ select * from api.worker_claim_proofs(now(), 10) $$, 'claim: a delivery with a retry scheduled keeps its entry');
+select tests.act_as_owner();
+update cms.site_deliveries set next_attempt_at = null where release_id = tests.k('a9f2');
+select tests.act_as_service();
+select results_eq($$ select entry_id from api.worker_claim_proofs(now(), 10) $$, $$ values (tests.k('c901')) $$, 'claim: an exhausted delivery does not');
+
+-- A stale claim, a schedule, the limit, and whose sites count.
+select tests.act_as_owner();
+update cms.site_entry_proofs set claimed_at = now() - interval '421 seconds' where site_id = tests.k('5c01') and status = 'pending';
+update cms.site_order_proofs set claimed_at = now() - interval '419 seconds' where site_id = tests.k('5c01');
+select tests.act_as_service();
+select is((select count(*)::int from api.worker_claim_proofs(now(), 1)), 1, 'claim: at most p_limit');
+select is((select count(*)::int from api.worker_claim_proofs(now(), 10)), 1, 'claim: a claim older than 420 s is stale, a younger one is not');
+select tests.act_as_owner();
+update cms.site_entry_proofs set claimed_at = null, next_attempt_at = '2026-12-20 12:10+00' where site_id = tests.k('5c01');
+select tests.act_as_service();
+select is_empty($$ select * from api.worker_claim_proofs('2026-12-20 12:09+00', 10) $$, 'claim: not before the next attempt is due');
+select tests.act_as_owner();
+update cms.tenants set status = 'suspended' where id = tests.tenant('labak');
+select tests.act_as_service();
+select is_empty($$ select * from api.worker_claim_proofs('2026-12-20 12:10+00', 10) $$, 'claim: nothing of a suspended tenant');
+select tests.act_as_owner();
+update cms.tenants set status = 'active' where id = tests.tenant('labak');
+update cms.sites set active = false where id = tests.k('5c01');
+select tests.act_as_service();
+select is_empty($$ select * from api.worker_claim_proofs('2026-12-20 12:10+00', 10) $$, 'claim: nothing on a site that is no longer active');
+select tests.act_as_owner();
+update cms.sites set active = true where id = tests.k('5c01');
+
+-- ---------------------------------------------------------------------------
+-- 3. One check's outcome. The claim is set by hand here: T1 is the caller's.
+update cms.site_entry_proofs set claimed_at = '2026-12-20 12:00+00', next_attempt_at = null where site_id = tests.k('5c01') and entry_id = tests.k('c901');
+create function tests.record(p_hash text, p_outcome text, p_now timestamptz default '2026-12-20 12:01+00',
+                             p_claim timestamptz default '2026-12-20 12:00+00', p_release text default 'a9f2')
+returns setof text
+language sql
+set search_path = ''
+as $$
+  select r.status || ' ' || r.attempts
+  from api.worker_record_proof(tests.k('5c01'), tests.k('c901'), p_claim, tests.k(p_release), p_hash, p_outcome, '{"code": "live_not_confirmed"}', p_now) r
+$$;
+create function tests.claim_again() returns void
+language sql
+set search_path = ''
+as $$ update cms.site_entry_proofs set claimed_at = '2026-12-20 12:00+00' where site_id = tests.k('5c01') and entry_id = tests.k('c901') $$;
+grant execute on function tests.record(text, text, timestamptz, timestamptz, text) to service_role;
+select tests.act_as_service();
+select is(tests.outcome($$ select tests.record('h901-2', 'fine') $$),
+  '22023 p_outcome must be confirmed, nothing_checked, missed, released or outdated', 'record: an unknown outcome is refused');
+select is_empty($$ select tests.record('h901-2', 'confirmed', p_claim => '2026-12-20 11:59+00') $$, 'record: nothing under another claim');
+select is_empty($$ select tests.record('h901-1', 'confirmed') $$, 'record: nothing for another hash than the row''s');
+select is_empty($$ select tests.record('h901-2', 'confirmed', p_release => 'a9f1') $$, 'record: nothing for another release than the row''s');
+select is(tests.proof('5c01', 'c901'), '9002 present h901-2 pending 0', 'record: the row is as it was');
+select results_eq($$ select tests.record('h901-2', 'missed') $$, array['pending 1'], 'record: a miss counts one attempt');
+select is((select next_attempt_at from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c901')),
+  '2026-12-20 12:02+00'::timestamptz, 'record: the next is due a minute later');
+select is_empty($$ select tests.record('h901-2', 'confirmed') $$, 'record: the claim is spent');
+select tests.act_as_owner();
+select tests.claim_again();
+select tests.act_as_service();
+select results_eq($$ select tests.record('h901-2', 'released', '2026-12-20 12:03+00') $$, array['pending 1'], 'record: a check that did not run counts no attempt');
+select is((select next_attempt_at from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c901')),
+  '2026-12-20 12:02+00'::timestamptz, 'record: and keeps the schedule');
+select tests.act_as_owner();
+select tests.claim_again();
+select tests.act_as_service();
+select results_eq($$ select tests.record('h901-2', 'outdated', '2026-12-20 12:03+00') $$, array['pending 1'], 'record: nor does one for content the site''s release no longer holds');
+select is((select next_attempt_at from cms.site_entry_proofs where site_id = tests.k('5c01') and entry_id = tests.k('c901')),
+  '2026-12-20 13:03+00'::timestamptz, 'record: which waits an hour unless a release reopens it');
+select tests.act_as_owner();
+update cms.site_entry_proofs set attempts = 9 where site_id = tests.k('5c01') and entry_id = tests.k('c901');
+select tests.claim_again();
+select tests.act_as_service();
+select results_eq($$ select tests.record('h901-2', 'missed', '2026-12-20 12:04+00') $$, array['unconfirmed 10'], 'record: the tenth miss ends it');
+select tests.act_as_owner();
+update cms.site_entry_proofs set attempts = 3, status = 'pending' where site_id = tests.k('5c01') and entry_id = tests.k('c901');
+select tests.claim_again();
+select tests.act_as_service();
+select results_eq($$ select tests.record('h901-2', 'missed', '2026-12-21 12:01+00') $$, array['unconfirmed 4'], 'record: and so does one 24 hours after the first');
+select tests.act_as_owner();
+update cms.site_entry_proofs set attempts = 3, status = 'pending' where site_id = tests.k('5c01') and entry_id = tests.k('c901');
+select tests.claim_again();
+select tests.act_as_service();
+select results_eq($$ select tests.record('h901-2', 'confirmed') $$, array['confirmed 4'], 'record: a pass confirms it');
+
+select tests.act_as_owner();
+update cms.site_order_proofs set claimed_at = '2026-12-20 12:00+00' where site_id = tests.k('5c01');
+select tests.act_as_service();
+select is_empty($$ select * from api.worker_record_order_proof(tests.k('5c01'), 'card', '2026-12-20 12:00+00', tests.k('a9f1'), 'confirmed', null, now()) $$,
+  'record order: nothing for another release than the row''s');
+select results_eq($$ select * from api.worker_record_order_proof(tests.k('5c01'), 'card', '2026-12-20 12:00+00', tests.k('a9f2'), 'missed', '{"code": "x"}', '2026-12-20 12:01+00') $$,
+  $$ values ('pending', 1) $$, 'record order: a miss is scheduled');
+select is_empty($$ select * from api.worker_record_order_proof(tests.k('5c01'), 'card', '2026-12-20 12:00+00', tests.k('a9f2'), 'confirmed', null, now()) $$,
+  'record order: the claim is spent');
+
+-- ---------------------------------------------------------------------------
+-- 4. A delivery's outcomes, on site 5c02 (c901 pending of #9002, c902 confirmed and c903 pending of #9001).
+select tests.act_as_owner();
+create function tests.delivered(p_release text, p_entry text, p_outcome text, p_hash text, p_site text default '5c02')
+returns table (entry_id uuid, release_number int, status text, attempts int)
+language sql
+set search_path = ''
+as $$
+  select * from api.worker_record_delivery_proofs(tests.k(p_release), tests.k(p_site),
+    pg_catalog.jsonb_build_array(pg_catalog.jsonb_build_object('entry_id', tests.k(p_entry), 'outcome', p_outcome, 'content_hash', p_hash, 'error', null)),
+    '2026-12-20 12:00+00')
+$$;
+grant execute on function tests.delivered(text, text, text, text, text) to service_role;
+select tests.act_as_service();
+select is(tests.outcome($$ select * from tests.delivered('a9f2', 'c901', 'released', 'h901-2') $$), '22023 p_results holds a malformed element',
+  'delivery: only an outcome of a check is taken');
+select is(tests.outcome($$ select * from tests.delivered('a9f3', 'c904', 'confirmed', 'h904-3') $$), 'P0001 forbidden', 'delivery: a delivered release only');
+select is(tests.outcome($$ select * from tests.delivered('a9f5', 'c950', 'confirmed', 'h950') $$), 'P0001 forbidden', 'delivery: a site of the release''s tenant only');
+select results_eq($$ select * from tests.delivered('a9f1', 'c901', 'confirmed', 'h901-1') $$, $$ values (tests.k('c901'), 9002, 'pending', 0) $$,
+  'delivery: an older release''s late result leaves the newer row as it is, and says which release it is about');
+select results_eq($$ select * from tests.delivered('a9f2', 'c901', 'confirmed', 'h901-1') $$, $$ values (tests.k('c901'), 9002, 'pending', 0) $$,
+  'delivery: a pass for another hash is not recorded');
+select results_eq($$ select * from tests.delivered('a9f2', 'c901', 'missed', null) $$, $$ values (tests.k('c901'), 9002, 'pending', 1) $$,
+  'delivery: a miss counts one attempt');
+select results_eq($$ select * from tests.delivered('a9f2', 'c901', 'confirmed', 'h901-2') $$, $$ values (tests.k('c901'), 9002, 'confirmed', 2) $$,
+  'delivery: the retry that passes confirms it');
+select results_eq($$ select * from tests.delivered('a9f2', 'c901', 'missed', null) $$, $$ values (tests.k('c901'), 9002, 'confirmed', 2) $$,
+  'delivery: a later miss does not undo a proof');
+select results_eq($$ select * from tests.delivered('a9f2', 'c905', 'confirmed', 'h905') $$, $$ values (tests.k('c905'), null::int, null::text, null::int) $$,
+  'delivery: an entry the release did not change has no proof, and gets none');
+
+-- ---------------------------------------------------------------------------
+-- 5. RLS, the status an editor sees, and the cascade.
+select tests.act_as(tests.persona('editor_labak'));
+select is((select count(*)::int from cms.site_entry_proofs) + (select count(*)::int from cms.site_order_proofs), 8, 'an editor reads their own tenant''s proofs');
+select tests.act_as(tests.persona('editor_demo'));
+select is((select count(*)::int from cms.site_entry_proofs) + (select count(*)::int from cms.site_order_proofs), 0, 'and another tenant''s editor none');
+select tests.act_as_owner();
+select ok(pg_get_viewdef('api.publication_status'::regclass) !~ 'proofs', 'no status an editor sees reads a proof');
+delete from cms.publish_requests where entry_id = tests.k('c901');
+delete from cms.entries where id = tests.k('c901');
+select is((select count(*)::int from cms.site_entry_proofs where entry_id = tests.k('c901')), 0, 'an entry''s proofs go with its permanent deletion');
+
+select * from finish();
+rollback;

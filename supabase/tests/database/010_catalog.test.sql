@@ -3,7 +3,7 @@
 -- that need tables.
 begin;
 \ir _helpers.sql
-select plan(61);
+select plan(69);
 
 select has_schema('api');
 select has_schema('cms');
@@ -74,13 +74,14 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- admin_set_preview_detail from the list's contextual column, 125; admin_grant_editor and
 -- admin_revoke_editor from the editor invitations, 126, whose invitation_* are service_role only too,
 -- pinned there; worker_feature_enabled from the switches and worker_release_snapshot_v2,
--- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the
+-- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the five
+-- functions of the sites' proofs, 130; the
 -- same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 53,
-  'api holds the 53 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 58,
+  'api holds the 58 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -192,7 +193,8 @@ set search_path = ''
 as $$
   select array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
                'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
-               'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity']
+               'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
+               'site_entry_proofs', 'site_order_proofs']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
@@ -215,8 +217,9 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
   where n.nspname = 'cms' and c.relkind in ('r', 'p') and c.relname = any (tests.tenant_tables()) $$,
   array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
         'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
-        'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity'],
-  'tenant tables created so far: all eighteen of the §4.3 list');
+        'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
+        'site_entry_proofs', 'site_order_proofs'],
+  'tenant tables created so far: all twenty of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c
@@ -356,6 +359,40 @@ select set_eq($$ select p.proname::text from pg_proc p join pg_namespace n on n.
   array['assets_details_version', 'entries_bump_type_order', 'activity_force_actor', 'activity_entries',
         'activity_assets', 'activity_purged_items'],
   'the six new trigger functions are in private');
+
+-- ---------------------------------------------------------------------------
+-- Stage 2a (20261220110000_site_proofs): what each site was shown to hold. Read by members, written
+-- by the worker's functions, deleted by nobody. Their behaviour is in 130.
+select set_eq($$ select 'entry', * from tests.table_grants('cms.site_entry_proofs')
+                 union all select 'order', * from tests.table_grants('cms.site_order_proofs') $$,
+  $$ values ('entry', 'authenticated', 'SELECT'), ('entry', 'service_role', 'SELECT'), ('entry', 'service_role', 'INSERT'),
+            ('order', 'authenticated', 'SELECT'), ('order', 'service_role', 'SELECT'), ('order', 'service_role', 'INSERT') $$,
+  'the proofs: SELECT for authenticated; SELECT and INSERT for service_role; no table-level UPDATE, DELETE or TRUNCATE');
+select set_eq($$ select * from tests.column_privs('service_role', 'cms.site_entry_proofs') where priv = 'UPDATE' $$,
+  $$ select c, 'UPDATE' from unnest(array['release_id', 'release_number', 'expect', 'content_hash', 'absent_checks', 'status', 'attempts',
+       'first_failed_at', 'next_attempt_at', 'claimed_at', 'checked_at', 'last_error', 'updated_at']) as c $$,
+  'site_entry_proofs: service_role updates what its functions write, never the key or the tenant');
+select set_eq($$ select * from tests.column_privs('service_role', 'cms.site_order_proofs') where priv = 'UPDATE' $$,
+  $$ select c, 'UPDATE' from unnest(array['release_id', 'release_number', 'order_version', 'pages', 'status', 'attempts',
+       'first_failed_at', 'next_attempt_at', 'claimed_at', 'checked_at', 'last_error', 'updated_at']) as c $$,
+  'site_order_proofs: the same');
+select is_empty($$ select * from tests.column_privs('authenticated', 'cms.site_entry_proofs')
+                   union all select * from tests.column_privs('authenticated', 'cms.site_order_proofs')
+                   union all select * from tests.column_privs('anon', 'cms.site_entry_proofs')
+                   union all select * from tests.column_privs('anon', 'cms.site_order_proofs') $$,
+  'the proofs: no column INSERT or UPDATE for authenticated or anon');
+select policies_are('cms', 'site_entry_proofs', array['site_entry_proofs_select_member'], 'site_entry_proofs: one select policy for members');
+select policies_are('cms', 'site_order_proofs', array['site_order_proofs_select_member'], 'site_order_proofs: one select policy for members');
+select is_empty($$ select tablename, policyname from pg_catalog.pg_policies
+                   where schemaname = 'cms' and tablename in ('site_entry_proofs', 'site_order_proofs')
+                     and (qual !~ 'memberships' or qual ilike '%platform_admins%') $$,
+  'and it is the membership, with no platform-admin clause');
+select set_eq($$ select p.proname::text, g from pg_catalog.pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+                        tests.function_grantees(p.oid::regprocedure) g
+                 where n.nspname = 'api' and p.proname ~ 'proof' $$,
+  $$ select f, g from unnest(array['worker_open_proofs', 'worker_claim_proofs', 'worker_record_proof', 'worker_record_order_proof',
+                                   'worker_record_delivery_proofs']) as f, unnest(array['postgres', 'service_role']) as g $$,
+  'the five functions of the proofs: service_role only');
 
 select * from finish();
 rollback;
