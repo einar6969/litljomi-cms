@@ -6,14 +6,15 @@
 --   3. Dark: with no switch row the new claim is today's, rows and effects; a row for one tenant
 --      changes that tenant only; with the switch for all, the claim takes what the preview named.
 --   4. The alert at the deadline, once per release and site.
---   5. What is kept of a deleted bundle, and the functions that name no deleted one.
+--   5. What is kept of a deleted bundle, and what is known of it when its bundle can't be read.
+--   5b. The record of what the rule named (cms.release_expiries), once per release.
 --   6. The withdrawal alert of §7.4 without the housekeeping listing.
 -- The files, the sites and the worker run in retention-expiry.integration.test.ts.
 --
 -- Every time is an offset in minutes from T = now(). Ids are the md5 of a name (tests.id).
 begin;
 \ir _helpers.sql
-select plan(85);
+select plan(104);
 
 create function tests.id(p_name text) returns uuid language sql set search_path = ''
 as $$ select pg_catalog.md5(p_name)::uuid $$;
@@ -59,7 +60,7 @@ $$;
 create function tests.preview(p_minutes numeric, p_key text default null) returns text
 language sql set search_path = ''
 as $$
-  select pg_catalog.string_agg(pg_catalog.substr(p.tenant_slug, 5) || '#' || p.release_number || ' ' || p.reason || ' m' || p.media_count
+  select pg_catalog.string_agg(pg_catalog.substr(p.tenant_slug, 5) || '#' || p.release_number || ' ' || p.reason || ' m' || pg_catalog.cardinality(p.asset_ids)
            || case when p.unsettled_site_ids <> '{}' then '!' || pg_catalog.cardinality(p.unsettled_site_ids) else '' end
            || case when p.today then '*' else '' end, ', ' order by p.tenant_slug, p.release_number)
   from api.worker_release_expiry_preview(tests.at(p_minutes)) p
@@ -117,26 +118,26 @@ begin
   return v_n;
 end;
 $$;
--- Where a claim for every tenant and the preview disagree, at a clock: a release, or its count of files.
+-- Where a claim for every tenant and the preview disagree, at a clock: a release, or its files.
 create function tests.mismatch(p_minutes numeric) returns text language plpgsql set search_path = ''
 as $$
 declare v_diff text;
 begin
   begin
-    with named as (select p.release_id, p.media_count from api.worker_release_expiry_preview(tests.at(p_minutes)) p),
-    taken as (select c.release_id, pg_catalog.count(c.asset_id)::int as media_count from api.worker_claim_release_cleanup_v2(tests.at(p_minutes), 100) c group by 1)
+    with named as (select p.release_id, p.asset_ids from api.worker_release_expiry_preview(tests.at(p_minutes)) p),
+    taken as (select c.release_id, coalesce(pg_catalog.array_agg(c.asset_id order by c.asset_id) filter (where c.asset_id is not null), '{}') as asset_ids from api.worker_claim_release_cleanup_v2(tests.at(p_minutes), 100) c group by 1)
     select pg_catalog.string_agg(row(n.*, t.*)::text, ' ') into v_diff
     from named n full join taken t on t.release_id = n.release_id
-    where n.media_count is distinct from t.media_count and n.release_id <> tests.id('o/1');
+    where n.asset_ids is distinct from t.asset_ids and n.release_id <> tests.id('o/1');
     raise exception using errcode = 'ZZ999';
   exception when sqlstate 'ZZ999' then null;
   end;
   return v_diff;
 end;
 $$;
--- The path a retry of the tenant's latest release is given for the release before it.
+-- What is known of the bundle of the release before <key>/2: its path, or 'none'.
 create function tests.before(p_key text) returns text language sql set search_path = ''
-as $$ select coalesce(r.previous_bundle_path, 'none') from api.worker_deliveries_to_retry(tests.at(1)) r where r.tenant_id = tests.id(p_key) and r.withdrawal is null $$;
+as $$ select coalesce((select k.bundle_path from api.worker_previous_entries(tests.id(p_key || '/2')) k), 'none') $$;
 -- A tenant whose #2 withdrew something from #1, p_minutes ago: an entry, a file, or nothing.
 create function tests.withdrawing(p_key text, p_minutes numeric, p_what text) returns void language plpgsql set search_path = ''
 as $$
@@ -175,14 +176,13 @@ insert into fns values
   ('api.worker_previous_entries(uuid)', 's', array['search_path=""']),
   ('api.worker_unconfirmed_withdrawals(timestamptz)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']),
   ('api.worker_mark_withdrawal_alerted(uuid,uuid,timestamptz)', 'v', array['search_path=""']),
-  ('api.worker_deliveries_to_retry(timestamptz)', 's', array['search_path=""']),
-  ('api.worker_entry_check_candidates(uuid)', 's', array['search_path=""', 'plan_cache_mode=force_generic_plan']);
+  ('api.worker_record_release_expiry(timestamptz)', 'v', array['search_path=""']);
 select is_empty($$ select f.sig from fns f left join pg_catalog.pg_proc p on p.oid = to_regprocedure(f.sig)
   where p.oid is null or p.prosecdef or p.provolatile <> f.vol or p.proconfig is distinct from f.plan $$,
   'the functions exist, security invoker, search_path pinned, the ones that only read stable');
 select is_empty($$ select f.sig, a.grantee from fns f join pg_catalog.pg_proc p on p.oid = to_regprocedure(f.sig), pg_catalog.aclexplode(p.proacl) a
   where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'service_role') $$, 'nobody but service_role and the owner may call them');
-select is((select count(*)::int from fns f where has_function_privilege('service_role', f.sig, 'execute')), 10, 'and service_role may');
+select is((select count(*)::int from fns f where has_function_privilege('service_role', f.sig, 'execute')), 9, 'and service_role may');
 select set_eq($$ select a.attname::text from pg_catalog.pg_attribute a
   where a.attrelid = 'cms.releases'::regclass and a.attname in ('expiry_alerted_sites', 'kept_entries')
     and has_column_privilege('service_role', 'cms.releases', a.attname, 'update')
@@ -300,7 +300,32 @@ update cms.feature_switches set tenant_id = null;
 select tests.act_as_service();
 select is(tests.taken('worker_claim_release_cleanup_v2', 0), 'b#1 d#1 e#1 e#2 f#1 f#2 g#1 h#1 i#1 l#1 o#2 o#3 p#1 p#2 p#3',
   'the switch for all: what the preview names, but the running claim on o#1');
-select is_empty($$ select m from clocks where tests.mismatch(m) is not null $$, 'and, at every clock, the same releases with as many files as the preview counted');
+select is_empty($$ select m from clocks where tests.mismatch(m) is not null $$, 'and, at every clock, the same releases with the very files the preview named');
+
+-- ---------------------------------------------------------------------------
+-- 5b. The record. Nothing is recorded by the preview; the first call writes, at its own clock.
+select is((select count(*)::int from cms.release_expiries), 0, 'the preview and the claim recorded nothing');
+create temporary table first_named on commit drop as select * from api.worker_record_release_expiry(tests.at(0));
+select set_eq($$ select release_id, successor_number, successor_delivered_at, reason, unsettled_site_ids, asset_ids from first_named $$,
+  $$ select release_id, successor_number, successor_delivered_at, reason, unsettled_site_ids, asset_ids from api.worker_release_expiry_preview(tests.at(0)) $$,
+  'the first record returns what the preview names');
+select set_eq($$ select release_id, tenant_id, release_number, successor_number, successor_delivered_at, named_at, created_at, reason, unsettled_site_ids, asset_ids from cms.release_expiries $$,
+  $$ select release_id, tenant_id, release_number, successor_number, successor_delivered_at, tests.at(0), now(), reason, unsettled_site_ids, asset_ids from first_named $$,
+  'and that is what it wrote, with the clock the rule was read at');
+select results_eq($$ select successor_number, successor_delivered_at, reason, unsettled_site_ids, asset_ids from cms.release_expiries where release_id = tests.id('d/1') $$,
+  $$ values (2, tests.at(-130), 'deadline'::text, array[tests.id('d/s1')], array[tests.id('d:old')]) $$, 'one at the deadline: its successor, its sites and its files');
+select is_empty($$ select * from api.worker_record_release_expiry(tests.at(0)) $$, 'the next minute: nothing');
+select is((select string_agg(substr(tenant_slug, 5) || release_number || reason, ' ' order by tenant_slug) from api.worker_record_release_expiry(tests.at(30)) where tenant_slug like 'lok-%'),
+  'a1settled c1deadline h2settled j1deadline q1deadline', 'later, only what has fallen due since');
+select is((select count(*)::int from cms.release_expiries e join first_named f on f.release_id = e.release_id where e.named_at = tests.at(0)),
+  (select count(*)::int from first_named), 'and the first rows stay as they were');
+select throws_ok($$ update cms.release_expiries set reason = 'settled' $$, '42501', null, 'the worker can''t change a row');
+select throws_ok($$ delete from cms.release_expiries $$, '42501', null, 'nor delete one');
+select tests.act_as(tests.persona('editor_labak'));
+select throws_ok($$ select 1 from cms.release_expiries $$, '42501', null, 'an editor has nothing on the table');
+select throws_ok($$ select * from api.worker_record_release_expiry(now()) $$, '42501', null, 'nor on the function');
+select tests.act_as_service();
+select throws_ok($$ select * from api.worker_record_release_expiry(null) $$, '22023', 'p_now is required', 'a null clock is refused');
 
 -- ---------------------------------------------------------------------------
 -- 4. The alert at the deadline. Now the claims are made for good, at T + 30 minutes.
@@ -333,21 +358,33 @@ select throws_ok($$ select api.worker_keep_release_entries(tests.id('e/2'), '[]'
 select throws_ok($$ select api.worker_keep_release_entries(tests.id('e/2'), '{"news": 1}') $$, '22023', null, 'nor a type that is no list');
 select results_eq($$ select * from api.worker_previous_entries(tests.id('e/3')) $$,
   $$ values (2, null::text, '{"news": [{"id": "e2", "slug": "b", "sortAt": null}]}'::jsonb, '{}'::jsonb) $$, 'what is known of the release before the latest');
+-- An entry deleted for good leaves it, with its tombstone.
+select tests.act_as_owner();
+update cms.releases set kept_entries = jsonb_build_object('news', jsonb_build_array(jsonb_build_object('id', tests.id('x1'), 'slug', 'jon-jonsson'), jsonb_build_object('id', tests.id('x2'), 'slug', 'b')),
+  'page', jsonb_build_array(jsonb_build_object('id', tests.id('x3')))) where id = tests.id('e/2');
+select tests.act_as_service();
+insert into cms.purged_items (tenant_id, id, kind) values (tests.id('e'), tests.id('x1'), 'entry'), (tests.id('e'), tests.id('x3'), 'entry'), (tests.id('f'), tests.id('x2'), 'entry'), (tests.id('e'), tests.id('x2'), 'asset');
+select is((select kept_entries from cms.releases where id = tests.id('e/2')),
+  jsonb_build_object('news', jsonb_build_array(jsonb_build_object('id', tests.id('x2'), 'slug', 'b')), 'page', '[]'::jsonb),
+  'an entry deleted for good is taken out of what is kept; another tenant''s, or a file, takes out nothing');
 select is_empty($$ select * from api.worker_previous_entries(tests.id('m/1')) $$, 'nothing before a tenant''s first release');
 -- A retry of the latest release, at each step of the deletion of the one before it.
 select tests.act_as_owner();
 update cms.site_deliveries set last_error = '{"withdrawals": [{"entryId": "w1", "requestIds": [], "checks": [{"path": "/x", "expect": "absent"}], "ownPath": "/x"}], "withdrawn": ["w0"]}'
 where release_id = tests.id('c/2');
 select tests.act_as_service();
-select is(tests.before('c'), 'none', 'the release before is claimed for deletion: a retry is given no path');
+select is(tests.before('c'), 'none', 'the release before is claimed for deletion: its bundle is no longer to be read');
 select results_eq($$ select bundle_path, entries, withdrawals from api.worker_previous_entries(tests.id('c/2')) $$,
   $$ values (null::text, null::jsonb, jsonb_build_object(tests.id('c/s1'), '{"withdrawals": [{"entryId": "w1", "requestIds": [], "checks": [{"path": "/x", "expect": "absent"}], "ownPath": "/x"}], "withdrawn": ["w0"]}'::jsonb)) $$,
   'nothing was kept of it, and the checks its successor''s delivery stored are there');
 select is(api.worker_finish_release_cleanup(array[tests.id('c/1')], false), 1, 'the deletion fails with nothing kept');
 select is(tests.before('c'), 'lok-c/releases/1.json', 'and its bundle, which no one touched, is named again');
-select is((select bundle_path from api.worker_previous_entries(tests.id('c/2'))), 'lok-c/releases/1.json', 'to whoever asks');
+select is((select previous_bundle_path from api.worker_deliveries_to_retry(tests.at(1)) where tenant_id = tests.id('c') and withdrawal is null), 'lok-c/releases/1.json',
+  'the retry itself names it all along, so that code that can''t ask fails to read it and confirms nothing');
 select is(api.worker_finish_release_cleanup(array[tests.id('d/1')], true), 1, 'd''s is deleted');
-select is(tests.before('d'), 'none', 'no path for a cleaned one either: never an older release''s in its place');
+select is(tests.before('d'), 'none', 'nor is a cleaned one''s: and never an older release''s in its place');
+select is((select previous_bundle_path from api.worker_deliveries_to_retry(tests.at(1)) where tenant_id = tests.id('d') and withdrawal is null), 'lok-d/releases/1.json',
+  'which the retry names still');
 select tests.act_as_owner();
 update cms.releases set kept_entries = '{}' where id = tests.id('c/1');
 select is(tests.before('c'), 'none', 'nor for one whose entries were kept before a deletion that failed half way');
@@ -383,6 +420,16 @@ select results_eq($$ select notify_status, live_status, notify_attempts, next_at
   'a site with no record gets one that says nothing was checked');
 select is((select count(*)::int from api.worker_deliveries_to_retry(tests.at(1)) where release_id = tests.id('ug/2')), 1, 'and is still delivered to');
 select is(api.worker_mark_withdrawal_alerted(tests.id('uf/2'), tests.id('uf/s1'), now()), false, 'a confirmed delivery is left alone');
+select is(api.worker_mark_withdrawal_alerted(tests.id('uh/2'), tests.id('uh/s1'), now()), false, 'a site no earlier release reached is not marked');
+select is_empty($$ select 1 from cms.site_deliveries where tenant_id = tests.id('uh') $$, 'and gets no row, which would pass for its first delivery');
+-- What a run can check replaces a state that says only that nothing was.
+create temporary table checks (w jsonb) on commit drop;
+insert into checks select jsonb_build_object('withdrawals', jsonb_build_array(jsonb_build_object('entryId', tests.id('ug/e'), 'checks', '[{"path": "/x", "expect": "absent"}]'::jsonb)));
+select lives_ok($$ select api.worker_record_delivery(tests.id('ug/2'), tests.id('ug/s1'), 'pending', null, (select w from checks), tests.at(2)) $$, 'a run stores its checks');
+select results_eq($$ select last_error #>> '{withdrawals,0,checks,0,path}', last_error ? 'withdrawal_alerted', live_status, next_attempt_at from cms.site_deliveries where release_id = tests.id('ug/2') $$,
+  $$ values ('/x', true, 'pending', tests.at(7)) $$, 'in place of the mark''s `unchecked`, with the mark still there');
+select is_empty($$ select * from api.worker_record_delivery(tests.id('ua/2'), tests.id('ua/s1'), 'pending', null, (select w from checks), tests.at(2)) $$,
+  'a state that holds checks is kept as it is');
 select throws_ok($$ select api.worker_mark_withdrawal_alerted(tests.id('ua/2'), tests.id('ub/s1'), now()) $$, 'P0001', 'forbidden', 'another tenant''s site is refused');
 select throws_ok($$ select api.worker_mark_withdrawal_alerted(tests.id('f/2'), tests.id('f/s1'), now()) $$, 'P0001', 'not_found', 'and a release that was not delivered');
 select tests.act_as_owner();

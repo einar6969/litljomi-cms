@@ -53,8 +53,8 @@
 //      `delivery` with the `media-public` objects no remaining release references, failed builds'
 //      objects included (api.worker_claim_release_cleanup_v2; M3-06, §7.2). The hour is read at the
 //      options' clock. Where the switch `retention_expiry` is on, by expiry instead (decision 107;
-//      retention.ts); no switch is on yet. What that rule would delete is logged first, for every
-//      tenant, and never fails the sweep.
+//      retention.ts); no switch is on yet. What falls due by that rule is recorded first, for
+//      every tenant and once per release, and never fails the sweep.
 //   6. Items in the trash past their window (30 days, private.trash_window) are deleted for good,
 //      at most TRASH_PURGE_PER_SWEEP per sweep, oldest first, at the options' clock
 //      (api.worker_purge_expired; H2, docs-1.0:docs/plans/2026-12-03-trash.md section 5). The database
@@ -96,7 +96,7 @@ import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { checkProofs, openLostProofs } from './proof-checks';
 import { isMissingFunction } from './proofs';
-import { previewExpiry, removeExpiredReleaseFiles } from './retention';
+import { recordExpiry, removeExpiredReleaseFiles } from './retention';
 import { callRpc } from './rpc';
 
 /**
@@ -348,8 +348,8 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 4. Orphaned private originals.
   await removePrivateOrphans(db).catch(failed('private_orphans'));
 
-  // 5. Expired releases and the public media only they referenced; first, what expiry would name.
-  await previewExpiry(db, clockOf(options));
+  // 5. Expired releases and the public media only they referenced; first, what falls due by expiry is recorded.
+  await recordExpiry(db, clockOf(options));
   await removeExpiredReleaseFiles(db, { now: () => new Date(clockOf(options)) }).catch(failed('release_cleanup'));
 
   // 6. The trash past its window.

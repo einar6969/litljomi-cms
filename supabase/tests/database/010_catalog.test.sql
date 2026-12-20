@@ -3,7 +3,7 @@
 -- that need tables.
 begin;
 \ir _helpers.sql
-select plan(69);
+select plan(72);
 
 select has_schema('api');
 select has_schema('cms');
@@ -76,13 +76,13 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- pinned there; worker_feature_enabled from the switches and worker_release_snapshot_v2,
 -- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the seven
 -- functions of the sites' proofs, 130;
--- worker_tenants_to_release_v2 from the automatic releases, 131; the eight of retention by expiry, 132; the
+-- worker_tenants_to_release_v2 from the automatic releases, 131; the nine of retention by expiry, 132; the
 -- same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 69,
-  'api holds the 69 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 70,
+  'api holds the 70 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -195,7 +195,7 @@ as $$
   select array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
                'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
                'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
-               'site_entry_proofs', 'site_order_proofs']
+               'site_entry_proofs', 'site_order_proofs', 'release_expiries']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
@@ -219,8 +219,8 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
   array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
         'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
         'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
-        'site_entry_proofs', 'site_order_proofs'],
-  'tenant tables created so far: all twenty of the §4.3 list');
+        'site_entry_proofs', 'site_order_proofs', 'release_expiries'],
+  'tenant tables created so far: all twenty-one of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c
@@ -395,6 +395,19 @@ select set_eq($$ select p.proname::text, g from pg_catalog.pg_proc p join pg_nam
   $$ select f, g from unnest(array['worker_open_proofs', 'worker_claim_proofs', 'worker_record_proof', 'worker_record_order_proof',
                                    'worker_record_delivery_proofs', 'worker_releases_to_open', 'worker_record_second_look']) as f, unnest(array['postgres', 'service_role']) as g $$,
   'the seven functions of the proofs: service_role only');
+
+-- Stage 3a (20261220150000_retention_expiry): what the expiry rule named. The worker adds rows; nobody
+-- changes or deletes one, and no editor reads one. Its behaviour is in 132.
+select set_eq($$ select * from tests.table_grants('cms.release_expiries') $$,
+  $$ values ('service_role', 'SELECT'), ('service_role', 'INSERT') $$,
+  'release_expiries: SELECT and INSERT for service_role, nothing for anon or authenticated');
+select is_empty($$ select * from tests.column_privs('authenticated', 'cms.release_expiries')
+                   union all select * from tests.column_privs('service_role', 'cms.release_expiries') where priv <> 'INSERT'
+                   union all select * from tests.column_privs('anon', 'cms.release_expiries') $$,
+  'release_expiries: no column UPDATE for anyone');
+select ok((select c.relrowsecurity from pg_class c where c.oid = 'cms.release_expiries'::regclass)
+          and not exists (select 1 from pg_catalog.pg_policies where schemaname = 'cms' and tablename = 'release_expiries'),
+  'release_expiries: RLS on, and no policy lets an API role past it');
 
 select * from finish();
 rollback;

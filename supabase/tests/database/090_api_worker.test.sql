@@ -172,8 +172,9 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- The automatic releases (131_auto_releases).
             ('worker_tenants_to_release_v2', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])'),
             -- Retention by expiry (132_retention_expiry).
-            ('worker_release_expiry', 'TABLE(release_id uuid, tenant_id uuid, number integer, today boolean, due text, unsettled uuid[], newer integer)'),
-            ('worker_release_expiry_preview', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, reason text, unsettled_site_ids uuid[], media_count integer, today boolean)'),
+            ('worker_release_expiry', 'TABLE(release_id uuid, tenant_id uuid, number integer, today boolean, due text, unsettled uuid[], successor_number integer, successor_delivered_at timestamp with time zone, previous boolean, public_assets uuid[])'),
+            ('worker_release_expiry_preview', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, successor_number integer, successor_delivered_at timestamp with time zone, reason text, unsettled_site_ids uuid[], asset_ids uuid[], today boolean)'),
+            ('worker_record_release_expiry', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, successor_number integer, successor_delivered_at timestamp with time zone, reason text, unsettled_site_ids uuid[], asset_ids uuid[], today boolean)'),
             ('worker_claim_release_cleanup_v2', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, asset_id uuid, filename text, unsettled_site_ids uuid[], keep_entries boolean)'),
             ('worker_mark_expiry_alerted', 'void'),
             ('worker_keep_release_entries', 'boolean'),

@@ -14,13 +14,13 @@
 // `retention_expiry` is on, the claim follows the new rule: a release goes an hour after the next one
 // was delivered, once every active site is confirmed on something newer, and at two hours regardless,
 // with one alert per release and site (`release.expired_unsettled`). No switch is on yet, and without
-// one the claim is exactly today's. What the new rule would delete is measured for every tenant:
-// previewExpiry logs it beside the claim, and deletes nothing.
+// one the claim is exactly today's. What the new rule would delete is recorded for every tenant, once
+// per release when it first names it (recordExpiry; cms.release_expiries), and nothing is deleted for it.
 //
 // That rule can delete the release just before the latest, which a later check may ask about. So what
 // a check can see of it is stored on the release before its bundle is deleted (releaseEntries in
-// bundles.ts). Failing to store it does not keep a replaced release public: those checks then fail, and
-// confirm nothing.
+// bundles.ts). It is tried KEEP_TRIES times; failing that does not keep a replaced release public: one
+// alert is raised (`release.entries_not_kept`), and the checks that ask for it fail and confirm nothing.
 //
 // Paths are built here, through storage-paths, never taken from the database as strings: an asset
 // whose filename the build would refuse was never copied, so it has nothing to delete.
@@ -28,6 +28,7 @@ import type { SupabaseClient } from '../../lib/supabase/types';
 import { alert } from './alerts';
 import { supabaseReleaseStorage } from './build-release';
 import { readBundle, releaseEntries } from './bundles';
+import { failureCodeOf } from './failure-code';
 import { isMissingFunction } from './proofs';
 import { callRpc } from './rpc';
 import { deliveryBundlePath, publicMediaPath } from './storage-paths';
@@ -41,8 +42,12 @@ const REMOVE_BATCH = 1000;
 const DELIVERY = 'delivery';
 const MEDIA_PUBLIC = 'media-public';
 
-/** Releases the preview's log line names at most; the rest are counted. */
-export const PREVIEW_NAMED = 20;
+/** Releases one log line of recordExpiry names at most; the rest are counted, and all are in the table. */
+export const EXPIRY_NAMED = 20;
+
+/** How often the entries of a bundle about to be deleted are tried to be kept, and the pause between tries. */
+export const KEEP_TRIES = 3;
+export const KEEP_PAUSE_MS = 500;
 
 /** A row of api.worker_claim_release_cleanup_v2: a release's bundle (no asset) or one of its media objects. */
 type ClaimRow = {
@@ -58,14 +63,15 @@ type ClaimRow = {
   keep_entries?: boolean;
 };
 
-/** A row of api.worker_release_expiry_preview. */
-type PreviewRow = {
+/** A row of api.worker_record_release_expiry. */
+type NamedRow = {
   release_id: string;
   tenant_slug: string;
   release_number: number;
+  successor_number: number;
   reason: 'settled' | 'deadline';
   unsettled_site_ids: string[];
-  media_count: number;
+  asset_ids: string[];
   today: boolean;
 };
 
@@ -73,6 +79,8 @@ export type RetentionOptions = {
   /** The worker's clock, for the hour after delivery (§7.2); tests simulate time through it. */
   now?: () => Date;
   limit?: number;
+  /** The pause between two tries at keeping a release's entries (KEEP_PAUSE_MS); for tests. */
+  keepPauseMs?: number;
 };
 
 export type RetentionResult = {
@@ -83,27 +91,28 @@ export type RetentionResult = {
 };
 
 /**
- * Logs, in one line, what the new rule would delete now, of every tenant whatever its switch: ids,
- * numbers, reasons and counts, and whether today's rule deletes it too. Silent when it names nothing.
- * It reads only, and never throws.
+ * Records what the new rule would delete, of every tenant whatever its switch, once per release when
+ * the rule first names it (cms.release_expiries), and logs those in one line: ids, numbers, reasons
+ * and counts, and whether today's rule deletes it too. Silent on every other minute. Never throws.
  */
-export async function previewExpiry(db: SupabaseClient, now: string): Promise<void> {
+export async function recordExpiry(db: SupabaseClient, now: string): Promise<void> {
   try {
-    const rows = (await callRpc<PreviewRow[] | null>(db, 'worker_release_expiry_preview', { p_now: now })) ?? [];
+    const rows = (await callRpc<NamedRow[] | null>(db, 'worker_record_release_expiry', { p_now: now })) ?? [];
     if (rows.length === 0) return;
-    const named = rows.slice(0, PREVIEW_NAMED).map((r) => ({
+    const named = rows.slice(0, EXPIRY_NAMED).map((r) => ({
       tenant: r.tenant_slug,
       release: r.release_number,
       releaseId: r.release_id,
+      successor: r.successor_number,
       reason: r.reason,
       ...(r.unsettled_site_ids.length > 0 ? { unsettled: r.unsettled_site_ids } : {}),
-      media: r.media_count,
+      media: r.asset_ids.length,
       today: r.today,
     }));
-    console.info(`[cms-worker] retention preview ${JSON.stringify({ releases: rows.length, today: rows.filter((r) => r.today).length, named })}`);
+    console.info(`[cms-worker] retention: due by expiry ${JSON.stringify({ releases: rows.length, named })}`);
   } catch (error) {
-    if (isMissingFunction(error)) console.warn('[cms-worker] retention: the database has no api.worker_release_expiry_preview yet');
-    else console.error('[cms-worker] retention: the preview failed', error);
+    if (isMissingFunction(error)) console.warn('[cms-worker] retention: the database has no api.worker_record_release_expiry yet');
+    else console.error('[cms-worker] retention: what is due by expiry could not be recorded', error);
   }
 }
 
@@ -122,22 +131,27 @@ async function claim(db: SupabaseClient, args: { p_now: string; p_limit: number 
 async function alertUnsettled(db: SupabaseClient, row: ClaimRow): Promise<void> {
   const sites = row.unsettled_site_ids ?? [];
   if (sites.length === 0) return;
-  for (const siteId of sites) {
-    await alert('release.expired_unsettled', { tenantId: row.tenant_id, releaseId: row.release_id, number: row.release_number, siteId });
-  }
+  await Promise.all(sites.map((siteId) => alert('release.expired_unsettled', { tenantId: row.tenant_id, releaseId: row.release_id, number: row.release_number, siteId })));
   await callRpc(db, 'worker_mark_expiry_alerted', { p_release_id: row.release_id, p_site_ids: sites }).catch((error: unknown) => {
     console.error(`[cms-worker] retention: the alert of release ${row.release_id} could not be marked`, error);
   });
 }
 
 /** Stores what checks may still ask of the release, while its bundle is there. Never throws (see the top of this file). */
-async function keepEntries(db: SupabaseClient, row: ClaimRow): Promise<void> {
-  try {
-    const bundle = await readBundle(supabaseReleaseStorage(db), deliveryBundlePath(row.tenant_slug, row.release_number), row.tenant_slug, row.release_number);
-    await callRpc<boolean>(db, 'worker_keep_release_entries', { p_release_id: row.release_id, p_entries: releaseEntries(bundle).entries });
-  } catch (error) {
-    console.error(`[cms-worker] retention: nothing was kept of release ${row.release_number} of ${row.tenant_slug}`, error);
+async function keepEntries(db: SupabaseClient, row: ClaimRow, pauseMs: number): Promise<void> {
+  let last: unknown;
+  for (let attempt = 1; attempt <= KEEP_TRIES; attempt++) {
+    if (attempt > 1) await new Promise((resolve) => setTimeout(resolve, pauseMs));
+    try {
+      const bundle = await readBundle(supabaseReleaseStorage(db), deliveryBundlePath(row.tenant_slug, row.release_number), row.tenant_slug, row.release_number);
+      if (await callRpc<boolean>(db, 'worker_keep_release_entries', { p_release_id: row.release_id, p_entries: releaseEntries(bundle).entries })) return;
+      throw new Error('the release is no longer claimed');
+    } catch (error) {
+      last = error;
+      console.error(`[cms-worker] retention: the entries of release ${row.release_number} of ${row.tenant_slug} were not kept (try ${attempt} of ${KEEP_TRIES})`, error);
+    }
   }
+  await alert('release.entries_not_kept', { tenantId: row.tenant_id, releaseId: row.release_id, number: row.release_number, code: failureCodeOf(last) });
 }
 
 /**
@@ -154,10 +168,14 @@ export async function removeExpiredReleaseFiles(db: SupabaseClient, options: Ret
   if (releaseIds.length === 0) return { releaseIds, removed };
 
   try {
+    // Together, so that a slow alert or a second try holds the claim for as long as one takes.
+    await Promise.all(
+      rows
+        .filter((row) => row.asset_id === null)
+        .flatMap((row) => [alertUnsettled(db, row), ...(row.keep_entries ? [keepEntries(db, row, options.keepPauseMs ?? KEEP_PAUSE_MS)] : [])]),
+    );
     for (const row of rows) {
       if (row.asset_id === null) {
-        await alertUnsettled(db, row);
-        if (row.keep_entries) await keepEntries(db, row);
         removed.delivery.push(deliveryBundlePath(row.tenant_slug, row.release_number));
         continue;
       }
