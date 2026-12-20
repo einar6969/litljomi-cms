@@ -6,6 +6,10 @@
 //      builds; their requests are in no release, so step 2 builds them once the tenant's next build
 //      attempt is due (M3-02).
 //   1. Pending requests (and validating ones whose claim is older than 5 minutes) are processed.
+//   1b. The alert of §7.4: one `delivery.withdrawal_unconfirmed` per release and site that has not
+//      confirmed a withdrawing release, the tenant's latest, an hour after it
+//      (api.worker_unconfirmed_withdrawals), for every active tenant, whether or not step 2 lists it
+//      for a housekeeping release. Marked on the delivery before step 2 asks, so it is raised once.
 //   2. Every active tenant with committed requests in no release gets a release built, delivered
 //      and confirmed on its sites (api.worker_tenants_to_release_v2), unless its latest build failed
 //      and the next build attempt is not due yet. So does a tenant whose published entries were moved
@@ -19,9 +23,8 @@
 //      housekeeping release waits while a site's delivery of the withdrawing release is unsettled
 //      (its first live check not recorded yet, or a retry scheduled), for at most an hour after
 //      that delivery, so step 3's retries of it run (Thread E). When the hour ends with sites still
-//      unsettled, the selection names those not alerted yet, and the sweep raises one alert per
-//      release and site (`delivery.withdrawal_unconfirmed`), marks it on the delivery, and builds
-//      the housekeeping release. A delivered build is followed by at most MAX_FOLLOW_ON_BUILDS more
+//      unsettled, the housekeeping release is built anyway; the selection names the sites not alerted
+//      yet, which is none once step 1b has run and marked them. A delivered build is followed by at most MAX_FOLLOW_ON_BUILDS more
 //      while committed requests remain unreleased and the run has time (followOnBuilds, R13), as
 //      on the fast path; a build that did not deliver retries the tenant's deliveries as before.
 //   3. Deliveries of each tenant's latest delivered release that still need a notification or a
@@ -46,8 +49,10 @@
 //      (api.worker_private_orphans; M3-07).
 //   5. Releases older than the previous one, an hour after the newer delivery, are removed from
 //      `delivery` with the `media-public` objects no remaining release references, failed builds'
-//      objects included (api.worker_claim_release_cleanup; M3-06, §7.2). The hour is read at the
-//      options' clock.
+//      objects included (api.worker_claim_release_cleanup_v2; M3-06, §7.2). The hour is read at the
+//      options' clock. Where the switch `retention_expiry` is on, by expiry instead (decision 107;
+//      retention.ts); no switch is on yet. What that rule would delete is logged first, for every
+//      tenant, and never fails the sweep.
 //   6. Items in the trash past their window (30 days, private.trash_window) are deleted for good,
 //      at most TRASH_PURGE_PER_SWEEP per sweep, oldest first, at the options' clock
 //      (api.worker_purge_expired; H2, docs-1.0:docs/plans/2026-12-03-trash.md section 5). The database
@@ -67,7 +72,6 @@
 // its first failure (failure-code.ts; never a message) and an hour bucket of the sweep's clock: the
 // email goes out once per step and hour (incidentOf), so a step that fails every minute sends one
 // email an hour, not one a minute and not just one ever.
-import type { Bundle } from '@litljomi/cms-sdk';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { createAdminClient } from '../admin-client';
 import { alert } from './alerts';
@@ -83,14 +87,15 @@ import {
   type DeliveryOptions,
   type WithdrawalState,
 } from './deliver';
-import { readBundle } from './bundles';
+import { readBundle, readPrevious } from './bundles';
 import { checkEntriesBeforeSite } from './entry-checks';
 import { failureCodeOf } from './failure-code';
 import { removePrivateOrphans } from './media-orphans';
 import { processPendingRequests } from './process-request';
 import { checkProofs } from './proof-checks';
-import { removeExpiredReleaseFiles } from './retention';
-import { callRpc, WorkerRpcError } from './rpc';
+import { isMissingFunction } from './proofs';
+import { previewExpiry, removeExpiredReleaseFiles } from './retention';
+import { callRpc } from './rpc';
 
 /**
  * A building release older than this is failed by the sweep: the worker's maxDuration (300 s) plus
@@ -183,9 +188,6 @@ export type TenantToRelease = {
   unconfirmed_site_ids: string[] | null;
 };
 
-/** PostgREST's code for a function the schema cache does not have (as entry-checks.ts). */
-const MISSING_FUNCTION = 'PGRST202';
-
 /**
  * The tenants to build now (step 2). A database without the selection that knows automatic releases
  * (the app deployed before the migration) is asked the one before it, which lists the same tenants
@@ -201,7 +203,7 @@ async function tenantsToRelease(db: SupabaseClient, now: string): Promise<Tenant
     });
     return rows ?? [];
   } catch (error) {
-    if (!(error instanceof WorkerRpcError && error.code === MISSING_FUNCTION)) throw error;
+    if (!isMissingFunction(error)) throw error;
     console.warn('[cms-worker] sweep: the database has no api.worker_tenants_to_release_v2 yet; no automatic release is listed');
     return (await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release', { p_now: now })) ?? [];
   }
@@ -212,11 +214,14 @@ async function tenantsToRelease(db: SupabaseClient, now: string): Promise<Tenant
  * each marked on its delivery (W1), so neither a later listing (a housekeeping build that fails is
  * listed again on its retry schedule) nor the withdrawal's own retries raise it again. The
  * incident is the release and the site (incidentOf), so the email goes out once even when the mark
- * could not be written.
+ * could not be written. `raised` holds what this sweep raised already (release and site).
  */
-export async function alertUnconfirmedWithdrawal(db: SupabaseClient, row: TenantToRelease, options: DeliveryOptions): Promise<void> {
+export async function alertUnconfirmedWithdrawal(db: SupabaseClient, row: TenantToRelease, options: DeliveryOptions, raised: Set<string> = new Set()): Promise<void> {
   if (!row.unconfirmed_release_id) return;
   for (const siteId of row.unconfirmed_site_ids ?? []) {
+    const incident = `${row.unconfirmed_release_id}:${siteId}`;
+    if (raised.has(incident)) continue;
+    raised.add(incident);
     await alert('delivery.withdrawal_unconfirmed', {
       tenantId: row.tenant_id,
       releaseId: row.unconfirmed_release_id,
@@ -227,10 +232,28 @@ export async function alertUnconfirmedWithdrawal(db: SupabaseClient, row: Tenant
   }
 }
 
+/**
+ * Step 1b: raises the alert for every active tenant whose latest delivered release withdrew something
+ * that a site has not confirmed an hour later, whatever its switches. It starts no build. A database
+ * without the listing (the app deployed before the migration) leaves it to step 2's, as before.
+ */
+export async function alertUnconfirmedWithdrawals(db: SupabaseClient, options: DeliveryOptions, raised: Set<string>): Promise<void> {
+  let rows: TenantToRelease[];
+  try {
+    rows = (await callRpc<TenantToRelease[] | null>(db, 'worker_unconfirmed_withdrawals', { p_now: clockOf(options) })) ?? [];
+  } catch (error) {
+    if (!isMissingFunction(error)) throw error;
+    console.warn('[cms-worker] sweep: the database has no api.worker_unconfirmed_withdrawals yet');
+    return;
+  }
+  for (const row of rows) await alertUnconfirmedWithdrawal(db, row, options, raised);
+}
+
 /** The sweep's steps as `worker.step_failed` names them, with the wording of the log line. */
 const STEP_LABELS = {
   stale_releases: 'failing stale releases',
   pending_requests: 'processing pending requests',
+  unconfirmed_withdrawals: 'listing unconfirmed withdrawals',
   tenants_to_release: 'listing tenants to release',
   deliveries_to_retry: 'listing deliveries to retry',
   release: 'a release',
@@ -264,6 +287,10 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 1. Requests the fast path never processed (or left validating).
   await processPendingRequests().catch(failed('pending_requests'));
 
+  // 1b. Withdrawals unconfirmed after their hour, before anything is built over them.
+  const raised = new Set<string>();
+  await alertUnconfirmedWithdrawals(db, options, raised).catch(failed('unconfirmed_withdrawals'));
+
   // 2 and 3. Both selections are read first, at the same clock; then every tenant runs on its own,
   // concurrently: a tenant with no release to build retries its due deliveries at once, so one
   // tenant's build (and its pointer poll, up to 120 s) no longer delays another's retries (Task 29
@@ -288,7 +315,7 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
     ...listed.map(async (row) => {
       const tenantId = row.tenant_id;
       // alert() and the mark never reject.
-      await alertUnconfirmedWithdrawal(db, row, options);
+      await alertUnconfirmedWithdrawal(db, row, options, raised);
       let result: Awaited<ReturnType<typeof deliverTenant>>;
       try {
         result = await deliverTenant(tenantId, { ...options, db });
@@ -318,7 +345,8 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
   // 4. Orphaned private originals.
   await removePrivateOrphans(db).catch(failed('private_orphans'));
 
-  // 5. Expired releases and the public media only they referenced.
+  // 5. Expired releases and the public media only they referenced; first, what expiry would name.
+  await previewExpiry(db, clockOf(options));
   await removeExpiredReleaseFiles(db, { now: () => new Date(clockOf(options)) }).catch(failed('release_cleanup'));
 
   // 6. The trash past its window.
@@ -369,14 +397,16 @@ async function retryRelease(db: SupabaseClient, rows: RetryRow[], options: Deliv
   }
   if (first.bundle_path === null) throw new Error(`release ${first.release_number} of ${first.tenant_slug}: no bundle to retry`);
   const storage = supabaseReleaseStorage(db);
-  const read = (path: string, release: number | null): Promise<Bundle> => readBundle(storage, path, first.tenant_slug, release);
+  const bundle = await readBundle(storage, first.bundle_path, first.tenant_slug, first.release_number);
+  const { previous, stored } = await readPrevious(db, storage, first.release_id, first.previous_bundle_path, first.tenant_slug);
   const release: DeliveredRelease = {
     tenantId: first.tenant_id,
     tenantSlug: first.tenant_slug,
     releaseId: first.release_id,
     number: first.release_number,
-    bundle: await read(first.bundle_path, first.release_number),
-    previousBundle: first.previous_bundle_path ? await read(first.previous_bundle_path, null) : null,
+    bundle,
+    previousBundle: previous,
+    ...(stored ? { storedWithdrawals: stored } : {}),
     requests: first.requests.map((r) => ({ id: r.id, entryId: r.entry_id, action: r.action, wasDelivered: r.was_delivered })),
   };
   // Only the sites listed for retry (one deactivated since is skipped).

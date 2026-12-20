@@ -89,10 +89,13 @@ beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   handlers = {
     worker_fail_stale_releases: () => ({ data: STALE }),
+    worker_unconfirmed_withdrawals: () => ({ data: [] }),
     worker_tenants_to_release_v2: () => ({ data: [{ tenant_id: 't1' }] }),
     worker_deliveries_to_retry: () => ({ data: [] }),
+    worker_previous_entries: () => ({ data: [] }),
     worker_private_orphans: () => ({ data: [] }),
-    worker_claim_release_cleanup: () => ({ data: [] }),
+    worker_release_expiry_preview: () => ({ data: [] }),
+    worker_claim_release_cleanup_v2: () => ({ data: [] }),
     worker_claim_entry_checks: () => ({ data: [] }),
     worker_purge_expired: () => ({ data: [] }),
     worker_release_retry: () => ({ data: [{ status: 'failed', next_attempt_at: '2026-11-03T12:01:00Z', retries_exhausted: false }] }),
@@ -142,13 +145,15 @@ describe('runSweep', () => {
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
       'processPendingRequests',
+      'worker_unconfirmed_withdrawals',
       'worker_tenants_to_release_v2',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
       'worker_claim_proofs',
       'worker_private_orphans',
-      'worker_claim_release_cleanup',
+      'worker_release_expiry_preview',
+      'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
     ]);
   });
@@ -177,13 +182,15 @@ describe('runSweep', () => {
     expect(withoutRetryReads(order)).toEqual([
       'worker_fail_stale_releases',
       'processPendingRequests',
+      'worker_unconfirmed_withdrawals',
       'worker_tenants_to_release_v2',
       'worker_deliveries_to_retry',
       'deliverTenant t1',
       'worker_claim_entry_checks',
       'worker_claim_proofs',
       'worker_private_orphans',
-      'worker_claim_release_cleanup',
+      'worker_release_expiry_preview',
+      'worker_claim_release_cleanup_v2',
       'worker_purge_expired',
     ]);
   });
@@ -225,7 +232,7 @@ describe('runSweep', () => {
   });
 
   it('a failing retention step is reported like any other step (M3-06)', async () => {
-    handlers.worker_claim_release_cleanup = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
+    handlers.worker_claim_release_cleanup_v2 = () => ({ error: { code: '57014', message: 'canceling statement due to statement timeout' } });
 
     const error = await runSweep().then(
       () => null,
@@ -233,7 +240,7 @@ describe('runSweep', () => {
     );
 
     expect((error as AggregateError).errors.map((e: Error) => e.message)).toEqual([
-      'worker_claim_release_cleanup: 57014 canceling statement due to statement timeout',
+      'worker_claim_release_cleanup_v2: 57014 canceling statement due to statement timeout',
     ]);
   });
 
@@ -279,7 +286,7 @@ describe('runSweep', () => {
   });
 
   it('a failing step before it does not stop the purge of expired trash', async () => {
-    handlers.worker_claim_release_cleanup = () => ({ error: { code: '08006', message: 'connection failure' } });
+    handlers.worker_claim_release_cleanup_v2 = () => ({ error: { code: '08006', message: 'connection failure' } });
 
     await expect(runSweep(clock)).rejects.toThrow(AggregateError);
 
@@ -295,7 +302,7 @@ describe('runSweep', () => {
   it('reads retention at its clock: the hour after delivery is the database\'s to decide (M3-06)', async () => {
     await runSweep(clock);
 
-    expect(args.find((c) => c.fn === 'worker_claim_release_cleanup')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 20 });
+    expect(args.find((c) => c.fn === 'worker_claim_release_cleanup_v2')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z', p_limit: 20 });
   });
 
   it('reads the schedule at its clock: both selections get p_now (M3-02)', async () => {
@@ -460,6 +467,49 @@ describe('runSweep', () => {
       expect(confirmReleaseMock.mock.calls.map((c) => c[1].tenantId)).toEqual(['demo']);
     });
 
+    // Decision 107: retention by expiry may have deleted the release before the latest.
+    describe('a retry whose previous bundle is not there', () => {
+      const retried = async (known: unknown[]) => {
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [row('prufa', 3, 'sp1')] });
+        handlers.worker_previous_entries = () => ({ data: known });
+        await runSweep();
+        expect(args.find((a) => a.fn === 'worker_previous_entries')?.args).toEqual({ p_release_id: 'rel-prufa-3' });
+        return confirmReleaseMock.mock.calls[0]![1] as unknown as Record<string, unknown>;
+      };
+
+      it('has none when the release is the first', async () => {
+        const release = await retried([]);
+        expect(release.previousBundle).toBeNull();
+        expect(release).not.toHaveProperty('storedWithdrawals');
+      });
+
+      it('has what was kept of it', async () => {
+        const entries = { news: [{ id: 'e1', slug: 'a', sortAt: null }] };
+        const release = await retried([{ release_number: 2, entries, withdrawals: { sp1: { withdrawals: [], withdrawn: [] } } }]);
+        expect(release.previousBundle).toEqual({ entries });
+        expect(release).not.toHaveProperty('storedWithdrawals');
+      });
+
+      it('knows that it is gone when nothing was kept, with what each delivery stored', async () => {
+        const state = { withdrawals: [{ entryId: 'e1', requestIds: [], checks: [], ownPath: null }], withdrawn: ['e2'] };
+        const release = await retried([{ release_number: 2, entries: null, withdrawals: { sp1: state } }]);
+        expect(release.previousBundle).toBe('gone');
+        expect(release.storedWithdrawals).toEqual(new Map([['sp1', state]]));
+      });
+
+      it('a path that is given is read, and one that cannot be read fails the retry: nothing is checked without it', async () => {
+        handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+        handlers.worker_deliveries_to_retry = () => ({ data: [{ ...row('prufa', 3, 'sp1'), previous_bundle_path: 'prufa/releases/2.json' }] });
+        await expect(runSweep()).rejects.toThrow(AggregateError);
+        expect(confirmReleaseMock).not.toHaveBeenCalled();
+        bundles.set('prufa/releases/2.json', bundle('prufa', 2));
+        await runSweep();
+        expect((confirmReleaseMock.mock.calls[0]![1] as unknown as { previousBundle: unknown }).previousBundle).toEqual(bundle('prufa', 2));
+        expect(order).not.toContain('worker_previous_entries');
+      });
+    });
+
     // W1: a superseded release's unconfirmed withdrawals.
     const withdrawalRow = (tenant: string, release: number, site: string, latest: number) => ({
       ...row(tenant, release, site),
@@ -545,20 +595,61 @@ describe('runSweep', () => {
       handlers.worker_tenants_to_release_v2 = () => ({
         data: [row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1', 's2'] })],
       });
-      handlers.worker_record_delivery = () => ({ data: [] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ data: true });
 
       await runSweep(clock);
 
-      expect(args.filter((a) => a.fn === 'worker_record_delivery').map((a) => a.args)).toEqual(
-        ['s1', 's2'].map((siteId) => ({
-          p_release_id: 'rel-7',
-          p_site_id: siteId,
-          p_notify_status: null,
-          p_live_status: null,
-          p_error: { withdrawal_alerted: '2026-11-03T12:00:00.000Z' },
-          p_now: '2026-11-03T12:00:00.000Z',
-        })),
+      expect(args.filter((a) => a.fn === 'worker_mark_withdrawal_alerted').map((a) => a.args)).toEqual(
+        ['s1', 's2'].map((siteId) => ({ p_release_id: 'rel-7', p_site_id: siteId, p_now: '2026-11-03T12:00:00.000Z' })),
       );
+    });
+
+    // Decision 107, before stage 3c: the alert does not depend on the housekeeping listing.
+    const unconfirmed = row({ unconfirmed_release_id: 'rel-7', unconfirmed_release_number: 7, unconfirmed_site_ids: ['s1'] });
+
+    it('raises and marks it for a tenant nothing lists for a build, and builds nothing', async () => {
+      handlers.worker_fail_stale_releases = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [] });
+      handlers.worker_unconfirmed_withdrawals = () => ({ data: [unconfirmed] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ data: true });
+
+      await runSweep(clock);
+
+      expect(args.find((a) => a.fn === 'worker_unconfirmed_withdrawals')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+      expect(alertMock.mock.calls).toEqual([['delivery.withdrawal_unconfirmed', { tenantId: 'prufa', releaseId: 'rel-7', number: 7, siteId: 's1' }]]);
+      expect(args.filter((a) => a.fn === 'worker_mark_withdrawal_alerted')).toHaveLength(1);
+      expect(deliverTenantMock).not.toHaveBeenCalled();
+    });
+
+    it('raises it once when the housekeeping listing names the site too (a mark that could not be written)', async () => {
+      handlers.worker_fail_stale_releases = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [unconfirmed] });
+      handlers.worker_unconfirmed_withdrawals = () => ({ data: [unconfirmed] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ error: { code: '57014', message: 'timeout' } });
+
+      await runSweep(clock);
+
+      expect(alertMock.mock.calls.map((c) => c[0])).toEqual(['delivery.withdrawal_unconfirmed']);
+      expect(deliverTenantMock).toHaveBeenCalledWith('prufa');
+    });
+
+    it('is left to the housekeeping listing when the new one fails, or is not in the database yet', async () => {
+      vi.spyOn(console, 'warn').mockImplementation(() => {});
+      handlers.worker_fail_stale_releases = () => ({ data: [] });
+      handlers.worker_tenants_to_release_v2 = () => ({ data: [unconfirmed] });
+      handlers.worker_mark_withdrawal_alerted = () => ({ data: true });
+
+      handlers.worker_unconfirmed_withdrawals = () => ({ error: { code: 'PGRST202', message: 'Could not find the function' } });
+      await runSweep(clock);
+      expect(alertMock.mock.calls.map((c) => c[0])).toEqual(['delivery.withdrawal_unconfirmed']);
+
+      alertMock.mockClear();
+      handlers.worker_unconfirmed_withdrawals = () => ({ error: { code: '57014', message: 'timeout' } });
+      await expect(runSweep(clock)).rejects.toThrow(AggregateError);
+      expect(alertMock.mock.calls.map((c) => [c[0], c[1].step])).toEqual([
+        ['delivery.withdrawal_unconfirmed', undefined],
+        ['worker.step_failed', 'unconfirmed_withdrawals'],
+      ]);
     });
 
     it('raises nothing for a tenant listed without unconfirmed sites', async () => {
@@ -570,6 +661,17 @@ describe('runSweep', () => {
       expect(alertMock).not.toHaveBeenCalled();
       expect(deliverTenantMock.mock.calls.map((c) => c[0]).sort()).toEqual(['labak', 'prufa']);
     });
+  });
+
+  it('a preview of expiry that fails is logged and changes nothing (decision 107)', async () => {
+    handlers.worker_fail_stale_releases = () => ({ data: [] });
+    handlers.worker_release_expiry_preview = () => ({ error: { code: '57014', message: 'timeout' } });
+
+    await runSweep(clock);
+
+    expect(args.find((c) => c.fn === 'worker_release_expiry_preview')?.args).toEqual({ p_now: '2026-11-03T12:00:00.000Z' });
+    expect(order).toContain('worker_claim_release_cleanup_v2');
+    expect(alertMock).not.toHaveBeenCalled();
   });
 
   it('one tenant’s failing release does not stop the others', async () => {

@@ -18,7 +18,8 @@
 //   every check passed                          -> confirmed ("Birt á vef ✓")
 //   no page is checked for the type, media 200  -> nothing_checked ("Birt, ekki staðfest á vef")
 //   500, timeout, old hash, no marker           -> missed: one attempt, the next on M3-02's schedule
-//   the module's checks threw                   -> missed (checks_failed)
+//   the module's checks threw                   -> missed (checks_failed); so does one that asks for a
+//                                                  previous release nothing is known of (readPrevious)
 //   the published revision is not in the served release -> missed (not_in_release), nothing fetched
 //   the pointer names another release, or the site is inactive -> released: the claim is cleared,
 //                                                  no attempt counted, checked again next sweep
@@ -34,10 +35,10 @@ import { getModule } from '@/modules/registry';
 import type { SupabaseClient } from '../../lib/supabase/types';
 import { alert } from './alerts';
 import { supabaseReleaseStorage, type ReleaseStorage } from './build-release';
-import { readBundle, readPointer } from './bundles';
+import { readBundle, readPointer, readPrevious } from './bundles';
 import { clockOf, mediaPrefix, once, type DeliveryOptions, type WorkerSite } from './deliver';
 import { DEFAULT_TIMEOUT_MS, createPageFetcher, runLiveChecks, type LiveCheckFailure } from './live-check';
-import { liveTargets } from './live-targets';
+import { liveTargets, type PreviousRelease } from './live-targets';
 import { notifySite } from './notify';
 import { callRpc, WorkerRpcError } from './rpc';
 
@@ -153,7 +154,7 @@ async function checkSite(db: SupabaseClient, storage: Pick<ReleaseStorage, 'down
   // What the site serves now: the release the pointer names. Another release (the pointer moved
   // during the check) is checked by a later sweep, against that one.
   let bundle: Bundle;
-  let previousBundle: Bundle | null;
+  let previousBundle: PreviousRelease | null;
   try {
     const pointer = await readPointer(storage, first.tenant_slug);
     if (pointer.release !== first.release_number) {
@@ -162,7 +163,7 @@ async function checkSite(db: SupabaseClient, storage: Pick<ReleaseStorage, 'down
       return;
     }
     bundle = await readBundle(storage, first.bundle_path, first.tenant_slug, first.release_number);
-    previousBundle = first.previous_bundle_path ? await readBundle(storage, first.previous_bundle_path, first.tenant_slug, null) : null;
+    ({ previous: previousBundle } = await readPrevious(db, storage, first.release_id, first.previous_bundle_path, first.tenant_slug));
   } catch (error) {
     await releaseAll(db, rows, options);
     throw error;

@@ -38,6 +38,7 @@ const {
   markWithdrawalAlerted,
   releaseView,
 } = await import('../deliver');
+const { releaseEntries } = await import('../bundles');
 type DeliveredRelease = import('../deliver').DeliveredRelease;
 type StoredWithdrawal = import('../deliver').StoredWithdrawal;
 type WithdrawalState = import('../deliver').WithdrawalState;
@@ -1453,6 +1454,68 @@ describe('withdrawal state (W1)', () => {
   const current = bundle(3, [entry(E1, 'a', '2026-03-01T00:00:00.000Z')]);
   const previous = bundle(2, [entry(E1, 'a', '2026-03-01T00:00:00.000Z'), entry(E2, 'b', '2026-02-01T00:00:00.000Z')]);
 
+  // Decision 107: retention by expiry deletes the release before the latest while a retry may still ask.
+  describe('the release before is deleted', () => {
+    const requests = [
+      { id: 'q1', entryId: E1, action: 'publish' as const, wasDelivered: true },
+      { id: 'q2', entryId: E2, action: 'unpublish' as const, wasDelivered: true },
+    ];
+    const retry = (previousBundle: DeliveredRelease['previousBundle'], over: Partial<DeliveredRelease> = {}): DeliveredRelease => ({
+      tenantId: 't', tenantSlug: 'prufa', releaseId: 'rel-3', number: 3, bundle: current, previousBundle, requests, ...over,
+    });
+    const withSites = { rpc: async (fn: string, args: Record<string, unknown>) => (fn === 'worker_sites' ? { data: [workerSite()], error: null } : db.rpc(fn, args)) } as unknown as SupabaseClient;
+    const last = () => recorded.at(-1)!;
+    beforeEach(() => vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://media.example'));
+    afterEach(() => vi.unstubAllEnvs());
+
+    it('what is kept of a bundle gives the targets the bundle gave', () => {
+      const kept = releaseEntries(previous);
+      expect(kept.entries.news).toEqual([
+        { id: E1, slug: 'a', sortAt: '2026-03-01T00:00:00.000Z' },
+        { id: E2, slug: 'b', sortAt: '2026-02-01T00:00:00.000Z' },
+      ]);
+      expect(liveTargets(module, { bundle: current, previousBundle: kept, requests }, MEDIA)).toEqual(liveTargets(module, { bundle: current, previousBundle: previous, requests }, MEDIA));
+    });
+
+    it('nothing kept: a check that asks for it fails, and no withdrawal passes, not even one no site ever had', () => {
+      const all = liveTargets(module, { bundle: current, previousBundle: 'gone', requests: [...requests, { id: 'q3', entryId: E3, action: 'unpublish', wasDelivered: false }] }, MEDIA);
+      expect(all.map((t) => [t.entryId, t.failure])).toEqual([
+        [E1, 'checks_failed'],
+        [E2, 'withdrawal_unchecked'],
+        [E3, 'withdrawal_unchecked'],
+      ]);
+      const blind = { ...module, site: { news: { path: (e: SiteEntry) => `/n/${e.slug}`, checks: () => [{ path: '/n', expect: 'present' }] } } } as unknown as ModuleManifest;
+      expect(liveTargets(blind, { bundle: current, previousBundle: 'gone', requests: [requests[0]!] }, MEDIA)[0]).toMatchObject({ failure: null, checks: [{ path: '/n', expect: 'present' }] });
+    });
+
+    it('a withdrawal is then confirmed by the checks its own delivery stored, on that site', async () => {
+      const stored = { withdrawals: [{ entryId: E2, requestIds: ['q2'], checks: [{ path: '/n/b', expect: 'absent' as const }, { path: '/n', expect: 'absent' as const }], ownPath: '/n/b' }], withdrawn: [] };
+      const release = retry('gone', { requests: [requests[1]!], storedWithdrawals: new Map([['s', stored]]) });
+      await confirmRelease(withSites, release, clock, new Set(['s']));
+      expect(last()).toMatchObject({ p_live_status: 'ok', p_error: null });
+      expect([site.hits('/n/b') > 0, site.hits('/n') > 0]).toEqual([true, true]);
+
+      // Still on the site: the same checks miss, and are stored as they were.
+      site.pages.set('/n/b', { status: 200, html: html(releaseMeta(2), entryMarker(E2, 'h-' + E2)) });
+      await confirmRelease(withSites, release, clock, new Set(['s']));
+      expect(last()).toMatchObject({ p_live_status: 'not_confirmed', p_error: { withdrawals: stored.withdrawals, withdrawn: [] } });
+    });
+
+    it('without stored checks it stays unconfirmed, with nothing fetched for it', async () => {
+      const unchecked = { withdrawals: [{ entryId: E2, requestIds: ['q2'], checks: [], ownPath: null, unchecked: true as const }], withdrawn: [] };
+      for (const storedWithdrawals of [new Map(), new Map([['s', unchecked]])]) {
+        await confirmRelease(withSites, retry('gone', { requests: [requests[1]!], storedWithdrawals }), clock, new Set(['s']));
+        expect(last()).toMatchObject({ p_live_status: 'not_confirmed', p_error: { failures: [{ entryId: E2, reason: 'withdrawal_unchecked' }] } });
+      }
+      expect(site.hits('/n')).toBe(0);
+    });
+
+    it('one the site was already shown without stays confirmed', async () => {
+      await confirmRelease(withSites, retry('gone', { requests: [requests[1]!], storedWithdrawals: new Map([['s', { withdrawals: [], withdrawn: [E2] }]]) }), clock, new Set(['s']));
+      expect(last()).toMatchObject({ p_live_status: 'ok' });
+    });
+  });
+
   it('liveTargets marks a withdrawal it can check, and nothing else', () => {
     const targets = liveTargets(
       module,
@@ -1612,8 +1675,17 @@ describe('withdrawal state (W1)', () => {
     expect(mocks.alert).toHaveBeenCalledTimes(1);
   });
 
-  it('markWithdrawalAlerted: an annotation, with neither status', async () => {
-    await markWithdrawalAlerted(db, 'rel-17', 's', clock);
+  it('markWithdrawalAlerted: the mark of its own, or an annotation with neither status on a database without it', async () => {
+    const asked: unknown[] = [];
+    const withMark = { rpc: async (fn: string, args: unknown) => (asked.push([fn, args]), { data: true, error: null }) } as unknown as SupabaseClient;
+    await markWithdrawalAlerted(withMark, 'rel-17', 's', clock);
+    expect(asked).toEqual([['worker_mark_withdrawal_alerted', { p_release_id: 'rel-17', p_site_id: 's', p_now: '2026-11-03T12:00:00.000Z' }]]);
+
+    const without = {
+      rpc: async (fn: string, args: Record<string, unknown>) =>
+        fn === 'worker_mark_withdrawal_alerted' ? { data: null, error: { code: 'PGRST202', message: 'no function' } } : db.rpc(fn, args),
+    } as unknown as SupabaseClient;
+    await markWithdrawalAlerted(without, 'rel-17', 's', clock);
     expect(recorded).toEqual([
       { p_release_id: 'rel-17', p_site_id: 's', p_notify_status: null, p_live_status: null, p_error: { withdrawal_alerted: '2026-11-03T12:00:00.000Z' }, p_now: '2026-11-03T12:00:00.000Z' },
     ]);

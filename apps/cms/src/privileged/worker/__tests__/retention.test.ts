@@ -3,12 +3,15 @@
 // removes them per bucket, and marks the releases cleaned, or releases the claim when a removal
 // fails. The database side runs in 105_retention.test.sql and retention.integration.test.ts.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { RELEASES_PER_SWEEP, removeExpiredReleaseFiles } from '../retention';
+
+const calls: Array<{ fn: string; args: unknown }> = [];
+vi.mock('../alerts', () => ({ alert: async (event: string, args: unknown) => void calls.push({ fn: `alert ${event}`, args }) }));
+const { PREVIEW_NAMED, RELEASES_PER_SWEEP, previewExpiry, removeExpiredReleaseFiles } = await import('../retention');
 
 type Reply = { data?: unknown; error?: { code: string; message: string } };
 let replies: Record<string, Reply> = {};
 let removeError: Record<string, { message: string } | null> = {};
-const calls: Array<{ fn: string; args: unknown }> = [];
+let objects: Record<string, unknown> = {};
 const db = {
   rpc: vi.fn(async (fn: string, args: unknown) => {
     calls.push({ fn, args });
@@ -17,6 +20,10 @@ const db = {
   }),
   storage: {
     from: (bucket: string) => ({
+      download: async (path: string) => {
+        calls.push({ fn: 'storage.download', args: path });
+        return path in objects ? { data: new Blob([JSON.stringify(objects[path])]), error: null } : { data: null, error: new Error(`no ${path}`) };
+      },
       remove: async (names: string[]) => {
         calls.push({ fn: 'storage.remove', args: { bucket, names } });
         return { data: [], error: removeError[bucket] ?? null };
@@ -38,12 +45,13 @@ beforeEach(() => {
   calls.length = 0;
   replies = {};
   removeError = {};
+  objects = {};
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 
 describe('removeExpiredReleaseFiles', () => {
   it('claims at the given clock, removes the bundles and the listed media per bucket, then marks the releases cleaned', async () => {
-    replies.worker_claim_release_cleanup = {
+    replies.worker_claim_release_cleanup_v2 = {
       data: [bundleRow(R1, 1), mediaRow(R1, 1, A1, 'a.jpg'), bundleRow(R2, 2), mediaRow(R2, 2, A2, 'b.png')],
     };
 
@@ -55,7 +63,7 @@ describe('removeExpiredReleaseFiles', () => {
       removed: { delivery: ['prufa/releases/1.json', 'prufa/releases/2.json'], mediaPublic: [`prufa/${A1}/a.jpg`, `prufa/${A2}/b.png`] },
     });
     expect(calls).toEqual([
-      { fn: 'worker_claim_release_cleanup', args: { p_now: '2026-11-03T13:00:00.000Z', p_limit: 20 } },
+      { fn: 'worker_claim_release_cleanup_v2', args: { p_now: '2026-11-03T13:00:00.000Z', p_limit: 20 } },
       { fn: 'storage.remove', args: { bucket: 'delivery', names: ['prufa/releases/1.json', 'prufa/releases/2.json'] } },
       { fn: 'storage.remove', args: { bucket: 'media-public', names: [`prufa/${A1}/a.jpg`, `prufa/${A2}/b.png`] } },
       { fn: 'worker_finish_release_cleanup', args: { p_release_ids: [R1, R2], p_deleted: true } },
@@ -63,14 +71,14 @@ describe('removeExpiredReleaseFiles', () => {
   });
 
   it('does nothing more when nothing has expired', async () => {
-    replies.worker_claim_release_cleanup = { data: [] };
+    replies.worker_claim_release_cleanup_v2 = { data: [] };
 
     expect(await removeExpiredReleaseFiles(db as never, { now, limit: 5 })).toEqual({ releaseIds: [], removed: { delivery: [], mediaPublic: [] } });
-    expect(calls).toEqual([{ fn: 'worker_claim_release_cleanup', args: { p_now: '2026-11-03T13:00:00.000Z', p_limit: 5 } }]);
+    expect(calls).toEqual([{ fn: 'worker_claim_release_cleanup_v2', args: { p_now: '2026-11-03T13:00:00.000Z', p_limit: 5 } }]);
   });
 
   it('skips a media object whose filename the build refuses (it was never copied) and keeps the rest', async () => {
-    replies.worker_claim_release_cleanup = { data: [bundleRow(R1, 1), mediaRow(R1, 1, A1, 'a\\b.jpg'), mediaRow(R1, 1, A2, 'b.png')] };
+    replies.worker_claim_release_cleanup_v2 = { data: [bundleRow(R1, 1), mediaRow(R1, 1, A1, 'a\\b.jpg'), mediaRow(R1, 1, A2, 'b.png')] };
 
     const result = await removeExpiredReleaseFiles(db as never, { now });
 
@@ -79,7 +87,7 @@ describe('removeExpiredReleaseFiles', () => {
   });
 
   it('a failed removal releases the claim and is thrown', async () => {
-    replies.worker_claim_release_cleanup = { data: [bundleRow(R1, 1), mediaRow(R1, 1, A1, 'a.jpg')] };
+    replies.worker_claim_release_cleanup_v2 = { data: [bundleRow(R1, 1), mediaRow(R1, 1, A1, 'a.jpg')] };
     removeError['media-public'] = { message: 'storage down' };
 
     await expect(removeExpiredReleaseFiles(db as never, { now })).rejects.toThrow('media-public remove(1 objects): storage down');
@@ -88,9 +96,100 @@ describe('removeExpiredReleaseFiles', () => {
   });
 
   it('a failed claim is thrown and nothing is removed', async () => {
-    replies.worker_claim_release_cleanup = { error: { code: '22023', message: 'p_limit must be between 1 and 100' } };
+    replies.worker_claim_release_cleanup_v2 = { error: { code: '22023', message: 'p_limit must be between 1 and 100' } };
 
-    await expect(removeExpiredReleaseFiles(db as never, { now, limit: 0 })).rejects.toThrow('worker_claim_release_cleanup: 22023');
-    expect(calls.map((c) => c.fn)).toEqual(['worker_claim_release_cleanup']);
+    await expect(removeExpiredReleaseFiles(db as never, { now, limit: 0 })).rejects.toThrow('worker_claim_release_cleanup_v2: 22023');
+    expect(calls.map((c) => c.fn)).toEqual(['worker_claim_release_cleanup_v2']);
+  });
+
+  it('a database without the claim that knows expiry is asked today\'s, with a log line', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    replies.worker_claim_release_cleanup_v2 = { error: { code: 'PGRST202', message: 'Could not find the function' } };
+    replies.worker_claim_release_cleanup = { data: [bundleRow(R1, 1)] };
+
+    expect((await removeExpiredReleaseFiles(db as never, { now })).releaseIds).toEqual([R1]);
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+// Decision 107: a tenant whose switch is on.
+describe('retention by expiry', () => {
+  const S1 = '5555';
+  const expired = { ...bundleRow(R2, 2), unsettled_site_ids: [S1, 's-2'], keep_entries: true };
+  const entry = { id: 'e1', revisionId: 'r', contentHash: 'h', slug: 'a', title: 'Titill', sortAt: '2026-01-01', data: { body: 'x' } };
+
+  it('alerts once per unsettled site and keeps what checks may ask, then deletes', async () => {
+    objects['prufa/releases/2.json'] = { format: 1, tenant: 'prufa', release: 2, entries: { news: [entry] } };
+    replies.worker_claim_release_cleanup_v2 = { data: [bundleRow(R1, 1), expired, mediaRow(R2, 2, A2, 'b.png')] };
+
+    await removeExpiredReleaseFiles(db as never, { now });
+
+    expect(calls.slice(1)).toEqual([
+      { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: S1 } },
+      { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: 's-2' } },
+      { fn: 'worker_mark_expiry_alerted', args: { p_release_id: R2, p_site_ids: [S1, 's-2'] } },
+      { fn: 'storage.download', args: 'prufa/releases/2.json' },
+      { fn: 'worker_keep_release_entries', args: { p_release_id: R2, p_entries: { news: [{ id: 'e1', slug: 'a', sortAt: '2026-01-01' }] } } },
+      { fn: 'storage.remove', args: { bucket: 'delivery', names: ['prufa/releases/1.json', 'prufa/releases/2.json'] } },
+      { fn: 'storage.remove', args: { bucket: 'media-public', names: [`prufa/${A2}/b.png`] } },
+      { fn: 'worker_finish_release_cleanup', args: { p_release_ids: [R1, R2], p_deleted: true } },
+    ]);
+  });
+
+  it('a mark, or a bundle, that fails does not keep the release public', async () => {
+    replies.worker_claim_release_cleanup_v2 = { data: [expired] };
+    replies.worker_mark_expiry_alerted = { error: { code: '57014', message: 'timeout' } };
+
+    expect((await removeExpiredReleaseFiles(db as never, { now })).releaseIds).toEqual([R2]);
+    expect(calls.map((c) => c.fn)).not.toContain('worker_keep_release_entries');
+    expect(calls.at(-1)).toEqual({ fn: 'worker_finish_release_cleanup', args: { p_release_ids: [R2], p_deleted: true } });
+  });
+});
+
+describe('previewExpiry', () => {
+  const named = (n: number, over: Record<string, unknown> = {}) => ({
+    release_id: `r-${n}`, tenant_id: T, tenant_slug: 'prufa', release_number: n, reason: 'settled', unsettled_site_ids: [], media_count: 2, today: false, ...over,
+  });
+  const lines = (spy: { mock: { calls: unknown[][] } }) => spy.mock.calls.map((c) => c[0] as string);
+
+  it('logs one line of ids, numbers, reasons and counts', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    replies.worker_release_expiry_preview = { data: [named(1, { today: true }), named(2, { reason: 'deadline', unsettled_site_ids: ['s-1'], media_count: 0 })] };
+
+    await previewExpiry(db as never, '2026-11-03T13:00:00.000Z');
+
+    expect(calls).toEqual([{ fn: 'worker_release_expiry_preview', args: { p_now: '2026-11-03T13:00:00.000Z' } }]);
+    expect(lines(info)).toHaveLength(1);
+    const [line] = lines(info) as [string];
+    expect(line).toMatch(/^\[cms-worker\] retention preview \{[^\n]*\}$/);
+    expect(JSON.parse(line.slice(line.indexOf('{')))).toEqual({
+      releases: 2,
+      today: 1,
+      named: [
+        { tenant: 'prufa', release: 1, releaseId: 'r-1', reason: 'settled', media: 2, today: true },
+        { tenant: 'prufa', release: 2, releaseId: 'r-2', reason: 'deadline', unsettled: ['s-1'], media: 0, today: false },
+      ],
+    });
+  });
+
+  it('counts every release and names a bounded number; says nothing when there is none', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+    replies.worker_release_expiry_preview = { data: Array.from({ length: 50 }, (_, i) => named(i)) };
+    await previewExpiry(db as never, 'x');
+    const line = JSON.parse(lines(info)[0]!.replace(/^[^{]*/, '')) as { releases: number; named: unknown[] };
+    expect([line.releases, line.named.length]).toEqual([50, PREVIEW_NAMED]);
+
+    info.mockClear();
+    replies.worker_release_expiry_preview = { data: [] };
+    await previewExpiry(db as never, 'x');
+    expect(info).not.toHaveBeenCalled();
+  });
+
+  it('never throws', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    for (const code of ['57014', 'PGRST202']) {
+      replies.worker_release_expiry_preview = { error: { code, message: 'x' } };
+      await expect(previewExpiry(db as never, 'x')).resolves.toBeUndefined();
+    }
   });
 });
