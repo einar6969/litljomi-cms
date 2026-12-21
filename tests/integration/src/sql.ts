@@ -116,3 +116,12 @@ export const revisionData = async (requestId: string) =>
 
 export const draftVersion = async (entryId: string) =>
   (await ownerQuery<{ version: number }>('select version from cms.drafts where entry_id = $1', [entryId]))[0]?.version;
+
+/**
+ * Moves an entry's requests ten seconds into the past, as if they had been asked then, keeping their
+ * order: a send again is refused within five seconds of the entry's newest request
+ * (20261221110000_send_again_dating.sql), and a test that asks for one right after publishing waits no
+ * real time. A request whose transaction is still open is not moved.
+ */
+export const askedTenSecondsAgo = (entryId: string) =>
+  ownerQuery(`update cms.publish_requests set requested_at = requested_at - interval '10 seconds' where entry_id = $1`, [entryId]);

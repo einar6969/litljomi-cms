@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PERSONAS, TENANT } from './fixtures.ts';
-import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs, withTx } from './sql.ts';
+import { askedTenSecondsAgo, closeAll, closeClient, expectBlocked, ownerQuery, pgAs, withTx } from './sql.ts';
 
 type Action = 'publish' | 'unpublish' | 'redeliver';
 
@@ -24,6 +24,7 @@ const publishedEntry = async () => {
   await claim(first);
   expect(await commit('publish', first, 2)).toBe('committed');
   await withTx('editor_labak', (e) => e.query(`select api.save_draft($1, 2, '{"title":"two"}', 1, 'T', null)`, [id]));
+  await askedTenSecondsAgo(id); // a send again is refused within five seconds of the publish
   return id;
 };
 

@@ -17,7 +17,7 @@
 --   c335  published before the site a331 was connected (sections 5 and 6)
 begin;
 \ir _helpers.sql
-select plan(92);
+select plan(94);
 
 create function tests.k(p_key text) returns uuid
 language sql
@@ -212,22 +212,30 @@ select is((select count(*)::int from cms.publish_requests r, pg_catalog.pg_trigg
            where r.id = tests.k('e302') and g.tgrelid = 'cms.publish_requests'::regclass
              and g.tgname = 'publish_requests_redeliver' and pg_get_triggerdef(g.oid) ~ 'WHEN .*redeliver'), 1,
   'and only a send again goes through that trigger');
-create function tests.dated_after(p_status text) returns interval
+-- The entry's newest request decided p_seconds ago by the clock: the send again is refused, or 'dated'
+-- when it is dated five seconds before the clock, after that request (20261221110000_send_again_dating).
+create function tests.asked_after(p_seconds int) returns text
 language plpgsql
 set search_path = ''
 as $$
-declare v_id uuid; v_result interval;
+declare v_outcome text; v_ok boolean;
 begin
-  perform tests.put('e303', 'c335', 'publish', 1, 0, p_status);
+  insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, claimed_at, attempts)
+  values (tests.k('e303'), tests.tenant('labak'), tests.k('c335'), 'publish', 1, tests.persona('editor_labak'),
+          pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => p_seconds), 'committed', pg_catalog.now(), 1);
   perform tests.act_as(tests.persona('editor_labak'));
-  v_id := api.request_redeliver(tests.k('c335'), 1);
+  v_outcome := tests.ask('c335', 1);
   perform tests.act_as_owner();
-  select b.requested_at - a.requested_at into v_result from cms.publish_requests a, cms.publish_requests b where a.id = tests.k('e303') and b.id = v_id;
+  select b.requested_at > a.requested_at and b.requested_at <= pg_catalog.clock_timestamp() - interval '5 seconds' into v_ok
+  from cms.publish_requests a, cms.publish_requests b
+  where a.id = tests.k('e303') and b.entry_id = a.entry_id and b.action = 'redeliver';
   delete from cms.publish_requests r where r.entry_id = tests.k('c335');
-  return v_result;
+  return case when v_outcome = 'ok' and v_ok then 'dated' else v_outcome end;
 end;
 $$;
-select is(tests.dated_after('committed'), interval '1 microsecond', 'the entry''s newest request is seconds old: dated just after it');
+select is(tests.asked_after(1), 'P0001 in_flight', 'the entry''s newest request is a second old: refused, as while it was on its way');
+select is(tests.asked_after(4), 'P0001 in_flight', 'and four seconds old');
+select is(tests.asked_after(7), 'dated', 'seven seconds old: dated five seconds ago by the clock, after it');
 
 -- ---------------------------------------------------------------------------
 -- 4. The commit.
