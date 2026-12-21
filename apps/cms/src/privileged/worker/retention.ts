@@ -133,7 +133,8 @@ type LastConfirmed = { site_id: string; release_id: string | null; release_numbe
 
 /**
  * Each site's outage, as the alert names it: the newest release the site confirmed, or `never`, but only
- * when that release is older than the one deleted. A site that confirmed a newer one between the claim and
+ * when that release isn't newer than the one deleted (the outage includes the release last confirmed, which
+ * may be the one deleted at its deadline). A site that confirmed a newer one between the claim and
  * this read isn't in that outage any more, and keying its alert by the newer release would use up the
  * email of its next one: it gets no outage, and the alert is keyed by the release and the site. Null when
  * the database can't say (no api.worker_sites_last_confirmed yet, or it failed): every alert is then keyed
@@ -144,7 +145,7 @@ async function outagesOf(db: SupabaseClient, sites: string[], deleted: number): 
     const rows = (await callRpc<LastConfirmed[] | null>(db, 'worker_sites_last_confirmed', { p_site_ids: sites })) ?? [];
     return new Map(
       rows
-        .filter((r) => r.release_id === null || (r.release_number !== null && r.release_number < deleted))
+        .filter((r) => r.release_id === null || (r.release_number !== null && r.release_number <= deleted))
         .map((r) => [r.site_id, r.release_id ?? 'never']),
     );
   } catch (error) {
