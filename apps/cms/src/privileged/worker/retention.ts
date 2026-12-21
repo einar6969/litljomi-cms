@@ -129,17 +129,24 @@ async function claim(db: SupabaseClient, args: { p_now: string; p_limit: number 
 }
 
 /** A row of api.worker_sites_last_confirmed: a site and the newest release it confirmed (null: none). */
-type LastConfirmed = { site_id: string; release_id: string | null };
+type LastConfirmed = { site_id: string; release_id: string | null; release_number: number | null };
 
 /**
- * Each site's outage, as the alert names it: the newest release the site confirmed, or `never`. Null when
- * the database can't say (no api.worker_sites_last_confirmed yet, or it failed): the alert is then keyed by
- * the release and the site, as before. Never throws.
+ * Each site's outage, as the alert names it: the newest release the site confirmed, or `never`, but only
+ * when that release is older than the one deleted. A site that confirmed a newer one between the claim and
+ * this read isn't in that outage any more, and keying its alert by the newer release would use up the
+ * email of its next one: it gets no outage, and the alert is keyed by the release and the site. Null when
+ * the database can't say (no api.worker_sites_last_confirmed yet, or it failed): every alert is then keyed
+ * by the release and the site, as before. Never throws.
  */
-async function outagesOf(db: SupabaseClient, sites: string[]): Promise<Map<string, string> | null> {
+async function outagesOf(db: SupabaseClient, sites: string[], deleted: number): Promise<Map<string, string> | null> {
   try {
     const rows = (await callRpc<LastConfirmed[] | null>(db, 'worker_sites_last_confirmed', { p_site_ids: sites })) ?? [];
-    return new Map(rows.map((r) => [r.site_id, r.release_id ?? 'never']));
+    return new Map(
+      rows
+        .filter((r) => r.release_id === null || (r.release_number !== null && r.release_number < deleted))
+        .map((r) => [r.site_id, r.release_id ?? 'never']),
+    );
   } catch (error) {
     if (isMissingFunction(error)) console.warn('[cms-worker] retention: the database has no api.worker_sites_last_confirmed yet');
     else console.error('[cms-worker] retention: the sites\' outages could not be read', error);
@@ -157,7 +164,7 @@ async function outagesOf(db: SupabaseClient, sites: string[]): Promise<Map<strin
 async function alertUnsettled(db: SupabaseClient, row: ClaimRow): Promise<void> {
   const sites = row.unsettled_site_ids ?? [];
   if (sites.length === 0) return;
-  const outages = await outagesOf(db, sites);
+  const outages = await outagesOf(db, sites, row.release_number);
   await Promise.all(
     sites.map((siteId) => {
       const outage = outages?.get(siteId);

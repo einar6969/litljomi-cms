@@ -122,7 +122,7 @@ describe('retention by expiry', () => {
     objects['prufa/releases/2.json'] = { format: 1, tenant: 'prufa', release: 2, entries: { news: [entry] } };
     replies.worker_keep_release_entries = { data: true };
     replies.worker_claim_release_cleanup_v2 = { data: [bundleRow(R1, 1), expired, mediaRow(R2, 2, A2, 'b.png')] };
-    replies.worker_sites_last_confirmed = { data: [{ site_id: S1, release_id: R1 }, { site_id: 's-2', release_id: null }] };
+    replies.worker_sites_last_confirmed = { data: [{ site_id: S1, release_id: R1, release_number: 1 }, { site_id: 's-2', release_id: null, release_number: null }] };
 
     await removeExpiredReleaseFiles(db as never, { now });
 
@@ -148,6 +148,22 @@ describe('retention by expiry', () => {
       { fn: 'storage.remove', args: { bucket: 'media-public', names: [`prufa/${A2}/b.png`] } },
       { fn: 'worker_finish_release_cleanup', args: { p_release_ids: [R1, R2], p_deleted: true } },
     ]);
+  });
+
+  // The review of #252: a site that confirmed a release newer than the deleted one between the claim and the
+  // read isn't in that outage any more; keyed by the newer release, its alert would use up the next outage's email.
+  it('a site that confirmed a newer release since the claim is keyed by the release and the site', async () => {
+    replies.worker_claim_release_cleanup_v2 = { data: [{ ...expired, keep_entries: false }] };
+    replies.worker_sites_last_confirmed = { data: [{ site_id: S1, release_id: 'r-3', release_number: 3 }, { site_id: 's-2', release_id: R1, release_number: 1 }] };
+
+    await removeExpiredReleaseFiles(db as never, { now });
+
+    expect(calls.filter((c) => c.fn === 'alert release.expired_unsettled').map((c) => c.args)).toEqual(
+      expect.arrayContaining([
+        { tenantId: T, releaseId: R2, number: 2, siteId: S1 },
+        { tenantId: T, releaseId: R2, number: 2, siteId: 's-2', outage: R1 },
+      ]),
+    );
   });
 
   it.each([
