@@ -600,6 +600,8 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | 4a, 3a | Live since 11:40, 93b63d02 (#243, #244): the selection for automatic releases, dark; the retention's dry run, which records and deletes nothing. **The gate for 3b counts from here** |
 | 5 | Live since 11:49, 544f07c5 (#245): „Send again“ and the undo, refused by the database |
 | Hardening | Live since 2026-12-21, 04:36, bcd57b79 (#247): lock order, the newest request wins (decision 108), no publish into the trash, the invitation limit's own record, the rollback's repair release, retention off through a restore. Changes no gate's evidence |
+| Send-again dating | Live since 2026-12-21, 06:51, 5fda009d (#248): a send again waits five seconds after the entry's newest request and never ties with one |
+| Preparation | 2026-12-21. The whole restore rehearsed (#249). One expiry email per site and outage (#252, merged, **not deployed**: goes out before 3b). Drafts, not merged: 2b's order declarations for DLD and TORT (#250), 4b's two sentences (#251, copy for Einar). 3b's architecture passages drafted and `site-media.sh` written (section 6, stage 3b) |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
 
 **The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
