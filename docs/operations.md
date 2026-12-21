@@ -1364,7 +1364,13 @@ begin
   update cms.publish_requests set status = 'superseded', error = '{"code": "superseded", "reason": "restore"}'
   where status in ('pending', 'validating');
   update cms.releases set status = 'failed', error = '{"code": "stale_building", "reason": "restore"}' where status = 'building';
-  insert into cms.audit_log (actor_id, action, target_type) values ('<operator-id>', 'system.recovery.hold', 'platform');
+  -- Retention by expiry is off until the restore is done and verified (step 9.7): its claim also covers
+  -- suspended tenants, and would delete what a tenant still held needs. Its rows are written down here.
+  insert into cms.audit_log (actor_id, action, target_type, details)
+  values ('<operator-id>', 'system.recovery.hold', 'platform',
+          jsonb_build_object('retention_expiry', coalesce((select jsonb_agg(jsonb_build_object('tenant_id', f.tenant_id) order by f.tenant_id)
+                                                           from cms.feature_switches f where f.feature = 'retention_expiry'), '[]')));
+  delete from cms.feature_switches where feature = 'retention_expiry';
 end
 $hold$;
 ```
@@ -1424,6 +1430,7 @@ select (select min(at) from (select max(at) as at from cms.audit_log where actio
        (select count(*) from storage.objects where bucket_id = 'delivery' and name like '%/current.json'
           and user_metadata = '{"recovery": "hold"}') as pointers_held,
        (select count(*) from cms.tenants where status <> 'suspended') as tenants_active,
+       (select count(*) from cms.feature_switches where feature = 'retention_expiry') as retention_on,
        (select count(*) from cms.publish_requests where status in ('pending', 'validating')) as requests_waiting,
        (select count(*) from cms.releases where status = 'building') as releases_building,
        (select count(*) from cms.memberships) as memberships,
@@ -1556,12 +1563,16 @@ begin
   from published p join cms.drafts d on d.entry_id = p.entry_id where e.id = p.entry_id;
 
   -- The requests behind it, in the operator's name: the audit log says who did this, not who did that.
+  -- A send again's trigger would refuse it while its switch is off, or date it now: the ledger's are put
+  -- back as they were. Off for this statement only, inside this transaction, during the hold.
+  alter table cms.publish_requests disable trigger publish_requests_redeliver;
   insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id, release_id)
   select x.id, x.tenant_id, x.entry_id, x.action, x.draft_version, v_operator, x.requested_at, 'committed',
          (select r.id from cms.revisions r where r.id = x.revision_id), x.release_id
   from jsonb_populate_recordset(null::cms.publish_requests, l -> 'requests') x
   where exists (select 1 from cms.entries e where e.tenant_id = x.tenant_id and e.id = x.entry_id)
     and not exists (select 1 from cms.publish_requests q where q.id = x.id);
+  alter table cms.publish_requests enable trigger publish_requests_redeliver;
   -- One that was open at the backup was committed, or went out in a release, since.
   update cms.publish_requests q set status = 'committed', error = null, release_id = x.release_id,
     revision_id = (select r.id from cms.revisions r where r.id = x.revision_id)
@@ -1621,7 +1632,12 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
        (select count(*) from cms.assets d full join a on a.id = d.id
         where (d.archived_at, d.public_path, d.default_alt, d.caption, d.credit) is distinct from (a.archived_at, a.public_path, a.default_alt, a.caption, a.credit)) as files,
        (select count(*) from g where exists (select 1 from cms.entries d where d.id = g.id) or exists (select 1 from cms.assets d where d.id = g.id)) as deleted_but_back,
-       (select count(*) from r left join cms.releases d on d.id = r.id and d.status = r.status and (d.cleaned_at is null) = (r.cleaned_at is null) and d.error is not distinct from r.error where d.id is null) as releases,
+       (select count(*) from r left join cms.releases d on d.id = r.id and d.status = r.status and (d.cleaned_at is null) = (r.cleaned_at is null) and d.error is not distinct from r.error
+          and d.kept_entries is not distinct from r.kept_entries and d.expiry_alerted_sites is not distinct from r.expiry_alerted_sites where d.id is null) as releases,
+       (select count(*) from l, jsonb_populate_recordset(null::cms.publish_requests, l.j -> 'requests') x
+          left join cms.publish_requests d on d.id = x.id and d.action = x.action and d.requested_at = x.requested_at
+            and d.status = 'committed' and d.release_id is not distinct from x.release_id
+        where d.id is null and exists (select 1 from cms.entries e where e.id = x.entry_id)) as requests,
        (select count(*) from cms.releases where inputs is not null) as release_inputs,
        (select count(*) from cms.site_entry_proofs) + (select count(*) from cms.site_order_proofs) as proofs,
        (select count(*) from o left join storage.objects d on d.bucket_id = o.bucket_id and d.name = o.name
@@ -1641,7 +1657,8 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 - `releases.inputs`: `put-back.sql` takes it from every release, so no version reads as delivered until each tenant's next release records it again. Where automatic releases are on, a tenant gets one release when it is opened if a file or an order is **marked as waiting**: one the put-back itself changed, or one that was marked in the backup. **What can be missed:** a change that was undone, or a move made, after the last release before the restore leaves no mark, and the site keeps the older value until the tenant's next release. Publish something in each tenant once it is open. Path B needs none of this: it puts back one backup whole, whose versions and records agree.
 - `type_orders` isn't in the ledger. Its rows are the backup's, raised wherever the put-back changes an order. A number lower than before does no harm once no release's record is left to compare it with.
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
-- `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing.
+- `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing. Its rows since the backup are lost, so the evidence for activation 3b starts over after a restore, as 2b's does.
+- **Retention by expiry is off from the hold** (`hold.sql` writes down which tenants had it and takes it out; `held.sql` counts `retention_on`, which must be 0). Its claim covers suspended tenants too, and in path B it would delete the files of a tenant still held two hours after its `withhold.sql`. **It stays off whatever happens to the restore,** and comes back only in step 9.7. While it is off, `housekeeping_off` has no effect either, so housekeeping releases come back for that time.
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
 - **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed. An order is proven again by the tenant's next release, and an entry by the next one that changes it. **On path A that next release also opens what the backup's `release_changes` name:** an entry edited or withdrawn since the backup is then looked for as it was, misses, and ends as `unconfirmed` although the site is right, until a release changes it. One first published since has no proof until then. So the evidence for activation 2b ([plans/publishing-architecture.md](plans/publishing-architecture.md), section 8) starts over after a restore. Where 2b is already on, the entries edited or first published since, and still published, are published again: in a client's tenant by the client or Einar. **Never one that was withdrawn:** its proof stays `unconfirmed`, and that is no fault of the site. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
 - `feature_switches` is the backup's too: step 9 begins with it.
@@ -1861,7 +1878,7 @@ select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) fro
 
 **Step 9. Open again, one tenant at a time.**
 
-1. **The switches of decision 107, in both paths, before the project is resumed:** the sweep's clearing away of files covers suspended tenants too. The restored database has the backup's: one turned on since is off, and **one taken back since is on again.** Read them, and Einar compares them with what he has activated and puts them right before any tenant is opened:
+1. **The switches of decision 107, in both paths, before the project is resumed:** the sweep's clearing away of files covers suspended tenants too. The restored database has the backup's: one turned on since is off, and **one taken back since is on again.** `retention_expiry` was taken out by the hold and stays out until 7. Read the rest, and Einar compares them with what he has activated and puts them right before any tenant is opened:
 
    ```sql
    select f.feature, coalesce(t.slug, 'all tenants') as tenant, f.created_at from cms.feature_switches f left join cms.tenants t on t.id = f.tenant_id order by 1, 2;
@@ -1898,6 +1915,12 @@ if [ -z "$older$down$strays" ] && [ "$seen" -gt 0 ]; then echo "PASSED: $seen pa
 ```
 
 **Verify:** the last line begins with `PASSED`. **Anything else names a page that shows what it shouldn't, or couldn't be compared.** Run both again into a new folder, `<tenant>-open2`; if it still doesn't pass, stop. In path B also open each withdrawn entry's own page: it answers 404. Look at them yourself, because the CMS can't prove these withdrawals: it has no record of where the pages were. **Expect** „not confirmed“ for them, retries for a day, and one alert email for each site (`delivery.withdrawal_unconfirmed`).
+
+7. **Retention by expiry, last.** Only when every tenant that is to be open is open, each has delivered a release of its own since (`tenants.sql`), `check-site.sh` has passed for each, and in path A `compare.sql` gave 0 everywhere. **If the restore was given up or isn't finished, it stays off.** Einar compares what `hold.sql` wrote down with what he has activated since, and the database's owner puts it back:
+
+   ```sql
+   select details -> 'retention_expiry' from cms.audit_log where action = 'system.recovery.hold' and at >= timestamptz '<restore-time>' order by at limit 1;
+   ```
 
 **Step 10. Afterwards.**
 
@@ -2135,22 +2158,17 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
 
 - **The database.** Without migrations in between it is the one the target knew. With one, only the release just before it has been rehearsed on the newer database (step 4 of the rehearsal above). Further back, read each migration against the target's code, and tell Einar that it is untested. Never undo a migration to fit a rollback.
 - **What is stored.** The target refuses to publish a draft written at a newer version of its type (`draft_schema_ahead`), and may not know a new field, kind of content or client's module. If anything of the kind came in between, name what its editors would meet.
-- **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted, and code from before stage 3a (migration `20261220150000_retention_expiry`) can't ask what was kept of it. Tried locally on 2026-12-20 with stage 1's code (`56fa264b`), after the sweep had really deleted the bundles and files:
-  - **It works:** it saves, publishes, publishes again with a deleted file (which it copies back), unpublishes, builds, confirms a withdrawal left unconfirmed, builds its housekeeping release, and goes back to today's retention by itself. The switch may stay.
-  - **Where a check still needs the deleted release, its sweep fails,** each minute until that tenant's next release: the steps `delivery_retry` and `entry_checks`, one alert each an hour (`worker.step_failed`, code `storage_400` or `storage_404`), and no heartbeat, so Healthchecks.io alerts too. The other steps and tenants go on. **Nothing is confirmed meanwhile:** the editor goes on reading „Ekki enn staðfest á vef, reynt aftur…“ or „Bíður athugunar á vefnum“. After the next release the sweep succeeds; a publish that was unconfirmed then reads „Ekki staðfest á vef“ until it is published again, and entries from before their site are checked as usual.
-
-  Before the rollback, list whom it concerns. It only reads, and no row means the sweep doesn't fail for this:
+- **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted.
+  - **Never further back than stage 3a's code** (`93b63d02`, migration `20261220150000_retention_expiry`) while the switch is on or has been: that code asks what was kept of a deleted release.
+  - **If it has to be,** code from before it (stage 1 `56fa264b`, 2a `5ed721d7`) recovers by itself: the database lists each tenant whose latest release's predecessor was deleted, and that code's sweep builds one release for it within a minute (migration `20261221104000_rollback_release`). The new release changes no content; its predecessor is the latest, whose bundle exists, so the retries and checks that needed the deleted one go on against it. **No publication is needed.** What can't be undone: a publish that was never confirmed on a site before reads „Ekki staðfest á vef“ until it is published again. Tried locally on 2026-12-21 with both targets, after real deletions in four cases (a site unsettled at the deadline, a check of an entry from before its site, a site connected later, a proof waiting): the first sweep failed no step and built one release per tenant, the checks and proofs were confirmed against it, nothing was newly confirmed for the latest release, and the next sweep built nothing. Without the migration every sweep failed `delivery_retry` and `entry_checks` (`storage_400`), as before.
+  - Before the rollback, list whom it concerns. It only reads; each row is one release the sweep will build:
 
   ```sql
-  select t.slug, r.number as latest, p.number as deleted, s.id as site_id, d.live_status,
-         (select count(*) from cms.site_entry_checks c where c.site_id = s.id and c.status = 'pending') as entries_waiting
+  select t.slug, r.number as latest, p.number as deleted
   from cms.tenants t
-  join cms.sites s on s.tenant_id = t.id and s.active
   cross join lateral (select * from cms.releases x where x.tenant_id = t.id and x.status = 'delivered' order by x.number desc limit 1) r
   cross join lateral (select * from cms.releases x where x.tenant_id = t.id and x.status = 'delivered' and x.number < r.number order by x.number desc limit 1) p
-  left join cms.site_deliveries d on d.release_id = r.id and d.site_id = s.id
-  where t.status = 'active' and (p.cleaned_at is not null or p.cleanup_claimed_at is not null or p.kept_entries is not null)
-    and (d.live_status is distinct from 'ok' or exists (select 1 from cms.site_entry_checks c where c.site_id = s.id and c.status = 'pending'));
+  where t.status = 'active' and (p.cleaned_at is not null or p.cleanup_claimed_at is not null or p.kept_entries is not null);
   ```
 
 - **„Send again“** (decision 107; migration `20261220170200_send_again`). Code from before it doesn't know the action `redeliver`. No such request can exist before the switch `send_again` is on for a tenant. Once it has been, look before the rollback:

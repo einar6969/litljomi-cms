@@ -256,9 +256,9 @@ select is_empty($$ select 1 from cms.revoked_editors where user_id = tests.perso
 insert into cms.memberships (tenant_id, user_id) values (tests.tenant('labak'), tests.persona('editor_labak'));
 
 -- ---------------------------------------------------------------------------
--- Ten emails in 24 hours, whatever became of the invitations. Demo has asked for four above
--- (b, c, r6 and none other): count from the log, then fill up.
-delete from cms.audit_log where action in ('invitation.created', 'invitation.renewed');
+-- Ten emails in 24 hours, whatever became of the invitations. The count reads cms.invitation_sends
+-- (20261221103000_invitation_sends.sql, 135): empty it, then fill up.
+delete from cms.invitation_sends;
 select tests.act_as_service();
 select is((select count(*)::int from generate_series(1, 9) n where tests.invite('l' || n, 'labak', 'l' || n || '@test.local', tests.persona('editor_labak')) = 'created'), 9, 'nine invitations');
 select is((select count(*)::int from generate_series(1, 9) n where api.invitation_cancel(tests.tenant('labak'), tests.k('l' || n), tests.persona('editor_labak')) = 'cancelled'), 9, 'all cancelled');
@@ -268,7 +268,7 @@ select lives_ok($$ select api.invitation_delivery(tests.k('l10'), 1, false) $$, 
 select is(api.invitation_create(tests.tenant('labak'), 'l1@test.local', tests.persona('editor_labak')) ->> 'result', 'rate_limited', 'nor a resend');
 select is(tests.invite('l12', 'demo', 'l12@test.local', tests.persona('editor_demo')), 'created', 'another tenant has its own ten');
 select tests.act_as_owner();
-update cms.audit_log set at = now() - interval '24 hours' where id = (select min(id) from cms.audit_log where action = 'invitation.created');
+update cms.invitation_sends set sent_at = now() - interval '24 hours' where id = (select min(id) from cms.invitation_sends);
 select tests.act_as_service();
 select is(tests.invite('l13', 'labak', 'l13@test.local', tests.persona('editor_labak')), 'created', 'a day later there is room for one');
 select is(tests.invite('l14', 'labak', 'l14@test.local', tests.persona('editor_labak')), 'rate_limited', 'and no more');

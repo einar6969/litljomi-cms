@@ -271,12 +271,14 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     return { superseded: true };
   },
 
-  // Decision 94: demo's invitations go, with the log rows the limit counts and the accounts they made.
+  // Decision 94: demo's invitations go, with the log rows and the record the limit counts
+  // (cms.invitation_sends, 20261221103000_invitation_sends.sql) and the accounts they made.
   async 'reset-invitations'() {
     const accounts = `(select id from auth.users where email like 'invited-%@test.local')`;
     await ownerQuery(`delete from cms.memberships where user_id in ${accounts}`);
     await ownerQuery('delete from cms.invitations where tenant_id = $1', [TENANT.demo]);
     await ownerQuery(`delete from cms.audit_log where tenant_id = $1 and action like '%invitation.%'`, [TENANT.demo]);
+    await ownerQuery('delete from cms.invitation_sends where tenant_id = $1', [TENANT.demo]);
     await ownerQuery(`delete from cms.revoked_editors where tenant_id = $1 and (user_id in ${accounts} or email like 'invited-%@test.local')`, [TENANT.demo]);
     for (const { id } of await ownerQuery<{ id: string }>(`select id from auth.users where email like 'invited-%@test.local'`)) {
       const removed = await adminAuth(`/admin/users/${id}`, { method: 'DELETE' });

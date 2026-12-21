@@ -349,7 +349,7 @@ Three rounds without a PASS on one stage: stop.
 - **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
 - **Before 3c** (found in stage 4a, closed in stage 3a): the alert that a withdrawal is still unconfirmed an hour after its release (§7.4, a Guarantee this plan doesn't amend) came only from the housekeeping listing as long as that release is the latest. It now has a listing of its own, asked every sweep for every active tenant (`worker_unconfirmed_withdrawals`), and is still raised once. The editor's word for it never came from that listing but from the stored withdrawal and the time; only a site for which no run had recorded anything would have gone on reading „Í birtingu…“, and the alert's mark now covers it. `retention-expiry.integration.test.ts` shows both, with the switch on and off.
 - **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
-- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. What a rollback of the code does once bundles have been deleted is as stage 3a established, against stage 1's code ([operations.md](../operations.md), section 8, "Rolling back"): it confirms nothing it can't check, and its sweep fails meanwhile. At 3b the target is the code of 2a, 4a and 3a, and the run is repeated against it.
+- **Rollback:** delete the switch's row. Until 3c, housekeeping still covers withdrawals by itself. A rollback of the code goes no further back than 3a's once bundles have been deleted; code from before it recovers by itself with one release per affected tenant, built by its own sweep, with no publication ([operations.md](../operations.md), section 8, "Rolling back"). At 3b the run is repeated against the target of that day.
 
 ### Stage 4a: automatic releases, built dark
 
@@ -403,7 +403,7 @@ Three rounds without a PASS on one stage: stop.
 
 After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes. The old selection, `worker_tenants_to_release`, and the sweep's fallback to it go too, once no deployed code calls it.
 
-**The grant itself can't simply go with it.** The same four columns of `audit_log` are what the limit on invitation emails reads (§4.4, `20261215120000_editor_invitations.sql`), and a column grant can't be withdrawn for moves alone. Einar approved the removal before this was known. Either the read stays for the invitations, or their limit first gets a source of its own; that is put to him at the cleanup. A revoke is made only once no deployed code, the rollback target included, reads what it takes away.
+**The grant goes with it.** The limit on invitation emails, which read the same four columns of `audit_log`, counts a record of its own since 2026-12-21 (`20261221103000_invitation_sends`; quotas carried over). So at the cleanup only the selection reads them, and the revoke is made once no deployed code, the rollback target included, does.
 
 ---
 
@@ -436,7 +436,7 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 | Activation | Evidence |
 |---|---|
 | 2b | 2a live for 48 hours and 30 delivered releases over at least two tenants; at least 30 second looks over at least two tenants, every one agreeing with the delivery, or explained; every proof of an entry nobody requested confirmed, or its miss explained; every proof row for a requested entry agreeing with its live status, or explained |
-| 3b | 3a live for 72 hours and at least 10 releases recorded as due by the rule (`release_expiries`), over at least two tenants; the query below returns no row, or every row is explained; the rollback after a real deletion tried again against the code of 2a, 4a and 3a, which is then the target; what is listed under "Before 3b" (stage 3b) settled |
+| 3b | 3a live for 72 hours and at least 10 releases recorded as due by the rule (`release_expiries`), over at least two tenants; the query below returns no row, or every row is explained; the rollback after a real deletion tried again against the target of that day, with no failed step of the sweep; the whole restore rehearsed locally on both paths ([operations.md](../operations.md), section 7) with the switches as they will stand; what is listed under "Before 3b" (stage 3b) settled |
 | 3c | 3b live for 7 days; every replaced release gone within two hours of its successor, or alerted; no image missing on a checked page; the hour's alert for an unconfirmed withdrawal shown to come without a housekeeping release (stage 3a), on production's own code |
 | 4b for `demo` | 2b and 3b active; the sweep's log shows no fallback to the old selection, which would leave the switch without effect |
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |

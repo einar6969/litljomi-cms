@@ -23,7 +23,7 @@
 --            c911  draft without references, plus a forged draft_refs row (->c908)
 --            c912  draft {rel ->c908}, its draft_refs rows deleted
 --            c913  published d913 (first/last 2020-01-01), draft v2
---            c914  draft v3
+--            c914, c915, c916  draft v3
 --            c917  draft v1 (requested by revoked)
 --            c918  draft {rel ->c908}; c919 draft {image ->f902}; c920 draft {self ->c920}
 --            c921  demo, draft v1
@@ -217,6 +217,7 @@ select tests.entry(k), tests.tenant(t), 'news', s, tests.persona('editor_' || t)
 from (values ('c901', 'labak', null), ('c902', 'labak', null), ('c905', 'demo', null), ('c906', 'labak', null),
              ('c907', 'labak', 'tilvisun'), ('c908', 'labak', null), ('c910', 'labak', 'nakvaem'),
              ('c911', 'labak', null), ('c912', 'labak', null), ('c913', 'labak', 'eldri'), ('c914', 'labak', null),
+             ('c915', 'labak', null), ('c916', 'labak', null),
              ('c917', 'labak', null), ('c918', 'labak', null), ('c919', 'labak', null), ('c920', 'labak', null),
              ('c921', 'demo', null), ('c925', 'labak', 'safnad'), ('c926', 'labak', 'mynd'),
              ('c927', 'labak', null)) as v(k, t, s);
@@ -231,7 +232,7 @@ from (values
   ('c907', 'labak', '{}'), ('c908', 'labak', '{}'), ('c910', 'labak', '{}'),
   ('c911', 'labak', '{"title": "Engar tilvísanir"}'),
   ('c912', 'labak', jsonb_build_object('rel', tests.ref(tests.entry('c908'), 'entry'))),
-  ('c913', 'labak', '{}'), ('c914', 'labak', '{}'), ('c917', 'labak', '{}'),
+  ('c913', 'labak', '{}'), ('c914', 'labak', '{}'), ('c915', 'labak', '{}'), ('c916', 'labak', '{}'), ('c917', 'labak', '{}'),
   ('c918', 'labak', jsonb_build_object('rel', tests.ref(tests.entry('c908'), 'entry'))),
   ('c919', 'labak', jsonb_build_object('image', tests.ref(tests.asset('f902'), 'asset'))),
   ('c920', 'labak', jsonb_build_object('self', tests.ref(tests.entry('c920'), 'entry'))),
@@ -247,9 +248,9 @@ update cms.drafts set data = jsonb_build_object(
     'list', jsonb_build_array(jsonb_build_object('x', tests.ref(tests.entry('c907'), 'entry')))),
   title = 'Drög'
   where entry_id = tests.entry('c910');
--- c914 at version 3.
-update cms.drafts set data = '{"n": 2}' where entry_id = tests.entry('c914');
-update cms.drafts set data = '{"n": 3}' where entry_id = tests.entry('c914');
+-- c914, c915 and c916 at version 3.
+update cms.drafts set data = '{"n": 2}' where entry_id in (tests.entry('c914'), tests.entry('c915'), tests.entry('c916'));
+update cms.drafts set data = '{"n": 3}' where entry_id in (tests.entry('c914'), tests.entry('c915'), tests.entry('c916'));
 -- Published entries.
 insert into cms.revisions (id, tenant_id, entry_id, draft_version, schema_version, data, title, requested_by)
 select tests.revision(r), tests.tenant('labak'), tests.entry(e), 1, 1, d, ti, tests.persona('editor_labak')
@@ -327,12 +328,17 @@ select is((select count(*)::int from cms.audit_log where target_id = tests.pub('
 
 -- Remaining requests (owner context), validating unless marked:
 --   e906 c906 v1; e910 c910 v3; e911 c911 v1; e912 c912 v1; e913 c913 v2
---   e914 c914 v2 (stale); e915 c914 v3; e916 c914 v3; e917 c917 v1 by revoked
+--   e914 c914 v2 (stale); e915 c915 v3; e916 c916 v3; e917 c917 v1 by revoked
 --   e918 c918 v1; e919 c919 v1; e920 c920 v1
 --   e921 demo c921 v1; e922 demo c921 unpublish
---   e923 c907 unpublish; e924 c913 unpublish by revoked
+--   e923 c907 unpublish; e924 c913 unpublish by revoked, asked a minute before e913
 --   e925 c908 v1 pending; e927 and e928 c908 v1; e929 c927 v1
 --   e933 demo c921 committed (no release); e934 demo c921 unpublish
+-- The newest request of an entry decides it, by requested_at and then id, whatever its status
+-- (20261221105000_newest_request_ties.sql), so the requests of one entry are asked in the order each
+-- test means: c913's republish e913 after the revoked member's unpublish e924; c921's suspended
+-- publish e921 last, after e922, and the committed e933 before the no-op unpublish e934. c908's three
+-- (e925, e927, e928) never reach a commit's check, and every other entry has one request.
 insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, status, claimed_at, attempts)
 select tests.pub(r), tests.tenant(t), tests.entry(e), a, v, tests.persona(p), s,
        case when s = 'pending' then null else now() end, case when s = 'pending' then 0 else 1 end
@@ -343,8 +349,8 @@ from (values
   ('e912', 'labak', 'c912', 'publish', 1, 'editor_labak', 'validating'),
   ('e913', 'labak', 'c913', 'publish', 2, 'editor_labak', 'validating'),
   ('e914', 'labak', 'c914', 'publish', 2, 'editor_labak', 'validating'),
-  ('e915', 'labak', 'c914', 'publish', 3, 'editor_labak', 'validating'),
-  ('e916', 'labak', 'c914', 'publish', 3, 'editor_labak', 'validating'),
+  ('e915', 'labak', 'c915', 'publish', 3, 'editor_labak', 'validating'),
+  ('e916', 'labak', 'c916', 'publish', 3, 'editor_labak', 'validating'),
   ('e917', 'labak', 'c917', 'publish', 1, 'revoked', 'validating'),
   ('e918', 'labak', 'c918', 'publish', 1, 'editor_labak', 'validating'),
   ('e919', 'labak', 'c919', 'publish', 1, 'editor_labak', 'validating'),
@@ -359,6 +365,10 @@ from (values
   ('e929', 'labak', 'c927', 'publish', 1, 'editor_labak', 'validating'),
   ('e933', 'demo', 'c921', 'publish', 1, 'editor_demo', 'committed'),
   ('e934', 'demo', 'c921', 'unpublish', null, 'editor_demo', 'validating')) as x(r, t, e, a, v, p, s);
+update cms.publish_requests r set requested_at = now() - x.ago
+from (values ('e924', interval '1 minute'), ('e933', interval '3 minutes'), ('e934', interval '2 minutes'),
+             ('e922', interval '1 minute')) as x(k, ago)
+where r.id = tests.pub(x.k);
 
 -- ---------------------------------------------------------------------------
 -- worker_read_request: one statement, {request, entry, draft, refs}.
@@ -541,9 +551,9 @@ select is(api.worker_commit_publish(tests.pub('e916'), 3, 2, 'T', null), 'failed
 select is((select error from cms.publish_requests where id = tests.pub('e916')),
   '{"code": "schema_version", "validated_schema_version": 2, "draft_schema_version": 1}'::jsonb,
   'the schema-version failure records both versions');
-select is((select row(e.published_rev_id, (select count(*) from cms.revisions r where r.entry_id = e.id))::text
-           from cms.entries e where e.id = tests.entry('c914')),
-  row(null::uuid, 0)::text, 'neither wrote a revision or moved the pointer');
+select is((select array_agg(row(e.published_rev_id, (select count(*) from cms.revisions r where r.entry_id = e.id))::text order by e.id)
+           from cms.entries e where e.id in (tests.entry('c914'), tests.entry('c915'), tests.entry('c916'))),
+  array_fill(row(null::uuid, 0)::text, array[3]), 'none of the three wrote a revision or moved its pointer');
 
 -- Authorization at commit (§6.2 step 4).
 select is(api.worker_commit_publish(tests.pub('e917'), 1, 1, 'T', null), 'rejected',
