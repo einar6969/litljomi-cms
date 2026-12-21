@@ -343,9 +343,29 @@ Three rounds without a PASS on one stage: stop.
 
 - **Depends on:** the gates in section 8, in that order.
 - **Before 3b,** settled or written with what is asked for:
-  - the architecture's sentences that only the current and the previous release stay public (§7.2 "Retention", §5.6 "Withdrawal", and §7.2 "Housekeeping release" at 3c) are amended in the change that comes with the activation, as decision 107 has it;
-  - how many `release.expired_unsettled` a site that is down would raise: today one per replaced release and site, so a tenant that releases often would fill the inbox. `release_expiries` shows how often the deadline was the reason; one email per site and outage is the alternative;
-  - how it is seen that no cached page points at a deleted file: a page the site rendered before the successor, and still serves after an hour, would show a broken image. The live checks cover the pages of changed entries, not every page. Proposed: on `demo` first, every page of the site read an hour and two after a replaced image, and its media addresses answered; then the same read-only for the clients' sites on the first days.
+  - the architecture's sentences that only the current and the previous release stay public (§7.2 "Retention", §5.6 "Withdrawal", and §7.2 "Housekeeping release" at 3c) are amended in the change that comes with the activation, as decision 107 has it. **Drafted** (2026-12-21), to be made true per tenant as its switch goes on:
+    - §7.2 "Retention": „Only the current release stays public, and the one it replaced for at most two hours: that one is deleted an hour after its successor was delivered once every active site has confirmed something newer, and two hours after it regardless, with the public media only deleted releases used. The history stays in the database.“
+    - §5.6 "Withdrawal": „A public file is deleted once no release still public refers to it (§7.2). Media that leaves a site is gone from public storage within two hours of the release that removed it, whether or not the tenant publishes again.“
+    - §7.2 "Housekeeping release", at 3c: „Withdrawn content leaves public storage with the release that held it, within two hours of the withdrawal's release (§7.2 "Retention"); no further release is built for it. The hour's alert for a withdrawal still unconfirmed has a listing of its own (§7.4).“
+  - how many `release.expired_unsettled` a site that is down would raise. **Settled by Einar, 2026-12-21:** "one expiry alert per site per outage, while retaining individual expiration records internally". Every release keeps its mark for each unsettled site, and `release_expiries` its row; only the email is sent once per site until it confirms a newer release;
+  - how it is seen that no cached page points at a deleted file: a page the site rendered before the successor, and still serves after an hour, would show a broken image. The live checks cover the pages of changed entries, not every page. **Prepared** (2026-12-21): `site-media.sh` below reads every page a site lists and asks each media address it names; on `demo` it is run before 3b, then an hour and two hours after a replaced image, on the pages that show that image, and it must report 0 failed. Tried read-only on 2026-12-21: DLD's front page named 27 files and LABAK's 12, all answering; a page that doesn't answer is reported. Proposed after that: the same read-only for the clients' sites on the first days.
+  ```sh
+  # site-media.sh <site URL> <pages file, one path a line>: every public media file those pages name that doesn't answer.
+  # Reads only. Finds Storage addresses as written or encoded in the site's image route, asks Storage itself for each.
+  # Prints a line per page that failed to load or file that didn't answer, then a count; nothing else on success.
+  set -uo pipefail; site="${1%/}"; files=0; bad=0
+  while read -r path; do
+    page="$(curl -sf --max-time 20 "$site$path")" || { echo "PAGE $path did not answer"; bad=$((bad+1)); continue; }
+    for url in $(printf '%s' "$page" | python3 -c 'import re,sys,html,urllib.parse
+  t=html.unescape(sys.stdin.read()); s=r"(?:/|%2F)"
+  for m in sorted({urllib.parse.unquote(m) for m in re.findall(r"https?(?::|%3A)"+s+s+r"[a-z0-9]+\.supabase\.co"+s+"storage"+s+"v1"+s+"object"+s+"public"+s+r"media-public[^\"&\s,)\\]+", t)}): print(m)'); do
+      files=$((files+1)); code="$(curl -s -o /dev/null --max-time 20 -r 0-0 -w '%{http_code}' "$url")"
+      case "$code" in 200|206) ;; *) echo "$code $path $url"; bad=$((bad+1)) ;; esac
+    done
+  done < "$2"
+  echo "checked $files files, $bad failed"; [ "$bad" = 0 ]
+  ```
+
 - **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
 - **Before 3c** (found in stage 4a, closed in stage 3a): the alert that a withdrawal is still unconfirmed an hour after its release (§7.4, a Guarantee this plan doesn't amend) came only from the housekeeping listing as long as that release is the latest. It now has a listing of its own, asked every sweep for every active tenant (`worker_unconfirmed_withdrawals`), and is still raised once. The editor's word for it never came from that listing but from the stored withdrawal and the time; only a site for which no run had recorded anything would have gone on reading „Í birtingu…“, and the alert's mark now covers it. `retention-expiry.integration.test.ts` shows both, with the switch on and off.
 - **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
@@ -368,7 +388,7 @@ Three rounds without a PASS on one stage: stop.
 - **Depends on:** 2b and 3b active; the gate in section 8.
 - **Order:** `demo` alone first, by its own switch row, verified as the gate says; then all tenants.
 - **Editors see:** a file's details and a new order reach the site within about two minutes. A line in the editor changelog.
-- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Its two sentences about "the next publish" would mislead from that moment. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
+- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Two sentences about "the next publish" would mislead from that moment: the library's note under a file on the site (`library.detail.nextPublish`), and the focal point's help in an entry's image panel (`editor.gallery.focalShared`). **Prepared** as draft #251 (2026-12-21), not to merge before 4b. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
   - „Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.“
   - „Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.“
 - **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again.
@@ -582,4 +602,4 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | Hardening | Live since 2026-12-21, 04:36, bcd57b79 (#247): lock order, the newest request wins (decision 108), no publish into the trash, the invitation limit's own record, the rollback's repair release, retention off through a restore. Changes no gate's evidence |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
 
-**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b, the list "Before 3b", and the library's two sentences with 4b.
+**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
