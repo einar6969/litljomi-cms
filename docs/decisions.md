@@ -116,8 +116,8 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [104](#104) | Phase II.1: three kinds of overlay, the pickers in the library's design, icons on questions, solid red for what can't be undone | Active | How it looks: [design-system.md](design-system.md), "Overlays" |
 | [105](#105) | The sidebar, P.2 · A: the tenant in type with its website, the wordmark above the foot, 288 px, an account menu | Active | Changes the sidebar of 102 and 103; the platform console is out of scope. How it looks: [design-system.md](design-system.md) |
 | [106](#106) | The account page in three cards, D „Þrjú spjöld“ | Active | How it looks: [design-system.md](design-system.md), "Account" |
-| [108](#108) | The newest request wins | Active | For publish, unpublish and „Send again“ alike (§6.2) |
 | [107](#107) | The publishing architecture: content published explicitly, shared properties by themselves, „Send again“, proof by what changed, retention by expiry, an activity record for editors | Active | Stages 0, 1, 2a, 3a, 4a and 5 authorized through deployment; every activation and stage 6 wait for Einar. Amends 51.4 and 89 as each stage lands. The plan: [plans/publishing-architecture.md](plans/publishing-architecture.md) |
+| [108](#108) | The newest request wins | Active | For publish, unpublish and „Send again“ alike (§6.2) |
 
 ## The decisions
 
