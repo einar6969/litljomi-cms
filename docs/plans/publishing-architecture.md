@@ -605,3 +605,48 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
 
 **The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
+
+### Resuming
+
+Paused on 2026-12-21 at Einar's word until the gates are met. This is where a new session starts. Nothing below needs to be investigated again.
+
+**The evidence when it paused** (2026-12-21, 08:03 UTC, the queries of section 8):
+
+| Item | Reading |
+|---|---|
+| `feature_switches` | No row |
+| Releases since 2a | 15, all on `demo` |
+| Second looks | 4, all agreeing, all on `demo` |
+| `release_expiries` | 19 over 4 tenants. The invariants' query returned no row |
+| Failed releases in the last day | None |
+
+The clients' editors hadn't published since 2a went live. DLD released 226 times in the week before, so 2b's count of 30 releases over two tenants waits on their ordinary use, not on any work. 2b's 48 hours end on 2026-12-22 at 11:10, and 3b's 72 hours on 2026-12-23 at 11:40.
+
+**What a new session does:**
+1. Read the evidence again with section 8's queries.
+2. When one activation's evidence is complete, ask Einar in one message: the evidence, the deploy it needs, and the switch rows. Never write a row unasked (section 7, rule 12).
+3. Begin nothing of stage 6 without his word.
+
+**`production..main` holds #252**, which Einar asked to be left undeployed until 3b. Any deploy to production before then carries it along, so ask him first and say so. #252 is harmless while retention is off, but the choice is his.
+
+**With each activation:**
+- **2b:** update draft #250 from `main`, then merge and deploy it before the switch. Its description has each page's verification; check again that the live pages still list the same entries.
+- **3b:**
+  1. Deploy #252.
+  2. Run stage 3a's rollback after a real deletion again, against that day's rollback target.
+  3. Run `site-media.sh` on `demo` before the switch, then an hour and two hours after a replaced image.
+  4. Amend the three passages drafted under stage 3b in the change that comes with the activation.
+- **4b:** update draft #251 from `main`, and have its two sentences approved.
+  - Its pictures were in a session's scratch folder and are gone. To make them again, run the look on the branch (`e2e/look/screens.look.ts`, `library-file` and `image-panel-about`) with the switch off, then on, for the tenant.
+  - Merge and deploy it before `demo`'s switch.
+
+**Settled while preparing, not to repeat:**
+- **„Send again“ dated five seconds back** (#248).
+  - The publication history reads revisions, and a send again writes none.
+  - The audit log and the activity record keep the real time.
+  - The start page reads when the content was asked for.
+  - Only the console's list of requests shows the earlier date. Decision 108 holds exactly.
+- **Tie order.** A probe that broke every tie in `requested_at` both ways showed that no test depends on the order between ties.
+- **The restore.** Rehearsed on both paths (#249, [history.md](../history.md)).
+- **The expiry alert:** one email per site and outage, settled by Einar (#252).
+- **The cron's region.** Recorded as B13 in [status.md](../status.md), outside this work.

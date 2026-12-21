@@ -717,7 +717,7 @@ The SDK (`packages/sdk`) does most of it; `apps/demo-site` is the reference, and
 | **Published before the site, not checked yet** | Delivered before the site was connected; the sweep hasn't checked it there | „Bíður athugunar á vefnum“ |
 | **Published before the site, not checked** | As above, and the sweep's checks ran out | „Birt, ekki athugað á vef“ |
 
-**A send again** (§6.2, refused until its switch is on) goes through the same states as a publish, is proven by the same checks with the entry's current content hash, and is retried and alerted the same way. One that ended `superseded` changed nothing, so `publication_status` shows the request beside it. `content_requested_at` there is when the content was asked to be published, which a send again doesn't change.
+**A send again** (§6.2, refused until its switch is on) goes through the same states as a publish, is proven by the same checks with the entry's current content hash, and is retried and alerted the same way. One that ended `superseded` changed nothing, so `publication_status` shows the request beside it. `content_requested_at` there is when the content was asked to be published, which a send again doesn't change. Its own date, five seconds back (§6.2), shows only in the console's list of requests: the publication history reads revisions, of which it writes none, and the audit log and the activity record keep the real time.
 
 **What a check proves.** **Guarantee.**
 
