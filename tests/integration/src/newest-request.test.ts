@@ -106,28 +106,47 @@ describe('newest request wins, whichever commits first (migration 20261221101000
     }
   });
 
-  // Asked in one transaction (one requested_at), which no api.request_* call does: a withdrawal takes
-  // the higher id for the newer, as every reader orders them. (A publish counts neither of two such
-  // requests as newer than the other, 20261212090000_publish_entry_lock.sql, and is not tested here.)
+  // Two requests at one requested_at, which no api.request_* call makes (a member's own multi-row insert
+  // can; a send again is dated by its trigger, and the dates are set equal here): the higher id is the
+  // newer, as every reader orders them (migration 20261221105000_newest_request_ties).
+  // [lower id, higher id, which commits first, outcomes, the latest committed request after both].
   it.each([
-    ['publish', { publish: 'committed', unpublish: 'superseded' }],
-    ['unpublish', { unpublish: 'committed', publish: 'committed' }],
-  ] as const)('asked at one time, the unpublish with the lower id and the publish with the higher; the %s commits first', async (first, outcome) => {
+    ['unpublish', 'publish', 'publish', { low: 'superseded', high: 'committed' }, 'publish'],
+    ['unpublish', 'publish', 'unpublish', { low: 'committed', high: 'committed' }, 'publish'],
+    ['publish', 'unpublish', 'unpublish', { low: 'superseded', high: 'committed' }, 'unpublish'],
+    ['publish', 'unpublish', 'publish', { low: 'superseded', high: 'committed' }, 'unpublish'],
+    ['redeliver', 'publish', 'publish', { low: 'superseded', high: 'committed' }, 'publish'],
+    ['redeliver', 'publish', 'redeliver', { low: 'superseded', high: 'committed' }, 'publish'],
+    ['publish', 'redeliver', 'redeliver', { low: 'superseded', high: 'committed' }, 'redeliver'],
+    ['publish', 'redeliver', 'publish', { low: 'superseded', high: 'committed' }, 'redeliver'],
+    ['redeliver', 'unpublish', 'unpublish', { low: 'superseded', high: 'committed' }, 'unpublish'],
+    ['redeliver', 'unpublish', 'redeliver', { low: 'superseded', high: 'committed' }, 'unpublish'],
+    // A withdrawal on its way ends a send again whatever their times (20261220170200_send_again.sql).
+    ['unpublish', 'redeliver', 'redeliver', { low: 'committed', high: 'superseded' }, 'unpublish'],
+    ['unpublish', 'redeliver', 'unpublish', { low: 'committed', high: 'superseded' }, 'unpublish'],
+  ] as const)('asked at one time, %s with the lower id and %s with the higher; the %s commits first', async (lowAction, highAction, first, outcome, latest) => {
     const entryId = await publishedEntry();
-    const [unpublish, publish] = [randomUUID(), randomUUID()].sort() as [string, string];
-    await ownerQuery(
-      `insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, status, claimed_at, attempts)
-       values ($1, $3, $4, 'unpublish', null, $5, 'validating', now(), 1), ($2, $3, $4, 'publish', 3, $5, 'validating', now(), 1)`,
-      [unpublish, publish, TENANT.labak, entryId, PERSONAS.editor_labak.id],
-    );
-    const results =
-      first === 'publish'
-        ? { publish: await commit('publish', publish), unpublish: await commit('unpublish', unpublish) }
-        : { unpublish: await commit('unpublish', unpublish), publish: await commit('publish', publish) };
-    expect(results).toEqual(outcome);
+    const [low, high] = [randomUUID(), randomUUID()].sort() as [string, string];
+    // The send again first: its trigger refuses it beside an undecided request, and dates it.
+    const rows = [
+      { id: low, action: lowAction },
+      { id: high, action: highAction },
+    ].sort((a, b) => Number(b.action === 'redeliver') - Number(a.action === 'redeliver'));
+    for (const r of rows) {
+      await ownerQuery(
+        `insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, status, claimed_at, attempts)
+         values ($1, $2, $3, $4, $5, $6, 'validating', now(), 1)`,
+        [r.id, TENANT.labak, entryId, r.action, r.action === 'publish' ? 3 : r.action === 'redeliver' ? 2 : null, PERSONAS.editor_labak.id],
+      );
+    }
+    await ownerQuery('update cms.publish_requests set requested_at = now() where id = any($1::uuid[])', [[low, high]]);
+    const byAction = { [lowAction]: low, [highAction]: high } as Record<Action, string>;
+    const second = first === lowAction ? highAction : lowAction;
+    const results = { [first]: await commit(first, byAction[first]), [second]: await commit(second, byAction[second]) };
+    expect({ low: results[lowAction], high: results[highAction] }).toEqual(outcome);
 
     const s = await state(entryId);
-    expect([s.published, s.latest]).toEqual([true, 'publish']);
+    expect(s.latest).toBe(latest);
     expectAgreement(s);
   });
 });
