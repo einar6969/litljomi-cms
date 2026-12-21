@@ -1020,7 +1020,7 @@ Look in the Supabase dashboard, Authentication, Rate Limits. The menu path and w
 
 **No whole-project restore into production.** That is Einar's rule of 2026-12-11, and it stands until he ends it (decision 86). If the database is lost, he decides then, with this text and its limits before him. Way 1 below, recovering from a copy, isn't under that rule.
 
-**What is proven.** The statements and scripts below were run from this text on a local stack on 2026-12-11, for both ways of recovering, with the demo site connected ([history.md](history.md), "What was verified"). **No part of it has been run on the hosted project.** "Measured" below means on that local stack; what the hosted project may do differently is at the end.
+**What is proven.** The statements and scripts below were run from this text on a local stack on 2026-12-11, for both ways of recovering, with the demo site connected, and both paths of the whole-project restore again on 2026-12-21 with decision 107's switches and records in play: retention on, a send again in the ledger, two hours past the withhold, and a restore stopped after the hold ([history.md](history.md), "What was verified"). **No part of it has been run on the hosted project.** "Measured" below means on that local stack; what the hosted project may do differently is at the end.
 
 ### What a restore does
 
@@ -1088,7 +1088,8 @@ for name in $(grep -oE '<json:[a-z]+>' "$file" | sed -E 's/<json:(.*)>/\1/' | so
   awk -v mark="<json:$name>" -v data="$name.b64" '{ while (i = index($0, mark)) { getline value < data; close(data)
     $0 = substr($0, 1, i - 1) value substr($0, i + length(mark)) } print }' "$out" > "$out.next" && mv "$out.next" "$out"; rm "$name.b64"
 done
-# $TARGET is two words on purpose.
+# $TARGET is two words on purpose. --agent no makes the CLI answer the plain array the scripts read (2.121.0;
+# without it the rows come wrapped, and jq finds nothing). It isn't in --help: check the CLI's version first.
 supabase db query $TARGET --agent no -o json -f "$out"
 ```
 
@@ -1335,7 +1336,7 @@ bash hold.sh
 # hold.sh: waits for the restored database, holds everything, and goes on until it is stopped with Ctrl+C.
 while :; do
   if bash run.sh hold.sql > hold.out 2>&1; then echo "HELD $(date -u +%T) access and publishing"; on=1
-  elif grep -q 'the hold is already on' hold.out; then on=1; else on=0; grep -ho 'REFUSED.*' hold.out | cut -c1-120; fi
+  elif grep -q 'the hold is already on' hold.out; then on=1; else on=0; grep -ho 'REFUSED: .*' hold.out | cut -c1-120; fi
   if [ $on = 1 ]; then
     bash hold-sites.sh 2> sites.out || tail -1 sites.out
     bash run.sh hold-auth.sql > auth.out 2>&1 && echo "HELD $(date -u +%T) sessions, passwords and factors"
@@ -1660,6 +1661,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 - `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing. Its rows since the backup are lost, so the evidence for activation 3b starts over after a restore, as 2b's does.
 - **Retention by expiry is off from the hold** (`hold.sql` writes down which tenants had it and takes it out; `held.sql` counts `retention_on`, which must be 0). Its claim covers suspended tenants too, and in path B it would delete the files of a tenant still held two hours after its `withhold.sql`. **It stays off whatever happens to the restore,** and comes back only in step 9.7. While it is off, `housekeeping_off` has no effect either, so housekeeping releases come back for that time.
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
+- `invitation_sends` (decision 108's hardening) isn't either: the emails sent since the backup aren't counted, so for up to a day a tenant may send up to 10 more invitation emails than the limit allows. Accepted.
 - **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed. An order is proven again by the tenant's next release, and an entry by the next one that changes it. **On path A that next release also opens what the backup's `release_changes` name:** an entry edited or withdrawn since the backup is then looked for as it was, misses, and ends as `unconfirmed` although the site is right, until a release changes it. One first published since has no proof until then. So the evidence for activation 2b ([plans/publishing-architecture.md](plans/publishing-architecture.md), section 8) starts over after a restore. Where 2b is already on, the entries edited or first published since, and still published, are published again: in a client's tenant by the client or Einar. **Never one that was withdrawn:** its proof stays `unconfirmed`, and that is no fault of the site. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
 - `feature_switches` is the backup's too: step 9 begins with it.
 
@@ -1885,7 +1887,7 @@ select (select jsonb_agg(t.slug || ': ' || u.email order by t.slug, u.email) fro
    ```
 2. `vercel project resume vefstjorn`. Every tenant is still suspended, so nothing is published; the sweep only clears away files that were due. **Verify:** it answers 200 each minute, and sign-in works ([environment.md](environment.md), section 4).
 3. **Einar's platform-admin row and second factor,** by section 6, "Add a platform admin". All factors were removed. Enrol straight after signing in.
-4. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
+4. **`demo` first.** `provision tenant-status --status active` (section 5). Path A: the sweep calls the site with the last release again and checks it, or, if that release withdrew something, builds the next one, which does the same; where automatic releases are on and the put-back marked something as waiting (a move or a file's details since the backup), it builds a new release at once instead. Path B: a release is built within a minute, with the number after the one in step 6c. Then publish an entry and run the check in section 1.
 5. **Only then each client that was active before** (the ledger's `tenants`; in path B, Einar's word). **In path B a tenant isn't opened until its list in step 6 is done,** and `bash run.sh tenants.sql` shows its number from `numbers.json` as `last_number`: at that moment its site loses everything that isn't on the list. Redeploy its site as soon as its release is delivered. Until then the CMS's call to it is refused, and it is tried again by itself. A tenant with nothing published stays held until its next publish.
 6. **What each site shows, against its release.** `<N>` is the tenant's `last_number` in `tenants.sql`:
 
@@ -1916,11 +1918,23 @@ if [ -z "$older$down$strays" ] && [ "$seen" -gt 0 ]; then echo "PASSED: $seen pa
 
 **Verify:** the last line begins with `PASSED`. **Anything else names a page that shows what it shouldn't, or couldn't be compared.** Run both again into a new folder, `<tenant>-open2`; if it still doesn't pass, stop. In path B also open each withdrawn entry's own page: it answers 404. Look at them yourself, because the CMS can't prove these withdrawals: it has no record of where the pages were. **Expect** „not confirmed“ for them, retries for a day, and one alert email for each site (`delivery.withdrawal_unconfirmed`).
 
-7. **Retention by expiry, last.** Only when every tenant that is to be open is open, each has delivered a release of its own since (`tenants.sql`), `check-site.sh` has passed for each, and in path A `compare.sql` gave 0 everywhere. **If the restore was given up or isn't finished, it stays off.** Einar compares what `hold.sql` wrote down with what he has activated since, and the database's owner puts it back:
+7. **Retention by expiry, last.** Only when every tenant that is to be open is open, each has delivered a release of its own since (`tenants.sql`), `check-site.sh` has passed for each, and in path A `compare.sql` gave 0 everywhere. **If the restore isn't finished, it stays off,** and so it does if the restore is given up after the hold reached the database that stays (step 4), until that database is opened again through steps 6, 8 and 9: then this step puts it back. Einar compares what `hold.sql` wrote down with what he has activated since; the database's owner puts back what it wrote down, and then, by hand, any row he has activated since the backup:
+
+   ```sh
+   bash run.sh retention-back.sql
+   ```
 
    ```sql
-   select details -> 'retention_expiry' from cms.audit_log where action = 'system.recovery.hold' and at >= timestamptz '<restore-time>' order by at limit 1;
+   -- retention-back.sql: the rows of retention_expiry that the hold took out, back as they were.
+   insert into cms.feature_switches (feature, tenant_id)
+   select 'retention_expiry', (x ->> 'tenant_id')::uuid
+   from cms.audit_log a, jsonb_array_elements(a.details -> 'retention_expiry') x
+   where a.action = 'system.recovery.hold' and a.at >= timestamptz '<restore-time>'
+   on conflict do nothing
+   returning feature, tenant_id;
    ```
+
+   **Expect,** in path B: the backup's last release of each tenant is deleted at once by its deadline, with one `release.expired_unsettled` for each site, because its successor's withdrawals can't be confirmed (step 6), so no site settles it. In path A, replaced releases go by the rule as usual.
 
 **Step 10. Afterwards.**
 
@@ -2161,7 +2175,7 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
 - **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted.
   - **Never further back than stage 3a's code** (`93b63d02`, migration `20261220150000_retention_expiry`) while the switch is on or has been: that code asks what was kept of a deleted release.
   - **If it has to be,** code from before it (stage 1 `56fa264b`, 2a `5ed721d7`) recovers by itself: the database lists each tenant whose latest release's predecessor was deleted, and that code's sweep builds one release for it within a minute (migration `20261221104000_rollback_release`). The new release changes no content; its predecessor is the latest, whose bundle exists, so the retries and checks that needed the deleted one go on against it. **No publication is needed.** What can't be undone: a publish that was never confirmed on a site before reads „Ekki staðfest á vef“ until it is published again. Tried locally on 2026-12-21 with both targets, after real deletions in four cases (a site unsettled at the deadline, a check of an entry from before its site, a site connected later, a proof waiting): the first sweep failed no step and built one release per tenant, the checks and proofs were confirmed against it, nothing was newly confirmed for the latest release, and the next sweep built nothing. Without the migration every sweep failed `delivery_retry` and `entry_checks` (`storage_400`), as before.
-  - Before the rollback, list whom it concerns. It only reads; each row is one release the sweep will build:
+  - Before the rollback, list whom it concerns. It only reads; each row is one release the sweep will build. It names active tenants only, as the sweep builds only for them: during a restore it says nothing until tenants are open.
 
   ```sql
   select t.slug, r.number as latest, p.number as deleted
