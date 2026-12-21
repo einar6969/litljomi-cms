@@ -10,7 +10,7 @@ import { defineModule, defineType, text, type ModuleManifest, type SiteEntry } f
 import { editorClient, secretClient } from '../../../../../../tests/integration/src/clients.ts';
 import { env } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS } from '../../../../../../tests/integration/src/fixtures.ts';
-import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs } from '../../../../../../tests/integration/src/sql.ts';
+import { askedTenSecondsAgo, closeAll, closeClient, expectBlocked, ownerQuery, pgAs } from '../../../../../../tests/integration/src/sql.ts';
 import { displayState, PUBLICATION_STATUS_COLUMNS, type PublicationStatusRow } from '@/editor/publish/status';
 import { modules } from '@/modules/registry';
 import { t } from '@/i18n/is';
@@ -95,7 +95,12 @@ const save = (id: string, version: number, title: string) =>
   rpc<number>('save_draft', { p_entry_id: id, p_expected_version: version, p_data: { title }, p_schema_version: 1, p_title: title, p_sort_at: null });
 const askPublish = (e: Entry) => rpc<string>('request_publish', { p_entry_id: e.id, p_expected_draft_version: e.version });
 const askAway = (e: Entry) => rpc<string>('request_unpublish', { p_entry_id: e.id });
-const askAgain = (e: Entry, version = e.version) => rpc<string>('request_redeliver', { p_entry_id: e.id, p_expected_draft_version: version });
+// The entry's requests are first moved ten seconds back: a send again is refused within five seconds of
+// the entry's newest request (20261221110000_send_again_dating.sql).
+const askAgain = async (e: Entry, version = e.version) => {
+  await askedTenSecondsAgo(e.id);
+  return rpc<string>('request_redeliver', { p_entry_id: e.id, p_expected_draft_version: version });
+};
 async function publish(tenant: Tenant, title: string, options: Options = fast): Promise<Entry> {
   const slug = `v-${randomUUID().slice(0, 8)}`;
   const id = await rpc<string>('create_entry', { p_tenant_id: tenant.id, p_type: 'event', p_slug: slug });

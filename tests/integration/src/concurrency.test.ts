@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TENANT } from './fixtures.ts';
-import { closeAll, closeClient, draftVersion, expectBlocked, ownerQuery, pgAs, revisionData, withTx } from './sql.ts';
+import { askedTenSecondsAgo, closeAll, closeClient, draftVersion, expectBlocked, ownerQuery, pgAs, revisionData, withTx } from './sql.ts';
 
 const one = async <T>(c: pg.Client, text: string, params: unknown[] = []): Promise<T> => {
   const { rows } = await c.query(text, params);
@@ -398,9 +398,11 @@ describe('order versions under concurrency (decision 107)', () => {
 describe('send again and undo under concurrency (decision 107)', () => {
   beforeAll(() => ownerQuery(`insert into cms.feature_switches (feature, tenant_id) select f, $1 from unnest(array['send_again', 'asset_undo']) f`, [TENANT.labak]));
   afterAll(() => ownerQuery(`delete from cms.feature_switches where feature in ('send_again', 'asset_undo')`));
+  // Published ten seconds ago, as far as a send again's date can tell (it is refused within five).
   const published = async () => {
     const e = await entryWithDraft([{ title: 'live' }]);
     await publishNow(e.id, e.version);
+    await askedTenSecondsAgo(e.id);
     return e;
   };
   const askAgain = 'select api.request_redeliver($1, $2) as id';
@@ -439,7 +441,7 @@ describe('send again and undo under concurrency (decision 107)', () => {
       ['inserted once it has gone out', 'after'],
     ])('%s: it is never ended by it, and decides the entry', async (_when, order) => {
       const e = await published();
-      // Once as an entry published long ago, once as one published this second: the two dates of the trigger.
+      // Published ten seconds ago (published()), or two hours ago.
       if (order === 'after') await ownerQuery(`update cms.publish_requests set requested_at = now() - interval '2 hours' where entry_id = $1`, [e.id]);
       const version = await withTx('editor_labak', (c) => one<number>(c, `select api.save_draft($1, $2, '{"title":"new"}', 1, 'new', null)`, [e.id, e.version]));
       const other = await pgAs('editor_labak'); // begun: its now() is set
@@ -466,6 +468,15 @@ describe('send again and undo under concurrency (decision 107)', () => {
         await Promise.all([closeClient(other), closeClient(sender)]);
       }
       expect(await ownerQuery('select requested_at from cms.publish_requests where id = $1', [decides!])).toEqual([{ requested_at: started }]);
+      // By construction no tie: the send again is dated five seconds before the clock it read after the
+      // other request began, so that request is the newer by about five seconds, never by a microsecond
+      // (20261221110000_send_again_dating.sql).
+      const [row] = await ownerQuery<{ gap: number }>(
+        'select extract(epoch from d.requested_at - a.requested_at)::float8 as gap from cms.publish_requests d, cms.publish_requests a where d.id = $1 and a.id = $2',
+        [decides!, again!],
+      );
+      expect(row?.gap).toBeGreaterThan(4);
+      expect(row?.gap).toBeLessThan(5);
       if (order !== 'after') expect(await commitAgain(again)).toBe('superseded');
       await claim(decides!);
       expect(
@@ -477,6 +488,25 @@ describe('send again and undo under concurrency (decision 107)', () => {
       // What §7.4's rules of an unconfirmed withdrawal, and the editor's status, go by.
       expect(await ownerQuery(`select id from cms.publish_requests where entry_id = $1 and status = 'committed' order by requested_at desc, id desc limit 1`, [e.id])).toEqual([{ id: decides! }]);
     });
+  });
+
+  // The entry's newest request decided a moment ago, and a publish begun since is not visible yet: a send
+  // again dated just after that request could share the publish's microsecond. It is refused instead.
+  it('asked within five seconds of the entry\'s newest request, with a publish begun since: refused, and the publish decides', async () => {
+    const e = await entryWithDraft([{ title: 'live' }]);
+    await publishNow(e.id, e.version);
+    const version = await withTx('editor_labak', (c) => one<number>(c, `select api.save_draft($1, $2, '{"title":"new"}', 1, 'new', null)`, [e.id, e.version]));
+    const other = await pgAs('editor_labak'); // begun, after the entry's newest request
+    try {
+      const decides = await one<string>(other, 'select api.request_publish($1, $2)', [e.id, version]); // inserted, not committed
+      expect(await refused(withTx('editor_labak', (c) => one<string>(c, askAgain, [e.id, e.version])))).toBe('in_flight');
+      await other.query('commit');
+      await claim(decides);
+      expect(await withTx('service', (w) => one(w, `select api.worker_commit_publish($1, $2, 1, 'new', now())`, [decides, version]))).toBe('committed');
+    } finally {
+      await closeClient(other);
+    }
+    expect(await ownerQuery(`select count(*)::int as n from cms.publish_requests where entry_id = $1 and action = 'redeliver'`, [e.id])).toEqual([{ n: 0 }]);
   });
 
   it('a withdrawal committing while a send again waits to commit: superseded, and the entry stays withdrawn', async () => {
