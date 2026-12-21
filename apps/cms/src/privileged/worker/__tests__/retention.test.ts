@@ -118,31 +118,31 @@ describe('retention by expiry', () => {
   const expired = { ...bundleRow(R2, 2), unsettled_site_ids: [S1, 's-2'], keep_entries: true };
   const entry = { id: 'e1', revisionId: 'r', contentHash: 'h', slug: 'a', title: 'Titill', sortAt: '2026-01-01', data: { body: 'x' } };
 
-  const fresh = (site: string) => ({ site_id: site, alerted_release_id: null, alerted_release_number: null });
-
-  it('marks the release for every unsettled site, alerts each site whose outage has no alert yet, and keeps what checks may ask, then deletes', async () => {
+  it('reads each site\'s outage, alerts once per unsettled site naming it, marks, and keeps what checks may ask, then deletes', async () => {
     objects['prufa/releases/2.json'] = { format: 1, tenant: 'prufa', release: 2, entries: { news: [entry] } };
     replies.worker_keep_release_entries = { data: true };
     replies.worker_claim_release_cleanup_v2 = { data: [bundleRow(R1, 1), expired, mediaRow(R2, 2, A2, 'b.png')] };
-    replies.worker_mark_expiry_alerted_v2 = { data: [fresh(S1), fresh('s-2')] };
+    replies.worker_sites_last_confirmed = { data: [{ site_id: S1, release_id: R1 }, { site_id: 's-2', release_id: null }] };
 
     await removeExpiredReleaseFiles(db as never, { now });
 
-    // Before anything is deleted, in whatever order among themselves; the alerts after the mark.
+    // Before anything is deleted, in whatever order among themselves; the outages, the alerts, then the mark.
     const deletion = calls.findIndex((c) => c.fn === 'storage.remove');
     const before = calls.slice(1, deletion);
-    expect(before).toHaveLength(5);
+    expect(before).toHaveLength(6);
     expect(before).toEqual(
       expect.arrayContaining([
-        { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: S1 } },
-        { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: 's-2' } },
-        { fn: 'worker_mark_expiry_alerted_v2', args: { p_release_id: R2, p_site_ids: [S1, 's-2'] } },
+        { fn: 'worker_sites_last_confirmed', args: { p_site_ids: [S1, 's-2'] } },
+        { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: S1, outage: R1 } },
+        { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: 's-2', outage: 'never' } },
+        { fn: 'worker_mark_expiry_alerted', args: { p_release_id: R2, p_site_ids: [S1, 's-2'] } },
         { fn: 'storage.download', args: 'prufa/releases/2.json' },
         { fn: 'worker_keep_release_entries', args: { p_release_id: R2, p_entries: { news: [{ id: 'e1', slug: 'a', sortAt: '2026-01-01' }] } } },
       ]),
     );
     const fns = calls.map((c) => c.fn);
-    expect(fns.indexOf('worker_mark_expiry_alerted_v2')).toBeLessThan(fns.indexOf('alert release.expired_unsettled'));
+    expect(fns.indexOf('worker_sites_last_confirmed')).toBeLessThan(fns.indexOf('alert release.expired_unsettled'));
+    expect(fns.indexOf('worker_mark_expiry_alerted')).toBeGreaterThan(fns.lastIndexOf('alert release.expired_unsettled'));
     expect(calls.slice(deletion)).toEqual([
       { fn: 'storage.remove', args: { bucket: 'delivery', names: ['prufa/releases/1.json', 'prufa/releases/2.json'] } },
       { fn: 'storage.remove', args: { bucket: 'media-public', names: [`prufa/${A2}/b.png`] } },
@@ -150,46 +150,30 @@ describe('retention by expiry', () => {
     ]);
   });
 
-  it('a site whose outage was alerted for on an earlier release: marked, not alerted again, and logged', async () => {
-    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
+  it.each([
+    ['a database without the outages', { code: 'PGRST202', message: 'Could not find the function' }],
+    ['outages that could not be read', { code: '57014', message: 'timeout' }],
+  ])('%s: the alerts name none (keyed by release and site, as before), and the release is marked', async (_what, error) => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     replies.worker_claim_release_cleanup_v2 = { data: [{ ...expired, keep_entries: false }] };
-    replies.worker_mark_expiry_alerted_v2 = { data: [{ site_id: S1, alerted_release_id: R1, alerted_release_number: 1 }, fresh('s-2')] };
+    replies.worker_sites_last_confirmed = { error };
 
     await removeExpiredReleaseFiles(db as never, { now });
 
     expect(calls.filter((c) => c.fn.startsWith('alert') || c.fn.startsWith('worker_mark'))).toEqual([
-      { fn: 'worker_mark_expiry_alerted_v2', args: { p_release_id: R2, p_site_ids: [S1, 's-2'] } },
+      { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: S1 } },
       { fn: 'alert release.expired_unsettled', args: { tenantId: T, releaseId: R2, number: 2, siteId: 's-2' } },
-    ]);
-    const lines = info.mock.calls.map((c) => String(c[0]));
-    expect(lines).toHaveLength(1);
-    expect(lines[0]).toMatch(/^\[cms-worker\] retention: /);
-    expect(JSON.parse(lines[0]!.slice(lines[0]!.indexOf('{')))).toEqual({ tenant: 'prufa', release: 2, releaseId: R2, site: S1, alertedRelease: 1, alertedReleaseId: R1 });
-  });
-
-  it('a database without the outage\'s mark: one alert per release and site, then the first mark, as before', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    replies.worker_claim_release_cleanup_v2 = { data: [{ ...expired, keep_entries: false }] };
-    replies.worker_mark_expiry_alerted_v2 = { error: { code: 'PGRST202', message: 'Could not find the function' } };
-
-    await removeExpiredReleaseFiles(db as never, { now });
-
-    expect(calls.filter((c) => c.fn.startsWith('alert') || c.fn.startsWith('worker_mark')).map((c) => c.fn)).toEqual([
-      'worker_mark_expiry_alerted_v2',
-      'alert release.expired_unsettled',
-      'alert release.expired_unsettled',
-      'worker_mark_expiry_alerted',
+      { fn: 'worker_mark_expiry_alerted', args: { p_release_id: R2, p_site_ids: [S1, 's-2'] } },
     ]);
   });
 
-  it('a mark that fails alerts every site, and does not keep the release public', async () => {
+  it('a mark that fails does not keep the release public', async () => {
     objects['prufa/releases/2.json'] = { format: 1, tenant: 'prufa', release: 2, entries: {} };
     replies.worker_claim_release_cleanup_v2 = { data: [expired] };
-    replies.worker_mark_expiry_alerted_v2 = { error: { code: '57014', message: 'timeout' } };
+    replies.worker_mark_expiry_alerted = { error: { code: '57014', message: 'timeout' } };
     replies.worker_keep_release_entries = { data: true };
 
     expect((await removeExpiredReleaseFiles(db as never, { now })).releaseIds).toEqual([R2]);
-    expect(calls.filter((c) => c.fn.startsWith('alert')).map((c) => (c.args as { siteId: string }).siteId)).toEqual([S1, 's-2']);
   });
 
   const kept = { ...bundleRow(R2, 2), unsettled_site_ids: null, keep_entries: true };

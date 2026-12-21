@@ -78,7 +78,7 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Its stage 3a (20261220150000, 132) added nine worker functions of retention by expiry.
 -- Its stage 5 (20261220172200 and 20261220172300; 133, 134) added request_redeliver, save_asset_details and
 -- restore_asset_details for editors, and worker_commit_redeliver and worker_prove_again.
--- The alert per outage (20261221120000, 137) added worker_mark_expiry_alerted_v2.
+-- The alert per outage (20261221120000, 137) added worker_sites_last_confirmed.
 -- A task that adds an api function or view updates these counts (and 010's 45).
 select is((select count(*)::int from tests.api_functions()), 107, 'api holds 107 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 73,

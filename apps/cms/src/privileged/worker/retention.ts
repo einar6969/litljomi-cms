@@ -13,7 +13,7 @@
 // **By expiry** (decision 107; migration 20261220150000_retention_expiry). For a tenant whose switch
 // `retention_expiry` is on, the claim follows the new rule: a release goes an hour after the next one
 // was delivered, once every active site is confirmed on something newer, and at two hours regardless,
-// with one alert per site and outage (`release.expired_unsettled`), every release marked for each site.
+// with one alert per release and site (`release.expired_unsettled`), emailed once per site and outage.
 // No switch is on yet, and without one the claim is exactly today's. What the new rule would delete is
 // recorded for every tenant, once per release when it first names it (recordExpiry;
 // cms.release_expiries), and nothing is deleted for it.
@@ -128,46 +128,45 @@ async function claim(db: SupabaseClient, args: { p_now: string; p_limit: number 
   }
 }
 
-/** A row of api.worker_mark_expiry_alerted_v2: a site, and the release of its outage already alerted for (null: none). */
-type MarkRow = { site_id: string; alerted_release_id: string | null; alerted_release_number: number | null };
-
-const expiredUnsettled = (row: ClaimRow, siteId: string) =>
-  alert('release.expired_unsettled', { tenantId: row.tenant_id, releaseId: row.release_id, number: row.release_number, siteId });
+/** A row of api.worker_sites_last_confirmed: a site and the newest release it confirmed (null: none). */
+type LastConfirmed = { site_id: string; release_id: string | null };
 
 /**
- * One alert per site and outage (Einar, 2026-12-21; migration 20261221120000_expiry_alert_per_outage): the
- * release is marked for every site it is deleted without, and only a site whose outage (since the last
- * release it confirmed) has no alert yet is alerted for. The mark comes first and takes the sites one at a
- * time, so two sweeps never both send an outage's first alert. Every other site is logged. A database without
- * that function is answered as before: one alert per release and site, then the mark. A mark that fails
- * alerts every site, as before. Never throws.
+ * Each site's outage, as the alert names it: the newest release the site confirmed, or `never`. Null when
+ * the database can't say (no api.worker_sites_last_confirmed yet, or it failed): the alert is then keyed by
+ * the release and the site, as before. Never throws.
+ */
+async function outagesOf(db: SupabaseClient, sites: string[]): Promise<Map<string, string> | null> {
+  try {
+    const rows = (await callRpc<LastConfirmed[] | null>(db, 'worker_sites_last_confirmed', { p_site_ids: sites })) ?? [];
+    return new Map(rows.map((r) => [r.site_id, r.release_id ?? 'never']));
+  } catch (error) {
+    if (isMissingFunction(error)) console.warn('[cms-worker] retention: the database has no api.worker_sites_last_confirmed yet');
+    else console.error('[cms-worker] retention: the sites\' outages could not be read', error);
+    return null;
+  }
+}
+
+/**
+ * One alert per site a release is deleted without, then the mark, so that a claim made again raises none.
+ * The alert names the site's outage, by which its email is sent once per site and outage (Einar, 2026-12-21;
+ * alert-email.ts, incidentOf): every alert is still logged and recorded, and every release marked. A worker
+ * that stops before the mark leaves the release claimed; the claim taken again raises the alert again, and
+ * its email was claimed already. Never throws.
  */
 async function alertUnsettled(db: SupabaseClient, row: ClaimRow): Promise<void> {
   const sites = row.unsettled_site_ids ?? [];
   if (sites.length === 0) return;
-  let marked: MarkRow[];
-  try {
-    marked = (await callRpc<MarkRow[] | null>(db, 'worker_mark_expiry_alerted_v2', { p_release_id: row.release_id, p_site_ids: sites })) ?? [];
-  } catch (error) {
-    if (!isMissingFunction(error)) {
-      console.error(`[cms-worker] retention: the alert of release ${row.release_id} could not be marked`, error);
-      await Promise.all(sites.map((siteId) => expiredUnsettled(row, siteId)));
-      return;
-    }
-    console.warn('[cms-worker] retention: the database has no api.worker_mark_expiry_alerted_v2 yet');
-    await Promise.all(sites.map((siteId) => expiredUnsettled(row, siteId)));
-    await callRpc(db, 'worker_mark_expiry_alerted', { p_release_id: row.release_id, p_site_ids: sites }).catch((markError: unknown) => {
-      console.error(`[cms-worker] retention: the alert of release ${row.release_id} could not be marked`, markError);
-    });
-    return;
-  }
+  const outages = await outagesOf(db, sites);
   await Promise.all(
-    marked.map(async (m) => {
-      if (m.alerted_release_id === null) return expiredUnsettled(row, m.site_id);
-      const said = { tenant: row.tenant_slug, release: row.release_number, releaseId: row.release_id, site: m.site_id, alertedRelease: m.alerted_release_number, alertedReleaseId: m.alerted_release_id };
-      console.info(`[cms-worker] retention: deleted without a site already alerted for in this outage ${JSON.stringify(said)}`);
+    sites.map((siteId) => {
+      const outage = outages?.get(siteId);
+      return alert('release.expired_unsettled', { tenantId: row.tenant_id, releaseId: row.release_id, number: row.release_number, siteId, ...(outage ? { outage } : {}) });
     }),
   );
+  await callRpc(db, 'worker_mark_expiry_alerted', { p_release_id: row.release_id, p_site_ids: sites }).catch((error: unknown) => {
+    console.error(`[cms-worker] retention: the alert of release ${row.release_id} could not be marked`, error);
+  });
 }
 
 /** Stores what checks may still ask of the release, while its bundle is there. Never throws (see the top of this file). */
