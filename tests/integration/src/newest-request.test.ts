@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PERSONAS, TENANT } from './fixtures.ts';
-import { closeAll, ownerQuery, withTx } from './sql.ts';
+import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs, withTx } from './sql.ts';
 
 type Action = 'publish' | 'unpublish' | 'redeliver';
 
@@ -132,3 +132,77 @@ describe('newest request wins, whichever commits first (migration 20261221101000
   });
 });
 
+// A publish that reaches its commit while its entry is in the trash (migration 20261221102000_publish_trashed;
+// spec §4.3 "The trash", §7.1 "Withdrawal always wins"): a stale panel asked for it after the trash, or its
+// request was not yet visible when the trash looked for one. It ends superseded and publishes nothing, so
+// the trash's withdrawal stays the entry's latest committed request, and is proven as any withdrawal.
+describe('a publish of an entry in the trash (migration 20261221102000)', () => {
+  const trash = (id: string) => withTx('editor_labak', (e) => one<{ result: string; withdrawing: boolean }>(e, 'select api.trash_entry($1)', [id]));
+  const requestsOf = async (id: string) =>
+    ownerQuery<{ action: Action; status: string; error: unknown }>(
+      'select action, status, error from cms.publish_requests where entry_id = $1 order by requested_at, id',
+      [id],
+    );
+  const entryRow = async (id: string) =>
+    (await ownerQuery<{ published: boolean; trashed: boolean }>(
+      'select published_rev_id is not null as published, archived_at is not null as trashed from cms.entries where id = $1',
+      [id],
+    ))[0];
+
+  it('never published, trashed, then a publish asked from a stale panel: superseded, nothing published', async () => {
+    const id = await withTx('editor_labak', (e) => one<string>(e, `select api.create_entry($1, 'news')`, [TENANT.labak]));
+    await withTx('editor_labak', (e) => e.query(`select api.save_draft($1, 1, '{"title":"t"}', 1, 'T', null)`, [id]));
+    expect(await trash(id)).toEqual({ result: 'trashed', withdrawing: false });
+    const p = await withTx('editor_labak', (e) => one<string>(e, 'select api.request_publish($1, 2)', [id]));
+    await claim(p);
+    expect(await commit('publish', p, 2)).toBe('superseded');
+    expect(await requestsOf(id)).toEqual([{ action: 'publish', status: 'superseded', error: { code: 'trashed' } }]);
+    expect(await entryRow(id)).toEqual({ published: false, trashed: true });
+  });
+
+  it.each(['the withdrawal', 'the publish'] as const)(
+    'published, trashed (a withdrawal asked), then a publish asked from a stale panel; %s commits first: the entry is withdrawn',
+    async (first) => {
+      const id = await publishedEntry();
+      expect(await trash(id)).toEqual({ result: 'trashed', withdrawing: true });
+      const [u] = await ownerQuery<{ id: string }>(`select id from cms.publish_requests where entry_id = $1 and action = 'unpublish'`, [id]);
+      const p = await ask('publish', id);
+      await claim(u!.id);
+      await claim(p);
+      const results =
+        first === 'the withdrawal'
+          ? { unpublish: await commit('unpublish', u!.id), publish: await commit('publish', p) }
+          : { publish: await commit('publish', p), unpublish: await commit('unpublish', u!.id) };
+      expect(results).toEqual({ unpublish: 'committed', publish: 'superseded' });
+      expect(await entryRow(id)).toEqual({ published: false, trashed: true });
+      const [latest] = await ownerQuery<{ action: Action }>(
+        `select action from cms.publish_requests where entry_id = $1 and status = 'committed' order by requested_at desc, id desc limit 1`,
+        [id],
+      );
+      expect(latest?.action).toBe('unpublish');
+    },
+  );
+
+  it('a publish committing while the trash waits for the entry: it commits, and the trash withdraws it', async () => {
+    const id = await withTx('editor_labak', (e) => one<string>(e, `select api.create_entry($1, 'news')`, [TENANT.labak]));
+    await withTx('editor_labak', (e) => e.query(`select api.save_draft($1, 1, '{"title":"t"}', 1, 'T', null)`, [id]));
+    const p = await withTx('editor_labak', (e) => one<string>(e, 'select api.request_publish($1, 2)', [id]));
+    await claim(p);
+    const worker = await pgAs('service');
+    const editor = await pgAs('editor_labak');
+    try {
+      expect(await one(worker, `select api.worker_commit_publish($1, 2, 1, 'T', null)`, [p])).toBe('committed');
+      const trashing = editor.query('select api.trash_entry($1) as r', [id]);
+      await expectBlocked(editor);
+      await worker.query('commit');
+      expect((await trashing).rows[0].r).toEqual({ result: 'trashed', withdrawing: true });
+      await editor.query('commit');
+    } finally {
+      await Promise.all([closeClient(worker), closeClient(editor)]);
+    }
+    const [u] = await ownerQuery<{ id: string }>(`select id from cms.publish_requests where entry_id = $1 and action = 'unpublish'`, [id]);
+    await claim(u!.id);
+    expect(await commit('unpublish', u!.id)).toBe('committed');
+    expect(await entryRow(id)).toEqual({ published: false, trashed: true });
+  });
+});
