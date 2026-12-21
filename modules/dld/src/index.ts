@@ -347,6 +347,10 @@ export default defineModule({
           { path: '/verk', expect },
         ];
       },
+      // Decision 107 (plan §3.1): /verk lists every project in the editors' order, in a grid read row
+      // by row (its category filter is client-side; the page as served is „Allt“). The home page's
+      // featured projects, „Tengd verk“ and „Fleiri verk“ are other selections in other orders.
+      ordered: (release) => [{ path: '/verk', ids: release.entries('project').map((e) => e.id) }],
     },
     news: {
       path: newsPath,
@@ -371,6 +375,8 @@ export default defineModule({
         const expect: LiveCheck['expect'] = has(release.entries('person'), e) ? 'present' : 'absent';
         return [{ path: '/um-okkur', expect }];
       },
+      // Decision 107 (plan §3.1): /um-okkur shows every person in the editors' order.
+      ordered: (release) => [{ path: '/um-okkur', ids: release.entries('person').map((e) => e.id) }],
     },
     home: {
       checks(e, release) {
