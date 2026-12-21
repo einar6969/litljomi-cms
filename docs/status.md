@@ -112,7 +112,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | ID | What | Note |
 |---|---|---|
 | B3 | **Media delivery:** image sizes, caching, traffic and indexing, with a web-sized public copy of each image | A future initiative of its own: [plans/media-delivery.md](plans/media-delivery.md) |
-| B2 | A corrected caption or focal point reaching the site without a publish | It touches the most delicate part of publishing |
+| B2 | A corrected caption or focal point reaching the site without a publish | Built and dark since 2026-12-20 (decision 107, stage 4a): on with activation 4b |
 | B5, B6 | Tags and folders in the library | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
 | A5 | Moving a site to another address, or retiring it, without SQL | DLD's move to `dld.is` was one SQL statement, 2026-12-16: `git show 647cb3cf:docs/plans/dld-address.md` (its way back needs the old address, which is deleted) |
 | A9 | The editor in a second language | Only if a client asks |
@@ -120,6 +120,7 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B12 | An export of a tenant | Would reopen decisions 55 and 56. Offboarding a client needs it |
 | R11 | Fewer releases in a burst, a retry of the snapshot step | **The status reads were made cheaper on 2026-12-11** (#151): the tenant-wide read of `api.publication_status` takes about 10 ms for DLD, from 313. One entry's read is unchanged (28–100 ms). The larger database came with Micro the same day. The burst is mostly handled by the follow-on build (#139). **Still deferred.** If the Postgres log shows `canceling statement due to statement timeout` again, read which statement it was first. Evidence: `docs-1.0:docs/platform/STATUS.md`, "Follow-up: release 52's snapshot timeout" |
 | R10 | Browser tests against the hosted project | None exist |
+| B13 | **The per-minute sweep runs in Washington (`iad1`),** not in Dublin like the rest of the CMS (decision 85): Vercel Cron calls the deployment's own address, and the function's region setting (`apps/cms/vercel.json`, `regions: ["dub1"]`) didn't follow there, seen in the logs on 2026-12-20 and 21. Editors' own publishes run in Dublin. It costs the sweep's round trips to the database, not correctness | A possible performance improvement, not pursued in decision 107's work |
 | R14 | An audit of what to build and what to adopt from open source | An initiative of its own (decision 79) |
 | — | `migrate-drafts --local`; a separate staging project; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |
 | S38 | Two-factor sign-in for Umami's admin account (`TWO_FACTOR_ENCRYPTION_KEY` on Vercel `litljomi-umami`) | Not pursued at this stage, by Einar's word of 2026-12-18; not resolved. Umami's administration is the Litljómi Analytics workspace's |
