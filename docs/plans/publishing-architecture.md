@@ -403,7 +403,7 @@ Three rounds without a PASS on one stage: stop.
 
 After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes. The old selection, `worker_tenants_to_release`, and the sweep's fallback to it go too, once no deployed code calls it.
 
-**The grant itself can't simply go with it.** The same four columns of `audit_log` are what the limit on invitation emails reads (§4.4, `20261215120000_editor_invitations.sql`), and a column grant can't be withdrawn for moves alone. Einar approved the removal before this was known. Either the read stays for the invitations, or their limit first gets a source of its own; that is put to him at the cleanup. A revoke is made only once no deployed code, the rollback target included, reads what it takes away.
+**The grant goes with it.** The limit on invitation emails, which read the same four columns of `audit_log`, counts a record of its own since 2026-12-21 (`20261221103000_invitation_sends`; quotas carried over). So at the cleanup only the selection reads them, and the revoke is made once no deployed code, the rollback target included, does.
 
 ---
 

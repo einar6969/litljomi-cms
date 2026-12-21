@@ -248,7 +248,7 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 
 | Notice | Why it is accepted |
 |---|---|
-| `rls_enabled_no_policy` (info), `cms.invitations` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
+| `rls_enabled_no_policy` (info), `cms.invitations`, `cms.invitation_sends` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
 | `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
 | `auth_leaked_password_protection` (warning) | No password rules beyond Auth's minimum (decision 72; section 2) |
 
