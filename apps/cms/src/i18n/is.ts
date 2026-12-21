@@ -808,8 +808,11 @@ export const is = {
       creditHelp: 'Til dæmis nafn ljósmyndara. Birtist með myndinni þar sem vefurinn sýnir það.',
       save: 'Vista breytingar',
       saved: 'Breytingar vistaðar',
-      // Only for a file used on the site, until a changed file goes live by itself (L8).
+      // Only for a file used on the site. `nextPublish` while the tenant's automatic releases are off (switch
+      // `shared_releases`); `liveSoon` once they are on and a changed file reaches the site by itself (stage 4b,
+      // docs/plans/publishing-architecture.md). `liveSoon` is a DRAFT, for Einar's approval with the activation.
       nextPublish: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum næst þegar eitthvað er birt.',
+      liveSoon: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.',
       original: 'Opna upprunalegu skrána (í nýjum flipa)',
       // Phase C WS2 (DRAFT): the foot's link; its name for a screen reader is the line above.
       openOriginal: 'Opna frumrit',

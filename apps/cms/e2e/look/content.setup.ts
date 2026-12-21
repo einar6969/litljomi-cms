@@ -70,5 +70,5 @@ test('content', async ({ page }) => {
   await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, { timeout: 60_000 });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]! } satisfies LookIds));
+  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]!, asset: assets[0]!.id } satisfies LookIds));
 });

@@ -39,6 +39,8 @@ const SCREENS: Record<string, Screen> = {
   entry: { path: project },
   workspace: { path: '/home' },
   library: { path: '/assets' },
+  // A file on the site: its panel's note follows the switch `shared_releases` (stage 4b).
+  'library-file': { path: ({ asset }) => `/assets?file=${asset}`, open: (page) => page.getByTestId('asset-usage').scrollIntoViewIfNeeded() },
   trash: { path: '/trash' },
   account: { path: '/account' },
   'account-name': { path: '/account', open: (page) => page.getByRole('button', { name: t.account.changeName }).click() },
