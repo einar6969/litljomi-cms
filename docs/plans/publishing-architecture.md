@@ -388,7 +388,7 @@ Three rounds without a PASS on one stage: stop.
 - **Depends on:** 2b and 3b active; the gate in section 8.
 - **Order:** `demo` alone first, by its own switch row, verified as the gate says; then all tenants.
 - **Editors see:** a file's details and a new order reach the site within about two minutes. A line in the editor changelog.
-- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Its two sentences about "the next publish" would mislead from that moment. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
+- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Two sentences about "the next publish" would mislead from that moment: the library's note under a file on the site (`library.detail.nextPublish`), and the focal point's help in an entry's image panel (`editor.gallery.focalShared`). **Prepared** as draft #251 (2026-12-21), not to merge before 4b. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
   - „Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.“
   - „Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.“
 - **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again.
@@ -602,4 +602,4 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | Hardening | Live since 2026-12-21, 04:36, bcd57b79 (#247): lock order, the newest request wins (decision 108), no publish into the trash, the invitation limit's own record, the rollback's repair release, retention off through a restore. Changes no gate's evidence |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
 
-**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b, the list "Before 3b", and the library's two sentences with 4b.
+**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
