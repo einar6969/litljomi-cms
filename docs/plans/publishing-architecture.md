@@ -353,10 +353,10 @@ Three rounds without a PASS on one stage: stop.
   # site-media.sh <site URL> <pages file, one path a line>: every public media file those pages name that doesn't answer.
   # Reads only. Finds Storage addresses as written or encoded in the site's image route, asks Storage itself for each.
   # Prints a line per page that failed to load or file that didn't answer, then a count; nothing else on success.
-  set -uo pipefail; site="${1%/}"; files=0; bad=0
+  set -fuo pipefail; site="${1%/}"; files=0; bad=0
   while read -r path; do
     page="$(curl -sf --max-time 20 "$site$path")" || { echo "PAGE $path did not answer"; bad=$((bad+1)); continue; }
-    for url in $(printf '%s' "$page" | python3 -c 'import re,sys,html,urllib.parse
+    for url in $(printf '%s' "$page" | python3 -I -c 'import re,sys,html,urllib.parse
   t=html.unescape(sys.stdin.read()); s=r"(?:/|%2F)"
   for m in sorted({urllib.parse.unquote(m) for m in re.findall(r"https?(?::|%3A)"+s+s+r"[a-z0-9]+\.supabase\.co"+s+"storage"+s+"v1"+s+"object"+s+"public"+s+r"media-public[^\"&\s,)\\]+", t)}): print(m)'); do
       files=$((files+1)); code="$(curl -s -o /dev/null --max-time 20 -r 0-0 -w '%{http_code}' "$url")"
