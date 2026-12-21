@@ -25,6 +25,12 @@ import { TEST_JPEG, TEST_JPEG_METADATA } from './test-image';
 const fast = { pollMs: 50, timeoutMs: 1_500 };
 /** For checks meant to miss: they poll until the window closes, so it is short. */
 const miss = { pollMs: 50, timeoutMs: 300 };
+/**
+ * For a miss whose reason is asserted: one look and its early rechecks (live-check.ts), the last of them
+ * two seconds into a four-second window, so that a busy machine can't use the window up and end it as
+ * `timeout` (as `miss` can, on a slow runner).
+ */
+const missWithReason = { pollMs: 60_000, timeoutMs: 4_000 };
 const SECRET = 'site-proofs-secret';
 const MINUTE = 60_000;
 
@@ -441,7 +447,7 @@ describe('a page that is wrong', () => {
     const c = await caseOf(kind);
     c.site.override = c.wrong;
     await c.change();
-    if ((await c.row()).attempts === 0) await c.look({ ...miss, now: Date.now });
+    if ((await c.row()).attempts === 0) await c.look({ ...missWithReason, now: Date.now });
     const missed = await c.row();
     expect(missed).toMatchObject({ status: 'pending', attempts: 1, last_error: { code: 'live_not_confirmed', failures: [c.failure] } });
 
@@ -454,7 +460,10 @@ describe('a page that is wrong', () => {
     await c.change();
     let now = Date.now();
     for (let i = 0; i < 25 && (await c.row()).status === 'pending'; i++) {
-      await c.look({ ...miss, now: () => now });
+      // The tenth miss ends it (the 24 hours never come first on this schedule), so its reason is the
+      // last one's: the looks from the eighth on get the window load can't use up.
+      const window = (await c.row()).attempts >= 7 ? missWithReason : miss;
+      await c.look({ ...window, now: () => now });
       now = Math.max(now, (await c.row()).next_attempt_at?.getTime() ?? now);
     }
     expect(await c.row()).toMatchObject({ status: 'unconfirmed', last_error: { failures: [c.failure] } });
