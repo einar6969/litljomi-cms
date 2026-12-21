@@ -116,6 +116,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [104](#104) | Phase II.1: three kinds of overlay, the pickers in the library's design, icons on questions, solid red for what can't be undone | Active | How it looks: [design-system.md](design-system.md), "Overlays" |
 | [105](#105) | The sidebar, P.2 · A: the tenant in type with its website, the wordmark above the foot, 288 px, an account menu | Active | Changes the sidebar of 102 and 103; the platform console is out of scope. How it looks: [design-system.md](design-system.md) |
 | [106](#106) | The account page in three cards, D „Þrjú spjöld“ | Active | How it looks: [design-system.md](design-system.md), "Account" |
+| [108](#108) | The newest request wins | Active | For publish, unpublish and „Send again“ alike (§6.2) |
 | [107](#107) | The publishing architecture: content published explicitly, shared properties by themselves, „Send again“, proof by what changed, retention by expiry, an activity record for editors | Active | Stages 0, 1, 2a, 3a, 4a and 5 authorized through deployment; every activation and stage 6 wait for Einar. Amends 51.4 and 89 as each stage lands. The plan: [plans/publishing-architecture.md](plans/publishing-architecture.md) |
 
 ## The decisions
@@ -1339,6 +1340,10 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 108
+
+108. **The newest request wins (Einar, 2026-12-21).** An unpublish asked just before a publish, and committed after it, withdrew the entry while every reader took the publish for the entry's newest request: the editor could read „Birt á vef“ for an entry that was off the site, and the withdrawal's checks stopped. Einar chose, verbatim: "Adopt “newest request wins” as the architectural rule, applied consistently across publishing, withdrawal and redelivery." Of an entry's requests the newest decides, whichever the worker commits first; an older one that finds a newer committed ends `superseded`. Architecture §6.2.
 
 ### 107
 
