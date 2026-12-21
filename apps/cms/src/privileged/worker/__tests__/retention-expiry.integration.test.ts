@@ -269,6 +269,108 @@ describe('a replaced release leaves public storage by itself', () => {
   });
 });
 
+// Einar, 2026-12-21: one expiry alert per site per outage, every release still marked (migration
+// 20261221120000_expiry_alert_per_outage). An outage of a site begins after the last release it confirmed.
+describe('one expiry alert per site and outage', () => {
+  /** The sites each of the tenant's releases is marked for, by number. */
+  const marks = async (tenant: Tenant) =>
+    Object.fromEntries(
+      (await ownerQuery<{ number: number; sites: string[] | null }>('select number, expiry_alerted_sites as sites from cms.releases where tenant_id = $1 order by number', [tenant.id]))
+        .filter((r) => r.sites !== null)
+        .map((r) => [r.number, r.sites]),
+    );
+  const sitesAlerted = async (tenant: Tenant) => (await alerts(tenant, 'release.expired_unsettled')).map(([, siteId]) => siteId);
+  /** A tenant whose first release its site confirmed, then `down` more releases while the site's list fails. */
+  async function downFor(down: number, sitesCount = 1) {
+    const { tenant, site, siteId } = await withSite('retention_expiry', 'housekeeping_off');
+    const more = [];
+    for (let i = 1; i < sitesCount; i++) more.push(await connect(tenant));
+    const all = [{ site, siteId }, ...more];
+    await publish(tenant, event('Staðfest', '2026-01-01'));
+    for (const s of all) failing(s.site, '/vidburdir');
+    for (let i = 0; i < down; i++) await publish(tenant, event(`Niðri ${i}`, `2026-01-0${i + 2}`), miss);
+    return { tenant, all };
+  }
+
+  it('three releases deleted at the deadline for one site that is down: three marks, one alert', async () => {
+    const { tenant, all } = await downFor(3);
+    await sweep(at(121, miss));
+    expect(await marks(tenant)).toEqual({ 1: [all[0]!.siteId], 2: [all[0]!.siteId], 3: [all[0]!.siteId] });
+    expect(await sitesAlerted(tenant)).toEqual([all[0]!.siteId]);
+  });
+
+  it('the site confirms a newer release and goes down again: one more alert', async () => {
+    const { tenant, all } = await downFor(2);
+    const { site, siteId } = all[0]!;
+    await sweep(at(121, miss));
+    expect(await sitesAlerted(tenant)).toEqual([siteId]);
+    site.override = null;
+    await publish(tenant, event('Aftur uppi', '2026-01-10'));
+    failing(site, '/vidburdir');
+    await publish(tenant, event('Aftur niðri', '2026-01-11'), miss);
+    await publish(tenant, event('Enn niðri', '2026-01-12'), miss);
+    await sweep(at(121, miss));
+    // 3 went when 4 was confirmed (settled, no mark); 4 and 5 at the deadline, in the second outage.
+    expect(await marks(tenant)).toEqual({ 1: [siteId], 2: [siteId], 4: [siteId], 5: [siteId] });
+    expect(await sitesAlerted(tenant)).toEqual([siteId, siteId]);
+  });
+
+  it('two sites down: one alert each', async () => {
+    const { tenant, all } = await downFor(3, 2);
+    await sweep(at(121, miss));
+    const both = all.map((s) => s.siteId).sort();
+    expect(await marks(tenant)).toEqual({ 1: both, 2: both, 3: both });
+    expect((await sitesAlerted(tenant)).sort()).toEqual(both);
+  });
+
+  it('a site alerted for on a release already cleaned is not alerted for again in the same outage', async () => {
+    const { tenant, all } = await downFor(1);
+    const { siteId } = all[0]!;
+    await sweep(at(121, miss));
+    expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([true, false]);
+    expect(await sitesAlerted(tenant)).toEqual([siteId]);
+    await publish(tenant, event('Enn niðri', '2026-01-03'), miss);
+    await sweep(at(121, miss));
+    expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([true, true, false]);
+    expect(await marks(tenant)).toEqual({ 1: [siteId], 2: [siteId] });
+    expect(await sitesAlerted(tenant)).toEqual([siteId]);
+  });
+
+  it('two marks of one outage at once: the second waits for the first, and only the first alerts', async () => {
+    const { tenant, all } = await downFor(2);
+    const { siteId } = all[0]!;
+    const [first, second] = await releases(tenant);
+    const one = await pgAs('service');
+    const two = await pgAs('service');
+    try {
+      const mark = (c: typeof one, releaseId: string) =>
+        c.query<{ alerted_release_number: number | null }>('select alerted_release_number from api.worker_mark_expiry_alerted_v2($1, $2::uuid[])', [releaseId, [siteId]]);
+      expect((await mark(one, first!.id)).rows).toEqual([{ alerted_release_number: null }]); // tx open
+      const waiting = mark(two, second!.id);
+      await expectBlocked(two);
+      await one.query('commit');
+      expect((await waiting).rows).toEqual([{ alerted_release_number: 1 }]);
+      await two.query('commit');
+    } finally {
+      await closeClient(one);
+      await closeClient(two);
+    }
+    expect(await marks(tenant)).toEqual({ 1: [siteId], 2: [siteId] });
+  });
+
+  // The restore's path B (operations section 7): once retention by expiry is back (step 9.7), each tenant's
+  // releases from before the restore go at their deadline while its site is still held: one alert per site.
+  it('after a restore, the releases of several tenants deleted at their deadline: one alert per site', async () => {
+    const one = await downFor(2);
+    const two = await downFor(2);
+    await sweep(at(121, miss));
+    for (const { tenant, all } of [one, two]) {
+      expect(await marks(tenant)).toEqual({ 1: [all[0]!.siteId], 2: [all[0]!.siteId] });
+      expect(await sitesAlerted(tenant)).toEqual([all[0]!.siteId]);
+    }
+  });
+});
+
 describe('what is checked after the bundle is gone', () => {
   /** `e` was the newest and is republished as the older of two, on a site that still shows it as the newest. */
   async function movedAndUnconfirmed() {
