@@ -57,7 +57,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   const ids = [A.id, B.id];
-  for (const table of ['revisions', 'entries', 'memberships', 'revoked_editors', 'invitations']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
+  for (const table of ['revisions', 'entries', 'memberships', 'revoked_editors', 'invitations', 'invitation_sends']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
   await ownerQuery('delete from cms.tenants where id = any($1::uuid[])', [ids]);
   await deleteThrowawayUsers();
   await deleteThrowawayUsers(created);

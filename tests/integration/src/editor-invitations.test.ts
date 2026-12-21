@@ -40,6 +40,8 @@ const clear = async () => {
   await ownerQuery('delete from cms.revoked_editors where tenant_id = $1', [tenant]);
   await ownerQuery('delete from cms.invitations where tenant_id = $1', [tenant]);
   await ownerQuery(`delete from cms.audit_log where tenant_id = $1 and action like 'invitation.%'`, [tenant]);
+  // The limit's own record (20261221103000_invitation_sends.sql): each test starts with ten emails to send.
+  await ownerQuery('delete from cms.invitation_sends where tenant_id = $1', [tenant]);
 };
 
 beforeAll(async () => {
