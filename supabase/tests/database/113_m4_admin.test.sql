@@ -227,6 +227,10 @@ select is(api.worker_commit_publish((select id from ids where name = 'request'),
 select tests.act_as_owner();
 select is((select status || ' ' || (error ->> 'code') from cms.publish_requests where id = (select id from ids where name = 'request')),
   'rejected tenant_inactive', 'focus 4: the request is rejected with tenant_inactive');
+-- It was asked before the suspension, so before the new request below: this file's one transaction gives
+-- both the same now(), and the newer of two requests of an entry decides it, by requested_at and then id
+-- (20261221105000_newest_request_ties.sql).
+update cms.publish_requests set requested_at = now() - interval '1 minute' where id = (select id from ids where name = 'request');
 select is((select published_rev_id from cms.entries where id = (select id from ids where name = 'entry')), null::uuid,
   'focus 4: nothing was published');
 select tests.act_as(tests.persona('editor_demo'));
