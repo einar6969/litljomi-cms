@@ -2,8 +2,12 @@
 
 import { createContext, useContext } from 'react';
 
-/** The tenant of the form's page, as the page resolved it through `api.my_tenants`. */
-export type EditorTenant = { id: string; slug: string };
+/**
+ * The tenant of the form's page, as the page resolved it through `api.my_tenants`. `autoReleases`:
+ * whether the tenant's automatic releases are on (switch `shared_releases`, read once by the page,
+ * editor/server/feature-switch.ts), so a changed file reaches the site by itself; absent is off.
+ */
+export type EditorTenant = { id: string; slug: string; autoReleases?: boolean };
 
 const EditorTenantContext = createContext<EditorTenant | null>(null);
 

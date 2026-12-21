@@ -41,6 +41,17 @@ const SCREENS: Record<string, Screen> = {
   library: { path: '/assets' },
   // A file on the site: its panel's note follows the switch `shared_releases` (stage 4b).
   'library-file': { path: ({ asset }) => `/assets?file=${asset}`, open: (page) => page.getByTestId('asset-usage').scrollIntoViewIfNeeded() },
+  // An image's panel in the entry form, its (i) about the focal point open: it follows `shared_releases` too.
+  'image-panel-about': {
+    path: '/home',
+    open: async (page) => {
+      await page.getByRole('button', { name: /^Mynd 1/ }).first().click();
+      const panel = page.getByTestId('image-panel');
+      await panel.locator('.focal-image img').waitFor();
+      await panel.getByRole('button', { name: t.editor.image.focalAbout }).click();
+      await expect(panel.getByRole('tooltip')).toBeVisible();
+    },
+  },
   trash: { path: '/trash' },
   account: { path: '/account' },
   'account-name': { path: '/account', open: (page) => page.getByRole('button', { name: t.account.changeName }).click() },
