@@ -88,14 +88,24 @@ const INCIDENT_KEYS: Record<string, readonly string[]> = {
 };
 
 /**
+ * Events keyed by the site and its outage when the alert names one (`outage`: the newest release the site
+ * confirmed, or `never`): a release deleted without a site at its deadline (Einar, 2026-12-21: one email
+ * per site and outage; retention.ts). Without it they are keyed by their ids, as any other.
+ */
+const OUTAGE_KEYED = new Set(['release.expired_unsettled']);
+
+/**
  * The incident key of an alert: its event group and the request, release and site it is about
  * (`release.failed:<release id>`, `delivery.retries_exhausted:<release id>:<site id>`), or the
- * event's own keys (INCIDENT_KEYS: `worker.step_failed:<step>:<hour>`). An alert naming none of them
+ * event's own keys (INCIDENT_KEYS: `worker.step_failed:<step>:<hour>`; OUTAGE_KEYED:
+ * `release.expired_unsettled:<site id>:<outage>`). An alert naming none of them
  * is keyed by its tenant, or by the event alone for a platform alert. At most 200 characters of
  * [a-z0-9_.:-], as api.worker_claim_alert_email requires.
  */
 export function incidentOf(event: string, details: Record<string, unknown>): string {
   const group = INCIDENT_GROUP[event] ?? event;
+  const [site, outage] = [idPart(details.siteId), idPart(details.outage)];
+  if (OUTAGE_KEYED.has(group) && site !== null && outage !== null) return [group, site, outage].join(':').slice(0, 200);
   let ids = (INCIDENT_KEYS[group] ?? INCIDENT_IDS).map((k) => idPart(details[k])).filter((v): v is string => v !== null);
   if (ids.length === 0) {
     const tenant = idPart(details.tenantId);

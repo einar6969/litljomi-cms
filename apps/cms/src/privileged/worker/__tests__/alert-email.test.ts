@@ -83,6 +83,18 @@ describe('incidentOf (deduplication key)', () => {
 
   it('falls back to the tenant, then to the event alone', () => {
     expect(incidentOf('sweep.failed', { tenantId: T1 })).toBe(`sweep.failed:${T1}`);
+  });
+
+  it('a release deleted without a site is one incident per site and outage when the alert names the outage (Einar, 2026-12-21)', () => {
+    const at = (releaseId: string, outage?: string) =>
+      incidentOf('release.expired_unsettled', { tenantId: T1, releaseId, number: 3, siteId: S1, ...(outage ? { outage } : {}) });
+    expect(at(R1, Q1)).toBe(`release.expired_unsettled:${S1}:${Q1}`);
+    expect(at(Q1, Q1)).toBe(at(R1, Q1)); // another release, the same outage: one email
+    expect(at(R1, R1)).not.toBe(at(R1, Q1)); // a newer confirmed release: a new outage
+    expect(at(R1, 'never')).toBe(`release.expired_unsettled:${S1}:never`);
+    expect(incidentOf('release.expired_unsettled', { tenantId: T1, releaseId: R1, number: 3, siteId: Q1, outage: 'never' })).not.toBe(at(R1, 'never'));
+    // Without the outage, by the release and the site as before.
+    expect(at(R1)).toBe(`release.expired_unsettled:${R1}:${S1}`);
     expect(incidentOf('sweep.failed', { marker: 'x' })).toBe('sweep.failed');
   });
 

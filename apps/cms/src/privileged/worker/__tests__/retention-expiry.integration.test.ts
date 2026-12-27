@@ -10,13 +10,14 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { date, defineModule, defineType, image, text, type LiveCheck, type ModuleManifest, type ReleaseView, type SiteEntry } from '@litljomi/cms-schema';
 import { editorClient, publicUrl, secretClient } from '../../../../../../tests/integration/src/clients.ts';
-import { env } from '../../../../../../tests/integration/src/env.ts';
+import { env, stack } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs, withTx } from '../../../../../../tests/integration/src/sql.ts';
 import { PUBLICATION_STATUS_COLUMNS, displayState, type PublicationStatusRow } from '@/editor/publish/status';
 import { t } from '@/i18n/is';
 import { modules } from '@/modules/registry';
 import { createAdminClient } from '../../admin-client';
+import { alert } from '../alerts';
 import { deliverTenant } from '../deliver';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processRequestById } from '../process-request';
@@ -266,6 +267,154 @@ describe('a replaced release leaves public storage by itself', () => {
     expect(await bundleOf(tenant, before.number)).toBe(false);
     await sweep(at(122, miss));
     expect(await alerts(tenant, 'release.expired_unsettled')).toEqual([[before.id, siteId]]);
+  });
+});
+
+// Einar, 2026-12-21: one expiry alert per site per outage, every alert and every release's mark still
+// recorded (migration 20261221120000_expiry_alert_per_outage; alert-email.ts, incidentOf). An outage of a
+// site begins after the last release it confirmed. The alert is raised and recorded for every release and
+// site, as before; its email goes out once per site and outage, through the email's once-per-incident claim,
+// so these tests send email (to the stack's Mailpit) and count the claims.
+describe('one expiry email per site and outage', () => {
+  const EMAIL_ENV = ['CMS_ALERT_SMTP_HOST', 'CMS_ALERT_SMTP_PORT', 'CMS_ALERT_EMAIL_FROM', 'CMS_ALERT_EMAIL_TO'] as const;
+  beforeAll(() => {
+    Object.assign(process.env, {
+      CMS_ALERT_SMTP_HOST: '127.0.0.1',
+      CMS_ALERT_SMTP_PORT: String(stack.ports.smtp),
+      CMS_ALERT_EMAIL_FROM: 'cms@test.local',
+      CMS_ALERT_EMAIL_TO: 'admin@test.local',
+    });
+  });
+  afterAll(() => {
+    for (const name of EMAIL_ENV) delete process.env[name];
+  });
+
+  /** The sites each of the tenant's releases is marked for, by number. */
+  const marks = async (tenant: Tenant) =>
+    Object.fromEntries(
+      (await ownerQuery<{ number: number; sites: string[] | null }>('select number, expiry_alerted_sites as sites from cms.releases where tenant_id = $1 order by number', [tenant.id]))
+        .filter((r) => r.sites !== null)
+        .map((r) => [r.number, r.sites]),
+    );
+  /** The site of every expiry alert recorded (one per release and site). */
+  const sitesAlerted = async (tenant: Tenant) => (await alerts(tenant, 'release.expired_unsettled')).map(([, siteId]) => siteId);
+  /** The site of every expiry email sent (one claimed incident each). */
+  const sitesEmailed = async (tenant: Tenant) =>
+    (await ownerQuery<{ site: string }>(
+      `select split_part(details ->> 'incident', ':', 2) as site from cms.audit_log
+       where tenant_id = $1 and action = 'system.alert_email' and details ->> 'event' = 'release.expired_unsettled' order by at, id`,
+      [tenant.id],
+    )).map((r) => r.site);
+  /** A tenant whose first release its site confirmed, then `down` more releases while the site's list fails. */
+  async function downFor(down: number, sitesCount = 1) {
+    const { tenant, site, siteId } = await withSite('retention_expiry', 'housekeeping_off');
+    const more = [];
+    for (let i = 1; i < sitesCount; i++) more.push(await connect(tenant));
+    const all = [{ site, siteId }, ...more];
+    await publish(tenant, event('Staðfest', '2026-01-01'));
+    for (const s of all) failing(s.site, '/vidburdir');
+    for (let i = 0; i < down; i++) await publish(tenant, event(`Niðri ${i}`, `2026-01-0${i + 2}`), miss);
+    return { tenant, all };
+  }
+
+  it('three releases deleted at the deadline for one site that is down: three alerts and marks, one email', async () => {
+    const { tenant, all } = await downFor(3);
+    const { siteId } = all[0]!;
+    await sweep(at(121, miss));
+    expect(await marks(tenant)).toEqual({ 1: [siteId], 2: [siteId], 3: [siteId] });
+    expect(await sitesAlerted(tenant)).toEqual([siteId, siteId, siteId]);
+    expect(await sitesEmailed(tenant)).toEqual([siteId]);
+  });
+
+  it('the site confirms a newer release and goes down again: one more email', async () => {
+    const { tenant, all } = await downFor(2);
+    const { site, siteId } = all[0]!;
+    await sweep(at(121, miss));
+    expect(await sitesEmailed(tenant)).toEqual([siteId]);
+    site.override = null;
+    await publish(tenant, event('Aftur uppi', '2026-01-10'));
+    failing(site, '/vidburdir');
+    await publish(tenant, event('Aftur niðri', '2026-01-11'), miss);
+    await publish(tenant, event('Enn niðri', '2026-01-12'), miss);
+    await sweep(at(121, miss));
+    // 3 went when 4 was confirmed (settled, no mark); 4 and 5 at the deadline, in the second outage.
+    expect(await marks(tenant)).toEqual({ 1: [siteId], 2: [siteId], 4: [siteId], 5: [siteId] });
+    expect(await sitesAlerted(tenant)).toHaveLength(4);
+    expect(await sitesEmailed(tenant)).toEqual([siteId, siteId]);
+  });
+
+  it('two sites down: one email each', async () => {
+    const { tenant, all } = await downFor(3, 2);
+    await sweep(at(121, miss));
+    const both = all.map((s) => s.siteId).sort();
+    expect(await marks(tenant)).toEqual({ 1: both, 2: both, 3: both });
+    expect(await sitesAlerted(tenant)).toHaveLength(6);
+    expect((await sitesEmailed(tenant)).sort()).toEqual(both);
+  });
+
+  it('a site emailed for on a release already cleaned is not emailed for again in the same outage', async () => {
+    const { tenant, all } = await downFor(1);
+    const { siteId } = all[0]!;
+    await sweep(at(121, miss));
+    expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([true, false]);
+    expect(await sitesEmailed(tenant)).toEqual([siteId]);
+    await publish(tenant, event('Enn niðri', '2026-01-03'), miss);
+    await sweep(at(121, miss));
+    expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([true, true, false]);
+    expect(await marks(tenant)).toEqual({ 1: [siteId], 2: [siteId] });
+    expect(await sitesAlerted(tenant)).toEqual([siteId, siteId]);
+    expect(await sitesEmailed(tenant)).toEqual([siteId]);
+  });
+
+  it('two alerts of one outage at once (two sweeps): one email', async () => {
+    const { tenant, all } = await downFor(2);
+    const { siteId } = all[0]!;
+    const [first, second] = await releases(tenant);
+    const [{ release_id: outage }] = await withTx('service', async (c) =>
+      (await c.query<{ release_id: string }>('select release_id from api.worker_sites_last_confirmed($1::uuid[])', [[siteId]])).rows,
+    ) as [{ release_id: string }];
+    expect(outage).toBe(first!.id);
+    await Promise.all([first!, second!].map((r) => alert('release.expired_unsettled', { tenantId: tenant.id, releaseId: r.id, number: r.number, siteId, outage })));
+    expect(await sitesAlerted(tenant)).toEqual([siteId, siteId]);
+    expect(await sitesEmailed(tenant)).toEqual([siteId]);
+  });
+
+  it('a worker that stops between the alert and the mark: the claim taken again alerts again, marks, and sends no second email', async () => {
+    const { tenant, all } = await downFor(1);
+    const { siteId } = all[0]!;
+    const [first] = await releases(tenant);
+    // What the stopped worker did: the claim, and the alert, and nothing more.
+    const claimed = await withTx('service', async (c) => {
+      const { rows } = await c.query<{ release_id: string; tenant_id: string; unsettled_site_ids: string[] | null }>(
+        `select release_id, tenant_id, unsettled_site_ids from api.worker_claim_release_cleanup_v2(now() + interval '121 minutes', 100) where asset_id is null`,
+      );
+      // Other files' and tests' releases it took are given back at once, as a sweep would delete them.
+      const others = rows.filter((r) => r.tenant_id !== tenant.id).map((r) => r.release_id);
+      if (others.length > 0) await c.query('select api.worker_finish_release_cleanup($1::uuid[], false)', [others]);
+      return rows.filter((r) => r.tenant_id === tenant.id).map(({ release_id, unsettled_site_ids }) => ({ release_id, unsettled_site_ids }));
+    });
+    expect(claimed).toEqual([{ release_id: first!.id, unsettled_site_ids: [siteId] }]);
+    await alert('release.expired_unsettled', { tenantId: tenant.id, releaseId: first!.id, number: 1, siteId, outage: first!.id });
+    expect([await sitesAlerted(tenant), await sitesEmailed(tenant), await marks(tenant)]).toEqual([[siteId], [siteId], {}]);
+    // Seven minutes on, the claim is taken again.
+    await ownerQuery(`update cms.releases set cleanup_claimed_at = cleanup_claimed_at - interval '8 minutes' where id = $1`, [first!.id]);
+    await sweep(at(121, miss));
+    expect((await releases(tenant)).map((r) => r.cleaned)).toEqual([true, false]);
+    expect(await marks(tenant)).toEqual({ 1: [siteId] });
+    expect(await sitesAlerted(tenant)).toEqual([siteId, siteId]);
+    expect(await sitesEmailed(tenant)).toEqual([siteId]);
+  });
+
+  // The restore's path B (operations section 7): once retention by expiry is back (step 9.7), each tenant's
+  // releases from before the restore go at their deadline while its site is still held: one email per site.
+  it('after a restore, the releases of several tenants deleted at their deadline: one email per site', async () => {
+    const one = await downFor(2);
+    const two = await downFor(2);
+    await sweep(at(121, miss));
+    for (const { tenant, all } of [one, two]) {
+      expect(await marks(tenant)).toEqual({ 1: [all[0]!.siteId], 2: [all[0]!.siteId] });
+      expect(await sitesEmailed(tenant)).toEqual([all[0]!.siteId]);
+    }
   });
 });
 
