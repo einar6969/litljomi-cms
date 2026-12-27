@@ -1,12 +1,12 @@
-// Automatic releases against the local stack (decision 107; migration 20261220130000_auto_releases;
-// spec §7.1; docs/plans/publishing-architecture.md, section 3.5, stage 4a): what the sweep's
-// selection lists before and after real builds, with the switch `shared_releases` on for the demo
-// tenant alone. The clock's rules are in the database suite (131_auto_releases); here the editor
-// saves over the Data API, the worker builds, and the selection is asked as the sweep asks it.
+// Automatic releases against the local stack (decision 107; migrations 20261220130000_auto_releases
+// and 20261227110000_selection_without_audit; spec §7.1; docs/plans/publishing-architecture.md,
+// section 3.5, stage 4a, and the cleanup): what the sweep's selection lists before and after real
+// builds, with the switch `shared_releases` on for the demo tenant alone. The clock's rules are in the
+// database suite (131_auto_releases, 138_selection_without_audit); here the editor saves over the Data
+// API, the worker builds, and the selection is asked as the sweep asks it.
 //
-// The demo tenant keeps whatever earlier files left, and a move they made may still count for the
-// old rule. So every question is whether v2 lists demo for shared state: v2 lists it and the
-// selection before it does not.
+// The demo tenant keeps whatever earlier files left: a request, a withdrawal or a move they made is
+// built first, until the selection lists demo for nothing, so what lists it afterwards is the test's.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -121,21 +121,16 @@ async function failedBuild(): Promise<number> {
 
 const lists = async (fn: string, args: Record<string, unknown>) =>
   ((await callRpc<Array<{ tenant_id: string }> | null>(createAdminClient(), fn, args)) ?? []).some((r) => r.tenant_id === TENANT.demo);
-/** Both selections at a clock, as the sweep asks them over PostgREST. */
-async function listedAt(ms: number): Promise<{ before: boolean; now: boolean }> {
-  const p_now = new Date(ms).toISOString();
-  return {
-    before: await lists('worker_tenants_to_release', { p_now }),
-    now: await lists('worker_tenants_to_release_v2', {
-      p_now,
-      p_quiet: `${SHARED_STATE_QUIET_SECONDS} seconds`,
-      p_max_wait: `${SHARED_STATE_MAX_WAIT_SECONDS} seconds`,
-      p_min_interval: `${SHARED_STATE_MIN_INTERVAL_SECONDS} seconds`,
-    }),
-  };
-}
-const SHARED = { before: false, now: true };
-const NOT_LISTED = { before: false, now: false };
+/** Whether the sweep's selection lists demo at a clock, asked as the sweep asks it over PostgREST. */
+const listedAt = (ms: number): Promise<boolean> =>
+  lists('worker_tenants_to_release_v3', {
+    p_now: new Date(ms).toISOString(),
+    p_quiet: `${SHARED_STATE_QUIET_SECONDS} seconds`,
+    p_max_wait: `${SHARED_STATE_MAX_WAIT_SECONDS} seconds`,
+    p_min_interval: `${SHARED_STATE_MIN_INTERVAL_SECONDS} seconds`,
+  });
+const SHARED = true;
+const NOT_LISTED = false;
 /** Late enough for the quiet period and the interval of everything done so far, and before a first retry's doubling. */
 const later = () => listedAt(Date.now() + 65_000);
 
@@ -149,13 +144,10 @@ const changesOf = (releaseId: string) =>
 
 describe('a tenant whose switch is on (shared_releases)', () => {
   beforeEach(async () => {
-    // What earlier tests and files left is built first. A withdrawal takes one release more; a move
-    // counts for the old rule until a release begins 15 s after it, so one just made is waited out.
-    for (let i = 0; i < 8 && (await later()).before; i++) {
-      if (i > 1) await new Promise((resolve) => setTimeout(resolve, 3_000));
-      await build();
-    }
-    expect((await later()).before).toBe(false);
+    // What earlier tests and files left is built first: a request, a withdrawal (one release more),
+    // or a change of shared state, a move included, which a release reads.
+    for (let i = 0; i < 8 && (await later()); i++) await build();
+    expect(await later()).toBe(false);
   });
 
   it('is listed for a caption of a file on the site, and no more once a release has read it', async () => {

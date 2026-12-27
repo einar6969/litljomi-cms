@@ -702,7 +702,12 @@ describe('housekeeping hold: a withdrawal whose first live check missed', () => 
   /** Whether the sweep's build selection lists labak at `now` (epoch ms), with its unconfirmed sites. */
   async function labakListed(now: number): Promise<{ listed: boolean; unconfirmed: string[] | null }> {
     const rows = await withTx('service', async (w) =>
-      (await w.query('select * from api.worker_tenants_to_release($1) where tenant_id = $2', [new Date(now).toISOString(), TENANT.labak])).rows,
+      (
+        await w.query("select * from api.worker_tenants_to_release_v3($1, '30 seconds', '120 seconds', '60 seconds') where tenant_id = $2", [
+          new Date(now).toISOString(),
+          TENANT.labak,
+        ])
+      ).rows,
     );
     return { listed: rows.length > 0, unconfirmed: (rows[0]?.unconfirmed_site_ids as string[] | null | undefined) ?? null };
   }

@@ -184,7 +184,9 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- Send again (133_send_again).
             ('worker_commit_redeliver', 'text'), ('worker_prove_again', 'integer'),
             -- One expiry alert per site and outage (137_expiry_alert_per_outage).
-            ('worker_sites_last_confirmed', 'TABLE(site_id uuid, release_id uuid, release_number integer)') $$,
+            ('worker_sites_last_confirmed', 'TABLE(site_id uuid, release_id uuid, release_number integer)'),
+            -- The selection without the audit log (138_selection_without_audit).
+            ('worker_tenants_to_release_v3', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),
   'p_limit integer DEFAULT 10', 'worker_claim_requests: p_limit defaults to 10');

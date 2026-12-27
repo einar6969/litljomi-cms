@@ -568,17 +568,17 @@ describe('a manual order', () => {
     expect(await orderProof(siteId)).toMatchObject({ status: 'pending', attempts: 1, last_error: { code: 'live_not_confirmed', failures: [{ path: '/spjold', reason: 'order_differs' }] } });
     site.override = null;
     await sweep({ ...fast, now: () => Date.now() + 2 * MINUTE });
-    // That sweep also built a release for the move (§5.1's margin); the order is the same in it, so the
-    // row is about that release now, and is proven there.
-    const built = await latest(tenant.id);
-    expect(built).toBeGreaterThan(number);
+    // The release that read the move is proven on the retry. No release follows it: the move is in
+    // what it read, and since the cleanup the selection has no margin over the audit log that listed
+    // the tenant once more.
+    expect(await latest(tenant.id)).toBe(number);
     const proven = { status: 'confirmed', order_version: version, pages: [{ path: '/spjold', ids: [one.id, three.id, two.id] }] };
-    expect(await orderProof(siteId)).toMatchObject({ ...proven, release_number: built });
+    expect(await orderProof(siteId)).toMatchObject({ ...proven, release_number: number });
 
     // A release that changes neither the order nor the list keeps the proof, and the row follows it.
     await publish(tenant, 'event', { title: 'Óskylt' });
     const next = await latest(tenant.id);
-    expect(next).toBeGreaterThan(built);
+    expect(next).toBeGreaterThan(number);
     expect(await orderProof(siteId)).toMatchObject({ ...proven, release_number: next });
   });
 });
