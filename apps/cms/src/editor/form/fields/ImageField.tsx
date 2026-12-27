@@ -257,6 +257,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
         onSave={(point) => void updateAsset({ focal: point }, 'focalSaved')}
         onImageError={previewFailed}
         panel={panel}
+        autoReleases={tenant.autoReleases === true}
       />
     ) : (
       <div className="thumb" />

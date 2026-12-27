@@ -1,0 +1,23 @@
+import 'server-only';
+import type { SupabaseClient } from '@/lib/supabase/types';
+
+/**
+ * The switches the editor asks about: names in `cms.feature_switches`
+ * (supabase/migrations/20261220100000_feature_switches.sql; decision 107, point 10).
+ */
+export type Feature = 'shared_releases';
+
+/**
+ * Whether a feature is on for the tenant, asked with the editor's own session through
+ * `api.feature_enabled`: a row for all tenants, or for this one. Only an answer of exactly `true`
+ * is on. Anything else, an error, a missing function or a failed request included, is off, so that
+ * what the editor is told holds without the feature. Ask once per page.
+ */
+export async function featureEnabled(client: SupabaseClient, feature: Feature, tenantId: string): Promise<boolean> {
+  try {
+    const { data, error } = await client.rpc('feature_enabled', { p_feature: feature, p_tenant_id: tenantId });
+    return error === null && data === true;
+  } catch {
+    return false;
+  }
+}
