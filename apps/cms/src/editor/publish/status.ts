@@ -62,6 +62,14 @@ export type PublicationStatusRow = {
    * (`redeliver`), which publishes nothing, the publish it repeats. The start page reads it; the panel does not.
    */
   content_requested_at?: string | null;
+  /**
+   * Stage 2b (20261227100000_status_by_content_proofs.sql): a later release changed the entry's content
+   * (a caption, a referenced entry, shared state) and some active site has not been shown it yet
+   * (`pending`), or its proof there ran out (`unconfirmed`). Null with the switch `status_by_content`
+   * off for the tenant, when nothing later changed the entry, and in every row that is not a committed
+   * publish or send again of a delivered release. Absent from an older view: read as null.
+   */
+  content_proof?: 'pending' | 'unconfirmed' | null;
 };
 
 /**
@@ -77,8 +85,9 @@ export type DisplayState = {
   /** One line per thing the refusal is about, when there is more to say than the field (a reference). */
   lines?: string[];
   /**
-   * Pending on the sweep's own check of an entry published before its site was connected, not on
-   * the delivery: nothing waits to be published and nothing failed (the overview counts neither).
+   * Pending on the sweep's own check, not on the delivery: of an entry published before its site was
+   * connected, or (stage 2b) of the content a later release gave the entry. Nothing waits to be
+   * published and nothing failed (the overview counts neither), and neither button is held back.
    */
   reconciling?: true;
 };
@@ -97,7 +106,7 @@ export type RefusedReference = { path: string; kind: 'entry' | 'asset'; id: stri
 export const PUBLICATION_STATUS_COLUMNS =
   'request_id, tenant_id, entry_id, action, status, error, requested_at, release_number, release_status, omitted, ' +
   'missing_assets, site_count, sites_notified, sites_live_ok, sites_not_confirmed, retries_exhausted, live_retrying, latest_request_id, latest_action, ' +
-  'nothing_checked, sites_check_pending, sites_check_unconfirmed';
+  'nothing_checked, sites_check_pending, sites_check_unconfirmed, content_proof';
 
 /** "Í birtingu…": a request on its way. The panel also shows it while it waits for its own new request's row. */
 export const IN_PROGRESS: Readonly<DisplayState> = Object.freeze({ label: t.publish.inProgress, tone: 'pending' });
@@ -118,6 +127,8 @@ export const isFinal = (state: DisplayState): boolean => state.tone !== 'pending
  * - every active site's live_status ok → "Birt á vef ✓" (publish) or "Tekið af vef" (unpublish, neutral),
  *   unless no page is checked for the entry (A7): then "published, not confirmed" or "withdrawn, not
  *   confirmed", a final warning that says why (a row that does not say counts as nothing checked);
+ *   and with stage 2b on, the tick only once what a later release gave the entry is proven too
+ *   (`content_proof`): "Bíður eftir vefnum" until then, "Ekki staðfest á vef" if its proof ran out;
  * - left out of the release, or its retries exhausted (24 hours of failed builds, notifications or
  *   live checks, M3-02 and M3-03) → "Birting á vef mistókst";
  * - every site settled, and every one not confirmed a site the entry was published before it was
@@ -176,7 +187,13 @@ function deliveryState(row: PublicationStatusRow): DisplayState {
         ? { label: t.publish.liveNothingChecked, tone: 'warning', detail: t.publish.liveNothingCheckedDetail }
         : { label: t.publish.removedNothingChecked, tone: 'warning', detail: t.publish.removedNothingCheckedDetail };
     }
-    return row.action !== 'unpublish' ? { label: t.publish.live, tone: 'ok' } : { label: t.publish.removed, tone: 'neutral', detail: t.publish.removedDetail };
+    if (row.action === 'unpublish') return { label: t.publish.removed, tone: 'neutral', detail: t.publish.removedDetail };
+    // Stage 2b: what a later release gave the entry is not proven on every site yet, or its proof
+    // ran out. It only ever takes the tick away. The sweep proves it, not a request of the editor's:
+    // pending holds back neither button, and nothing waits to be published (`reconciling`).
+    if (row.content_proof === 'pending') return { label: t.publish.revalidated, tone: 'pending', reconciling: true };
+    if (row.content_proof === 'unconfirmed') return { label: t.publish.notConfirmed, tone: 'error', detail: t.publish.notConfirmedDetail };
+    return { label: t.publish.live, tone: 'ok' };
   }
   // §7.4, M3-02: the sweep stops retrying 24 hours after the first failure and alerts.
   if (row.retries_exhausted) return deliveryFailed;

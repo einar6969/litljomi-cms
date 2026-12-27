@@ -507,6 +507,68 @@ describe('displayState: unpublish', () => {
   });
 });
 
+// Stage 2b (20261227100000_status_by_content_proofs.sql): with status_by_content on, a later release
+// that changed the entry's content (a caption, a referenced entry) must be proven on the site before
+// the tick stands. Null with the switch off, and in every row it does not speak of.
+describe('displayState: the content a later release gave the entry (stage 2b)', () => {
+  it('not yet proven is "Bíður eftir vefnum", pending on the sweep (the panel keeps reading, neither button waits)', () => {
+    const state = displayState(row({ content_proof: 'pending' }));
+    expect(state).toEqual({ label: t.publish.revalidated, tone: 'pending', reconciling: true });
+    expect(state.label).toBe('Bíður eftir vefnum');
+    expect(isFinal(state)).toBe(false);
+  });
+
+  it('a proof that ran out is "Ekki staðfest á vef", a final error, with the existing words', () => {
+    const state = displayState(row({ content_proof: 'unconfirmed' }));
+    expect(state).toEqual({ label: t.publish.notConfirmed, tone: 'error', detail: t.publish.notConfirmedDetail });
+    expect(isFinal(state)).toBe(true);
+  });
+
+  it('null, or a row without the column (an older view, the switch off), reads as today', () => {
+    const { content_proof: _c, ...unread } = row({});
+    expect(displayState(row({ content_proof: null }))).toEqual({ label: t.publish.live, tone: 'ok' });
+    expect(displayState(unread as PublicationStatusRow)).toEqual({ label: t.publish.live, tone: 'ok' });
+  });
+
+  it('only ever turns the tick into pending or unconfirmed: every other state is as it was', () => {
+    let turned = 0;
+    for (const r of deliveredCombinations()) {
+      const before = displayState(r);
+      for (const content_proof of ['pending', 'unconfirmed'] as const) {
+        const after = displayState({ ...r, content_proof });
+        expect(after.label).not.toBe(t.publish.live);
+        if (before.label === t.publish.live) {
+          turned++;
+          expect(after.label).toBe(content_proof === 'pending' ? t.publish.revalidated : t.publish.notConfirmed);
+        } else {
+          expect(after, JSON.stringify(r)).toEqual(before);
+        }
+      }
+    }
+    expect(turned).toBeGreaterThan(0);
+    for (const status of ['pending', 'validating', 'failed_validation', 'superseded', 'rejected', 'failed'] as const) {
+      expect(displayState(row({ status, content_proof: 'pending' }))).toEqual(displayState(row({ status })));
+    }
+    expect(displayState(row({ site_count: 0, content_proof: 'pending' }))).toEqual(displayState(row({ site_count: 0 })));
+  });
+
+  // 138_status_by_content_proofs, section 6: the view gives an entry left out of the request's release,
+  // or by the latest, `omitted`, whatever content_proof says beside it.
+  it('an entry left out reads „Birting á vef mistókst“ first, whatever content_proof says', () => {
+    const failed = { label: t.publish.deliveryFailed, tone: 'error', detail: t.publish.deliveryFailedDetail };
+    for (const content_proof of ['pending', 'unconfirmed', null] as const) {
+      expect(displayState(row({ omitted: true, content_proof }))).toEqual(failed);
+      expect(displayState(row({ action: 'redeliver', latest_action: 'redeliver', omitted: true, content_proof }))).toEqual(failed);
+    }
+  });
+
+  it('a send again reads it as a publish does', () => {
+    for (const content_proof of ['pending', 'unconfirmed', null] as const) {
+      expect(displayState(row({ action: 'redeliver', latest_action: 'redeliver', content_proof }))).toEqual(displayState(row({ content_proof })));
+    }
+  });
+});
+
 describe('tones', () => {
   it('only "Birt á vef" is ok, only "Tekið af vef" is neutral, and only "Enginn vefur tengdur" and the nothing-checked states are warnings', () => {
     const rows = [...deliveredCombinations()].flatMap((r) => [r, { ...r, site_count: 0, sites_notified: 0, sites_live_ok: 0, sites_not_confirmed: 0 }]);
