@@ -827,7 +827,7 @@ Suspending stops publishing, and nothing else (§8.4). A pending request is reje
 
 **A compromised editor: revoke first** (below), before anything else. Then withdraw and suspend if you need to.
 
-**To remove content too, withdraw first, wait for cleanup, then suspend.** The order matters: the sweep skips a suspended tenant, so a withdrawal's housekeeping release would wait until reactivation.
+**To remove content too, withdraw first, wait for cleanup, then suspend.** The order matters: a suspended tenant builds no release, so a withdrawal never delivered would stay public until reactivation. (Once the withdrawing release is delivered, retention by expiry deletes what it replaced whether or not the tenant is suspended, §7.2.)
 
 **Who presses "Taka af vef".** It needs a membership of the tenant, and a platform admin has no content access (§4.5). If Einar has no membership there, add one for this job, using `provision editor`. It's audited as `system.membership.added`. Step 5 takes it off.
 
@@ -837,7 +837,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 
 1. In the CMS, press "Taka af vef" on each entry. Each one reaches "Tekið af vef".
 2. Find the last release that still holds the content. **Several withdrawals may have gone into several releases, so use the last one.** In the console's **Requests**, find the last `unpublish`. In **Releases**, the first release created after it is the last withdrawing release. The release just before that is `<N>`. If anything else is withdrawn later, this step starts again.
-3. Wait for cleanup: about an hour, or about two hours if a site's live check keeps failing (§5.6, §7.2). In **Releases**, a housekeeping release follows the withdrawing one. An hour after it's delivered, release `<N>` is deleted. Only the current and previous releases stay public, so everything older has gone by then too.
+3. Wait for cleanup: release `<N>` is deleted an hour after the last withdrawing release was delivered, once every active site has confirmed it, and two hours after it at most (§5.6, §7.2, retention by expiry). No housekeeping release follows since 2026-12-27. Only the current release stays public after that, so everything older has gone by then too.
 4. Check that release `<N>` has gone. A removed public file answers `400` (decision 52):
 
    ```sh
@@ -861,7 +861,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 pnpm --silent --filter ./tools/cli cli provision tenant-status --tenant-id '<tenant-id>' --status active --expect-ref '<project-ref>'
 ```
 
-**Verify:** it prints `tenant <tenant-id>: status active`. Publishing resumes with the next request, and the sweep picks up any housekeeping that was waiting. A request rejected during the suspension stays rejected, so the editor presses "Birta" again. Publish and run the check.
+**Verify:** it prints `tenant <tenant-id>: status active`. Publishing resumes with the next request, and the sweep builds anything that was waiting: a withdrawal, or shared state pending (automatic releases). A request rejected during the suspension stays rejected, so the editor presses "Birta" again. Publish and run the check.
 
 ### Revoke an editor
 
@@ -2171,7 +2171,7 @@ git diff --name-only '<target>' origin/production -- supabase/migrations
 git diff --stat '<target>' origin/production -- modules packages/schema packages/rich-text
 ```
 
-- **Never further back than the cleanup's first release** (decisions 107 and 109; #255, migration `20261227110000_selection_without_audit`) once its second migration, `20261227120000_audit_log_grant`, is in production. Code from before #255 asks the sweep's selection `worker_tenants_to_release_v2`, or before stage 4a `worker_tenants_to_release`, and that migration dropped both, with the grant on the audit log that they read. On that database such code's sweep fails `tenants_to_release` every minute and builds nothing: no request the fast path missed, no housekeeping release, no retry of a failed build. The repair release for code from before stage 3a (below) was in `worker_tenants_to_release` and went with it. There is no way around this floor: correct forward instead.
+- **Never further back than the cleanup's first release** (`46b40e12`; decisions 107 and 109; #255, migration `20261227110000_selection_without_audit`) once its second migration, `20261227120000_audit_log_grant`, is in production. Code from before #255 asks the sweep's selection `worker_tenants_to_release_v2`, or before stage 4a `worker_tenants_to_release`, and that migration dropped both, with the grant on the audit log that they read. On that database such code's sweep fails `tenants_to_release` every minute and builds nothing: no request the fast path missed, no housekeeping release, no retry of a failed build. The repair release for code from before stage 3a (below) was in `worker_tenants_to_release` and went with it. There is no way around this floor: correct forward instead.
 - **The database.** Without migrations in between it is the one the target knew. With one, only the release just before it has been rehearsed on the newer database (step 4 of the rehearsal above). Further back, read each migration against the target's code, and tell Einar that it is untested. Never undo a migration to fit a rollback.
 - **What is stored.** The target refuses to publish a draft written at a newer version of its type (`draft_schema_ahead`), and may not know a new field, kind of content or client's module. If anything of the kind came in between, name what its editors would meet.
 - **Retention by expiry** (decision 107), once the switch `retention_expiry` is on for any tenant. The release before the latest may then be deleted.
@@ -2187,7 +2187,7 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
   where t.status = 'active' and (p.cleaned_at is not null or p.cleanup_claimed_at is not null or p.kept_entries is not null);
   ```
 
-- **„Send again“** (decision 107; migration `20261220170200_send_again`). Code from before it doesn't know the action `redeliver`. No such request can exist before the switch `send_again` is on for a tenant. Once it has been, look before the rollback:
+- **„Send again“** (decision 107; migration `20261220170200_send_again`). Code from before it doesn't know the action `redeliver`. Since migration `20261227120000_audit_log_grant` is in production, all such code is older than the floor above, so this applies only to a rollback made before it. No such request can exist before the switch `send_again` is on for a tenant. Once it has been, look before the rollback:
 
   ```sql
   select q.status, q.release_id is null as unreleased, count(*)
@@ -2202,7 +2202,7 @@ git diff --stat '<target>' origin/production -- modules packages/schema packages
   - **`pending` or `validating`:** wait a minute for the sweep. Left waiting, it commits nothing: the database refuses the old worker's commit, and after its five attempts, about 25 minutes, it ends `failed` with one alert. The entry stays published as it was, and publishing works meanwhile. Tried locally on 2026-12-20 with stage 1's code (`56fa264b`).
   - **`committed`, and the entry's newest request:** the old editor takes any request that isn't a publish for an unpublish, so it **shows such an entry as „Tekið af vef“ though it is on the site.** Nothing is wrong on the site. It ends with the entry's next publish, or when the code is forward again. Name the entries to Einar, or correct forward instead.
 - **The secrets.** A deployment keeps the values it was built with. If a secret was rotated after the target was built (sections 3 and 4) and the old one no longer works, the target can't do what needs it: **stop** when that is the database's key. `CRON_SECRET` and `CMS_INTERNAL_SECRET` come back with the deployment that checks them, so they go on working, and one that was rotated because it leaked is accepted again: say so.
-- **What was fixed since comes back,** security faults included. **Never to a commit before `a43abef`** (2026-12-11) without Einar's word: the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, go forward again soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
+- **What was fixed since comes back,** security faults included. **Never to a commit before `a43abef`** (2026-12-11) without Einar's word (since the cleanup the floor above, `46b40e12`, is later and binds first). Before `a43abef`, the older worker publishes images with their metadata, GPS positions included (decision 82). If it has to be done, go forward again soon. What was published meanwhile is then cleaned with the command and the procedure that commit holds (`git show a43abef:docs/operations.md`, section 11), run from a worktree of it. **That run needs Einar's approval of its own,** because decision 82's exception is over. Never copy originals into `media-public`.
 
 **3. Roll back.** The same for `vefstjorn-demo`, only if the fault is there too:
 
