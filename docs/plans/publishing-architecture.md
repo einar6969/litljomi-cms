@@ -1,6 +1,6 @@
 # Publishing architecture: decision and staged plan
 
-**Status: approved by Einar on 2026-12-20 (decision 107). Stages 0, 1, 2a, 3a, 4a and 5 are on production since that day, with no switch on (section 11); every activation (2b, 3b, 3c, 4b, the cleanup) and stage 6 wait for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
+**Status: approved by Einar on 2026-12-20 (decision 107). Stages 0, 1, 2a, 3a, 4a and 5 are on production since that day, with no switch on (section 11); the activations (2b, 3b, 3c, 4b) and the cleanup go by decision 109 (2026-12-27), on the revised criteria of section 8; stage 6 waits for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
 
 The publication history and timeline redesign is a separate initiative. It reads what this one records and is not planned here.
 
@@ -195,7 +195,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 - **No API role can write it:** no `INSERT`, `UPDATE` or `DELETE` for `authenticated` or `service_role`. A member reads the rows of their own tenants and the rows for all; the worker reads every row.
 - **Built in stage 1,** so that later stages can be built side by side. The question is `api.feature_enabled(feature, tenant)` for an editor's session and `api.worker_feature_enabled(feature, tenant)` for the worker: two functions with one body, because no `api` function is executable by both roles (the catalog tests hold that). A function that acts asks the one its own caller may execute, or reads the table.
 - **Every dark operation asks it inside the database,** in the function that would act: a request to send again, a conditional restore of a file's details, the claim under the new expiry rule, the listing of a tenant for an automatic release, leaving a tenant out of housekeeping, and the status that speaks of delivered content. Off, each either refuses or behaves exactly as today, and a test holds each to that.
-- **An activation is one statement by the database's owner,** shown to Einar as written and run on his word (`CLAUDE.md`): one `insert`. Taking it back is one `delete`. Neither is a migration, and no deployment is needed.
+- **An activation is one statement by the database's owner,** shown to Einar as written and run on his word (`CLAUDE.md`), or since decision 109 run by the session whose step's revised criteria passed (section 8): one `insert`. Taking it back is one `delete`. Neither is a migration, and no deployment is needed.
 - **A demo-only activation** is the same statement with `demo`'s tenant id. That is how automatic releases, expiry and the rest are verified on production before any client has them.
 
 | Switch | Turns on | Activation |
@@ -214,9 +214,9 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 
 - Decision 107 and the amendments in section 1.
 - Every production deploy, unless he authorizes them as part of this initiative (section 5.4).
-- Every activation in section 8, on the evidence named there.
+- Every activation in section 8, on the evidence named there. Since decision 109, the activations of 2b, 3b, 3c and 4b and the cleanup are authorized on the revised criteria; the switches of stage 6 are still his.
 - All editor-facing copy and the look of stage 6.
-- What becomes of the worker's read of the audit log after the cleanup (below, "Cleanup"), since it changes a production grant.
+- What becomes of the worker's read of the audit log after the cleanup (below, "Cleanup"), since it changes a production grant. Settled by decision 109: it is revoked as "Cleanup" says, once no deployed code, the rollback target included, reads it.
 - Anything a stop rule names.
 
 **Engineering, settled by the session:** names of tables, columns, functions and files; whether a table is new or an existing one is extended; the fixed numbers of section 3.3; test design; the shape of the dry run's log; which pages each module declares, once verified; the order of work inside a stage.
@@ -238,7 +238,7 @@ Behaviour that waits for an activation is not merely uncalled. The database refu
 | 0 | One independent review (an architectural decision) |
 | 1 to 5 | Independent security review and independent check against the architecture, every stage: each has migrations, grants or RLS, and `privileged/` code |
 | 6 | Einar's look and copy batch; an independent review of the behaviour behind the controls |
-| Each activation | The stage's reviews already cover the switched-on behaviour; the activation itself is the one statement Einar approves |
+| Each activation | The stage's reviews already cover the switched-on behaviour; the activation itself is the one statement Einar approves, or since decision 109 the one the session runs once the revised criteria pass |
 
 Three rounds without a PASS on one stage: stop.
 
@@ -252,7 +252,7 @@ Three rounds without a PASS on one stage: stop.
 ### 5.4 Deploying
 
 - By [operations.md](../operations.md), section 8, with nothing between `db push` and the push to `production`.
-- **Dark by default.** New behaviour ships refused by the database until its switch is on (section 3.10). An activation is one approved statement, per tenant or for all, so taking it back needs neither a migration nor a deployment.
+- **Dark by default.** New behaviour ships refused by the database until its switch is on (section 3.10). An activation is one statement, approved by Einar or written under decision 109, per tenant or for all, so taking it back needs neither a migration nor a deployment.
 - After each deploy: one publish, one unpublish and one publish again on `demo`, each reaching its proven state; the security advisor clean; the next sweeps without a failed step.
 - A deploy made while this plan's authorization is in force follows section 7 without exception.
 
@@ -421,7 +421,7 @@ Three rounds without a PASS on one stage: stop.
 
 ### Cleanup
 
-After stage 4b has held for the period in section 8, the selection of tenants stops reading the audit log for moves, and the 15-second margin goes. The old selection, `worker_tenants_to_release`, and the sweep's fallback to it go too, once no deployed code calls it.
+After stage 4b has held for the period in section 8 (since decision 109: once the cleanup's revised criteria in section 8 are met), the selection of tenants stops reading the audit log for moves, and the 15-second margin goes. The old selection, `worker_tenants_to_release`, and the sweep's fallback to it go too, once no deployed code calls it.
 
 **The grant goes with it.** The limit on invitation emails, which read the same four columns of `audit_log`, counts a record of its own since 2026-12-21 (`20261221103000_invitation_sends`; quotas carried over). So at the cleanup only the selection reads them, and the revoke is made once no deployed code, the rollback target included, does.
 
@@ -442,7 +442,7 @@ Stop, leave production as it is, and report, when any of these holds:
 9. A shadow or dry-run result disagrees with the current mechanism and the cause isn't established.
 10. The work would need a change in a client's site repository, a client's content, or a client's tenant.
 11. The work would need new copy, or would change how a screen looks, outside stage 6.
-12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Every activation is Einar's, on the gate's evidence, and so is any deploy it needs.
+12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Since decision 109 a session writes the row of 2b, 3b, 3c or 4b, `demo` first and then for all, only when that step's revised criteria (section 8) have passed, and records it; `send_again` and `asset_undo` still wait for Einar.
 13. Two rules that bind conflict, or the plan doesn't fit what the code turns out to be.
 
 Trying things is done on `demo` or a local stack only.
@@ -451,7 +451,7 @@ Trying things is done on `demo` or a local stack only.
 
 ## 8. Activation gates
 
-Each is Einar's to give, on this evidence, read from production as counts only. **The periods and counts are minimums, not deadlines:** an activation is asked for when its evidence is complete and convincing, however long that takes, and never because a period has ended.
+**Superseded by decision 109 for 2b, 3b, 3c, 4b and the cleanup: see "Revised criteria" below; these were not met.** Each was Einar's to give, on this evidence, read from production as counts only. **The periods and counts were minimums, not deadlines:** an activation is asked for when its evidence is complete and convincing, however long that takes, and never because a period has ended.
 
 | Activation | Evidence |
 |---|---|
@@ -462,6 +462,20 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
 | `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
 | Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
+
+### Revised criteria (decision 109)
+
+**The table above is no longer what an activation waits for, and its periods and counts were not met.** On 2026-12-27 Einar replaced them with the controlled verification below and accepted the shorter real-world observation explicitly. What production showed until then: 17 releases since 2a (`demo` 15, TORT 2), about six second looks, all agreeing, and 21 releases named by the expiry rule over four tenants, with no invariant broken but none naming a file.
+
+**How each step runs.** `demo` first, with its own switch row, then for all tenants with a row for all. The section 8 queries (after this table) and the invariants' query are read again before each row for all and after it. **If a criterion fails after a row is written, that row is deleted at once** (its stage's rollback, section 6), the work stops there and is reported; the stages already passed stay. A criterion that fails before its row stops the work the same way.
+
+| Activation | Passes when |
+|---|---|
+| 2b | **Built and deployed dark** (stage 2b): the editor's status asks the switch, and how it treats each case of stage 2a's list "For 2b to settle" is written under stage 2b. Database tests that fail without the change for a proof missed, one not opened, one missing, one older than the entry's newest change, an entry left out, and the switch off; unit tests for every state an entry can reach with the words it shows; the full browser suite; a security review. #250's declarations deployed, re-checked against the live pages first. **Before the row for all:** the section 8 queries 1–4 return no row unexplained, every second look agreeing, and a read-only count of the clients' entries the rule would turn from „Birt á vef“ to waiting or not confirmed is none, or each explained. **On `demo`, with its row:** an entry that a later release changed through a file it shows reads „Bíður eftir vefnum“ until its proof is confirmed, then „Birt á vef“, and its second look agrees |
+| 3b | **Before:** #252 deployed; the upgrade rehearsal and the rollback after real deletions against the rollback target of the day pass, with no failed step of the sweep; the whole restore rehearsed on 2026-12-21 still counts (section 7 has gained a note since, and a changed line in `hold.sh` that prints a refusal, no step; it is repeated if a step changes); the three passages drafted under stage 3b are amended in the change that records the activation. **On `demo`, before its row:** a replaced image's release named by the dry run with that file, the invariants' query empty, and `site-media.sh` 0 failed over every page the site lists. **With its row:** that release's bundle and the file only it used gone within two hours with no further release; removed text and a changed caption gone from public storage; the entry's images loading; `site-media.sh` 0 failed after the deletion; the invariants' query empty. **Before the row for all:** `worker_release_expiry_preview` read for each client tenant, naming nothing a current release refers to, and `site-media.sh` 0 failed over every page each client site lists (its baseline). **After it:** no failed sweep step, the invariants' query empty after the first real deletions, and `site-media.sh` 0 failed on every listed page one and two hours later |
+| 3c | 3b active for the tenant. **On `demo`, with its row:** an entry withdrawn, and its content gone from public storage within two hours with no housekeeping release built. That the hour's alert for an unconfirmed withdrawal comes without a housekeeping release is shown by `retention-expiry.integration.test.ts` on the deployed code, as stage 3a says. **For all:** no failed sweep step; every release replaced since the row gone within two hours of its successor, or alerted; `site-media.sh` 0 failed on every listed page of each client site |
+| 4b | 2b and 3b active for the tenant; #251 deployed, its two sentences taken as approved by Einar: on 2026-12-27 he wrote "Updating and merging PRs #250 and #251 at their appropriate stages", after the sentences were put to him for approval on 2026-12-21. **On `demo`, with its row:** a caption, a focal point and a move each released within 150 s and proven, a publish made meanwhile carrying a pending change, the library's new sentence shown, and the sweep's log with no fallback to the old selection. **For all:** the new sentence shown to a client tenant, and no failed sweep step |
+| Cleanup | 4b active for all. Its code and migration reviewed, security-reviewed and rehearsed like any other. **After its deploy, on `demo`:** a move and a file change each released by the new selection, with no fallback. **The grant on the audit log** is revoked only once no deployed code, the rollback target included, reads those columns: in a later deploy than the code that stops reading them, and the rollback floor this sets written into [operations.md](../operations.md), section 8 |
 
 **What 2b's evidence rests on.** A requested entry's proof is written from the delivery's own look at the page, so that it agrees with the live status shows only that it was recorded right. The evidence that the proofs are true is in two looks the delivery has no part in:
 
@@ -607,6 +621,8 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 **The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
 
 ### Resuming
+
+**Superseded on 2026-12-27 by decision 109.** What follows was written for the original gates, which were not met; the work now runs by section 8, "Revised criteria". Its list of what is settled still holds. One correction: 2b was not only a switch, its reader was never built (stage 2b).
 
 Paused on 2026-12-21 at Einar's word until the gates are met. This is where a new session starts. Nothing below needs to be investigated again.
 
