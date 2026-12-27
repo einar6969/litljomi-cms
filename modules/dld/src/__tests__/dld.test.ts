@@ -310,7 +310,7 @@ describe('dld module', () => {
       entries: (t) => (t === 'project' ? projects : t === 'person' ? people : []),
     });
 
-    it('/verk shows every project in the release’s order, and nothing else declares the projects’ order', () => {
+    it('/verk shows every project in the release’s order', () => {
       expect(dld.site.project!.ordered!(view(of('project', 3, 1, 2), of('person', 7)))).toEqual([{ path: '/verk', ids: [id(3), id(1), id(2)] }]);
       expect(dld.site.project!.ordered!(view([], []))).toEqual([{ path: '/verk', ids: [] }]);
     });
