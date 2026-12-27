@@ -191,7 +191,7 @@ export function needsPublishedCount({ site, changed, status }: BandReads): boole
 /**
  * The band: its order is the point. A read that failed or was capped comes first, then no site,
  * and only then what the rows prove. "Engar breytingar bíða birtingar." needs an active site, every read,
- * nothing waiting and a proven row.
+ * nothing waiting, and a proven row or one the sweep is still proving (`reconciling`).
  */
 export function deriveBand({
   site,
