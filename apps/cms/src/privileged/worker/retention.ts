@@ -14,9 +14,9 @@
 // `retention_expiry` is on, the claim follows the new rule: a release goes an hour after the next one
 // was delivered, once every active site is confirmed on something newer, and at two hours regardless,
 // with one alert per release and site (`release.expired_unsettled`), emailed once per site and outage.
-// No switch is on yet, and without one the claim is exactly today's. What the new rule would delete is
-// recorded for every tenant, once per release when it first names it (recordExpiry;
-// cms.release_expiries), and nothing is deleted for it.
+// Since 2026-12-27 the switch is on for every tenant, by a row for all (decision 109); a tenant without
+// it would claim by today's rule. What the new rule names is also recorded for every tenant, once per
+// release when it first names it (recordExpiry; cms.release_expiries), whatever its switch.
 //
 // That rule can delete the release just before the latest, which a later check may ask about. So what
 // a check can see of it is stored on the release before its bundle is deleted (releaseEntries in

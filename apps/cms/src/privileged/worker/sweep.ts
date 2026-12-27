@@ -54,7 +54,7 @@
 //      `delivery` with the `media-public` objects no remaining release references, failed builds'
 //      objects included (api.worker_claim_release_cleanup_v2; M3-06, §7.2). The hour is read at the
 //      options' clock. Where the switch `retention_expiry` is on, by expiry instead (decision 107;
-//      retention.ts); no switch is on yet. What falls due by that rule is recorded first, for
+//      retention.ts), which since 2026-12-27 is every tenant. What falls due by that rule is recorded first, for
 //      every tenant and once per release, and never fails the sweep.
 //   6. Items in the trash past their window (30 days, private.trash_window) are deleted for good,
 //      at most TRASH_PURGE_PER_SWEEP per sweep, oldest first, at the options' clock
