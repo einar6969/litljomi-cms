@@ -303,7 +303,7 @@ select lives_ok($$ insert into cms.audit_log (tenant_id, action, target_type) va
 select lives_ok($$ insert into cms.audit_log (tenant_id, action, target_type) values (null, 'system.alert', 'test') $$,
   'worker writes an event already prefixed system.');
 select throws_ok($$ select details from cms.audit_log $$, '42501', null, 'service_role cannot read audit_log''s details');
-select throws_ok($$ select actor_id from cms.audit_log $$, '42501', null, 'nor its actor (it reads tenant, action, target and time: 124_move_release)');
+select throws_ok($$ select actor_id from cms.audit_log $$, '42501', null, 'nor its actor (nor any column, since the cleanup: 139_audit_log_grant)');
 select throws_ok($$ update cms.audit_log set action = 'x' $$, '42501', null, 'service_role cannot update audit_log');
 select throws_ok($$ delete from cms.audit_log $$, '42501', null, 'service_role cannot delete from audit_log');
 

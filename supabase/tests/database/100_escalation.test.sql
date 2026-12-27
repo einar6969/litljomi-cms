@@ -79,11 +79,12 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Its stage 5 (20261220172200 and 20261220172300; 133, 134) added request_redeliver, save_asset_details and
 -- restore_asset_details for editors, and worker_commit_redeliver and worker_prove_again.
 -- The alert per outage (20261221120000, 137) added worker_sites_last_confirmed.
--- The cleanup (20261227110000_selection_without_audit, 140) added worker_tenants_to_release_v3.
+-- The cleanup (20261227110000_selection_without_audit) added worker_tenants_to_release_v3, and its second part
+-- (20261227120000_audit_log_grant, 139) dropped worker_tenants_to_release and worker_tenants_to_release_v2.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 108, 'api holds 108 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 74,
-  '74 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_functions()), 106, 'api holds 106 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 72,
+  '72 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();

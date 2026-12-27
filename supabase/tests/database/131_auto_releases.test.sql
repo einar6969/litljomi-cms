@@ -1,27 +1,31 @@
 -- supabase/tests/database/131_auto_releases.test.sql
--- Automatic releases, built dark (20261220130000_auto_releases.sql; decision 107;
--- docs/plans/publishing-architecture.md, sections 2.4, 3.5 and 3.10, stage 4a; spec §5.1, §7.1):
--- api.worker_tenants_to_release_v2(p_now, p_quiet, p_max_wait, p_min_interval).
+-- Automatic releases (20261220130000_auto_releases.sql; decision 107; docs/plans/publishing-architecture.md,
+-- sections 2.4, 3.5 and 3.10, stage 4a; spec §5.1, §7.1). Built in api.worker_tenants_to_release_v2;
+-- since the cleanup (20261227110000_selection_without_audit.sql, 20261227120000_audit_log_grant.sql) the
+-- sweep's selection is api.worker_tenants_to_release_v3(p_now, p_quiet, p_max_wait, p_min_interval), v2
+-- less the audit log's moves, and v2 and the selection before it are gone.
 --   1. The definition, its grants and its arguments.
---   2. Dark: with no switch row it lists what api.worker_tenants_to_release lists, row for row, over
---      every listing reason; a row for one tenant changes that tenant only.
+--   2. Every listing reason, at 9 clocks: with no switch row, what v2 and the selection before it listed,
+--      less a move (the first part's 140_selection_without_audit compared them row for row, at 22 clocks,
+--      on its database, where all three existed; it went with them);
+--      a row for one tenant changes that tenant only.
 --   3. `housekeeping_off`: no housekeeping listing, and nothing else changes.
 --   4. `shared_releases`: the quiet period, the maximum wait and the minimum interval, at a moving
---      clock; what counts as pending and what never does; a failed build; a move found by both rules.
+--      clock; what counts as pending and what never does; a failed build; a move, by its order version.
 -- The builds behind these listings run on the local stack in auto-release.integration.test.ts.
 --
--- Every time is an offset in seconds from T = now(). The trigger that owns a file's version columns
--- takes the wall clock, so it is off here (owner, in this transaction) and the tests write versions and times
--- themselves; 128_release_record tests the trigger.
+-- Every time is an offset in seconds from T = now(). The triggers that own a file's and an order's
+-- versions take the wall clock, so the file's is off here (owner, in this transaction) and the tests
+-- write versions and times themselves; 128_release_record tests the triggers.
 --
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx):
---   part 2   tenants 7001 to 7015, one per listing reason (the list is at the inserts)
+--   part 2   tenants 7001 to 7016, one per listing reason (the list is at the inserts)
 --   part 4   labak entry c701 (published, d701, uses a701; its older revision d700 uses a704), c702
 --            (never published, its draft uses a702), c703 (published and in the trash, uses a703),
 --            c704 (published, uses a705); demo entry c751 (published, uses a751)
 begin;
 \ir _helpers.sql
-select plan(60);
+select plan(55);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -52,44 +56,46 @@ stable
 set search_path = ''
 as $$ select pg_catalog.now() + pg_catalog.make_interval(secs => p_seconds) $$;
 -- The selection at T + p_seconds with the sweep's own three numbers.
-create function tests.v2(p_seconds int)
+create function tests.v3(p_seconds int)
 returns table (tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number int, unconfirmed_site_ids uuid[])
 language sql
 set search_path = ''
 as $$
-  select * from api.worker_tenants_to_release_v2(tests.at(p_seconds), interval '30 seconds', interval '120 seconds', interval '60 seconds')
+  select * from api.worker_tenants_to_release_v3(tests.at(p_seconds), interval '30 seconds', interval '120 seconds', interval '60 seconds')
 $$;
 create function tests.listed(p_seconds int, p_tenant text default 'labak') returns boolean
 language sql
 set search_path = ''
-as $$ select exists (select 1 from tests.v2(p_seconds) as t where t.tenant_id = tests.tenant(p_tenant)) $$;
--- The rows one selection has and the other has not, over a range of clocks. Empty: they are equal.
--- Compared with their place in the list, so the order counts too. Three other intervals as well:
--- without a switch they change nothing.
-create function tests.differences()
-returns table (seconds int, side text, listed text)
+as $$ select exists (select 1 from tests.v3(p_seconds) as t where t.tenant_id = tests.tenant(p_tenant)) $$;
+-- The tenants listed at T + p_seconds, by their names' last two characters (`jafn-07` is 07), each with
+-- `!` and the number of its sites to alert when it has some; with the sweep's intervals, or none.
+create function tests.listing(p_seconds int, p_intervals boolean default true) returns text
 language sql
 set search_path = ''
 as $$
-  with clocks as (
-    select s from unnest(array[-60, 0, 9, 10, 29, 30, 31, 45, 60, 119, 120, 121, 300, 3540, 3599, 3600, 3601, 7200, 86400]) as s
-  ),
-  v1 as (
-    select s, (row_number() over (partition by s), t)::text as listed from clocks, lateral api.worker_tenants_to_release(tests.at(s)) as t
-  ),
-  v2 as (
-    select s, (row_number() over (partition by s), t)::text as listed from clocks, lateral tests.v2(s) as t
-  ),
-  zero as (
-    select s, (row_number() over (partition by s), t)::text as listed
-    from clocks, lateral api.worker_tenants_to_release_v2(tests.at(s), interval '0', interval '0', interval '0') as t
-  )
-  (select s, 'v1 only', listed from (table v1 except all table v2) as x)
-  union all (select s, 'v2 only', listed from (table v2 except all table v1) as x)
-  union all (select s, 'v1 only, with no intervals', listed from (table v1 except all table zero) as x)
-  union all (select s, 'v2 only, with no intervals', listed from (table zero except all table v1) as x)
+  select coalesce(pg_catalog.string_agg(right(x.slug, 2) || coalesce('!' || pg_catalog.cardinality(t.unconfirmed_site_ids), ''), ' ' order by x.slug), '')
+  from api.worker_tenants_to_release_v3(tests.at(p_seconds), case when p_intervals then interval '30 seconds' else interval '0' end,
+                                        case when p_intervals then interval '120 seconds' else interval '0' end,
+                                        case when p_intervals then interval '60 seconds' else interval '0' end) as t
+  join cms.tenants x on x.id = t.tenant_id
 $$;
-grant execute on function tests.k(text), tests.outcome(text), tests.at(int), tests.v2(int), tests.listed(int, text), tests.differences()
+-- The listing over nine clocks, as runs: `-60..30: 02 05 | 45: 02 05 09` (a clock alone when its run is one).
+create function tests.listings(p_intervals boolean default true) returns text
+language sql
+set search_path = ''
+as $$
+  with l as (
+    select s, n, tests.listing(s, p_intervals) as listed
+    from unnest(array[-60, 0, 29, 30, 45, 69, 70, 3540, 86400]) with ordinality as c (s, n)
+  ), runs as (
+    select s, n, listed, n - row_number() over (partition by listed order by n) as run from l
+  )
+  select pg_catalog.string_agg(r.label, ' | ' order by r.first)
+  from (select min(n) as first, case when min(s) = max(s) then min(s)::text else min(s) || '..' || max(s) end || ': ' || listed as label
+        from runs group by listed, run) as r
+$$;
+grant execute on function tests.k(text), tests.outcome(text), tests.at(int), tests.v3(int), tests.listed(int, text),
+  tests.listing(int, boolean), tests.listings(boolean)
   to anon, authenticated, service_role;
 
 -- A release of a tenant's, begun at T + p_seconds (and delivered then, when it is).
@@ -137,32 +143,32 @@ alter table cms.assets disable trigger assets_zz_details_version;
 -- ---------------------------------------------------------------------------
 -- 1. The definition.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname = 'worker_tenants_to_release_v2'), 1,
-  'worker_tenants_to_release_v2 has one definition');
+           where n.nspname = 'api' and p.proname = 'worker_tenants_to_release_v3'), 1,
+  'worker_tenants_to_release_v3 has one definition');
 select is((select count(*)::int from pg_proc p
-           where p.oid = 'api.worker_tenants_to_release_v2(timestamptz, interval, interval, interval)'::regprocedure
+           where p.oid = 'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure
              and not p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=""']), 1,
   'it is SECURITY INVOKER, stable (it writes nothing), with search_path = ''''');
 select is_empty($$ select 1 from pg_proc p
-  where p.oid = 'api.worker_tenants_to_release_v2(timestamptz, interval, interval, interval)'::regprocedure
+  where p.oid = 'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure
     and (not has_function_privilege('service_role', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('anon', p.oid, 'execute')
          or exists (select 1 from aclexplode(p.proacl) a
                     where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'service_role'))) $$,
   'it is executable by service_role only (and the owner)');
-select is(pg_catalog.pg_get_function_result('api.worker_tenants_to_release_v2(timestamptz, interval, interval, interval)'::regprocedure),
-  pg_catalog.pg_get_function_result('api.worker_tenants_to_release(timestamptz)'::regprocedure),
-  'it returns what worker_tenants_to_release returns');
+select is(pg_catalog.pg_get_function_result('api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure),
+  'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])',
+  'it returns the tenants, and the withdrawing release and sites to alert');
 select tests.act_as(tests.persona('editor_labak'));
-select throws_ok($$ select * from tests.v2(0) $$, '42501', null, 'an editor cannot list tenants to release');
+select throws_ok($$ select * from tests.v3(0) $$, '42501', null, 'an editor cannot list tenants to release');
 select tests.act_as_service();
-select throws_ok($$ select * from api.worker_tenants_to_release_v2(null, '30 s', '120 s', '60 s') $$, '22023', 'p_now is required',
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(null, '30 s', '120 s', '60 s') $$, '22023', 'p_now is required',
   'a null clock is refused');
 select is_empty($$
   select i from unnest(array['null, ''1 s'', ''1 s''', '''1 s'', null, ''1 s''', '''1 s'', ''1 s'', null',
                              '''-1 s'', ''1 s'', ''1 s''', '''1 s'', ''-1 s'', ''1 s''', '''1 s'', ''1 s'', ''-1 s''']) as i
-  where tests.outcome('select * from api.worker_tenants_to_release_v2(now(), ' || i || ')')
+  where tests.outcome('select * from api.worker_tenants_to_release_v3(now(), ' || i || ')')
         <> '22023 p_quiet, p_max_wait and p_min_interval are required and not negative' $$,
   'a null or negative interval is refused, each of the three');
 
@@ -219,48 +225,44 @@ select m.second_release, tests.k('74' || m.n), m.tenant_id, 'ok', 'not_confirmed
 from made m where m.n in ('07', '08');
 -- The moves: recorded at T in the audit log, and in the types' order versions.
 update cms.entries set order_key = 1 where id in (tests.k('7103'), tests.k('7104'), tests.k('7112'));
+update cms.type_orders set changed_at = tests.at(0), pending_since = tests.at(0) where tenant_id in (tests.k('7003'), tests.k('7004'), tests.k('7012'));
 select tests.file('7315', 2, 0, 0), tests.file('7316', 2, 0, 0);
 update cms.tenants set status = 'suspended' where id = tests.k('7013');
 
+-- The listings below are what v2 listed at these clocks, less the three moves that only the audit log
+-- named (03, 04, 12): the cleanup's first part compared v3 with v2, and v2 with the selection before it,
+-- row for row (140_selection_without_audit, which went with them).
 select tests.act_as_service();
 select is_empty($$ select 1 from cms.feature_switches $$, 'no switch is on');
--- The fixtures are not vacuous: which of them today's selection lists, at three clocks.
-select is((select string_agg(right(x.slug, 2), ' ' order by x.slug) from cms.tenants x
-           where x.id in (select tenant_id from api.worker_tenants_to_release(tests.at(0)))), '02 05 06 11 14',
-  'today''s selection at T: the requests, the two withdrawals and the request newer than a failed build');
-select is((select string_agg(right(x.slug, 2), ' ' order by x.slug) from cms.tenants x
-           where x.id in (select tenant_id from api.worker_tenants_to_release(tests.at(30)))), '02 03 04 05 06 11 12 14',
-  'and at T + 30 s: the moves too');
-select is((select string_agg(right(x.slug, 2) || case when t.unconfirmed_site_ids is not null then '!' else '' end, ' ' order by x.slug)
-           from cms.tenants x join api.worker_tenants_to_release(tests.at(3600)) t on t.tenant_id = x.id),
-  '02 03 04 05 06 07! 08 09 11 12 14', 'and an hour on: the holds that ended, one with a site to alert, and the retry that is due');
-select is_empty($$ select * from tests.differences() $$,
-  'with no switch row, v2 lists exactly what today''s selection lists: 19 clocks, row for row, whatever the intervals');
+select is(tests.listings(), '-60..30: 02 05 06 11 14 | 45..70: 02 05 06 09 11 14 | 3540..86400: 02 05 06 07!1 08 09 11 14',
+  'no switch: the requests, the two withdrawals and the request newer than a failed build; the retry that is due at 45 s; '
+  'and an hour after the withdrawals, the holds that ended, one with a site to alert. No move: it waits for its switch');
+select is(tests.listings(false), tests.listings(), 'whatever the intervals: they hold back shared state only');
 
 -- One tenant's switch: that tenant only.
 select tests.act_as_owner();
 insert into cms.feature_switches (feature, tenant_id) values ('shared_releases', tests.k('7015'));
 select tests.act_as_service();
-select is_empty($$ select * from tests.differences() where listed not like '%' || tests.k('7015')::text || '%' $$,
-  'shared_releases for tenant 15: every other tenant''s row, 16''s included, is as without it');
-select results_eq($$ select tenant_id from tests.v2(60) except select tenant_id from api.worker_tenants_to_release(tests.at(60)) $$,
-  $$ values (tests.k('7015')) $$, 'and 15 is listed for its file');
-select is((select row(t.*)::text from tests.v2(60) t where t.tenant_id = tests.k('7015')), row(tests.k('7015'), null, null, null)::text,
+select is(tests.listings(), '-60..29: 02 05 06 11 14 | 30: 02 05 06 11 14 15 | 45..70: 02 05 06 09 11 14 15 | 3540..86400: 02 05 06 07!1 08 09 11 14 15',
+  'shared_releases for tenant 15: 15 is listed for its file once it is 30 s old, and every other row is as without it');
+select is((select row(t.*)::text from tests.v3(60) t where t.tenant_id = tests.k('7015')), row(tests.k('7015'), null, null, null)::text,
   'with a row like any other: nothing to alert');
 -- A switch that is not this function's changes nothing here.
 select tests.act_as_owner();
 update cms.feature_switches set feature = 'retention_expiry';
 select tests.act_as_service();
-select is_empty($$ select * from tests.differences() $$, 'another feature''s switch changes nothing');
+select is(tests.listings(), '-60..30: 02 05 06 11 14 | 45..70: 02 05 06 09 11 14 | 3540..86400: 02 05 06 07!1 08 09 11 14',
+  'another feature''s switch changes nothing');
 -- The switch for all.
 select tests.act_as_owner();
 delete from cms.feature_switches;
 insert into cms.feature_switches (feature, tenant_id) values ('shared_releases', null);
 select tests.act_as_service();
-select results_eq($$ select tenant_id from tests.v2(60) except select tenant_id from api.worker_tenants_to_release(tests.at(60)) order by 1 $$,
-  $$ values (tests.k('7015')), (tests.k('7016')) $$, 'the switch for all: both tenants with a changed file');
-select is_empty($$ select * from api.worker_tenants_to_release(tests.at(60)) except select * from tests.v2(60) $$,
-  'and every tenant listed without it, with the same row');
+select is(tests.listings(),
+  '-60..29: 02 05 06 11 14 | 30: 02 03 05 06 11 12 14 15 16 | 45..69: 02 03 05 06 09 11 12 14 15 16 | 70: 02 03 04 05 06 09 11 12 14 15 16 | '
+  '3540..86400: 02 03 04 05 06 07!1 08 09 11 12 14 15 16',
+  'the switch for all: both files, and the three moves by their order versions: 03 and 12 (after its failed build) at 30 s, '
+  '04, whose release began 10 s after the move and recorded no order, once that release is 60 s old');
 
 -- ---------------------------------------------------------------------------
 -- 3. housekeeping_off.
@@ -268,28 +270,23 @@ select tests.act_as_owner();
 delete from cms.feature_switches;
 insert into cms.feature_switches (feature, tenant_id) values ('housekeeping_off', tests.k('7005'));
 select tests.act_as_service();
-select is_empty($$ (select * from api.worker_tenants_to_release(tests.at(7200)) except select * from tests.v2(7200))
-                   union all (select * from tests.v2(7200) except select * from api.worker_tenants_to_release(tests.at(7200))) $$,
+select is(tests.listings(), '-60..30: 02 05 06 11 14 | 45..70: 02 05 06 09 11 14 | 3540..86400: 02 05 06 07!1 08 09 11 14',
   'housekeeping_off without retention_expiry changes nothing: something must take withdrawn content out of public storage');
 select tests.act_as_owner();
 insert into cms.feature_switches (feature, tenant_id) values ('retention_expiry', tests.k('7005'));
 select tests.act_as_service();
-select results_eq($$ select * from api.worker_tenants_to_release(tests.at(7200)) except select * from tests.v2(7200) $$,
-  $$ values (tests.k('7005'), null::uuid, null::int, null::uuid[]) $$,
+select is(tests.listings(), '-60..30: 02 06 11 14 | 45..70: 02 06 09 11 14 | 3540..86400: 02 06 07!1 08 09 11 14',
   'housekeeping_off for tenant 05: no housekeeping listing for it, and every other row as before');
-select is_empty($$ select * from tests.v2(7200) except select * from api.worker_tenants_to_release(tests.at(7200)) $$, 'nothing is added');
 select tests.act_as_owner();
 update cms.feature_switches set tenant_id = null;
 select tests.act_as_service();
-select is((select string_agg(right(x.slug, 2), ' ' order by x.slug) from cms.tenants x
-           where x.id in (select tenant_id from tests.v2(3600))), '02 03 04 09 11 12 14',
-  'for all: 05, 06, 07 and 08 are not listed; requests, moves and retries are');
+select is(tests.listings(), '-60..30: 02 11 14 | 45..86400: 02 09 11 14',
+  'for all: 05, 06, 07 and 08 are not listed; requests and retries are');
 -- A switched tenant that is listed for another reason keeps its whole row.
 select tests.act_as_owner();
 select tests.request('7107', 'publish', 100);
 select tests.act_as_service();
-select is((select row(t.*)::text from tests.v2(3600) t where t.tenant_id = tests.k('7007')),
-  (select row(t.*)::text from api.worker_tenants_to_release(tests.at(3600)) t where t.tenant_id = tests.k('7007')),
+select is(tests.listings(), '-60..30: 02 07 11 14 | 45..70: 02 07 09 11 14 | 3540..86400: 02 07!1 09 11 14',
   'a tenant with housekeeping off and a request is listed, with the sites still to alert, as before');
 select tests.act_as_owner();
 delete from cms.feature_switches;
@@ -397,7 +394,7 @@ delete from cms.publish_requests where entry_id = tests.k('c701');
 -- The numbers are the caller's.
 select tests.fresh();
 select tests.file('a701', 2, 0, 0);
-select results_eq($$ select (select min(s) from generate_series(0, 300) s where exists (select 1 from api.worker_tenants_to_release_v2(tests.at(s), q, w, i)))
+select results_eq($$ select (select min(s) from generate_series(0, 300) s where exists (select 1 from api.worker_tenants_to_release_v3(tests.at(s), q, w, i)))
                      from (values (1, interval '5 s', interval '200 s', interval '0'), (2, interval '200 s', interval '50 s', interval '0'),
                                   (3, interval '0', interval '0', interval '3700 s')) as v (n, q, w, i) order by n $$,
   $$ values (5), (50), (100) $$, 'quiet period, maximum wait and minimum interval are what the caller passes');
@@ -475,20 +472,18 @@ select is(tests.first_listed(), 90, 'a change made after that build began is bui
 select tests.file('a701', 2, 30, 0);
 select ok(not tests.listed(86400), 'a change no later than that build''s start is not new');
 
--- A move is found by the audit log's rule and by the order's, and is one row; a release carries it for both.
+-- A move is found by its order version alone, and is one row; the release that reads the version ends it.
 select tests.fresh();
 select tests.act_as(tests.persona('editor_labak'));
 select lives_ok($$ select api.move_entry(tests.k('c701'), tests.k('c704'), 'after') $$, 'an editor moves a published entry');
 select tests.act_as_owner();
 update cms.type_orders set version = 2, changed_at = tests.at(0), pending_since = tests.at(0) where tenant_id = tests.tenant('labak');
-select is((select count(*)::int from tests.v2(60) where tenant_id = tests.tenant('labak')), 1, 'a switched tenant''s move: one row');
+select is((select count(*)::int from tests.v3(60) where tenant_id = tests.tenant('labak')), 1, 'a switched tenant''s move: one row');
 select is(tests.first_listed(), 30, 'after the same 30 s');
 delete from cms.audit_log where action = 'entry.moved';
-select is(tests.first_listed(), 30, 'the order version alone finds it');
-insert into cms.audit_log (tenant_id, actor_id, action, target_type, target_id)
-values (tests.tenant('labak'), tests.persona('editor_labak'), 'entry.moved', 'entry', tests.k('c701'));
+select is(tests.first_listed(), 30, 'with no move in the audit log, the same: the audit log is not read');
 select tests.release(tests.tenant('labak'), 2, 'delivered', 31, '{"assets": {}, "order": {"news": 2}}');
-select is(tests.first_listed(), null, 'and the release that follows ends it for both rules');
+select is(tests.first_listed(), null, 'and the release that read the version ends it');
 
 select * from finish();
 rollback;

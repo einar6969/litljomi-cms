@@ -9,7 +9,7 @@
 --      unpublish, when its next attempt is due or when the hour after the release ended and no
 --      withdrawal alert was raised yet. It names the latest delivered release (notify_release_number)
 --      and the state (withdrawal); never the old bundles.
---   3. api.worker_tenants_to_release leaves out of unconfirmed_site_ids a site already alerted.
+--   3. api.worker_tenants_to_release_v3 leaves out of unconfirmed_site_ids a site already alerted.
 --   4. api.publication_status: an unpublish confirmed on a site (withdrawn) counts live there; one
 --      still pending keeps its own schedule within the hour after its release, and shows not
 --      confirmed (no retry) after it, even once superseded.
@@ -19,6 +19,8 @@
 -- c201, c202 (both withdrawn in D); releases #1 (a201, three hours ago), #2 D (a202, ten minutes
 -- ago, unpublishes of c201 and c202 linked), #3 H (a203, five minutes ago, nothing linked); active
 -- sites b201, b202, inactive b203.
+-- Since the cleanup (20261227120000_audit_log_grant) the selection asked is api.worker_tenants_to_release_v3,
+-- with the sweep's intervals; the one these rules were built in, api.worker_tenants_to_release, is gone.
 begin;
 \ir _helpers.sql
 select plan(39);
@@ -106,13 +108,13 @@ select is(pg_get_function_result('api.worker_deliveries_to_retry(timestamptz)'::
   'worker_deliveries_to_retry returns the latest release number to notify and the withdrawal state');
 select is((select count(*)::int from pg_proc p
            where p.oid in ('api.worker_deliveries_to_retry(timestamptz)'::regprocedure,
-                           'api.worker_tenants_to_release(timestamptz)'::regprocedure,
+                           'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure,
                            'api.worker_record_delivery(uuid, uuid, text, text, jsonb, timestamptz)'::regprocedure)
              and not p.prosecdef and p.proconfig = array['search_path=""']), 3,
   'the three functions are SECURITY INVOKER with search_path = ''''');
 select is_empty($$ select p.oid from pg_proc p
   where p.oid in ('api.worker_deliveries_to_retry(timestamptz)'::regprocedure,
-                  'api.worker_tenants_to_release(timestamptz)'::regprocedure,
+                  'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure,
                   'api.worker_record_delivery(uuid, uuid, text, text, jsonb, timestamptz)'::regprocedure)
     and (not has_function_privilege('service_role', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
@@ -253,14 +255,14 @@ insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, 
   (tests.k('a204'), tests.k('b202'), tests.tenant('labak'), 'ok', 3, 'not_confirmed',
    jsonb_build_object('withdrawals', jsonb_build_array(tests.w('c201'))), now() - interval '2 hours', now() + interval '1 hour');
 select tests.act_as_service();
-select results_eq($$ select r.unconfirmed_release_id, r.unconfirmed_site_ids from api.worker_tenants_to_release(now()) as r
+select results_eq($$ select r.unconfirmed_release_id, r.unconfirmed_site_ids from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') as r
                     where r.tenant_id = tests.tenant('labak') $$,
   $$ values (tests.k('a204'), array[tests.k('b202')]) $$,
   'the hold''s alert names only the site not alerted yet');
 select tests.act_as_owner();
 update cms.site_deliveries set last_error = last_error || jsonb_build_object('withdrawal_alerted', 'x') where release_id = tests.k('a204');
 select tests.act_as_service();
-select results_eq($$ select r.unconfirmed_release_id, r.unconfirmed_site_ids from api.worker_tenants_to_release(now()) as r
+select results_eq($$ select r.unconfirmed_release_id, r.unconfirmed_site_ids from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') as r
                     where r.tenant_id = tests.tenant('labak') $$,
   $$ values (null::uuid, null::uuid[]) $$,
   'every site alerted: the housekeeping release is still built, with nothing more to alert');

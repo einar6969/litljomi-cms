@@ -57,9 +57,8 @@ select results_eq(
   'one send for each invitation.created and invitation.renewed, at its time: the creation, the resend and the owner''s insert; none for the sending, the failure or the cancellation');
 
 -- ---------------------------------------------------------------------------
--- The limit counts the record, and reads nothing of the audit log: without service_role's grant there,
--- it holds as before.
-revoke select (tenant_id, action, target_id, at) on cms.audit_log from service_role;
+-- The limit counts the record, and reads nothing of the audit log: without service_role's grant there
+-- (revoked by the cleanup, 20261227120000_audit_log_grant), it holds as before.
 select tests.act_as_service();
 select is((select count(*)::int from generate_series(2, 9) n
            where tests.invite('l' || n, 'labak', 'l' || n || '@test.local', tests.persona('editor_labak')) = 'created'), 8,
