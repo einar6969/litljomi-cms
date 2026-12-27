@@ -552,6 +552,16 @@ describe('displayState: the content a later release gave the entry (stage 2b)', 
     expect(displayState(row({ site_count: 0, content_proof: 'pending' }))).toEqual(displayState(row({ site_count: 0 })));
   });
 
+  // 138_status_by_content_proofs, section 6: the view gives an entry left out of the request's release,
+  // or by the latest, `omitted`, whatever content_proof says beside it.
+  it('an entry left out reads „Birting á vef mistókst“ first, whatever content_proof says', () => {
+    const failed = { label: t.publish.deliveryFailed, tone: 'error', detail: t.publish.deliveryFailedDetail };
+    for (const content_proof of ['pending', 'unconfirmed', null] as const) {
+      expect(displayState(row({ omitted: true, content_proof }))).toEqual(failed);
+      expect(displayState(row({ action: 'redeliver', latest_action: 'redeliver', omitted: true, content_proof }))).toEqual(failed);
+    }
+  });
+
   it('a send again reads it as a publish does', () => {
     for (const content_proof of ['pending', 'unconfirmed', null] as const) {
       expect(displayState(row({ action: 'redeliver', latest_action: 'redeliver', content_proof }))).toEqual(displayState(row({ content_proof })));

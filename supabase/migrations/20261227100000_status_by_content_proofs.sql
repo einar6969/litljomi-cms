@@ -18,7 +18,7 @@
 -- (cms.release_changes) is the content to prove. None: null, nothing later changed it. On every active
 -- site that was delivered to by that release or an earlier one, the entry's proof:
 --   no row, or one about an earlier release: not proven ('pending': a proof not opened yet, an opening
---     that was lost, or a site that was away, until a release brings it up to date);
+--     that was lost, or a site that was away; see "Which sites" for how long);
 --   one that expects the entry absent: says nothing of this content, and is passed over;
 --   pending: 'pending'; unconfirmed: 'unconfirmed'; confirmed or nothing_checked: proven.
 -- Any site's 'unconfirmed' wins over another's 'pending'.
@@ -29,14 +29,19 @@
 -- refused finish leaves the release failed, never delivered. So the view needs no notion of an
 -- "unknown" release, and doesn't read proofs_opened_at: an entry the latest release changed has no
 -- row about it until its proofs are opened, and reads pending by the rule above; an entry it didn't
--- change is not held up. A release built by older code has no inputs and no change rows, and so is
--- passed over: the status is today's until the entry's next change.
+-- change is not held up. A release built by code from before stage 1 has no inputs and no change rows,
+-- and so is passed over: the tick stands, as before 2b. Every such release there is is older than any
+-- proof; only a rollback past stage 1's code could build another (docs/operations.md section 8, "Rolling
+-- back", never goes past stage 3a's code once retention by expiry has been on).
 --
 -- **Which sites.** A site whose first delivery came after that release was connected later: its own
 -- check is site_entry_checks' business, as before. A site delivered to earlier counts even before its
 -- delivery of that release is recorded (the moment its notification takes, or a record that failed) or
--- if it was switched off then: its proof names an earlier release, or none, so it is pending until a
--- release brings it up to date.
+-- if it was switched off then: its proof names an earlier release, or none, so it is pending. The
+-- tenant's next opening brings the row up to date when the change is among the hundred releases it
+-- looks back over (api.worker_open_proofs). A change further back is never opened for that site: the
+-- entry stays pending there until a later release changes it again (a publish, or a change it shows).
+-- Not proven is what it is; it never reads as proven.
 -- A send again's own release changes no content: a proof from before it, still being tried, names an
 -- earlier release and is not read; the send again's own delivery decides, as a publish's does.
 --

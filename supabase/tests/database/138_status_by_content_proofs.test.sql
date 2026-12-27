@@ -9,6 +9,11 @@
 --      release recorded or not; not one connected later, never delivered to, or inactive. Whether the
 --      release's proofs are opened is not read.
 --   5. RLS: the rows are a member's only.
+--   6. An entry left out of a release (releases.error, `omitted` or `fallback`): the view's `omitted`
+--      says so, for the request's own release and for the latest, as before; content_proof beside it
+--      is what the changes say. The editor shows „Birting á vef mistókst“ for `omitted` before it reads
+--      content_proof (status.test.ts). One left out by a release (recorded removed) and back in a later
+--      one is pending on that later release's proof.
 -- That the view is otherwise unchanged, over a generated history, is 122_status_first_delivery's.
 --
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx), tenant labak:
@@ -35,9 +40,13 @@
 --     c20e  changed in #2; both rows expect it absent at #2                  -> null
 --     c20f  published in #2 itself (its own request); no rows                -> null
 --     c210  changed in #2; confirmed / no row                                -> pending
+--   left out (section 6; tests.proofs() lists c201..c210 only):
+--     c211  published in #2, which left it out (#2's error lists it under omitted) -> omitted, null
+--     c212  changed in #2, pending on 5b01; #4 served its previous projection (fallback) -> omitted, pending
+--     c213  left out by #2 (omitted, recorded removed), back in #4 (added); no rows -> not omitted, pending
 begin;
 \ir _helpers.sql
-select plan(14);
+select plan(16);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -57,9 +66,18 @@ stable
 set search_path = ''
 as $$
   select pg_catalog.string_agg(pg_catalog.right(s.entry_id::text, 4) || '=' || coalesce(s.content_proof, '-'), ' ' order by s.entry_id)
-  from api.publication_status s where s.tenant_id = tests.tenant('labak')
+  from api.publication_status s where s.tenant_id = tests.tenant('labak') and s.entry_id <= tests.k('c210')
 $$;
-grant execute on function tests.k(text), tests.proofs() to authenticated;
+-- The entries left out (section 6), as `<entry key>=<omitted>/<content_proof>`.
+create function tests.left_out() returns text
+language sql
+stable
+set search_path = ''
+as $$
+  select pg_catalog.string_agg(pg_catalog.right(s.entry_id::text, 4) || '=' || s.omitted || '/' || coalesce(s.content_proof, '-'), ' ' order by s.entry_id)
+  from api.publication_status s where s.entry_id in (tests.k('c211'), tests.k('c212'), tests.k('c213'))
+$$;
+grant execute on function tests.k(text), tests.proofs(), tests.left_out() to authenticated;
 
 select tests.seed();
 
@@ -79,18 +97,18 @@ from (values ('a101', '5b01'), ('a101', '5b02'), ('a102', '5b01'), ('a102', '5b0
 insert into cms.entries (id, tenant_id, type, slug, created_by)
 select tests.k(k), tests.tenant('labak'), 'news', k, tests.persona('editor_labak')
 from unnest(array['c201', 'c202', 'c203', 'c204', 'c205', 'c206', 'c207', 'c208', 'c209', 'c20a', 'c20b', 'c20c',
-                  'c20d', 'c20e', 'c20f', 'c210']) as k;
+                  'c20d', 'c20e', 'c20f', 'c210', 'c211', 'c212', 'c213']) as k;
 insert into cms.revisions (id, tenant_id, entry_id, draft_version, schema_version, data, title, requested_by)
 select tests.revision('d' || substr(k, 2)), tests.tenant('labak'), tests.k(k), 1, 1, '{}', k, tests.persona('editor_labak')
 from unnest(array['c201', 'c202', 'c203', 'c204', 'c205', 'c206', 'c207', 'c208', 'c209', 'c20a', 'c20b', 'c20c',
-                  'c20d', 'c20e', 'c20f', 'c210']) as k;
+                  'c20d', 'c20e', 'c20f', 'c210', 'c211', 'c212', 'c213']) as k;
 -- Each entry's publish, committed in #1 (c20f's in #2), four hours ago (c20f's two).
 insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id, release_id)
 select tests.k('e' || substr(k, 2)), tests.tenant('labak'), tests.k(k), 'publish', 1, tests.persona('editor_labak'),
        now() - make_interval(hours => case when k = 'c20f' then 2 else 4 end), 'committed', tests.revision('d' || substr(k, 2)),
-       tests.k(case when k in ('c20c', 'c20f') then 'a102' else 'a101' end)
+       tests.k(case when k in ('c20c', 'c20f', 'c211') then 'a102' else 'a101' end)
 from unnest(array['c201', 'c202', 'c203', 'c204', 'c205', 'c206', 'c207', 'c208', 'c209', 'c20a', 'c20b', 'c20c',
-                  'c20d', 'c20e', 'c20f', 'c210']) as k;
+                  'c20d', 'c20e', 'c20f', 'c210', 'c211', 'c212', 'c213']) as k;
 -- c20b's and c20c's are sends again (put past the trigger that refuses one while the switch is off,
 -- as 133_send_again does); c209 is then withdrawn in #1, and c20a asked again, not decided yet.
 update cms.publish_requests set action = 'redeliver' where id in (tests.k('e20b'), tests.k('e20c'));
@@ -105,7 +123,14 @@ select tests.tenant('labak'), tests.k(r), tests.k(e), c, case when c <> 'removed
 from (values ('a102', 'c201', 'changed'), ('a102', 'c202', 'changed'), ('a102', 'c203', 'changed'), ('a102', 'c204', 'changed'),
              ('a102', 'c205', 'changed'), ('a102', 'c206', 'changed'), ('a102', 'c208', 'removed'), ('a102', 'c209', 'changed'),
              ('a102', 'c20a', 'changed'), ('a102', 'c20b', 'changed'), ('a102', 'c20c', 'changed'), ('a103', 'c20d', 'changed'),
-             ('a102', 'c20e', 'changed'), ('a102', 'c20f', 'added'), ('a102', 'c210', 'changed')) as v (r, e, c);
+             ('a102', 'c20e', 'changed'), ('a102', 'c20f', 'added'), ('a102', 'c210', 'changed'),
+             ('a102', 'c212', 'changed'), ('a102', 'c213', 'removed'), ('a104', 'c213', 'added')) as v (r, e, c);
+-- What #2 and #4 left out (§7.1), as the build records it.
+update cms.releases set error = jsonb_build_object('omitted', jsonb_build_array(jsonb_build_object('entryId', tests.k('c211')::text),
+                                                                                 jsonb_build_object('entryId', tests.k('c213')::text)))
+where id = tests.k('a102');
+update cms.releases set error = jsonb_build_object('fallback', jsonb_build_array(jsonb_build_object('entryId', tests.k('c212')::text)))
+where id = tests.k('a104');
 
 insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, absent_checks,
                                    status, proven_by, attempts)
@@ -121,7 +146,8 @@ from (values ('5b01', 'c201', 'a102', 'present', 'confirmed'), ('5b02', 'c201', 
              ('5b01', 'c206', 'a102', 'present', 'nothing_checked'), ('5b02', 'c206', 'a102', 'present', 'nothing_checked'),
              ('5b01', 'c20c', 'a101', 'present', 'pending'),
              ('5b01', 'c20e', 'a102', 'absent', 'pending'), ('5b02', 'c20e', 'a102', 'absent', 'unconfirmed'),
-             ('5b01', 'c210', 'a102', 'present', 'confirmed')) as v (s, e, r, x, st);
+             ('5b01', 'c210', 'a102', 'present', 'confirmed'),
+             ('5b01', 'c212', 'a102', 'present', 'pending'), ('5b02', 'c212', 'a102', 'present', 'confirmed')) as v (s, e, r, x, st);
 
 -- ---------------------------------------------------------------------------
 -- 1. The column.
@@ -144,6 +170,7 @@ select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
   'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=- c210=-',
   'no switch row: content_proof is null for every entry');
+select is(tests.left_out(), 'c211=true/- c212=true/- c213=false/-', 'left out: omitted as before, and no content_proof, with the switch off');
 select tests.act_as_owner();
 insert into cms.feature_switches (feature, tenant_id) values ('status_by_content', tests.tenant('demo'));
 -- Another switch on for the tenant turns nothing of this on.
@@ -167,6 +194,9 @@ select is((select s.content_proof from api.publication_status s where s.entry_id
   'a send again reads a later change as a publish does');
 select is((select s.content_proof from api.publication_status s where s.entry_id = tests.k('c20c')), null,
   'a proof from before a send again''s own release is not read: the send again''s delivery decides');
+select is(tests.left_out(), 'c211=true/- c212=true/pending c213=false/pending',
+  'left out of its own release or served from its previous projection by the latest: omitted, which the editor reads first; '
+  'left out and back in a later release: pending on that release''s proof');
 
 -- ---------------------------------------------------------------------------
 -- 4. Which sites, and the opening.

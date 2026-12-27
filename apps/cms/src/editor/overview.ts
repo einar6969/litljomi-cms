@@ -64,6 +64,11 @@ export type StatusSummary = {
   proven: ReadonlySet<string>;
   /** Entries whose latest request proves nothing and says why: on its way, gone wrong, or with no site to prove it on. */
   unproven: ReadonlyMap<string, DisplayState>;
+  /**
+   * Of `unproven`, the entries pending only on the sweep's own check (`reconciling`): a later release's
+   * content (stage 2b) or a site connected later. Nothing waits to be published for them.
+   */
+  reconciling: ReadonlySet<string>;
   /** An entry's latest request went wrong, or a site did not confirm it, retried or not. */
   failed: boolean;
   /** A publish an unpublish cancelled was counted. Its row can stand in front of a withdrawal never confirmed. */
@@ -143,6 +148,7 @@ export function usableSiteUrl(baseUrl: string): string | null {
 export function summarizeStatus(rows: readonly OverviewStatusRow[], abandoned: ReadonlySet<string> = new Set()): StatusSummary {
   const proven = new Set<string>();
   const unproven = new Map<string, DisplayState>();
+  const reconciling = new Set<string>();
   let failed = false;
   let cancelledPublish = false;
   let lastPublished: string | null = null;
@@ -155,11 +161,12 @@ export function summarizeStatus(rows: readonly OverviewStatusRow[], abandoned: R
       if (published !== null && (lastPublished === null || Date.parse(published) > Date.parse(lastPublished))) lastPublished = published;
     }
     if (state.tone === 'pending' || state.tone === 'error' || state.tone === 'warning') unproven.set(row.entry_id, state);
+    if (state.tone === 'pending' && state.reconciling) reconciling.add(row.entry_id);
     // A check of an entry published before its site was connected is no failure (status.ts).
     if (state.tone === 'error' || (state.tone === 'pending' && !state.reconciling && row.sites_not_confirmed > 0)) failed = true;
     if (row.action === 'publish' && row.status === 'superseded' && state.tone === 'neutral') cancelledPublish = true;
   }
-  return { proven, unproven, failed, cancelledPublish, lastPublished };
+  return { proven, unproven, reconciling, failed, cancelledPublish, lastPublished };
 }
 
 /**
@@ -178,7 +185,7 @@ export function waitingIds(changed: readonly string[], summary: StatusSummary): 
 /** Whether the band has reached "nothing proven, n = 0", the one place the two published counts decide. */
 export function needsPublishedCount({ site, changed, status }: BandReads): boolean {
   if (!site.ok || !changed.ok || !status.ok || site.value === null) return false;
-  return status.value.proven.size === 0 && waitingIds(changed.value, status.value).length === 0;
+  return status.value.proven.size === 0 && status.value.reconciling.size === 0 && waitingIds(changed.value, status.value).length === 0;
 }
 
 /**
@@ -206,7 +213,9 @@ export function deriveBand({
     siteUrl,
   };
   if (n > 0) return { ...open, heading: waitingHeading(n) };
-  if (status.value.proven.size > 0) return { ...open, heading: t.overview.upToDate };
+  // Nothing waits. Proven rows, or rows the sweep is still proving (nothing to publish, nothing failed),
+  // say so; only the proven ones give the tag.
+  if (status.value.proven.size > 0 || status.value.reconciling.size > 0) return { ...open, heading: t.overview.upToDate };
   // Something is published and nothing proves it, or a count is missing: never reassure.
   if (!published || !currentlyPublished || currentlyPublished.value > 0) return closed;
   if (published.value === 0) return { ...open, heading: t.overview.nothingPublished };

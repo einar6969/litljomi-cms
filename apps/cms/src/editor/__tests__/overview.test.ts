@@ -218,6 +218,18 @@ describe('entries published before the site was connected', () => {
     expect(band({ status: ok(rows) })).toMatchObject({ heading: UP_TO_DATE, tag: true, viewChanges: false });
   });
 
+  // The review of #254: every published entry pending on the sweep's own check (a later release's
+  // content, or a site connected later) is no failed read: nothing waits, nothing is proven yet.
+  it('every published entry pending on the sweep: "up to date" without the tag, never the failed read', () => {
+    for (const rows of [[row({ entry_id: 'a', content_proof: 'pending' }), row({ entry_id: 'b', content_proof: 'pending' })], [checkPending('a')]]) {
+      const input = { status: ok(rows), published: ok(2), currentlyPublished: ok(2) };
+      expect(band(input)).toMatchObject({ heading: UP_TO_DATE, tag: false, viewChanges: false });
+      expect(needsPublishedCount({ site: SITE, changed: ok([]), status: ok(summarizeStatus(rows)) })).toBe(false);
+    }
+    // A failure beside it is still said.
+    expect(band({ status: ok([row({ entry_id: 'a', content_proof: 'pending' }), notConfirmed('b')]) })).toMatchObject({ heading: waitingHeading(1), tag: false });
+  });
+
   it('a genuine failure beside them still waits and takes the tag away', () => {
     const result = band({ status: ok([row({ entry_id: 'x' }), checkPending('a'), notConfirmed('b')]) });
     expect(result).toMatchObject({ heading: waitingHeading(1), tag: false, viewChanges: true });

@@ -230,6 +230,27 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe('Birt á vef');
   });
 
+  // The review of #254: the request is decided once its release is delivered, though the sweep still
+  // proves a later release's content. A first publish is on the site at once: it can be taken down.
+  it('a first publish whose later content is still being proven is published: it can be taken down meanwhile', async () => {
+    const onSiteChange = vi.fn();
+    const answers: Array<PublicationStatusRow | null> = [null, live({ content_proof: 'pending' }), live({ content_proof: 'pending' }), live()];
+    const loadStatus = vi.fn(async () => (answers.length > 0 ? answers.shift()! : live()));
+    await renderPanel({ loadStatus, onSiteChange });
+    expect(stateText()).toBe(t.publish.none);
+    expect(button(t.publish.unpublish)).toBeUndefined();
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(FAST_FROM_MS);
+    expect(stateText()).toBe(t.publish.revalidated);
+    expect(button(t.publish.unpublish)!.disabled).toBe(false);
+    expect(button(t.publish.publish)!.disabled).toBe(false);
+    expect(onSiteChange).toHaveBeenLastCalledWith(true);
+    // Still read until proven.
+    await advance(FAST_POLL_MS);
+    await advance(FAST_POLL_MS);
+    expect(stateText()).toBe('Birt á vef');
+  });
+
   it('names the failing fields by their labels', async () => {
     const loadStatus = vi.fn(async () => row({ status: 'failed_validation', error: { code: 'invalid_data', issues: [{ path: ['title'] }] } }));
     await renderPanel({ loadStatus });

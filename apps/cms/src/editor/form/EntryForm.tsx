@@ -227,7 +227,12 @@ export function EntryForm({
   // prop seeds it once: nothing refreshes this page in place; a restore reloads it.)
   const [revisions, setRevisions] = useState(initialRevisions);
   const [publisherNames, setPublisherNames] = useState<PublisherNames>(() => new Map());
-  const settled = publication.answering?.status === 'committed' && publication.state !== null && isFinal(publication.state) ? publication.answering.request_id : null;
+  // Delivered and pending only on the sweep's own check (`reconciling`) is decided too: the revision is
+  // the published one already.
+  const settled =
+    publication.answering?.status === 'committed' && publication.state !== null && (isFinal(publication.state) || publication.state.reconciling === true)
+      ? publication.answering.request_id
+      : null;
   const historyFor = useRef<string | null | undefined>(undefined);
   const historyRead = useRef(0);
   useEffect(() => {
