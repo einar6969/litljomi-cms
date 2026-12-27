@@ -442,7 +442,7 @@ Stop, leave production as it is, and report, when any of these holds:
 9. A shadow or dry-run result disagrees with the current mechanism and the cause isn't established.
 10. The work would need a change in a client's site repository, a client's content, or a client's tenant.
 11. The work would need new copy, or would change how a screen looks, outside stage 6.
-12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Every activation is Einar's, on the gate's evidence, and so is any deploy it needs.
+12. No switch row is ever written by a session on its own judgement, on production, for any tenant, `demo` included. Since decision 109 a session writes the row of 2b, 3b, 3c or 4b, `demo` first and then for all, only when that step's revised criteria (section 8) have passed, and records it; `send_again` and `asset_undo` still wait for Einar.
 13. Two rules that bind conflict, or the plan doesn't fit what the code turns out to be.
 
 Trying things is done on `demo` or a local stack only.
@@ -462,6 +462,18 @@ Each is Einar's to give, on this evidence, read from production as counts only. 
 | 4b for all | With `demo`'s switch on: a caption, a focal point and a move there each released within 150 s and proven; a publish made meanwhile carried the pending change; the new library sentence approved |
 | `send_again`, `asset_undo` | Stage 5 live; stage 6's copy and look approved; on `demo`, with its own switch rows first, a resend is proven without a new revision and an undo after another editor's change is refused |
 | Cleanup | 4b live for 14 days with no move or file change left pending beyond its release |
+
+### Revised criteria (decision 109)
+
+**The table above is no longer what an activation waits for, and its periods and counts were not met.** On 2026-12-27 Einar replaced them with the controlled verification below and accepted the shorter real-world observation explicitly. What production showed until then: 17 releases since 2a (`demo` 15, TORT 2), about six second looks, all agreeing, and 21 releases named by the expiry rule over four tenants, with no invariant broken but none naming a file. Each step is done `demo` first, with its own switch row, then for all tenants. A criterion that fails stops the work there (decision 109, point 4).
+
+| Activation | Passes when |
+|---|---|
+| 2b | 2b's reader is deployed dark (stage 2b) with its database tests, unit tests and the full browser suite passing, and a security review. Before the switch for all, a read-only count of the clients' entries the rule would turn from „Birt á vef“ to waiting or not confirmed: none, or each explained. On `demo`, with its own row: an entry that a later release changed through a file it shows reads „Bíður eftir vefnum“ until its proof is confirmed, then „Birt á vef“, and its second look agrees |
+| 3b | The upgrade rehearsal and the rollback after real deletions against production's code of the day (5fda009d) pass, with no failed step of the sweep. On `demo`, before its switch: a replaced image's release named by the dry run with that file, and the invariants' query still empty; `site-media.sh` 0 failed. With its row: the replaced release's bundle and the file only it used gone within two hours with no further release, removed text and a changed caption gone from public storage, the entry's images loading, and `site-media.sh` 0 failed after the deletion. For all: no failed sweep step after the first deletions, and `site-media.sh` 0 failed on each client site's front page and ordered pages |
+| 3c | 3b active for the tenant. On `demo`, with its row: an entry withdrawn, and its content gone from public storage within two hours with no housekeeping release built. That the hour's alert for an unconfirmed withdrawal comes without a housekeeping release is shown by `retention-expiry.integration.test.ts` on the deployed code, as stage 3a says |
+| 4b | 2b and 3b active for the tenant and #251 deployed. On `demo`, with its row: a caption, a focal point and a move each released within 150 s and proven, a publish made meanwhile carrying a pending change, the library's new sentence shown, and the sweep's log with no fallback to the old selection. For all: the same sentence shown to a client tenant, and no failed sweep step |
+| Cleanup | 4b active for all, and no move or file change pending beyond its release. Its code and migration reviewed and rehearsed like any other; the rollback floor it sets written into [operations.md](../operations.md), section 8 |
 
 **What 2b's evidence rests on.** A requested entry's proof is written from the delivery's own look at the page, so that it agrees with the live status shows only that it was recorded right. The evidence that the proofs are true is in two looks the delivery has no part in:
 
