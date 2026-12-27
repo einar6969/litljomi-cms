@@ -10,7 +10,7 @@
 --   5. The second look: called for by a delivery's pass only, after the pending proofs, one retry,
 --      never in status.
 --   6. An opening that was lost: which release the sweep opens, and that opening covers it.
---   7. RLS, the cascade, and that api.publication_status reads none of it.
+--   7. RLS, the cascade, and that api.publication_status reads none of it while status_by_content is off.
 -- The grants and policies are pinned exactly in 010_catalog. Two sessions at once, and the order in
 -- which rows are locked, are in site-proofs.integration.test.ts.
 --
@@ -489,8 +489,12 @@ select tests.act_as(tests.persona('editor_labak'));
 select is((select count(*)::int from cms.site_entry_proofs) + (select count(*)::int from cms.site_order_proofs), 10, 'an editor reads their own tenant''s proofs');
 select tests.act_as(tests.persona('editor_demo'));
 select is((select count(*)::int from cms.site_entry_proofs) + (select count(*)::int from cms.site_order_proofs), 0, 'and another tenant''s editor none');
+-- Stage 2b's content_proof reads the proofs only behind its switch, which no migration turns on
+-- (20261227100000_status_by_content_proofs; 138_status_by_content_proofs).
+select tests.act_as(tests.persona('editor_labak'));
+select is((select count(*)::int from api.publication_status where content_proof is not null), 0,
+  'no status an editor sees reads a proof while status_by_content is off');
 select tests.act_as_owner();
-select ok(pg_get_viewdef('api.publication_status'::regclass) !~ 'proofs', 'no status an editor sees reads a proof');
 delete from cms.publish_requests where entry_id = tests.k('c901');
 delete from cms.entries where id = tests.k('c901');
 select is((select count(*)::int from cms.site_entry_proofs where entry_id = tests.k('c901')), 0, 'an entry''s proofs go with its permanent deletion');

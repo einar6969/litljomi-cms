@@ -131,5 +131,30 @@ describe('FocalPointPicker', () => {
     await act(async () => clear.click());
     expect(onSave).toHaveBeenLastCalledWith(null);
   });
+
+  // In an image's panel the (i) says when the point reaches the site: within minutes with the
+  // tenant's automatic releases on (`shared_releases`), at the next publish otherwise.
+  const tipText = async (autoReleases: boolean | undefined) => {
+    await render(<FocalPointPicker id="f" url="http://127.0.0.1:54321/x" alt="Brauð" focal={null} onSave={vi.fn()} onImageError={vi.fn()} panel autoReleases={autoReleases} />);
+    const about = container.querySelector<HTMLButtonElement>(`button[aria-label="${t.editor.image.focalAbout}"]`)!;
+    await act(async () => about.click());
+    return document.body.textContent ?? '';
+  };
+
+  it("in a panel, says within minutes when the tenant's automatic releases are on", async () => {
+    const text = await tipText(true);
+    expect(text).toContain(t.editor.gallery.focalSharedSoon);
+    expect(text).not.toContain(t.editor.gallery.focalShared);
+  });
+
+  it('in a panel, says the next publish when they are off, or when nothing was said', async () => {
+    for (const autoReleases of [false, undefined]) {
+      const text = await tipText(autoReleases);
+      expect(text).toContain(t.editor.gallery.focalShared);
+      expect(text).not.toContain(t.editor.gallery.focalSharedSoon);
+      await act(async () => root.unmount());
+      root = createRoot(container);
+    }
+  });
 });
 

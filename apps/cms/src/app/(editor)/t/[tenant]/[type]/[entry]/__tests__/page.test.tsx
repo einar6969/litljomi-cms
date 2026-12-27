@@ -15,8 +15,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown; back: { href: string } }) => (
-    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} />
+  EntryForm: (p: { tenant: { autoReleases?: boolean }; entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown; back: { href: string } }) => (
+    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} />
   ),
 }));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
@@ -52,6 +52,8 @@ const state = vi.hoisted(() => ({
   revisions: [] as unknown[],
   revisionsError: null as { code: string } | null,
   status: null as unknown,
+  /** api.feature_enabled for `shared_releases`: its answer, or a failure. */
+  feature: { data: false, error: null } as { data: unknown; error: { code: string } | null } | 'throw',
   singleton: false,
   /** The type is the introduction of the list „events“. */
   introduces: false,
@@ -71,6 +73,10 @@ vi.mock('@/lib/supabase/server', () => ({
     },
     rpc: async (name: string, args: Record<string, unknown>) => {
       state.log.push(`rpc:${name}:${Object.values(args).join(',')}`);
+      if (name === 'feature_enabled') {
+        if (state.feature === 'throw') throw new Error('fetch failed');
+        return state.feature;
+      }
       if (name !== 'entry_detail_by_id') throw new Error(`unexpected rpc ${name}`);
       return { data: state.detailError ? null : state.detail, error: state.detailError, status: 200 };
     },
@@ -135,7 +141,7 @@ const render = async (entry = ENTRY_ID, searchParams: Record<string, string> = {
 beforeEach(() => {
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
-    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, revisions: [], revisionsError: null, status: null, singleton: false, introduces: false, typeKnown: true, log: [],
+    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, revisions: [], revisionsError: null, status: null, feature: { data: false, error: null }, singleton: false, introduces: false, typeKnown: true, log: [],
   });
 });
 
@@ -164,7 +170,23 @@ describe('the entry page', () => {
 
   it('reads the entry once', async () => {
     await render();
-    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:entry_detail_by_id'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`]);
+  });
+
+  it("asks the tenant's switch for automatic releases once, with the form, and gives the form its answer", async () => {
+    state.feature = { data: true, error: null };
+    let html = await render();
+    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`]);
+    expect(html).toContain('data-auto-releases="true"');
+
+    // Off, and every failure, is off: the form says the next publish.
+    for (const feature of [{ data: false, error: null }, { data: null, error: { code: 'PGRST202' } }, 'throw'] as const) {
+      state.feature = feature;
+      state.log = [];
+      html = await render();
+      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(1);
+      expect(html).toContain('data-auto-releases="false"');
+    }
   });
 
   it('starts the tenant lookup, the check of the editor and the read of an entry id together', async () => {
@@ -176,9 +198,9 @@ describe('the entry page', () => {
     expect([...new Set(state.log)].sort()).toEqual(['getUser', `rpc:entry_detail_by_id:${ENTRY_ID}`, 'tenant']);
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
-    // Then the history and the publishing state, and nothing else.
+    // Then the history, the publishing state and the switch for automatic releases, and nothing else.
     expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:revision_list', 'from:tenant_sites']);
-    expect(state.log.filter((l) => l.startsWith('rpc:'))).toHaveLength(1);
+    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`, `rpc:feature_enabled:shared_releases,${TENANT.id}`]);
   });
 
   it('starts a slug\'s lookup beside the tenant lookup, and reads the entry once the tenant is known', async () => {
@@ -235,7 +257,7 @@ describe('the entry page', () => {
     const OTHER_ENTRY = '00000000-0000-4000-8000-0000000000e9';
     state.earlyRows = [{ id: OTHER_ENTRY, tenant_id: '00000000-0000-4000-8000-0000000000f2' }, { id: ENTRY_ID, tenant_id: TENANT.id }];
     expect(await render('jolabakstur')).toContain(`data-form="${ENTRY_ID}"`);
-    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:entry_detail_by_id'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`]);
   });
 
   it('never opens another tenant\'s entry of the same slug: the lookup by tenant decides, and finds none', async () => {
@@ -346,6 +368,7 @@ describe('what the entry page answers', () => {
     expect(html).not.toContain('data-form');
     expect(state.log).not.toContain('from:revision_list');
     expect(state.log).not.toContain('from:publication_status');
+    expect(state.log.some((l) => l.startsWith('rpc:feature_enabled'))).toBe(false);
   });
 
   it('a draft of an older version shows the update view, with no history read', async () => {

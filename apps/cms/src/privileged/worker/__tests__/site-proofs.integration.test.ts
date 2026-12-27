@@ -12,6 +12,8 @@ import { editorClient, secretClient } from '../../../../../../tests/integration/
 import { env } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, closeClient, expectBlocked, ownerQuery, pgAs, withTx } from '../../../../../../tests/integration/src/sql.ts';
+import { displayState, PUBLICATION_STATUS_COLUMNS, type PublicationStatusRow } from '@/editor/publish/status';
+import { t } from '@/i18n/is';
 import { modules } from '@/modules/registry';
 import { createAdminClient } from '../../admin-client';
 import { deliverTenant } from '../deliver';
@@ -492,6 +494,36 @@ describe('a change from outside an entry', () => {
     now = await proofs(siteId);
     for (const id of ids) expect(now.get(id)).toMatchObject({ status: 'confirmed', release_number: number });
     expect(now.get(other.id)).toEqual(before.get(other.id));
+  });
+
+  // Stage 2b (20261227100000_status_by_content_proofs): what the editor sees reads the proof only with
+  // the switch on for the tenant. The switch is one owner's statement, as on production.
+  it('with status_by_content on, an entry whose file a later release changed waits for its proof; off, it is as today', async () => {
+    const { tenant } = await withSite();
+    const picture = await photo(tenant);
+    await caption(picture, 'Fyrri texti');
+    const user = await publish(tenant, 'event', withPhoto('A', picture));
+    const other = await publish(tenant, 'event', { title: 'Án myndar' });
+    const shown = async (e: Entry) => {
+      const { data, error } = await editor.schema('api').from('publication_status').select(PUBLICATION_STATUS_COLUMNS).eq('entry_id', e.id).single();
+      if (error) throw new Error(`publication_status: ${error.code}`);
+      const row = data as unknown as PublicationStatusRow;
+      return { proof: row.content_proof, label: displayState(row).label };
+    };
+    expect(await shown(user)).toEqual({ proof: null, label: t.publish.live });
+
+    await caption(picture, 'Nýr texti');
+    await build(tenant);
+    expect(await shown(user), 'off').toEqual({ proof: null, label: t.publish.live });
+    await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('status_by_content', $1)`, [tenant.id]);
+    try {
+      expect(await shown(user)).toEqual({ proof: 'pending', label: t.publish.revalidated });
+      expect(await shown(other), 'an entry the release did not change').toEqual({ proof: null, label: t.publish.live });
+      await sweep(fast);
+      expect(await shown(user), 'proven by the sweep').toEqual({ proof: null, label: t.publish.live });
+    } finally {
+      await ownerQuery(`delete from cms.feature_switches where feature = 'status_by_content' and tenant_id = $1`, [tenant.id]);
+    }
   });
 
   it('a title change is proven for the entry, by its delivery, and for those that refer to it, by the sweep', async () => {

@@ -59,6 +59,12 @@ type Props = {
   trash?: { tenantSlug: string; libraryHref: string };
   /** Inside a bottom sheet (below 1024 px, `AssetSheet`): the sheet has the heading and the close button. */
   sheet?: boolean;
+  /**
+   * Whether the tenant's automatic releases are on (switch `shared_releases`, read once by the page:
+   * editor/server/feature-switch.ts). A changed file then reaches the site by itself, within minutes,
+   * and the note says so; off, or when the switch could not be read, it says the next publish.
+   */
+  autoReleases: boolean;
 };
 
 type Notice = 'focalSaved' | 'saved' | 'updateError' | 'previewError' | 'auth';
@@ -92,13 +98,14 @@ const inTextField = (target: EventTarget | null) =>
  * and the entries that use it, and „Eyða" (H2: into the trash, refused while the file is in use).
  * The focal point is saved on its own (`updateAssetAction`). Alt text per use is edited in each
  * entry's image field and is what the site receives. A file the site shows says that a changed
- * caption, credit or focal point reaches the site at the next publish.
+ * caption, credit or focal point reaches the site at the next publish, or within minutes when the
+ * tenant's automatic releases are on (`autoReleases`).
  *
  * In the library (`closeHref`) it is the panel beside the files: it takes focus on its heading when
  * it opens, and its close link, or Escape outside a text field, goes back to the files. On the
  * file's own page it is the page's content.
  */
-export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash, sheet = false }: Props) {
+export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash, sheet = false, autoReleases }: Props) {
   const [url, setUrl] = useState(initialUrl);
   const isDocument = file.mime === 'application/pdf';
   const [resigns, setResigns] = useState(0);
@@ -256,7 +263,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           </Button>
         </form>
       )}
-      {live ? <NoticeBox tone="info">{t.library.detail.nextPublish}</NoticeBox> : null}
+      {live ? <NoticeBox tone="info">{autoReleases ? t.library.detail.liveSoon : t.library.detail.nextPublish}</NoticeBox> : null}
       {notice === 'auth' ? (
         <NoticeBox as="div" tone="error" role="alert" data-testid={`${ID}-notice`}>
           <strong>{t.editor.signedOut}</strong>{' '}

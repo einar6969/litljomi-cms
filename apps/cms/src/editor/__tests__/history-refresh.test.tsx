@@ -69,6 +69,14 @@ describe('the history after a publish on the page', () => {
     expect(document.body.querySelectorAll('[data-testid="revision"]')).toHaveLength(1);
   });
 
+  // Stage 2b: delivered, its later content still being proven by the sweep, the request is decided.
+  it('is read again once such a request is delivered, while a later release’s content is still being proven', async () => {
+    rows.status = { ...ROW, content_proof: 'pending' };
+    const loadHistory = vi.fn(async () => READ);
+    await render({ ...ROW, status: 'pending' }, loadHistory);
+    expect(loadHistory).toHaveBeenCalledExactlyOnceWith(TENANT.id, ENTRY, USER);
+  });
+
   it('keeps the list it has when the read fails', async () => {
     rows.status = ROW;
     const loadHistory = vi.fn(async () => {

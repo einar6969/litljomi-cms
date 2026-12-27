@@ -5,6 +5,7 @@ import { cache } from 'react';
 import { assetIdShape } from '@/editor/media/asset-metadata';
 import { AssetDetail } from '@/editor/media/AssetDetail';
 import { tenantMetadata } from '@/editor/page-title';
+import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, loadLibraryFile } from '@/editor/server/library';
 import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -38,7 +39,8 @@ export default async function AssetPage({ params }: Props) {
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
-  const detail = await loadFile(tenant.id, assetId);
+  // The note under the file follows the tenant's automatic releases; the switch fails closed (off).
+  const [detail, autoReleases] = await Promise.all([loadFile(tenant.id, assetId), createEditorClient().then((client) => featureEnabled(client, 'shared_releases', tenant.id))]);
   if (!detail) notFound();
   const libraryPath = `/t/${encodeURIComponent(tenant.slug)}/assets`;
   return (
@@ -60,6 +62,7 @@ export default async function AssetPage({ params }: Props) {
           usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof))}
           originalHref={`${libraryPath}/${detail.file.id}/original`}
           trash={{ tenantSlug: tenant.slug, libraryHref: libraryPath }}
+          autoReleases={autoReleases}
         />
       </main>
     </>

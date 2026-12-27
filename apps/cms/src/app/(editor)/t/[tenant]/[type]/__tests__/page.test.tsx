@@ -223,9 +223,12 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
     ]);
   });
 
-  it('only reads: the one function it calls is the read of that entry, and Auth is asked once', async () => {
+  it('only reads: the functions it calls are the read of that entry and of the switch for automatic releases, and Auth is asked once', async () => {
     await render();
-    expect(rows.rpcs).toEqual([{ name: 'entry_detail_by_id', args: { p_entry_id: ENTRY_ID } }]);
+    expect(rows.rpcs).toEqual([
+      { name: 'entry_detail_by_id', args: { p_entry_id: ENTRY_ID } },
+      { name: 'feature_enabled', args: { p_feature: 'shared_releases', p_tenant_id: TENANT.id } },
+    ]);
     expect(rows.getUser).toBe(1);
   });
 

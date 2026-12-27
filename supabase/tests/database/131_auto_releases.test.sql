@@ -6,7 +6,7 @@
 -- less the audit log's moves, and v2 and the selection before it are gone.
 --   1. The definition, its grants and its arguments.
 --   2. Every listing reason, at 9 clocks: with no switch row, what v2 and the selection before it listed,
---      less a move (the first part's 138_selection_without_audit compared them row for row, at 22 clocks,
+--      less a move (the first part's 140_selection_without_audit compared them row for row, at 22 clocks,
 --      on its database, where all three existed; it went with them);
 --      a row for one tenant changes that tenant only.
 --   3. `housekeeping_off`: no housekeeping listing, and nothing else changes.
@@ -231,7 +231,7 @@ update cms.tenants set status = 'suspended' where id = tests.k('7013');
 
 -- The listings below are what v2 listed at these clocks, less the three moves that only the audit log
 -- named (03, 04, 12): the cleanup's first part compared v3 with v2, and v2 with the selection before it,
--- row for row (138_selection_without_audit, which went with them).
+-- row for row (140_selection_without_audit, which went with them).
 select tests.act_as_service();
 select is_empty($$ select 1 from cms.feature_switches $$, 'no switch is on');
 select is(tests.listings(), '-60..30: 02 05 06 11 14 | 45..70: 02 05 06 09 11 14 | 3540..86400: 02 05 06 07!1 08 09 11 14',

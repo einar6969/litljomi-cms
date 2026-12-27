@@ -23,7 +23,7 @@
 -- **With a tenant's switch off,** a move now waits for the tenant's next release, as it did before
 -- decision 89. With it on, the move is released as pending shared state, as it already was with v2.
 --
--- **It reads nothing of cms.audit_log.** 138_selection_without_audit runs it as service_role with the
+-- **It reads nothing of cms.audit_log.** 140_selection_without_audit runs it as service_role with the
 -- grant on the audit log revoked. The grant itself goes in a later deploy
 -- (20261227120000_audit_log_grant.sql), once no deployed code, the rollback target included, asks v2 or
 -- api.worker_tenants_to_release.
