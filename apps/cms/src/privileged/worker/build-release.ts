@@ -35,7 +35,7 @@
 // delivered. After the finish it clears the pending marks of the versions it read
 // (api.worker_settle_release_inputs): bookkeeping for batching, so a failure there is logged and
 // changes nothing. The sweep reads the versions where the switch `shared_releases` is on (sweep.ts,
-// step 2); no switch is on yet.
+// step 2), which since 2026-12-27 is every tenant.
 import {
   ProjectionError,
   UpcastError,

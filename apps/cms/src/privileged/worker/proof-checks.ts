@@ -29,7 +29,8 @@
 // was checked (api.worker_record_proof, api.worker_record_order_proof): an older proof never overwrites
 // a newer one.
 //
-// **In shadow.** No webhook is sent and no alert raised, and nothing an editor sees reads the result.
+// No webhook is sent and no alert raised. The editor's status reads an entry's result where the switch
+// `status_by_content` is on, which since 2026-12-27 is every tenant (stage 2b); no status reads an order's.
 // The steps never fail the sweep: they log and return. It looks at a page for PROOF_TIMEOUT_MS only, so
 // a page that misses does not hold up the sweep's later steps.
 import type { OrderedPage } from '@litljomi/cms-schema';

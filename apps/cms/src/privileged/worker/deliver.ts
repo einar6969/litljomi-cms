@@ -23,7 +23,8 @@
 // What each entry is checked by is decided in live-targets.ts, shared with the release build (A7).
 // Decision 107: once a site's outcome is recorded, a proof is opened for every entry the release
 // changed, and what the live check found for the requests' own entries is recorded there too
-// (proofs.ts). In shadow: nothing here waits for it but the run's end, and nothing reads it.
+// (proofs.ts). Nothing here waits for it but the run's end; the editor's status reads the proofs where
+// `status_by_content` is on, which since 2026-12-27 is every tenant.
 import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';
 import { getModule } from '@/modules/registry';
