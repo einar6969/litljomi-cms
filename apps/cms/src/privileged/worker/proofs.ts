@@ -12,8 +12,9 @@
 //     the same time. Such a proof repeats the delivery's own look, so the sweep looks once more by
 //     itself, later: that second look is the evidence that the two agree.
 //
-// **In shadow.** Nothing an editor sees reads the proofs, and nothing here may fail or hold back what
-// exists: both functions log what goes wrong and never throw, a database without the functions (the
+// **What reads them.** The editor's status reads the entries' proofs where the switch `status_by_content`
+// is on, which since 2026-12-27 is every tenant (api.publication_status, `content_proof`; stage 2b). Nothing
+// here may fail or hold back what exists: both functions log what goes wrong and never throw, a database without the functions (the
 // app deployed before the migration) included. No alert is raised and no webhook sent.
 import type { LiveCheck } from '@litljomi/cms-schema';
 import type { Bundle } from '@litljomi/cms-sdk';

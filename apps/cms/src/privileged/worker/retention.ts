@@ -1,6 +1,7 @@
 // Retention and public-media cleanup (spec §5.6 "Withdrawal", §7.2 "Retention", §8.4; plan M3-06;
-// deferred Minor Task 20 security r1). Only the current and the previous release stay public: an
-// hour after a release is delivered, the release before the previous one is deleted from
+// deferred Minor Task 20 security r1). By the earlier rule, which applies to a tenant without the switch
+// below: only the current and the previous release stay public, and an hour after a release is
+// delivered, the release before the previous one is deleted from
 // `delivery`, with the `media-public` objects no remaining release references. Failed builds'
 // objects go the same way, so nothing a build wrote stays public at an unrecorded path.
 //
@@ -15,7 +16,7 @@
 // was delivered, once every active site is confirmed on something newer, and at two hours regardless,
 // with one alert per release and site (`release.expired_unsettled`), emailed once per site and outage.
 // Since 2026-12-27 the switch is on for every tenant, by a row for all (decision 109); a tenant without
-// it would claim by today's rule. What the new rule names is also recorded for every tenant, once per
+// it would claim by the earlier rule. What the new rule names is also recorded for every tenant, once per
 // release when it first names it (recordExpiry; cms.release_expiries), whatever its switch.
 //
 // That rule can delete the release just before the latest, which a later check may ask about. So what
@@ -92,9 +93,9 @@ export type RetentionResult = {
 };
 
 /**
- * Records what the new rule would delete, of every tenant whatever its switch, once per release when
+ * Records what the new rule names, of every tenant whatever its switch, once per release when
  * the rule first names it (cms.release_expiries), and logs those in one line: ids, numbers, reasons
- * and counts, and whether today's rule deletes it too. Silent on every other minute. Never throws.
+ * and counts, and whether the earlier rule deletes it too. Silent on every other minute. Never throws.
  */
 export async function recordExpiry(db: SupabaseClient, now: string): Promise<void> {
   try {
@@ -117,7 +118,7 @@ export async function recordExpiry(db: SupabaseClient, now: string): Promise<voi
   }
 }
 
-/** The claim; a database without the one that knows expiry (the app deployed before the migration) is asked today's. */
+/** The claim; a database without the one that knows expiry (the app deployed before the migration) is asked the earlier one. */
 async function claim(db: SupabaseClient, args: { p_now: string; p_limit: number }): Promise<ClaimRow[]> {
   try {
     return (await callRpc<ClaimRow[] | null>(db, 'worker_claim_release_cleanup_v2', args)) ?? [];
