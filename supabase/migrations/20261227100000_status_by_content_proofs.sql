@@ -14,18 +14,29 @@
 --
 -- content_proof is 'pending', 'unconfirmed' or null. It is null unless the row shows a committed
 -- publish or send again whose own release was delivered, and the switch is on. Then, over the tenant's
--- delivered releases later than that one:
---   - the latest has inputs (it was built by code that records what it changed) and its proofs are not
---     opened (proofs_opened_at): what it changed is unknown, so 'pending'. One without inputs says
---     nothing of what it changed, and is passed over: the status is today's.
---   - otherwise the latest of them that added or changed the entry (cms.release_changes) is the content
---     to prove. None: null, nothing later changed it. On every active site that has a delivery of that
---     release (a site connected later is site_entry_checks' business, as before), the entry's proof:
---       no row, or one about an earlier release: not proven ('pending'; an opening that was lost, or a
---         site that was away, until a release brings it up to date);
---       one that expects the entry absent: says nothing of this content, and is passed over;
---       pending: 'pending'; unconfirmed: 'unconfirmed'; confirmed or nothing_checked: proven.
---     Any site's 'unconfirmed' wins over another's 'pending'.
+-- delivered releases later than that one, the latest that added or changed the entry
+-- (cms.release_changes) is the content to prove. None: null, nothing later changed it. On every active
+-- site that was delivered to by that release or an earlier one, the entry's proof:
+--   no row, or one about an earlier release: not proven ('pending': a proof not opened yet, an opening
+--     that was lost, or a site that was away, until a release brings it up to date);
+--   one that expects the entry absent: says nothing of this content, and is passed over;
+--   pending: 'pending'; unconfirmed: 'unconfirmed'; confirmed or nothing_checked: proven.
+-- Any site's 'unconfirmed' wins over another's 'pending'.
+--
+-- **What a delivered release changed is always known.** The build records a release's changes
+-- (api.worker_record_release_changes, build-release.ts) after the bundle is verified and before the
+-- pointer is written; a failure there, the pointer deadline after it, a failed pointer write or a
+-- refused finish leaves the release failed, never delivered. So the view needs no notion of an
+-- "unknown" release, and doesn't read proofs_opened_at: an entry the latest release changed has no
+-- row about it until its proofs are opened, and reads pending by the rule above; an entry it didn't
+-- change is not held up. A release built by older code has no inputs and no change rows, and so is
+-- passed over: the status is today's until the entry's next change.
+--
+-- **Which sites.** A site whose first delivery came after that release was connected later: its own
+-- check is site_entry_checks' business, as before. A site delivered to earlier counts even before its
+-- delivery of that release is recorded (the moment its notification takes, or a record that failed) or
+-- if it was switched off then: its proof names an earlier release, or none, so it is pending until a
+-- release brings it up to date.
 -- A send again's own release changes no content: a proof from before it, still being tried, names an
 -- earlier release and is not read; the send again's own delivery decides, as a publish's does.
 --
@@ -89,41 +100,31 @@ select r.id as request_id, r.tenant_id, r.entry_id, r.action, r.status, r.error,
          when r.action in ('publish', 'redeliver') and r.status = 'committed' and rel.status = 'delivered'
               and exists (select 1 from cms.feature_switches f
                           where f.feature = 'status_by_content' and (f.tenant_id is null or f.tenant_id = r.tenant_id)) then
-           case
-             -- The latest delivered release is later, records what it changed, and its proofs are not
-             -- opened: unknown.
-             when exists (select 1 from cms.releases u
-                          where u.tenant_id = r.tenant_id and u.id = latest_delivered.id and u.number > rel.number
-                            and u.inputs is not null and u.proofs_opened_at is null) then 'pending'
-             else (
-               select case when pg_catalog.bool_or(x.proof = 'unconfirmed') then 'unconfirmed'
-                           when pg_catalog.bool_or(x.proof = 'pending') then 'pending' end
-               from (
-                 -- The latest delivered release since the request's own that added or changed the entry.
-                 select n.id, n.number
-                 from cms.release_changes c
-                 join cms.releases n on n.tenant_id = c.tenant_id and n.id = c.release_id
-                 where c.tenant_id = r.tenant_id and c.entry_id = r.entry_id and c.change in ('added', 'changed')
-                   and n.status = 'delivered' and n.number > rel.number
-                 order by n.number desc
-                 limit 1
-               ) as changed
-               cross join lateral (
-                 -- Each active site that has a delivery of it, and the entry's proof there.
-                 select case
-                          when p.site_id is null or p.release_number < changed.number then 'pending'
-                          when p.expect <> 'present' then null
-                          when p.status = 'pending' then 'pending'
-                          when p.status = 'unconfirmed' then 'unconfirmed'
-                        end as proof
-                 from cms.sites s
-                 join cms.site_deliveries sd
-                   on sd.tenant_id = s.tenant_id and sd.site_id = s.id and sd.release_id = changed.id
-                 left join cms.site_entry_proofs p on p.site_id = s.id and p.entry_id = r.entry_id
-                 where s.tenant_id = r.tenant_id and s.active
-               ) as x
-             )
-           end
+           (select case when pg_catalog.bool_or(x.proof = 'unconfirmed') then 'unconfirmed'
+                        when pg_catalog.bool_or(x.proof = 'pending') then 'pending' end
+            from (
+              -- The latest delivered release since the request's own that added or changed the entry.
+              select n.number
+              from cms.release_changes c
+              join cms.releases n on n.tenant_id = c.tenant_id and n.id = c.release_id
+              where c.tenant_id = r.tenant_id and c.entry_id = r.entry_id and c.change in ('added', 'changed')
+                and n.status = 'delivered' and n.number > rel.number
+              order by n.number desc
+              limit 1
+            ) as changed
+            cross join lateral (
+              -- Each active site delivered to by it or an earlier release, and the entry's proof there.
+              select case
+                       when p.site_id is null or p.release_number < changed.number then 'pending'
+                       when p.expect <> 'present' then null
+                       when p.status = 'pending' then 'pending'
+                       when p.status = 'unconfirmed' then 'unconfirmed'
+                     end as proof
+              from cms.sites s
+              left join cms.site_entry_proofs p on p.site_id = s.id and p.entry_id = r.entry_id
+              where s.tenant_id = r.tenant_id and s.active
+                and (first_delivery.by_site ->> s.id::text)::bigint <= changed.number
+            ) as x)
        end as content_proof
 from (
   select distinct on (pr.tenant_id, pr.entry_id) pr.*

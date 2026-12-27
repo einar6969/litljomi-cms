@@ -5,15 +5,18 @@
 --   1. The column: appended last, text, the view's grants unchanged.
 --   2. Dark: null in every case with no switch row, and with another tenant's row only.
 --   3. With the switch on for the tenant, and then for all, each case below.
---   4. The tenant's latest delivered release not opened: unknown, so pending, unless it has no inputs.
+--   4. Which sites count: one delivered to by the change's release or earlier, its delivery of that
+--      release recorded or not; not one connected later, never delivered to, or inactive. Whether the
+--      release's proofs are opened is not read.
 --   5. RLS: the rows are a member's only.
 -- That the view is otherwise unchanged, over a generated history, is 122_status_first_delivery's.
 --
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx), tenant labak:
---   sites     5b01, 5b02 active, each delivered #1 and #2; 5b03 inactive, delivered #2;
---             5b04 active, never delivered to (connected later: site_entry_checks' business)
---   releases  a101 #1 delivered, a102 #2 delivered (the latest), a103 #3 failed; #1 and #2 with
---             inputs and their proofs opened
+--   sites     5b01, 5b02 active, each delivered #1, #2 and #4; 5b03 inactive, delivered #2;
+--             5b04 active, never delivered to; 5b05 active, connected later: first delivered #4
+--             (5b04 and 5b05 are site_entry_checks' business, and hold no proofs)
+--   releases  a101 #1 delivered, a102 #2 delivered, a103 #3 failed, a104 #4 delivered (the latest,
+--             changing nothing here); each with inputs and its proofs opened
 --   entries   each with a request committed in #1 (e2xx) unless said otherwise; what #2 did to it, its
 --             proofs on 5b01 / 5b02 (release, expectation, status), and content_proof with the switch on:
 --     c201  changed in #2; confirmed / confirmed; an unconfirmed row on 5b03  -> null
@@ -31,6 +34,7 @@
 --     c20d  its change recorded by #3, which failed; no rows                 -> null
 --     c20e  changed in #2; both rows expect it absent at #2                  -> null
 --     c20f  published in #2 itself (its own request); no rows                -> null
+--     c210  changed in #2; confirmed / no row                                -> pending
 begin;
 \ir _helpers.sql
 select plan(14);
@@ -61,31 +65,32 @@ select tests.seed();
 
 insert into cms.sites (id, tenant_id, base_url, revalidate_url, webhook_secret_ref, active)
 select tests.k(k), tests.tenant('labak'), 'https://' || k || '.example.is', 'https://' || k || '.example.is/api', gen_random_uuid(), a
-from (values ('5b01', true), ('5b02', true), ('5b03', false), ('5b04', true)) as v (k, a);
+from (values ('5b01', true), ('5b02', true), ('5b03', false), ('5b04', true), ('5b05', true)) as v (k, a);
 insert into cms.releases (id, tenant_id, number, status, bundle_path, created_at, delivered_at, inputs, proofs_opened_at)
 select tests.k(k), tests.tenant('labak'), n, s, case when s = 'delivered' then 'labak/releases/' || n || '.json' end,
-       now() - make_interval(hours => 4 - n), case when s = 'delivered' then now() - make_interval(hours => 4 - n) end,
-       '{"assets": {}, "order": {}}'::jsonb, case when s = 'delivered' then now() - make_interval(hours => 4 - n) end
-from (values ('a101', 1, 'delivered'), ('a102', 2, 'delivered'), ('a103', 3, 'failed')) as v (k, n, s);
+       now() - make_interval(hours => 5 - n), case when s = 'delivered' then now() - make_interval(hours => 5 - n) end,
+       '{"assets": {}, "order": {}}'::jsonb, case when s = 'delivered' then now() - make_interval(hours => 5 - n) end
+from (values ('a101', 1, 'delivered'), ('a102', 2, 'delivered'), ('a103', 3, 'failed'), ('a104', 4, 'delivered')) as v (k, n, s);
 insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at)
 select tests.k(r), tests.k(s), tests.tenant('labak'), 'ok', 1, now() - interval '1 hour', 'ok', now() - interval '1 hour'
-from (values ('a101', '5b01'), ('a101', '5b02'), ('a102', '5b01'), ('a102', '5b02'), ('a102', '5b03')) as v (r, s);
+from (values ('a101', '5b01'), ('a101', '5b02'), ('a102', '5b01'), ('a102', '5b02'), ('a102', '5b03'),
+             ('a104', '5b01'), ('a104', '5b02'), ('a104', '5b05')) as v (r, s);
 
 insert into cms.entries (id, tenant_id, type, slug, created_by)
 select tests.k(k), tests.tenant('labak'), 'news', k, tests.persona('editor_labak')
 from unnest(array['c201', 'c202', 'c203', 'c204', 'c205', 'c206', 'c207', 'c208', 'c209', 'c20a', 'c20b', 'c20c',
-                  'c20d', 'c20e', 'c20f']) as k;
+                  'c20d', 'c20e', 'c20f', 'c210']) as k;
 insert into cms.revisions (id, tenant_id, entry_id, draft_version, schema_version, data, title, requested_by)
 select tests.revision('d' || substr(k, 2)), tests.tenant('labak'), tests.k(k), 1, 1, '{}', k, tests.persona('editor_labak')
 from unnest(array['c201', 'c202', 'c203', 'c204', 'c205', 'c206', 'c207', 'c208', 'c209', 'c20a', 'c20b', 'c20c',
-                  'c20d', 'c20e', 'c20f']) as k;
+                  'c20d', 'c20e', 'c20f', 'c210']) as k;
 -- Each entry's publish, committed in #1 (c20f's in #2), four hours ago (c20f's two).
 insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id, release_id)
 select tests.k('e' || substr(k, 2)), tests.tenant('labak'), tests.k(k), 'publish', 1, tests.persona('editor_labak'),
        now() - make_interval(hours => case when k = 'c20f' then 2 else 4 end), 'committed', tests.revision('d' || substr(k, 2)),
        tests.k(case when k in ('c20c', 'c20f') then 'a102' else 'a101' end)
 from unnest(array['c201', 'c202', 'c203', 'c204', 'c205', 'c206', 'c207', 'c208', 'c209', 'c20a', 'c20b', 'c20c',
-                  'c20d', 'c20e', 'c20f']) as k;
+                  'c20d', 'c20e', 'c20f', 'c210']) as k;
 -- c20b's and c20c's are sends again (put past the trigger that refuses one while the switch is off,
 -- as 133_send_again does); c209 is then withdrawn in #1, and c20a asked again, not decided yet.
 update cms.publish_requests set action = 'redeliver' where id in (tests.k('e20b'), tests.k('e20c'));
@@ -100,7 +105,7 @@ select tests.tenant('labak'), tests.k(r), tests.k(e), c, case when c <> 'removed
 from (values ('a102', 'c201', 'changed'), ('a102', 'c202', 'changed'), ('a102', 'c203', 'changed'), ('a102', 'c204', 'changed'),
              ('a102', 'c205', 'changed'), ('a102', 'c206', 'changed'), ('a102', 'c208', 'removed'), ('a102', 'c209', 'changed'),
              ('a102', 'c20a', 'changed'), ('a102', 'c20b', 'changed'), ('a102', 'c20c', 'changed'), ('a103', 'c20d', 'changed'),
-             ('a102', 'c20e', 'changed'), ('a102', 'c20f', 'added')) as v (r, e, c);
+             ('a102', 'c20e', 'changed'), ('a102', 'c20f', 'added'), ('a102', 'c210', 'changed')) as v (r, e, c);
 
 insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, absent_checks,
                                    status, proven_by, attempts)
@@ -115,7 +120,8 @@ from (values ('5b01', 'c201', 'a102', 'present', 'confirmed'), ('5b02', 'c201', 
              ('5b01', 'c205', 'a102', 'present', 'unconfirmed'), ('5b02', 'c205', 'a102', 'present', 'pending'),
              ('5b01', 'c206', 'a102', 'present', 'nothing_checked'), ('5b02', 'c206', 'a102', 'present', 'nothing_checked'),
              ('5b01', 'c20c', 'a101', 'present', 'pending'),
-             ('5b01', 'c20e', 'a102', 'absent', 'pending'), ('5b02', 'c20e', 'a102', 'absent', 'unconfirmed')) as v (s, e, r, x, st);
+             ('5b01', 'c20e', 'a102', 'absent', 'pending'), ('5b02', 'c20e', 'a102', 'absent', 'unconfirmed'),
+             ('5b01', 'c210', 'a102', 'present', 'confirmed')) as v (s, e, r, x, st);
 
 -- ---------------------------------------------------------------------------
 -- 1. The column.
@@ -136,7 +142,7 @@ select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::re
 -- 2. Dark.
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
-  'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=-',
+  'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=- c210=-',
   'no switch row: content_proof is null for every entry');
 select tests.act_as_owner();
 insert into cms.feature_switches (feature, tenant_id) values ('status_by_content', tests.tenant('demo'));
@@ -144,7 +150,7 @@ insert into cms.feature_switches (feature, tenant_id) values ('status_by_content
 insert into cms.feature_switches (feature, tenant_id) values ('send_again', tests.tenant('labak'));
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
-  'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=-',
+  'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=- c210=-',
   'another tenant''s row, and another feature''s: still null for every entry');
 
 -- ---------------------------------------------------------------------------
@@ -153,31 +159,41 @@ select tests.act_as_owner();
 insert into cms.feature_switches (feature, tenant_id) values ('status_by_content', tests.tenant('labak'));
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
-  'c201=- c202=pending c203=pending c204=pending c205=unconfirmed c206=- c207=- c208=- c209=- c20a=- c20b=pending c20c=- c20d=- c20e=- c20f=-',
+  'c201=- c202=pending c203=pending c204=pending c205=unconfirmed c206=- c207=- c208=- c209=- c20a=- c20b=pending c20c=- c20d=- c20e=- c20f=- c210=pending',
   'on for the tenant: pending without a row, with an older one or a pending one; unconfirmed when a site''s ran out; '
   'null when proven or nothing checked, with no later change, for a withdrawal, an undecided request, a failed release, '
-  'an absent expectation, and on a site without the change''s delivery or not active');
+  'an absent expectation, and on a site never delivered to, connected later or not active');
 select is((select s.content_proof from api.publication_status s where s.entry_id = tests.k('c20b')), 'pending',
   'a send again reads a later change as a publish does');
 select is((select s.content_proof from api.publication_status s where s.entry_id = tests.k('c20c')), null,
   'a proof from before a send again''s own release is not read: the send again''s delivery decides');
 
 -- ---------------------------------------------------------------------------
--- 4. The latest delivered release not opened.
+-- 4. Which sites, and the opening.
+-- #2's delivery to 5b02 not recorded yet (its notification still under way): 5b02 was delivered #1, so
+-- it counts, and c210, which has no row there, stays pending; c201, confirmed there, stays proven.
 select tests.act_as_owner();
-update cms.releases set proofs_opened_at = null where id = tests.k('a102');
+delete from cms.site_deliveries where release_id = tests.k('a102') and site_id = tests.k('5b02');
+select tests.act_as(tests.persona('editor_labak'));
+select is((select pg_catalog.string_agg(pg_catalog.right(s.entry_id::text, 4) || '=' || coalesce(s.content_proof, '-'), ' ' order by s.entry_id)
+           from api.publication_status s where s.entry_id in (tests.k('c201'), tests.k('c210'))),
+  'c201=- c210=pending', 'a site delivered to before the change counts before its delivery of it is recorded');
+-- #2's proofs not opened yet, nor those of #4, the latest: c201's rows still name #1. The mark itself is
+-- not read, so an entry neither release changed (c207) is not held up.
+select tests.act_as_owner();
+insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at)
+values (tests.k('a102'), tests.k('5b02'), tests.tenant('labak'), 'ok', 1, now() - interval '1 hour', 'ok', now() - interval '1 hour');
+update cms.releases set proofs_opened_at = null where id in (tests.k('a102'), tests.k('a104'));
+update cms.site_entry_proofs set release_id = tests.k('a101'), release_number = 1, content_hash = 'h-c201-a101'
+where entry_id = tests.k('c201') and site_id in (tests.k('5b01'), tests.k('5b02'));
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
-  'c201=pending c202=pending c203=pending c204=pending c205=pending c206=pending c207=pending c208=pending c209=- c20a=- c20b=pending c20c=- c20d=pending c20e=pending c20f=-',
-  'its proofs not opened: every committed publish or send again of an earlier release is pending, those of that release are not');
+  'c201=pending c202=pending c203=pending c204=pending c205=unconfirmed c206=- c207=- c208=- c209=- c20a=- c20b=pending c20c=- c20d=- c20e=- c20f=- c210=pending',
+  'a release whose proofs are not opened: an entry it changed is pending (its rows name an earlier release), one it did not change is not');
 select tests.act_as_owner();
-update cms.releases set inputs = null where id = tests.k('a102');
-select tests.act_as(tests.persona('editor_labak'));
-select is(tests.proofs(),
-  'c201=- c202=pending c203=pending c204=pending c205=unconfirmed c206=- c207=- c208=- c209=- c20a=- c20b=pending c20c=- c20d=- c20e=- c20f=-',
-  'nor opened, and without inputs (older code): passed over, the rows read as before');
-select tests.act_as_owner();
-update cms.releases set inputs = '{"assets": {}, "order": {}}', proofs_opened_at = now() where id = tests.k('a102');
+update cms.site_entry_proofs set release_id = tests.k('a102'), release_number = 2, content_hash = 'h-c201-a102'
+where entry_id = tests.k('c201') and site_id in (tests.k('5b01'), tests.k('5b02'));
+update cms.releases set proofs_opened_at = now() where id in (tests.k('a102'), tests.k('a104'));
 
 -- ---------------------------------------------------------------------------
 -- 3, again: on for all.
@@ -185,7 +201,7 @@ delete from cms.feature_switches where feature = 'status_by_content';
 insert into cms.feature_switches (feature, tenant_id) values ('status_by_content', null);
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
-  'c201=- c202=pending c203=pending c204=pending c205=unconfirmed c206=- c207=- c208=- c209=- c20a=- c20b=pending c20c=- c20d=- c20e=- c20f=-',
+  'c201=- c202=pending c203=pending c204=pending c205=unconfirmed c206=- c207=- c208=- c209=- c20a=- c20b=pending c20c=- c20d=- c20e=- c20f=- c210=pending',
   'on for all: the same');
 
 -- ---------------------------------------------------------------------------
@@ -201,7 +217,7 @@ select tests.act_as_owner();
 delete from cms.feature_switches where feature = 'status_by_content';
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.proofs(),
-  'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=-',
+  'c201=- c202=- c203=- c204=- c205=- c206=- c207=- c208=- c209=- c20a=- c20b=- c20c=- c20d=- c20e=- c20f=- c210=-',
   'taken back: null for every entry again');
 
 select * from finish();
