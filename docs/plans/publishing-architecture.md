@@ -638,7 +638,7 @@ The pull requests hold what was done, the reviews and the checks. Stages 0–5 o
 | 2b, 4b | `demo`: 2b's row at 20:27:59; an event changed only through its image's caption by release 200 read „Bíður eftir vefnum“, then „Birt á vef“ once the sweep proved it (20:29:04); 4b's row at 20:30:45, the library's new sentence shown; a caption released by itself within 62 s and proven; a focal point carried by a publish made meanwhile (release 202), with no second release; a move released by itself within 87 s (203) and its order proven; the second look agreed (20:40:04); section 8's queries 1–4 with no row unexplained; no client entry the rule would change. **For all tenants since 20:41:41**, together (Einar); no client had shared state pending, so nothing was released by it |
 | 6 | Waits for Einar (decision 109) |
 
-**The activations ran in this order** (decision 109, with Einar's amendments): 3b and 3c on `demo`, 2b and 4b on `demo`, 3b and 3c for all together, 2b and 4b for all together. What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
+**The activations ran in this order** (decision 109, with Einar's amendments): 3b and 3c on `demo`, 2b and 4b on `demo`, 3b and 3c for all together, 2b and 4b for all together. What came with each is under its stage in section 6: the client modules' order pages (#250) and the two sentences (#251) were deployed before the rows.
 
 ### Resuming
 
