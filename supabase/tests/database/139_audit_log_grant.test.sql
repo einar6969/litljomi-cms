@@ -63,7 +63,9 @@ language sql
 set search_path = ''
 as $$
   select p.oid::regprocedure::text from pg_catalog.pg_proc p
-  where p.prosrc ~* '(from|join)\s+cms\.audit_log'
+  -- A read: FROM or JOIN, ONLY or not, the names quoted or not; or an INSERT into it with RETURNING.
+  where (p.prosrc ~* '(from|join)\s+(only\s+)?"?cms"?\s*\.\s*"?audit_log\M"?'
+         or (p.prosrc ~* 'insert\s+into\s+"?cms"?\s*\.\s*"?audit_log\M"?' and p.prosrc ~* '\mreturning\M'))
     and not exists (select 1 from pg_catalog.pg_depend d where d.classid = 'pg_catalog.pg_proc'::regclass and d.objid = p.oid and d.deptype = 'e')
     and (pg_catalog.has_function_privilege('service_role', p.oid, 'execute') or exists (select 1 from pg_catalog.pg_trigger t where t.tgfoid = p.oid))
   union all
@@ -78,12 +80,19 @@ select is_empty($$ select * from tests.audit_readers() $$,
 create function private.probe_reads_audit() returns bigint language sql stable set search_path = ''
 as $$ select pg_catalog.count(*) from cms.audit_log a $$;
 grant execute on function private.probe_reads_audit() to service_role;
+create function private.probe_reads_audit_quoted() returns bigint language sql stable set search_path = ''
+as $$ select pg_catalog.count(*) from only "cms"."audit_log" a $$;
+grant execute on function private.probe_reads_audit_quoted() to service_role;
+create function private.probe_insert_returning() returns bigint language sql set search_path = ''
+as $$ insert into cms.audit_log (tenant_id, action, target_type) values (null, 'probe', 'test') returning id $$;
+grant execute on function private.probe_insert_returning() to service_role;
 create view private.probe_audit with (security_invoker = true) as select tenant_id from cms.audit_log;
 grant select on private.probe_audit to service_role;
-select set_eq($$ select * from tests.audit_readers() $$, $$ values ('private.probe_reads_audit()'), ('private.probe_audit') $$,
-  '(the search finds a function and a view that would read it)');
+select set_eq($$ select * from tests.audit_readers() $$,
+  $$ values ('private.probe_reads_audit()'), ('private.probe_reads_audit_quoted()'), ('private.probe_insert_returning()'), ('private.probe_audit') $$,
+  '(the search finds functions and a view that would read it: a quoted name with ONLY, and an insert with RETURNING, as well)');
 drop view private.probe_audit;
-drop function private.probe_reads_audit();
+drop function private.probe_reads_audit(), private.probe_reads_audit_quoted(), private.probe_insert_returning();
 select is_empty($$ select 1 from pg_policies where schemaname = 'cms' and tablename <> 'audit_log'
                    and (qual like '%audit_log%' or with_check like '%audit_log%') $$,
   'no policy of another table reads it');
