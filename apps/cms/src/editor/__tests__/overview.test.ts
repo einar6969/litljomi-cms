@@ -167,6 +167,22 @@ describe('the status summary', () => {
     expect(OVERVIEW_STATUS_FIELDS).toContain('nothing_checked');
   });
 
+  // Stage 2b: a later release changed the entry's content, and a site has not been shown it, or its
+  // proof there ran out. The start page reads it as the entry's own page does.
+  // Pending is the sweep's check, as for an entry published before its site was connected: nothing waits.
+  it('never counts an entry whose later content is unproven as proven: pending neither waits nor fails, unconfirmed fails', () => {
+    const summary = summarizeStatus([row({ entry_id: 'a', content_proof: 'pending' }), row({ entry_id: 'b', content_proof: 'unconfirmed' })]);
+    expect(summary.proven.size).toBe(0);
+    expect(summary.lastPublished).toBeNull();
+    expect(waitingIds([], summary)).toEqual(['b']);
+    expect(entryPill({ id: 'a', status: 'published' }, ok(summary))).toEqual({ label: t.publish.revalidated, tone: 'pending' });
+    expect(entryPill({ id: 'b', status: 'published' }, ok(summary))).toEqual({ label: t.publish.notConfirmed, tone: 'error' });
+    expect(summarizeStatus([row({ entry_id: 'a', content_proof: 'pending' })]).failed).toBe(false);
+    expect(summarizeStatus([row({ entry_id: 'b', content_proof: 'unconfirmed' })]).failed).toBe(true);
+    expect([...summarizeStatus([row({ entry_id: 'c', content_proof: null })]).proven]).toEqual(['c']);
+    expect(OVERVIEW_STATUS_FIELDS).toContain('content_proof');
+  });
+
   it('never treats a proven unpublish as proof of publishing', () => {
     const summary = summarizeStatus([removed('a')]);
     expect(summary.proven.size).toBe(0);

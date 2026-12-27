@@ -31,6 +31,7 @@ export const OVERVIEW_STATUS_FIELDS = [
   'sites_check_pending',
   'sites_check_unconfirmed',
   'content_requested_at',
+  'content_proof',
 ] as const satisfies readonly (keyof PublicationStatusRow)[];
 
 export type OverviewStatusRow = Pick<PublicationStatusRow, (typeof OVERVIEW_STATUS_FIELDS)[number]>;

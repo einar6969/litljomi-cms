@@ -217,6 +217,19 @@ describe('PublishPanel', () => {
     expect(stateText()).toBe('Birt á vef');
   });
 
+  // Stage 2b: a later release changed the entry's content (a caption, a referenced entry), and the sweep
+  // proves it on the site. Nothing of the editor's is on its way.
+  it('an entry whose later content is still being proven can be published or taken down meanwhile, and is followed', async () => {
+    const answers = [live({ content_proof: 'pending' }), live()];
+    const loadStatus = vi.fn(async () => answers.shift() ?? live());
+    await renderPanel({ loadStatus, initiallyPublished: true });
+    expect(stateText()).toBe(t.publish.revalidated);
+    expect(button(t.publish.publish)!.disabled).toBe(false);
+    expect(button(t.publish.unpublish)!.disabled).toBe(false);
+    await advance(POLL_MS);
+    expect(stateText()).toBe('Birt á vef');
+  });
+
   it('names the failing fields by their labels', async () => {
     const loadStatus = vi.fn(async () => row({ status: 'failed_validation', error: { code: 'invalid_data', issues: [{ path: ['title'] }] } }));
     await renderPanel({ loadStatus });
