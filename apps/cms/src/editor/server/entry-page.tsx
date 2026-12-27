@@ -24,6 +24,7 @@ import { LinkPending } from '@/ui/LinkPending';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
+import { featureEnabled } from './feature-switch';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 import { loadRevisionHistory } from './restore-revision';
 
@@ -97,17 +98,22 @@ type EditorProps = {
   restored: boolean;
 };
 
-/** What an entry's form needs wherever it is shown: the draft, its history and its publishing state. */
+/**
+ * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
+ * whether the tenant's automatic releases are on (the switch `shared_releases`, asked once with the
+ * form; off when it can't be read), which an image's panel words its focal point by.
+ */
 async function readForm({ tenant, type, client, userId, loaded, restored }: EditorProps) {
   const { id: entryId, entry } = loaded;
-  const [revisions, initialStatus, siteBase] = await Promise.all([
+  const [revisions, initialStatus, siteBase, autoReleases] = await Promise.all([
     loadRevisionHistory(client, tenant.id, entryId, userId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
+    featureEnabled(client, 'shared_releases', tenant.id),
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
-    tenant: { id: tenant.id, slug: tenant.slug },
+    tenant: { id: tenant.id, slug: tenant.slug, autoReleases },
     userId,
     entryId,
     fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined),

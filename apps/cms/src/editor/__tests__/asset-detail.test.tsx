@@ -59,7 +59,7 @@ const FILE: DetailProps['file'] = {
 };
 
 const detail = (o: Partial<DetailProps> = {}) => (
-  <AssetDetail file={FILE} url="http://127.0.0.1:54321/thumb" usage={[]} originalHref={`/t/demo/assets/${ASSET}/original`} {...o} />
+  <AssetDetail file={FILE} url="http://127.0.0.1:54321/thumb" usage={[]} originalHref={`/t/demo/assets/${ASSET}/original`} autoReleases={false} {...o} />
 );
 
 describe('AssetDetail', () => {
@@ -163,6 +163,23 @@ describe('AssetDetail', () => {
     expect($('[data-testid="asset-usage"]')?.textContent).toContain(t.publish.revalidated);
     expect($('[data-testid="asset-usage"]')?.textContent).not.toContain(t.library.usage.live);
     expect(container.textContent).toContain(t.library.detail.nextPublish);
+    expect(container.textContent).not.toContain(t.library.detail.liveSoon);
+  });
+
+  it("with the tenant's automatic releases on, says a change reaches the site within minutes, and not the next publish", async () => {
+    const live = [{ entryId: ENTRY, href: `/t/demo/news/${ENTRY}`, title: 'Frétt', typeLabel: 'Fréttir', live: true, state: { label: t.library.usage.live, tone: 'ok' as const } }];
+    await render(detail({ usage: live, autoReleases: true }));
+    expect(container.textContent).toContain(t.library.detail.liveSoon);
+    expect(container.textContent).not.toContain(t.library.detail.nextPublish);
+
+    await render(detail({ usage: live, autoReleases: false }));
+    expect(container.textContent).toContain(t.library.detail.nextPublish);
+    expect(container.textContent).not.toContain(t.library.detail.liveSoon);
+
+    // A file on no published entry: neither sentence, as before.
+    await render(detail({ usage: [{ ...live[0]!, live: false }], autoReleases: true }));
+    expect(container.textContent).not.toContain(t.library.detail.liveSoon);
+    expect(container.textContent).not.toContain(t.library.detail.nextPublish);
   });
 
   it('says when the file is used nowhere', async () => {

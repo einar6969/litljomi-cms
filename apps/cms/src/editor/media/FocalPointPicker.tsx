@@ -22,6 +22,11 @@ type Props = {
   onImageError: () => void;
   /** In an image's panel: the explanation is behind an (i), under the image. */
   panel?: boolean;
+  /**
+   * In a panel: whether the tenant's automatic releases are on, so the (i) says the point reaches the
+   * site within minutes; off or absent, at the next publish.
+   */
+  autoReleases?: boolean;
 };
 
 /** Arrow key presses closer together than this are saved once, after the last one. */
@@ -43,7 +48,7 @@ const describe = (focal: FocalPoint | null) => {
  * The button is exactly the image's box, in the image's own proportions, whatever frame it stands in:
  * a click and the marker are both fractions of that box (`.focal-image`, media.css).
  */
-export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, panel = false }: Props) {
+export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, panel = false, autoReleases = false }: Props) {
   // A keyboard move not saved yet; null when the shown point is the saved one.
   const [pending, setPending] = useState<FocalPoint | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -121,7 +126,7 @@ export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, pa
         <div className="focal-line">
           <span className="help">{t.editor.image.focalShort}</span>
           <InfoTip label={t.editor.image.focalAbout}>
-            {describe(shown)} {t.editor.image.focalHelp} {t.editor.gallery.focalShared}
+            {describe(shown)} {t.editor.image.focalHelp} {autoReleases ? t.editor.gallery.focalSharedSoon : t.editor.gallery.focalShared}
           </InfoTip>
           {clear}
         </div>

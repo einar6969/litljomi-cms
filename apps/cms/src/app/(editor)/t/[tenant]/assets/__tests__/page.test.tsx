@@ -23,6 +23,8 @@ const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 type Answer = { data: unknown; count?: number | null; error: { code: string } | null };
 const db = vi.hoisted(() => ({
   summary: { data: { files: 2, bytes: 61_952, unused: 1 } as unknown, error: null as { code: string } | null },
+  /** api.feature_enabled: the switch `shared_releases`, or a failure. */
+  feature: { data: false as unknown, error: null as { code: string } | null } as { data: unknown; error: { code: string } | null } | 'throw',
   list: { data: [] as unknown[], error: null as { code: string } | null },
   file: { data: null as unknown, error: null },
   usage: { data: [] as unknown[], error: null },
@@ -35,7 +37,12 @@ const db = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => ({
-    rpc: async (name: string, args: unknown) => (db.queries.push({ table: `rpc:${name}`, calls: [[args]] }), db.summary),
+    rpc: async (name: string, args: unknown) => {
+      db.queries.push({ table: `rpc:${name}`, calls: [[args]] });
+      if (name !== 'feature_enabled') return db.summary;
+      if (db.feature === 'throw') throw new Error('fetch failed');
+      return db.feature;
+    },
     from(table: string) {
       const query = { table, calls: [] as unknown[][] };
       db.queries.push(query);
@@ -97,6 +104,7 @@ const listQuery = () => db.queries.find((q) => q.table === 'asset_list' && !q.ca
 
 beforeEach(() => {
   db.summary = { data: { files: 2, bytes: 61_952, unused: 1 }, error: null };
+  db.feature = { data: false, error: null };
   db.list = { data: [row(1), row(2, { default_alt: 'Brauð', thumb_path: null })], error: null };
   db.file = { data: null, error: null };
   db.usage = { data: [], error: null };
@@ -110,6 +118,8 @@ describe('the library page', () => {
   it("lists the tenant's files that are not taken out, newest first, the first 60 and one more", async () => {
     const html = await render();
     expect(html).toContain(`<h1>${t.library.title}</h1>`);
+    // No file's panel open: the switch for automatic releases is not asked.
+    expect(db.queries.some((q) => q.table === 'rpc:feature_enabled')).toBe(false);
     expect(listQuery().calls).toEqual([
       ['select', 'id, filename, mime, kind, width, height, bytes, created_at, default_alt, thumb_path'],
       ['eq', 'tenant_id', TENANT.id],
@@ -218,6 +228,28 @@ describe('the library page', () => {
     expect(html).toContain(`href="/t/acme/assets/${FILE}/original"`);
     // The entry has no publish request on record: nothing proves it live, so the pill never says so (§7.4).
     expect(html).not.toContain(t.library.usage.live);
+  });
+
+  it("asks the tenant's switch for automatic releases once, and says „within minutes“ only when it is on", async () => {
+    db.file = { data: { ...row(1), id: FILE, focal_x: null, focal_y: null, caption: null, credit: null }, error: null };
+    db.usage = { data: [{ entry_id: ENTRY, type: 'news', title: 'Ný frétt', in_draft: false, in_published: true }], error: null };
+    const switchQueries = () => db.queries.filter((q) => q.table === 'rpc:feature_enabled');
+
+    db.feature = { data: true, error: null };
+    let html = await render({ file: FILE });
+    expect(switchQueries()).toEqual([{ table: 'rpc:feature_enabled', calls: [[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]] }]);
+    expect(html).toContain(t.library.detail.liveSoon);
+    expect(html).not.toContain(t.library.detail.nextPublish);
+
+    // Off, and every failure, is the old sentence.
+    for (const feature of [{ data: false, error: null }, { data: null, error: { code: 'PGRST202' } }, 'throw'] as const) {
+      db.feature = feature;
+      db.queries = [];
+      html = await render({ file: FILE });
+      expect(switchQueries()).toHaveLength(1);
+      expect(html).toContain(t.library.detail.nextPublish);
+      expect(html).not.toContain(t.library.detail.liveSoon);
+    }
   });
 
   it('labels a file\'s use "on the site" only for an entry whose publish is confirmed live, and reads the proof as the overview does', async () => {

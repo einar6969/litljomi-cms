@@ -463,8 +463,11 @@ export const is = {
       crops: 'Svona sker vefurinn myndina',
       cropsAbout: 'Um skurðinn', // Phase II.1: its (i)'s name for a screen reader
       cropsVary: 'Skurðurinn fer eftir stærð skjásins; þetta eru dæmi.',
-      // The focal point belongs to the file and reaches the site with the next publish of anything.
+      // The focal point belongs to the file. `focalShared` while the tenant's automatic releases are off (switch
+      // `shared_releases`): it reaches the site with the next publish of anything. `focalSharedSoon` once they are
+      // on (stage 4b, docs/plans/publishing-architecture.md); approved with the activation (decision 109).
       focalShared: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum næst þegar eitthvað er birt.',
+      focalSharedSoon: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.',
       edit: 'Breyta',
     },
     // The way around a long entry's sections, beside its form (Einar, 2026-12-18; decision 103).
@@ -808,8 +811,11 @@ export const is = {
       creditHelp: 'Til dæmis nafn ljósmyndara. Birtist með myndinni þar sem vefurinn sýnir það.',
       save: 'Vista breytingar',
       saved: 'Breytingar vistaðar',
-      // Only for a file used on the site, until a changed file goes live by itself (L8).
+      // Only for a file used on the site. `nextPublish` while the tenant's automatic releases are off (switch
+      // `shared_releases`); `liveSoon` once they are on and a changed file reaches the site by itself (stage 4b,
+      // docs/plans/publishing-architecture.md). `liveSoon` approved with the activation (decision 109).
       nextPublish: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum næst þegar eitthvað er birt.',
+      liveSoon: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.',
       original: 'Opna upprunalegu skrána (í nýjum flipa)',
       // Phase C WS2 (DRAFT): the foot's link; its name for a screen reader is the line above.
       openOriginal: 'Opna frumrit',
