@@ -3,7 +3,7 @@
 // with an image; release B unpublishes it, and labak never publishes again. Without a release after
 // B, A (which still carries the item and its image) is never older than the previous release, so
 // retention keeps it public however late the clock. The sweep's build selection
-// (api.worker_tenants_to_release, step 2) lists labak at once after B; the build it starts is the
+// (api.worker_tenants_to_release_v3, step 2) lists labak at once after B; the build it starts is the
 // housekeeping release H, with no linked requests; then the selection stops. An hour of simulated
 // time after H (the sweep's retention clock, step 5), A's bundle and the withdrawn image answer 404,
 // and B and H stay.
@@ -94,7 +94,13 @@ const delivered = async (): Promise<BuildResult & { number: number; releaseId: s
 
 /** Whether the sweep's build selection (step 2) lists labak at the clock `now`. */
 async function labakToRelease(now: Date): Promise<boolean> {
-  const rows = (await callRpc<Array<{ tenant_id: string }> | null>(createAdminClient(), 'worker_tenants_to_release', { p_now: now.toISOString() })) ?? [];
+  const rows =
+    (await callRpc<Array<{ tenant_id: string }> | null>(createAdminClient(), 'worker_tenants_to_release_v3', {
+      p_now: now.toISOString(),
+      p_quiet: '30 seconds',
+      p_max_wait: '120 seconds',
+      p_min_interval: '60 seconds',
+    })) ?? [];
   return rows.some((r) => r.tenant_id === TENANT.labak);
 }
 

@@ -77,12 +77,13 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- worker_record_release_changes and worker_settle_release_inputs from the release record, 128; the seven
 -- functions of the sites' proofs, 130;
 -- worker_tenants_to_release_v2 from the automatic releases, 131; the nine of retention by expiry, 132;
--- worker_sites_last_confirmed from the alert per outage, 137; the same counts as
+-- worker_sites_last_confirmed from the alert per outage, 137; worker_tenants_to_release_v3 from the
+-- cleanup, 140; the same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 73,
-  'api holds the 73 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 74,
+  'api holds the 74 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')

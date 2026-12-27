@@ -407,7 +407,7 @@ Three rounds without a PASS on one stage: stop.
 - **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Two sentences about "the next publish" would mislead from that moment: the library's note under a file on the site (`library.detail.nextPublish`), and the focal point's help in an entry's image panel (`editor.gallery.focalShared`). **Prepared** as draft #251 (2026-12-21), not to merge before 4b. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
   - „Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.“
   - „Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.“
-- **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again.
+- **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again. Once the cleanup's first part (#255) is deployed, that includes moves: the selection no longer finds them in the audit log, so with the row gone a move waits for the tenant's next publish too, as before decision 89.
 
 ### Stage 5: „Send again“ and undo, the back end
 
