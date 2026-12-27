@@ -36,6 +36,8 @@ Approved by Einar on 2026-12-15.
 
 **What stays in the site's code:** the menu, page titles and search texts, button and form labels, fixed headings, the kennitala, the links to tort.is, the logo and the layout.
 
+**The pages that prove the editors' order** (decision 107; `ordered` in `src/index.ts`): `/starfsfolk`, every lawyer and every member of staff, and both `/` and `/starfssvid`, every practice area, each in the delivered order, read row by row. The check reads one type at a time, so lawyers and staff each prove their own order on the one page. All were checked on the site at release 21, for the order in the HTML and on screen at desktop, tablet and phone widths. On those pages the site must keep one marker per entry of the type, in the order it is shown, and no second list of the type; a change of layout that reorders them (CSS `order`, a reversed row, a carousel) is a change of the declaration too.
+
 **What the site must do with the model:** show people and practice areas in the delivered order, and **handle an unpublished single page without failing:** its content and its marker go together, every page still answers 200, and nothing in code stands in for what was withdrawn, since a check reads markers and not text. A release that can't be read is another matter and still fails. The 404 page and the sitemap are rendered on request, or Vercel would keep them as they were at the last deployment ([operations.md](../../docs/operations.md), section 2, Site 8c).
 
 **The import of 2026-12-15:** 21 entries and 14 portraits. The manifest, the ledger and the report are in the workspace's `project/cms-export/`; they are the record of it, so they aren't changed.

@@ -249,3 +249,37 @@ describe('tort site checks', () => {
     });
   }
 });
+
+// Decision 107 (plan §3.1): the pages that show the editors' order, each verified on the site for
+// document and visual order when it was declared. The order check reads one type's markers at a
+// time, so lawyers and staff each prove their own order on the one page they share.
+describe('tort ordered pages', () => {
+  const of = (t: string, ...ns: number[]): SiteEntry[] => ns.map((n) => ({ id: id(n), type: t, slug: `${t}-${n}`, sortAt: null }));
+  const release = (...entries: SiteEntry[]): ReleaseView => ({ entries: (t) => entries.filter((e) => e.type === t) });
+  const everything = release(...of('lawyer', 3, 1), ...of('staff', 5, 4), ...of('practice-area', 7, 6));
+
+  it('lawyers: /starfsfolk, every lawyer in the release’s order', () => {
+    expect(tort.site.lawyer!.ordered!(everything)).toEqual([{ path: '/starfsfolk', ids: [id(3), id(1)] }]);
+    expect(tort.site.lawyer!.ordered!(release())).toEqual([{ path: '/starfsfolk', ids: [] }]);
+  });
+
+  it('staff: /starfsfolk, every member of staff in the release’s order', () => {
+    expect(tort.site.staff!.ordered!(everything)).toEqual([{ path: '/starfsfolk', ids: [id(5), id(4)] }]);
+    expect(tort.site.staff!.ordered!(release())).toEqual([{ path: '/starfsfolk', ids: [] }]);
+  });
+
+  it('practice areas: the home page and /starfssvid, every area in the release’s order on each', () => {
+    expect(tort.site['practice-area']!.ordered!(everything)).toEqual([
+      { path: '/', ids: [id(7), id(6)] },
+      { path: '/starfssvid', ids: [id(7), id(6)] },
+    ]);
+    expect(tort.site['practice-area']!.ordered!(release())).toEqual([
+      { path: '/', ids: [] },
+      { path: '/starfssvid', ids: [] },
+    ]);
+  });
+
+  it('only the three types ordered by hand declare ordered pages', () => {
+    expect(Object.entries(tort.site).filter(([, s]) => s.ordered).map(([name]) => name)).toEqual(['lawyer', 'staff', 'practice-area']);
+  });
+});

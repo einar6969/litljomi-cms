@@ -302,6 +302,29 @@ describe('dld module', () => {
     });
   });
 
+  // Decision 107 (plan §3.1): the pages that show the editors' order, each verified on dld.is for
+  // document and visual order when it was declared.
+  describe('ordered pages', () => {
+    const of = (t: string, ...ns: number[]): SiteEntry[] => ns.map((n) => ({ id: id(n), type: t, slug: `${t}-${n}`, sortAt: null }));
+    const view = (projects: SiteEntry[], people: SiteEntry[]): ReleaseView => ({
+      entries: (t) => (t === 'project' ? projects : t === 'person' ? people : []),
+    });
+
+    it('/verk shows every project in the release’s order', () => {
+      expect(dld.site.project!.ordered!(view(of('project', 3, 1, 2), of('person', 7)))).toEqual([{ path: '/verk', ids: [id(3), id(1), id(2)] }]);
+      expect(dld.site.project!.ordered!(view([], []))).toEqual([{ path: '/verk', ids: [] }]);
+    });
+
+    it('/um-okkur shows every person in the release’s order', () => {
+      expect(dld.site.person!.ordered!(view(of('project', 1), of('person', 8, 7)))).toEqual([{ path: '/um-okkur', ids: [id(8), id(7)] }]);
+      expect(dld.site.person!.ordered!(view([], []))).toEqual([{ path: '/um-okkur', ids: [] }]);
+    });
+
+    it('only the two types ordered by hand declare ordered pages', () => {
+      expect(Object.entries(dld.site).filter(([, s]) => s.ordered).map(([name]) => name)).toEqual(['project', 'person']);
+    });
+  });
+
   describe('news site checks', () => {
     const site = dld.site.news!;
     const range = (n: number) => Array.from({ length: n }, (_, i) => post(i + 1));

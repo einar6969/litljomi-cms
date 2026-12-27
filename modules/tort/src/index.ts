@@ -178,6 +178,8 @@ const privacyType = defineType({
 
 const has = (release: ReleaseView, e: SiteEntry): boolean => release.entries(e.type).some((x) => x.id === e.id);
 const expectOf = (release: ReleaseView, e: SiteEntry): LiveCheck['expect'] => (has(release, e) ? 'present' : 'absent');
+/** The type's entries' ids in the release's order: for a type ordered by hand, the editors' order. */
+const ids = (release: ReleaseView, type: string): string[] => release.entries(type).map((e) => e.id);
 
 /** Checks for a type shown on fixed pages only. */
 const shownOn =
@@ -240,6 +242,9 @@ export default defineModule({
           ...(expect === 'absent' ? [{ path: '/', expect }] : []),
         ];
       },
+      // Decision 107 (plan §3.1): /starfsfolk lists every lawyer in the editors' order. The order
+      // check reads one type's markers at a time, so staff prove theirs on the same page.
+      ordered: (release) => [{ path: '/starfsfolk', ids: ids(release, 'lawyer') }],
     },
     staff: {
       // The home page as for a lawyer.
@@ -247,8 +252,13 @@ export default defineModule({
         const expect = expectOf(release, e);
         return [{ path: '/starfsfolk', expect }, ...(expect === 'absent' ? [{ path: '/', expect }] : [])];
       },
+      ordered: (release) => [{ path: '/starfsfolk', ids: ids(release, 'staff') }],
     },
-    'practice-area': { checks: shownOn('/', '/starfssvid') },
+    // Every practice area, in the editors' order, as cards on the home page and in full on /starfssvid.
+    'practice-area': {
+      checks: shownOn('/', '/starfssvid'),
+      ordered: (release) => ['/', '/starfssvid'].map((path) => ({ path, ids: ids(release, 'practice-area') })),
+    },
     home: { checks: shownOn('/') },
     about: { checks: shownOn('/um-tort') },
     'practice-page': { checks: shownOn('/starfssvid') },
