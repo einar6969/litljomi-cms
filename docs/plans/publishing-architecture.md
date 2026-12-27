@@ -343,9 +343,29 @@ Three rounds without a PASS on one stage: stop.
 
 - **Depends on:** the gates in section 8, in that order.
 - **Before 3b,** settled or written with what is asked for:
-  - the architecture's sentences that only the current and the previous release stay public (§7.2 "Retention", §5.6 "Withdrawal", and §7.2 "Housekeeping release" at 3c) are amended in the change that comes with the activation, as decision 107 has it;
-  - how many `release.expired_unsettled` a site that is down would raise: today one per replaced release and site, so a tenant that releases often would fill the inbox. `release_expiries` shows how often the deadline was the reason; one email per site and outage is the alternative;
-  - how it is seen that no cached page points at a deleted file: a page the site rendered before the successor, and still serves after an hour, would show a broken image. The live checks cover the pages of changed entries, not every page. Proposed: on `demo` first, every page of the site read an hour and two after a replaced image, and its media addresses answered; then the same read-only for the clients' sites on the first days.
+  - the architecture's sentences that only the current and the previous release stay public (§7.2 "Retention", §5.6 "Withdrawal", and §7.2 "Housekeeping release" at 3c) are amended in the change that comes with the activation, as decision 107 has it. **Drafted** (2026-12-21), to be made true per tenant as its switch goes on:
+    - §7.2 "Retention": „Only the current release stays public, and the one it replaced for at most two hours: that one is deleted an hour after its successor was delivered once every active site has confirmed something newer, and two hours after it regardless, with the public media only deleted releases used. The history stays in the database.“
+    - §5.6 "Withdrawal": „A public file is deleted once no release still public refers to it (§7.2). Media that leaves a site is gone from public storage within two hours of the release that removed it, whether or not the tenant publishes again.“
+    - §7.2 "Housekeeping release", at 3c: „Withdrawn content leaves public storage with the release that held it, within two hours of the withdrawal's release (§7.2 "Retention"); no further release is built for it. The hour's alert for a withdrawal still unconfirmed has a listing of its own (§7.4).“
+  - how many `release.expired_unsettled` a site that is down would raise. **Settled by Einar, 2026-12-21:** "one expiry alert per site per outage, while retaining individual expiration records internally". Every release keeps its mark for each unsettled site, and `release_expiries` its row; only the email is sent once per site until it confirms a newer release;
+  - how it is seen that no cached page points at a deleted file: a page the site rendered before the successor, and still serves after an hour, would show a broken image. The live checks cover the pages of changed entries, not every page. **Prepared** (2026-12-21): `site-media.sh` below reads every page a site lists and asks each media address it names; on `demo` it is run before 3b, then an hour and two hours after a replaced image, on the pages that show that image, and it must report 0 failed. Tried read-only on 2026-12-21: DLD's front page named 27 files and LABAK's 12, all answering; a page that doesn't answer is reported. Proposed after that: the same read-only for the clients' sites on the first days.
+  ```sh
+  # site-media.sh <site URL> <pages file, one path a line>: every public media file those pages name that doesn't answer.
+  # Reads only. Finds Storage addresses as written or encoded in the site's image route, asks Storage itself for each.
+  # Prints a line per page that failed to load or file that didn't answer, then a count; nothing else on success.
+  set -fuo pipefail; site="${1%/}"; files=0; bad=0
+  while read -r path; do
+    page="$(curl -sf --max-time 20 "$site$path")" || { echo "PAGE $path did not answer"; bad=$((bad+1)); continue; }
+    for url in $(printf '%s' "$page" | python3 -I -c 'import re,sys,html,urllib.parse
+  t=html.unescape(sys.stdin.read()); s=r"(?:/|%2F)"
+  for m in sorted({urllib.parse.unquote(m) for m in re.findall(r"https?(?::|%3A)"+s+s+r"[a-z0-9]+\.supabase\.co"+s+"storage"+s+"v1"+s+"object"+s+"public"+s+r"media-public[^\"&\s,)\\]+", t)}): print(m)'); do
+      files=$((files+1)); code="$(curl -s -o /dev/null --max-time 20 -r 0-0 -w '%{http_code}' "$url")"
+      case "$code" in 200|206) ;; *) echo "$code $path $url"; bad=$((bad+1)) ;; esac
+    done
+  done < "$2"
+  echo "checked $files files, $bad failed"; [ "$bad" = 0 ]
+  ```
+
 - **3b** turns `retention_expiry` on, for `demo` first and then for all, while housekeeping still runs. **3c** turns `housekeeping_off` on the same way.
 - **Before 3c** (found in stage 4a, closed in stage 3a): the alert that a withdrawal is still unconfirmed an hour after its release (§7.4, a Guarantee this plan doesn't amend) came only from the housekeeping listing as long as that release is the latest. It now has a listing of its own, asked every sweep for every active tenant (`worker_unconfirmed_withdrawals`), and is still raised once. The editor's word for it never came from that listing but from the stored withdrawal and the time; only a site for which no run had recorded anything would have gone on reading „Í birtingu…“, and the alert's mark now covers it. `retention-expiry.integration.test.ts` shows both, with the switch on and off.
 - **Accepted when:** on `demo`, text removed by an edit, and a changed caption, are gone from public storage within two hours with no further release, and the entry's images still load.
@@ -368,7 +388,7 @@ Three rounds without a PASS on one stage: stop.
 - **Depends on:** 2b and 3b active; the gate in section 8.
 - **Order:** `demo` alone first, by its own switch row, verified as the gate says; then all tenants.
 - **Editors see:** a file's details and a new order reach the site within about two minutes. A line in the editor changelog.
-- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Its two sentences about "the next publish" would mislead from that moment. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
+- **The library's copy changes with the activation, not later.** It needs a deploy before the switch, asked for with the activation, with the sentences below approved. Two sentences about "the next publish" would mislead from that moment: the library's note under a file on the site (`library.detail.nextPublish`), and the focal point's help in an entry's image panel (`editor.gallery.focalShared`). **Prepared** as draft #251 (2026-12-21), not to merge before 4b. The interface shows the new sentence to a tenant whose switch is on and the old one to the rest. Proposed, for Einar's approval with the activation, in the words the order's help already uses:
   - „Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.“
   - „Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.“
 - **Rollback:** delete the switch's row; changes then wait for the next publish, and the old sentence shows again.
@@ -580,6 +600,53 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | 4a, 3a | Live since 11:40, 93b63d02 (#243, #244): the selection for automatic releases, dark; the retention's dry run, which records and deletes nothing. **The gate for 3b counts from here** |
 | 5 | Live since 11:49, 544f07c5 (#245): „Send again“ and the undo, refused by the database |
 | Hardening | Live since 2026-12-21, 04:36, bcd57b79 (#247): lock order, the newest request wins (decision 108), no publish into the trash, the invitation limit's own record, the rollback's repair release, retention off through a restore. Changes no gate's evidence |
+| Send-again dating | Live since 2026-12-21, 06:51, 5fda009d (#248): a send again waits five seconds after the entry's newest request and never ties with one |
+| Preparation | 2026-12-21. The whole restore rehearsed (#249). One expiry email per site and outage (#252, merged, **not deployed**: goes out before 3b). Drafts, not merged: 2b's order declarations for DLD and TORT (#250), 4b's two sentences (#251, copy for Einar). 3b's architecture passages drafted and `site-media.sh` written (section 6, stage 3b) |
 | 2b, 3b, 3c, 4b, cleanup, 6 | Wait for Einar, each on its gate (section 8). No row in `feature_switches` |
 
-**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b, the list "Before 3b", and the library's two sentences with 4b.
+**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
+
+### Resuming
+
+Paused on 2026-12-21 at Einar's word until the gates are met. This is where a new session starts. Nothing below needs to be investigated again.
+
+**The evidence when it paused** (2026-12-21, 08:03 UTC, the queries of section 8):
+
+| Item | Reading |
+|---|---|
+| `feature_switches` | No row |
+| Releases since 2a | 15, all on `demo` |
+| Second looks | 4, all agreeing, all on `demo` |
+| `release_expiries` | 19 over 4 tenants. The invariants' query returned no row |
+| Failed releases in the last day | None |
+
+The clients' editors hadn't published since 2a went live. DLD released 226 times in the week before, so 2b's count of 30 releases over two tenants waits on their ordinary use, not on any work. 2b's 48 hours end on 2026-12-22 at 11:10, and 3b's 72 hours on 2026-12-23 at 11:40.
+
+**What a new session does:**
+1. Read the evidence again with section 8's queries.
+2. When one activation's evidence is complete, ask Einar in one message: the evidence, the deploy it needs, and the switch rows. Never write a row unasked (section 7, rule 12).
+3. Begin nothing of stage 6 without his word.
+
+**`production..main` holds #252**, which Einar asked to be left undeployed until 3b. Any deploy to production before then carries it along, so ask him first and say so. #252 is harmless while retention is off, but the choice is his.
+
+**With each activation:**
+- **2b:** update draft #250 from `main`, then merge and deploy it before the switch. Its description has each page's verification; check again that the live pages still list the same entries.
+- **3b:**
+  1. Deploy #252.
+  2. Run stage 3a's rollback after a real deletion again, against that day's rollback target.
+  3. Run `site-media.sh` on `demo` before the switch, then an hour and two hours after a replaced image.
+  4. Amend the three passages drafted under stage 3b in the change that comes with the activation.
+- **4b:** update draft #251 from `main`, and have its two sentences approved.
+  - Its pictures were in a session's scratch folder and are gone. To make them again, run the look on the branch (`e2e/look/screens.look.ts`, `library-file` and `image-panel-about`) with the switch off, then on, for the tenant.
+  - Merge and deploy it before `demo`'s switch.
+
+**Settled while preparing, not to repeat:**
+- **„Send again“ dated five seconds back** (#248).
+  - The publication history reads revisions, and a send again writes none.
+  - The audit log and the activity record keep the real time.
+  - The start page reads when the content was asked for.
+  - Only the console's list of requests shows the earlier date. Decision 108 holds exactly.
+- **Tie order.** A probe that broke every tie in `requested_at` both ways showed that no test depends on the order between ties.
+- **The restore.** Rehearsed on both paths (#249, [history.md](../history.md)).
+- **The expiry alert:** one email per site and outage, settled by Einar (#252).
+- **The cron's region.** Recorded as B13 in [status.md](../status.md), outside this work.
