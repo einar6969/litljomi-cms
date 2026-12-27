@@ -31,7 +31,10 @@ export function PendingActions({
   const tone = pub.state?.tone;
   const refused = tone === 'error';
   const done = pub.published && !pub.changed && tone === 'ok';
-  const showState = pub.inFlight || refused || done;
+  // Published, and the sweep proves it on the site (a later release's content, stage 2b): nothing is
+  // left to publish, so the state is said, not „Birta“ again.
+  const proving = pub.published && !pub.changed && pub.state?.reconciling === true;
+  const showState = pub.inFlight || refused || done || proving;
   return (
     <div className="home-acts">
       {showState ? (
@@ -44,7 +47,7 @@ export function PendingActions({
         <Link href={href} className="btn btn-line btn-sm" prefetch={false}>
           {t.home.open}
         </Link>
-      ) : done || pub.inFlight ? null : (
+      ) : done || proving || pub.inFlight ? null : (
         <>
           <button type="button" className="btn btn-line btn-sm" disabled={preview.busy} onClick={() => void preview.open()}>
             {t.preview.open}

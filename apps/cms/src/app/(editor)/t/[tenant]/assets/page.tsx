@@ -11,6 +11,7 @@ import { LibrarySelect } from '@/editor/media/LibrarySelect';
 import { libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, MAX_LIBRARY_PAGE, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
+import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, countLibraryFiles, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts } from '@/editor/server/library';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { tenantMetadata } from '@/editor/page-title';
@@ -68,11 +69,13 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   const title = documents ? t.library.titleDocuments : t.library.title;
 
   const tabFilters: (LibraryFilter | null)[] = documents ? [null, 'images', 'documents', 'missing-alt', 'unused'] : [null, 'missing-alt', 'unused'];
-  const [summary, listed, detail, counts] = await Promise.all([
+  // The switch is asked only for a file's panel, whose note it words; it fails closed (off).
+  const [summary, listed, detail, counts, autoReleases] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
     loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
     countLibraryFiles(client, tenant.id, state.q, tabFilters),
+    state.file === null ? false : featureEnabled(client, 'shared_releases', tenant.id),
   ]);
   const tabs = tabFilters.map((filter, i) => ({
     label: filter === null ? t.entries.filter.all : FILTER_LABELS[filter],
@@ -187,6 +190,7 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               originalHref={`${base}/${detail.file.id}/original`}
               closeHref={closeHref}
               trash={{ tenantSlug: tenant.slug, libraryHref: closeHref }}
+              autoReleases={autoReleases}
             />
           ) : null}
         </div>

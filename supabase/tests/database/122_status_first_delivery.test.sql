@@ -1,7 +1,7 @@
 -- supabase/tests/database/122_status_first_delivery.test.sql
 -- 20261211120000_status_first_delivery.sql changed how api.publication_status finds a site's first
 -- delivery, and nothing else. This file keeps the definition from before it
--- (20261116120000_site_entry_checks.sql, word for word but for the column a later migration appended) as tests.publication_status_before and
+-- (20261116120000_site_entry_checks.sql, word for word but for the columns later migrations appended) as tests.publication_status_before and
 -- asserts that both return identical rows over a generated history: two tenants, each with
 --   site A  active, first delivery at release #3 (deliveries for #3, #5, #8)
 --   site B  active, connected late: first delivery at release #6 (#6, #8)
@@ -51,7 +51,9 @@ select r.id as request_id, r.tenant_id, r.entry_id, r.action, r.status, r.error,
         or d.check_nothing_checked) as nothing_checked,
        d.sites_check_pending, d.sites_check_unconfirmed,
        -- Appended by 20261220170200_send_again.sql; for a publish and an unpublish, the request's own time.
-       r.requested_at as content_requested_at
+       r.requested_at as content_requested_at,
+       -- Appended by 20261227100000_status_by_content_proofs.sql; null with its switch off, as here.
+       null::text as content_proof
 from (
   select distinct on (pr.tenant_id, pr.entry_id) pr.*
   from cms.publish_requests pr

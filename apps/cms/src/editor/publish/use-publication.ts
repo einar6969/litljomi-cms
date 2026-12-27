@@ -239,6 +239,8 @@ export function usePublication({
     // at once. Only set when nothing else is pending, so a read can never start twice.
     let parked = false;
     let failures = 0;
+    // The request whose decided, reconciling state was applied (`decided` below).
+    let appliedFor: string | null = null;
     const startedAt = Date.now();
     // The request this run was started for (`send` sets it just before), read once: any other run
     // (another entry, a new loader) reads on the page-load schedule.
@@ -270,17 +272,26 @@ export function usePublication({
       }
       if (cancelled) return;
       const waitingFor = awaitingRef.current;
-      const settled =
-        next === null
-          ? waitingFor === null
-          : next !== undefined && answers(next, waitingFor) && isFinal(displayState(next, { fieldLabels: labelsRef.current }));
+      const nextState = next ? displayState(next, { fieldLabels: labelsRef.current }) : null;
+      const settled = next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!);
+      // Delivered, and pending only on the sweep's own check (`reconciling`: a later release's content
+      // being proven, or a site connected later): the request is decided, so the entry is published
+      // at its version now, as when settled, while the reading goes on. Applied once per request.
+      const decided =
+        settled ||
+        (next != null &&
+          answers(next, waitingFor) &&
+          nextState?.reconciling === true &&
+          next.status === 'committed' &&
+          next.release_status === 'delivered' &&
+          next.request_id !== appliedFor);
       // The version a settled committed publish made the published one. The worker publishes
       // exactly the version a request carried (§6.2), so for this page's own request that is the
       // version it sent. Any other (one on its way when the page was opened, or one the view shows
       // in place of this page's) is read again: the version the page was rendered with may be
       // older, and a "Birt á vef ✓" over unpublished edits is the false success of §7.4.
       let settledVersion: number | null | undefined;
-      if (settled && next && next.status === 'committed' && next.action !== 'unpublish') {
+      if (decided && next && next.status === 'committed' && next.action !== 'unpublish') {
         if (waitingFor !== null && next.request_id === waitingFor && sentVersionRef.current !== null) {
           settledVersion = sentVersionRef.current;
         } else {
@@ -298,13 +309,14 @@ export function usePublication({
         setRow(next);
         setLoaded(true);
       }
-      if (settled && next !== undefined) {
+      if (decided && next !== undefined) {
         if (next && next.status === 'committed') {
           setPublished(next.action !== 'unpublish');
           if (next.action === 'unpublish') setPublishedVersion(null);
           else if (settledVersion !== undefined) setPublishedVersion(settledVersion);
+          appliedFor = next.request_id;
         }
-        return;
+        if (settled) return;
       }
       failures = next === undefined ? failures + 1 : 0;
       schedule();

@@ -167,6 +167,22 @@ describe('the status summary', () => {
     expect(OVERVIEW_STATUS_FIELDS).toContain('nothing_checked');
   });
 
+  // Stage 2b: a later release changed the entry's content, and a site has not been shown it, or its
+  // proof there ran out. The start page reads it as the entry's own page does.
+  // Pending is the sweep's check, as for an entry published before its site was connected: nothing waits.
+  it('never counts an entry whose later content is unproven as proven: pending neither waits nor fails, unconfirmed fails', () => {
+    const summary = summarizeStatus([row({ entry_id: 'a', content_proof: 'pending' }), row({ entry_id: 'b', content_proof: 'unconfirmed' })]);
+    expect(summary.proven.size).toBe(0);
+    expect(summary.lastPublished).toBeNull();
+    expect(waitingIds([], summary)).toEqual(['b']);
+    expect(entryPill({ id: 'a', status: 'published' }, ok(summary))).toEqual({ label: t.publish.revalidated, tone: 'pending' });
+    expect(entryPill({ id: 'b', status: 'published' }, ok(summary))).toEqual({ label: t.publish.notConfirmed, tone: 'error' });
+    expect(summarizeStatus([row({ entry_id: 'a', content_proof: 'pending' })]).failed).toBe(false);
+    expect(summarizeStatus([row({ entry_id: 'b', content_proof: 'unconfirmed' })]).failed).toBe(true);
+    expect([...summarizeStatus([row({ entry_id: 'c', content_proof: null })]).proven]).toEqual(['c']);
+    expect(OVERVIEW_STATUS_FIELDS).toContain('content_proof');
+  });
+
   it('never treats a proven unpublish as proof of publishing', () => {
     const summary = summarizeStatus([removed('a')]);
     expect(summary.proven.size).toBe(0);
@@ -200,6 +216,18 @@ describe('entries published before the site was connected', () => {
   it('leave "up to date" and the tag to the proven rows, not "n breytingar bíða birtingar"', () => {
     const rows = [row({ entry_id: 'x' }), ...Array.from({ length: 60 }, (_, i) => (i % 2 ? checkPending(`p${i}`) : checkFinal(`f${i}`)))];
     expect(band({ status: ok(rows) })).toMatchObject({ heading: UP_TO_DATE, tag: true, viewChanges: false });
+  });
+
+  // The review of #254: every published entry pending on the sweep's own check (a later release's
+  // content, or a site connected later) is no failed read: nothing waits, nothing is proven yet.
+  it('every published entry pending on the sweep: "up to date" without the tag, never the failed read', () => {
+    for (const rows of [[row({ entry_id: 'a', content_proof: 'pending' }), row({ entry_id: 'b', content_proof: 'pending' })], [checkPending('a')]]) {
+      const input = { status: ok(rows), published: ok(2), currentlyPublished: ok(2) };
+      expect(band(input)).toMatchObject({ heading: UP_TO_DATE, tag: false, viewChanges: false });
+      expect(needsPublishedCount({ site: SITE, changed: ok([]), status: ok(summarizeStatus(rows)) })).toBe(false);
+    }
+    // A failure beside it is still said.
+    expect(band({ status: ok([row({ entry_id: 'a', content_proof: 'pending' }), notConfirmed('b')]) })).toMatchObject({ heading: waitingHeading(1), tag: false });
   });
 
   it('a genuine failure beside them still waits and takes the tag away', () => {

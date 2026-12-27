@@ -139,7 +139,7 @@ insert into editor_views values
                                'release_number', 'release_status', 'omitted', 'missing_assets', 'site_count',
                                'sites_notified', 'sites_live_ok', 'sites_not_confirmed', 'retries_exhausted',
                                'live_retrying', 'latest_request_id', 'latest_action', 'nothing_checked',
-                               'sites_check_pending', 'sites_check_unconfirmed', 'content_requested_at']), -- M3-03 appended live_retrying, M5-01 latest_*, A7 nothing_checked, the before-site checks sites_check_*, send again content_requested_at
+                               'sites_check_pending', 'sites_check_unconfirmed', 'content_requested_at', 'content_proof']), -- M3-03 appended live_retrying, M5-01 latest_*, A7 nothing_checked, the before-site checks sites_check_*, send again content_requested_at, stage 2b content_proof
   ('tenant_sites', array['id', 'tenant_id', 'base_url', 'preview_url', 'active']),
   -- M2-16 added revision_list (20261103210500_revision_list.sql; 107_revision_list).
   ('revision_list', array['id', 'tenant_id', 'entry_id', 'draft_version', 'schema_version', 'title',
