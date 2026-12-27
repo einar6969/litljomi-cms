@@ -11,12 +11,13 @@
 //      (api.worker_unconfirmed_withdrawals), for every active tenant, whether or not step 2 lists it
 //      for a housekeeping release. Marked on the delivery before step 2 asks, so it is raised once.
 //   2. Every active tenant with committed requests in no release gets a release built, delivered
-//      and confirmed on its sites (api.worker_tenants_to_release_v2), unless its latest build failed
-//      and the next build attempt is not due yet. So does a tenant whose published entries were moved
-//      (§5.1) and, where the switch `shared_releases` is on, one with a change to a file's details or
-//      to an order that no delivered release has read (an automatic release: decision 107; the
-//      SHARED_STATE_* numbers below; no switch is on yet). Only the sweep starts one of those, never
-//      the fast path. A tenant whose latest delivered release withdrew
+//      and confirmed on its sites (api.worker_tenants_to_release_v3), unless its latest build failed
+//      and the next build attempt is not due yet. So does, where the switch `shared_releases` is on, a
+//      tenant with a change to a file's details or to an order (a move of a published entry, §5.1)
+//      that no delivered release has read (an automatic release: decision 107; the SHARED_STATE_*
+//      numbers below). Where it is off, such a change waits for the tenant's next release: since the
+//      cleanup the selection no longer reads moves from the audit log. Only the sweep starts an
+//      automatic release, never the fast path. A tenant whose latest delivered release withdrew
 //      something (an unpublish, or media the release before it referenced) is listed too, with
 //      nothing committed: its build is the housekeeping release (§7.2), so the release before the
 //      withdrawal expires in step 5 an hour later even if the tenant never publishes again. The
@@ -179,7 +180,7 @@ type RetryRow = {
 const isWithdrawalCheck = (group: RetryRow[]): boolean => group[0]?.withdrawal != null;
 
 /**
- * A row of api.worker_tenants_to_release_v2: a tenant to build. The `unconfirmed_*` columns are set
+ * A row of api.worker_tenants_to_release_v3: a tenant to build. The `unconfirmed_*` columns are set
  * when the housekeeping hold ended by its hour with sites whose delivery of the withdrawing release
  * was never settled; otherwise they are null.
  */
@@ -191,24 +192,17 @@ export type TenantToRelease = {
 };
 
 /**
- * The tenants to build now (step 2). A database without the selection that knows automatic releases
- * (the app deployed before the migration) is asked the one before it, which lists the same tenants
- * while no switch is on.
+ * The tenants to build now (step 2). One selection, with no fallback: a database without it fails the
+ * step, as any failure of it does (the cleanup of decisions 107 and 109; its migration goes first).
  */
 async function tenantsToRelease(db: SupabaseClient, now: string): Promise<TenantToRelease[]> {
-  try {
-    const rows = await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release_v2', {
-      p_now: now,
-      p_quiet: `${SHARED_STATE_QUIET_SECONDS} seconds`,
-      p_max_wait: `${SHARED_STATE_MAX_WAIT_SECONDS} seconds`,
-      p_min_interval: `${SHARED_STATE_MIN_INTERVAL_SECONDS} seconds`,
-    });
-    return rows ?? [];
-  } catch (error) {
-    if (!isMissingFunction(error)) throw error;
-    console.warn('[cms-worker] sweep: the database has no api.worker_tenants_to_release_v2 yet; no automatic release is listed');
-    return (await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release', { p_now: now })) ?? [];
-  }
+  const rows = await callRpc<TenantToRelease[] | null>(db, 'worker_tenants_to_release_v3', {
+    p_now: now,
+    p_quiet: `${SHARED_STATE_QUIET_SECONDS} seconds`,
+    p_max_wait: `${SHARED_STATE_MAX_WAIT_SECONDS} seconds`,
+    p_min_interval: `${SHARED_STATE_MIN_INTERVAL_SECONDS} seconds`,
+  });
+  return rows ?? [];
 }
 
 /**

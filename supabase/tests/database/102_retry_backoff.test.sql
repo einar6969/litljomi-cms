@@ -2,7 +2,7 @@
 -- M3-02: exponential retries for 24 hours (spec §6.3, §7.4, §8.4). The schedule
 -- (api.worker_next_attempt_at), the delivery record that keeps it (api.worker_record_delivery with
 -- the worker's clock), the build-retry trigger on cms.releases and api.worker_release_retry, and
--- the build path's selection (api.worker_tenants_to_release). The delivery selection is in
+-- the build path's selection (api.worker_tenants_to_release_v3). The delivery selection is in
 -- 097_worker_sweep; the editor's retries_exhausted in 099_publication_status. Grants are also
 -- counted in 010_catalog, 090_api_worker and 100_escalation.
 --
@@ -13,6 +13,8 @@
 --   labak   a021 #1 delivered (an hour ago); site b021 active
 --   demo    no release yet
 --   gamla   (a third tenant) for the build path
+-- Since the cleanup (20261227120000_audit_log_grant) the selection asked is api.worker_tenants_to_release_v3,
+-- with the sweep's intervals; the one these rules were built in, api.worker_tenants_to_release, is gone.
 begin;
 \ir _helpers.sql
 select plan(52);
@@ -73,14 +75,14 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
              and p.oid in ('api.worker_next_attempt_at(timestamptz,int,timestamptz)'::regprocedure,
                            'api.worker_record_delivery(uuid,uuid,text,text,jsonb,timestamptz)'::regprocedure,
                            'api.worker_release_retry(uuid)'::regprocedure,
-                           'api.worker_tenants_to_release(timestamptz)'::regprocedure,
+                           'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure,
                            'api.worker_deliveries_to_retry(timestamptz)'::regprocedure)
              and not p.prosecdef and p.proconfig = array['search_path=""']), 5,
   'the five M3-02 functions are SECURITY INVOKER with search_path = ''''');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api'
     and p.proname in ('worker_next_attempt_at', 'worker_record_delivery', 'worker_release_retry',
-                      'worker_tenants_to_release', 'worker_deliveries_to_retry')
+                      'worker_tenants_to_release_v3', 'worker_deliveries_to_retry')
     and (not has_function_privilege('service_role', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('anon', p.oid, 'execute')
@@ -89,9 +91,9 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
   'all five are executable by service_role only (and the owner)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api'
-    and p.proname in ('worker_record_delivery', 'worker_tenants_to_release', 'worker_deliveries_to_retry')
+    and p.proname in ('worker_record_delivery', 'worker_tenants_to_release_v3', 'worker_deliveries_to_retry')
     and p.oid not in ('api.worker_record_delivery(uuid,uuid,text,text,jsonb,timestamptz)'::regprocedure,
-                      'api.worker_tenants_to_release(timestamptz)'::regprocedure,
+                      'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure,
                       'api.worker_deliveries_to_retry(timestamptz)'::regprocedure) $$,
   'the M1 signatures are gone (no overload without the clock)');
 select ok(not exists (select 1 from pg_proc p where p.oid = 'private.releases_schedule_retry()'::regprocedure and p.prosecdef)
@@ -109,7 +111,7 @@ select throws_ok($$ select * from api.worker_release_retry(tests.k('a021')) $$, 
   'a platform admin at aal2 cannot read a build retry');
 select tests.act_as_anon();
 select throws_ok($$ select api.worker_next_attempt_at(now(), 1, now()) $$, '42501', null, 'anon cannot call the schedule');
-select throws_ok($$ select * from api.worker_tenants_to_release(now()) $$, '42501', null, 'anon cannot list tenants to release');
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, '42501', null, 'anon cannot list tenants to release');
 select tests.act_as_owner();
 
 -- ---------------------------------------------------------------------------
@@ -254,7 +256,7 @@ select throws_ok($$ update cms.releases set next_attempt_at = null where id = te
   'service_role cannot write next_attempt_at on releases directly');
 
 -- ---------------------------------------------------------------------------
--- The build path: api.worker_tenants_to_release(p_now).
+-- The build path: api.worker_tenants_to_release_v3(p_now, with the sweep's intervals).
 select tests.act_as_owner();
 insert into cms.entries (id, tenant_id, type, slug, created_by) values
   (tests.entry('c031'), tests.k('d023'), 'news', 'a', tests.persona('editor_labak'));
@@ -263,14 +265,14 @@ insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version
   (tests.k('e031'), tests.k('d023'), tests.entry('c031'), 'unpublish', null, tests.persona('editor_labak'),
    now() - interval '1 hour', 'committed', null);
 select tests.act_as_service();
-select is_empty($$ select * from api.worker_tenants_to_release(now()) where tenant_id = tests.k('d023') $$,
+select is_empty($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.k('d023') $$,
   'a tenant whose latest build failed is not built before its next attempt');
-select is((select count(*)::int from api.worker_tenants_to_release(now() + interval '1 minute') where tenant_id = tests.k('d023')), 1,
+select is((select count(*)::int from api.worker_tenants_to_release_v3(now() + interval '1 minute', interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.k('d023')), 1,
   'it is built once the next attempt is due (the clock parameter)');
 select tests.act_as_owner();
 update cms.releases set next_attempt_at = null where id = tests.k('a036');
 select tests.act_as_service();
-select is_empty($$ select * from api.worker_tenants_to_release(now() + interval '30 days') where tenant_id = tests.k('d023') $$,
+select is_empty($$ select * from api.worker_tenants_to_release_v3(now() + interval '30 days', interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.k('d023') $$,
   'a tenant whose build retries are exhausted is not built again');
 -- New work: a request made after the failed build began gets its own attempt at once.
 select tests.act_as_owner();
@@ -280,7 +282,7 @@ insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version
   (tests.k('e032'), tests.k('d023'), tests.entry('c032'), 'unpublish', null, tests.persona('editor_labak'),
    now(), 'committed', null);
 select tests.act_as_service();
-select is((select count(*)::int from api.worker_tenants_to_release(now()) where tenant_id = tests.k('d023')), 1,
+select is((select count(*)::int from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.k('d023')), 1,
   'a request made after the failed build began is built at once, even when the retries are exhausted');
 -- A tenant whose latest release is delivered is built as in M1.
 select tests.act_as_owner();
@@ -290,7 +292,7 @@ insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version
   (tests.k('e033'), tests.tenant('labak'), tests.entry('c033'), 'unpublish', null, tests.persona('editor_labak'),
    now() - interval '1 hour', 'committed', null);
 select tests.act_as_service();
-select is((select count(*)::int from api.worker_tenants_to_release(now()) where tenant_id = tests.tenant('labak')), 1,
+select is((select count(*)::int from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.tenant('labak')), 1,
   'a tenant whose latest release is delivered is built');
 
 select * from finish();

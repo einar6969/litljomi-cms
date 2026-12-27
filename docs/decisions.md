@@ -98,7 +98,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [86](#86) | Recovery from a backup: documented and rehearsed locally, with its limits accepted | Active |  |
 | [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active | Point 5 corrected: a skipped Vercel status can appear on a pull request (2026-12-15) |
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
-| [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active |  |
+| [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active in part | The behaviour stands where `shared_releases` is on. How a move is found is replaced at the cleanup by 107.5: by its order version, no longer from the audit log (migration `20261227110000_selection_without_audit`). Point 2's grant is revoked at the cleanup's second part (109.3; migration `20261227120000_audit_log_grant`) |
 | [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
@@ -1128,7 +1128,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 89
 
-*Active.*
+*Active in part. The behaviour stands where `shared_releases` is on. How a move is found (point 1, from the audit log with a 15 s margin) is replaced at the cleanup by 107.5: by its order version (migration `20261227110000_selection_without_audit`). Point 2's grant is revoked at the cleanup's second part (109.3; migration `20261227120000_audit_log_grant`). How it works now: architecture §4.5 and §5.1.*
 
 89. **A move reaches the site without a publish (Einar, 2026-12-12).** On DLD's report that the order set in the CMS wasn't what `/verk` showed (ED-32). Einar in chat, verbatim: "I would also like ordering changes to reach the website without requiring an unrelated entry publication. Investigate the simplest reliable way to achieve this using the existing release infrastructure, avoiding unnecessary releases during consecutive moves. Do not redesign the existing ordering mechanism." On the proposal (the per-minute sweep lists a tenant whose published entries were moved, read from the audit log, once the moves have stopped for 30 s): "Proceed with the proposed sweep-based approach and the 30-second quiet period. Ensure that moves occurring concurrently with release generation cannot be permanently missed and that failed releases remain recoverable." "You are authorized to implement, merge and deploy all approved changes once the relevant checks and reviews pass."
 

@@ -1,6 +1,6 @@
 -- supabase/tests/database/109_housekeeping_release.test.sql
 -- The housekeeping release (spec §5.6 "Withdrawal", §7.2 "Retention"; migration
--- 20261104153000_housekeeping_release): api.worker_tenants_to_release(p_now) also lists an active
+-- 20261104153000_housekeeping_release): the sweep's selection also lists an active
 -- tenant whose latest delivered release withdrew something from the delivered release before it
 -- (an unpublish linked to it, or media the earlier release referenced and it does not), so the
 -- sweep builds the next release at once and the release before the withdrawal expires an hour
@@ -9,6 +9,8 @@
 --
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx): labak entry
 -- c091; labak releases #1 and #2 delivered with the same media (f091, f092); demo has no release.
+-- Since the cleanup (20261227120000_audit_log_grant) the selection asked is api.worker_tenants_to_release_v3,
+-- with the sweep's intervals; the one these rules were built in, api.worker_tenants_to_release, is gone.
 begin;
 \ir _helpers.sql
 select plan(17);
@@ -31,7 +33,7 @@ create function tests.labak_listed(p_now timestamptz default now()) returns bool
 language sql
 set search_path = ''
 as $$
-  select exists (select 1 from api.worker_tenants_to_release(p_now) as t where t.tenant_id = tests.tenant('labak'));
+  select exists (select 1 from api.worker_tenants_to_release_v3(p_now, interval '30 seconds', interval '120 seconds', interval '60 seconds') as t where t.tenant_id = tests.tenant('labak'));
 $$;
 grant execute on function tests.labak_listed(timestamptz) to service_role;
 
@@ -47,14 +49,14 @@ insert into cms.releases (id, tenant_id, number, status, bundle_path, created_at
 -- ---------------------------------------------------------------------------
 -- The definition is replaced in place: same signature, invoker, search_path '', service_role only.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname = 'worker_tenants_to_release'), 1,
-  'worker_tenants_to_release has one definition');
+           where n.nspname = 'api' and p.proname = 'worker_tenants_to_release_v3'), 1,
+  'worker_tenants_to_release_v3 has one definition');
 select is((select count(*)::int from pg_proc p
-           where p.oid = 'api.worker_tenants_to_release(timestamptz)'::regprocedure
+           where p.oid = 'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure
              and not p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=""']), 1,
   'it is still SECURITY INVOKER, stable, with search_path = ''''');
 select is_empty($$ select 1 from pg_proc p
-  where p.oid = 'api.worker_tenants_to_release(timestamptz)'::regprocedure
+  where p.oid = 'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure
     and (not has_function_privilege('service_role', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('anon', p.oid, 'execute')
@@ -62,7 +64,7 @@ select is_empty($$ select 1 from pg_proc p
                     where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'service_role'))) $$,
   'it is still executable by service_role only (and the owner)');
 select tests.act_as(tests.persona('editor_labak'));
-select throws_ok($$ select * from api.worker_tenants_to_release(now()) $$, '42501', null, 'an editor cannot list tenants to release');
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, '42501', null, 'an editor cannot list tenants to release');
 select tests.act_as_owner();
 
 -- ---------------------------------------------------------------------------
@@ -129,7 +131,7 @@ insert into cms.releases (id, tenant_id, number, status, bundle_path, created_at
 insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version, requested_by, status, release_id) values
   (tests.k('e092'), tests.tenant('demo'), tests.entry('c092'), 'unpublish', null, tests.persona('editor_demo'), 'committed', tests.k('a096'));
 select tests.act_as_service();
-select is_empty($$ select * from api.worker_tenants_to_release(now()) where tenant_id = tests.tenant('demo') $$,
+select is_empty($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.tenant('demo') $$,
   'the first delivered release has nothing earlier to withdraw from');
 select tests.act_as_owner();
 delete from cms.publish_requests where id = tests.k('e092');
@@ -137,12 +139,12 @@ update cms.releases set number = 2 where id = tests.k('a096');
 insert into cms.releases (id, tenant_id, number, status, bundle_path, created_at, delivered_at, public_assets) values
   (tests.k('a097'), tests.tenant('demo'), 1, 'delivered', 'demo/releases/1.json', now() - interval '1 hour', now() - interval '1 hour', null);
 select tests.act_as_service();
-select is_empty($$ select * from api.worker_tenants_to_release(now()) where tenant_id = tests.tenant('demo') $$,
+select is_empty($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.tenant('demo') $$,
   'unrecorded media on the earlier release is not a withdrawal');
 select tests.act_as_owner();
 update cms.releases set public_assets = array[tests.k('f099')] where id = tests.k('a097');
 select tests.act_as_service();
-select is((select count(*)::int from api.worker_tenants_to_release(now()) where tenant_id = tests.tenant('demo')), 1,
+select is((select count(*)::int from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') where tenant_id = tests.tenant('demo')), 1,
   'recorded media the later release dropped is');
 
 select * from finish();

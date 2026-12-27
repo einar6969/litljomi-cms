@@ -135,28 +135,38 @@ describe('manual ordering of the demo partners (A12)', () => {
     expect(inBundle(await delivered(), PARTNER, [a.id, b.id, fresh.id])).toEqual([fresh.id, a.id, b.id]);
   });
 
-  it('a move alone lists the tenant for a release once the moves have stopped for 30 s (ED-32)', async () => {
+  // Since the cleanup (20261227110000_selection_without_audit) the selection reads a move as shared state
+  // only, where the tenant's switch `shared_releases` is on; the audit log is not read.
+  it('a move alone lists the tenant once it is 30 s old where its switch is on, and waits for the next release where it is off', async () => {
     const listedAt = async (seconds: number) =>
       withTx('service', async (w) => {
-        const { rows } = await w.query<{ tenant_id: string }>('select tenant_id from api.worker_tenants_to_release($1)', [
+        const { rows } = await w.query<{ tenant_id: string }>("select tenant_id from api.worker_tenants_to_release_v3($1, '30 seconds', '120 seconds', '60 seconds')", [
           new Date(Date.now() + seconds * 1000),
         ]);
         return rows.some((r) => r.tenant_id === TENANT.demo);
       });
-    const a = await partner('Iota');
-    const b = await partner('Kappa');
-    for (const e of [a, b]) await publish(e);
-    expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([b.id, a.id]);
-    // (Not asserted here: that nothing is listed before the move. The earlier tests' moves were
-    // seconds before this release began, so the 15 s margin rightly still counts them; the
-    // database suite, 124_move_release, checks the margin with a fixed clock.)
+    const switchOff = () => ownerQuery(`delete from cms.feature_switches where feature = 'shared_releases'`);
+    await switchOff();
+    try {
+      const a = await partner('Iota');
+      const b = await partner('Kappa');
+      for (const e of [a, b]) await publish(e);
+      expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([b.id, a.id]);
 
-    // The editor's move, over PostgREST: recorded as entry.moved, read by the worker's selection.
-    await move(a.id, b.id, 'before');
-    expect(await listedAt(0)).toBe(false); // the moves may go on
-    expect(await listedAt(31)).toBe(true);
-    // The release then built (as the sweep's build step builds it) has the new order, with nothing published.
-    expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([a.id, b.id]);
+      // The editor's move, over PostgREST: recorded as entry.moved, and as a new version of the type's order.
+      await move(a.id, b.id, 'before');
+      expect(await listedAt(61)).toBe(false); // the switch is off: the move waits for the next release
+
+      // A switch is the database owner's statement; no API role can write one.
+      await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('shared_releases', $1)`, [TENANT.demo]);
+      expect(await listedAt(0)).toBe(false); // the moves may go on, and a release just began
+      expect(await listedAt(61)).toBe(true);
+      // The release then built (as the sweep's build step builds it) has the new order, with nothing published.
+      expect(inBundle(await delivered(), PARTNER, [a.id, b.id])).toEqual([a.id, b.id]);
+      expect(await listedAt(61)).toBe(false); // it read the order's version
+    } finally {
+      await switchOff();
+    }
   });
 
   it('leaves a type ordered by a field as it was: the bundle lists events by entry id, the view by sortAt', async () => {
