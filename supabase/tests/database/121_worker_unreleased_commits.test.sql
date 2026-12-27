@@ -2,7 +2,7 @@
 -- api.worker_has_unreleased_commits (20261208120000_worker_unreleased_commits.sql; R13): whether a
 -- tenant has committed requests in no release, which the worker asks after a delivered build to
 -- decide on a follow-on build. The same rule as the `committed` column of
--- api.worker_tenants_to_release, for one tenant: an active tenant, status 'committed', no release.
+-- api.worker_tenants_to_release_v3, for one tenant: an active tenant, status 'committed', no release.
 -- Its grants are also counted in 010_catalog and 100_escalation, its return type in 090_api_worker.
 -- The follow-on build itself runs in pipeline.integration.test.ts.
 --
@@ -81,13 +81,13 @@ select tests.act_as_owner();
 update cms.tenants set status = 'suspended' where id = tests.tenant('labak');
 select tests.act_as_service();
 select is(api.worker_has_unreleased_commits(tests.tenant('labak')), false,
-  'labak suspended: false, as worker_tenants_to_release lists only active tenants');
+  'labak suspended: false, as worker_tenants_to_release_v3 lists only active tenants');
 select tests.act_as_owner();
 update cms.tenants set status = 'active' where id = tests.tenant('labak');
 select tests.act_as_service();
 select is(api.worker_has_unreleased_commits(tests.tenant('labak')), true, 'labak active again: true');
 
--- The same answer as worker_tenants_to_release's `committed` rule, for both tenants.
+-- The same answer as worker_tenants_to_release_v3's `committed` rule, for both tenants.
 select set_eq(
   $$ select t.id from cms.tenants t where api.worker_has_unreleased_commits(t.id) $$,
   $$ select t.id from cms.tenants t

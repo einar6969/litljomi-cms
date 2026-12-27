@@ -1,6 +1,6 @@
 -- supabase/tests/database/097_worker_sweep.test.sql
 -- Task 21's sweep functions (spec §6.1, §6.3, §7.4, §8.4; plan Task 21, decision 34.2), as M3-02
--- replaced them: api.worker_tenants_to_release(p_now) and api.worker_deliveries_to_retry(p_now),
+-- replaced them: the selection of tenants (now api.worker_tenants_to_release_v3) and api.worker_deliveries_to_retry(p_now),
 -- selecting by next_attempt_at (the schedule itself is in 102_retry_backoff). Their grants are also
 -- counted in 010_catalog and 100_escalation.
 --
@@ -10,6 +10,8 @@
 -- site s5 and a demo release 1 delivered.
 -- The labak requests are publishes: an unpublish linked to labak's latest delivered release would
 -- list labak for a housekeeping release (20261104153000; tested in 109_housekeeping_release).
+-- Since the cleanup (20261227120000_audit_log_grant) the selection asked is api.worker_tenants_to_release_v3,
+-- with the sweep's intervals; the one these rules were built in, api.worker_tenants_to_release, is gone.
 begin;
 \ir _helpers.sql
 select plan(31);
@@ -53,11 +55,11 @@ insert into cms.sites (id, tenant_id, base_url, revalidate_url, webhook_secret_r
 -- ---------------------------------------------------------------------------
 -- Definitions: invoker, search_path '', service_role only.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname in ('worker_tenants_to_release', 'worker_deliveries_to_retry')
+           where n.nspname = 'api' and p.proname in ('worker_tenants_to_release_v3', 'worker_deliveries_to_retry')
              and not p.prosecdef and p.proconfig = array['search_path=""']), 2,
   'both sweep functions are SECURITY INVOKER with search_path = ''''');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-  where n.nspname = 'api' and p.proname in ('worker_tenants_to_release', 'worker_deliveries_to_retry')
+  where n.nspname = 'api' and p.proname in ('worker_tenants_to_release_v3', 'worker_deliveries_to_retry')
     and (not has_function_privilege('service_role', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('anon', p.oid, 'execute')
@@ -65,39 +67,39 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
                     where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'service_role'))) $$,
   'both are executable by service_role only (and the owner)');
 select tests.act_as(tests.persona('editor_labak'));
-select throws_ok($$ select * from api.worker_tenants_to_release(now()) $$, '42501', null, 'an editor cannot list tenants to release');
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, '42501', null, 'an editor cannot list tenants to release');
 select throws_ok($$ select * from api.worker_deliveries_to_retry(now()) $$, '42501', null, 'an editor cannot list deliveries');
 select tests.act_as_anon();
 select throws_ok($$ select * from api.worker_deliveries_to_retry(now()) $$, '42501', null, 'anon cannot list deliveries');
 select tests.act_as_owner();
 
 -- ---------------------------------------------------------------------------
--- worker_tenants_to_release.
+-- worker_tenants_to_release_v3.
 select tests.act_as_service();
-select results_eq($$ select tenant_id from api.worker_tenants_to_release(now()) $$,
+select results_eq($$ select tenant_id from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$,
   $$ values (tests.tenant('labak')), (tests.tenant('demo')) $$,
   'both tenants have a committed request without a release (ordered by tenant id)');
 select tests.act_as_owner();
 update cms.publish_requests set release_id = tests.k('a972') where id = tests.k('e972');
 select tests.act_as_service();
-select results_eq($$ select tenant_id from api.worker_tenants_to_release(now()) $$, $$ values (tests.tenant('demo')) $$,
+select results_eq($$ select tenant_id from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, $$ values (tests.tenant('demo')) $$,
   'a linked request and a pending one do not count');
 select tests.act_as_owner();
 update cms.tenants set status = 'suspended' where id = tests.tenant('demo');
 select tests.act_as_service();
-select is_empty($$ select * from api.worker_tenants_to_release(now()) $$, 'a suspended tenant is not released');
+select is_empty($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, 'a suspended tenant is not released');
 select tests.act_as_owner();
 update cms.tenants set status = 'active' where id = tests.tenant('demo');
 update cms.publish_requests set status = 'failed' where id = tests.k('e973');
 select tests.act_as_service();
-select is_empty($$ select * from api.worker_tenants_to_release(now()) $$, 'only committed requests count');
+select is_empty($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, 'only committed requests count');
 
 -- ---------------------------------------------------------------------------
 -- Parameters: the clock is required.
 select throws_ok($$ select * from api.worker_deliveries_to_retry(null) $$, '22023', 'p_now is required',
   'worker_deliveries_to_retry: a null clock is refused (22023)');
-select throws_ok($$ select * from api.worker_tenants_to_release(null) $$, '22023', 'p_now is required',
-  'worker_tenants_to_release: a null clock is refused (22023)');
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(null, interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, '22023', 'p_now is required',
+  'worker_tenants_to_release_v3: a null clock is refused (22023)');
 
 -- No rows yet: labak's release 2 was delivered just now (within 5 minutes), demo's an hour ago.
 select results_eq($$ select release_id, site_id, notify_status, notify_attempts, live_status from api.worker_deliveries_to_retry(now()) $$,
@@ -216,7 +218,7 @@ select is_empty($$ select a.attname from pg_proc p join pg_namespace n on n.oid 
 select is((select provolatile::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'api' and p.proname = 'worker_deliveries_to_retry'), 's', 'worker_deliveries_to_retry is stable');
 select is((select provolatile::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname = 'worker_tenants_to_release'), 's', 'worker_tenants_to_release is stable');
+           where n.nspname = 'api' and p.proname = 'worker_tenants_to_release_v3'), 's', 'worker_tenants_to_release_v3 is stable');
 
 select * from finish();
 rollback;

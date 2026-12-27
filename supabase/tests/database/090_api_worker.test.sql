@@ -118,8 +118,6 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- M3-11 (107_preview_endpoint).
             ('worker_preview_tenant', 'uuid'),
             ('worker_preview_draft', 'jsonb'),
-            -- Task 21 (097_worker_sweep); its unconfirmed_* columns from Thread E (110_housekeeping_retry_hold).
-            ('worker_tenants_to_release', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])'),
             -- M3-02 (102_retry_backoff).
             ('worker_next_attempt_at', 'timestamp with time zone'),
             ('worker_release_retry', 'TABLE(status text, next_attempt_at timestamp with time zone, retries_exhausted boolean)'),
@@ -169,8 +167,6 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_releases_to_open', 'TABLE(release_id uuid, tenant_slug text, release_number integer, bundle_path text, previous_bundle_path text)'),
             ('worker_record_order_proof', 'TABLE(status text, attempts integer)'),
             ('worker_record_delivery_proofs', 'TABLE(entry_id uuid, release_number integer, status text, attempts integer)'),
-            -- The automatic releases (131_auto_releases).
-            ('worker_tenants_to_release_v2', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])'),
             -- Retention by expiry (132_retention_expiry).
             ('worker_release_expiry', 'TABLE(release_id uuid, tenant_id uuid, number integer, today boolean, due text, unsettled uuid[], successor_number integer, successor_delivered_at timestamp with time zone, previous boolean, public_assets uuid[])'),
             ('worker_release_expiry_preview', 'TABLE(release_id uuid, tenant_id uuid, tenant_slug text, release_number integer, successor_number integer, successor_delivered_at timestamp with time zone, reason text, unsettled_site_ids uuid[], asset_ids uuid[], today boolean)'),
@@ -185,7 +181,9 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             ('worker_commit_redeliver', 'text'), ('worker_prove_again', 'integer'),
             -- One expiry alert per site and outage (137_expiry_alert_per_outage).
             ('worker_sites_last_confirmed', 'TABLE(site_id uuid, release_id uuid, release_number integer)'),
-            -- The selection without the audit log (138_selection_without_audit).
+            -- The sweep's selection of tenants: Task 21's (097_worker_sweep), with Thread E's unconfirmed_* columns
+            -- (110_housekeeping_retry_hold) and the automatic releases (131_auto_releases), since the cleanup without
+            -- the audit log (124_move_release, 139_audit_log_grant).
             ('worker_tenants_to_release_v3', 'TABLE(tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_number integer, unconfirmed_site_ids uuid[])') $$,
   'worker and admin functions: return types, and no others');
 select is((select pg_catalog.pg_get_function_arguments('api.worker_claim_requests(integer)'::regprocedure)),

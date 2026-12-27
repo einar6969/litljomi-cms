@@ -408,10 +408,10 @@ select is(tests.unconfirmed(0), 'ua#2 ub#2 ud#2 ug#2',
   'at the hour: an unsettled site of a release that withdrew an entry or a file, housekeeping or not; not one that withdrew nothing, is confirmed, or whose site came later');
 select is(tests.unconfirmed(1), 'ua#2 ub#2 uc#2 ud#2 ug#2', 'each at its own hour');
 select results_eq($$ select * from api.worker_unconfirmed_withdrawals(tests.at(0)) where tenant_id = tests.id('ub') $$,
-  $$ select * from api.worker_tenants_to_release_v2(tests.at(0), '30 s', '120 s', '60 s') where tenant_id = tests.id('ub') $$, 'and the very row the housekeeping listing names');
+  $$ select * from api.worker_tenants_to_release_v3(tests.at(0), '30 s', '120 s', '60 s') where tenant_id = tests.id('ub') $$, 'and the very row the housekeeping listing names');
 select is((select bool_and(api.worker_mark_withdrawal_alerted(tests.id(k || '/2'), tests.id(k || '/s1'), tests.at(0))) from unnest(array['ua', 'ub', 'ud', 'ug']) k), true, 'marked');
 select is(tests.unconfirmed(1), 'uc#2', 'a marked site is not named again');
-select is((select count(*)::int from api.worker_tenants_to_release_v2(tests.at(1), '30 s', '120 s', '60 s')
+select is((select count(*)::int from api.worker_tenants_to_release_v3(tests.at(1), '30 s', '120 s', '60 s')
            where tenant_id in (tests.id('ub'), tests.id('ud')) and unconfirmed_site_ids is null), 2, 'nor by the housekeeping listing, which goes on listing the tenants');
 select is((select last_error -> 'withdrawals' #>> '{0,entryId}' from cms.site_deliveries where release_id = tests.id('ua/2')), 'kept', 'the mark leaves the stored checks as they were');
 select results_eq($$ select notify_status, live_status, notify_attempts, next_attempt_at, last_error - 'withdrawal_alerted' from cms.site_deliveries where release_id = tests.id('ug/2') $$,

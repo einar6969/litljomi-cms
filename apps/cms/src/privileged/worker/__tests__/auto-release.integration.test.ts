@@ -2,7 +2,7 @@
 // and 20261227110000_selection_without_audit; spec §7.1; docs/plans/publishing-architecture.md,
 // section 3.5, stage 4a, and the cleanup): what the sweep's selection lists before and after real
 // builds, with the switch `shared_releases` on for the demo tenant alone. The clock's rules are in the
-// database suite (131_auto_releases, 138_selection_without_audit); here the editor saves over the Data
+// database suite (131_auto_releases, 124_move_release); here the editor saves over the Data
 // API, the worker builds, and the selection is asked as the sweep asks it.
 //
 // The demo tenant keeps whatever earlier files left: a request, a withdrawal or a move they made is

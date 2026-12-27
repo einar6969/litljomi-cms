@@ -1,6 +1,6 @@
 -- supabase/tests/database/110_housekeeping_retry_hold.test.sql
 -- The housekeeping hold (spec §7.2 "Housekeeping release", §7.4; migration
--- 20261104160000_housekeeping_retry_hold): api.worker_tenants_to_release(p_now) does not list a
+-- 20261104160000_housekeeping_retry_hold): the sweep's selection does not list a
 -- tenant for its housekeeping release while a site's delivery of the withdrawing release is
 -- unsettled (first live check not recorded, or a retry scheduled), for at most one hour after that
 -- release's delivery. A newly committed request still lists the tenant at once. When the hour ends
@@ -11,6 +11,8 @@
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx): labak entry
 -- c101; labak release #1 delivered two hours ago with media f101, #2 (D) delivered at T = now()
 -- with an unpublish of c101 linked; active sites b101, b102 and an inactive site b103.
+-- Since the cleanup (20261227120000_audit_log_grant) the selection asked is api.worker_tenants_to_release_v3,
+-- with the sweep's intervals; the one these rules were built in, api.worker_tenants_to_release, is gone.
 begin;
 \ir _helpers.sql
 select plan(30);
@@ -34,7 +36,7 @@ returns table (tenant_id uuid, unconfirmed_release_id uuid, unconfirmed_release_
 language sql
 set search_path = ''
 as $$
-  select * from api.worker_tenants_to_release(now() + pg_catalog.make_interval(mins => p_minutes)) as t
+  select * from api.worker_tenants_to_release_v3(now() + pg_catalog.make_interval(mins => p_minutes), interval '30 seconds', interval '120 seconds', interval '60 seconds') as t
   where t.tenant_id = tests.tenant('labak');
 $$;
 grant execute on function tests.labak_row(int) to service_role;
@@ -75,11 +77,11 @@ insert into cms.publish_requests (id, tenant_id, entry_id, action, draft_version
 -- The definition: created again with the new columns, still invoker, stable, search_path '',
 -- service_role only.
 select is((select count(*)::int from pg_proc p
-           where p.oid = 'api.worker_tenants_to_release(timestamptz)'::regprocedure
+           where p.oid = 'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure
              and not p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=""']), 1,
-  'worker_tenants_to_release is SECURITY INVOKER, stable, with search_path = ''''');
+  'worker_tenants_to_release_v3 is SECURITY INVOKER, stable, with search_path = ''''');
 select is_empty($$ select 1 from pg_proc p
-  where p.oid = 'api.worker_tenants_to_release(timestamptz)'::regprocedure
+  where p.oid = 'api.worker_tenants_to_release_v3(timestamptz, interval, interval, interval)'::regprocedure
     and (not has_function_privilege('service_role', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('anon', p.oid, 'execute')
@@ -87,9 +89,9 @@ select is_empty($$ select 1 from pg_proc p
                     where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'service_role'))) $$,
   'it is executable by service_role only (and the owner)');
 select tests.act_as(tests.persona('editor_labak'));
-select throws_ok($$ select * from api.worker_tenants_to_release(now()) $$, '42501', null, 'an editor cannot list tenants to release');
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(now(), interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, '42501', null, 'an editor cannot list tenants to release');
 select tests.act_as_service();
-select throws_ok($$ select * from api.worker_tenants_to_release(null) $$, '22023', 'p_now is required', 'p_now is required');
+select throws_ok($$ select * from api.worker_tenants_to_release_v3(null, interval '30 seconds', interval '120 seconds', interval '60 seconds') $$, '22023', 'p_now is required', 'p_now is required');
 
 -- ---------------------------------------------------------------------------
 -- The first live check is not recorded yet: held.
