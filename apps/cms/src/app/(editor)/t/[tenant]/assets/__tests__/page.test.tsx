@@ -118,6 +118,8 @@ describe('the library page', () => {
   it("lists the tenant's files that are not taken out, newest first, the first 60 and one more", async () => {
     const html = await render();
     expect(html).toContain(`<h1>${t.library.title}</h1>`);
+    // No file's panel open: the switch for automatic releases is not asked.
+    expect(db.queries.some((q) => q.table === 'rpc:feature_enabled')).toBe(false);
     expect(listQuery().calls).toEqual([
       ['select', 'id, filename, mime, kind, width, height, bytes, created_at, default_alt, thumb_path'],
       ['eq', 'tenant_id', TENANT.id],

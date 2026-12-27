@@ -465,7 +465,7 @@ export const is = {
       cropsVary: 'Skurðurinn fer eftir stærð skjásins; þetta eru dæmi.',
       // The focal point belongs to the file. `focalShared` while the tenant's automatic releases are off (switch
       // `shared_releases`): it reaches the site with the next publish of anything. `focalSharedSoon` once they are
-      // on (stage 4b, docs/plans/publishing-architecture.md); a DRAFT, for Einar's approval with the activation.
+      // on (stage 4b, docs/plans/publishing-architecture.md); approved with the activation (decision 109).
       focalShared: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum næst þegar eitthvað er birt.',
       focalSharedSoon: 'Þungamiðjan fylgir myndinni hvar sem hún er notuð og birtist á vefnum innan fárra mínútna.',
       edit: 'Breyta',
@@ -813,7 +813,7 @@ export const is = {
       saved: 'Breytingar vistaðar',
       // Only for a file used on the site. `nextPublish` while the tenant's automatic releases are off (switch
       // `shared_releases`); `liveSoon` once they are on and a changed file reaches the site by itself (stage 4b,
-      // docs/plans/publishing-architecture.md). `liveSoon` is a DRAFT, for Einar's approval with the activation.
+      // docs/plans/publishing-architecture.md). `liveSoon` approved with the activation (decision 109).
       nextPublish: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum næst þegar eitthvað er birt.',
       liveSoon: 'Breytingar á myndatexta, ljósmyndara og þungamiðju birtast á vefnum innan fárra mínútna.',
       original: 'Opna upprunalegu skrána (í nýjum flipa)',
