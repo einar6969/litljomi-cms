@@ -1,4 +1,4 @@
--- supabase/tests/database/138_selection_without_audit.test.sql
+-- supabase/tests/database/140_selection_without_audit.test.sql
 -- The selection stops reading the audit log (20261227110000_selection_without_audit.sql; decision 107,
 -- points 5 and 7; decision 109, point 3; docs/plans/publishing-architecture.md, section 6, "Cleanup"):
 -- api.worker_tenants_to_release_v3(p_now, p_quiet, p_max_wait, p_min_interval) is v2 less the audit
