@@ -1,6 +1,6 @@
 # Publishing architecture: decision and staged plan
 
-**Status: approved by Einar on 2026-12-20 (decision 107). Stages 0, 1, 2a, 3a, 4a and 5 are on production since that day, with no switch on (section 11); the activations (2b, 3b, 3c, 4b) and the cleanup go by decision 109 (2026-12-27), on the revised criteria of section 8; stage 6 waits for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
+**Status: approved by Einar on 2026-12-20 (decision 107); completed on 2026-12-27 by decision 109. Every stage but 6 is live and on for every tenant (section 11); stage 6 waits for his separate approval.** When the initiative closes, its outcome goes to the architecture, `status.md` and `history.md`, and this file is deleted.
 
 The publication history and timeline redesign is a separate initiative. It reads what this one records and is not planned here.
 
@@ -483,7 +483,7 @@ Trying things is done on `demo` or a local stack only.
 
 **The table above is no longer what an activation waits for, and its periods and counts were not met.** On 2026-12-27 Einar replaced them with the controlled verification below and accepted the shorter real-world observation explicitly. What production showed until then: 17 releases since 2a (`demo` 15, TORT 2), about six second looks, all agreeing, and 21 releases named by the expiry rule over four tenants, with no invariant broken but none naming a file.
 
-**How each step runs.** `demo` first, with its own switch row, then for all tenants with a row for all. The section 8 queries (after this table) and the invariants' query are read again before each row for all and after it. **If a criterion fails after a row is written, that row is deleted at once** (its stage's rollback, section 6), the work stops there and is reported; the stages already passed stay. A criterion that fails before its row stops the work the same way. **2b and 4b together** (Einar, 2026-12-27): once #256 is deployed, on `demo` the 2b row is written first and its waiting state seen („Bíður eftir vefnum“, then „Birt á vef“, the second look agreeing) before the 4b row a few minutes later; both are verified in that one window, and 2b and 4b are then turned on for all clients together, once both `demo` checks and the section 8 queries pass. **The cleanup's first deploy (#255)** follows straight after 4b is on for all, which is its precondition; its second (#257) may follow on another day. 
+**How each step runs.** `demo` first, with its own switch row, then for all tenants with a row for all. The section 8 queries (after this table) and the invariants' query are read again before each row for all and after it. **If a criterion fails after a row is written, that row is deleted at once** (its stage's rollback, section 6), the work stops there and is reported; the stages already passed stay. A criterion that fails before its row stops the work the same way. **2b and 4b together** (Einar, 2026-12-27): once #256 is deployed, on `demo` the 2b row is written first and its waiting state seen („Bíður eftir vefnum“, then „Birt á vef“, the second look agreeing) before the 4b row a few minutes later; both are verified in that one window, and 2b and 4b are then turned on for all clients together, once both `demo` checks and the section 8 queries pass. **The cleanup's first deploy (#255)** follows straight after 4b is on for all, which is its precondition; its second (#257) may follow tomorrow.
 
 | Activation | Passes when |
 |---|---|
@@ -620,7 +620,7 @@ The history and timeline redesign · release markers and any SDK or site change 
 
 ## 11. Progress
 
-The pull requests hold what was done, the reviews and the checks. All of it on 2026-12-20; times are UTC.
+The pull requests hold what was done, the reviews and the checks. Stages 0–5 on 2026-12-20, the rest on 2026-12-21 and 2026-12-27; times are UTC.
 
 | Stage | State |
 |---|---|
@@ -634,11 +634,11 @@ The pull requests hold what was done, the reviews and the checks. All of it on 2
 | Preparation | 2026-12-21. The whole restore rehearsed (#249). One expiry email per site and outage (#252, merged, **not deployed**: goes out before 3b). Drafts, not merged: 2b's order declarations for DLD and TORT (#250), 4b's two sentences (#251, copy for Einar). 3b's architecture passages drafted and `site-media.sh` written (section 6, stage 3b) |
 | #252 and #250 | Live since 2026-12-27, 18:51, 7bbd60d8: one expiry email per site and outage; DLD's and TORT's ordered pages declared (order proofs in shadow) |
 | 2b built, #251 | Live since 2026-12-27, 20:27, d8f7bdc7 (#254 and #251 through #256): the editor's status reads the proofs behind `status_by_content`; the library's and the image panel's sentences follow `shared_releases` |
-| 3b, 3c | Decision 109's revised criteria. `demo` from 19:28 (3b) and 19:29 (3c): the dry run named a replaced image's release with that file (193) before the row, the invariants held; with the rows, releases 195–198 were deleted an hour after their successors with no further release, taking the removed text, the old caption, a withdrawn entry and the replaced image's file, the current image loading, and no housekeeping release built. **For all tenants since 20:31:47**, together (Einar): the first deletions at 20:32:07 were exactly each client's previous release (DLD 521, LABAK 81, TORT 22), with no files, as the preview said; `site-media.sh` 0 failed on every listed page right after (DLD 837 files, TORT 23, LABAK 171) |
+| 3b, 3c | Decision 109's revised criteria. `demo` from 19:28:45 (3b) and 19:28:59 (3c): the dry run named a replaced image's release with that file (193) before the row, the invariants held; with the rows, releases 195–198 were deleted an hour after their successors with no further release, taking the removed text, the old caption, a withdrawn entry and the replaced image's file, the current image loading, and no housekeeping release built. **For all tenants since 20:31:47**, together (Einar): the first deletions at 20:32:07 were exactly each client's previous release (DLD 521, LABAK 81, TORT 22), with no files, as the preview said; `site-media.sh` 0 failed on every listed page right after (DLD 837 files, TORT 23, LABAK 171) |
 | 2b, 4b | `demo`: 2b's row at 20:27:59; an event changed only through its image's caption by release 200 read „Bíður eftir vefnum“, then „Birt á vef“ once the sweep proved it (20:29:04); 4b's row at 20:30:45, the library's new sentence shown; a caption released by itself within 62 s and proven; a focal point carried by a publish made meanwhile (release 202), with no second release; a move released by itself within 87 s (203) and its order proven; the second look agreed (20:40:04); section 8's queries 1–4 with no row unexplained; no client entry the rule would change. **For all tenants since 20:41:41**, together (Einar); no client had shared state pending, so nothing was released by it |
 | 6 | Waits for Einar (decision 109) |
 
-**The activations are asked for in this order:** 2b, then 3b (`demo` first), 3c, then 4b (`demo` first). What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
+**The activations ran in this order** (decision 109, with Einar's amendments): 3b and 3c on `demo`, 2b and 4b on `demo`, 3b and 3c for all together, 2b and 4b for all together. What has to be ready with each is under its stage in section 6: the client modules' order pages with 2b (prepared: draft #250), the list "Before 3b", and the two sentences with 4b (prepared: draft #251).
 
 ### Resuming
 

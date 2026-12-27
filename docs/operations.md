@@ -827,7 +827,7 @@ Suspending stops publishing, and nothing else (§8.4). A pending request is reje
 
 **A compromised editor: revoke first** (below), before anything else. Then withdraw and suspend if you need to.
 
-**To remove content too, withdraw first, wait for cleanup, then suspend.** The order matters: the sweep skips a suspended tenant, so a withdrawal's housekeeping release would wait until reactivation.
+**To remove content too, withdraw first, wait for cleanup, then suspend.** The order matters: a suspended tenant builds no release, so a withdrawal not yet built would stay public until reactivation. (Once the withdrawing release is delivered, retention by expiry deletes what it replaced whether or not the tenant is suspended, §7.2.)
 
 **Who presses "Taka af vef".** It needs a membership of the tenant, and a platform admin has no content access (§4.5). If Einar has no membership there, add one for this job, using `provision editor`. It's audited as `system.membership.added`. Step 5 takes it off.
 
@@ -837,7 +837,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 
 1. In the CMS, press "Taka af vef" on each entry. Each one reaches "Tekið af vef".
 2. Find the last release that still holds the content. **Several withdrawals may have gone into several releases, so use the last one.** In the console's **Requests**, find the last `unpublish`. In **Releases**, the first release created after it is the last withdrawing release. The release just before that is `<N>`. If anything else is withdrawn later, this step starts again.
-3. Wait for cleanup: about an hour, or about two hours if a site's live check keeps failing (§5.6, §7.2). In **Releases**, a housekeeping release follows the withdrawing one. An hour after it's delivered, release `<N>` is deleted. Only the current and previous releases stay public, so everything older has gone by then too.
+3. Wait for cleanup: release `<N>` is deleted an hour after the last withdrawing release was delivered, once every active site has confirmed it, and two hours after it at most (§5.6, §7.2, retention by expiry). No housekeeping release follows since 2026-12-27. Only the current release stays public after that, so everything older has gone by then too.
 4. Check that release `<N>` has gone. A removed public file answers `400` (decision 52):
 
    ```sh
@@ -861,7 +861,7 @@ pnpm --silent --filter ./tools/cli cli provision editor --email '<address>' --te
 pnpm --silent --filter ./tools/cli cli provision tenant-status --tenant-id '<tenant-id>' --status active --expect-ref '<project-ref>'
 ```
 
-**Verify:** it prints `tenant <tenant-id>: status active`. Publishing resumes with the next request, and the sweep picks up any housekeeping that was waiting. A request rejected during the suspension stays rejected, so the editor presses "Birta" again. Publish and run the check.
+**Verify:** it prints `tenant <tenant-id>: status active`. Publishing resumes with the next request, and the sweep builds anything that was waiting: a withdrawal, or shared state pending (automatic releases). A request rejected during the suspension stays rejected, so the editor presses "Birta" again. Publish and run the check.
 
 ### Revoke an editor
 
