@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatDateTime, formatDayMonth, formatTime, reykjavikParts } from '../icelandic-date';
+import { formatDate, formatDateTime, formatDayHeading, formatDayMonth, formatTime, reykjavikParts } from '../icelandic-date';
 
 describe('the Icelandic dates, in Reykjavík time', () => {
   it('writes a date and time as "16. nóv. 2026, 04:30"', () => {
@@ -29,6 +29,13 @@ describe('the Icelandic dates, in Reykjavík time', () => {
       '15. nóv.',
       '15. des.',
     ]);
+  });
+
+  it('writes a day heading with the whole month, and the year only when it is another', () => {
+    const now = new Date('2026-12-28T12:00:00Z');
+    expect(formatDayHeading('2026-12-22T13:58:00Z', now)).toBe('22. desember');
+    expect(formatDayHeading('2025-12-31T23:59:59Z', now)).toBe('31. desember 2025');
+    expect(formatDayHeading('2026-05-03T00:00:00Z', now)).toBe('3. maí');
   });
 
   it('gives the day without a leading zero and the time with one', () => {

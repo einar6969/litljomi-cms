@@ -84,6 +84,9 @@ type Setup = {
   publish?: PublicationOptions['publish'];
   redeliver?: PublicationOptions['redeliver'];
   loadPublishedVersion?: PublicationOptions['loadPublishedVersion'];
+  /** The last committed request as the page read it with the history, and what reading it again answers. */
+  initialSite?: PublicationStatusRow | null;
+  loadSite?: () => Promise<PublicationStatusRow | null>;
 };
 
 let current: Publication | null = null;
@@ -100,6 +103,7 @@ function Harness(setup: Setup) {
     publish: (id: string, version: number) => (ref.current.publish ?? (async (): Promise<PublishActionResult> => ({ requestId: SENT })))(id, version),
     redeliver: (id: string, version: number) => (ref.current.redeliver ?? (async (): Promise<PublishActionResult> => ({ requestId: SENT })))(id, version),
     unpublish: async (): Promise<PublishActionResult> => ({ requestId: SENT }),
+    loadSite: setup.loadSite && (() => ref.current.loadSite!()),
   }));
   const [initialStatus] = useState(() => status());
   const publication = usePublication({
@@ -109,6 +113,7 @@ function Harness(setup: Setup) {
     publishedVersion: published ? 4 : null,
     fieldLabels: FIELD_LABELS,
     initialStatus,
+    initialSite: setup.initialSite,
     ...loaders,
   });
   current = publication;
@@ -454,7 +459,7 @@ describe('usePublication', () => {
     expect(current!.publishing).toBe(false);
   });
 
-  it('a committed request still undecided, then a newer one refused before its commit: no version is stated, and the reading stops', async () => {
+  it('without a way to read the committed request behind a refused one, no version is stated, and the reading stops', async () => {
     const B = '00000000-0000-4000-8000-0000000000b2';
     const C = '00000000-0000-4000-8000-0000000000c3';
     // A confirmed, as the page opened.
@@ -468,7 +473,7 @@ describe('usePublication', () => {
     answer = row({ request_id: B, latest_request_id: B, requested_at: '2026-12-28T09:14:00Z', sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true });
     await act(async () => void buttons(t.publish.publish)[0]!.click());
     await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
-    expect(current!.siteRow).toBeNull();
+    expect(current!.siteRow?.request_id).toBe(B);
     // The draft changed again, and „Birta“ is free while B is proven: C is this page's own.
     expect(buttons(t.publish.publish)).toHaveLength(0);
     answer = row({ request_id: C, latest_request_id: C, status: 'failed_validation', release_number: null, release_status: null, error: { code: 'invalid', issues: [] } });
@@ -557,5 +562,122 @@ describe('usePublication', () => {
     expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
     expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.retrying);
     expect(q('[data-testid="pub-site"]')!.textContent).not.toContain(t.publish.removed);
+  });
+});
+
+// Decision 111.4: a request that ended before its commit doesn't hide the site's state. The status view
+// shows only the newest request; the committed one behind it comes with the history, or is read again.
+describe('the site behind a request that ended before its commit', () => {
+  const REFUSED = '00000000-0000-4000-8000-0000000000c3';
+  const refused = (id = REFUSED) => row({ request_id: id, latest_request_id: id, status: 'failed_validation', release_number: null, release_status: null, error: { code: 'invalid', issues: [] } });
+  const mark = () => q('[data-testid="pub-site"] .pub-mark')?.textContent;
+  const value = () => q('[data-testid="pub-site"] .pub-val')?.textContent;
+  const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+  it('on load, over a proven publication: „Staðfest“ with its version, and nothing is read again', async () => {
+    const loadSite = vi.fn(async () => row());
+    await renderBar({ status: () => refused(), changed: true, initialSite: row(), loadSite });
+    await wait(120_000);
+    expect(mark()).toBe(c.confirmed);
+    expect(value()).toContain('Útgáfan frá');
+    expect(loadSite).not.toHaveBeenCalled();
+  });
+
+  it('on load, over one still being checked: on its way, then proven without a reload, and then the reading stops', async () => {
+    let site = retrying;
+    const loadSite = vi.fn(async () => site);
+    await renderBar({ status: () => refused(), changed: true, initialSite: retrying, loadSite });
+    expect(mark()).toBe(c.retrying);
+    await wait(10_000);
+    expect(loadSite.mock.calls.length).toBeGreaterThan(2);
+    expect(mark()).toBe(c.retrying);
+    site = row();
+    await wait(5_000);
+    expect(mark()).toBe(c.confirmed);
+    const reads = loadSite.mock.calls.length;
+    await wait(120_000);
+    expect(loadSite).toHaveBeenCalledTimes(reads);
+  });
+
+  it('on load, over a withdrawal: „Tekið af vef“ once it is confirmed, and no version', async () => {
+    await renderBar({ status: () => refused(), published: false, ever: true, initialSite: row({ action: 'unpublish', latest_action: 'unpublish' }), loadSite: async () => null });
+    expect(value()).toContain(t.publish.removed);
+    expect(q('.bar-pill')?.textContent).toBe(c.pill.withdrawn);
+  });
+
+  it('on load, with a request of someone else’s on its way: the version the site has proven', async () => {
+    await renderBar({ status: () => row({ request_id: REFUSED, latest_request_id: REFUSED, status: 'pending', release_number: null, release_status: null }), changed: true, initialSite: row() });
+    expect(mark()).toBe(c.onTheWay);
+    expect(value()).toContain('Útgáfan frá');
+  });
+
+  it('after a refusal on the page: nothing is claimed while it is sent, then the site is read, and followed until it is decided', async () => {
+    let answer = row();
+    let site = retrying;
+    const loadSite = vi.fn(async () => site);
+    await renderBar({ status: () => answer, changed: true, initialSite: row(), loadSite });
+    answer = row({ request_id: SENT, latest_request_id: SENT, status: 'pending', release_number: null, release_status: null });
+    await act(async () => void buttons(t.publish.publish)[0]!.click());
+    await wait(3_000);
+    expect(current!.siteRow).toBeNull();
+    expect(value()).toBe('');
+    expect(loadSite).not.toHaveBeenCalled();
+    answer = refused(SENT);
+    await wait(3_000);
+    expect(current!.answering?.status).toBe('failed_validation');
+    expect(mark()).toBe(c.retrying);
+    site = row();
+    await wait(5_000);
+    expect(mark()).toBe(c.confirmed);
+    expect(value()).toContain('Útgáfan frá');
+  });
+
+  it('a failed read claims nothing, and is made again', async () => {
+    let answers = 0;
+    let answer = row();
+    const loadSite = vi.fn(async () => {
+      if (++answers === 1) throw new Error('offline');
+      return row();
+    });
+    await renderBar({ status: () => answer, changed: true, initialSite: row(), loadSite });
+    answer = refused(SENT);
+    await act(async () => void buttons(t.publish.publish)[0]!.click());
+    await wait(3_500);
+    expect(answers).toBe(1);
+    expect(q('[data-testid="pub-site"] .pub-mark')?.getAttribute('data-tone')).toBe('neutral');
+    await wait(5_000);
+    expect(mark()).toBe(c.confirmed);
+  });
+
+  it('an answer that comes after another request was sent, or the page left, is dropped', async () => {
+    let release: (site: PublicationStatusRow) => void = () => undefined;
+    const loadSite = vi.fn(() => new Promise<PublicationStatusRow>((resolve) => (release = resolve)));
+    let answer = refused();
+    await renderBar({ status: () => answer, changed: true, initialSite: retrying, loadSite });
+    expect(loadSite).toHaveBeenCalledOnce();
+    answer = row({ request_id: SENT, latest_request_id: SENT, status: 'pending', release_number: null, release_status: null });
+    await act(async () => void current!.publishNow());
+    await act(async () => release(row()));
+    await wait(3_000);
+    expect(current!.siteRow).toBeNull();
+    expect(value()).toBe('');
+    // The page gone: the reading ends.
+    answer = refused(SENT);
+    await wait(3_000);
+    const reads = loadSite.mock.calls.length;
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () => release(retrying));
+    await wait(120_000);
+    expect(loadSite).toHaveBeenCalledTimes(reads);
+  });
+
+  it('a publish that could not be sent leaves the site read again, not unknown', async () => {
+    const loadSite = vi.fn(async () => row());
+    await renderBar({ status: () => refused(), changed: true, initialSite: row(), loadSite, publish: async () => ({ error: 'error' }) });
+    await act(async () => void buttons(t.publish.publish)[0]!.click());
+    await wait(3_000);
+    expect(loadSite).toHaveBeenCalledOnce();
+    expect(mark()).toBe(c.confirmed);
   });
 });

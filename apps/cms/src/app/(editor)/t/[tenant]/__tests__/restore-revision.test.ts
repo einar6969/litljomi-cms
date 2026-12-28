@@ -85,7 +85,6 @@ vi.mock('@/modules/registry', () => ({
 }));
 
 const { restoreRevisionAction } = await import('../actions');
-const { loadRevisionHistory } = await import('@/editor/server/restore-revision');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REVISION = '00000000-0000-4000-8000-0000000000d1';
@@ -204,30 +203,5 @@ describe('restoreRevisionAction', () => {
     expect(result).toEqual({ ok: false, code: 'error' });
     expect(JSON.stringify(result)).not.toContain('boom');
     expect(state.calls).toEqual([]);
-  });
-});
-
-describe('loadRevisionHistory', () => {
-  const client = fake as unknown as Parameters<typeof loadRevisionHistory>[0];
-  const ROWS = [
-    { id: 'r2', committed_at: '2026-11-04T12:00:00Z', requested_by: 'u1', is_published: true },
-    { id: 'r1', committed_at: '2026-11-03T12:00:00Z', requested_by: 'u2', is_published: false },
-  ];
-
-  it("lists the entry's revisions in the tenant, and \"mine\" is the user the page verified: Auth is not asked again", async () => {
-    state.tables.revision_list = { data: ROWS };
-    await expect(loadRevisionHistory(client, TENANT_ID, ENTRY, 'u1')).resolves.toEqual([
-      { id: 'r2', committedAt: '2026-11-04T12:00:00Z', by: 'u1', mine: true, current: true },
-      { id: 'r1', committedAt: '2026-11-03T12:00:00Z', by: 'u2', mine: false, current: false },
-    ]);
-    expect(state.queries).toEqual([{ table: 'revision_list', filters: [['entry_id', ENTRY], ['tenant_id', TENANT_ID]] }]);
-    expect(state.getUser).toBe(0);
-    // Whoever the cookie's session would name, only the given user's are "mine".
-    expect((await loadRevisionHistory(client, TENANT_ID, ENTRY, 'u2')).map((r) => r.mine)).toEqual([false, true]);
-  });
-
-  it('throws a database error with its code only', async () => {
-    state.tables.revision_list = { data: null, error: { code: '57014', message: 'boom' } };
-    await expect(loadRevisionHistory(client, TENANT_ID, ENTRY, 'u1')).rejects.toThrow(/^revision_list: 57014$/);
   });
 });

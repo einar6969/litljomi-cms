@@ -114,6 +114,11 @@ export const IN_PROGRESS: Readonly<DisplayState> = Object.freeze({ label: t.publ
 /** Whether a row answers the request `awaiting` (null: none): it is that request, or the view skipped it (M5-01). */
 export const answers = (row: PublicationStatusRow, awaiting: string | null): boolean => awaiting === null || row.request_id === awaiting || row.latest_request_id === awaiting;
 
+const ENDED_BEFORE_COMMIT: ReadonlySet<RequestStatus> = new Set<RequestStatus>(['failed_validation', 'superseded', 'rejected', 'failed']);
+
+/** Whether a request ended before its commit: it changed nothing on the site, and its row says nothing of it. */
+export const endedBeforeCommit = (row: PublicationStatusRow | null): boolean => row !== null && ENDED_BEFORE_COMMIT.has(row.status);
+
 /** True once the state can no longer change without a new request: polling stops. */
 export const isFinal = (state: DisplayState): boolean => state.tone !== 'pending';
 

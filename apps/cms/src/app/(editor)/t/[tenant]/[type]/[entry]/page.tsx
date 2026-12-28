@@ -63,6 +63,6 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const userId = await userRead;
   const loaded = await entryRead;
   if (!loaded) notFound();
-  const restored = (await searchParams)?.[RESTORED_PARAM] === '1';
+  const restored = (await searchParams)?.[RESTORED_PARAM];
   return entryEditor({ tenant, type, client, userId, loaded, restored });
 }

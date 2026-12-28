@@ -25,6 +25,8 @@ const HYDRATION = /error #(418|423|425)\b|hydrat/i;
 /** "2. nóv. 2026, 14:30" and "4. okt. 2026": a day, one of the short Icelandic month names, a year, and for a date and time the 24-hour clock. */
 const MONTH = '(jan\\.|feb\\.|mar\\.|apr\\.|maí|jún\\.|júl\\.|ágú\\.|sep\\.|okt\\.|nóv\\.|des\\.)';
 const TIME = /^\d{2}:\d{2}$/;
+/** The history's day heading: "28. desember", with the year only when it is another. */
+const DAY = /^\d{1,2}\. (janúar|febrúar|mars|apríl|maí|júní|júlí|ágúst|september|október|nóvember|desember)( \d{4})?$/;
 const DATE = new RegExp(`^\\d{1,2}\\. ${MONTH} \\d{4}$`);
 
 /** The errors a page writes to its console or throws, from now on. */
@@ -62,7 +64,7 @@ test('a full load of an entry page with a history, and of the media library, hyd
   await openHistory(page);
   await expect(revisions).toHaveCount(1);
   await expect(revisions.first().locator('time')).toHaveText(TIME);
-  await expect(page.getByTestId('history-panel').getByRole('heading', { level: 3 }).first()).toHaveText(DATE);
+  await expect(page.getByTestId('history-panel').getByRole('heading', { level: 3 }).first()).toHaveText(DAY);
 
   // The media library, in the list view, with one file so that a date is on the page.
   const chooser = page.waitForEvent('filechooser');

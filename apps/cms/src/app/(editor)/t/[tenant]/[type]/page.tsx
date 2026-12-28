@@ -111,7 +111,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       // Gone, or in the trash, between the two reads: as when there is none. And only an entry marked
       // a singleton is the type's page: for a lone ordinary entry the action answers, as it always has.
       if (loaded && loaded.entry.status !== 'archived' && loaded.entry.singleton === true) {
-        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM] === '1' });
+        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM] });
       }
     }
     return (
@@ -130,7 +130,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const intro = item?.intro;
   const introType = intro && getType(tenant.slug, intro.type);
   const introRead =
-    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM] === '1' })) : null;
+    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM] })) : null;
   introRead?.catch(() => undefined);
   const list = client
     .from('entry_list')

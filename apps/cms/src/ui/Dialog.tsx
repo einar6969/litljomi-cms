@@ -26,9 +26,11 @@ type Props = {
   tools?: ReactNode;
   /**
    * A second step inside the dialog, and the way back from it, in the heading's place. While it is
-   * given, Escape (and a phone's back gesture) goes back too, rather than close the dialog.
+   * given, Escape (and a phone's back gesture) goes back too, rather than close the dialog, but not
+   * while locked. `titled`: the step has a heading of its own, which stays under the way back and takes
+   * the focus.
    */
-  back?: { label: string; onBack: () => void };
+  back?: { label: string; onBack: () => void; titled?: boolean };
   /** Called once the dialog has closed and its exit has run: the caller unmounts it then. */
   onClosed: () => void;
   /** The control that opened the dialog: it takes the focus back as the dialog closes. */
@@ -70,7 +72,10 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
     if (!lockedRef.current) leave(giveFocusBack);
   };
   /** Escape, or the platform's way to dismiss a dialog. */
-  const dismiss = () => (back ? back.onBack() : close());
+  const dismiss = () => {
+    if (!back) close();
+    else if (!lockedRef.current) back.onBack();
+  };
   // A dialog opened from this one (the library, from an image's panel) is its child to React, though it
   // stands beside it in the page: React hands its events on to this one, and they are not this one's.
   const own = (target: EventTarget) => dialog.current?.contains(target as Node) ?? false;
@@ -94,12 +99,14 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
     // Once, as it opens.
   }, []);
 
-  // Into the second step: the control that opened it is gone, and the way back takes the focus.
+  // Into the second step: the control that opened it is gone, and the way back (or the step's heading) takes the focus.
   const stepped = back !== undefined;
+  const titled = back?.titled === true;
   const backButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (stepped) backButton.current?.focus();
-  }, [stepped]);
+    if (stepped) (titled ? heading : backButton).current?.focus();
+  }, [stepped, titled]);
 
   return createPortal(
     <dialog
@@ -130,20 +137,22 @@ export function Dialog({ title, sub, shape = 'simple', icon, tools, back, onClos
         downOnBackdrop.current = false;
       }}
     >
-      <div className="dlg-head">
+      <div className="dlg-head" data-titled={titled || undefined}>
         {icon ? (
           <span className="dlg-tile" data-danger={icon.danger || undefined}>
             <Icon name={icon.name} />
           </span>
         ) : null}
         {back ? (
-          <button ref={backButton} type="button" className="btn btn-quiet dlg-back" onClick={back.onBack}>
+          <button ref={backButton} type="button" className="btn btn-quiet dlg-back" disabled={locked} onClick={back.onBack}>
             <Icon name="chevronLeft" size={20} />
             {back.label}
           </button>
         ) : null}
-        <div className={back ? 'dlg-title sr-only' : 'dlg-title'}>
-          <h2 id={titleId}>{title}</h2>
+        <div className={back && !titled ? 'dlg-title sr-only' : 'dlg-title'}>
+          <h2 id={titleId} ref={heading} tabIndex={titled ? -1 : undefined}>
+            {title}
+          </h2>
           {sub ? (
             <p id={subId} className="help">
               {sub}
