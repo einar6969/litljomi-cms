@@ -21,6 +21,8 @@ const fake = {
     const chain = {
       select: () => chain,
       eq: (column: string, value: unknown) => (query.filters.push([column, value]), chain),
+      order: () => chain,
+      limit: async () => ({ data: null, error: null, ...state.tables[table] }),
       maybeSingle: async () => ({ data: null, error: null, ...state.tables[table] }),
     };
     return chain;
@@ -40,7 +42,7 @@ vi.mock('@/lib/worker-trigger', () => ({
   },
 }));
 
-const { requestPublishAction, requestRedeliverAction, requestUnpublishAction } = await import('../publish-actions');
+const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REQUEST = '00000000-0000-4000-8000-0000000000d1';
@@ -219,5 +221,39 @@ describe('requestRedeliverAction', () => {
       await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: code });
     }
     expect(state.after).toEqual([]);
+  });
+});
+
+describe('entrySiteLinkAction', () => {
+  // A type of the registered module with a page of its own on the site.
+  const paged = Object.keys(module_.site).find((name) => module_.site[name]?.path) ?? null;
+
+  it('signed out: null, and nothing is read', async () => {
+    state.user = null;
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+    expect(state.queries).toEqual([]);
+  });
+
+  it("another tenant's entry, which RLS hides, or a tenant not the editor's: null", async () => {
+    state.tables.entry_list = { data: null };
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name, slug: 'frett' } };
+    state.tables.my_tenants = { data: null };
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+    expect(state.queries.some((q) => q.table === 'tenant_sites')).toBe(false);
+  });
+
+  it('a malformed id or a failed read: null', async () => {
+    await expect(entrySiteLinkAction('x')).resolves.toBeNull();
+    state.tables.entry_list = { error: { code: 'XX000', message: 'boom' } };
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+  });
+
+  it.skipIf(paged === null)("the entry's address on the tenant's site, by its slug now", async () => {
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: paged, slug: 'frett-um-vorid' } };
+    state.tables.tenant_sites = { data: [{ base_url: 'https://vefur.example' }] };
+    const url = await entrySiteLinkAction(ENTRY);
+    expect(url).toMatch(/^https:\/\/vefur\.example\//);
+    expect(state.queries.find((q) => q.table === 'tenant_sites')?.filters).toEqual([['tenant_id', TENANT_ID], ['active', true]]);
   });
 });

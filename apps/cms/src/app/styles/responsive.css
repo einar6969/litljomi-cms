@@ -365,6 +365,11 @@
       flex: 1;
     }
 
+    /* The foot's line under the summary says what the lines say themselves: the strip steps aside, as in the column. */
+    .bar-strip[data-lined] {
+      display: none;
+    }
+
     /* „Opna á vef“ is the summary line's icon here. */
     .bar-acts .bar-open-btn,
     .bar-dock[data-single] .bar-acts {

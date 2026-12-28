@@ -135,7 +135,7 @@ const c = t.publish.controls;
 function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
   return (
     <span className={flag ? 'pub-mark pub-flag' : 'pub-mark'} data-tone={mark.tone}>
-      {mark.tone === 'pending' ? <span className="spin" aria-hidden="true" /> : <Icon name={mark.tone === 'ok' ? 'check' : 'warning'} />}
+      {mark.tone === 'pending' ? <span className="spin" aria-hidden="true" /> : mark.tone === 'neutral' ? null : <Icon name={mark.tone === 'ok' ? 'check' : 'warning'} />}
       {mark.label}
     </span>
   );
@@ -351,8 +351,17 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       const target = e.target as Node;
       held.current = (dock.current?.contains(target) ?? false) || (sheet.current?.contains(target) ?? false) || (target instanceof Element && target.closest('.pub-retry') !== null);
     };
+    // A press elsewhere is the editor's own move: no later change of state pulls the focus back.
+    const away = (e: Event) => {
+      const target = e.target as Node;
+      if (!(dock.current?.contains(target) || sheet.current?.contains(target) || (target instanceof Element && target.closest('.pub-retry')))) held.current = false;
+    };
     document.addEventListener('focusin', note);
-    return () => document.removeEventListener('focusin', note);
+    document.addEventListener('pointerdown', away);
+    return () => {
+      document.removeEventListener('focusin', note);
+      document.removeEventListener('pointerdown', away);
+    };
   }, []);
   const retry = (
     <span className="pub-retry">
@@ -365,9 +374,12 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     if (!held.current || (open !== null && open !== 'publication')) return;
     const lost = document.activeElement === null || document.activeElement === document.body;
     if (!lost) return;
-    const within = open === 'publication' ? sheetActs.current : dock.current?.querySelector('.bar-acts');
-    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button') ?? [])];
-    (candidates.find((el) => el.getClientRects().length > 0) ?? candidates[0])?.focus();
+    // The new primary action, the last in its row (after „Forskoða“); on a phone with nothing to do,
+    // the row's „Opna á vef“ icon. Never the line that opens „Birting“.
+    const within = open === 'publication' ? sheetActs.current : dock.current;
+    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button:not(.bar-sum)') ?? [])];
+    const seen = candidates.filter((el) => el.getClientRects().length > 0);
+    (seen.at(-1) ?? candidates.at(-1))?.focus();
   }, [actionKey, open]);
   const { site, note } = controls;
   // Below 1024 px: nothing to do is one row, the summary line and „Opna á vef“ as an icon.

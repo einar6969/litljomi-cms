@@ -330,18 +330,27 @@ export function EntryForm({
   // the first publish locks it (decision 81), so once this page sees its first publish committed the
   // address is read again, and then stays.
   const [siteAddress, setSiteAddress] = useState(siteUrl);
+  // Read once it has answered; a read that fails (or answers nothing) is tried once more.
   const addressRead = useRef(published);
+  const addressTries = useRef(0);
+  const [addressRetry, setAddressRetry] = useState(0);
   useEffect(() => {
-    if (!publication.published || addressRead.current) return;
-    addressRead.current = true;
+    if (!publication.published || addressRead.current || addressTries.current >= 2) return;
+    addressTries.current += 1;
     let live = true;
+    const again = () => live && addressTries.current < 2 && setAddressRetry((n) => n + 1);
     readSiteLink(entryId)
-      .then((url) => live && url !== null && setSiteAddress(url))
-      .catch(() => undefined);
+      .then((url) => {
+        if (!live) return;
+        if (url === null) return again();
+        addressRead.current = true;
+        setSiteAddress(url);
+      })
+      .catch(again);
     return () => {
       live = false;
     };
-  }, [publication.published, entryId, readSiteLink]);
+  }, [publication.published, entryId, readSiteLink, addressRetry]);
 
   // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
   // differs from what is published once an edit is typed, not only once it is saved.
