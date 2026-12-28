@@ -107,7 +107,8 @@ export function usagePill(
   proof: Read<StatusSummary>,
 ): { label: string; tone: BadgeTone } {
   if (!in_published) return { label: t.library.usage.draft, tone: 'neutral' };
-  if (file !== undefined && file.tracked && (file.state === 'pending' || file.state === 'problem' || file.state === 'unconfirmed') && file.read_at === null) return { label: t.library.usage.pending, tone: 'pending' };
+  // Not `unconfirmed`: left out, the change is tried no more, and the entry's own state says why.
+  if (file !== undefined && file.tracked && (file.state === 'pending' || file.state === 'problem') && file.read_at === null) return { label: t.library.usage.pending, tone: 'pending' };
   if (proof.ok && proof.value.reconciling.has(entry_id)) return { label: t.library.usage.pending, tone: 'pending' };
   return usageState({ entry_id, in_draft: false, in_published }, proof);
 }

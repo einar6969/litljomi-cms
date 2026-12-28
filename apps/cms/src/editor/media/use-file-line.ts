@@ -8,7 +8,7 @@ import { usePolled } from './use-polled';
 
 /**
  * The line after a save of one file's focal point outside its panel (an image's panel in an entry's
- * form; stage 6): `saved(version)` after each save, with the version `api.save_asset_details` returned.
+ * form; stage 6): `saved(version)` after each save, with the version `api.save_asset_detail_fields` returned.
  * The file's state is read as the library's panel reads it (`api.asset_publication`), only where the
  * tenant's automatic releases are on (`enabled`); until a read says the site shows the file, the line
  * is the save alone, so nothing is claimed that has not been read.

@@ -2,7 +2,7 @@
 // docs/plans/publishing-architecture.md, section 3.7). No I/O.
 //
 // A panel keeps the chain of versions it produced itself: the file's details version when it opened,
-// then each version a save (`api.save_asset_details`) or an undo (`api.restore_asset_details`)
+// then each version a save (`api.save_asset_detail_fields`) or an undo (`api.restore_asset_details`)
 // returned, with the five values (focal point, default alt text, caption, credit) as it last saved
 // them. A field's undo puts back only that field's earlier value and sends the other fields as the
 // panel last saved them, guarded by the latest version of the chain. The database applies it only
