@@ -440,11 +440,12 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
     await shoot(page, 'history');
 
-    await revisions.nth(1).getByRole('button', { name: t.editor.history.restore }).click();
-    await expect(page.getByText(t.editor.history.confirm)).toBeVisible();
-    await shoot(page, 'history-confirm');
-    await page.getByRole('button', { name: t.editor.history.confirmRestore }).click();
-    await expect(page.getByText(t.editor.history.restored)).toBeVisible(SAVED);
+    await revisions.nth(1).getByRole('button').first().click();
+    const restore = page.getByTestId('version-comparison').getByRole('button', { name: t.editor.history.restore });
+    await expect(restore).toBeVisible();
+    await shoot(page, 'history-version');
+    await restore.click();
+    await expect(page.getByText(t.editor.history.restored.split('{when}')[1]!)).toBeVisible(SAVED);
     await shoot(page, 'form-restored');
 
     await unpublishFromBar(page);

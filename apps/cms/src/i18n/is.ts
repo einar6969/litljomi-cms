@@ -638,6 +638,8 @@ export const is = {
       goneOne: '{n} mynd er ekki lengur til og kemur ekki aftur. Sætið hennar verður autt í uppkastinu: fjarlægðu það eða veldu aðra mynd áður en þú birtir.',
       goneMany: '{n} myndir eru ekki lengur til og koma ekki aftur. Sætin þeirra verða auð í uppkastinu: fjarlægðu þau eða veldu aðrar myndir áður en þú birtir.',
       goneBoth: '{images} og {entries} eru ekki lengur til. Veldu aðrar áður en þú birtir.',
+      goneBothImagesOne: '{n} mynd',
+      goneBothImagesMany: '{n} myndir',
       imageGone: 'Myndin er ekki lengur til.',
       fileGone: 'Skjalið er ekki lengur til.',
       entryGone: 'Færslan er ekki lengur til.',

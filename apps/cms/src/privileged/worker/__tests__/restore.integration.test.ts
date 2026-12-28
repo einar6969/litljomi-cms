@@ -16,6 +16,7 @@ import { PERSONAS, TENANT } from '../../../../../../tests/integration/src/fixtur
 import { closeAll, ownerQuery, withTx } from '../../../../../../tests/integration/src/sql.ts';
 import { buildRelease } from '../build-release';
 import { processRequestById } from '../process-request';
+import { compareRevision } from '@/editor/server/compare-revision';
 import { loadRevisionHistory, restoreRevision } from '@/editor/server/restore-revision';
 
 let editor: SupabaseClient<any, 'api'>;
@@ -118,11 +119,24 @@ describe('restore from a revision (M2-16)', () => {
       { id: rev1!.id, committedAt: expect.any(String), by: me, mine: true, current: false },
     ]);
 
+    // The comparison: v1 beside the published v2 and the draft, at the versions the restore is bound to.
+    expect(await compareRevision(editor, id, rev1!.id)).toEqual({
+      ok: true,
+      draftVersion: version,
+      schemaVersion: 2,
+      dropsFields: false,
+      version: v1,
+      newest: { revisionId: rev2!.id, published: true, data: v2 },
+      draft: v2,
+      files: {},
+      entries: {},
+    });
+
     // Restore v1: a normal versioned save of its data into the draft.
-    expect(await restoreRevision(editor, id, rev1!.id, version - 1)).toEqual({ ok: false, code: 'version_conflict' });
+    expect(await restoreRevision(editor, id, rev1!.id, version - 1, 2)).toEqual({ ok: false, code: 'version_conflict' });
     // A restore that did not save recorded nothing.
     expect(await restores(id)).toEqual([]);
-    const restored = await restoreRevision(editor, id, rev1!.id, version);
+    const restored = await restoreRevision(editor, id, rev1!.id, version, 2);
     expect(restored).toEqual({ ok: true, version: version + 1 });
     expect(await detail(id)).toEqual({ data: v1, schema_version: 2, draft_version: version + 1 });
     // The activity record: who restored, from which publication, and the draft version that resulted.
@@ -164,11 +178,13 @@ describe('restore from a revision (M2-16)', () => {
     expect(listed.error).toBeNull();
     expect(listed.data).toEqual([]);
     expect(await loadRevisionHistory(other, TENANT.demo, id, await userIdOf(other))).toEqual([]);
-    expect(await restoreRevision(other, id, rev!.id, version)).toEqual({ ok: false, code: 'error' });
+    expect(await restoreRevision(other, id, rev!.id, version, 2)).toEqual({ ok: false, code: 'error' });
+    expect(await compareRevision(other, id, rev!.id)).toEqual({ ok: false, code: 'error' });
 
     // Nor can a revision of one entry be restored into another entry.
     const target = await newNotice();
-    expect(await restoreRevision(editor, target, rev!.id, 1)).toEqual({ ok: false, code: 'error' });
+    expect(await restoreRevision(editor, target, rev!.id, 1, 2)).toEqual({ ok: false, code: 'error' });
+    expect(await compareRevision(editor, target, rev!.id)).toEqual({ ok: false, code: 'error' });
     expect(await detail(target)).toMatchObject({ data: {}, draft_version: 1 });
     expect(await detail(id)).toMatchObject({ data, draft_version: version });
     // The database refuses the same over the Data API, whatever the application checked: another
@@ -190,7 +206,7 @@ describe('restore from a revision (M2-16)', () => {
        values ($1, $2, 1, 1, $3, $4, $5) returning id`,
       [TENANT.demo, id, JSON.stringify({ heading }), heading, PERSONAS.editor_demo.id],
     );
-    const restored = await restoreRevision(editor, id, rev!.id, 1);
+    const restored = await restoreRevision(editor, id, rev!.id, 1, 2);
     expect(restored).toEqual({ ok: true, version: 2 });
     expect(await detail(id)).toEqual({ data: { title: heading }, schema_version: 2, draft_version: 2 });
     const [row] = await ownerQuery<{ schema_version: number; data: unknown }>('select schema_version, data from cms.revisions where id = $1', [rev!.id]);

@@ -1,8 +1,9 @@
 // M2-16: restore from a revision (spec §5.5, §7.1), as editor_demo against the local CMS, the
 // local stack and the demo site (see publish.spec.ts for the worker and site setup). A demo event
 // is published, edited and published again; the history lists both publications, newest first and
-// the live one marked; restoring the first puts its title back in the form (a normal versioned save,
-// nothing published yet), and publishing it delivers the first title under a new revision.
+// the live one marked. Opening the first shows it beside the one on the site (decision 111.2); restoring
+// it from there puts its title back in the form (a normal versioned save, nothing published yet), and
+// publishing it delivers the first title under a new revision.
 import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { t } from '../src/i18n/is';
@@ -65,12 +66,16 @@ test('publish twice, restore the first publication, publish: the site gets the f
   await expect(revisions(page).nth(0)).toContainText(h.byMe);
   await expect(revisions(page).nth(1)).not.toContainText(h.current);
 
-  // Restore the first: asked first, then the form shows its title; the site is unchanged.
-  await revisions(page).nth(1).getByRole('button', { name: h.restore }).click();
-  await expect(history(page)).toContainText(h.confirm);
-  await history(page).getByRole('button', { name: h.confirmRestore }).click();
-  await expect(page).toHaveURL(/[?&]restored=1$/);
-  await expect(page.getByText(h.restored)).toBeVisible();
+  // Open the first: its title beside the site's, and nothing the draft would lose. Restored from there, the
+  // form shows its title; the site is unchanged.
+  await revisions(page).nth(1).getByRole('button').first().click();
+  const comparison = page.getByTestId('history-panel').getByTestId('version-comparison');
+  const titles = comparison.getByTestId('version-field').filter({ hasText: first });
+  await expect(titles).toContainText(second);
+  await expect(comparison.getByTestId('version-lost')).toHaveCount(0);
+  await comparison.getByRole('button', { name: h.restore }).click();
+  await expect(page).toHaveURL(new RegExp(`[?&]restored=${firstRevision}$`));
+  await expect(page.getByText(h.restored.split('{when}')[1]!)).toBeVisible();
   await expect(page.getByLabel(TITLE)).toHaveValue(first);
   expect(await delivered(entryId)).toMatchObject({ title: second });
 

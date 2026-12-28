@@ -16,6 +16,9 @@ function canonical(value: unknown): string {
   ) ?? 'undefined';
 }
 
+/** Whether two stored values are the same, whatever their objects' key order. */
+export const sameValue = (a: unknown, b: unknown): boolean => canonical(a) === canonical(b);
+
 /** A video field's stored value (A11): exactly `{ url, title, still }`. */
 const isVideo = (value: Record<string, unknown>): value is { url: string; title: string; still: Record<string, unknown> | null } =>
   Object.keys(value).length === 3 &&
@@ -105,6 +108,6 @@ function describePair(mine: unknown, theirs: unknown): { mine: string; theirs: s
  */
 export function changedFields(fields: FieldDescriptor[], mine: Record<string, unknown>, theirs: Record<string, unknown>): ChangedField[] {
   return fields
-    .filter((f) => canonical(mine[f.key]) !== canonical(theirs[f.key]))
+    .filter((f) => !sameValue(mine[f.key], theirs[f.key]))
     .map((f) => ({ key: f.key, label: f.label, ...describePair(mine[f.key], theirs[f.key]) }));
 }
