@@ -472,17 +472,17 @@ as $$
     order by u.at desc, u.key collate "C" desc
     limit (select n from member)
   )
-  select ev.at, ev.key, ev.kind, ev.actor, ev.entry_id, e.type, coalesce(ev.title, d.title), e.slug,
-         e.first_published_at, e.archived_at, later.latest, confirmed.at, ev.asset_id, f.filename, f.mime, ev.fields
-  from events ev
-  left join cms.entries e on e.tenant_id = p_tenant_id and e.id = ev.entry_id
-  left join cms.drafts d on d.tenant_id = p_tenant_id and d.entry_id = ev.entry_id
-  left join cms.assets f on f.tenant_id = p_tenant_id and f.id = ev.asset_id
+  select event.at, event.key, event.kind, event.actor, event.entry_id, e.type, coalesce(event.title, d.title), e.slug,
+         e.first_published_at, e.archived_at, later.latest, confirmed.at, event.asset_id, f.filename, f.mime, event.fields
+  from events event
+  left join cms.entries e on e.tenant_id = p_tenant_id and e.id = event.entry_id
+  left join cms.drafts d on d.tenant_id = p_tenant_id and d.entry_id = event.entry_id
+  left join cms.assets f on f.tenant_id = p_tenant_id and f.id = event.asset_id
   left join lateral (
     select not exists (select 1 from cms.publish_requests n
-                       where n.tenant_id = p_tenant_id and n.entry_id = ev.entry_id and n.status = 'committed'
-                         and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (ev.requested_at, ev.id)) as latest
-  ) as later on ev.kind = 'published'
+                       where n.tenant_id = p_tenant_id and n.entry_id = event.entry_id and n.status = 'committed'
+                         and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (event.requested_at, event.id)) as latest
+  ) as later on event.kind = 'published'
   left join lateral (
     -- The publication's own confirmation (rules 1 to 5 above), its own request's or a send again's of the
     -- same revision; null without the evidence.
@@ -496,7 +496,7 @@ as $$
       where sd.tenant_id = ev.tenant_id and sd.release_id = l.id
       having pg_catalog.bool_and(sd.live_status = 'ok' and sd.live_confirmed_at is not null)
     ) as ok
-    where ev.tenant_id = p_tenant_id and ev.entry_id = ev.entry_id and ev.revision_id = ev.revision_id
+    where ev.tenant_id = p_tenant_id and ev.entry_id = event.entry_id and ev.revision_id = event.revision_id
       and ev.status = 'committed' and ev.action in ('publish', 'redeliver')
       and not exists (select 1 from cms.publish_requests z
                       where z.tenant_id = ev.tenant_id and z.entry_id = ev.entry_id and z.release_id = ev.release_id
@@ -514,8 +514,8 @@ as $$
                       where n.tenant_id = ev.tenant_id and n.entry_id = ev.entry_id and n.status = 'committed'
                         and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (ev.requested_at, ev.id)
                         and nl.created_at <= ok.at)
-  ) as confirmed on ev.kind = 'published'
-  order by ev.at desc, ev.key collate "C" desc;
+  ) as confirmed on event.kind = 'published'
+  order by event.at desc, event.key collate "C" desc;
 $$;
 
 revoke all on function api.entry_history(uuid, uuid, timestamptz, uuid, int),
