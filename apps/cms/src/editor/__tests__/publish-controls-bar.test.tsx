@@ -97,6 +97,7 @@ function Harness(setup: Setup) {
     loadDraftStatus: async () => ({ draftVersion: ref.current.changed ? 5 : 4, status: ref.current.changed ? 'changed' : 'published' }),
     publish: (id: string, version: number) => (ref.current.publish ?? (async (): Promise<PublishActionResult> => ({ requestId: SENT })))(id, version),
     redeliver: (id: string, version: number) => (ref.current.redeliver ?? (async (): Promise<PublishActionResult> => ({ requestId: SENT })))(id, version),
+    unpublish: async (): Promise<PublishActionResult> => ({ requestId: SENT }),
   }));
   const [initialStatus] = useState(() => status());
   const publication = usePublication({
@@ -115,7 +116,8 @@ function Harness(setup: Setup) {
     siteRow: publication.siteRow,
     loaded: publication.loaded,
     published: publication.published,
-    everPublished: publication.published,
+    // As the form has it: published now, or a revision in the history (an entry that opened published has one).
+    everPublished: publication.published || published,
     changed: publication.changed,
     publishedAt: '2026-12-27T14:37:05Z',
     sendAgain,
@@ -345,6 +347,32 @@ describe('„Birting“', () => {
   });
 });
 
+describe('the focus when the action changes', () => {
+  it('„Reyna aftur“ gone once its request is on its way: the focus goes to the action there is now', async () => {
+    let answer: PublicationStatusRow = exhausted;
+    await renderBar({ status: () => answer });
+    const again = buttons(c.retry)[0]!;
+    again.focus();
+    answer = row({ request_id: SENT, latest_request_id: SENT, action: 'redeliver', status: 'pending', release_number: null, release_status: null, sites_notified: 0, sites_live_ok: 0 });
+    await act(async () => again.click());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(buttons(c.retry)).toHaveLength(0);
+    expect(document.activeElement?.textContent).toBe(c.open);
+  });
+
+  it('a press elsewhere first: a later change pulls the focus nowhere', async () => {
+    let answer: PublicationStatusRow = exhausted;
+    await renderBar({ status: () => answer });
+    const again = buttons(c.retry)[0]!;
+    again.focus();
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    answer = row({ request_id: SENT, latest_request_id: SENT, action: 'redeliver', status: 'pending', release_number: null, release_status: null, sites_notified: 0, sites_live_ok: 0 });
+    await act(async () => again.click());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(document.activeElement).toBe(document.body);
+  });
+});
+
 describe('usePublication', () => {
   it('a publish is applied at its commit: on its way, the draft is what is published and the action is free', async () => {
     let answer: PublicationStatusRow | null = row();
@@ -387,5 +415,61 @@ describe('usePublication', () => {
     expect(loadPublishedVersion).toHaveBeenCalled();
     expect(reads).toBeGreaterThan(before);
     expect(current!.publishing).toBe(false);
+  });
+
+  it('a committed request still undecided, then a newer one refused before its commit: no version is stated, and the reading goes on', async () => {
+    const B = '00000000-0000-4000-8000-0000000000b2';
+    const C = '00000000-0000-4000-8000-0000000000c3';
+    // A confirmed, as the page opened.
+    let answer: PublicationStatusRow = row();
+    let reads = 0;
+    const ids = [B, C];
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ requestId: ids.shift()! }));
+    await renderBar({ status: () => (reads++, answer), changed: true, publish });
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.confirmed);
+    // B committed, its proof being retried; then C refused before its commit (the view shows C only).
+    answer = row({ request_id: B, latest_request_id: B, requested_at: '2026-12-28T09:14:00Z', sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true });
+    await act(async () => void buttons(t.publish.publish)[0]!.click());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(current!.siteRow).toBeNull();
+    // The draft changed again, and „Birta“ is free while B is proven: C is this page's own.
+    expect(buttons(t.publish.publish)).toHaveLength(0);
+    answer = row({ request_id: C, latest_request_id: C, status: 'failed_validation', release_number: null, release_status: null, error: { code: 'invalid', issues: [] } });
+    await act(async () => void current!.publishNow());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
+    expect(current!.answering?.request_id).toBe(C);
+    const site = q('[data-testid="pub-site"]')!;
+    expect(site.querySelector('.pub-val')?.textContent).toBe('');
+    expect(site.querySelector('.pub-mark')?.textContent).toBe(c.notConfirmed);
+    expect(site.querySelector('.pub-mark')?.getAttribute('data-tone')).toBe('neutral');
+    expect(q('.bar-pill')?.textContent).toBe(c.pill.notConfirmed);
+    expect(site.textContent).not.toContain(c.confirmed);
+    const before = reads;
+    await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
+    expect(reads).toBeGreaterThan(before);
+  });
+
+  it('after a reload where the newest request ended before its commit, nothing of the site is known and no version is stated', async () => {
+    await renderBar({ status: () => row({ status: 'failed', release_number: null, release_status: null }), changed: true });
+    const site = q('[data-testid="pub-site"]')!;
+    expect(site.querySelector('.pub-val')?.textContent).toBe('');
+    expect(site.textContent).not.toContain('Útgáfan frá');
+    expect(site.querySelector('.pub-mark')?.textContent).toBe(c.notConfirmed);
+    expect(q('.bar-pill')?.textContent).toBe(c.pill.notConfirmed);
+  });
+
+  it('a withdrawal committed is applied to the draft at once, while the site keeps what was published until it is confirmed', async () => {
+    let answer: PublicationStatusRow = row();
+    await renderBar({ status: () => answer });
+    await act(async () => void current!.unpublishNow());
+    answer = row({ request_id: SENT, latest_request_id: SENT, action: 'unpublish', latest_action: 'unpublish', requested_at: '2026-12-28T10:00:00Z', sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true });
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(current!.published).toBe(false);
+    expect(current!.publishing).toBe(false);
+    expect(q('[data-testid="pub-draft"]')!.textContent).toContain(t.publish.none);
+    expect(buttons(t.publish.publish)).toHaveLength(1);
+    expect(q('[data-testid="pub-site"]')!.textContent).toContain(`Útgáfan frá ${t.overview.yesterday} kl. 14:37`);
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.retrying);
+    expect(q('[data-testid="pub-site"]')!.textContent).not.toContain(t.publish.removed);
   });
 });

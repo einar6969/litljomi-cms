@@ -203,11 +203,16 @@ export function usePublication({
   initialStatus,
 }: PublicationOptions): Publication {
   const [row, setRow] = useState<PublicationStatusRow | null>(initialStatus ?? null);
-  // The last committed request this page saw decided: the site's state when a later request ends
-  // before its commit, which says nothing of the site.
+  // What the site was last known to show, for when a later request ends before its commit and so says
+  // nothing of it: the last committed request this page read, if its state was decided; null when
+  // that one was still undecided, or none was read (the view shows only the newest request, and no
+  // read gives the latest committed one: then nothing of the site is known, and nothing is said).
   const [siteRow, setSiteRow] = useState<PublicationStatusRow | null>(() =>
     initialStatus && initialStatus.status === 'committed' && isFinal(displayState(initialStatus)) ? initialStatus : null,
   );
+  // The last committed request read was still undecided: the status is read on, even after a newer
+  // request that ended before its commit.
+  const siteOpenRef = useRef(initialStatus != null && initialStatus.status === 'committed' && !isFinal(displayState(initialStatus)));
   // False until a status read has answered, the server's or this page's own: until then nothing is
   // claimed (probe §14, 10).
   const [loaded, setLoaded] = useState(initialStatus !== undefined);
@@ -301,18 +306,17 @@ export function usePublication({
       if (cancelled) return;
       const waitingFor = awaitingRef.current;
       const nextState = next ? displayState(next, { fieldLabels: labelsRef.current }) : null;
-      const settled = next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!);
+      if (next && next.status === 'committed') siteOpenRef.current = !isFinal(nextState!);
+      const endedBeforeCommit = next != null && next.status !== 'committed' && next.status !== 'pending' && next.status !== 'validating';
+      const settled =
+        next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!) && !(endedBeforeCommit && siteOpenRef.current);
       // A publish (or a send again) is decided at its commit: the entry is published at its version
       // from then on, while the reading goes on until the site's proof (stage 6: a republish reads
       // „Engar óbirtar breytingar“ while on its way, and a first publish is no longer „Aldrei birt“).
-      // Whether the site shows it is the request's own state, never this. A withdrawal is applied
-      // once it is final, so the site's line says nothing of a removal before that. Once per request.
-      const decided =
-        next != null &&
-        answers(next, waitingFor) &&
-        next.status === 'committed' &&
-        next.request_id !== appliedFor &&
-        (next.action !== 'unpublish' || settled);
+      // Whether the site shows it is the request's own state, never this. So is a withdrawal: the draft
+      // is no longer published from its commit (the action is „Birta“), while the site's line keeps
+      // what was published, with its mark, until the removal is confirmed. Once per request.
+      const decided = next != null && answers(next, waitingFor) && next.status === 'committed' && next.request_id !== appliedFor;
       // The version a settled committed publish made the published one. The worker publishes
       // exactly the version a request carried (§6.2), so for this page's own request that is the
       // version it sent. Any other (one on its way when the page was opened, or one the view shows
@@ -337,7 +341,7 @@ export function usePublication({
         setRow(next);
         setLoaded(true);
         // What the site was last known to show: a committed request whose state is decided.
-        if (next && next.status === 'committed' && nextState && isFinal(nextState)) setSiteRow(next);
+        if (next && next.status === 'committed') setSiteRow(nextState && isFinal(nextState) ? next : null);
       }
       if (decided && next) {
         setPublished(next.action !== 'unpublish');

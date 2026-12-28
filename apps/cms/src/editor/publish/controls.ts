@@ -20,8 +20,8 @@ import { displayState, type DisplayState, type PublicationStatusRow } from './st
 
 const c = t.publish.controls;
 
-/** A line's mark at its right: a word with its sign. `pending` turns (a spinner). */
-export type Mark = { label: string; tone: 'ok' | 'pending' | 'warning' | 'error' };
+/** A line's mark at its right: a word with its sign. `pending` turns (a spinner); `neutral` is the word alone. */
+export type Mark = { label: string; tone: 'ok' | 'pending' | 'warning' | 'error' | 'neutral' };
 
 /** A sentence under a line: quiet, or red where something went wrong. */
 export type Detail = { text: string; tone: 'muted' | 'error' };
@@ -35,19 +35,24 @@ export type ControlsInput = {
   /** The row that state is of, or null (none yet, or this page's own request still without its row). */
   row: PublicationStatusRow | null;
   /**
-   * The last committed request this page saw decided (`usePublication`'s `siteRow`): what the site was
-   * last known to show, when the latest request ended before its commit and so says nothing of it.
+   * The last committed request this page read, if decided (`usePublication`'s `siteRow`): what the site
+   * was last known to show, when the latest request ended before its commit and so says nothing of it.
+   * Null when nothing of the site is known: then no version is stated.
    */
   siteRow: PublicationStatusRow | null;
   /** A status read has answered: before it nothing is claimed. */
   loaded: boolean;
-  /** The entry has a published revision now (from the commit of its publish on). */
+  /** The entry has a published revision now (from the commit of its publish on, until the commit of a withdrawal). */
   published: boolean;
   /** The entry was ever published (its history has a revision): withdrawn rather than never published. */
   everPublished: boolean;
   /** The draft differs from what is published: saved changes, or an edit on its way to being saved. */
   changed: boolean;
-  /** When the published revision was committed, or null when the page does not know it. */
+  /**
+   * When the published revision was committed, or null when the page does not know it. While a
+   * withdrawal is not yet confirmed, the revision that was on the site (the history is read again once
+   * the withdrawal is decided).
+   */
   publishedAt: string | null;
   /** The tenant's switch `send_again` is on (asked by the page; off when it could not be read). */
   sendAgain: boolean;
@@ -158,6 +163,8 @@ export function publishControls(input: ControlsInput): Controls {
   let site = beforeCommit ? (siteRow ? stateOf(displayState(siteRow), siteRow) : null) : request ? stateOf(request, row) : null;
   if (redeliverEnded) site = { kind: site?.kind === 'leftOut' ? 'leftOut' : 'notConfirmed', detail: { text: t.publish.requestFailed, tone: 'error' } };
   const kind = site?.kind ?? null;
+  // Published, or once, and nothing of the site known: no version is stated, and the mark says so quietly.
+  const unknown = kind === null && (published || everPublished);
   const unresolved = kind === 'notConfirmed' || kind === 'leftOut' || kind === 'retrying';
 
   // A send again: what is published, delivered again and proven; no new revision. Only where the
@@ -167,25 +174,26 @@ export function publishControls(input: ControlsInput): Controls {
   // again that failed or was superseded before its commit (not one the database rejected).
   const deliveryGivenUp =
     kind === 'notConfirmed' && known !== null && known.status === 'committed' && known.action !== 'unpublish' && !known.omitted && known.nothing_checked === false && known.site_count > 0;
-  const redeliverAgain = redeliverEnded && (row.status === 'failed' || row.status === 'superseded') && kind !== 'leftOut';
+  const redeliverAgain = redeliverEnded && row.status === 'failed' && kind !== 'leftOut';
   const retry = sendAgain && published && !changed && (deliveryGivenUp || redeliverAgain);
 
-  // What visitors see. Never the time of a version left out of the release, and „Tekið af vef“ only
-  // once the withdrawal is confirmed; else nothing, with the mark saying where it stands.
+  // What visitors see. Never the time of a version left out of the release, nor any version when nothing
+  // of the site is known; „Tekið af vef“ only once the withdrawal is confirmed, and until then what was
+  // published, with the mark saying where the withdrawal stands.
   const when = siteWhen(input, known);
+  const version = when === '' ? '' : c.version.replace('{when}', when);
+  const withdrawing = !published && known !== null && known.action === 'unpublish' && kind !== null && kind !== 'removed';
   const siteValue =
-    kind === 'leftOut'
+    kind === 'leftOut' || unknown
       ? ''
-      : published
-        ? when === ''
-          ? ''
-          : c.version.replace('{when}', when)
+      : published || withdrawing
+        ? version
         : kind === 'removed' && known
           ? `${t.publish.removed} ${siteTime(known.requested_at, now)}`
           : everPublished
             ? ''
             : c.notOnSite;
-  const summary = siteValue === '' ? '' : published ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
+  const summary = siteValue === '' ? '' : published || withdrawing ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
 
   // The draft. A publish that failed before its commit is said here, where nothing changed.
   const failedPublish = row !== null && row.status === 'failed' && row.action === 'publish';
@@ -207,7 +215,14 @@ export function publishControls(input: ControlsInput): Controls {
   const ownFailure = !beforeCommit && (kind === 'notConfirmed' || kind === 'leftOut');
 
   return {
-    site: { value: siteValue, summary, muted: !published || siteValue === '', mark: kind && kind !== 'removed' ? MARKS[kind] : null, detail: siteDetail, retry },
+    site: {
+      value: siteValue,
+      summary,
+      muted: (!published && !withdrawing) || siteValue === '',
+      mark: kind && kind !== 'removed' ? MARKS[kind] : unknown && loaded ? { label: c.notConfirmed, tone: 'neutral' } : null,
+      detail: siteDetail,
+      retry,
+    },
     draft: { value: draftValue, dot: published && changed, mark: draftMark, detail: draftDetail },
     action,
     pill: pillOf(kind, loaded, published, everPublished, changed),

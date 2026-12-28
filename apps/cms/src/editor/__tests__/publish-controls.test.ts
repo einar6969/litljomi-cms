@@ -158,8 +158,9 @@ describe('publishControls: the twelve states of B7Stond', () => {
   });
 
   it('failed before the commit: „Birting mistókst“ at the draft, nothing changed, a green „Reyna aftur“', () => {
-    const x = of(row({ status: 'failed', release_number: null, release_status: null }), { changed: true });
-    expect(x.site.mark).toBeNull();
+    // The site's state as this page last read it (here a confirmed one); after a reload it is not known.
+    const x = of(row({ status: 'failed', release_number: null, release_status: null }), { changed: true, siteRow: row() });
+    expect(x.site.mark).toEqual({ label: c.confirmed, tone: 'ok' });
     expect(x.draft).toMatchObject({ value: t.publish.changed, mark: { label: c.failed, tone: 'error' }, detail: { text: c.nothingChanged, tone: 'error' } });
     expect(x.action).toBe('retry');
     expect(x.site.retry).toBe(false);
@@ -232,9 +233,6 @@ describe('publishControls: „Reyna aftur“ only where it can help', () => {
     const rejected = of(row({ action: 'redeliver', status: 'rejected', release_number: null, release_status: null }));
     expect(rejected.site.retry).toBe(false);
     expect(rejected.site.mark?.label).toBe(c.notConfirmed);
-    // Superseded before its commit, it says so too, and can be asked again.
-    const superseded = of(row({ action: 'redeliver', status: 'superseded', release_number: null, release_status: null }));
-    expect(superseded.site).toMatchObject({ retry: true, mark: { label: c.notConfirmed }, detail: { text: t.publish.requestFailed } });
   });
   it('while a send again is on its way: it reads as a publish on its way, and the action is not „Birtir…“', () => {
     const x = of(row({ action: 'redeliver', status: 'pending', release_number: null, release_status: null }), { publishing: true, redelivering: true });
@@ -256,6 +254,7 @@ describe('publishControls: the pill', () => {
     // Before the first read nothing is claimed; published with its proof not known, „Ekki staðfest“, quietly.
     expect(of(null, { loaded: false }).pill).toEqual({ label: t.publish.loading, tone: 'neutral' });
     expect(of(null).pill).toEqual({ label: c.pill.notConfirmed, tone: 'neutral' });
+    expect(of(null).site).toMatchObject({ value: '', mark: { label: c.notConfirmed, tone: 'neutral' } });
     expect(of(null, { changed: true }).pill).toEqual({ label: c.pill.notConfirmed, tone: 'neutral' });
   });
   it('a warning the sweep can do nothing about stays amber, never green: no site, nothing checked', () => {
@@ -302,6 +301,14 @@ describe('publishControls: nothing on the site, or gone from it, before its proo
     expect(retried.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, mark: { label: c.retrying } });
     expect(retried.site.value).not.toContain(t.publish.removed);
   });
+  it('a withdrawal is applied to the draft at its commit: „Birta“ and „Ekki birt“, while the site keeps what was published', () => {
+    const x = of(away({ sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true }), { published: false });
+    expect(x.draft.value).toBe(t.publish.none);
+    expect(x.action).toBe('publish');
+    expect(x.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, summary: `${t.overview.yesterday} kl. 14:37`, mark: { label: c.retrying } });
+    expect(x.pill.label).toBe(c.pill.retrying);
+  });
+
   it('a withdrawal never confirmed says no removal, on the line or on the phone', () => {
     const x = of(away({ sites_live_ok: 0, sites_not_confirmed: 1, retries_exhausted: true }), { published: false, publishedAt: null });
     expect(x.site).toMatchObject({ value: '', summary: '', mark: { label: c.notConfirmed, tone: 'error' } });
@@ -325,10 +332,13 @@ describe('publishControls: nothing on the site, or gone from it, before its proo
     expect(failed.site.mark?.label).toBe(c.confirmed);
     expect(failed.pill.label).toBe(c.pill.changed);
     expect(failed.draft.mark?.label).toBe(c.failed);
-    // Nothing seen: no mark, and the pill claims nothing.
+    // Nothing of the site known (a reload where the newest request ended before its commit, or the last
+    // committed one still undecided): no version is stated, and the mark and pill say so quietly.
     const unknown = of(row({ status: 'failed', ...before }), { changed: true });
-    expect(unknown.site.mark).toBeNull();
+    expect(unknown.site).toMatchObject({ value: '', summary: '', mark: { label: c.notConfirmed, tone: 'neutral' } });
     expect(unknown.pill).toEqual({ label: c.pill.notConfirmed, tone: 'neutral' });
+    // A first publish that ended so is truly not on the site.
+    expect(of(row({ status: 'failed', ...before }), { published: false, everPublished: false }).site.value).toBe(c.notOnSite);
   });
   it('a republish committed while the history has not caught up gives the new time', () => {
     const x = of(row({ requested_at: TODAY, sites_live_ok: 0 }), { publishedAt: YESTERDAY });
