@@ -145,30 +145,44 @@ function onlyReordered(a: unknown, b: unknown): boolean {
   return x !== null && y !== null && !sameValue(x, y) && sameValue([...x].sort(), [...y].sort());
 }
 
+/** A mark, a heading, a list, a quote or a link's target, and the stretch of the text it is on. */
+type Span = { key: string; from: number; to: number };
+
 /**
- * How a value's texts are formatted and what they link to, in order, without their words: a heading, a
- * list, a quote, bold and italic, and each link's target. One mark over neighbouring words counts once.
+ * A value's texts in one, how they are formatted and what they link to, in order: headings, lists,
+ * quotes, bold and italic, and each link's target. One mark over neighbouring words counts once.
  */
-function textMarks(value: unknown): { format: string[]; links: string[] } {
-  const format: string[] = [];
-  const links: string[] = [];
-  let open = new Set<string>();
+function textMarks(value: unknown): { text: string; format: Span[]; links: Span[] } {
+  let text = '';
+  const format: Span[] = [];
+  const links: Span[] = [];
   const inline = (nodes: readonly unknown[]) => {
-    open = new Set();
+    let open = new Map<string, Span>();
     for (const node of nodes) {
       if (!isObject(node) || node.type !== 'text') continue;
-      const marks = new Set((Array.isArray(node.marks) ? node.marks : []).filter(isObject).map((m) => (m.type === 'link' ? `link ${JSON.stringify(m.attrs)}` : String(m.type))));
-      for (const mark of marks) if (!open.has(mark)) (mark.startsWith('link ') ? links : format).push(mark);
-      open = marks;
+      const from = text.length;
+      text += String(node.text);
+      const here = new Map<string, Span>();
+      for (const mark of (Array.isArray(node.marks) ? node.marks : []).filter(isObject)) {
+        const isLink = mark.type === 'link';
+        const key = isLink ? JSON.stringify(mark.attrs) : String(mark.type);
+        const span = open.get(key) ?? { key, from, to: from };
+        if (!open.has(key)) (isLink ? links : format).push(span);
+        span.to = text.length;
+        here.set(key, span);
+      }
+      open = here;
     }
+    text += '\n';
   };
   const block = (node: unknown): void => {
     if (!isObject(node)) return;
     const content = Array.isArray(node.content) ? node.content : [];
-    if (node.type === 'heading') format.push(`heading ${JSON.stringify(node.attrs)}`);
-    else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'blockquote') format.push(`${node.type} ${JSON.stringify(node.attrs ?? null)}`);
+    const span = { key: `${String(node.type)} ${JSON.stringify(node.attrs ?? null)}`, from: text.length, to: 0 };
+    if (['heading', 'bulletList', 'orderedList', 'blockquote'].includes(String(node.type))) format.push(span);
     if (node.type === 'paragraph' || node.type === 'heading') inline(content);
     else content.forEach(block);
+    span.to = text.length;
   };
   const walk = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(walk);
@@ -178,14 +192,18 @@ function textMarks(value: unknown): { format: string[]; links: string[] } {
     }
   };
   walk(value);
-  return { format, links };
+  return { text, format, links };
 }
 
-/** What differs in two values' texts that their words don't show: where links lead, and the formatting. */
+/**
+ * What differs in two values' texts that their words don't show: where links lead, and the formatting.
+ * Where the words are the same, also which of them it is on; where they differ, that would be so of
+ * every mark after the first changed word.
+ */
 export function markChanges(a: unknown, b: unknown): { links: boolean; format: boolean } {
   const [x, y] = [textMarks(a), textMarks(b)];
-  const links = !sameValue(x.links, y.links);
-  return { links, format: !sameValue(x.format, y.format) };
+  const of = (spans: Span[]) => (x.text === y.text ? spans : spans.map(({ key }) => key));
+  return { links: !sameValue(of(x.links), of(y.links)), format: !sameValue(of(x.format), of(y.format)) };
 }
 
 /** What happened to a field's pictures, its order, its links and its formatting since it was published, one sentence each. */

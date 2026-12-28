@@ -103,6 +103,13 @@ describe('what the words of a text do not show', () => {
     expect(markChanges(items({ body: to('https://a.is') }), items({ body: plain }))).toEqual({ links: true, format: false });
   });
 
+  it('tells formatting and links that are on other words of the same text', () => {
+    const [first, second] = [doc(para(text('Sjá', { type: 'bold' }), text(' vefinn'))), doc(para(text('Sjá '), text('vefinn', { type: 'bold' })))];
+    expect(markChanges(first, second)).toEqual({ links: false, format: true });
+    const target = link({ href: 'https://a.is' });
+    expect(markChanges(doc(para(text('Sjá', target), text(' vefinn'))), to('https://a.is'))).toEqual({ links: true, format: false });
+  });
+
   it('is nothing where only the words differ, however the marked ones are cut into nodes', () => {
     expect(markChanges(bold, doc(para(text('Skoða '), text('vef', { type: 'bold' }), text('inn', { type: 'bold' }))))).toEqual({ links: false, format: false });
     expect(markChanges('a', 'b')).toEqual({ links: false, format: false });

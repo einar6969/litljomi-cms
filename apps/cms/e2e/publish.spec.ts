@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { parseEntryMarkers } from '@litljomi/cms-sdk/src/parse-markers.ts';
 import { t } from '../src/i18n/is';
+import { formatDayMonth } from '../src/lib/icelandic-date';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL, DEMO_SITE_URL } from './support/demo-site';
 import { setSendAgain } from './support/console-admin';
@@ -69,7 +70,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   // „Birta“'s place, in a new tab, to the entry on its site: its address read again once the first
   // publish locked the slug.
   await expect(site(page).locator('.pub-mark')).toHaveText(c.confirmed);
-  await expect(site(page)).toContainText(c.version.replace('{when}', t.overview.today));
+  await expect(site(page)).toContainText(c.version.replace('{when}', formatDayMonth(new Date())));
   await expect(draft(page)).toContainText(c.noChanges);
   await expect(birta(page)).toHaveCount(0);
   await expect(openOnSite(page)).toHaveAttribute('href', `${DEMO_SITE_URL}/events/${slug}`);
