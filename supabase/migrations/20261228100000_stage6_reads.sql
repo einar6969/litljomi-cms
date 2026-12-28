@@ -10,25 +10,31 @@
 --      whether the state is about a site at all (`tracked`), its state and two times.
 --   2. api.type_order_publication(p_tenant_id, p_type default null): the same per type, for its order.
 --
--- **The state** is 'pending', 'problem' or null, and is true by versions and proofs, never by a clock
--- alone: a clock only turns a pending state into a problem.
+-- **The state** is 'pending', 'problem', 'unchecked' or null, and is true by versions and proofs, never
+-- by a clock alone: a clock only turns a pending state into a problem. Null with recent activity is
+-- the one state that says the site has it, and only after a real confirmation.
 --   - A file's change at details_version v is read by R, the first delivered release whose
 --     inputs.assets records v or more for the file (§7.1, "Versions of shared state": a version a
 --     release records is exactly one it read). A release that left the file out records it under
 --     left_out, not assets, and so reads nothing here. No such R: 'pending'.
 --   - R read it: each entry R added or changed (cms.release_changes) whose current published revision,
 --     outside the trash, refers to the file (cms.revision_refs) must be proven on every active site
---     first delivered to by R or earlier, as api.publication_status's content_proof reads proofs: no
---     row, or one about a release before R, is 'pending'; one that expects the entry absent says
---     nothing of this content and is passed over; pending is 'pending'; unconfirmed is a problem;
---     confirmed or nothing_checked is proven. An entry R did not change shows nothing of the change
---     (an image in rich text carries no caption; §7.1, "Which of a file's details a site receives").
---   - Any unconfirmed proof: 'problem'. Otherwise pending 5 minutes after the change
---     (details_changed_at): 'problem'. Otherwise pending: 'pending'. Otherwise null: on the site.
+--     that should hold it: one first delivered to by R or earlier, or by no release yet (one first
+--     delivered to after R is site_entry_checks' business, as for content_proof). Per site: no row,
+--     or one about a release before R, is pending; one that expects the entry absent is pending too
+--     (the entry is published and shows the file, so it is not proven); pending is pending;
+--     unconfirmed is a problem; confirmed is a confirmation; nothing_checked is no proof of anything
+--     (§7.4: an entry nothing checks is never shown as live). An entry R did not change shows nothing
+--     of the change (an image in rich text carries no caption; §7.1, "Which of a file's details a
+--     site receives").
+--   - Any unconfirmed proof: 'problem'. Otherwise any pending, or no delivered release has read it:
+--     'pending', or 'problem' 5 minutes after the change (details_changed_at). Otherwise, at least one
+--     real confirmation: null, on the site. Otherwise (only nothing_checked, or nothing R changed
+--     shows the file): 'unchecked', which claims nothing: the editor says only that it was saved.
 --   - An order is the same, with the type's version (cms.type_orders) for the file's, inputs.order for
---     inputs.assets, and each active site's cms.site_order_proofs row for the entries' proofs: proven
---     when it is confirmed or nothing_checked for the version or a later one (order_version), pending
---     when it has none, one for an earlier version, or is pending. A type its module declares no
+--     inputs.assets, and each active site's cms.site_order_proofs row for the entries' proofs: a
+--     confirmation when it is confirmed for the version or a later one (order_version), pending when
+--     it has none, one for an earlier version, or is pending; nothing_checked is no proof. A type its module declares no
 --     ordered page for has no proof rows and stays pending: the editor shows this state only for a
 --     type with a declared page (editor/use-entry-moves.tsx).
 --
@@ -46,8 +52,7 @@
 -- change's (details_changed_at, type_orders.changed_at); read_at, R's delivery (null: no delivered
 -- release has read it), which tells the editor that what is still pending is the proof of entries R
 -- changed, each of which api.publication_status's content_proof then speaks for; confirmed_at, for a
--- state null, when it was shown to be on the site: the latest confirming check, or R's delivery when
--- there was nothing to prove.
+-- state null, when it was shown to be on the site: the latest confirming check.
 --
 -- **Bounded.** Only the files of one tenant are scanned, each looked up by its key, and R is looked for
 -- only for a recent one, among releases delivered since the change. The proofs read are those of the
@@ -102,7 +107,7 @@ as $$
   ),
   judged as (
     select u.id, u.details_version, u.tracked, u.recent, u.details_changed_at, r.id as release_id, r.delivered_at,
-           pr.unconfirmed, pr.pending, pr.checked_at
+           pr.unconfirmed, pr.pending, pr.confirmed, pr.checked_at
     from used u
     -- R: the first delivered release that read this version or a later one.
     left join lateral (
@@ -119,14 +124,19 @@ as $$
     left join lateral (
       select pg_catalog.bool_or(x.proof = 'unconfirmed') as unconfirmed,
              pg_catalog.bool_or(x.proof = 'pending') as pending,
-             pg_catalog.max(x.checked_at) as checked_at
+             coalesce(pg_catalog.bool_or(x.proof = 'confirmed'), false) as confirmed,
+             pg_catalog.max(x.checked_at) filter (where x.proof = 'confirmed') as checked_at
       from (
         select case
                  when p.site_id is null or p.release_number < r.number then 'pending'
-                 when p.expect <> 'present' then null
+                 -- The entry is published and shows the file, so a proof that it is gone says nothing
+                 -- of this content: not proven.
+                 when p.expect <> 'present' then 'pending'
                  when p.status = 'pending' then 'pending'
                  when p.status = 'unconfirmed' then 'unconfirmed'
-                 else 'proven'
+                 when p.status = 'confirmed' then 'confirmed'
+                 -- nothing_checked: no page is checked for it, which is never a proof (§7.4).
+                 else 'unchecked'
                end as proof,
                p.checked_at
         from cms.release_changes c
@@ -137,7 +147,9 @@ as $$
           and e.published_rev_id is not null and e.archived_at is null
           and exists (select 1 from cms.revision_refs rr
                       where rr.tenant_id = e.tenant_id and rr.revision_id = e.published_rev_id and rr.target_asset_id = u.id)
-          and s.first_number <= r.number
+          -- A site delivered to by R or earlier, or by none yet (it should hold the change too). One
+          -- first delivered to after R is site_entry_checks' business, as for content_proof.
+          and (s.first_number is null or s.first_number <= r.number)
       ) as x
     ) as pr on r.id is not null
   )
@@ -147,12 +159,14 @@ as $$
            when j.release_id is not null and coalesce(j.unconfirmed, false) then 'problem'
            when j.release_id is null or coalesce(j.pending, false) then
              case when j.details_changed_at <= pg_catalog.now() - interval '5 minutes' then 'problem' else 'pending' end
+           -- Read, nothing pending or refused, but no page confirmed it: nothing is claimed.
+           when not coalesce(j.confirmed, false) then 'unchecked'
          end,
          case when j.recent then j.details_changed_at end,
          case when j.recent then j.delivered_at end,
          case when j.tracked and j.recent and j.release_id is not null
-                   and not coalesce(j.unconfirmed, false) and not coalesce(j.pending, false)
-              then greatest(j.delivered_at, j.checked_at) end
+                   and not coalesce(j.unconfirmed, false) and not coalesce(j.pending, false) and coalesce(j.confirmed, false)
+              then j.checked_at end
   from judged j
 $$;
 
@@ -185,7 +199,7 @@ as $$
   ),
   judged as (
     select o.type, o.version, o.tracked, o.recent, o.changed_at, r.id as release_id, r.delivered_at,
-           pr.unconfirmed, pr.pending, pr.checked_at
+           pr.unconfirmed, pr.pending, pr.confirmed, pr.checked_at
     from orders o
     left join lateral (
       select rel.id, rel.number, rel.delivered_at
@@ -200,18 +214,20 @@ as $$
     left join lateral (
       select pg_catalog.bool_or(x.proof = 'unconfirmed') as unconfirmed,
              pg_catalog.bool_or(x.proof = 'pending') as pending,
-             pg_catalog.max(x.checked_at) as checked_at
+             coalesce(pg_catalog.bool_or(x.proof = 'confirmed'), false) as confirmed,
+             pg_catalog.max(x.checked_at) filter (where x.proof = 'confirmed') as checked_at
       from (
         select case
                  when p.site_id is null or p.order_version is null or p.order_version < o.version then 'pending'
                  when p.status = 'pending' then 'pending'
                  when p.status = 'unconfirmed' then 'unconfirmed'
-                 else 'proven'
+                 when p.status = 'confirmed' then 'confirmed'
+                 else 'unchecked'
                end as proof,
                p.checked_at
         from sites s
         left join cms.site_order_proofs p on p.site_id = s.id and p.type = o.type
-        where s.first_number <= r.number
+        where s.first_number is null or s.first_number <= r.number
       ) as x
     ) as pr on r.id is not null
   )
@@ -221,12 +237,14 @@ as $$
            when j.release_id is not null and coalesce(j.unconfirmed, false) then 'problem'
            when j.release_id is null or coalesce(j.pending, false) then
              case when j.changed_at <= pg_catalog.now() - interval '5 minutes' then 'problem' else 'pending' end
+           -- Read, nothing pending or refused, but no page confirmed it: nothing is claimed.
+           when not coalesce(j.confirmed, false) then 'unchecked'
          end,
          case when j.recent then j.changed_at end,
          case when j.recent then j.delivered_at end,
          case when j.tracked and j.recent and j.release_id is not null
-                   and not coalesce(j.unconfirmed, false) and not coalesce(j.pending, false)
-              then greatest(j.delivered_at, j.checked_at) end
+                   and not coalesce(j.unconfirmed, false) and not coalesce(j.pending, false) and coalesce(j.confirmed, false)
+              then j.checked_at end
   from judged j
 $$;
 

@@ -15,7 +15,12 @@ export type PublicationRow = {
   version: number;
   /** The state is about a site: the file is used by a published entry, the tenant has an active site. */
   tracked: boolean;
-  state: 'pending' | 'problem' | null;
+  /**
+   * On its way, not seen in time, or `unchecked`: read by a delivered release but confirmed by no page
+   * (only nothing_checked proofs, or nothing it changed shows the file), which claims nothing. Null is
+   * on the site, and only after a real confirmation.
+   */
+  state: 'pending' | 'problem' | 'unchecked' | null;
   changed_at: string | null;
   /** The delivery of the first release that read the change; null while none has. */
   read_at: string | null;
@@ -49,12 +54,13 @@ export type Line = { kind: 'saved' } | { kind: 'pending' } | { kind: 'arrived'; 
  *
  * - No change, or a file nothing on the site uses: the save alone.
  * - No read yet, or a read of a version below the save's (from before it): on its way.
- * - Otherwise the read's state; null is on the site, and only then.
+ * - Otherwise the read's state; null is on the site, and only then. `unchecked` (no page confirmed it)
+ *   is the save alone: nothing is claimed of the site (§7.4).
  */
 export function saveLine(version: number | null, row: PublicationRow | undefined, { enabled, tracked }: { enabled: boolean; tracked: boolean }): Line {
   if (!enabled || version === null) return { kind: 'saved' };
   if (row === undefined || row.version < version) return tracked ? { kind: 'pending' } : { kind: 'saved' };
-  if (!row.tracked) return { kind: 'saved' };
+  if (!row.tracked || row.state === 'unchecked') return { kind: 'saved' };
   if (row.state === 'pending') return { kind: 'pending' };
   if (row.state === 'problem') return { kind: 'late' };
   return { kind: 'arrived', at: row.confirmed_at };
@@ -75,7 +81,7 @@ export type Badge = 'pending' | 'problem' | null;
 
 export function badgeOf(row: PublicationRow | undefined): Badge {
   if (row === undefined || !row.tracked) return null;
-  return row.state;
+  return row.state === 'pending' || row.state === 'problem' ? row.state : null;
 }
 
 /**
@@ -92,7 +98,7 @@ export function usagePill(
   proof: Read<StatusSummary>,
 ): { label: string; tone: BadgeTone } {
   if (!in_published) return { label: t.library.usage.draft, tone: 'neutral' };
-  if (file !== undefined && file.tracked && file.state !== null && file.read_at === null) return { label: t.library.usage.pending, tone: 'pending' };
+  if (file !== undefined && file.tracked && (file.state === 'pending' || file.state === 'problem') && file.read_at === null) return { label: t.library.usage.pending, tone: 'pending' };
   if (proof.ok && proof.value.reconciling.has(entry_id)) return { label: t.library.usage.pending, tone: 'pending' };
   return usageState({ entry_id, in_draft: false, in_published }, proof);
 }
@@ -107,7 +113,7 @@ export type OrderStep = 'pending' | 'arrived' | 'late' | null;
  */
 export function orderStep(row: PublicationRow | undefined): OrderStep {
   if (row === undefined) return 'pending';
-  if (!row.tracked) return null;
+  if (!row.tracked || row.state === 'unchecked') return null;
   if (row.state === 'pending') return 'pending';
   if (row.state === 'problem') return 'late';
   return 'arrived';

@@ -15,14 +15,14 @@
 -- wall clock, so it is off here (owner, in this transaction) and the tests write versions and times.
 --
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx), tenant labak:
---   sites     5b01, 5b02 active, delivered #1 an hour ago; 5b03 inactive, delivered #1; 5b04 active,
---             first delivered to by #3 (connected later)
+--   sites     5b01, 5b02 active, delivered #1 an hour ago; 5b03 inactive, delivered #1; 5b04 inactive
+--             until section 2 makes it active, never delivered to, then first delivered to by #3
 --   files     a801 used by published c801 (and c802), a802 used by a draft only, a803 used by published
 --             c803 and not changed for a week; demo's a851 used by published c851 (demo has no site)
 --   release   #1 delivered an hour ago, read every file at version 1 and `news` at 1
 begin;
 \ir _helpers.sql
-select plan(47);
+select plan(52);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -110,7 +110,7 @@ alter table cms.assets disable trigger assets_zz_details_version;
 
 insert into cms.sites (id, tenant_id, base_url, revalidate_url, webhook_secret_ref, active)
 select tests.k(k), tests.tenant('labak'), 'https://' || k || '.example.is', 'https://' || k || '.example.is/api', gen_random_uuid(), a
-from (values ('5b01', true), ('5b02', true), ('5b03', false), ('5b04', true)) as v (k, a);
+from (values ('5b01', true), ('5b02', true), ('5b03', false), ('5b04', false)) as v (k, a);
 insert into cms.assets (id, tenant_id, original_path, filename, mime, bytes, width, height, sha256, created_by)
 select tests.k(k), tests.tenant(t), tests.tenant(t)::text || '/' || tests.k(k)::text || '/mynd.jpg', 'mynd.jpg', 'image/jpeg', 1000, 10, 10,
        repeat('a', 64), tests.persona(case when t = 'labak' then 'editor_labak' else 'editor_demo' end)
@@ -205,9 +205,17 @@ select is(tests.file_state(), 'problem', 'a proof unconfirmed: a problem at once
 select tests.act_as_owner();
 update cms.site_entry_proofs set status = 'nothing_checked', proven_by = 'sweep', checked_at = tests.at(-5) where site_id = tests.k('5b02');
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.file_state(), '-', 'confirmed on one site, nothing checked on the other: on the site');
-select is((select p.confirmed_at from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p), tests.at(-5),
-  'confirmed_at is the latest confirming check');
+select is(tests.file_state(), '-', 'confirmed on one site, nothing checked on the other: on the site, by the one confirmation');
+select is((select p.confirmed_at from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p), tests.at(-10),
+  'confirmed_at is the latest real confirmation, never a nothing_checked');
+select tests.act_as_owner();
+update cms.site_entry_proofs set status = 'nothing_checked' where site_id = tests.k('5b01');
+select tests.act_as(tests.persona('editor_labak'));
+select is((select coalesce(p.state, '-') || '/' || coalesce(p.confirmed_at::text, '-') from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p),
+  'unchecked/-', 'nothing checked on every site: unchecked, never on the site, and no confirmed_at');
+select tests.act_as_owner();
+update cms.site_entry_proofs set status = 'confirmed', checked_at = tests.at(-10) where site_id = tests.k('5b01');
+select tests.act_as(tests.persona('editor_labak'));
 select is((select p.changed_at from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p), tests.at(-60),
   'changed_at is the change''s');
 select tests.act_as_owner();
@@ -218,9 +226,21 @@ select tests.act_as(tests.persona('editor_labak'));
 select is(tests.file_state(), '-', 'an inactive site''s unconfirmed proof is not read');
 select tests.act_as_owner();
 delete from cms.site_entry_proofs where site_id = tests.k('5b02');
-select tests.proof('5b02', 'c801', 'a102', 2, 'pending', 'absent');
+select tests.proof('5b02', 'c801', 'a102', 2, 'confirmed', 'absent');
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.file_state(), '-', 'a proof that expects the entry absent says nothing of this content');
+select is(tests.file_state(), 'pending', 'a confirmed proof that the entry, still published, is absent: not proven, pending');
+select tests.act_as_owner();
+select tests.file(2, -301, false);
+select tests.act_as(tests.persona('editor_labak'));
+select is(tests.file_state(), 'problem', 'and five minutes after the change, a problem');
+select tests.act_as_owner();
+select tests.file(2, -60, false);
+delete from cms.site_entry_proofs where site_id = tests.k('5b02');
+select tests.proof('5b02', 'c801', 'a102', 2, 'confirmed');
+-- An active site no release has been delivered to yet should hold it too.
+update cms.sites set active = true where id = tests.k('5b04');
+select tests.act_as(tests.persona('editor_labak'));
+select is(tests.file_state(), 'pending', 'an active site never delivered to, with no proof: pending');
 -- A site first delivered to after #2 is site_entry_checks' business.
 select tests.act_as_owner();
 select tests.release('a103', 3, 'delivered', -10, jsonb_build_object('assets', jsonb_build_object(tests.k('a801'), 2)));
@@ -228,6 +248,8 @@ insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, 
 values (tests.k('a103'), tests.k('5b04'), tests.tenant('labak'), 'ok', 1, tests.at(-10), 'ok', tests.at(-10));
 select tests.act_as(tests.persona('editor_labak'));
 select is(tests.file_state(), '-', 'a site connected after #2, with no proof, is not waited for');
+select tests.act_as_owner();
+update cms.sites set active = false where id = tests.k('5b04');
 
 -- Left out, a failed release, and nothing to prove.
 select tests.act_as_owner();
@@ -240,9 +262,10 @@ select is(tests.file_state(), 'pending', 'left out by #2 and read by #3, which f
 select tests.act_as_owner();
 select tests.release('a104', 4, 'delivered', -10, jsonb_build_object('assets', jsonb_build_object(tests.k('a801'), 2)));
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.file_state(), '-', 'read by #4, which changed no entry that shows it (a default alt text, say): on the site');
-select is((select p.confirmed_at from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p), tests.at(-10),
-  'confirmed_at is then #4''s delivery');
+select is((select coalesce(p.state, '-') || '/' || coalesce(p.read_at::text, '-') || '/' || coalesce(p.confirmed_at::text, '-')
+           from api.asset_publication(tests.tenant('labak'), tests.k('a801')) p),
+  'unchecked/' || tests.at(-10)::text || '/-',
+  'read by #4, which changed no entry that shows it (a default alt text, say): unchecked, nothing claimed of the site');
 select tests.act_as_owner();
 select tests.file(3, -5, true);
 select tests.act_as(tests.persona('editor_labak'));
@@ -317,6 +340,18 @@ update cms.site_order_proofs set status = 'confirmed', checked_at = tests.at(-4)
 select tests.act_as(tests.persona('editor_labak'));
 select is((select coalesce(p.state, '-') || '/' || (p.confirmed_at = tests.at(-4)) from api.type_order_publication(tests.tenant('labak'), 'news') p),
   '-/true', 'confirmed on both sites: on the site, at the latest check');
+select tests.act_as_owner();
+update cms.site_order_proofs set status = 'nothing_checked' where tenant_id = tests.tenant('labak');
+select tests.act_as(tests.persona('editor_labak'));
+select is((select coalesce(p.state, '-') || '/' || coalesce(p.confirmed_at::text, '-') from api.type_order_publication(tests.tenant('labak'), 'news') p),
+  'unchecked/-', 'nothing checked on both sites: unchecked, no confirmed_at');
+select tests.act_as_owner();
+update cms.site_order_proofs set status = 'confirmed' where tenant_id = tests.tenant('labak');
+update cms.sites set active = true where id = tests.k('5b04');
+select tests.act_as(tests.persona('editor_labak'));
+select is(tests.order_state(), 'pending', 'an active site never delivered to, with no order proof: pending');
+select tests.act_as_owner();
+update cms.sites set active = false where id = tests.k('5b04');
 
 -- ---------------------------------------------------------------------------
 -- 5. Isolation: the rows above, as others.
@@ -328,6 +363,10 @@ select tests.act_as(tests.persona('outsider'));
 select is((select count(*)::int from api.asset_publication(tests.tenant('labak'))) + (select count(*)::int from api.asset_publication(tests.tenant('demo'))),
   0, 'an outsider reads no file of either tenant');
 select is((select count(*)::int from api.type_order_publication(tests.tenant('labak'), 'news')), 0, 'nor an order');
+select tests.act_as(tests.persona('platform_admin'), 'aal2');
+select is((select count(*)::int from api.asset_publication(tests.tenant('labak'))) + (select count(*)::int from api.asset_publication(tests.tenant('labak'), tests.k('a801')))
+          + (select count(*)::int from api.type_order_publication(tests.tenant('labak'))),
+  0, 'a platform admin at aal2, no member of the tenant, reads nothing of either');
 select tests.act_as(tests.persona('revoked'));
 select is((select count(*)::int from api.asset_publication(tests.tenant('labak'), tests.k('a801'))), 0, 'a former member reads nothing');
 select tests.act_as_anon();

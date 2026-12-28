@@ -169,11 +169,18 @@ describe('AssetDetail', () => {
     expect($('[data-testid="asset-focal-value"]')?.textContent).toContain('10 % frá vinstri, 90 % ofan frá');
     expect($('[data-testid="asset-line"]')?.textContent).toBe(t.editor.saved);
 
+    // A caption being typed is kept through a save of the focal point.
+    await type($<HTMLTextAreaElement>('#asset-caption')!, 'Hálfskrifað');
+    actions.saveAssetDetailsAction.mockResolvedValue(savedAs({ focal: { x: 0.2, y: 0.2 } }, 3));
+    await act(async () => picker.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 20, clientY: 20 })));
+    expect(actions.saveAssetDetailsAction).toHaveBeenLastCalledWith(ASSET, { focal: { x: 0.2, y: 0.2 } });
+    expect($<HTMLTextAreaElement>('#asset-caption')!.value).toBe('Hálfskrifað');
+
     actions.saveAssetDetailsAction.mockResolvedValue({ ok: false, code: 'error' });
-    await act(async () => picker.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 50, clientY: 50 })));
+    await act(async () => picker.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 10, clientY: 90 })));
     expect($('[data-testid="asset-notice"]')?.textContent).toBe(t.editor.image.updateError);
     expect($('[data-testid="asset-notice"]')?.getAttribute('role')).toBe('alert');
-    expect($('[data-testid="asset-focal-value"]')?.textContent).toContain('10 % frá vinstri, 90 % ofan frá');
+    expect($('[data-testid="asset-focal-value"]')?.textContent).toContain('20 % frá vinstri, 20 % ofan frá');
   });
 
   it('lists where the file is used, each entry a link with its type and state, and the publish note only for a file on the site', async () => {

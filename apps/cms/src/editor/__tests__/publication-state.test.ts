@@ -30,6 +30,13 @@ describe('saveLine (Direction I)', () => {
     expect(saveLine(3, row({ version: 4, state: 'pending' }), on)).toEqual({ kind: 'pending' });
   });
 
+  it('is the save alone when a delivered release read it but no page confirmed it (nothing_checked): nothing claimed of the site', () => {
+    expect(saveLine(3, row({ state: 'unchecked', read_at: '2026-12-28T09:31:00Z' }), on)).toEqual({ kind: 'saved' });
+    expect(lineWaits(saveLine(3, row({ state: 'unchecked', read_at: '2026-12-28T09:31:00Z' }), on))).toBe(false);
+    expect(badgeOf(row({ state: 'unchecked', read_at: '2026-12-28T09:31:00Z' }))).toBeNull();
+    expect(orderStep(row({ state: 'unchecked' }))).toBeNull();
+  });
+
   it('is on the site, at the confirmation time, only for a read with no state; late for a problem', () => {
     expect(saveLine(3, row({ state: null, read_at: '2026-12-28T09:31:00Z', confirmed_at: '2026-12-28T09:32:00Z' }), on)).toEqual({ kind: 'arrived', at: '2026-12-28T09:32:00Z' });
     expect(saveLine(3, row({ state: 'problem' }), on)).toEqual({ kind: 'late' });

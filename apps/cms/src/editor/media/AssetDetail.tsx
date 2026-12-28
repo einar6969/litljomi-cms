@@ -185,7 +185,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const pillOf = (use: AssetUse) =>
     reading.proof !== undefined
       ? usagePill({ entry_id: use.entryId, in_published: use.live }, fileState, { ok: true, value: reading.proof })
-      : use.live && fileState !== undefined && fileState.tracked && fileState.state !== null && fileState.read_at === null
+      : use.live && fileState !== undefined && fileState.tracked && (fileState.state === 'pending' || fileState.state === 'problem') && fileState.read_at === null
         ? usagePill({ entry_id: use.entryId, in_published: true }, fileState, { ok: false, code: 'unread' })
         : use.state;
 
@@ -216,8 +216,13 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
       const result = await saveAssetDetailsAction(file.id, change);
       if (result.ok) {
         const stored = fromStored(result.saved);
+        const before = saved;
         setChain((c) => afterSave(c, { version: result.version, saved: stored }));
-        setTexts(textsOf(stored));
+        // A field this save did not send keeps what is being typed in it (a focal point saved mid-sentence).
+        setTexts((typed) => {
+          const now = textsOf(stored);
+          return Object.fromEntries(TEXT_FIELDS.map((f) => [f, !(CHANGE_KEY[f] in change) && typed[f].trim() !== before[f] ? typed[f] : now[f]])) as Texts;
+        });
         setNotice(null);
         setLast({ version: result.version, undone: false });
         told();
