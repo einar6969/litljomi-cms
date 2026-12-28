@@ -58,8 +58,10 @@ test('a card has no „Alt vantar“: the tab still counts the image, and the ca
   await page.goto(`/t/demo/assets?q=${name.replace('.jpg', '')}`);
   const card = cards(page).filter({ hasText: name });
   await expect(card).toHaveCount(1);
+  // No mark on the card: what it said is read with it, hidden from view.
   await expect(card.locator('.alt-missing')).toHaveCount(0);
-  await expect(card).not.toContainText(t.editor.image.altMissing);
+  await expect(card).not.toContainText('Alt vantar');
+  await expect(card.locator('.sr-only')).toHaveText(t.editor.image.altMissing);
   await expect(card).toHaveAccessibleDescription(new RegExp(t.editor.image.altMissing));
   await expect(page.getByRole('navigation', { name: t.library.filter.label }).getByRole('link', { name: new RegExp(`^${t.library.filter.missingAlt} [1-9]\\d*$`) })).toBeVisible();
 });
@@ -156,10 +158,14 @@ test('a caption follows to the site: on its way, with the card\'s badge and „�
   const badge = page.locator(`a[data-file-id="${id}"]`).getByTestId('file-badge');
   await expect(badge).toHaveText(t.library.publication.badgePending, SAVED);
 
-  // The event published again in another tab: its release carries the caption and its delivery proves it.
+  // The event changed and published again in another tab: its release carries the caption, and its
+  // delivery proves the event with it.
   const entry = await context.newPage();
   await entry.goto(`/t/demo/event/${entryId}`);
+  await entry.getByLabel('Location').fill(`Höfnin ${token}`);
+  await expect(entry.getByTestId('publish-state')).toHaveText(t.publish.changed, SAVED);
   await entry.getByRole('button', { name: t.publish.publish }).click();
+  await expect(entry.getByTestId('publish-state')).not.toHaveText(t.publish.changed, SAVED);
   await expect(entry.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
   await entry.close();
   await page.bringToFront();

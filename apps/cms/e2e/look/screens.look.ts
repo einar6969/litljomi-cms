@@ -52,6 +52,7 @@ const SCREENS: Record<string, Screen> = {
       await detail.getByRole('button', { name: t.library.detail.save }).click();
       await expect(detail.getByTestId('asset-line')).toContainText(t.library.publication.onTheWay);
       await expect(detail.getByRole('button', { name: `${t.library.undo.undo}: ${t.library.detail.caption}` })).toBeVisible();
+      await detail.getByTestId('asset-line').scrollIntoViewIfNeeded();
     },
   },
   // And once undone.

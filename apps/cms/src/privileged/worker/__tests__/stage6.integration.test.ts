@@ -39,6 +39,8 @@ beforeAll(async () => {
 afterEach(async () => {
   for (const id of tenants.splice(0)) {
     await ownerQuery(`delete from cms.feature_switches where tenant_id = $1`, [id]);
+    // editor_labak keeps one tenant, as the browser suite's sign-in expects (it lands in it).
+    await ownerQuery(`delete from cms.memberships where tenant_id = $1 and user_id = $2`, [id, PERSONAS.editor_labak.id]);
     await admin('admin_set_tenant_status', { p_tenant_id: id, p_status: 'suspended' });
   }
 });
