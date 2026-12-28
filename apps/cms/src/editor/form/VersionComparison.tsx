@@ -361,7 +361,7 @@ function Before({ tenantSlug, compared, lost }: { tenantSlug: string; compared: 
     <>
       {compared.dropsFields ? <Notice>{h.olderSchema}</Notice> : null}
       {missing.trashed ? (
-        <Notice>
+        <Notice icon="trash">
           {missing.trashed}{' '}
           <Link href={`/t/${encodeURIComponent(tenantSlug)}/trash`} prefetch={false}>
             {h.openTrash}

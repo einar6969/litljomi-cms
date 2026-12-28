@@ -6,7 +6,7 @@ import { formatDate, formatTime } from '@/lib/icelandic-date';
 import type { BadgeTone } from '@/ui/StatusBadge';
 import type { HistoryCursor, HistoryItem, HistoryPage } from '../history';
 import { isSingular } from '../overview';
-import { committedSite, siteTime, type SiteKind } from '../publish/controls';
+import { committedSite, siteTime, versionTime, type SiteKind } from '../publish/controls';
 import type { PublicationStatusRow } from '../publish/status';
 
 const h = t.editor.history;
@@ -91,7 +91,7 @@ function changedFieldNames(keys: readonly string[], fields: readonly Named[]): s
 export function whatHappened(item: HistoryItem, fields: readonly Named[], now: Date): { text: string; quiet?: true }[] {
   if (item.action === 'unpublish') return [{ text: h.withdrawn }];
   if (item.first) return [{ text: h.first }];
-  if (item.restored_from) return [{ text: h.restoredFrom.replace('{when}', siteTime(item.restored_from.at, now)) }];
+  if (item.restored_from) return [{ text: h.restoredFrom.replace('{when}', versionTime(item.restored_from.at, now)) }];
   const names = item.fields === null ? null : changedFieldNames(item.fields, fields);
   if (item.after_withdrawal && (names !== null || item.fields?.length === 0)) {
     const line = names === null ? h.backUnchanged : h.backChanged.replace('{fields}', () => names);

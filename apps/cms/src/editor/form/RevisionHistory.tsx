@@ -10,7 +10,7 @@ import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import type { HistoryCursor, HistoryItem, HistoryPage } from '../history';
 import { isSingular } from '../overview';
-import { siteTime } from '../publish/controls';
+import { siteTime, versionTime } from '../publish/controls';
 import type { PublicationStatusRow } from '../publish/status';
 import type { FieldDescriptor } from './descriptors';
 import { foldHistory, lastConfirmed, newestState, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
@@ -167,7 +167,7 @@ export function RevisionHistory({
 
   return (
     <Dialog
-      title={opened ? h.versionOf.replace('{when}', siteTime(opened.item.at, now)) : h.title}
+      title={opened ? h.versionOf.replace('{when}', versionTime(opened.item.at, now)) : h.title}
       sub={opened ? who(opened.item) : sub}
       shape="panel"
       back={opened ? { label: h.title, onBack: () => setOpenedId(null), titled: true } : undefined}
@@ -308,7 +308,7 @@ function Row({ row, fields, who, state, confirmed, now, onOpen }: RowProps) {
         {formatTime(item.at)}
       </time>
       {isVersion(item) ? (
-        <button type="button" className="rev-open" data-row={item.id} aria-label={h.open.replace('{when}', siteTime(item.at, now))} aria-describedby={id} onClick={() => onOpen(item.id)}>
+        <button type="button" className="rev-open" data-row={item.id} aria-label={h.open.replace('{when}', versionTime(item.at, now))} aria-describedby={id} onClick={() => onOpen(item.id)}>
           {says}
           <Icon name="chevronRight" />
         </button>

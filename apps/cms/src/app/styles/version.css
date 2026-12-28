@@ -276,6 +276,21 @@
     background: var(--surface);
   }
 
+  /* Small, with the link in the sentence: three of them still leave a phone room for what is compared. */
+  .vc-foot .note {
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .vc-foot .note > .ic {
+    margin-top: 1px;
+  }
+
+  .vc-foot .note-body {
+    display: block;
+  }
+
   /* What the keyboard reaches scrolls clear of the foot. */
   .vc-more {
     scroll-margin-block: 24px 220px;

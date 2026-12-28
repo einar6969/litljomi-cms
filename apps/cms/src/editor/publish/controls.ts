@@ -111,6 +111,13 @@ export function siteTime(iso: string, now: Date): string {
   return c.at.replace('{day}', day).replace('{time}', formatTime(date));
 }
 
+/** A version by its time, after „frá“: always the date, „27. des. kl. 13:58“, which „í gær“ doesn't follow. */
+export function versionTime(iso: string, now: Date): string {
+  const date = new Date(iso);
+  const sameYear = reykjavikParts(date)?.year === reykjavikParts(now)?.year;
+  return t.publish.controls.at.replace('{day}', (sameYear ? formatDayMonth : formatDate)(date)).replace('{time}', formatTime(date));
+}
+
 /** The site's state from a request that reached its commit, or is on its way to it. */
 function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
   const p = t.publish;

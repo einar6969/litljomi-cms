@@ -208,6 +208,7 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
         await c.query(`delete from cms.site_deliveries where tenant_id = $1 and release_id in (select id from cms.releases where tenant_id = $1 and bundle_path = 'look')`, [tenant.id]);
         await c.query(`delete from cms.releases where tenant_id = $1 and bundle_path = 'look'`, [tenant.id]);
         // Published by the pictures alone: in the trash, as arrange-workspace leaves what it retires.
+        await c.query(`update auth.users set raw_user_meta_data = raw_user_meta_data - 'full_name' where raw_user_meta_data ->> 'full_name' = 'Una Steinars'`);
         await c.query(`update cms.entries set published_rev_id = null, published_draft_version = null, archived_at = now() where tenant_id = $1 and slug like 'look-%'`, [tenant.id]);
         await c.query(`delete from cms.activity where tenant_id = $1 and at < now() - interval '1 hour' and ref ->> 'look' = 'true'`, [tenant.id]);
       });
@@ -278,10 +279,13 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
           [tenant.id, at, by, kind, over.entry ?? null, over.asset ?? null, { look: 'true', ...over.ref }],
         );
 
+      // The reader's name is the tenant's own editor's while the pictures are taken.
+      await c.query(`update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{}') || '{"full_name": "Una Steinars"}' where id = $1`, [me]);
+      const titles = { clean: ['Bryggjuhús', 'Bryggjuhús á Sandeyri'], dirty: ['Hafnarhús', 'Hafnarhús í Vík'], refused: ['Vitahús', 'Vitahús á Nesi'], waiting: ['Naust', 'Naust við Voginn'] } as const;
       const gone = randomUUID();
-      for (const [variant, entry] of Object.entries(entries)) {
-        const first = { title: 'Bryggjuhús', lead: 'Hús sem snýr að bryggjunni.', categories: items(['skipulag-utivist']), images: images(assets.slice(0, 4)), body: body(texts[0]!) };
-        const named = { ...first, title: 'Bryggjuhús á Sandeyri', body: body('Húsið stendur við gömlu bryggjuna.') };
+      for (const [variant, entry] of Object.entries(entries) as [keyof typeof titles, string][]) {
+        const first = { title: titles[variant][0], lead: 'Hús sem snýr að bryggjunni.', categories: items(['skipulag-utivist']), images: images(assets.slice(0, 4)), body: body(texts[0]!) };
+        const named = { ...first, title: titles[variant][1], body: body('Húsið stendur við gömlu bryggjuna.') };
         const text = { ...named, body: body(texts[0]!, 'Íbúðirnar eru tólf.') };
         const pictures = { ...text, lead: 'Hús sem snýr að bryggjunni. Tólf íbúðir og sameiginlegt eldhús á jarðhæð.', images: images([...assets.slice(0, 4), assets[6]!, gone]), categories: items(['skipulag-utivist', 'samkeppnir']) };
         const now = { ...text, lead: 'Hús sem snýr að bryggjunni og skýlir fyrir norðanáttinni.' };
@@ -317,9 +321,9 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
       // The diary: one release of several entries, two of them again; and what the record holds.
       for (const [i, entry] of others.entries()) {
         const [row] = (await c.query<{ version: number; data: { title: string } }>('select version, data from cms.drafts where entry_id = $1', [entry])).rows;
-        for (const minutes of i === 1 ? [22, 12] : [8 + i * 9]) await publish(entry, row!.version, row!.data, me, ago(minutes), await release(ago(minutes)));
+        for (const minutes of i === 1 ? [132, 122] : [118 + i * 9]) await publish(entry, row!.version, row!.data, me, ago(minutes), await release(ago(minutes)));
       }
-      for (const [i, asset] of assets.slice(1, 4).entries()) await did('asset.details_changed', birkir, ago(110 + i * 4), { asset, ref: { fields: ['caption', 'credit'], details_version: 2 } });
+      for (const [i, asset] of assets.slice(1, 4).entries()) await did('asset.details_changed', birkir, ago(200 + i * 4), { asset, ref: { fields: ['caption', 'credit'], details_version: 2 } });
       await did('asset.details_changed', litljomi, on(1, '09:40:00'), { asset: assets[4]!, ref: { fields: ['default_alt'], details_version: 2 } });
       await did('entry.moved', me, on(1, '15:12:00'), { entry: others[0]! });
       await did('entry.trashed', me, on(1, '10:47:00'), { entry: others[0]! });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
-import { publishControls, siteTime, type ControlsInput } from '../publish/controls';
+import { publishControls, siteTime, versionTime, type ControlsInput } from '../publish/controls';
 import { displayState, IN_PROGRESS, type PublicationStatusRow } from '../publish/status';
 
 // Stage 6, B.2 (Einar, 2026-12-28): what the two lines, the one action and the pill say for every
@@ -64,6 +64,14 @@ function of(r: PublicationStatusRow | null, patch: Partial<ControlsInput> = {}) 
     ...patch,
   });
 }
+
+describe('versionTime', () => {
+  it('is always the date, also today and yesterday, with the year when it is not this one', () => {
+    expect(versionTime(TODAY, NOW)).toMatch(/^\d+\. \S+ kl\. 09:14$/);
+    expect(versionTime(YESTERDAY, NOW)).toMatch(/^\d+\. \S+ kl\. 14:37$/);
+    expect(versionTime('2025-11-02T13:12:00Z', NOW)).toBe('2. nóv. 2025 kl. 13:12');
+  });
+});
 
 describe('siteTime', () => {
   it('says the day as the editor does elsewhere, with the time after „kl.“', () => {
