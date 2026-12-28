@@ -1346,7 +1346,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 111
 
-*Active. Approved 2026-12-28 ("Approve and build"). The design: the canvas page „VI.2 · Saga og virkni, fágun“; how it looks: [design-system.md](design-system.md).*
+*Active. Approved ("Approve and build") and released on 2026-12-28, after Einar approved how it looks. The design: the canvas page „VI.2 · Saga og virkni, fágun“; how it looks: [design-system.md](design-system.md).*
 
 111. **Stage 7: „Fyrri útgáfur“ and „Virkni“ (Einar, 2026-12-28).** It lifts the exclusion of the history and timeline redesign in 107.11.
     1. **The history lists versions, by what changed.** Each row names the fields that differ from the version before it. An unbroken run of identical publications folds into the version it repeats, never across a withdrawal, another version or a new schema version. Withdrawals have rows of their own. Folding is presentation: every publication stays recorded and can be opened. The first read is bounded; „Sýna eldri“ reaches the first publication.
