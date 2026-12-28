@@ -4,7 +4,8 @@ import type { AssetPreview } from '../media/preview-batch';
 import { signPaths } from './library';
 import { ensureThumbnail } from './thumbnail';
 
-type AssetRow = {
+/** What signing a file's preview needs of its `api.asset_list` row. */
+export type AssetRow = {
   id: string;
   tenant_id: string;
   original_path: string;
@@ -41,7 +42,15 @@ export async function loadAssetPreviews(client: SupabaseClient, tenantId: string
   if (error) throw new Error(`asset_list: ${error.code}`);
   // The filter again, on what came back: nothing of another tenant is ever signed here.
   const rows = ((data ?? []) as AssetRow[]).filter((row) => row.tenant_id === tenantId && ids.includes(row.id));
+  return signAssetPreviews(client, rows);
+}
 
+/**
+ * The previews of rows already read, as `loadAssetPreviews` answers them. The rows are the caller's to
+ * hold to the tenant. A file that can't be signed at all is absent, which says nothing of whether it
+ * exists: the row does.
+ */
+export async function signAssetPreviews(client: SupabaseClient, rows: readonly AssetRow[]): Promise<Record<string, AssetPreview>> {
   const thumbPaths = new Map<string, string>();
   for (const row of rows) if (row.thumb_path !== null) thumbPaths.set(row.id, row.thumb_path);
   await eachBounded(rows.filter((row) => row.thumb_path === null), THUMBNAILS_AT_ONCE, async (row) => {

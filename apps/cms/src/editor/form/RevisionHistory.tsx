@@ -225,9 +225,12 @@ export function RevisionHistory({
                 tenantSlug={tenantSlug}
                 entryId={entryId}
                 version={opened.item}
+                repeats={opened.repeats.map((item) => item.revision_id)}
                 fields={fields}
                 site={items[0]?.action === 'unpublish' ? 'withdrawn' : state?.kind === 'confirmed' ? 'proven' : 'unproven'}
+                siteRevision={items[0]?.revision_id}
                 savedBy={savedBy}
+                draft={draft}
                 settle={settle}
                 unsaved={unsaved}
                 blocked={blocked}

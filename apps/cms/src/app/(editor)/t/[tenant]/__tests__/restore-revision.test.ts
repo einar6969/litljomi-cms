@@ -108,7 +108,7 @@ beforeEach(() => {
 
 describe('restoreRevisionAction', () => {
   it("upcasts the revision's data and saves it into the draft at the type's version, expecting the editor's version, naming the revision", async () => {
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: true, version: 6 });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: true, version: 6 });
     expect(state.calls).toEqual([
       {
         name: 'restore_draft',
@@ -127,79 +127,86 @@ describe('restoreRevisionAction', () => {
   });
 
   it("reads the revision by id with the editor's session, and refuses another entry's or another tenant's", async () => {
-    await restoreRevisionAction(ENTRY, REVISION, 5);
+    await restoreRevisionAction(ENTRY, REVISION, 5, 3);
     expect(state.reads).toEqual([{ name: 'revision_detail_by_id', args: { p_revision_id: REVISION } }]);
     state.calls = [];
     for (const row of [{ tenant_id: TENANT_ID, entry_id: 'another' }, { tenant_id: 'another', entry_id: ENTRY }]) {
       state.rpc.revision_detail_by_id = { data: { ...row, data: { title: 'x' }, schema_version: 3 } };
-      await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'error' });
+      await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'error' });
     }
     expect(state.calls).toEqual([]);
   });
 
   it('a revision at the current version is saved as it is (minus unknown keys)', async () => {
     state.rpc.revision_detail_by_id = { data: { tenant_id: TENANT_ID, entry_id: ENTRY, data: { title: 'Opið', stray: true }, schema_version: 3 } };
-    await restoreRevisionAction(ENTRY, REVISION, 5);
+    await restoreRevisionAction(ENTRY, REVISION, 5, 3);
     expect((state.calls[0]!.args as { p_data: unknown }).p_data).toEqual({ title: 'Opið' });
   });
 
   it('a draft that moved on since the editor loaded it is a version conflict, passed through from save_draft', async () => {
     state.rpc.restore_draft = { error: { code: 'P0001', message: 'version_conflict' } };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'version_conflict' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'version_conflict' });
   });
 
   it("a revision the database refuses (no longer visible, or not this entry's) is the generic error", async () => {
     state.rpc.restore_draft = { error: { code: 'P0001', message: 'not_found' } };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'error' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'error' });
   });
 
   it('never saves through save_draft: a restore without its record would be a restore nobody made', async () => {
-    await restoreRevisionAction(ENTRY, REVISION, 5);
+    await restoreRevisionAction(ENTRY, REVISION, 5, 3);
     expect(state.calls.map((c) => c.name)).toEqual(['restore_draft']);
   });
 
   it('a failing transform or a revision newer than the type is upcast_failed; refused data is invalid; no save', async () => {
     state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: BROKEN.name } };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'upcast_failed' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 2)).resolves.toEqual({ ok: false, code: 'upcast_failed' });
     state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name } };
     state.rpc.revision_detail_by_id = { data: { tenant_id: TENANT_ID, entry_id: ENTRY, data: {}, schema_version: 4 } };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'upcast_failed' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'upcast_failed' });
     state.rpc.revision_detail_by_id = { data: { tenant_id: TENANT_ID, entry_id: ENTRY, data: { heading: 12345 }, schema_version: 1 } };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'invalid' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'invalid' });
+    expect(state.calls).toEqual([]);
+  });
+
+  it("a type at another schema version than the comparison's is a version conflict, and nothing is saved", async () => {
+    for (const shown of [2, 4]) await expect(restoreRevisionAction(ENTRY, REVISION, 5, shown)).resolves.toEqual({ ok: false, code: 'version_conflict' });
     expect(state.calls).toEqual([]);
   });
 
   it('rejects a malformed entry id, revision id or version before any database call', async () => {
-    for (const [id, rev, v] of [
+    for (const [id, rev, v, schema = 3] of [
       ['not-a-uuid', REVISION, 3],
       [ENTRY, 'not-a-uuid', 3],
       [ENTRY, REVISION, 0],
       [ENTRY, REVISION, 1.5],
       [ENTRY, REVISION, 2 ** 31],
       [ENTRY, {}, 3],
+      [ENTRY, REVISION, 3, 0],
+      [ENTRY, REVISION, 3, '3'],
     ] as const) {
-      await expect(restoreRevisionAction(id as string, rev as string, v as number)).resolves.toEqual({ ok: false, code: 'invalid' });
+      await expect(restoreRevisionAction(id as string, rev as string, v as number, schema as number)).resolves.toEqual({ ok: false, code: 'invalid' });
     }
     expect(state.queries).toEqual([]);
   });
 
   it('no session is auth, without a database read; an expired JWT on the save is auth', async () => {
     state.user = null;
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'auth' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'auth' });
     expect(state.queries).toEqual([]);
     state.user = { id: 'u1' };
     state.rpc.restore_draft = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'auth' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'auth' });
   });
 
   it("an entry the editor cannot see, a revision not visible or not this entry's, and a database error are the generic error", async () => {
     state.tables.entry_list = { data: null };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'error' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'error' });
     state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name } };
     state.rpc.revision_detail_by_id = { data: null };
-    await expect(restoreRevisionAction(ENTRY, REVISION, 5)).resolves.toEqual({ ok: false, code: 'error' });
+    await expect(restoreRevisionAction(ENTRY, REVISION, 5, 3)).resolves.toEqual({ ok: false, code: 'error' });
     state.rpc.revision_detail_by_id = { error: { code: 'XX000', message: 'boom' } };
-    const result = await restoreRevisionAction(ENTRY, REVISION, 5);
+    const result = await restoreRevisionAction(ENTRY, REVISION, 5, 3);
     expect(result).toEqual({ ok: false, code: 'error' });
     expect(JSON.stringify(result)).not.toContain('boom');
     expect(state.calls).toEqual([]);

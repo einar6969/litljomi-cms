@@ -1,0 +1,302 @@
+@layer components {
+  /* ---- an earlier version beside the site's (editor/form/VersionComparison.tsx), in the history's panel ---- */
+  .vc {
+    display: flex;
+    flex: 1 0 auto;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .vc:focus,
+  .vc-texts:focus {
+    outline: 0;
+  }
+
+  .vc-loading {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .vc-loading > span {
+    width: 92%;
+    height: 12px;
+    border-radius: 6px;
+    background: var(--border);
+  }
+
+  .vc-loading > span:nth-of-type(2) {
+    width: 64%;
+  }
+
+  .vc-loading > span:nth-of-type(3) {
+    width: 80%;
+  }
+
+  /* One field that differs, or the line of those that don't. */
+  .vc-field,
+  .vc-same {
+    padding: 16px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .vc .vc-field h3 {
+    margin-bottom: 8px;
+    padding: 0;
+    color: var(--ink);
+    font: 500 14px/20px var(--body);
+  }
+
+  .vc .vc-against {
+    padding: 16px 0 6px;
+    color: var(--ink-muted);
+    font: 500 13px/18px var(--body);
+  }
+
+  .vc-label,
+  .vc-note,
+  .vc-same {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .vc-label {
+    margin-bottom: 4px;
+  }
+
+  .vc-field :is(.vc-text, .vc-pics) + .vc-label,
+  .vc-field .vc-note,
+  .vc-alt {
+    margin-top: 12px;
+  }
+
+  .vc-text {
+    font-size: 14px;
+    line-height: 20px;
+    overflow-wrap: anywhere;
+    white-space: pre-line;
+  }
+
+  .vc-old {
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--subtle);
+    color: var(--ink-muted);
+  }
+
+  .vc-empty {
+    color: var(--ink-muted);
+  }
+
+  .vc-text mark {
+    padding: 1px 2px;
+    border-radius: 3px;
+    background: var(--track);
+    color: inherit;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .vc-more {
+    min-height: 32px;
+    border: 0;
+    background: none;
+    padding: 0;
+    font: 500 13px/18px var(--body);
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+
+  /* A version's pictures in their order. The ring is for one the other side doesn't have. */
+  .vc-pics {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 11px;
+    margin-top: 8px;
+  }
+
+  .vc-pics[hidden] {
+    display: none;
+  }
+
+  .vc-pics > li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .vc-pic {
+    position: relative;
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 55px;
+    height: 41px;
+    border-radius: 8px;
+    background: var(--muted);
+    color: var(--ink-muted);
+  }
+
+  .vc-pics-lg .vc-pic {
+    width: 112px;
+    height: 84px;
+  }
+
+  .vc-pic img {
+    width: 100%;
+    height: 100%;
+    border-radius: inherit;
+    object-fit: cover;
+  }
+
+  .vc-pics > [data-ringed] .vc-pic {
+    box-shadow:
+      0 0 0 2px var(--surface),
+      0 0 0 3.5px var(--ink);
+  }
+
+  /* Gone: the place stands, and its icon is struck through. */
+  .vc-pics > [data-state='gone'] .vc-pic {
+    box-shadow: inset 0 0 0 1.5px var(--border-strong);
+  }
+
+  .vc-pics > [data-state='gone'] .vc-pic::after {
+    position: absolute;
+    width: 22px;
+    height: 2px;
+    border-radius: 1px;
+    background: currentcolor;
+    box-shadow: 0 2px 0 var(--muted);
+    content: '';
+    transform: rotate(45deg);
+  }
+
+  .vc-pics > [data-state='trashed'] img {
+    opacity: 0.55;
+  }
+
+  .vc-bin {
+    position: absolute;
+    right: -5px;
+    bottom: -5px;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: 0 0 0 2px var(--surface);
+    color: var(--surface);
+  }
+
+  .vc-bin .ic {
+    width: 12px;
+    height: 12px;
+  }
+
+  /* What a restore takes from the draft: before anything else. */
+  .vc-lost {
+    margin-bottom: 4px;
+    padding: 14px 16px;
+    border: 1px solid var(--warn-line);
+    border-radius: 12px;
+    background: var(--warn-bg);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .vc .vc-lost h3 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    padding: 0;
+    color: var(--warn);
+    font: 500 14px/20px var(--body);
+  }
+
+  .vc-lost dl {
+    margin-top: 10px;
+  }
+
+  .vc-lost dl > div {
+    padding: 9px 0;
+    border-top: 1px solid var(--warn-line);
+  }
+
+  .vc-lost dl > div:last-child {
+    padding-bottom: 0;
+  }
+
+  .vc-lost dt {
+    color: var(--warn);
+    font-weight: 500;
+  }
+
+  .vc-lost dd {
+    margin-top: 2px;
+    overflow-wrap: anywhere;
+  }
+
+  .vc-lost mark {
+    background: var(--warn-line);
+  }
+
+  /* A message, the button and the line under it. */
+  .vc-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .vc-stack > .btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .vc-under {
+    margin-top: -3px;
+    text-align: center;
+  }
+
+  /* The foot stays in view under what scrolls, over the panel's own padding (.dlg-panel .dlg-body, whose
+     padding `bottom` counts from). */
+  .vc-foot {
+    position: sticky;
+    z-index: 1;
+    bottom: -20px;
+    margin: auto -20px -20px;
+    padding: 14px 20px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  /* What the keyboard reaches scrolls clear of the foot. */
+  .vc-more {
+    scroll-margin-block: 24px 220px;
+  }
+
+  @media (max-width: 767px) {
+    .vc-foot {
+      bottom: calc(-20px - var(--safe-b));
+      margin-bottom: calc(-20px - var(--safe-b));
+      padding-bottom: calc(20px + var(--safe-b));
+    }
+
+    .vc-more {
+      min-height: 44px;
+    }
+  }
+
+  /* A low window has no room for a foot over the content. */
+  @media (max-height: 560px) {
+    .vc-foot {
+      position: static;
+    }
+  }
+}
