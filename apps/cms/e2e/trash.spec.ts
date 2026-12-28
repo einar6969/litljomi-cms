@@ -82,6 +82,12 @@ test.describe('entries', () => {
     await expect(filter.getByRole('link')).toHaveCount(5);
     await expect(filter.getByRole('link', { name: new RegExp(`^${t.entries.filter.all}( \\d+)?$`) })).toBeVisible();
 
+    // „Virkni“ on the start page tells of it.
+    const activity = page.locator('.home-activity');
+    const told = (verb: string) => activity.locator('[data-line]').filter({ hasText: `${t.home.you} ${verb}` }).filter({ hasText: title });
+    await page.goto('/t/demo');
+    await expect(told(t.home.verbs.trashed.you)).toHaveCount(1);
+
     // An old link (its slug) opens a page that says it is in the trash, with no form.
     await page.goto(`/t/demo/event/${slug}`);
     await expect(page.getByTestId('trashed-entry')).toContainText(d.entry.inTrash);
@@ -120,6 +126,12 @@ test.describe('entries', () => {
     await page.waitForURL(new RegExp(`/t/demo/event/${entryId}$`));
     await expect(page.getByLabel('Title')).toHaveValue(title);
     await expect(publishState(page)).toHaveText(t.publish.removed, CONFIRMED);
+
+    // The restore and the withdrawal the deletion asked for each have a line; the withdrawal's is its own.
+    await page.goto('/t/demo');
+    await expect(told(t.home.verbs.untrashed.you)).toHaveCount(1);
+    await expect(told(t.home.verbs.withdrawn.you)).toHaveCount(1);
+    await page.goto(`/t/demo/event/${entryId}`);
 
     // Deleted again: not on the site now, so the plain question.
     const again = await askTrash(page);

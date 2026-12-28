@@ -1,7 +1,7 @@
 // The start page's reads against the local stack (spec §4.5): `loadTenantOverview` exactly as the
 // page runs it, with a client of the `api` schema carrying the persona's own session. RLS alone
 // decides what comes back, so an editor of tenant B asking for tenant A gets no rows, not even the
-// fact that A has a site. (Which publications count as delivered is the database suite's, 127.)
+// fact that A has a site. (What `api.tenant_activity` answers is the database suite's, 141.)
 import { randomUUID } from 'node:crypto';
 import type { StructureNode } from '@litljomi/cms-schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -9,7 +9,8 @@ import { editorApiClient, editorClient } from '../../../../../../tests/integrati
 import { DEMO_SITE, PERSONAS, TENANT } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
 import { t } from '@/i18n/is';
-import { loadTenantOverview } from '../tenant-overview';
+import type { ActivityRow } from '../../history';
+import { loadOlderActivity, loadTenantOverview } from '../tenant-overview';
 
 const STRUCTURE: Record<'labak' | 'demo', StructureNode[]> = {
   labak: [{ type: 'news', label: 'Fréttir' }],
@@ -38,6 +39,12 @@ async function entry(tenant: 'demo' | 'labak', type: string, title: string): Pro
 const load = async (persona: 'editor_labak' | 'editor_demo' | 'outsider', tenant: 'labak' | 'demo', showWaiting = false) =>
   loadTenantOverview(await editorApiClient(persona), { tenantId: TENANT[tenant], structure: STRUCTURE[tenant], showWaiting });
 
+const loadOlder = async (persona: 'editor_labak' | 'editor_demo' | 'outsider', tenant: 'labak' | 'demo') =>
+  loadOlderActivity(await editorApiClient(persona), { tenantId: TENANT[tenant], structure: STRUCTURE[tenant], showWaiting: false, mediaPathOf: () => null, before: null });
+type Activity = Awaited<ReturnType<typeof loadOlder>>;
+const events = (activity: Activity): ActivityRow[] => (activity.ok ? activity.value.groups.flatMap((g) => g.rows) : []);
+const EMPTY = { ok: true, value: { groups: [], next: null } };
+
 beforeAll(async () => {
   labakNews = await entry('labak', 'news', 'Yfirlit frétt');
   demoEvent = await entry('demo', 'event', 'Yfirlit viðburður');
@@ -58,14 +65,13 @@ afterAll(async () => {
 const ENTRY_KEYS = ['archived_at', 'draft_version', 'first_published_at', 'id', 'published_draft_version', 'slug', 'status', 'title', 'type', 'updated_at', 'updated_by'];
 
 describe('loadTenantOverview under RLS', () => {
-  it("shows the tenant's own editor its own rows, and who saved them", async () => {
+  it("shows the tenant's own editor its own rows, and leaves out the save of what it lists", async () => {
     const own = await load('editor_demo', 'demo');
     // It waits (its first publish is not proven), so it is listed once, there, and not again as a draft.
     expect(own.drafts.ok && own.drafts.value.map((row) => row.id)).not.toContain(demoEvent);
-    const saved = own.saves.ok ? own.saves.value.find((row) => row.id === demoEvent) : undefined;
-    expect(saved).toMatchObject({ status: 'draft', updated_by: PERSONAS.editor_demo.id });
-    expect(own.publications).toMatchObject({ ok: true });
-    expect(own.trash).toMatchObject({ ok: true });
+    const listed = new Set([...(own.waiting.ok ? own.waiting.value : []), ...(own.drafts.ok ? own.drafts.value : [])].map((row) => row.id));
+    expect(own.activity).toMatchObject({ ok: true });
+    expect(events(own.activity).filter((row) => row.kind === 'saved' && listed.has(row.entry_id!))).toEqual([]);
     expect(own.status.ok && [...own.status.value.unproven.keys()]).toContain(demoEvent);
     expect(own.band.siteUrl).toBe(DEMO_SITE.baseUrl);
 
@@ -78,7 +84,6 @@ describe('loadTenantOverview under RLS', () => {
   it('leaves the columns the overview does not use out of its rows', async () => {
     const own = await load('editor_labak', 'labak');
     expect(own.drafts.ok && Object.keys(own.drafts.value[0]!).sort()).toEqual(ENTRY_KEYS);
-    expect(own.saves.ok && Object.keys(own.saves.value[0]!).sort()).toEqual(ENTRY_KEYS);
   });
 
   it('gives an editor of tenant B no rows of tenant A, in either direction', async () => {
@@ -88,7 +93,8 @@ describe('loadTenantOverview under RLS', () => {
     ] as const) {
       for (const showWaiting of [false, true]) {
         const other = await load(persona, tenant, showWaiting);
-        for (const read of [other.drafts, other.saves, other.publications, other.trash, other.waiting]) expect(read).toEqual({ ok: true, value: [] });
+        for (const read of [other.drafts, other.waiting]) expect(read).toEqual({ ok: true, value: [] });
+        expect(other.activity).toMatchObject(EMPTY);
         expect(other.showingWaiting).toBe(false);
         expect(other.thumbs.size).toBe(0);
         expect(other.trashSoon).toEqual({ count: 0, soonest: null });
@@ -102,8 +108,15 @@ describe('loadTenantOverview under RLS', () => {
   it('gives a non-member none of either tenant', async () => {
     for (const tenant of ['labak', 'demo'] as const) {
       const other = await load('outsider', tenant);
-      for (const read of [other.drafts, other.saves, other.publications, other.trash]) expect(read).toEqual({ ok: true, value: [] });
+      for (const read of [other.drafts, other.waiting]) expect(read).toEqual({ ok: true, value: [] });
+      expect(other.activity).toMatchObject(EMPTY);
       expect(other.band.heading).toBe(t.publish.noSite);
     }
+  });
+
+  it('gives older activity to the tenant\'s own editor alone', async () => {
+    expect(await loadOlder('editor_demo', 'demo')).toMatchObject({ ok: true });
+    expect(await loadOlder('editor_demo', 'labak')).toMatchObject(EMPTY);
+    expect(await loadOlder('outsider', 'demo')).toMatchObject(EMPTY);
   });
 });

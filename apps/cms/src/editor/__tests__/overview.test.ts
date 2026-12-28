@@ -19,6 +19,7 @@ import {
 } from '../overview';
 
 const row = (overrides: Partial<OverviewStatusRow> = {}): OverviewStatusRow => ({
+  request_id: 'r1',
   entry_id: 'e1',
   action: 'publish',
   status: 'committed',

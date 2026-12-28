@@ -2,7 +2,6 @@ import { givenNameOf, previewMediaPath } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Suspense } from 'react';
-import { ACTIVITY_DAYS, buildActivity } from '@/editor/activity';
 import { HomeCard, HomeCardLoading } from '@/editor/analytics/HomeCard';
 import { HomeView } from '@/editor/home/HomeView';
 import { Activity, Editors, type People } from '@/editor/home/People';
@@ -35,7 +34,7 @@ export async function generateMetadata({ params }: Pick<Props, 'params'>): Promi
 // nothing is read. Three things start at once and wait for nothing else:
 // - the overview's database reads (editor/server/tenant-overview.ts), which the page awaits;
 // - the names of the tenant's editors (privileged/editors/people-route: the session and the tenant are
-//   checked before any secret-key lookup), awaited only by the timeline and „Ritstjórar“;
+//   checked before any secret-key lookup), awaited only by „Virkni“ and „Ritstjórar“;
 // - where the module names its website, the 30 days' figures from Umami (three requests, umami.ts
 //   `loadSummary`), awaited only by the figures' card, which then matches the most visited pages to
 //   published entries (editor/server/top-pages.ts).
@@ -56,6 +55,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
     () => ({ ok: false as const }),
   );
   const client = await createEditorClient();
+  const showWaiting = parseChangesParam(breytingar);
   const mediaPathOf = (type: string) => {
     const found = getType(tenant.slug, type);
     return found ? previewMediaPath(found) : null;
@@ -63,20 +63,11 @@ export default async function TenantHome({ params, searchParams }: Props) {
   // The library's own „Vantar alt-texta“ filter, as a head count; null if unread.
   const [{ name }, overview, [missingAlt]] = await Promise.all([
     currentUser(),
-    loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting: parseChangesParam(breytingar), mediaPathOf, now }),
+    loadTenantOverview(client, { tenantId: tenant.id, structure, showWaiting, mediaPathOf, now }),
     countLibraryFiles(client, tenant.id, '', ['missing-alt']).catch(() => [null]),
   ]);
   // A waiting entry can be of a type outside the structure, so the module has the last word.
   const typeLabel = (type: string) => structureLabel(structure, type) ?? getType(tenant.slug, type)?.label;
-  const shown = new Set([...(overview.waiting.ok ? overview.waiting.value : []), ...(overview.drafts.ok ? overview.drafts.value : [])].map((e) => e.id));
-  const days = buildActivity(
-    {
-      publications: overview.publications.ok ? overview.publications.value : [],
-      saves: overview.saves.ok ? overview.saves.value : [],
-      trash: overview.trash.ok ? overview.trash.value : [],
-    },
-    { exclude: shown, since: new Date(now.getTime() - ACTIVITY_DAYS * 86_400_000) },
-  );
   const newTypes = homeEntryTypes(structure);
   const tenantPath = `/t/${encodeURIComponent(tenant.slug)}`;
   return (
@@ -108,7 +99,7 @@ export default async function TenantHome({ params, searchParams }: Props) {
           }
           activity={
             <Suspense fallback={<section className="home-card home-activity" aria-busy="true" />}>
-              <Activity days={days} peoplePromise={people} tenantSlug={tenant.slug} structure={structure} typeLabel={typeLabel} thumbs={overview.thumbs} now={now} />
+              <Activity activity={overview.activity} peoplePromise={people} tenantSlug={tenant.slug} structure={structure} typeLabel={typeLabel} showWaiting={showWaiting} now={now} />
             </Suspense>
           }
           editors={
