@@ -257,7 +257,7 @@ Any other is a finding: fix it, or put it to Einar. Accepting one is his, and ad
 
 ## 6. Mail
 
-Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values.
+Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values. Without the `CMS_ALERT_*` variables no mail is sent, and such an invitation says that it couldn't be sent; `CMS_NOTIFY_EMAIL_FROM` alone enables nothing.
 
 **The addresses (decision 112).** iCloud receives mail for `vefstjorn.is`; SendGrid sends for it.
 
@@ -268,7 +268,7 @@ Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, us
 | `ops@vefstjorn.is` | Receives the internal mail, and Healthchecks.io's | `CMS_ALERT_EMAIL_TO`; the check's email at Healthchecks.io |
 | `einsi@vefstjorn.is` | People writing to Litljómi: the Help dialog's address. Sent from iCloud | `is.ts` |
 
-**The switch isn't made yet.** Until Einar has set the three senders and the recipient above, Auth and the CMS both send as `innskraning@litljomi.is`. Set `CMS_NOTIFY_EMAIL_FROM` before `CMS_ALERT_EMAIL_FROM`, after the code that reads it is deployed: without it, editors' invitations go from the alerts' sender.
+**The switch isn't made yet.** Until Einar has set the three senders and the recipient above, Auth and the CMS both send as `innskraning@litljomi.is`. Set `CMS_NOTIFY_EMAIL_FROM` before `CMS_ALERT_EMAIL_FROM`, after the code that reads it is deployed: without it, editors' invitations go from the alerts' sender. A changed Vercel variable takes effect only with a new production deployment or a redeploy; Auth's sender needs none.
 
 SendGrid's Sender Authentication must show `vefstjorn.is` and `litljomi.is` verified, and `dig +short TXT _dmarc.<domain>` exactly one DMARC record for each. On `vefstjorn.is` iCloud's MX, SPF and `sig1` DKIM records stand beside SendGrid's. Changing an email record is Einar's decision.
 
