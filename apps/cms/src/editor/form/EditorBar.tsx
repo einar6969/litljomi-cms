@@ -240,7 +240,10 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
 export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink }: BarProps) {
-  const { published, inFlight, publishNow, redeliverNow } = publication;
+  // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
+  // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
+  // and retries are a state, not a block (stage 6).
+  const { published, publishNow, redeliverNow } = publication;
   const [open, setOpen] = useState<Open>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
   // „Birting“ opens from the pill or from the phone's summary line; the focus goes back to the one used,
@@ -438,7 +441,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   ) : null}
                   {canCopy && (published || trashQuestion) ? <MenuSeparator /> : null}
                   {published ? (
-                    <MenuItem icon="eyeOff" danger disabled={blocked || inFlight} onSelect={ask('unpublish')}>
+                    <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
                       {t.publish.unpublishMenu}
                     </MenuItem>
                   ) : null}

@@ -349,6 +349,32 @@ describe('„Birting“', () => {
   });
 });
 
+describe('„Taka af vef…“', () => {
+  const openMenu = async () => {
+    const trigger = all('button').find((b) => b.getAttribute('aria-label') === t.entries.bar.more || b.textContent === t.entries.bar.more)!;
+    await act(async () => {
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    await settle();
+    return all('[role="menuitem"]').find((item) => item.textContent?.includes(t.publish.unpublishMenu));
+  };
+
+  it('can be asked while a delivery is retried: the database takes a withdrawal then', async () => {
+    await renderBar({ status: () => retrying });
+    expect(current!.inFlight).toBe(true);
+    expect(current!.publishing).toBe(false);
+    const item = await openMenu();
+    expect(item).toBeDefined();
+    expect(item!.hasAttribute('data-disabled')).toBe(false);
+  });
+
+  it('waits only while a request has not reached its commit', async () => {
+    await renderBar({ status: () => row({ status: 'pending', release_number: null, release_status: null, sites_notified: 0, sites_live_ok: 0 }) });
+    const item = await openMenu();
+    expect(item!.hasAttribute('data-disabled')).toBe(true);
+  });
+});
+
 describe('the focus when the action changes', () => {
   it('„Reyna aftur“ gone once its request is on its way: the focus goes to the action there is now', async () => {
     let answer: PublicationStatusRow = exhausted;

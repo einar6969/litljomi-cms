@@ -887,3 +887,14 @@ describe('the read schedule', () => {
     expect(stateText()).toBe('Birt á vef');
   });
 });
+
+describe('PublishPanel while a delivery is retried (stage 6)', () => {
+  it('can be taken off the site and published again: retries are a state, not a block', async () => {
+    const retrying = live({ sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true });
+    await renderPanel({ initiallyPublished: true, publishedVersion: 4, initialStatus: retrying, loadStatus: async () => retrying });
+    await advance(0);
+    expect(stateText()).toBe(t.publish.notConfirmedRetrying);
+    expect((button(t.publish.unpublish) as HTMLButtonElement).disabled).toBe(false);
+    expect((button(t.publish.publish) as HTMLButtonElement).disabled).toBe(false);
+  });
+});

@@ -99,6 +99,15 @@ describe('an introduction in its frame', () => {
     expect(button('Birta inngang')).toBeDefined();
   });
 
+  it('a delivery committed and retried is a state: no second „Birta“ for the same content, and a change can be published meanwhile', async () => {
+    const retrying = { ...LIVE, sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true } as PublicationStatusRow;
+    await render({ initialStatus: retrying });
+    expect(button('Birta inngang')).toBeUndefined();
+    await type('Við hjálpum þér');
+    const birta = button('Birta inngang')!;
+    expect(birta.getAttribute('aria-disabled')).toBeNull();
+  });
+
   it('hides them with no site, once everything is published', async () => {
     await render({ initialStatus: { ...LIVE, site_count: 0, sites_notified: 0, sites_live_ok: 0 } as PublicationStatusRow });
     expect(button('Birta inngang')).toBeUndefined();
