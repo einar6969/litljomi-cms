@@ -37,7 +37,10 @@
 --   4. the confirmation came before the release with the entry's next publication or withdrawal began, so
 --      no late retry can have seen newer content;
 --   5. the release was delivered from 2026-11-14 on: that an entry has no page to check is recorded
---      since 2026-11-13 (20261112220000_nothing_checked), and before that `ok` may mean nothing was looked at.
+--      since 2026-11-13 (20261112220000_nothing_checked), and before that `ok` may mean nothing was looked at;
+--   6. when the release also carries a withdrawal, the confirmation came before the tenant's next release was
+--      delivered: after that the worker checks only the withdrawals again (confirmWithdrawals), and `ok` then
+--      says nothing of when, or whether, the publication was seen.
 -- A send again of the same revision is evidence by the same rules. Without the evidence: null.
 --
 -- **`site`** is the entry's last committed request in api.publication_status's own columns, by that view's
@@ -166,7 +169,7 @@ as $$
                            when p.status = 'unconfirmed' then 'unconfirmed'
                          end as proof
                   from cms.sites s
-                  left join cms.site_entry_proofs p on p.site_id = s.id and p.entry_id = r.entry_id
+                  left join cms.site_entry_proofs p on p.tenant_id = s.tenant_id and p.site_id = s.id and p.entry_id = r.entry_id
                   where s.tenant_id = r.tenant_id and s.active
                     and (first_delivery.by_site ->> s.id::text)::bigint <= changed.number
                 ) as x)
@@ -324,11 +327,10 @@ as $$
       from judged j
       cross join lateral (
         select case when j.schema_version = j.prev_schema then coalesce((
-                 select pg_catalog.jsonb_agg(k.key order by k.key)
-                 from (select pg_catalog.jsonb_object_keys(j.data) as key
-                       union
-                       select pg_catalog.jsonb_object_keys(j.prev_data)) as k
-                 where j.data -> k.key is distinct from j.prev_data -> k.key), '[]'::jsonb) end as fields
+                 select pg_catalog.jsonb_agg(key order by key)
+                 from pg_catalog.jsonb_each(j.data) as a (key, value)
+                 full join pg_catalog.jsonb_each(j.prev_data) as b (key, value) using (key)
+                 where a.value is distinct from b.value), '[]'::jsonb) end as fields
       ) as changed
       left join lateral (
         select pg_catalog.jsonb_build_object('revision_id', src.id, 'at', src.committed_at) as source
@@ -341,7 +343,7 @@ as $$
         limit 1
       ) as restored on true
       left join lateral (
-        -- The publication's own confirmation (rules 1 to 5 above), its own request's or a send again's of the
+        -- The publication's own confirmation (rules 1 to 6 above), its own request's or a send again's of the
         -- same revision; null without the evidence.
         select pg_catalog.max(ok.at) as at
         from cms.publish_requests ev
@@ -365,12 +367,17 @@ as $$
           and exists (select 1 from cms.sites s where s.tenant_id = ev.tenant_id and s.active)
           and not exists (select 1 from cms.sites s
                           where s.tenant_id = ev.tenant_id and s.active
-                            and not exists (select 1 from cms.site_deliveries o where o.release_id = l.id and o.site_id = s.id))
+                            and not exists (select 1 from cms.site_deliveries o where o.tenant_id = l.tenant_id and o.release_id = l.id and o.site_id = s.id))
           and not exists (select 1 from cms.publish_requests n
                           join cms.releases nl on nl.tenant_id = n.tenant_id and nl.id = n.release_id
                           where n.tenant_id = ev.tenant_id and n.entry_id = ev.entry_id and n.status = 'committed'
                             and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (ev.requested_at, ev.id)
                             and nl.created_at <= ok.at)
+          and not (exists (select 1 from cms.publish_requests w
+                           where w.tenant_id = ev.tenant_id and w.release_id = l.id and w.status = 'committed' and w.action = 'unpublish')
+                   and exists (select 1 from cms.releases later
+                               where later.tenant_id = l.tenant_id and later.number > l.number and later.status = 'delivered'
+                                 and later.delivered_at <= ok.at))
       ) as confirmed on j.action = 'publish'
       where j.rn <= (select last from ending)), '[]'::jsonb),
     'next', (select pg_catalog.jsonb_build_object('at', j.requested_at, 'id', j.id)
@@ -484,7 +491,7 @@ as $$
                          and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (event.requested_at, event.id)) as latest
   ) as later on event.kind = 'published'
   left join lateral (
-    -- The publication's own confirmation (rules 1 to 5 above), its own request's or a send again's of the
+    -- The publication's own confirmation (rules 1 to 6 above), its own request's or a send again's of the
     -- same revision; null without the evidence.
     select pg_catalog.max(ok.at) as at
     from cms.publish_requests ev
@@ -508,12 +515,17 @@ as $$
       and exists (select 1 from cms.sites s where s.tenant_id = ev.tenant_id and s.active)
       and not exists (select 1 from cms.sites s
                       where s.tenant_id = ev.tenant_id and s.active
-                        and not exists (select 1 from cms.site_deliveries o where o.release_id = l.id and o.site_id = s.id))
+                        and not exists (select 1 from cms.site_deliveries o where o.tenant_id = l.tenant_id and o.release_id = l.id and o.site_id = s.id))
       and not exists (select 1 from cms.publish_requests n
                       join cms.releases nl on nl.tenant_id = n.tenant_id and nl.id = n.release_id
                       where n.tenant_id = ev.tenant_id and n.entry_id = ev.entry_id and n.status = 'committed'
                         and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (ev.requested_at, ev.id)
                         and nl.created_at <= ok.at)
+      and not (exists (select 1 from cms.publish_requests w
+                       where w.tenant_id = ev.tenant_id and w.release_id = l.id and w.status = 'committed' and w.action = 'unpublish')
+               and exists (select 1 from cms.releases later
+                           where later.tenant_id = l.tenant_id and later.number > l.number and later.status = 'delivered'
+                             and later.delivered_at <= ok.at))
   ) as confirmed on event.kind = 'published'
   order by event.at desc, event.key collate "C" desc;
 $$;
