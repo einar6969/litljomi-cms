@@ -39,10 +39,6 @@ What is being worked on now is in the open pull requests, and what is finished i
 
 ## Coming up
 
-### The mail addresses at vefstjorn.is (decision 112)
-
-Switched on 2026-12-28. **Not yet seen** ([history.md](history.md)): whether mail lands in Gmail's and Outlook's inbox rather than spam; a mail the CMS itself sends from `notifications@` (an existing account's invitation) or `status@` (an alert, a new editor) since the switch; and the parts of [environment.md](environment.md), section 4 that take a fresh test account (S5–S7, S9a, S9c, S10).
-
 ### DLD, after its launch
 
 DLD launched on `dld.is` on 2026-12-16, and the CMS's addresses moved the same day ([history.md](history.md)). The preview address, `dld.litljomi.is`, was deleted that day on Einar's word, so the way back written for the move no longer applies.
