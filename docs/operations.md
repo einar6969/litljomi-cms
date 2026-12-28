@@ -1,6 +1,6 @@
 # Operations
 
-The Hub's procedures: a new tenant, secrets, suspension and revocation, the platform admin, deploying, rehearsing, changing stored values, and giving a tenant its site's figures. How the hosted environment is configured is in [environment.md](environment.md). "Section N" means this document; "§" means [architecture.md](architecture.md).
+The Hub's procedures: a new tenant, secrets, suspension and revocation, the platform admin, deploying, rehearsing, changing stored values, giving a tenant its site's figures, and decision 107's switches and records. How the hosted environment is configured is in [environment.md](environment.md). "Section N" means this document; "§" means [architecture.md](architecture.md).
 
 **Contents.**
 
@@ -15,6 +15,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 9. Rehearsing a tenant locally
 10. Changing stored values: a new schema version
 11. Site analytics: giving a tenant „Tölfræði“
+12. Decision 107's switches and records
 
 ## 1. Rules and limits
 
@@ -1663,7 +1664,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
 - **The expiry alert after path A:** `put-back.sql` takes away the delivery of each tenant's last release, so a site whose only confirmation since an earlier outage was that one counts as still in that outage: if it goes down again before it confirms a newer release, with retention on, its first expiry email isn't sent. Retention is off until step 9.7, and each tenant's own release in step 9 gives its sites a new confirmation, so it can only happen to a site that never confirmed that release. The alert is in the log and on the release's mark either way.
 - `invitation_sends` (the hardening of 2026-12-21) isn't either: the emails sent since the backup aren't counted, so for up to a day a tenant may send up to 10 more invitation emails than the limit allows. Accepted.
-- **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed. An order is proven again by the tenant's next release, and an entry by the next one that changes it. **On path A that next release also opens what the backup's `release_changes` name:** an entry edited or withdrawn since the backup is then looked for as it was, misses, and ends as `unconfirmed` although the site is right, until a release changes it. One first published since has no proof until then. So the evidence for activation 2b ([plans/publishing-architecture.md](plans/publishing-architecture.md), section 8) starts over after a restore. Where 2b is already on, the entries edited or first published since, and still published, are published again: in a client's tenant by the client or Einar. **Never one that was withdrawn:** its proof stays `unconfirmed`, and that is no fault of the site. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
+- **The proofs** (`site_entry_proofs`, `site_order_proofs`) are the backup's, and say what a site showed then. `put-back.sql` empties them, and `withhold.sql` does on path B, for its tenants. What isn't proven reads as unproven, never as confirmed. An order is proven again by the tenant's next release, and an entry by the next one that changes it. **On path A that next release also opens what the backup's `release_changes` name:** an entry edited or withdrawn since the backup is then looked for as it was, misses, and ends as `unconfirmed` although the site is right, until a release changes it. One first published since has no proof until then. So the record that says whether the proofs can be trusted, the second looks (section 12), starts over after a restore. Where 2b is already on, the entries edited or first published since, and still published, are published again: in a client's tenant by the client or Einar. **Never one that was withdrawn:** its proof stays `unconfirmed`, and that is no fault of the site. Nothing is deleted from a site for want of them: a release's expiry goes by the deliveries' own checks (§7.4). `releases.proofs_opened_at` stays as it is.
 - `feature_switches` is the backup's too: step 9 begins with it.
 
 Unpublished drafts written since the backup are gone. The draft of an entry published since is now the published text. **An entry edited and then withdrawn since has its older draft back,** with whatever was taken out of it, and one first published and then withdrawn since is there but empty: tell the client before they publish either.
@@ -2360,3 +2361,161 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
    If the page says the figures can't be read, the CMS's runtime log on Vercel names which request failed and how (`analytics: umami …`). A refusal from Umami usually means that the website isn't in the team. **Stop and report** if the figures differ from Umami's own, or if a tenant without `analytics` shows the page.
 
 **Taking it away.** Remove `analytics` from the module by a PR and deploy it: the page and its route then answer 404, and the link leaves the sidebar. Then Einar may transfer the website out of the team. Revoking the key (section 4, "The Umami API key") cuts off every tenant at once.
+
+## 12. Decision 107's switches and records
+
+**Purpose.** The publishing architecture of decision 107 is on for every tenant through `cms.feature_switches` (§4.3, §4.6), and its proofs and its retention keep records that say whether they can be trusted (§7.2, §7.4). This section says what each switch does and how one is taken back, and holds the read-only queries that check those records. The queries were the evidence of decision 109's activations (`docs/plans/publishing-architecture.md`, section 8, deleted at the initiative's close: [history.md](history.md), "Shipped initiatives").
+
+### The switches
+
+A row with a tenant turns a feature on for that tenant; a row with no tenant turns it on for all; no row means off. No API role can write the table, so a row is one statement by the database's owner in the SQL editor, with no migration and no deployment. **On production, writing or deleting one changes production's data: Einar's word first** (`CLAUDE.md`). Every switch below has a row for all tenants since 2026-12-28, and `demo` keeps rows of its own from its trials.
+
+| Switch | On | Taken back |
+|---|---|---|
+| `status_by_content` | „Birt á vef“ also needs the proof of the content a later release gave the entry (§7.4) | The status comes from the request and its delivery alone, as before |
+| `retention_expiry` | A replaced release, and the files only it used, leave public storage by expiry (§7.2) | The earlier rule (§7.2). Bundles and files already deleted don't come back. Code is never rolled back past stage 3a's while it is on or has been (section 8, "Rolling back") |
+| `housekeeping_off` | No housekeeping release. Honoured only where `retention_expiry` is on too | The housekeeping release again |
+| `shared_releases` | The sweep releases a file's details and a move by themselves (§7.1), and the library and an image's panel say so | Those changes, moves included, wait for the tenant's next publish, and the earlier sentences show again |
+| `send_again` | The outlined „Reyna aftur“ after a delivery the system gave up on, and `request_redeliver` (§6.2) | Not shown, and refused (`feature_off`) |
+| `asset_undo` | „Afturkalla“ beside a changed field of a file's details, and `restore_asset_details` (§4.6) | Not shown, and refused (`feature_off`) |
+
+What is on, read-only:
+
+```sql
+select f.feature, coalesce(t.slug, 'all tenants') as tenant, f.created_at from cms.feature_switches f left join cms.tenants t on t.id = f.tenant_id order by 1, 2;
+```
+
+Taking one back deletes its row for all and any row for a tenant: `delete from cms.feature_switches where feature = '<feature>';`. **Verify:** the query above no longer lists it.
+
+### The proofs: whether they can be trusted
+
+A requested entry's proof is written from the delivery's own look at the page, so that it agrees with the live status shows only that it was recorded right. Whether the proofs are true is shown by two looks the delivery has no part in (§7.4):
+
+1. **The second look.** At least five minutes after a delivery proved a published entry, the sweep fetches its pages once, by itself, with the checks of the release the pointer names then, and records what it saw beside the proof (`second_status`, `second_checked_at`), with one retry after a miss and never in its status. `retried` marks one that missed first: a pass on the retry is a page that was wrong for a while, so it is looked into as well.
+2. **The entries nobody requested,** whose proofs are the sweep's alone.
+
+A row is cleared when a later release changes its entry, so the tables show the newest per entry and the log every one (`[cms-worker] second look`). The statements only read.
+
+```sql
+-- 1. Second looks: what an independent look said of what the delivery confirmed.
+select t.slug, coalesce(x.second_status, case when x.second_due_at is null then 'not made' else 'due' end) as second_look,
+       x.second_error is not null and x.second_status = 'confirmed' as retried, count(*)
+from cms.site_entry_proofs x
+join cms.tenants t on t.id = x.tenant_id
+join cms.site_deliveries d on d.release_id = x.release_id and d.site_id = x.site_id and d.live_status = 'ok'
+where x.proven_by = 'delivery' and x.status = 'confirmed' and x.expect = 'present'
+group by 1, 2, 3 order by 1, 2, 3;
+
+-- 2. What releases changed and nobody requested, and why it missed.
+select t.slug, x.expect, x.status, x.last_error ->> 'code' as code, x.last_error -> 'failures' -> 0 ->> 'reason' as reason, count(*)
+from cms.site_entry_proofs x
+join cms.tenants t on t.id = x.tenant_id
+where not exists (select 1 from cms.publish_requests q where q.tenant_id = x.tenant_id and q.entry_id = x.entry_id and q.release_id = x.release_id)
+group by 1, 2, 3, 4, 5 order by 1, 2, 3;
+
+-- 3. Requested entries: that the delivery's outcome is on the proof, and every miss with its reason.
+-- `other_missed`: the delivery has one status for all its entries, and it was another that missed.
+select t.slug, d.live_status as live, x.status as proof, x.proven_by,
+       d.live_status = 'not_confirmed' and x.proven_by is not null
+         and not (coalesce(d.last_error -> 'failures', '[]') @> jsonb_build_array(jsonb_build_object('entryId', x.entry_id::text))) as other_missed,
+       x.last_error -> 'failures' -> 0 ->> 'reason' as reason, count(distinct (x.site_id, x.entry_id))
+from cms.site_entry_proofs x
+join cms.tenants t on t.id = x.tenant_id
+join cms.publish_requests q on q.tenant_id = x.tenant_id and q.entry_id = x.entry_id and q.release_id = x.release_id
+join cms.site_deliveries d on d.release_id = x.release_id and d.site_id = x.site_id
+group by 1, 2, 3, 4, 5, 6 order by 1, 2, 3;
+
+-- 4. Releases whose proofs are not opened yet, or could not be: none but the newest few minutes'.
+select t.slug, r.number, r.delivered_at
+from cms.tenants t
+cross join lateral (select * from cms.releases r where r.tenant_id = t.id and r.status = 'delivered' order by r.number desc limit 1) r
+where r.proofs_opened_at is null and exists (select 1 from cms.sites s where s.tenant_id = t.id and s.active);
+```
+
+**Reading them.** In the first, every second look should agree; one that doesn't, or `retried`, is looked into. In the third, `ok` beside a proof that isn't proven is a fault in the recording (also logged as an error); `not_confirmed` beside `confirmed` by the sweep is a delivery that a newer release superseded before it was confirmed, whose entry the sweep then proved. What a proof can't tell, without a fault on the site, is in §7.4.
+
+### Retention: what the rule named, and its invariants
+
+`release_expiries` has one row per release, written when the rule first names it, with its successor, the reason, the sites not confirmed and the files it deletes. How many there are:
+
+```sql
+select t.slug, e.reason, count(*), sum(cardinality(e.asset_ids)) as files, min(e.named_at) as first, max(e.named_at) as last
+from cms.release_expiries e join cms.tenants t on t.id = e.tenant_id group by 1, 2 order by 1, 2;
+```
+
+Whether the rule's three invariants hold, judged against the other tables and not by the rule's own functions. **No row means that they do.** It only reads:
+
+```sql
+with named as (
+  select e.*, t.slug, r.status, s.number as next_number, s.delivered_at as next_at
+  from cms.release_expiries e
+  join cms.tenants t on t.id = e.tenant_id
+  join cms.releases r on r.id = e.release_id
+  left join lateral (select n.number, n.delivered_at from cms.releases n
+                     where n.tenant_id = e.tenant_id and n.status = 'delivered' and n.number > e.release_number
+                     order by n.number limit 1) s on true
+), started as (
+  select min(created_at) as at from cms.release_expiries
+)
+-- 1. Never the latest or a building release, and never under an hour after its successor.
+select slug, release_number, '1: latest or building, another successor, or under an hour' as broken,
+       format('%s, next %s at %s, named %s', status, next_number, next_at, named_at) as seen
+from named
+where status = 'building' or next_number is null or (next_number, next_at) is distinct from (successor_number, successor_delivered_at)
+   or named_at < next_at + interval '1 hour'
+union all
+-- 2. No file that a release still public at that moment refers to: made by then, its files not deleted, and not named itself.
+select e.slug, e.release_number, '2: a file of a release still public', format('file %s, release %s (%s)', a.id, k.number, k.status)
+from named e
+cross join lateral unnest(e.asset_ids) as a (id)
+join cms.releases k on k.tenant_id = e.tenant_id and k.id <> e.release_id and a.id = any (k.public_assets)
+where k.created_at <= e.created_at and coalesce(k.cleaned_at > e.created_at, true)
+  and not exists (select 1 from cms.release_expiries x where x.release_id = k.id and x.created_at <= e.created_at)
+union all
+-- 3. At two hours, and not before, for the deadline, with exactly the sites that had confirmed nothing newer.
+select slug, release_number, '3: the deadline named early, late or without its sites', format('next at %s, named %s, sites %s', next_at, named_at, unsettled_site_ids)
+from named, started
+where reason = 'deadline' and (named_at < next_at + interval '2 hours' or unsettled_site_ids = '{}'
+                               or created_at > greatest(next_at + interval '2 hours', started.at) + interval '5 minutes')
+union all
+select e.slug, e.release_number, '3: settled, or a site named, against what the site had confirmed', format('%s, site %s, confirmed %s', e.reason, s.id, c.at)
+from named e
+join cms.sites s on s.tenant_id = e.tenant_id and (s.active or s.id = any (e.unsettled_site_ids))
+left join lateral (select min(d.live_confirmed_at) as at from cms.site_deliveries d join cms.releases n on n.id = d.release_id
+                   where d.site_id = s.id and d.live_status = 'ok' and n.status = 'delivered' and n.number > e.release_number) c on true
+where (s.id = any (e.unsettled_site_ids)) = coalesce(c.at <= e.named_at, false)
+union all
+select t.slug, r.number, '3: due for over two hours and never named', format('next at %s', s.delivered_at)
+from started, cms.releases r
+join cms.tenants t on t.id = r.tenant_id
+cross join lateral (select n.delivered_at from cms.releases n
+                    where n.tenant_id = r.tenant_id and n.status = 'delivered' and n.number > r.number order by n.number limit 1) s
+where r.status <> 'building' and not exists (select 1 from cms.release_expiries e where e.release_id = r.id)
+  and greatest(s.delivered_at + interval '2 hours', started.at) + interval '5 minutes' < least(coalesce(r.cleaned_at, now()), now())
+order by 1, 2, 3;
+```
+
+**What can show without a fault,** and is then looked into: a site connected, or switched off, after a release was named (the third); a build that was running and recorded the file only after the release was named (the second; the claim itself waits for such a build); sweeps that didn't run for a while (named late). The query was last read on production on 2026-12-27, after the first real deletions, with no row.
+
+### A site's media: `site-media.sh`
+
+Whether every public media file a site's pages name still answers: after anything that deletes public files, or when an image is said to be missing. It reads only. Give it the site's address and a file of the paths to read, one a line (the pages the site lists). It finds Storage addresses as written or encoded in the site's image route, and asks Storage itself for each.
+
+```sh
+# site-media.sh <site URL> <pages file, one path a line>: every public media file those pages name that doesn't answer.
+# Reads only. Finds Storage addresses as written or encoded in the site's image route, asks Storage itself for each.
+# Prints a line per page that failed to load or file that didn't answer, then a count; nothing else on success.
+set -fuo pipefail; site="${1%/}"; files=0; bad=0
+while read -r path; do
+  page="$(curl -sf --max-time 20 "$site$path")" || { echo "PAGE $path did not answer"; bad=$((bad+1)); continue; }
+  for url in $(printf '%s' "$page" | python3 -I -c 'import re,sys,html,urllib.parse
+t=html.unescape(sys.stdin.read()); s=r"(?:/|%2F)"
+for m in sorted({urllib.parse.unquote(m) for m in re.findall(r"https?(?::|%3A)"+s+s+r"[a-z0-9]+\.supabase\.co"+s+"storage"+s+"v1"+s+"object"+s+"public"+s+r"media-public[^\"&\s,)\\]+", t)}): print(m)'); do
+    files=$((files+1)); code="$(curl -s -o /dev/null --max-time 20 -r 0-0 -w '%{http_code}' "$url")"
+    case "$code" in 200|206) ;; *) echo "$code $path $url"; bad=$((bad+1)) ;; esac
+  done
+done < "$2"
+echo "checked $files files, $bad failed"; [ "$bad" = 0 ]
+```
+
+**Verify:** it ends `checked <n> files, 0 failed`. On 2026-12-27 that was DLD 837 files, TORT 23, LABAK 171. The demo site renders no images, so there it names none: ask Storage for the file itself instead.
