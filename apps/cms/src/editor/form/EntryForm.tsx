@@ -17,6 +17,7 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
+import { publishControls } from '../publish/controls';
 import { usePublication, type Publication } from '../publish/use-publication';
 import type { RevisionSummary } from '../revisions';
 import { noteSave, noteVersion } from '../seen-versions';
@@ -34,7 +35,7 @@ import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { RevisionHistory, type PublisherNames } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
-import { SaveLine } from './SaveLine';
+import { SaveLine, SaveWord } from './SaveLine';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
@@ -74,6 +75,8 @@ type Props = {
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
   siteUrl?: string | null;
+  /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
+  siteHome?: string | null;
   /** The type's fields side by side in so many columns, where there is room (`TypeDefinition.columns`). */
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
@@ -128,6 +131,7 @@ export function EntryForm({
   fixedHeading,
   sections: givenSections,
   siteUrl = null,
+  siteHome = null,
   columns,
   workspace = null,
   frame = 'entry',
@@ -318,6 +322,22 @@ export function EntryForm({
     );
   };
 
+  // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
+  // differs from what is published once an edit is typed, not only once it is saved.
+  const controls = publishControls({
+    request: publication.request,
+    row: publication.answering,
+    published: publication.published,
+    everPublished: publication.published || revisions.length > 0,
+    changed: publication.changed || pending || autosave.state === 'saving',
+    publishedAt: revisions.find((r) => r.current)?.committedAt ?? null,
+    sendAgain: tenant.sendAgain === true,
+    inFlight: publication.inFlight,
+    redelivering: publication.redelivering,
+    refusedFields: refused?.length ?? 0,
+    now: new Date(),
+  });
+
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
     publication,
@@ -413,6 +433,12 @@ export function EntryForm({
           title={fixedHeading ?? title}
           heading={heading}
           siteUrl={siteUrl}
+          controls={controls}
+          saveWord={<SaveWord state={autosave.state} pending={pending} />}
+          siteLink={siteUrl ?? siteHome}
+          // What the two lines say themselves (a delivery not confirmed, a publish failed before its
+          // commit) is not said again in the strip under the bar.
+          notes={<PublicationNotes publication={publication} strip={controls.strip} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
           // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
           trashQuestion={
             trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
@@ -561,9 +587,9 @@ function goToField(f: RefusedField) {
  * What the publication has to say under the bar: a request that could not be sent, a status that
  * could not be read, and a state that went wrong, with its detail and what it names.
  */
-function PublicationNotes({ publication, refusal }: { publication: Publication; refusal: ReactNode }) {
+function PublicationNotes({ publication, refusal, strip = true }: { publication: Publication; refusal: ReactNode; strip?: boolean }) {
   const { state, loadFailed, notice } = publication;
-  const failed = state?.tone === 'error';
+  const failed = state?.tone === 'error' && strip;
   if (!failed && !loadFailed && !notice) return null;
   return (
     <>

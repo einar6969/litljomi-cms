@@ -102,15 +102,16 @@
       gap: 12px;
     }
 
-    /* A field reached with the keyboard stays clear of the pinned buttons. */
-    html:has(.bar-acts) {
-      scroll-padding-bottom: 84px;
+    /* A field reached with the keyboard stays clear of the pinned foot. */
+    html:has(.bar-dock) {
+      scroll-padding-bottom: 136px;
     }
 
-    /* The entry's bar: one 60 px row at the top, Forskoða and Birta pinned at the bottom. */
+    /* The entry's bar: one 60 px row at the top; at the bottom, pinned, one line about the site and the
+       action under it (stage 6, B.2). */
     .page.page-ed {
       gap: 12px;
-      padding: 8px 12px 120px;
+      padding: 8px 12px 156px;
     }
 
     .page-ed > .head,
@@ -190,7 +191,7 @@
       flex: none;
     }
 
-    .bar-state .pill {
+    .bar-state > .pill {
       max-width: 100%;
       min-height: 0;
       padding: 0;
@@ -201,26 +202,31 @@
       line-height: 16px;
     }
 
-    .bar-state .pill-error {
+    .bar-state > .pill-error {
       color: var(--danger-text);
     }
 
     /* A refusal's short form in the bar; the strip under it names the fields. */
-    .bar-state .pill[data-short] > span:last-child {
+    .bar-state > .pill[data-short] > span:last-child {
       display: none;
     }
 
-    .bar-state .pill[data-short]::after {
+    .bar-state > .pill[data-short]::after {
       content: attr(data-short);
       white-space: nowrap;
     }
 
-    .bar-state:has(.pill[data-short]) {
+    .bar-state:has(> .pill[data-short]) {
       flex: none;
     }
 
-    .bar-state .pill[data-short] {
+    .bar-state > .pill[data-short] {
       overflow: visible;
+    }
+
+    .bar-pill .pill {
+      min-height: 22px;
+      padding: 1px 8px;
     }
 
     .bar-icon,
@@ -265,15 +271,99 @@
       transition: width var(--t-2) var(--ease-out);
     }
 
-    .bar-acts {
+    .bar-dock {
       position: fixed;
       z-index: 5;
       left: 0;
       right: 0;
       bottom: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
       padding: 10px calc(12px + var(--safe-r)) calc(10px + var(--safe-b)) calc(12px + var(--safe-l));
       border-top: 1px solid var(--border);
       background: var(--canvas);
+    }
+
+    .bar-sum-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* The summary line opens „Birting“ with both lines. */
+    .bar-sum {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      min-height: 44px;
+      padding: 0 12px;
+      border: 0;
+      border-radius: 12px;
+      background: var(--subtle);
+      color: var(--ink);
+      font: 400 13px/18px var(--body);
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .bar-sum > .ic {
+      flex: none;
+      color: var(--ink-muted);
+    }
+
+    .bar-sum > .ic:last-child {
+      color: var(--ink-subtle);
+    }
+
+    .bar-sum-text {
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .bar-open {
+      flex: none;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: var(--subtle);
+      color: var(--ink);
+    }
+
+    .bar-note {
+      display: block;
+      margin: 0;
+      padding: 0 2px;
+      color: var(--ink-muted);
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .bar-note[data-tone='error'] {
+      color: var(--danger-text);
+    }
+
+    .bar-acts {
+      display: flex;
+    }
+
+    .bar-retry {
+      display: contents;
+    }
+
+    .bar-retry > .btn {
+      flex: 1;
+    }
+
+    /* „Opna á vef“ is the summary line's icon here. */
+    .bar-acts .bar-open-btn,
+    .bar-dock[data-single] .bar-acts {
+      display: none;
     }
 
     .bar-acts .btn {
@@ -444,7 +534,7 @@
       position: static;
     }
 
-    .bar-acts {
+    .bar-dock {
       position: static;
       grid-column: 1 / -1;
       padding: 6px 0 0;

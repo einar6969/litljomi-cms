@@ -10,7 +10,7 @@ import type { RevisionSummary } from '../revisions';
 const rows = vi.hoisted(() => ({ status: null as unknown }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn()}));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
@@ -23,6 +23,7 @@ vi.mock('@/lib/supabase/browser', () => ({
 }));
 
 const { EntryForm } = await import('../form/EntryForm');
+const { t } = await import('@/i18n/is');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -105,7 +106,7 @@ describe('the history after a publish on the page', () => {
       );
       for (let i = 0; i < 3; i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
       expect(fetched).not.toHaveBeenCalled();
-      await act(async () => document.body.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+      await act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
       for (let i = 0; i < 3; i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
       expect(fetched.mock.calls.map(([url]) => url)).toEqual([`/t/acme/account/publishers?entry=${ENTRY}`]);
       expect(document.body.querySelector('[data-testid="revision-by"]')?.textContent).toBe('Jóna Jónsdóttir');

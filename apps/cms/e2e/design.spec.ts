@@ -345,9 +345,10 @@ test.describe('labak: shell, list and news form', () => {
     // Publish in a tenant with no active site: nothing can confirm it, so it ends at "Enginn vefur tengdur".
     await page.getByRole('button', { name: t.publish.publish }).click();
     await expect(state(page)).toHaveText(t.publish.noSite, CONFIRMED);
-    // Phase C: the status pill, outlined; a warning is its dot (#f5a524), only an error is tinted.
     await expect(state(page)).toHaveAttribute('data-tone', 'warning');
-    await expect(state(page).locator('.dot')).toHaveCSS('background-color', 'rgb(245, 165, 36)');
+    // Stage 6: the site line says it is not confirmed, in the warning's colour (--warn), never an error's.
+    await expect(page.getByTestId('pub-site').locator('.pub-mark')).toHaveText(t.publish.controls.notConfirmed);
+    await expect(page.getByTestId('pub-site').locator('.pub-mark')).toHaveCSS('color', 'rgb(138, 83, 0)');
     await shoot(page, 'publish-no-site');
   });
 });

@@ -18,6 +18,16 @@ const openPicker = async (page: Page) => {
   await expect(picker(page).getByRole('option').first()).toBeVisible();
 };
 
+/** „Birting“: from the phone's line about the site, else from the bar's pill; the column shows both lines itself. */
+const openPublication = async (page: Page) => {
+  const line = page.getByRole('button', { name: new RegExp(`^${t.publish.controls.site}:`) });
+  const pill = page.getByRole('button', { name: new RegExp(`^${t.publish.heading}:`) });
+  const opener = (await line.isVisible()) ? line : (await pill.isVisible()) ? pill : null;
+  if (!opener) return;
+  await opener.click();
+  await expect(page.getByTestId('publication-panel')).toBeVisible();
+};
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
   'start-new': {
@@ -75,6 +85,11 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   history: { path: project, open: openHistory },
+  // The publishing controls of B.2 (stage 6): the column at 1440, the phone's foot at 375; published
+  // (no site is connected on the stack, so never confirmed), with changes, never published, and „Birting“.
+  'entry-changed': { path: ({ changed }) => `/project/${changed}` },
+  'entry-draft': { path: ({ draft }) => `/project/${draft}` },
+  'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
   unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
 };
 

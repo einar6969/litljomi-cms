@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@/lib/supabase/types';
  * The switches the editor asks about: names in `cms.feature_switches`
  * (supabase/migrations/20261220100000_feature_switches.sql; decision 107, point 10).
  */
-export type Feature = 'shared_releases';
+export type Feature = 'shared_releases' | 'send_again';
 
 /**
  * Whether a feature is on for the tenant, asked with the editor's own session through

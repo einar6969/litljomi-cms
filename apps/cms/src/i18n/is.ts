@@ -714,6 +714,45 @@ export const is = {
       // After „Kerfisstjóra hefur verið gert viðvart.“ when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',
     },
+    // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
+    // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“
+    // what is saved here. `{when}` is `at`, or `today`/`yesterday` of the overview with the time
+    // (`siteTime`). „{n} reitur/reitir“ is the draft line's mark for a refusal (board B7Stond).
+    controls: {
+      site: 'Vefurinn',
+      draft: 'Uppkast',
+      version: 'Útgáfan frá {when}',
+      at: '{day} kl. {time}',
+      notOnSite: 'Ekki á vefnum',
+      noChanges: 'Engar óbirtar breytingar',
+      neverPublished: 'Aldrei birt',
+      confirmed: 'Staðfest',
+      onTheWay: 'Á leiðinni',
+      retrying: 'Reynt aftur',
+      notConfirmed: 'Ekki staðfest',
+      leftOut: 'Komst ekki',
+      retryingDetail: 'Vefurinn hefur ekki staðfest hana. Kerfið reynir aftur sjálfkrafa.',
+      exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs. Kerfisstjóra var gert viðvart.',
+      publishResolves: 'Birting sendir nýju útgáfuna á vefinn.',
+      nothingChanged: 'Ekkert breyttist, hvorki uppkastið né vefurinn.',
+      leftOutDetail: 'Nýja útgáfan komst ekki á vefinn vegna efnis hennar. Kerfisstjóra var gert viðvart.',
+      failed: 'Birting mistókst',
+      retry: 'Reyna aftur',
+      open: 'Opna á vef',
+      fieldsOne: '{n} reitur',
+      fieldsMany: '{n} reitir',
+      // The pill in the bar below 1280 px and on a single page: the site's state wins when it is not
+      // confirmed; only a confirmed site says „Óbirt“ or „Á vef“.
+      pill: {
+        onTheWay: 'Á leið',
+        retrying: 'Reynt aftur',
+        notConfirmed: 'Ekki staðfest',
+        notOnSite: 'Ekki á vef',
+        onSite: 'Á vef',
+        changed: 'Óbirt',
+        withdrawn: 'Tekið af vef',
+      },
+    },
     reference: {
       line: '{field}: {target} {reason}',
       unpublished: 'er ekki birt.',

@@ -42,6 +42,14 @@ async function sitePage(path: string): Promise<{ status: number; markers: { id: 
 }
 
 const state = (page: Page) => page.getByTestId('publish-state');
+// Stage 6, B.2: the column's two lines from 1280 px (the default viewport), the one action, and
+// „Reyna aftur“, which the local stack never offers: its switch `send_again` has no row here.
+const c = t.publish.controls;
+const site = (page: Page) => page.getByTestId('pub-site').first();
+const draft = (page: Page) => page.getByTestId('pub-draft').first();
+const birta = (page: Page) => page.getByRole('button', { name: t.publish.publish, exact: true });
+const openOnSite = (page: Page) => page.getByRole('link', { name: c.open });
+const retry = (page: Page) => page.getByRole('button', { name: c.retry });
 
 test('publish, edit and republish, then unpublish a demo event, each confirmed on the demo site', async ({ page }) => {
   test.setTimeout(20 * 60_000);
@@ -51,9 +59,21 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   // Publish: the states progress to "Birt á vef ✓".
   const { entryId, slug } = await newDemoEvent(page, `Viðburður ${randomBytes(3).toString('hex')}`);
   await expect(state(page)).toHaveText(t.publish.none);
+  await expect(site(page)).toContainText(c.notOnSite);
+  await expect(draft(page)).toContainText(c.neverPublished);
   await page.getByRole('button', { name: t.publish.publish }).click();
   await expect(state(page)).toHaveText(ON_THE_WAY);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+  // Confirmed and nothing to publish: „Staðfest“, „Engar óbirtar breytingar“, and „Opna á vef“ in
+  // „Birta“'s place, in a new tab: to the site, as the page was opened before the entry had an address
+  // there (a page opened on it published goes to the entry, below).
+  await expect(site(page).locator('.pub-mark')).toHaveText(c.confirmed);
+  await expect(site(page)).toContainText(c.version.replace('{when}', t.overview.today));
+  await expect(draft(page)).toContainText(c.noChanges);
+  await expect(birta(page)).toHaveCount(0);
+  await expect(openOnSite(page)).toHaveAttribute('href', DEMO_SITE_URL);
+  await expect(openOnSite(page)).toHaveAttribute('target', '_blank');
+  await expect(retry(page)).toHaveCount(0);
   // The history, read again once the publish settled, lists it as the one on the site (no reload).
   const firstHistory = await openHistory(page);
   await expect(firstHistory.getByTestId('revision')).toHaveCount(1);
@@ -68,6 +88,10 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   // Edit and republish: confirmed against the new hash.
   await page.getByLabel(TITLE).fill(`Breyttur viðburður ${randomBytes(3).toString('hex')}`);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  // The draft now differs: the site's line stays confirmed, the draft's says so, and „Birta“ is back.
+  await expect(draft(page)).toContainText(t.publish.changed);
+  await expect(site(page).locator('.pub-mark')).toHaveText(c.confirmed);
+  await expect(openOnSite(page)).toHaveCount(0);
   await page.getByRole('button', { name: t.publish.publish }).click();
   await expect(state(page)).not.toHaveText(t.publish.live);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
@@ -86,6 +110,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await stale.goto(page.url());
   await staleRead;
   await expect(state(stale)).toHaveText(t.publish.live, CONFIRMED);
+  await expect(openOnSite(stale)).toHaveAttribute('href', `${DEMO_SITE_URL}/events/${slug}`);
 
   // Unpublish: "Tekið af vef", and its detail promises nothing about caches.
   await unpublishFromBar(page);
@@ -101,6 +126,10 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   expect(gone.status).toBe(404);
   expect(gone.markers.map((m) => m.id)).not.toContain(entryId);
   expect(await hasUnpublish(page)).toBe(false);
+  await expect(site(page)).toContainText(`${t.publish.removed} ${t.overview.today}`);
+  await expect(draft(page)).toContainText(t.publish.none);
+  await expect(birta(page)).toHaveCount(1);
+  await expect(retry(page)).toHaveCount(0);
 
   // The stale panel's unpublish is a plain refusal; the entry's status does not change.
   await unpublishFromBar(stale);
@@ -109,4 +138,60 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await page.reload();
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   await stale.close();
+});
+
+test("a phone's foot: one line about the site and the action, and „Birting“ as a sheet with both lines", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await ensureDemoSite(page);
+  await newDemoEvent(page, `Viðburður ${randomBytes(3).toString('hex')}`);
+  await page.getByRole('button', { name: t.publish.publish }).click();
+  await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  // Nothing to do: one row, the line and „Opna á vef“ as an icon; the pill says „Á vef“.
+  const line = page.getByRole('button', { name: new RegExp(`^${escape(c.site)}: ${escape(t.overview.today)}`) });
+  await expect(line).toBeInViewport({ ratio: 1 });
+  await expect(line).toContainText(c.confirmed);
+  await expect(page.getByRole('button', { name: `${t.publish.heading}: ${c.pill.onSite}` })).toBeVisible();
+  const icon = page.locator('.bar-dock').getByRole('link', { name: c.open });
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  expect((await icon.boundingBox())!.width).toBeGreaterThanOrEqual(44);
+  await expect(page.locator('.bar-dock').getByRole('button')).toHaveCount(1);
+  await expect(retry(page)).toHaveCount(0);
+
+  // The line opens „Birting“: a sheet at the bottom with both lines and „Fyrri birtingar“; the focus
+  // is in it, Escape closes it, and the focus goes back to the line.
+  await line.click();
+  const sheet = page.getByTestId('publication-panel');
+  await expect(sheet).toBeVisible();
+  await expect(sheet.getByRole('heading', { name: t.publish.heading })).toBeVisible();
+  await expect(sheet.getByTestId('pub-site')).toContainText(c.confirmed);
+  await expect(sheet.getByTestId('pub-draft')).toContainText(c.noChanges);
+  await expect(sheet.getByRole('link', { name: c.open })).toBeVisible();
+  // At the foot of the screen, once it has slid in.
+  await expect.poll(async () => sheet.evaluate((dialog) => Math.round(dialog.getBoundingClientRect().bottom))).toBe(812);
+  expect(await sheet.evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(line).toBeFocused();
+
+  // An edit: the foot gets „Forskoða“ and „Birta“ under the line, and the sheet says so.
+  await page.getByLabel(TITLE).fill(`Breyttur viðburður ${randomBytes(3).toString('hex')}`);
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await expect(birta(page)).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: t.preview.openLabel })).toBeInViewport({ ratio: 1 });
+  await expect(icon).toHaveCount(0);
+  await expect(page.getByRole('button', { name: `${t.publish.heading}: ${c.pill.changed}` })).toBeVisible();
+  await line.focus();
+  await page.keyboard.press('Enter');
+  await expect(sheet.getByTestId('pub-draft')).toContainText(t.publish.changed);
+  // From the sheet to the history; closing that gives the focus back to the line too.
+  await sheet.getByRole('button', { name: t.editor.history.title }).click();
+  await expect(page.getByTestId('history-panel')).toBeVisible();
+  await expect(sheet).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('history-panel')).toBeHidden();
+  await expect(line).toBeFocused();
+  // Nothing at 375 px scrolls sideways.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });

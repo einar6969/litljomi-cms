@@ -14,7 +14,7 @@ const actions = vi.hoisted(() => ({ saveDraftAction: vi.fn(), loadDraftAction: v
 const browser = vi.hoisted(() => ({ user: null as string | null }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn()}));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: {

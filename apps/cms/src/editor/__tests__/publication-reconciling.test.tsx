@@ -11,7 +11,7 @@ import type { PublicationStatusRow } from '../publish/status';
 import type { Publication } from '../publish/use-publication';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn()}));
 vi.mock('@/editor/publish/PreviewButton', () => ({ usePreview: () => ({ busy: false, notice: null, open: vi.fn() }) }));
 
 const { usePublication } = await vi.importActual<typeof import('../publish/use-publication')>('../publish/use-publication');
@@ -97,6 +97,7 @@ describe('a publish decided while the sweep proves a later release’s content',
 describe('the start page’s actions for a waiting entry', () => {
   const publication = (patch: Partial<Publication>): Publication => ({
     state: null,
+    request: null,
     label: '',
     track: undefined,
     check: undefined,
@@ -107,7 +108,10 @@ describe('the start page’s actions for a waiting entry', () => {
     published: true,
     changed: false,
     inFlight: false,
+    redelivering: false,
+    publishedVersion: 1,
     publishNow: vi.fn(async () => {}),
+    redeliverNow: vi.fn(async () => {}),
     unpublishNow: vi.fn(async () => {}),
     ...patch,
   });

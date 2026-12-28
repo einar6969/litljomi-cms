@@ -40,7 +40,7 @@ vi.mock('@/lib/worker-trigger', () => ({
   },
 }));
 
-const { requestPublishAction, requestUnpublishAction } = await import('../publish-actions');
+const { requestPublishAction, requestRedeliverAction, requestUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REQUEST = '00000000-0000-4000-8000-0000000000d1';
@@ -62,7 +62,7 @@ beforeEach(() => {
     entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name } },
     my_tenants: { data: { id: TENANT_ID, slug: SLUG, status: 'active' } },
   };
-  state.rpc = { request_publish: { data: REQUEST }, request_unpublish: { data: REQUEST } };
+  state.rpc = { request_publish: { data: REQUEST }, request_unpublish: { data: REQUEST }, request_redeliver: { data: REQUEST } };
 });
 
 const runAfter = async () => {
@@ -175,6 +175,49 @@ describe('requestUnpublishAction', () => {
     await expect(requestUnpublishAction(ENTRY)).resolves.toEqual({ error: 'auth' });
     state.rpc.request_unpublish = { error: { code: 'P0001', message: 'not_published' } };
     await expect(requestUnpublishAction(ENTRY)).resolves.toEqual({ error: 'not_published' });
+    expect(state.after).toEqual([]);
+  });
+});
+
+describe('requestRedeliverAction', () => {
+  it('asks for what is published to be sent again, at the published version the editor read, and triggers the worker after the response', async () => {
+    await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ requestId: REQUEST });
+    expect(state.queries).toEqual([
+      { table: 'entry_list', filters: [['id', ENTRY]] },
+      { table: 'my_tenants', filters: [['id', TENANT_ID]] },
+    ]);
+    expect(state.calls).toEqual([{ name: 'request_redeliver', args: { p_entry_id: ENTRY, p_expected_draft_version: 4 } }]);
+    expect(state.triggered).toEqual([]);
+    await runAfter();
+    expect(state.triggered).toEqual([REQUEST]);
+  });
+
+  it('rejects malformed arguments, a missing session and an entry outside an active tenant before any request', async () => {
+    for (const [id, v] of [['x', 4], [ENTRY, 0], [ENTRY, 1.5], [ENTRY, null]] as const) {
+      await expect(requestRedeliverAction(id as string, v as number)).resolves.toEqual({ error: 'invalid' });
+    }
+    state.user = null;
+    await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: 'auth' });
+    state.user = { id: 'u1' };
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: SLUG, status: 'suspended' } };
+    await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: 'error' });
+    expect(state.calls).toEqual([]);
+  });
+
+  it("reads every refusal of the send again as a request not sent, but a lost session and an inactive tenant", async () => {
+    const cases: [Answer, string][] = [
+      [{ error: { code: 'P0001', message: 'feature_off' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'in_flight' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'not_published' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'version_conflict' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'not_found' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'tenant_inactive' } }, 'tenant_inactive'],
+      [{ error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 }, 'auth'],
+    ];
+    for (const [answer, code] of cases) {
+      state.rpc.request_redeliver = answer;
+      await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: code });
+    }
     expect(state.after).toEqual([]);
   });
 });

@@ -70,5 +70,11 @@ test('content', async ({ page }) => {
   await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, { timeout: 60_000 });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]!, asset: assets[0]!.id } satisfies LookIds));
+  // A second one published, then changed, for the publishing controls with unpublished changes (stage 6).
+  await page.goto(`/t/dld/project/${projects[1]}`);
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, { timeout: 60_000 });
+  await rpc('save_draft', { p_entry_id: projects[1], p_expected_version: 2, p_data: { title: TITLES[1], images: items([image(1)]) }, p_schema_version: 1, p_title: TITLES[1], p_sort_at: null, p_preview_detail: null });
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]! } satisfies LookIds));
 });

@@ -101,19 +101,21 @@ type EditorProps = {
 /**
  * What an entry's form needs wherever it is shown: the draft, its history, its publishing state, and
  * whether the tenant's automatic releases are on (the switch `shared_releases`, asked once with the
- * form; off when it can't be read), which an image's panel words its focal point by.
+ * form; off when it can't be read), which an image's panel words its focal point by, and whether
+ * „Reyna aftur“ may send again (the switch `send_again`, the same way).
  */
 async function readForm({ tenant, type, client, userId, loaded, restored }: EditorProps) {
   const { id: entryId, entry } = loaded;
-  const [revisions, initialStatus, siteBase, autoReleases] = await Promise.all([
+  const [revisions, initialStatus, siteBase, autoReleases, sendAgain] = await Promise.all([
     loadRevisionHistory(client, tenant.id, entryId, userId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
+    featureEnabled(client, 'send_again', tenant.id),
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
-    tenant: { id: tenant.id, slug: tenant.slug, autoReleases },
+    tenant: { id: tenant.id, slug: tenant.slug, autoReleases, sendAgain },
     userId,
     entryId,
     fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined),
@@ -128,6 +130,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     initialStatus,
     // „Afrita slóð“: the entry's own address on the site, for an entry the page found published (a
     // draft has no address yet); the menu offers it only while it is published.
+    // „Opna á vef“ where the entry has no address of its own.
+    siteHome: siteBase,
     siteUrl: !published ? null : entrySiteUrl(siteBase, getModule(tenant.slug)!.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null }),
   };
 }

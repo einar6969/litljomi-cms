@@ -135,7 +135,6 @@
     margin-left: auto;
   }
 
-  .bar-say,
   .ed-toc {
     display: none;
   }
@@ -253,17 +252,36 @@
       max-width: 100%;
     }
 
-    .page-entry .bar-say {
+    /* The two lines first, then the steps while a request is on its way, the action, and the history
+       and Meira under a hairline. The pill is the bar's alone; its state is still said (sr-only). */
+    .page-entry .bar .pub-lines {
       display: block;
       flex: 1 0 100%;
-      color: var(--ink-muted);
-      font-size: 13px;
-      line-height: 19px;
+      margin: -12px 0 -4px;
+    }
+
+    .page-entry .bar-status {
+      order: 1;
+    }
+
+    .page-entry .bar-pill {
+      display: none;
+    }
+
+    .page-entry .bar-status:not(:has(.steps)),
+    .page-entry .bar-status:has(.steps[data-at='2']) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
     }
 
     .page-entry .bar-acts {
       flex: 1 0 100%;
-      order: 1;
+      order: 2;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
 
     .page-entry .bar-acts .btn {
@@ -273,7 +291,7 @@
 
     /* The history and Meira, under the actions, each with its word. */
     .page-entry .bar-pub .bar-icon {
-      order: 2;
+      order: 3;
       display: inline-flex;
       align-items: center;
       justify-content: flex-start;
@@ -917,4 +935,178 @@
     gap: 6px;
   }
 
+
+  /* ---- the publishing controls of B.2 (EditorBar.PublishLines; stage 6) ----
+     Two lines, „Vefurinn“ and „Uppkast“, each a label with its mark at the right, its value under them,
+     and a sentence where there is one. In the column from 1280 px and in „Birting“; the bar has the pill. */
+  .bar .pub-lines {
+    display: none;
+  }
+
+  .pub-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 12px 0;
+  }
+
+  .pub-line + .pub-line {
+    border-top: 1px solid var(--border);
+  }
+
+  .pub-lab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ink-muted);
+    font: 400 12px/18px var(--body);
+  }
+
+  .pub-lab .ic,
+  .pub-mark .ic {
+    width: 13px;
+    height: 13px;
+  }
+
+  .pub-line > :is(.pub-mark, .save) {
+    grid-area: 1 / 2;
+    justify-self: end;
+    min-height: 18px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .pub-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink-muted);
+    font: 500 12px/18px var(--body);
+    white-space: nowrap;
+  }
+
+  .pub-mark .spin {
+    width: 11px;
+    height: 11px;
+    border-width: 1.5px;
+  }
+
+  .pub-mark[data-tone='ok'] {
+    color: var(--accent-text);
+  }
+
+  .pub-mark[data-tone='warning'] {
+    color: var(--warn);
+  }
+
+  .pub-mark[data-tone='error'] {
+    color: var(--danger-text);
+  }
+
+  .pub-val {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    color: var(--ink);
+    font: 400 14px/20px var(--body);
+  }
+
+  .pub-val[data-muted] {
+    color: var(--ink-muted);
+  }
+
+  .pub-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warn-dot);
+  }
+
+  .pub-x {
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+    color: var(--ink-muted);
+    font: 400 13px/18px var(--body);
+  }
+
+  .pub-x[data-tone='error'] {
+    color: var(--danger-text);
+  }
+
+  .pub-act {
+    grid-column: 1 / -1;
+    display: flex;
+    margin-top: 8px;
+  }
+
+  /* Below 1024 px the bar's foot (responsive.css); from it, the action stays in the bar's row. */
+  .bar-dock {
+    display: contents;
+  }
+
+  .bar-sum-row,
+  .bar-note,
+  .bar-retry {
+    display: none;
+  }
+
+  /* The pill opens „Birting“: a button with nothing of its own to show but the focus ring. Its own
+     height, also on a touch screen: the phone's 44 px way there is the line at the foot. */
+  .bar-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+  }
+
+  .bar-pill .pill {
+    min-height: 26px;
+    padding: 0 9px;
+  }
+
+  .bar-pill:hover .pill {
+    border-color: var(--border-strong);
+  }
+
+  /* „Birting“: the panel's kind (decision 104), only as tall as the two lines need. */
+  .dlg-panel.dlg-pub {
+    height: auto;
+  }
+
+  .pub-sheet {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pub-sheet .pub-line:first-child {
+    padding-top: 4px;
+  }
+
+  .pub-sheet-acts {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .pub-sheet-acts > .btn {
+    flex: 1;
+    min-height: var(--control-h);
+  }
+
+  .pub-sheet-hist {
+    align-self: flex-start;
+    margin: 12px 0 0 -8px;
+    padding-inline: 8px;
+  }
 }

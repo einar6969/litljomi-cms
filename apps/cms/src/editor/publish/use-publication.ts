@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PublishPreparation } from '@/editor/autosave';
-import { requestPublishAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { nextPollDelay } from './poll-schedule';
-import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow } from './status';
+import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
 
 export type PublicationOptions = {
   entryId: string;
@@ -44,6 +44,8 @@ export type PublicationOptions = {
    */
   prepare?: () => Promise<PublishPreparation>;
   unpublish?: typeof requestUnpublishAction;
+  /** „Reyna aftur“ at the site line: what is published, sent again (decision 107.4). */
+  redeliver?: typeof requestRedeliverAction;
   /** The entry's tenant, for the status read: with it the view reads that tenant's deliveries only. */
   tenantId?: string;
   loadStatus?: (entryId: string, tenantId?: string) => Promise<PublicationStatusRow | null>;
@@ -129,6 +131,11 @@ const requestNotice = (result: Exclude<PublishActionResult, { requestId: string 
 export type Publication = {
   /** The state shown, as `displayState` gives it (or "Óbirtar breytingar"); null before one is known. */
   state: DisplayState | null;
+  /**
+   * The state of the request alone, as `displayState` gives it (IN_PROGRESS while this page's own request
+   * has no row yet), not folded with the draft's changes: what the publishing controls read the site by.
+   */
+  request: DisplayState | null;
   /** The state's label, or "Ekki birt" / "Sæki stöðu…" before there is one. */
   label: string;
   /** The way to the site while a request is on it (TRACKS). */
@@ -149,10 +156,16 @@ export type Publication = {
   changed: boolean;
   /** A request is being sent or is on its way: no control may start another. */
   inFlight: boolean;
+  /** What is being sent or is on its way is a send again, not a publish of the draft. */
+  redelivering: boolean;
+  /** The draft version that is published now, as this page knows it; null when none is. */
+  publishedVersion: number | null;
   /** Saves what is pending (`prepare`), then asks to publish the version saved. */
   publishNow: () => Promise<void>;
   /** Asks to take the entry off the site. */
   unpublishNow: () => Promise<void>;
+  /** Asks for what is published to be delivered again and proven, at the published version this page knows. */
+  redeliverNow: () => Promise<void>;
 };
 
 /**
@@ -174,6 +187,7 @@ export function usePublication({
   publish = requestPublishAction,
   prepare,
   unpublish = requestUnpublishAction,
+  redeliver = requestRedeliverAction,
   tenantId,
   loadStatus = loadPublicationStatus,
   loadTitles = loadEntryTitles,
@@ -193,6 +207,9 @@ export function usePublication({
   const sentVersionRef = useRef<number | null>(null);
   const [titles, setTitles] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
+  // What is being sent, and what this page's own request asks: a send again is no publish of the draft.
+  const [sending, setSending] = useState<RequestAction | null>(null);
+  const [awaitingAction, setAwaitingAction] = useState<RequestAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The request this page just made: until the view shows it, the state is "Í birtingu…".
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -350,8 +367,9 @@ export function usePublication({
   // One click at a time, also before React has re-rendered the button disabled.
   const sendingRef = useRef(false);
   const send = useCallback(
-    async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null) => {
+    async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null, action: RequestAction = 'publish') => {
       setBusy(true);
+      setSending(action);
       setNotice(null);
       try {
         const result = await call();
@@ -362,6 +380,7 @@ export function usePublication({
           sentVersionRef.current = sentVersion;
           requestedAtRef.current = Date.now();
           setAwaiting(result.requestId);
+          setAwaitingAction(action);
           awaitingRef.current = result.requestId;
           setPollRun((n) => n + 1);
         } else {
@@ -372,6 +391,7 @@ export function usePublication({
       } finally {
         release?.(); // no request was made: nothing to hold edits for
         setBusy(false);
+        setSending(null);
       }
     },
     [releaseHold],
@@ -441,6 +461,7 @@ export function usePublication({
     requestState?.tone === 'ok' && changed
       ? { label: t.publish.changed, tone: 'warning', detail: t.publish.changedDetail }
       : requestState;
+  const redelivering = inFlight && (busy ? sending === 'redeliver' : answering !== null ? answering.action === 'redeliver' : awaitingAction === 'redeliver');
   const onSite = published || inFlight;
   useEffect(() => {
     onSiteChange?.(onSite);
@@ -456,6 +477,35 @@ export function usePublication({
     setSeen({ label: shownLabel, draw: shownLabel === t.publish.live && seen.label !== null });
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
-  const unpublishNow = useCallback(() => send(() => unpublish(entryId), null), [send, unpublish, entryId]);
-  return { state, label, track, check, answering, titles, loadFailed, notice, published, changed, inFlight, publishNow, unpublishNow };
+  const unpublishNow = useCallback(() => send(() => unpublish(entryId), null, null, 'unpublish'), [send, unpublish, entryId]);
+  // A send again names the published version this page knows; the worker re-reads it when it settles
+  // (no version is sent with it, so `settledVersion` is read again).
+  const redeliverNow = useCallback(async () => {
+    if (sendingRef.current || publishedVersion === null) return;
+    sendingRef.current = true;
+    try {
+      await send(() => redeliver(entryId, publishedVersion), null, null, 'redeliver');
+    } finally {
+      sendingRef.current = false;
+    }
+  }, [send, redeliver, entryId, publishedVersion]);
+  return {
+    state,
+    request: requestState,
+    label,
+    track,
+    check,
+    answering,
+    titles,
+    loadFailed,
+    notice,
+    published,
+    changed,
+    inFlight,
+    redelivering,
+    publishedVersion,
+    publishNow,
+    unpublishNow,
+    redeliverNow,
+  };
 }

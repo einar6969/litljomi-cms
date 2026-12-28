@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { t } from '@/i18n/is';
-import { Button } from '@/ui/Button';
+import { Button, buttonClasses } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
 import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
+import type { Controls, Mark } from '../publish/controls';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 
@@ -43,7 +44,7 @@ export function stepsOf(label: string | null, done: boolean): Steps | null {
  * Its text is the state's label, as `displayState` gives it (data-testid "publish-state"); it is
  * announced politely, never as the page's status (the save line is that).
  */
-export function PublicationState({ publication }: { publication: Publication }) {
+export function PublicationState({ publication, pill }: { publication: Publication; pill?: PillButton }) {
   const { state, label, check } = publication;
   // "Birt á vef" seen to happen on this page: the steps stay, all done, for a moment.
   const [done, setDone] = useState(false);
@@ -66,11 +67,18 @@ export function PublicationState({ publication }: { publication: Publication }) 
   // Below 1024 px a refusal reads just „Ekki hægt að birta“ in the bar (Einar, 2026-12-14): the
   // strip under it names the fields. The full label stays the element's text.
   const short = label.startsWith(t.publish.invalid) ? t.publish.invalid.replace(/:\s*$/, '') : undefined;
+  // With the publishing controls' pill (EditorBar), the pill is a button that opens „Birting“, and the
+  // state's whole label is said to a screen reader beside it, politely, as the steps' is.
+  const spoken = (
+    <span className="sr-only" data-testid="publish-state" data-tone={tone} aria-live={pill ? 'polite' : undefined}>
+      {label}
+    </span>
+  );
   return (
-    <span className="bar-state" data-tone={tone} aria-live="polite">
+    <span className="bar-state" data-tone={tone} aria-live={pill ? undefined : 'polite'}>
       {steps ? (
         <>
-          <ol className="steps" aria-hidden="true">
+          <ol className="steps" aria-hidden="true" data-at={steps.at}>
             {steps.labels.map((step, i) => (
               <li key={i} data-step={i < steps.at ? 'done' : i === steps.at ? 'now' : 'next'}>
                 <span className="step-dot">
@@ -87,9 +95,14 @@ export function PublicationState({ publication }: { publication: Publication }) 
             {steps.at < 2 ? <span className="num">{steps.at + 1}/3</span> : null}
             {steps.labels[Math.min(steps.at, 2)]}
           </span>
-          <span className="sr-only" data-testid="publish-state" data-tone={tone}>
-            {label}
-          </span>
+          {spoken}
+        </>
+      ) : pill ? (
+        <>
+          <button ref={pill.ref} type="button" className="bar-pill" aria-haspopup="dialog" aria-expanded={pill.expanded} aria-label={`${t.publish.heading}: ${pill.label}`} onClick={pill.onOpen}>
+            <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
+          </button>
+          {spoken}
         </>
       ) : (
         <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} data-short={short} title={label}>
@@ -98,6 +111,66 @@ export function PublicationState({ publication }: { publication: Publication }) 
       )}
       {steps ? <span className="bar-progress" aria-hidden="true" style={{ width: `${(Math.min(steps.at, 3) / 3) * 100}%` }} /> : null}
     </span>
+  );
+}
+
+/** The bar's pill below 1280 px and on a single page: the publishing controls' short state, opening „Birting“. */
+type PillButton = Controls['pill'] & { onOpen: () => void; expanded: boolean; ref: RefObject<HTMLButtonElement | null> };
+
+const c = t.publish.controls;
+
+/** A line's mark: a check, a turning ring while it is on its way, or the warning's sign, and its word. */
+function LineMark({ mark }: { mark: Mark }) {
+  return (
+    <span className="pub-mark" data-tone={mark.tone}>
+      {mark.tone === 'pending' ? <span className="spin" aria-hidden="true" /> : <Icon name={mark.tone === 'ok' ? 'check' : 'warning'} />}
+      {mark.label}
+    </span>
+  );
+}
+
+/**
+ * The two lines of the publishing controls (B.2): „Vefurinn“, what visitors see and its proof, and
+ * „Uppkast“, what is saved here; under the site line „Reyna aftur“ where a send again can help. In the
+ * column from 1280 px and in the „Birting“ panel.
+ */
+export function PublishLines({ controls, saveWord, retry }: { controls: Controls; saveWord: ReactNode; retry: ReactNode }) {
+  const { site, draft } = controls;
+  return (
+    <div className="pub-lines">
+      <div className="pub-line" data-testid="pub-site">
+        <span className="pub-lab">
+          <Icon name="globe" />
+          {c.site}
+        </span>
+        {site.mark ? <LineMark mark={site.mark} /> : null}
+        <span className="pub-val" data-muted={site.muted ? '' : undefined} suppressHydrationWarning>
+          {site.value}
+        </span>
+        {site.detail ? (
+          <p className="pub-x" data-tone={site.detail.tone}>
+            {site.detail.text}
+          </p>
+        ) : null}
+        {site.retry ? <div className="pub-act">{retry}</div> : null}
+      </div>
+      <div className="pub-line" data-testid="pub-draft">
+        <span className="pub-lab">
+          <Icon name="pencil" />
+          {c.draft}
+        </span>
+        {draft.mark ? <LineMark mark={draft.mark} /> : saveWord}
+        <span className="pub-val">
+          {draft.dot ? <span className="pub-dot" aria-hidden="true" /> : null}
+          {draft.value}
+        </span>
+        {draft.detail ? (
+          <p className="pub-x" data-tone={draft.detail.tone}>
+            {draft.detail.text}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -132,9 +205,15 @@ type BarProps = {
   scope?: { workspace: string; name: string; publish: string; others: ReactNode };
   /** The way around the form's sections, under the publishing controls where they have a column. */
   sections?: ReactNode;
+  /** The two lines, the one action and the pill (`publishControls`). */
+  controls: Controls;
+  /** The save line's word, seen a second time in the draft line (SaveWord); the page's status stays `save`. */
+  saveWord: ReactNode;
+  /** Where „Opna á vef“ goes: the entry's address on the site, else the site; null without a site. */
+  siteLink: string | null;
 };
 
-type Open = 'history' | 'unpublish' | 'trash' | null;
+type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
 
 /**
  * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
@@ -144,10 +223,20 @@ type Open = 'history' | 'unpublish' | 'trash' | null;
  * bar is at the top (the way back, the name, the state, the save line, the history and Meira), and Forskoða
  * and Birta are pinned at the bottom.
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections }: BarProps) {
-  const { published, inFlight, publishNow } = publication;
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink }: BarProps) {
+  const { published, inFlight, publishNow, redeliverNow } = publication;
   const [open, setOpen] = useState<Open>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
+  // „Birting“ opens from the pill or from the phone's summary line; the focus goes back to the one used,
+  // also after „Fyrri birtingar“ in it opened the history.
+  const pillButton = useRef<HTMLButtonElement>(null);
+  const summaryButton = useRef<HTMLButtonElement>(null);
+  const returnTo = useRef<HTMLElement | null>(null);
+  const historyReturn = useRef<HTMLElement | null>(null);
+  const openPublication = (from: RefObject<HTMLButtonElement | null>) => () => {
+    returnTo.current = from.current;
+    setOpen('publication');
+  };
   const menuWrap = useRef<HTMLSpanElement>(null);
   const preview_ = usePreview(preview);
 
@@ -191,6 +280,56 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   const ask = (which: Open) => () => setOpen(which);
 
   const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
+  const previewButton = (
+    <Button variant="secondary" disabled={blocked || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
+      {preview_.busy ? t.preview.opening : t.preview.open}
+      <Icon name="arrowUpRight" />
+    </Button>
+  );
+  const openSite = (className: string) =>
+    siteLink ? (
+      <a href={siteLink} target="_blank" rel="noopener noreferrer" className={`${buttonClasses('secondary')} ${className}`.trim()}>
+        {c.open}
+        <Icon name="arrowUpRight" />
+      </a>
+    ) : null;
+  /** The one action: „Birta“, „Birtir…“ on the way, a green „Reyna aftur“ after a publish that failed before its commit, or „Opna á vef“. */
+  const action = (className = '') => {
+    switch (controls.action) {
+      case 'open':
+        // Nothing to open without a site: the preview stays the way to see it.
+        return openSite(className) ?? previewButton;
+      case 'retry':
+        return (
+          <>
+            {previewButton}
+            <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
+              {c.retry}
+            </Button>
+          </>
+        );
+      default:
+        return (
+          <>
+            {previewButton}
+            <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
+              {controls.action === 'publishing' ? t.publish.publishing : (scope?.publish ?? t.publish.publish)}
+            </Button>
+          </>
+        );
+    }
+  };
+  // „Reyna aftur“ at the site line: what is published, sent again. Disabled while any request is on its way.
+  const retry = (
+    <Button variant="secondary" size="sm" disabled={blocked || inFlight || publication.publishedVersion === null} aria-busy={publication.redelivering || undefined} onClick={() => void redeliverNow()}>
+      <Icon name="restore" />
+      {c.retry}
+    </Button>
+  );
+  const { site, note } = controls;
+  // Below 1024 px: nothing to do is one row, the summary line and „Opna á vef“ as an icon.
+  const single = controls.action === 'open' && !site.retry && siteLink !== null;
+
   /** A dialog's title, naming the page it is about where several are side by side. */
   const about = (title: string) => (scope ? `${title}: ${scope.name}` : title);
 
@@ -209,10 +348,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         <div className="bar-side">
           <div className="bar-pub">
             <span className="bar-status">
-              <PublicationState publication={publication} />
+              <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
               {save}
             </span>
-            {publication.published && publication.changed ? <p className="bar-say">{t.home.waitingNote}</p> : null}
+            <PublishLines controls={controls} saveWord={saveWord} retry={retry} />
             <button
               ref={historyButton}
               type="button"
@@ -221,7 +360,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               title={t.entries.bar.history}
               aria-haspopup="dialog"
               aria-expanded={open === 'history'}
-              onClick={() => setOpen('history')}
+              onClick={() => {
+                historyReturn.current = null;
+                setOpen('history');
+              }}
             >
               <Icon name="clock" size={20} />
               <span className="bar-word">{t.editor.history.title}</span>
@@ -253,15 +395,33 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                 </Menu>
               </span>
             ) : null}
-            <span className="bar-acts">
-              <Button variant="secondary" disabled={blocked || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
-                {preview_.busy ? t.preview.opening : t.preview.open}
-                <Icon name="arrowUpRight" />
-              </Button>
-              <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
-                {inFlight ? t.publish.publishing : (scope?.publish ?? t.publish.publish)}
-              </Button>
-            </span>
+            {/* Below 1024 px pinned at the bottom: one line about the site, which opens „Birting“, and the action under it. */}
+            <div className="bar-dock" data-single={single ? '' : undefined}>
+              <div className="bar-sum-row">
+                <button ref={summaryButton} type="button" className="bar-sum" aria-haspopup="dialog" aria-expanded={open === 'publication'} onClick={openPublication(summaryButton)}>
+                  <Icon name="globe" />
+                  <span className="bar-sum-text" suppressHydrationWarning>
+                    {c.site}: {site.summary}
+                  </span>
+                  {site.mark ? <LineMark mark={site.mark} /> : null}
+                  <Icon name="chevronUp" />
+                </button>
+                {single ? (
+                  <a href={siteLink} target="_blank" rel="noopener noreferrer" className="icbtn bar-open" aria-label={c.open}>
+                    <Icon name="arrowUpRight" />
+                  </a>
+                ) : null}
+              </div>
+              {note ? (
+                <p className="bar-note" data-tone={note.tone}>
+                  {note.text}
+                </p>
+              ) : null}
+              <span className="bar-acts">
+                {site.retry ? <span className="bar-retry">{retry}</span> : null}
+                {action('bar-open-btn')}
+              </span>
+            </div>
           </div>
           {preview_.notice || notes ? (
             <div className="bar-notes">
@@ -277,8 +437,39 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         </div>
       </div>
       {scope?.others}
+      {open === 'publication' ? (
+        <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
+          {() => (
+            <div className="pub-sheet">
+              <PublishLines controls={controls} saveWord={saveWord} retry={retry} />
+              <div className="pub-sheet-acts">{action()}</div>
+              <button
+                type="button"
+                className="btn btn-quiet pub-sheet-hist"
+                onClick={() => {
+                  historyReturn.current = returnTo.current;
+                  setOpen('history');
+                }}
+              >
+                <Icon name="clock" />
+                {t.editor.history.title}
+              </button>
+            </div>
+          )}
+        </Dialog>
+      ) : null}
       {open === 'history' ? (
-        <Dialog title={t.editor.history.title} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={historyButton} testId="history-panel">
+        <Dialog
+          title={t.editor.history.title}
+          sub={scope?.name}
+          shape="panel"
+          onClosed={() => {
+            historyReturn.current = null;
+            setOpen(null);
+          }}
+          returnFocus={historyReturn.current ? historyReturn : historyButton}
+          testId="history-panel"
+        >
           {(_close, lock) => history(lock)}
         </Dialog>
       ) : null}
