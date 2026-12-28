@@ -229,47 +229,59 @@
       background: var(--surface);
     }
 
+    /* One grid of the two lines, the action, and the history and Meira under a hairline. The draft
+       line's parts and the status's are its own, so the page's one save line (in the status) stands at
+       the draft line's right; the copy of its word there is the panel's. The pill is the bar's alone,
+       and the state is still said beside it (sr-only); the steps stand under the lines while a request
+       is on its way, but for the retry, which the site's line says. */
     .page-entry .bar-pub {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'site site'
+        'dlab dmark'
+        'dval dval'
+        'dx dx'
+        'steps steps'
+        'acts acts'
+        'hist more';
       align-items: center;
-      gap: 12px 8px;
+      column-gap: 8px;
       padding: 18px;
-      reading-flow: flex-visual;
+      reading-flow: grid-rows;
     }
 
-    .page-entry .bar-status {
-      flex: 1 0 100%;
-      justify-content: space-between;
-      min-width: 0;
+    .page-entry .bar :is(.pub-lines, .pub-line[data-testid='pub-draft'], .bar-status) {
+      display: contents;
     }
 
-    .page-entry .bar-state {
-      min-width: 0;
+    .page-entry .bar .pub-line[data-testid='pub-site'] {
+      grid-area: site;
+      padding: 0 0 12px;
+      border-bottom: 1px solid var(--border);
     }
 
-    .page-entry .bar-state .pill {
-      max-width: 100%;
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-lab {
+      grid-area: dlab;
+      padding-top: 12px;
     }
 
-    /* The two lines first, then the steps while a request is on its way, the action, and the history
-       and Meira under a hairline. The pill is the bar's alone; its state is still said (sr-only). */
-    .page-entry .bar .pub-lines {
-      display: block;
-      flex: 1 0 100%;
-      margin: -12px 0 -4px;
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > :is(.pub-mark, .save[aria-hidden]),
+    .page-entry .bar-status > .save {
+      grid-area: dmark;
+      justify-self: end;
+      padding-top: 12px;
+      font-size: 12px;
+      line-height: 18px;
     }
 
-    .page-entry .bar-status {
-      order: 1;
-    }
-
-    .page-entry .bar-pill {
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .save[aria-hidden] {
       display: none;
     }
 
-    .page-entry .bar-status:not(:has(.steps)),
-    .page-entry .bar-status:has(.steps[data-at='2']) {
+    /* A mark of the draft's own (a failed publish, a refusal) takes the place: the save line is then
+       said, not seen, as while the steps show. */
+    .page-entry .bar-pub:has([data-testid='pub-draft'] > .pub-mark) .bar-status > .save {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -277,9 +289,35 @@
       clip-path: inset(50%);
     }
 
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-val {
+      grid-area: dval;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-x {
+      grid-area: dx;
+    }
+
+    .page-entry .bar-state {
+      grid-area: steps;
+      min-width: 0;
+    }
+
+    .page-entry .bar-state:has(.steps) {
+      margin-top: 14px;
+    }
+
+    .page-entry .bar-state:has(.steps[data-at='2']) {
+      margin-top: 0;
+    }
+
+    .page-entry .bar-state .steps[data-at='2'],
+    .page-entry .bar-pill {
+      display: none;
+    }
+
     .page-entry .bar-acts {
-      flex: 1 0 100%;
-      order: 2;
+      grid-area: acts;
+      margin-top: 16px;
       padding-bottom: 14px;
       border-bottom: 1px solid var(--border);
     }
@@ -291,8 +329,8 @@
 
     /* The history and Meira, under the actions, each with its word. */
     .page-entry .bar-pub .bar-icon {
-      order: 3;
       display: inline-flex;
+      margin-top: 10px;
       align-items: center;
       justify-content: flex-start;
       gap: 6px;
@@ -303,7 +341,14 @@
     }
 
     .page-entry .bar-pub > .bar-icon {
-      margin: 0 auto 0 -8px;
+      grid-area: hist;
+      justify-self: start;
+      margin-left: -8px;
+    }
+
+    .page-entry .bar-menu > .bar-icon {
+      grid-area: more;
+      justify-self: end;
     }
 
     .page-entry .bar-pub .bar-icon .ic {

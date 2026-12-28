@@ -218,10 +218,12 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
 /**
  * The entry's publishing controls, one set of them, placed by the stylesheet (entry.css): beside the
  * form in a column of their own for an entry of a list, where the window is wide enough; else a bar
- * over the form. In both they stay in view. The way back, the title once the heading is out of view,
- * the publication's state and the save line; then Forskoða, Birta, the history and Meira. Below 1024 px the
- * bar is at the top (the way back, the name, the state, the save line, the history and Meira), and Forskoða
- * and Birta are pinned at the bottom.
+ * over the form. In both they stay in view. The column has the two lines (`PublishLines`), the one
+ * action, the history and Meira; the bar has the way back, the title once the heading is out of view,
+ * the pill (which opens „Birting“ with the two lines) and the save line, the history, Meira and the
+ * action. Below 1024 px the bar is at the top (the way back, the name, the pill, the save line, the
+ * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
+ * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
 export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink }: BarProps) {
   const { published, inFlight, publishNow, redeliverNow } = publication;
