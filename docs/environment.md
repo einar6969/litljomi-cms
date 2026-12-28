@@ -244,11 +244,12 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
   ```
   That the 10 s applies to requests over REST is tested locally (`tests/integration/src/service-role-timeout.test.ts`).
 
-**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. A session reads it with the Supabase connector (`get_advisors`, type `security`), which only reads, **after a deploy that brought a migration and after a change to an Auth setting.** Not with `supabase db advisors --linked`: that leaves out the `info` notices unless told otherwise, and sets up a login role on the project first. These are the accepted notices, all there were on 2026-12-15:
+**The security advisor** (§8.5). `pnpm db:test` runs it on the local database and fails on a warning or an error. The production project's own sees more: the exposed schemas and Auth's settings. A session reads it with the Supabase connector (`get_advisors`, type `security`), which only reads, **after a deploy that brought a migration and after a change to an Auth setting.** Not with `supabase db advisors --linked`: that leaves out the `info` notices unless told otherwise, and sets up a login role on the project first. These are the accepted notices, all there were on 2026-12-28:
 
 | Notice | Why it is accepted |
 |---|---|
 | `rls_enabled_no_policy` (info), `cms.invitations`, `cms.invitation_sends` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
+| `rls_enabled_no_policy` (info), `cms.release_expiries` | Meant so, in the same way: the worker's own record of when each release fell due for deletion, which only `service_role` reaches (decision 107; accepted by Einar, 2026-12-28) |
 | `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
 | `auth_leaked_password_protection` (warning) | No password rules beyond Auth's minimum (decision 72; section 2) |
 
