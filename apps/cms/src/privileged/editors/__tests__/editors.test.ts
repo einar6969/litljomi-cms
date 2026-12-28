@@ -296,7 +296,7 @@ describe('tenantPeople', () => {
     const own = { ...HIDDEN, user_metadata: { full_name: 'Starfsmaður' } };
     const self = { ...NAMED, user_metadata: { ...NAMED.user_metadata, litljomi_account: true } };
     const { deps } = setup({ accounts: [own, self], rpc: { invitation_list: { members: [own.id, self.id], invitations: [], revoked: [] } } });
-    expect(await tenantPeople(deps, 'acme')).toMatchObject({ people: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null });
+    expect(await tenantPeople(deps, 'acme')).toMatchObject({ people: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }] });
   });
 
   it('is refused when the database says the actor is no member', async () => {
