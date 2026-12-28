@@ -21,9 +21,11 @@ export async function openVersion(page: Page, row: Locator): Promise<Locator> {
 /** What the page says after a restore, without the version's time. */
 export const RESTORED = t.editor.history.restored.slice(t.editor.history.restored.indexOf('{when}') + '{when}'.length).trim();
 
-/** Closes the history panel, if it is open. */
+/** Closes the history panel, if it is open, and waits until it is gone: it has a status line of its own. */
 export async function closeHistory(page: Page): Promise<void> {
-  if (await page.getByTestId('history-panel').isVisible()) await page.keyboard.press('Escape');
+  const panel = page.getByTestId('history-panel');
+  if (await panel.isVisible()) await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
 }
 
 /** Opens Meira and chooses an item. */

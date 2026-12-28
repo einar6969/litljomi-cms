@@ -122,7 +122,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await expect(afterRemoval.getByTestId('revision')).toHaveCount(3);
   await expect(afterRemoval.getByTestId('revision').first()).toContainText(t.editor.history.withdrawn);
   await expect(afterRemoval.getByTestId('version-state')).toHaveText(t.editor.history.notOnSite);
-  await expect(afterRemoval.getByText(t.editor.history.current)).toHaveCount(0);
+  await expect(afterRemoval.getByText(t.editor.history.current, { exact: true })).toHaveCount(0);
   await closeHistory(page);
   expect(await currentHash(entryId)).toBeNull();
   const gone = await sitePage(`/events/${slug}`);
