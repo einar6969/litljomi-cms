@@ -29,8 +29,8 @@ const fast = { pollMs: 50, timeoutMs: 1_500 };
 const miss = { pollMs: 50, timeoutMs: 300 };
 /**
  * For a miss whose reason is asserted: one look and its early rechecks (live-check.ts), the last of them
- * two seconds into a four-second window, so that a busy machine can't use the window up and end it as
- * `timeout` (as `miss` can, on a slow runner).
+ * two seconds into a four-second window, so that a busy machine has time to make one: a fetch still
+ * waiting for its turn when the window closes is not made (`timeout`), as can happen with `miss`.
  */
 const missWithReason = { pollMs: 60_000, timeoutMs: 4_000 };
 const SECRET = 'site-proofs-secret';

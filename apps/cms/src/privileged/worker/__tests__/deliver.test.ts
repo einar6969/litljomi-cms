@@ -1332,9 +1332,7 @@ describe('confirmSite: §7.4 re-send on a stale hash (M3-09)', () => {
     site.pages.set('/b', { status: 200, html: html(releaseMeta(99), entryMarker(E2, 'old')) });
     expect(await confirm([target(E1, '/a'), target(E2, '/b')])).toBe('not_confirmed');
     expect(webhooks()).toBe(2); // the notification and one resend
-    // A timer can fire just before its time, and a poll that then begins as the window closes ends as
-    // `timeout`. That an old hash gives `stale_hash` is live-check.test.ts's, on a fake clock.
-    const reason = expect.stringMatching(/^(stale_hash|timeout)$/);
+    const reason = 'stale_hash';
     expect(recorded.at(-1)).toMatchObject({
       p_live_status: 'not_confirmed',
       p_error: { code: 'live_not_confirmed', failures: expect.arrayContaining([{ entryId: E1, path: '/a', reason }, { entryId: E2, path: '/b', reason }]) },

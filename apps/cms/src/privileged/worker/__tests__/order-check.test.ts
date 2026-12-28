@@ -1,8 +1,9 @@
 // The order check (order-check.ts; decision 107; docs/plans/publishing-architecture.md, section 3.1):
 // every case the plan lists, on the pages a site would serve, and what a release declares.
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModuleManifest, ReleaseView } from '@litljomi/cms-schema';
 import type { Bundle, BundleEntry } from '@litljomi/cms-sdk';
+import type { PageFetcher } from '../live-check';
 import { checkOrder, declaredOrder, declaredOrders, runOrderChecks, samePages } from '../order-check';
 import { entryMarker, html, startFakeSite, type FakeSite } from './fake-site';
 
@@ -168,5 +169,53 @@ describe('runOrderChecks', () => {
       { path: 'https://evil.example/', reason: 'invalid_path' },
     ]);
     expect(site.requests).toEqual([]);
+  });
+});
+
+// As the live check's (live-check.test.ts, "the end of the window"): a timer can fire just before its time.
+describe('runOrderChecks at the end of its window', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ now: 1_000_000 });
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  });
+  const wrong = page(mark(A));
+  const notMade = { status: 0, body: null, error: 'timeout' };
+  const runWindow = async (answer: (look: number, at: number) => Awaited<ReturnType<PageFetcher>>, pollMs = 60_000) => {
+    const start = Date.now();
+    const looks: number[] = [];
+    const done = runOrderChecks({
+      ...release,
+      baseUrl: 'https://site.test',
+      pages: [{ path: '/spjold', ids: [A, B] }],
+      fetchPage: async () => {
+        const at = Date.now() - start;
+        looks.push(at);
+        return answer(looks.length, at);
+      },
+      pollMs,
+      timeoutMs: 4_000,
+    });
+    await vi.advanceTimersByTimeAsync(4_001);
+    return { failures: await done, looks };
+  };
+
+  it.each([60_000, 1_500])('begins no look after the wait to the deadline, though its timer fires a millisecond early (a poll every %i ms)', async (pollMs) => {
+    const setTimer = globalThis.setTimeout;
+    vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms = 0, ...args: unknown[]) => setTimer(fn, ms > 1 ? ms - 1 : ms, ...args)) as typeof setTimeout);
+    const { failures, looks } = await runWindow((_, at) => (at >= 3_990 ? notMade : wrong), pollMs);
+    expect(failures).toEqual([{ path: '/spjold', reason: 'entry_missing' }]);
+    expect(looks.at(-1)).toBeLessThan(3_990);
+  });
+
+  it('a look that could not be made keeps the reason of the last one that was', async () => {
+    const swapped = page(mark(B, A));
+    expect((await runWindow((look) => [wrong, swapped][look - 1] ?? notMade, 1_000)).failures).toEqual([{ path: '/spjold', reason: 'order_differs' }]);
+  });
+
+  it('ends as `timeout` when no look could be made', async () => {
+    expect((await runWindow(() => notMade)).failures).toEqual([{ path: '/spjold', reason: 'timeout' }]);
   });
 });

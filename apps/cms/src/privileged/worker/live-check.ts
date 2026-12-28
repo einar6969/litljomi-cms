@@ -33,6 +33,12 @@ export const RESEND_SETTLE_MS = 2_000;
 /** At most this many fetches run at a time through one page fetcher (one site, one delivery). */
 export const MAX_CONCURRENT_FETCHES = 6;
 
+/**
+ * The error of a fetch that was not made, because its window had closed by the time it could be. It says
+ * nothing about the page, so it never replaces the reason of a look that was made.
+ */
+export const NOT_MADE = 'timeout';
+
 export type LiveCheckFailure = { path: string; reason: string };
 
 export type LiveCheckInput = {
@@ -85,7 +91,7 @@ export type PageFetcher = (url: string, deadline: number, maxBytes: number) => P
  * A page fetcher that runs at most `maxConcurrent` fetches at a time and makes an identical fetch
  * (same URL and size cap) once while it is in flight or waiting, every caller getting its result
  * (Task 21 security r1). A fetch still waiting for a slot when its deadline has passed is not made
- * (`timeout`). Create one after the site was notified: a shared fetch then always started after it.
+ * (NOT_MADE). Create one after the site was notified: a shared fetch then always started after it.
  */
 export function createPageFetcher(maxConcurrent = MAX_CONCURRENT_FETCHES): PageFetcher {
   let active = 0;
@@ -96,7 +102,7 @@ export function createPageFetcher(maxConcurrent = MAX_CONCURRENT_FETCHES): PageF
     if (active < maxConcurrent) active++;
     else await new Promise<void>((resolve) => waiting.push(resolve)); // the slot is handed over
     try {
-      if (Date.now() >= deadline) return { status: 0, body: null, error: 'timeout' };
+      if (Date.now() >= deadline) return { status: 0, body: null, error: NOT_MADE };
       return await fetchCapped(url, deadline, maxBytes);
     } finally {
       const next = waiting.shift();
@@ -142,7 +148,7 @@ export const isSitePath = (path: string): boolean => path.startsWith('/') && !pa
  * it, up to `maxResends` in all, within the window. Each check is fetched through `fetchPage` without following redirects, with
  * no cache, and read up to MAX_PAGE_BYTES.
  * A check path must be root-relative (`/…`, not `//…`). The failures are the checks still failing
- * at the end, each with its last reason. Never throws.
+ * at the end, each with the reason of its last look that was made (NOT_MADE when none was). Never throws.
  */
 export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean; failures: LiveCheckFailure[] }> {
   const pollMs = o.pollMs ?? DEFAULT_POLL_MS;
@@ -225,7 +231,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
         const result = await item.evaluate();
         if (result.pass) pending.delete(item.key);
         else {
-          lastReason.set(item.key, result.reason);
+          if (result.reason !== NOT_MADE || !lastReason.has(item.key)) lastReason.set(item.key, result.reason);
           if (item.page) missed = true;
         }
       }),
@@ -251,7 +257,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
         const at = roundEndedAt + after;
         if (at < Date.now()) continue; // the recheck before it took longer
         if (at >= nextPoll || at + took > nextPoll) break;
-        await sleep(at - Date.now());
+        await sleepUntil(at);
         const recheckStartedAt = Date.now();
         await checkPending();
         took = Date.now() - recheckStartedAt;
@@ -262,17 +268,24 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
     // A resend due before the next poll is sent at its moment; the poll keeps its time. Since
     // dueAt() < nextPoll <= deadline here, the resend never falls outside the window.
     if (missSeen && resends < maxResends && dueAt() < nextPoll) {
-      await sleep(dueAt() - Date.now());
+      await sleepUntil(dueAt());
       await resendWhenDue();
     }
-    await sleep(nextPoll - Date.now());
+    await sleepUntil(nextPoll);
     if (Date.now() >= deadline) break;
   }
   for (const item of pending.values()) failures.push({ path: item.path, reason: lastReason.get(item.key) ?? 'unknown' });
   return { live: failures.length === 0, failures };
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+/**
+ * Waits until `Date.now()` has reached `at`, and one timer at least. A single timer can fire just before
+ * its time: a poll then began inside the window and found it closed, and a resend wasn't due yet.
+ */
+export async function sleepUntil(at: number): Promise<void> {
+  do await new Promise((resolve) => setTimeout(resolve, Math.max(0, at - Date.now())));
+  while (Date.now() < at);
+}
 
 /** GET without redirects or caching, the body read up to `maxBytes` (0: not read). */
 async function fetchCapped(url: string, deadline: number, maxBytes: number): Promise<FetchedPage> {
