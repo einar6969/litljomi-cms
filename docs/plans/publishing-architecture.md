@@ -434,6 +434,7 @@ Three rounds without a PASS on one stage: stop.
 - **Depends on:** stages 4b and 5.
 - **Does:** „Birta“ only when something is unpublished; „Send again“ and a retry on a failed delivery; the pending and confirmed state on a file and for order; the undo; the library's copy.
 - **Needs Einar:** the copy batch and the look, before it merges.
+- **Settled** (decision 110, 2026-12-28): the design of the canvas page „V.2 · Birting, fágun“, with Einar's refinements: two lines and one action, retries as a state and „Reyna aftur“ only where it can help, the line under the field, badges for what is on its way or wrong, undo beside each changed field, no „Alt vantar“ pill on thumbnails. Built in two pull requests landed together; `send_again` and `asset_undo` are switched on only on Einar's approval of the result.
 
 ### Cleanup
 
