@@ -118,3 +118,39 @@ describe('the form and the publishing controls', () => {
     expect(open().length).toBeGreaterThan(0);
   });
 });
+
+describe("the entry's address on the site after its first publish", () => {
+  it('is read once the page sees the publish committed, and tried once more when the read fails', async () => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    const url = 'https://vefur.example/frettir/frett-um-vorid';
+    const readSiteLink = vi.fn<(id: string) => Promise<string | null>>().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(url);
+    // Opened before its first publish: nothing published, the publish already committed when read.
+    await act(async () =>
+      root.render(
+        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published={false} publishedVersion={null} initialStatus={ROW} siteUrl={null} readSiteLink={readSiteLink} />,
+      ),
+    );
+    for (let i = 0; i < 5; i++) await pause(10);
+    expect(readSiteLink).toHaveBeenCalledTimes(2);
+    expect(readSiteLink).toHaveBeenCalledWith(ENTRY);
+    expect(open()[0]?.getAttribute('href')).toBe(url);
+    // Read once it answered: no more reads.
+    await pause(5_000);
+    expect(readSiteLink).toHaveBeenCalledTimes(2);
+  });
+
+  it('a read that answers nothing is tried once more, then left', async () => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    const readSiteLink = vi.fn<(id: string) => Promise<string | null>>().mockResolvedValue(null);
+    await act(async () =>
+      root.render(
+        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published={false} publishedVersion={null} initialStatus={ROW} siteUrl={null} readSiteLink={readSiteLink} />,
+      ),
+    );
+    for (let i = 0; i < 5; i++) await pause(10);
+    await pause(5_000);
+    expect(readSiteLink).toHaveBeenCalledTimes(2);
+  });
+});

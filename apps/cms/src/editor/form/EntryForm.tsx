@@ -469,8 +469,9 @@ export function EntryForm({
           siteUrl={siteAddress}
           siteLink={siteAddress ?? siteHome}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
-          // commit) steps aside from the strip where the lines are in view (the column, entry.css).
-          notes={<PublicationNotes publication={publication} lined={controls.lined} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
+          // commit) steps aside from the strip where the lines are in view (the column, entry.css), and
+          // what the phone's foot says itself below 1024 px (responsive.css).
+          notes={<PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
           // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
           trashQuestion={
             trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
@@ -619,7 +620,7 @@ function goToField(f: RefusedField) {
  * What the publication has to say under the bar: a request that could not be sent, a status that
  * could not be read, and a state that went wrong, with its detail and what it names.
  */
-function PublicationNotes({ publication, refusal, lined = false }: { publication: Publication; refusal: ReactNode; lined?: boolean }) {
+function PublicationNotes({ publication, refusal, lined = false, noted = false }: { publication: Publication; refusal: ReactNode; lined?: boolean; noted?: boolean }) {
   const { state, loadFailed, notice } = publication;
   const failed = state?.tone === 'error';
   if (!failed && !loadFailed && !notice) return null;
@@ -627,7 +628,7 @@ function PublicationNotes({ publication, refusal, lined = false }: { publication
     <>
       {/* A refusal that names its fields says so with links (R16); any other failure in words. */}
       {refusal ?? (failed ? (
-        <div className="bar-strip" data-testid="publish-refusal" data-lined={lined ? '' : undefined}>
+        <div className="bar-strip" data-testid="publish-refusal" data-lined={lined ? '' : undefined} data-noted={noted ? '' : undefined}>
           <strong>{state.label}</strong>
           {state.lines ? (
             <ul data-testid="publish-lines">

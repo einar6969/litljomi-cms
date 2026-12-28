@@ -365,8 +365,9 @@
       flex: 1;
     }
 
-    /* The foot's line under the summary says what the lines say themselves: the strip steps aside, as in the column. */
-    .bar-strip[data-lined] {
+    /* The foot's line under the summary says the same failure (a delivery): the strip steps aside. A
+       publish or a send again that failed before its commit keeps it, which names it. */
+    .bar-strip[data-noted] {
       display: none;
     }
 

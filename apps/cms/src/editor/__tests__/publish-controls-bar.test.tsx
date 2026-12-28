@@ -77,6 +77,8 @@ type Setup = {
   /** The draft has saved changes since the published version (its version is past it, the database says changed). */
   changed?: boolean;
   published?: boolean;
+  /** The history has a revision (EntryForm's `everPublished`); by default, when the entry opened published. */
+  ever?: boolean;
   sendAgain?: boolean;
   siteLink?: string | null;
   publish?: PublicationOptions['publish'];
@@ -117,7 +119,7 @@ function Harness(setup: Setup) {
     loaded: publication.loaded,
     published: publication.published,
     // As the form has it: published now, or a revision in the history (an entry that opened published has one).
-    everPublished: publication.published || published,
+    everPublished: publication.published || (setup.ever ?? published),
     changed: publication.changed,
     publishedAt: '2026-12-27T14:37:05Z',
     sendAgain,
@@ -360,6 +362,15 @@ describe('the focus when the action changes', () => {
     expect(document.activeElement?.textContent).toBe(c.open);
   });
 
+  it('„Opna á vef“ becoming „Birta“ under the focus: the focus goes to „Birta“, the primary action, not „Forskoða“', async () => {
+    await renderBar({ status: () => row() });
+    const open = links(c.open).find((a) => a.textContent === c.open)!;
+    open.focus();
+    await act(async () => root.render(<Harness status={() => row()} changed />));
+    await settle();
+    expect(document.activeElement?.textContent).toBe(t.publish.publish);
+  });
+
   it('a press elsewhere first: a later change pulls the focus nowhere', async () => {
     let answer: PublicationStatusRow = exhausted;
     await renderBar({ status: () => answer });
@@ -417,7 +428,7 @@ describe('usePublication', () => {
     expect(current!.publishing).toBe(false);
   });
 
-  it('a committed request still undecided, then a newer one refused before its commit: no version is stated, and the reading goes on', async () => {
+  it('a committed request still undecided, then a newer one refused before its commit: no version is stated, and the reading stops', async () => {
     const B = '00000000-0000-4000-8000-0000000000b2';
     const C = '00000000-0000-4000-8000-0000000000c3';
     // A confirmed, as the page opened.
@@ -444,9 +455,57 @@ describe('usePublication', () => {
     expect(site.querySelector('.pub-mark')?.getAttribute('data-tone')).toBe('neutral');
     expect(q('.bar-pill')?.textContent).toBe(c.pill.notConfirmed);
     expect(site.textContent).not.toContain(c.confirmed);
+    // The view shows only C: B can't be followed, so the reading ends and the site stays unknown.
     const before = reads;
     await act(async () => void (await vi.advanceTimersByTimeAsync(120_000)));
-    expect(reads).toBeGreaterThan(before);
+    expect(reads).toBe(before);
+  });
+
+  it('a refused publish of this page reads the site as unknown, not as it was before the send', async () => {
+    let answer: PublicationStatusRow = row();
+    await renderBar({ status: () => answer, changed: true });
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.confirmed);
+    answer = row({ request_id: SENT, latest_request_id: SENT, status: 'failed_validation', release_number: null, release_status: null, error: { code: 'invalid', issues: [] } });
+    await act(async () => void buttons(t.publish.publish)[0]!.click());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(current!.siteRow).toBeNull();
+    expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
+    expect(q('[data-testid="pub-site"] .pub-mark')?.getAttribute('data-tone')).toBe('neutral');
+    expect(q('.bar-pill')?.textContent).toBe(c.pill.notConfirmed);
+  });
+
+  it('after B was left out, a new publish not yet committed states no version', async () => {
+    const B = '00000000-0000-4000-8000-0000000000b2';
+    let answer: PublicationStatusRow = row({ request_id: B, latest_request_id: B, requested_at: '2026-12-28T09:14:00Z', omitted: true });
+    await renderBar({ status: () => answer, changed: true });
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.leftOut);
+    answer = row({ request_id: SENT, latest_request_id: SENT, status: 'pending', release_number: null, release_status: null, sites_notified: 0, sites_live_ok: 0 });
+    await act(async () => void buttons(t.publish.publish)[0]!.click());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(3_000)));
+    expect(current!.answering?.status).toBe('pending');
+    expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.onTheWay);
+    // A reload while it is pending: still none.
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await renderBar({ status: () => answer, changed: true });
+    expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
+  });
+
+  it('after B was left out, a withdrawal not yet decided states no version, nor after a reload', async () => {
+    const B = '00000000-0000-4000-8000-0000000000b2';
+    let answer: PublicationStatusRow = row({ request_id: B, latest_request_id: B, requested_at: '2026-12-28T09:14:00Z', omitted: true });
+    await renderBar({ status: () => answer });
+    answer = row({ request_id: SENT, latest_request_id: SENT, action: 'unpublish', latest_action: 'unpublish', sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true });
+    await act(async () => void current!.unpublishNow());
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.retrying);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await renderBar({ status: () => answer, published: false, ever: true });
+    expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
+    expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.retrying);
   });
 
   it('after a reload where the newest request ended before its commit, nothing of the site is known and no version is stated', async () => {
@@ -458,7 +517,7 @@ describe('usePublication', () => {
     expect(q('.bar-pill')?.textContent).toBe(c.pill.notConfirmed);
   });
 
-  it('a withdrawal committed is applied to the draft at once, while the site keeps what was published until it is confirmed', async () => {
+  it('a withdrawal committed is applied to the draft at once, and the site states no removal until it is confirmed', async () => {
     let answer: PublicationStatusRow = row();
     await renderBar({ status: () => answer });
     await act(async () => void current!.unpublishNow());
@@ -468,7 +527,8 @@ describe('usePublication', () => {
     expect(current!.publishing).toBe(false);
     expect(q('[data-testid="pub-draft"]')!.textContent).toContain(t.publish.none);
     expect(buttons(t.publish.publish)).toHaveLength(1);
-    expect(q('[data-testid="pub-site"]')!.textContent).toContain(`Útgáfan frá ${t.overview.yesterday} kl. 14:37`);
+    // The site: nothing known behind the undecided withdrawal, so no version, and never a removal.
+    expect(q('[data-testid="pub-site"] .pub-val')?.textContent).toBe('');
     expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.retrying);
     expect(q('[data-testid="pub-site"]')!.textContent).not.toContain(t.publish.removed);
   });
