@@ -9,7 +9,7 @@ import { EntryTable } from './EntryTable';
 import { useEntryPictures } from './EntryThumb';
 import { EntryTiles } from './EntryTiles';
 import { chosenView, rememberedView, viewCookie } from './entry-view';
-import { OrderHelp, OrderStatus, useEntryMoves } from './use-entry-moves';
+import { OrderHelp, OrderStatus, useEntryMoves, type OrderFollow } from './use-entry-moves';
 
 const VIEW: Record<EntryView, { icon: IconName; label: string }> = {
   table: { icon: 'bulletList', label: t.library.view.list },
@@ -37,6 +37,8 @@ type Props = {
   toolbar: ReactNode;
   /** In place of the rows when there are none. */
   empty: ReactNode;
+  /** Where a move's new order is followed to the site (stage 6; use-entry-moves.tsx); null where it is not. */
+  follow?: OrderFollow | null;
 };
 
 /**
@@ -44,7 +46,7 @@ type Props = {
  * order in each, so changing the view asks for nothing. The choice is a cookie on the list's address
  * (entry-view.ts).
  */
-export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, manual, filtered, fieldLabels, detailLabel, dateLabel, icon, toolbar, empty }: Props) {
+export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, manual, filtered, fieldLabels, detailLabel, dateLabel, icon, toolbar, empty, follow = null }: Props) {
   const [view, setView] = useState(drawn);
   // A page brought back by the browser's Back, or read ahead, may have been drawn in an earlier choice.
   // Where the browser keeps no cookie, the choice lasts as long as the page.
@@ -58,7 +60,7 @@ export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, ma
   };
   const pictures = useEntryPictures(tenantSlug, rows.map((row) => row.media));
   // Held here, whatever the view and for every list (a hook can't be asked for sometimes).
-  const order = useEntryMoves(rows);
+  const order = useEntryMoves(rows, manual ? follow : null);
   const moves = manual ? order : null;
   const shown = moves ? moves.order : rows;
   return (

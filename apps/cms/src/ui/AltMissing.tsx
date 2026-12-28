@@ -2,15 +2,16 @@ import { t } from '@/i18n/is';
 import { Icon } from './Icon';
 
 /**
- * The alt-text warning's badge (Phase C, shared): an image used without a description. A nudge,
- * never a block: an empty alt text is how an editor marks an image as decoration. `short` is the
- * library card's („Alt vantar“), over its thumbnail.
+ * The alt-text warning's badge (Phase C, shared): an image used without a description, under its
+ * field. A nudge, never a block: an empty alt text is how an editor marks an image as decoration. The
+ * library's cards carry no such badge (Einar, 2026-12-28): there it is read with the card, and the
+ * „Vantar alt-texta“ tab lists and counts the images.
  */
-export function AltMissing({ short = false, id }: { short?: boolean; id?: string }) {
+export function AltMissing({ id }: { id?: string }) {
   return (
-    <span className={short ? 'alt-missing alt-missing-card' : 'alt-missing'} id={id}>
+    <span className="alt-missing" id={id}>
       <Icon name="warning" />
-      {short ? t.library.altMissing : t.editor.image.altMissing}
+      {t.editor.image.altMissing}
     </span>
   );
 }

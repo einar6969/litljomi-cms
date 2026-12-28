@@ -92,3 +92,73 @@ export function saveAssetMetadata(client: RpcClient, metadata: AssetMetadata) {
     p_default_alt: metadata.defaultAlt,
   });
 }
+
+/**
+ * What one save of a file's panel changes, through `api.save_asset_details` (stage 6): any of the five
+ * details the build reads, each as `assetChangeShape` and `assetTextShape` take it. A part left out
+ * keeps its stored value, read just before the save, so the panel never sends back another editor's
+ * earlier value of a field it did not change.
+ */
+export const assetDetailsChangeShape = z
+  .strictObject({
+    focal: z.strictObject({ x: unit, y: unit }).nullable().optional(),
+    defaultAlt: text(MAX_ALT_LENGTH).optional(),
+    caption: text(MAX_CAPTION_LENGTH).optional(),
+    credit: text(MAX_CREDIT_LENGTH).optional(),
+  })
+  .refine((c) => c.focal !== undefined || c.defaultAlt !== undefined || c.caption !== undefined || c.credit !== undefined, 'nothing to change');
+
+export type AssetDetailsChange = z.input<typeof assetDetailsChangeShape>;
+
+/** The five details as stored, the focal point as one value: what a save or an undo of the panel writes. */
+export type AssetDetails = { focal: { x: number; y: number } | null; defaultAlt: string | null; caption: string | null; credit: string | null };
+
+/** All five, each as the change takes it: what an undo sends back. */
+export const assetDetailsShape = z.strictObject({
+  focal: z.strictObject({ x: unit, y: unit }).nullable(),
+  defaultAlt: text(MAX_ALT_LENGTH),
+  caption: text(MAX_CAPTION_LENGTH),
+  credit: text(MAX_CREDIT_LENGTH),
+});
+
+/** The stored details of a file, as `api.asset_list` returns them. */
+export type StoredAssetDetails = { focal_x: number | null; focal_y: number | null; default_alt: string | null; caption: string | null; credit: string | null };
+
+/** The details to save: the change, and the stored value of every part it leaves out. */
+export function mergeAssetDetails(stored: StoredAssetDetails, change: z.output<typeof assetDetailsChangeShape>): AssetDetails {
+  const storedFocal = stored.focal_x === null || stored.focal_y === null ? null : { x: stored.focal_x, y: stored.focal_y };
+  return {
+    focal: change.focal === undefined ? storedFocal : change.focal,
+    defaultAlt: change.defaultAlt === undefined ? stored.default_alt : change.defaultAlt,
+    caption: change.caption === undefined ? stored.caption : change.caption,
+    credit: change.credit === undefined ? stored.credit : change.credit,
+  };
+}
+
+type DetailsRpcClient = { rpc: (fn: 'save_asset_details' | 'restore_asset_details', args: Record<string, unknown>) => PromiseLike<RpcResult & { data?: unknown }> };
+
+const detailArgs = (id: string, d: AssetDetails) => ({
+  p_asset_id: id,
+  p_focal_x: d.focal?.x ?? null,
+  p_focal_y: d.focal?.y ?? null,
+  p_default_alt: d.defaultAlt,
+  p_caption: d.caption,
+  p_credit: d.credit,
+});
+
+/**
+ * Calls `api.save_asset_details` (tenant from the row, tenant active). Its data is the details version
+ * the save produced, or null when it changed nothing.
+ */
+export function saveAssetDetails(client: DetailsRpcClient, id: string, details: AssetDetails) {
+  return client.rpc('save_asset_details', detailArgs(id, details));
+}
+
+/**
+ * Calls `api.restore_asset_details`: the five values, applied only while the file is at exactly
+ * `expectedVersion` (otherwise `version_conflict`, and nothing changes); refused (`feature_off`) until
+ * the switch `asset_undo` is on. Its data is the version the file is at afterwards.
+ */
+export function restoreAssetDetails(client: DetailsRpcClient, id: string, expectedVersion: number, details: AssetDetails) {
+  return client.rpc('restore_asset_details', { ...detailArgs(id, details), p_expected_version: expectedVersion });
+}

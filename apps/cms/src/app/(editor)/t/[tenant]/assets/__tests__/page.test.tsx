@@ -25,6 +25,10 @@ const db = vi.hoisted(() => ({
   summary: { data: { files: 2, bytes: 61_952, unused: 1 } as unknown, error: null as { code: string } | null },
   /** api.feature_enabled: the switch `shared_releases`, or a failure. */
   feature: { data: false as unknown, error: null as { code: string } | null } as { data: unknown; error: { code: string } | null } | 'throw',
+  /** api.feature_enabled: the switch `asset_undo`. */
+  undo: { data: false as unknown, error: null as { code: string } | null },
+  /** api.asset_publication (stage 6): the files with recent activity, or the one file named. */
+  publication: { data: [] as unknown[], error: null as { code: string } | null },
   list: { data: [] as unknown[], error: null as { code: string } | null },
   file: { data: null as unknown, error: null },
   usage: { data: [] as unknown[], error: null },
@@ -37,11 +41,16 @@ const db = vi.hoisted(() => ({
 
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => ({
-    rpc: async (name: string, args: unknown) => {
+    rpc: (name: string, args: { p_feature?: string }) => {
       db.queries.push({ table: `rpc:${name}`, calls: [[args]] });
-      if (name !== 'feature_enabled') return db.summary;
-      if (db.feature === 'throw') throw new Error('fetch failed');
-      return db.feature;
+      const answer = async () => {
+        if (name === 'asset_publication') return db.publication;
+        if (name !== 'feature_enabled') return db.summary;
+        if (args.p_feature === 'asset_undo') return db.undo;
+        if (db.feature === 'throw') throw new Error('fetch failed');
+        return db.feature;
+      };
+      return { then: (resolve: (a: unknown) => unknown, reject: (e: unknown) => unknown) => answer().then(resolve, reject), select: () => answer() };
     },
     from(table: string) {
       const query = { table, calls: [] as unknown[][] };
@@ -105,6 +114,8 @@ const listQuery = () => db.queries.find((q) => q.table === 'asset_list' && !q.ca
 beforeEach(() => {
   db.summary = { data: { files: 2, bytes: 61_952, unused: 1 }, error: null };
   db.feature = { data: false, error: null };
+  db.undo = { data: false, error: null };
+  db.publication = { data: [], error: null };
   db.list = { data: [row(1), row(2, { default_alt: 'Brauð', thumb_path: null })], error: null };
   db.file = { data: null, error: null };
   db.usage = { data: [], error: null };
@@ -118,8 +129,8 @@ describe('the library page', () => {
   it("lists the tenant's files that are not taken out, newest first, the first 60 and one more", async () => {
     const html = await render();
     expect(html).toContain(`<h1>${t.library.title}</h1>`);
-    // No file's panel open: the switch for automatic releases is not asked.
-    expect(db.queries.some((q) => q.table === 'rpc:feature_enabled')).toBe(false);
+    // No file's panel open: the switch for automatic releases is asked (the badges), the undo's is not.
+    expect(db.queries.filter((q) => q.table === 'rpc:feature_enabled').map((q) => q.calls)).toEqual([[[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]]]);
     expect(listQuery().calls).toEqual([
       ['select', 'id, filename, mime, kind, width, height, bytes, created_at, default_alt, thumb_path'],
       ['eq', 'tenant_id', TENANT.id],
@@ -159,8 +170,9 @@ describe('the library page', () => {
     expect(html).toContain(`href="/t/acme/assets?q=brau%C3%B0&amp;filter=unused" class="tab">${t.library.filter.unused} <span class="tab-n">1</span></a>`);
     // No „Sía" button: Enter searches, and the sort applies itself.
     expect(html).not.toContain('type="submit"');
-    // An image without alt text says so on its card.
-    expect(html.match(new RegExp(t.library.altMissing, 'g'))).toHaveLength(1);
+    // An image without alt text is read with its card, never shown on it (Einar, 2026-12-28).
+    expect(html.match(new RegExp(`<span class="sr-only" id="file-[0-9a-f-]+-alt">${t.editor.image.altMissing}</span>`, 'g'))).toHaveLength(1);
+    expect(html).not.toContain('alt-missing');
   });
 
   it('applies the search, a filter and a sort from the URL, and keeps them in the links', async () => {
@@ -237,7 +249,10 @@ describe('the library page', () => {
 
     db.feature = { data: true, error: null };
     let html = await render({ file: FILE });
-    expect(switchQueries()).toEqual([{ table: 'rpc:feature_enabled', calls: [[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]] }]);
+    expect(switchQueries()).toEqual([
+      { table: 'rpc:feature_enabled', calls: [[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]] },
+      { table: 'rpc:feature_enabled', calls: [[{ p_feature: 'asset_undo', p_tenant_id: TENANT.id }]] },
+    ]);
     expect(html).toContain(t.library.detail.liveSoon);
     expect(html).not.toContain(t.library.detail.nextPublish);
 
@@ -246,10 +261,48 @@ describe('the library page', () => {
       db.feature = feature;
       db.queries = [];
       html = await render({ file: FILE });
-      expect(switchQueries()).toHaveLength(1);
+      expect(switchQueries()).toHaveLength(2);
       expect(html).toContain(t.library.detail.nextPublish);
       expect(html).not.toContain(t.library.detail.liveSoon);
     }
+  });
+
+  it("badges a card whose change is on its way or late, only where the automatic releases are on, and reads the file's version before the file", async () => {
+    const pending = { asset_id: row(1).id, version: 3, tracked: true, state: 'pending', changed_at: '2026-12-28T09:30:00Z', read_at: null, confirmed_at: null };
+    const late = { ...pending, asset_id: row(2).id, state: 'problem' };
+    db.publication = { data: [pending, late], error: null };
+    db.feature = { data: true, error: null };
+    let html = await render();
+    expect(db.queries.find((q) => q.table === 'rpc:asset_publication')?.calls).toEqual([[{ p_tenant_id: TENANT.id }]]);
+    expect(html.match(/data-badge="pending"/g)).toHaveLength(1);
+    expect(html.match(/data-badge="problem"/g)).toHaveLength(1);
+    expect(html).toContain(t.library.publication.badgePending);
+    expect(html).toContain(`data-tip="${t.library.publication.badgeProblem}"`);
+    // The card is described by its badge too.
+    expect(html).toContain(`aria-describedby="file-${row(2).id}-meta file-${row(2).id}-badge"`);
+
+    // Off, or a failed read: no badge.
+    for (const [feature, publication] of [
+      [{ data: false, error: null }, { data: [pending, late], error: null }],
+      [{ data: true, error: null }, { data: null, error: { code: '42501' } }],
+    ] as const) {
+      db.feature = feature;
+      db.publication = publication as unknown as typeof db.publication;
+      html = await render();
+      expect(html).not.toContain('data-badge');
+    }
+
+    // With a file open, its row is read first, by itself.
+    db.feature = { data: true, error: null };
+    db.publication = { data: [pending], error: null };
+    db.file = { data: { ...row(1), id: FILE, focal_x: null, focal_y: null, caption: null, credit: null }, error: null };
+    db.queries = [];
+    await render({ file: FILE });
+    const order = db.queries.map((q) => q.table);
+    const ownRead = db.queries.findIndex((q) => q.table === 'rpc:asset_publication' && (q.calls[0]?.[0] as { p_asset_id?: string }).p_asset_id === FILE);
+    const fileRead = db.queries.findIndex((q) => q.table === 'asset_list' && q.calls.some((c) => c[0] === 'eq' && c[1] === 'id'));
+    expect(ownRead, order.join(' ')).toBeGreaterThanOrEqual(0);
+    expect(ownRead).toBeLessThan(fileRead);
   });
 
   it('labels a file\'s use "on the site" only for an entry whose publish is confirmed live, and reads the proof as the overview does', async () => {

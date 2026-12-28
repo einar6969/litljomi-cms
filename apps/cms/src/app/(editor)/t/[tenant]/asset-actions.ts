@@ -4,7 +4,7 @@ import { supportsDocuments } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { MAX_LIBRARY_PAGE } from '@/editor/media/library-filter';
-import { authOrError, hasSession } from '@/editor/server/entry-context';
+import { authOrError, failureAmong, hasSession } from '@/editor/server/entry-context';
 import { countLibraryFiles, loadPickerFiles, type PickerFilter } from '@/editor/server/library';
 import { inspectImage } from '@/editor/server/image-metadata';
 import { ensureThumbnail } from '@/editor/server/thumbnail';
@@ -13,13 +13,20 @@ import { inspectPdf, looksLikePdf } from '@/lib/public-pdf';
 import { getModule } from '@/modules/registry';
 import {
   assetChangeShape,
+  assetDetailsChangeShape,
+  assetDetailsShape,
   assetIdShape,
   assetMetadataShape,
   assetTextShape,
   mergeAssetChange,
+  mergeAssetDetails,
+  restoreAssetDetails,
+  saveAssetDetails,
   saveAssetMetadata,
   saveAssetText,
   type AssetChange,
+  type AssetDetails,
+  type AssetDetailsChange,
   type AssetTexts,
 } from '@/editor/media/asset-metadata';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -44,6 +51,10 @@ export type AssetPreviewResult =
   | { ok: false; code: Failure };
 export type EnsureThumbnailResult = { ok: true; url: string } | { ok: false; code: Failure };
 export type UpdateAssetResult = { ok: true } | { ok: false; code: Failure };
+/** A save of a file's panel: the version it produced (null: it changed nothing) and the five details as stored. */
+export type SaveAssetDetailsResult = { ok: true; version: number | null; saved: AssetDetails } | { ok: false; code: Failure };
+/** An undo of the panel: the version the file is at afterwards, or a conflict (the file moved on), and nothing changed. */
+export type RestoreAssetDetailsResult = { ok: true; version: number } | { ok: false; code: Failure | 'version_conflict' };
 /** An image as the library picker lists it: a signed URL of its thumbnail, or null when it has none yet. */
 export type PickerFile = { id: string; filename: string; defaultAlt: string | null; width: number | null; height: number | null; bytes: number; thumbUrl: string | null };
 /** The picker's tab counts under the search: every file of the kind, the unused ones, and (images) those without alt text. */
@@ -120,6 +131,8 @@ type AssetRow = {
   default_alt: string | null;
   focal_x: number | null;
   focal_y: number | null;
+  caption: string | null;
+  credit: string | null;
 };
 
 /**
@@ -128,7 +141,7 @@ type AssetRow = {
  * error is thrown, never read as "not found".
  */
 async function loadAsset(client: SupabaseClient, id: string): Promise<AssetRow | null> {
-  const asset = await client.from('asset_list').select('id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y').eq('id', id).maybeSingle();
+  const asset = await client.from('asset_list').select('id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y, caption, credit').eq('id', id).maybeSingle();
   if (asset.error) throw new Error(`asset_list: ${asset.error.code}`);
   if (!asset.data) return null;
   const row = asset.data as AssetRow;
@@ -231,6 +244,56 @@ export async function updateAssetTextAction(id: string, texts: AssetTexts): Prom
     const { error, status } = await saveAssetText(client, args.data.id, args.data.texts);
     if (error) return { ok: false, code: authOrError({ error, status }) };
     return { ok: true };
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+const detailsArgs = z.object({ id: assetIdShape, change: assetDetailsChangeShape });
+
+/**
+ * Saves what the editor changed in a file's panel (stage 6) through `api.save_asset_details` (§4.6), so
+ * that the panel learns the version its save produced, which its undo is guarded by (undo-chain.ts).
+ * The parts the change leaves out keep the values just read from `api.asset_list`, as
+ * `updateAssetAction` does; a save by someone else in between is seen by the panel as a version it did
+ * not expect, and it then offers no undo. Texts are trimmed, an empty one cleared. The tenant comes
+ * from the asset and must be active.
+ */
+export async function saveAssetDetailsAction(id: string, change: AssetDetailsChange): Promise<SaveAssetDetailsResult> {
+  const args = detailsArgs.safeParse({ id, change });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    const asset = await loadAsset(client, args.data.id);
+    if (!asset) return { ok: false, code: 'error' };
+    const saved = mergeAssetDetails(asset, args.data.change);
+    const result = await saveAssetDetails(client, args.data.id, saved);
+    if (result.error) return { ok: false, code: authOrError({ error: result.error, status: result.status }) };
+    return { ok: true, version: typeof result.data === 'number' ? result.data : null, saved };
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+const restoreArgs = z.object({ id: assetIdShape, expectedVersion: z.number().int().min(1), details: assetDetailsShape });
+
+/**
+ * The undo of one field of a file's panel (stage 6): all five details as the panel holds them, that
+ * field's earlier value among them, through `api.restore_asset_details`, which applies them only while
+ * the file is at exactly `expectedVersion` (`version_conflict` otherwise: nothing changes) and refuses
+ * while the switch `asset_undo` is off for the tenant (the generic error). The tenant comes from the
+ * asset, which RLS hides unless the caller is a member.
+ */
+export async function restoreAssetDetailsAction(id: string, expectedVersion: number, details: AssetDetails): Promise<RestoreAssetDetailsResult> {
+  const args = restoreArgs.safeParse({ id, expectedVersion, details });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    const result = await restoreAssetDetails(client, args.data.id, args.data.expectedVersion, args.data.details);
+    if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
+    return typeof result.data === 'number' ? { ok: true, version: result.data } : { ok: false, code: 'error' };
   } catch {
     return { ok: false, code: 'error' };
   }

@@ -5,7 +5,8 @@ import { entryHref } from '../entry-url';
 import type { AssetFile, AssetUse } from '../media/AssetDetail';
 import { applyLibraryFilter, LIBRARY_PAGE_SIZE, libraryRange, orderLibrary, type LibraryFilter, type LibraryQuery, type LibraryState } from '../media/library-filter';
 import { formatUploadDate } from '../media/library-format';
-import { usageState } from '../media/usage-state';
+import { readFilePublication } from '../media/publication-reads';
+import { usagePill, type PublicationRow } from '../media/publication-state';
 import type { Read, StatusSummary } from '../overview';
 import { loadPublishProof } from './tenant-overview';
 
@@ -170,15 +171,22 @@ export type UsageRow = { entry_id: string; type: string; title: string | null; i
 
 /**
  * A usage row as the panel shows it: a link to the entry, its type's label, whether its published
- * revision uses the file, and the pill: "Á vefnum" only for a publish proven live (§7.4, `proof`).
+ * revision uses the file, and the pill: "Á vefnum" only for a publish proven live (§7.4, `proof`), „Á
+ * leiðinni“ while a change of the file's (`file`, its row of `api.asset_publication`) is on its way.
  */
-export const assetUse = (row: UsageRow, tenantSlug: string, typeLabel: (type: string) => string | undefined, proof: Read<StatusSummary>): AssetUse => ({
+export const assetUse = (
+  row: UsageRow,
+  tenantSlug: string,
+  typeLabel: (type: string) => string | undefined,
+  proof: Read<StatusSummary>,
+  file?: PublicationRow,
+): AssetUse => ({
   entryId: row.entry_id,
   href: entryHref(tenantSlug, row.type, { id: row.entry_id }),
   title: row.title,
   typeLabel: typeLabel(row.type) ?? row.type,
   live: row.in_published,
-  state: usageState(row, proof),
+  state: usagePill(row, file, proof),
 });
 
 type FileRow = ListedFile & { focal_x: number | null; focal_y: number | null; caption: string | null; credit: string | null; width: number; height: number };
@@ -186,13 +194,20 @@ type FileRow = ListedFile & { focal_x: number | null; focal_y: number | null; ca
 /**
  * One file's details for the panel, if it is in the tenant and not taken out of the library:
  * the file, a signed URL of its thumbnail (null when it has none or it cannot be signed: the panel
- * then asks for its preview), and the entries that use it, by title.
+ * then asks for its preview), and the entries that use it, by title. Also its row of
+ * `api.asset_publication` (stage 6; undefined when it could not be read), read **before** the file:
+ * its details version is where the panel's undo chain starts, so the values the panel shows are of
+ * that version or a later one, never an earlier one (undo-chain.ts says why that is enough).
  */
 export async function loadLibraryFile(
   client: SupabaseClient,
   tenantId: string,
   id: string,
-): Promise<{ file: AssetFile; url: string | null; usage: UsageRow[]; proof: Read<StatusSummary> } | null> {
+): Promise<{ file: AssetFile; url: string | null; usage: UsageRow[]; proof: Read<StatusSummary>; publication: PublicationRow | undefined } | null> {
+  const publication = await readFilePublication(client, tenantId, id).then(
+    (rows) => rows[0],
+    () => undefined,
+  );
   const [file, usage, proof] = await Promise.all([
     client
       .from('asset_list')
@@ -228,5 +243,6 @@ export async function loadLibraryFile(
     url,
     usage: (usage.data ?? []) as UsageRow[],
     proof,
+    publication,
   };
 }

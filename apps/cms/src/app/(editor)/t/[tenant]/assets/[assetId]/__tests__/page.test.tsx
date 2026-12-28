@@ -106,12 +106,15 @@ beforeEach(() => {
 });
 
 describe("a file's own page", () => {
-  const switchQueries = () => db.queries.filter((q) => q.table === 'rpc:feature_enabled');
+  // The undo's switch (stage 6) is asked beside it, once.
+  const switchQueries = (feature = 'shared_releases') =>
+    db.queries.filter((q) => q.table === 'rpc:feature_enabled' && (q.calls[0]?.[0] as { p_feature?: string }).p_feature === feature);
 
   it("asks the tenant's switch for automatic releases once, with the editor's session, and says „within minutes“ only when it is on", async () => {
     db.feature = { data: true, error: null };
     const html = await render();
     expect(switchQueries()).toEqual([{ table: 'rpc:feature_enabled', calls: [[{ p_feature: 'shared_releases', p_tenant_id: TENANT.id }]] }]);
+    expect(switchQueries('asset_undo')).toEqual([{ table: 'rpc:feature_enabled', calls: [[{ p_feature: 'asset_undo', p_tenant_id: TENANT.id }]] }]);
     expect(html).toContain(t.library.detail.liveSoon);
     expect(html).not.toContain(t.library.detail.nextPublish);
   });
