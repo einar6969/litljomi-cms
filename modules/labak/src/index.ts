@@ -232,7 +232,7 @@ const listedChecks =
 export default defineModule({
   tenant: 'labak',
   locale: 'is',
-  branding: { name: 'LABAK', shortName: 'LABAK' },
+  branding: { name: 'LABAK' },
   types: [
     extendType(newsType, {
       label: 'Frétt',

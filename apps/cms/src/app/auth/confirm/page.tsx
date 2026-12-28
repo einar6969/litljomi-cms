@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { t } from '@/i18n/is';
+import { pageTitle } from '@/lib/page-title';
 import { createDetachedClient, createEditorClient } from '@/lib/supabase/server';
 import { AuthFrame } from '@/ui/AuthFrame';
 import { Button } from '@/ui/Button';
@@ -9,13 +10,17 @@ import { confirmSignIn, keepSession, replaceSession } from './actions';
 import { DropLinkQuery } from './DropLinkQuery';
 import { readPending } from './pending';
 
-// The URL carries the token hash: no Referer header passes it on.
-export const metadata = { referrer: 'no-referrer' } satisfies Metadata;
-
 type Param = string | string[] | undefined;
 type Props = { searchParams: Promise<{ token_hash?: Param; type?: Param; next?: Param }> };
 
 const first = (value: Param): string => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
+
+// The URL carries the token hash: no Referer header passes it on. The title names the step
+// the link is for; the question before a session is replaced is part of it, and names no account.
+export async function generateMetadata({ searchParams }: Props) {
+  const emailChange = first((await searchParams).type) === 'email_change';
+  return { title: pageTitle(emailChange ? t.confirm.emailChangeTitle : t.confirm.title), referrer: 'no-referrer' } satisfies Metadata;
+}
 
 /**
  * The landing page of the invitation and password-reset links (spec §4.4; decision 41.1; PW-03).

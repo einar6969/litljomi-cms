@@ -1,4 +1,6 @@
+import type { Metadata } from 'next';
 import { t } from '@/i18n/is';
+import { pageTitle } from '@/lib/page-title';
 import { AuthFrame } from '@/ui/AuthFrame';
 import { Notice } from '@/ui/Notice';
 import { SignInForm } from './SignInForm';
@@ -7,6 +9,8 @@ import { SignInForm } from './SignInForm';
 // here: it discards a waiting session, clears the cookies and ends on /login. The form above only
 // reaches `discardPendingSession`, and a client import registers only the actions it names.
 import './actions';
+
+export const metadata: Metadata = { title: pageTitle(t.login.title) };
 
 type Props = { searchParams: Promise<{ next?: string | string[]; error?: string | string[]; emailChange?: string | string[] }> };
 

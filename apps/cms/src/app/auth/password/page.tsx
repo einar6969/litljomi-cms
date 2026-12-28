@@ -1,9 +1,11 @@
 import { accountNameOf } from '@litljomi/cms-schema';
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 // Imported here, on the server, so that `signOut` is registered on this route (a client import
 // registers only the actions it names; login/page.tsx).
 import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
+import { pageTitle } from '@/lib/page-title';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { AuthFrame } from '@/ui/AuthFrame';
@@ -11,6 +13,8 @@ import { KeepSessionFresh } from '@/ui/KeepSessionFresh';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { SetPasswordForm } from './SetPasswordForm';
 import { readPasswordStep } from './step';
+
+export const metadata: Metadata = { title: pageTitle(t.password.title) };
 
 /**
  * The set-password page (spec §4.4; PW-03): where an invitation or a reset link lands, before any

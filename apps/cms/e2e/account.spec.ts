@@ -51,7 +51,7 @@ for (const [name, viewport] of [
       await expect(page.getByRole('button', { name: t.app.signOut })).toHaveCount(0);
       await openAccount(page);
       await expect(page).toHaveURL(`${CMS_URL}/t/demo/account`);
-      await expect(page).toHaveTitle(new RegExp(`^${t.account.title} \\| `));
+      await expect(page).toHaveTitle(`${t.account.title} | Vefstjórn`);
       await expect(page.getByTestId('account-entry')).toContainText(email);
       await expect(page.getByTestId('account-entry')).toHaveAttribute('aria-current', 'page');
       // The drawer closed with the navigation.

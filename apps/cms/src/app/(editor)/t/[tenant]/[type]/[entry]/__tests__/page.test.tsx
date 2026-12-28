@@ -396,18 +396,18 @@ describe('what the entry page answers', () => {
 
 describe("the entry page's title", () => {
   it("is the entry's title, a singleton's its place in the navigation", async () => {
-    expect((await generateMetadata({ params: params(ENTRY_ID) })).title).toContain('Frétt');
+    expect((await generateMetadata({ params: params(ENTRY_ID) })).title).toBe('Frétt | Vefstjórn');
     state.singleton = true;
-    expect((await generateMetadata({ params: params(ENTRY_ID) })).title).toContain('Fréttir');
+    expect((await generateMetadata({ params: params(ENTRY_ID) })).title).toBe('Fréttir | Vefstjórn');
   });
 
-  it("keeps the app's title for an entry of another tenant, an unknown type or an unknown tenant", async () => {
+  it("is the 404's for an entry of another tenant, an unknown type or an unknown tenant", async () => {
     state.detail = detail({ tenant_id: OTHER_TENANT, data: { title: 'Leyndarmál' } });
-    expect(await generateMetadata({ params: params(ENTRY_ID) })).toEqual({});
+    expect(await generateMetadata({ params: params(ENTRY_ID) })).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
     state.detail = detail();
-    expect(await generateMetadata({ params: params(ENTRY_ID, 'other') })).toEqual({});
+    expect(await generateMetadata({ params: params(ENTRY_ID, 'other') })).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
     state.tenant = null;
     state.detailError = { code: '57014' };
-    expect(await generateMetadata({ params: params(ENTRY_ID) })).toEqual({});
+    expect(await generateMetadata({ params: params(ENTRY_ID) })).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
   });
 });

@@ -18,6 +18,7 @@ it('shows the Icelandic error text, hides the error message and retries on the b
   expect(container.querySelector('h1')?.textContent).toBe(t.error.title);
   expect(container.querySelector('[role="alert"]')?.textContent).toBe(t.error.body);
   expect(container.textContent).not.toContain('42501');
+  expect(document.title).toBe(`${t.error.title} | Vefstjórn`);
 
   const button = container.querySelector('button')!;
   expect(button.textContent).toBe(t.error.retry);

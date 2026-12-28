@@ -198,7 +198,7 @@ const lawyerPath = (e: SiteEntry): string => {
 export default defineModule({
   tenant: 'tort',
   locale: 'is',
-  branding: { name: 'TORT lögmenn', shortName: 'TORT' },
+  branding: { name: 'TORT lögmenn' },
   types: [lawyerType, staffType, practiceAreaType, homeType, aboutType, practicePageType, contactType, privacyType],
   structure: [
     {

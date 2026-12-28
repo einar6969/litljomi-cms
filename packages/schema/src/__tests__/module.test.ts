@@ -33,12 +33,6 @@ describe('defineModule', () => {
     expect(defineModule(m)).toBe(m);
   });
 
-  it('refuses a blank short name (branding.shortName, the editor\'s browser titles)', () => {
-    const m = (shortName: string): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T', shortName }, types: [], structure: [], site: {} });
-    expect(() => defineModule(m(' '))).toThrow('branding: shortName is blank');
-    expect(defineModule(m('T')).branding.shortName).toBe('T');
-  });
-
   describe('branding.mark', () => {
     const m = (svg: string): ModuleManifest => ({ tenant: 't', locale: 'is', branding: { name: 'T', mark: { svg } }, types: [], structure: [], site: {} });
     const ok = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg>';

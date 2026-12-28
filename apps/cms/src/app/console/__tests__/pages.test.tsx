@@ -15,8 +15,8 @@ vi.mock('@/lib/console-access', () => access);
 const server = vi.hoisted(() => ({ createEditorClient: vi.fn() }));
 vi.mock('@/lib/supabase/server', () => server);
 
-const { default: ConsolePage } = await import('../(gated)/page');
-const { default: TenantPage } = await import('../(gated)/t/[tenant]/page');
+const { default: ConsolePage, generateMetadata: consoleTitle } = await import('../(gated)/page');
+const { default: TenantPage, generateMetadata: tenantTitle } = await import('../(gated)/t/[tenant]/page');
 
 const LABAK = { id: 'a1', slug: 'labak', name: 'LABAK', status: 'active', created_at: '2026-11-01T00:00:00Z' };
 const DEMO = { id: 'a2', slug: 'demo', name: 'Demo', status: 'suspended', created_at: '2026-11-02T00:00:00Z' };
@@ -62,6 +62,28 @@ describe('access, checked by each page', () => {
     await expect(ConsolePage()).rejects.toThrow(error);
     await expect(TenantPage(params('labak'))).rejects.toThrow(error);
     expect(fake.calls).toEqual([]);
+  });
+});
+
+describe('the browser titles', () => {
+  it('name the page, a tenant by its name', async () => {
+    use(FULL);
+    expect(await consoleTitle()).toEqual({ title: 'Console | Vefstjórn' });
+    expect(await tenantTitle(params('labak'))).toEqual({ title: 'LABAK | Vefstjórn' });
+  });
+
+  it('say no more than the page: the 404 for anyone else, whether or not the tenant exists, and nothing is read', async () => {
+    access.consoleAccess.mockResolvedValue('none');
+    const fake = use(FULL);
+    for (const metadata of [consoleTitle(), tenantTitle(params('labak')), tenantTitle(params('enginn'))]) expect(await metadata).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
+    access.consoleAccess.mockResolvedValue('needs_mfa');
+    for (const slug of ['labak', 'enginn']) expect(await tenantTitle(params(slug))).toEqual({ title: 'Console | Vefstjórn' });
+    expect(fake.calls).toEqual([]);
+  });
+
+  it('is the 404 for an unknown tenant', async () => {
+    use({ ...FULL, console_tenants: [] });
+    expect(await tenantTitle(params('enginn'))).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
   });
 });
 

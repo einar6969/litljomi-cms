@@ -1,10 +1,14 @@
 import { notFound, redirect } from 'next/navigation';
+import { consoleMetadata } from '@/console/metadata';
 import { requireUserId } from '@/lib/auth/session';
 import { consoleAccess } from '@/lib/console-access';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { Cloud } from '@/ui/Wordmark';
 import { CodeForm } from './CodeForm';
+
+// One name for its two views, the code and the enrolment.
+export const generateMetadata = () => consoleMetadata(() => 'Console sign-in');
 
 function Mark() {
   return (
