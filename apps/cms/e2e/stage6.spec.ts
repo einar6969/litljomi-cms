@@ -8,6 +8,7 @@ import { randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
+import { uploadResult } from '../src/editor/media/library-format';
 import { t } from '../src/i18n/is';
 import { setSwitch } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
@@ -32,7 +33,12 @@ test.afterAll(async () => {
   await setSwitch('demo', 'asset_undo', false);
 });
 
-/** Uploads one image to the library under a name of this run's, and returns its id and the editor's API headers. */
+/**
+ * Uploads one image to the library under a name of this run's, and returns its id and the editor's API
+ * headers. It returns once the library has loaded again after the batch (LibraryUpload: a refresh, or a
+ * navigation to the newest files), with the file's card in it: that reload lands after the row is
+ * registered, and in WebKit it is a navigation that would interrupt the next step's `goto`.
+ */
 async function upload(page: Page, name: string): Promise<{ id: string; editor: EditorHeaders }> {
   await page.goto('/t/demo/assets');
   const request = page.waitForRequest((r) => r.method() === 'POST' && r.url().startsWith(`${SUPABASE_URL}/storage/`));
@@ -46,7 +52,18 @@ async function upload(page: Page, name: string): Promise<{ id: string; editor: E
     expect(rows).toHaveLength(1);
     id = rows[0]!.id;
   }).toPass({ timeout: 60_000 });
+  await expect(page.getByTestId('upload-summary')).toHaveText(uploadResult(1, 0), SAVED);
+  await expect(page.locator(`a[data-file-id="${id}"]`)).toBeVisible(SAVED);
   return { id, editor };
+}
+
+/**
+ * Opens a file's panel at 1440 px and waits for the page to be hydrated (the panel takes the focus on
+ * its heading then): text typed before React has hydrated is put back by it, and nothing is saved.
+ */
+async function openFile(page: Page, id: string) {
+  await page.goto(`/t/demo/assets?file=${id}`);
+  await expect(page.getByTestId('asset-filename')).toBeFocused();
 }
 const captionOf = async (editor: EditorHeaders, id: string) => (await apiRows<{ caption: string | null }>(editor, `asset_list?select=caption&id=eq.${id}`))[0]!.caption;
 const panel = (page: Page) => page.getByTestId('asset-panel');
@@ -70,7 +87,7 @@ test('„Afturkalla“ beside the caption puts the earlier one back; after a sav
   const name = `s6-undo-${randomBytes(3).toString('hex')}.jpg`;
   const { id, editor } = await upload(page, name);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/t/demo/assets?file=${id}`);
+  await openFile(page, id);
   const undo = panel(page).getByRole('button', { name: `${t.library.undo.undo}: ${t.library.detail.caption}` });
   await expect(undo).toHaveCount(0);
 
@@ -92,7 +109,7 @@ test('„Afturkalla“ beside the caption puts the earlier one back; after a sav
   await expect(undo).toBeVisible(SAVED);
   const other = await context.newPage();
   await other.setViewportSize({ width: 1440, height: 900 });
-  await other.goto(`/t/demo/assets?file=${id}`);
+  await openFile(other, id);
   await panel(other).getByLabel(t.library.detail.caption).fill('Texti hins');
   await panel(other).getByRole('button', { name: t.library.detail.save }).click();
   await expect(line(other)).toHaveText(t.editor.saved, SAVED);
@@ -149,7 +166,7 @@ test('a caption follows to the site: on its way, with the card\'s badge and „�
 
   // The caption, changed in the library: on its way, nothing claimed of the site yet.
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto(`/t/demo/assets?file=${id}`);
+  await openFile(page, id);
   await panel(page).getByLabel(t.library.detail.caption).fill(`Nýbakað ${token}`);
   await panel(page).getByRole('button', { name: t.library.detail.save }).click();
   await expect(line(page)).toHaveText(`${t.editor.saved}·${t.library.publication.onTheWay}`, SAVED);
