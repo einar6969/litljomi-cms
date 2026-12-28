@@ -39,6 +39,10 @@ What is being worked on now is in the open pull requests, and what is finished i
 
 ## Coming up
 
+### The mail addresses at vefstjorn.is (decision 112)
+
+The CMS's variables have carried the new addresses since release `4a85234e` (2026-12-28). **Left, both Einar's:** Auth's SMTP sender (still `innskraning@litljomi.is`) and the address Healthchecks.io emails. Then real mail to Gmail and Outlook is checked for DKIM and spam, and [environment.md](environment.md), section 6 is brought up to date. No CMS mail has been seen from the new senders yet.
+
 ### DLD, after its launch
 
 DLD launched on `dld.is` on 2026-12-16, and the CMS's addresses moved the same day ([history.md](history.md)). The preview address, `dld.litljomi.is`, was deleted that day on Einar's word, so the way back written for the move no longer applies.
