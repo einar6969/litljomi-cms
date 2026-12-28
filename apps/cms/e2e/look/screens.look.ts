@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
-import { chooseFromMenu, openHistory } from '../support/entry-bar';
+import { chooseFromMenu, openHistory, openVersion } from '../support/entry-bar';
 import { expect, test } from '../support/test';
 import { LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookIds } from './look';
 
@@ -29,8 +29,44 @@ const openPublication = async (page: Page) => {
   await expect(page.getByTestId('publication-panel')).toBeVisible();
 };
 
+/** Stage 7: the rows of look-history's week, newest first: the version published 16:31 with other pictures, and the one of 18:18. */
+const PICTURES = 2;
+const TEXT = 5;
+/** The history once those in it are named: until then their lines are blank. */
+const openNamed = async (page: Page) => {
+  const panel = await openHistory(page);
+  await expect(panel.getByTestId('revision-by').filter({ hasNotText: /\S/ })).toHaveCount(0);
+  return panel;
+};
+const openCompared = async (page: Page, row: number, end = false) => {
+  const panel = await openNamed(page);
+  await openVersion(page, panel.getByTestId('revision').nth(row));
+  await expect(panel.getByTestId('version-comparison')).toHaveAttribute('aria-busy', 'false');
+  if (end) await panel.locator('.dlg-body').evaluate((el) => el.scrollTo(0, el.scrollHeight));
+};
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // „Virkni“ with a line opened to its entries, where one is about several (decision 111.5).
+  'start-activity': {
+    path: '',
+    open: async (page) => {
+      const several = page.locator('.home-activity [data-line] > button').first();
+      if (await several.isVisible()) await several.click();
+      await page.locator('.home-activity').scrollIntoViewIfNeeded();
+    },
+  },
+  // „Sýna eldri“: the older lines, from the last that was there.
+  'start-older': {
+    path: '',
+    open: async (page) => {
+      const lines = page.locator('.home-activity [data-line]');
+      const before = await lines.count();
+      await page.locator('.home-activity').getByRole('button', { name: t.home.older, exact: true }).click();
+      await expect.poll(() => lines.count()).toBeGreaterThan(before);
+      await lines.nth(before - 1).evaluate((el) => el.scrollIntoView());
+    },
+  },
   'start-new': {
     path: '',
     open: async (page) => {
@@ -113,7 +149,19 @@ const SCREENS: Record<string, Screen> = {
       await picker(page).getByRole('option').nth(1).click();
     },
   },
-  history: { path: project, open: openHistory },
+  history: { path: project, open: openNamed },
+  // Stage 7: a week's history on four projects (content.setup.ts), a version compared, and what a restore takes.
+  'history-week': { path: ({ clean }) => `/project/${clean}`, open: openNamed },
+  'history-folded': { path: ({ clean }) => `/project/${clean}`, open: async (page) => (await openNamed(page)).getByRole('button', { name: /^Birt aftur óbreytt/ }).first().click() },
+  'history-waiting': { path: ({ waiting }) => `/project/${waiting}`, open: openNamed },
+  'history-refused': { path: ({ refused }) => `/project/${refused}` },
+  'version-clean': { path: ({ clean }) => `/project/${clean}`, open: (page) => openCompared(page, TEXT) },
+  'version-pictures': { path: ({ clean }) => `/project/${clean}`, open: (page) => openCompared(page, PICTURES) },
+  'version-pictures-foot': { path: ({ clean }) => `/project/${clean}`, open: (page) => openCompared(page, PICTURES, true) },
+  'version-lost': { path: ({ dirty }) => `/project/${dirty}`, open: (page) => openCompared(page, PICTURES) },
+  'version-lost-rest': { path: ({ dirty }) => `/project/${dirty}`, open: (page) => openCompared(page, PICTURES, true) },
+  'version-unproven': { path: ({ waiting }) => `/project/${waiting}`, open: (page) => openCompared(page, TEXT) },
+  'version-newest': { path: ({ clean }) => `/project/${clean}`, open: (page) => openCompared(page, 0) },
   // The publishing controls of B.2 (stage 6): the column at 1440, the phone's foot at 375; published
   // (no site is connected on the stack, so never confirmed), with changes, never published, and „Birting“.
   'entry-changed': { path: ({ changed }) => `/project/${changed}` },
@@ -134,6 +182,7 @@ const take = (name: string, { path, open }: Screen) => {
       await open?.(page);
       // Every image in view has loaded, also the ones an opened dialog brought.
       await page.waitForFunction(() => document.fonts.status === 'loaded' && [...document.images].every((i) => i.complete || i.getBoundingClientRect().top > innerHeight));
+      await page.evaluate(() => Promise.all([...document.images].filter((i) => i.complete && i.currentSrc).map((i) => i.decode().catch(() => undefined))));
       // A state that was opened is seen as on the screen, a page down to 2400 px (a used stack's lists are long).
       const tall = await page.evaluate(() => Math.min(document.documentElement.scrollHeight, 2400));
       await page.screenshot({

@@ -13,28 +13,28 @@ import { Icon } from '@/ui/Icon';
 import { OneLine } from '@/ui/OneLine';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
-import { StatusBadge } from '@/ui/StatusBadge';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
-import { publishControls } from '../publish/controls';
+import { publishControls, versionTime } from '../publish/controls';
 import { usePublication, type Publication } from '../publish/use-publication';
-import type { RevisionSummary } from '../revisions';
 import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
+import type { HistoryPage } from '../history';
 import type { Workspace } from '../workspace';
 import { changedFields } from './conflict';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
 import { IntroFrame } from './IntroFrame';
-import { loadRevisions } from './revision-loader';
+import { holdHistory, withFirst, withOlder } from './history-rows';
+import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
-import { RevisionHistory, type PublisherNames } from './RevisionHistory';
+import { NOBODY_YET, RevisionHistory, type HistoryFrame } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
 import { SaveLine, SaveWord } from './SaveLine';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
@@ -59,10 +59,10 @@ type Props = {
   sameAsPublished?: boolean;
   /** The entry can be deleted (H2: „Eyða", into the trash), published or not. False for a singleton. */
   trashable?: boolean;
-  /** The entry's published revisions, newest first (M2-16). */
-  revisions?: readonly RevisionSummary[];
-  /** The page was opened right after a restore: it says so once. */
-  restored?: boolean;
+  /** The first page of the entry's history, and with it the site's state from its last committed request (null: none). */
+  history?: HistoryPage | null;
+  /** The page was opened right after a restore: when the version restored was published, said once (null: nothing was). */
+  restored?: string | null;
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
@@ -88,8 +88,10 @@ type Props = {
   inline?: { publish: string };
   /** Ways to images that belong to another form (`TypeDefinition.shortcuts`). */
   shortcuts?: readonly FormShortcut[];
-  /** Reads the history again after a request this page saw settle (`loadRevisions`). */
-  loadHistory?: typeof loadRevisions;
+  /** Reads the history again after a request this page saw committed, and each „Sýna eldri“. */
+  loadHistory?: typeof loadHistoryPage;
+  /** Reads the last committed request again after one that ended before its commit. */
+  loadSite?: typeof loadCommittedRequest;
   /** Reads the entry's address on the site again (its slug locked by the first publish). */
   readSiteLink?: typeof entrySiteLinkAction;
 };
@@ -126,10 +128,11 @@ export function EntryForm({
   publishedVersion = null,
   sameAsPublished = false,
   trashable = false,
-  revisions: initialRevisions = [],
-  loadHistory = loadRevisions,
+  history: initialHistory = null,
+  loadHistory = loadHistoryPage,
+  loadSite = loadCommittedRequest,
   readSiteLink = entrySiteLinkAction,
-  restored = false,
+  restored = null,
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
@@ -178,7 +181,6 @@ export function EntryForm({
     replaceValues(initialData);
   }, [discardRestored, replaceValues, initialData]);
   const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored';
-  const hasUnsaved = useCallback(() => pendingData() !== null, [pendingData]);
   const reloadTheirs = useCallback(() => {
     const theirs = takeTheirs();
     if (theirs !== null) replaceValues(theirs);
@@ -220,6 +222,8 @@ export function EntryForm({
     fieldLabels,
     onSiteChange: trashable ? setOnSite : undefined,
     initialStatus,
+    initialSite: initialHistory?.site,
+    loadSite,
   });
   const { pages, afterLive } = useWorkspacePages({ workspace, tenantId: tenant.id, live: publication.check === 'draw' });
   const here = workspace?.pages.find((page) => page.type === workspace.current);
@@ -232,17 +236,17 @@ export function EntryForm({
   const stuck = blocked || autosave.state === 'error';
   const leaving = useMemo(() => ({ settle, stuck }), [settle, stuck]);
   const heading = useRef<HTMLDivElement>(null);
-  // The history as the page read it, and again each time this page sees a publish or an unpublish
-  // settle: a new revision, or another one on the site, shows without a reload. The request the page
-  // loaded with, already settled, is in what the page read. A failed read keeps what is shown. (The
-  // prop seeds it once: nothing refreshes this page in place; a restore reloads it.)
-  const [revisions, setRevisions] = useState(initialRevisions);
-  const [publisherNames, setPublisherNames] = useState<PublisherNames>(() => new Map());
-  // Delivered and pending only on the sweep's own check (`reconciling`) is decided too: the revision is
+  // The history as the page read it, and again each time this page sees a publish or a withdrawal
+  // committed (the new version is then in it, on its way) and settled: it shows without a reload. The
+  // request the page loaded with, already settled, is in what the page read. A failed read keeps what is
+  // shown. (The prop seeds it once: nothing refreshes this page in place; a restore reloads it.)
+  const [history, setHistory] = useState(() => holdHistory(initialHistory));
+  const [people, setPeople] = useState(NOBODY_YET);
+  // Delivered and pending only on the sweep's own check (`reconciling`) is settled too: the version is
   // the published one already.
   const settled =
-    publication.answering?.status === 'committed' && publication.state !== null && (isFinal(publication.state) || publication.state.reconciling === true)
-      ? publication.answering.request_id
+    publication.answering?.status === 'committed' && publication.state !== null
+      ? `${publication.answering.request_id}:${isFinal(publication.state) || publication.state.reconciling === true ? 'settled' : 'committed'}`
       : null;
   const historyFor = useRef<string | null | undefined>(undefined);
   const historyRead = useRef(0);
@@ -255,14 +259,16 @@ export function EntryForm({
     // The newest read wins, whatever order the answers come in; a later request starting does not
     // cancel it (it may itself never settle).
     const read = ++historyRead.current;
-    loadHistory(tenant.id, entryId, userId)
-      .then((list) => {
-        if (read === historyRead.current) setRevisions(list);
+    loadHistory(tenant.id, entryId)
+      .then((page) => {
+        if (read === historyRead.current) setHistory((held) => withFirst(held, page));
       })
       .catch(() => undefined);
-  }, [settled, loadHistory, tenant.id, entryId, userId]);
+  }, [settled, loadHistory, tenant.id, entryId]);
   // R16: the fields a refused publish names, in the form's order, until another request answers.
   const order = useMemo(() => [...(titleField ? [titleField.key] : []), ...sections.flatMap((p) => p.keys)], [titleField, sections]);
+  // The fields as the form has them, for the history and what a version is compared by.
+  const inOrder = useMemo(() => [...order.flatMap((key) => fieldsByKey.get(key) ?? []), ...fields.filter((f) => !order.includes(f.key))], [order, fieldsByKey, fields]);
   const { answering, titles } = publication;
   const named = useMemo(
     () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles)),
@@ -363,9 +369,9 @@ export function EntryForm({
     siteRow: publication.siteRow,
     loaded: publication.loaded,
     published: publication.published,
-    everPublished: publication.published || revisions.length > 0,
+    everPublished: publication.published || history.pages.some((page) => page.items.length > 0),
     changed: publication.changed || pending || autosave.state === 'saving',
-    publishedAt: revisions.find((r) => r.current)?.committedAt ?? null,
+    publishedAt: history.pages.flatMap((page) => page.items).find((item) => item.published)?.at ?? null,
     sendAgain: tenant.sendAgain === true,
     publishing: publication.publishing,
     redelivering: publication.redelivering,
@@ -380,21 +386,26 @@ export function EntryForm({
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
     preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
-    history: (lock: (locked: boolean) => void) => (
-      <>
-        <PublicationSummary publication={publication} />
-        <RevisionHistory
-          tenantSlug={tenant.slug}
-          entryId={entryId}
-          revisions={revisions}
-          names={publisherNames}
-          onNames={setPublisherNames}
-          version={autosave.version}
-          disabled={blocked}
-          hasUnsaved={hasUnsaved}
-          onBusyChange={lock}
-        />
-      </>
+    history: (panel: HistoryFrame) => (
+      <RevisionHistory
+        {...panel}
+        tenantSlug={tenant.slug}
+        entryId={entryId}
+        userId={userId}
+        fields={inOrder}
+        history={history}
+        request={publication.answering}
+        siteRow={publication.siteRow}
+        version={autosave.version}
+        people={people}
+        onPeople={setPeople}
+        loadOlder={(before) => loadHistory(tenant.id, entryId, before)}
+        onOlder={(before, page) => setHistory((held) => withOlder(held, before, page))}
+        settle={settle}
+        unsaved={pending || autosave.state === 'saving'}
+        blocked={blocked}
+        publishing={publication.publishing}
+      />
     ),
     unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
     notes: <PublicationNotes publication={publication} refusal={refused ? <RefusalStrip fields={refused} /> : null} />,
@@ -403,7 +414,7 @@ export function EntryForm({
     <>
       {restored ? (
         <Notice tone="success" role="status">
-          {t.editor.history.restored}
+          <span suppressHydrationWarning>{t.editor.history.restored.replace('{when}', versionTime(restored, new Date()))}</span>
         </Notice>
       ) : null}
       {autosave.state === 'conflict' ? (
@@ -550,24 +561,6 @@ function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value:
         <span className="sr-only">{field.label}</span>
         <Icon name="pencil" />
       </label>
-    </div>
-  );
-}
-
-/** The top of the history panel: the publication's state and what it means. */
-function PublicationSummary({ publication }: { publication: Publication }) {
-  const { state, label, check } = publication;
-  return (
-    <div className="hist-state">
-      <StatusBadge as="p" tone={state?.tone ?? 'neutral'} check={check} data-tone={state?.tone ?? 'none'}>
-        {label}
-      </StatusBadge>
-      {/* An error's detail is in the strip under the bar, which carries the test id then. */}
-      {state?.detail ? (
-        <p className="text-sm text-muted" data-testid={state.tone === 'error' ? undefined : 'publish-detail'}>
-          {state.detail}
-        </p>
-      ) : null}
     </div>
   );
 }

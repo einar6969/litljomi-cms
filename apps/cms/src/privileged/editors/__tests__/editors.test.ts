@@ -18,7 +18,7 @@ const NAMED = { id: uuid(8), email: 'named@example.is', user_metadata: { full_na
 const NAMELESS = { id: uuid(9), email: 'nameless@example.is', user_metadata: {}, app_metadata: {} };
 
 type Answer = { data?: unknown; error?: unknown };
-function setup(over: { publishers?: string[]; revisionsError?: unknown; accounts?: { id: string }[]; user?: unknown; tenant?: unknown; rpc?: Record<string, unknown>; invite?: Answer; send?: () => Promise<void>; canSend?: boolean } = {}) {
+function setup(over: { publishers?: string[]; savedBy?: string | null; historyError?: unknown; accounts?: { id: string }[]; user?: unknown; tenant?: unknown; rpc?: Record<string, unknown>; invite?: Answer; send?: () => Promise<void>; canSend?: boolean } = {}) {
   const users = new Map<string, unknown>([ME, HIDDEN, ENDED, NAMED, NAMELESS, ...(over.accounts ?? [])].map((u) => [u.id, u]));
   const rpc = vi.fn(async (fn: string, _args: unknown) => {
     const answers: Record<string, unknown> = {
@@ -33,23 +33,18 @@ function setup(over: { publishers?: string[]; revisionsError?: unknown; accounts
   const invite = vi.fn(async (_email: string) => ({ data: {}, error: null, ...over.invite }));
   const getUserById = vi.fn(async (id: string) => (users.has(id) ? { data: { user: users.get(id) }, error: null } : { data: { user: null }, error: { status: 404, code: 'user_not_found' } }));
   const admin = vi.fn(() => ({ rpc, auth: { admin: { inviteUserByEmail: invite, getUserById } } }) as never);
-  const filters: [string, unknown][] = [];
   const maybeSingle = vi.fn(async () => ({ data: 'tenant' in over ? over.tenant : TENANT, error: null }));
+  const history = vi.fn(async (_fn: string, _args: unknown) => ({
+    data: { items: (over.publishers ?? []).map((id) => ({ actor: id })), draft: { version: 1, saved_at: 'x', saved_by: over.savedBy ?? null } },
+    error: over.historyError ?? null,
+  }));
   const editor = {
     auth: { getUser: vi.fn(async () => ({ data: { user: 'user' in over ? over.user : ME }, error: null })) },
-    from: vi.fn((table: string) => {
-      if (table !== 'revision_list') return { select: () => ({ eq: () => ({ maybeSingle }) }) };
-      const chain = {
-        select: () => chain,
-        eq: (column: string, value: unknown) => (filters.push([column, value]), chain),
-        order: (column: string, o: { ascending: boolean }) => (filters.push([column, o.ascending ? 'asc' : 'desc']), chain),
-        limit: async (n: number) => (filters.push(['limit', n]), { data: (over.publishers ?? []).map((id) => ({ requested_by: id })), error: over.revisionsError ?? null }),
-      };
-      return chain;
-    }),
+    from: vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle }) }) })),
+    rpc: history,
   } as never;
   const send = vi.fn(over.send ?? (async () => undefined));
-  return { deps: { editor, admin, send, canSend: () => over.canSend ?? true }, rpc, invite, admin, send, getUserById, filters };
+  return { deps: { editor, admin, send, canSend: () => over.canSend ?? true }, rpc, invite, admin, send, getUserById, history };
 }
 
 const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -109,7 +104,7 @@ describe('historyPublishers', () => {
   const members = { members: [ME.id, HIDDEN.id, NAMED.id, NAMELESS.id, GONE], invitations: [], revoked: [ENDED.id] };
 
   it("names the entry's publishers who edit the tenant now, without addresses, and not the reader, former editors or deleted accounts", async () => {
-    const { deps, filters, getUserById } = setup({ publishers: [NAMED.id, ME.id, NAMED.id, HIDDEN.id, NAMELESS.id, ENDED.id, GONE], rpc: { invitation_list: members } });
+    const { deps, history, getUserById } = setup({ publishers: [NAMED.id, ME.id, NAMED.id, HIDDEN.id, NAMELESS.id, ENDED.id, GONE], rpc: { invitation_list: members } });
     const answer = await historyPublishers(deps, 'acme', ENTRY);
     expect(answer).toEqual({
       ok: true,
@@ -118,16 +113,18 @@ describe('historyPublishers', () => {
         { id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false },
         { id: NAMELESS.id, name: null, litljomi: false },
       ],
+      savedBy: null,
+      draftVersion: 1,
     });
     expect(JSON.stringify(answer)).not.toContain('@');
-    // The entry's own revisions in the tenant, as the panel lists them; Auth is asked once for each.
-    expect(filters).toEqual([['entry_id', ENTRY], ['tenant_id', TENANT.id], ['committed_at', 'desc'], ['id', 'desc'], ['limit', 50]]);
+    // The entry's own history in the tenant, as the panel reads it; Auth is asked once for each.
+    expect(history).toHaveBeenCalledExactlyOnceWith('entry_history', { p_tenant_id: TENANT.id, p_entry_id: ENTRY, p_before_at: null, p_before_id: null, p_limit: 100 });
     expect(getUserById.mock.calls.map(([id]) => id)).toEqual([HIDDEN.id, NAMED.id, NAMELESS.id, GONE]);
   });
 
   it("says nothing of a member who did not publish the entry, Litljómi's accounts above all, and doesn't look them up", async () => {
     const { deps, getUserById } = setup({ publishers: [NAMED.id], rpc: { invitation_list: members } });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false }] });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null, draftVersion: 1 });
     expect(getUserById).toHaveBeenCalledExactlyOnceWith(NAMED.id);
   });
 
@@ -135,15 +132,37 @@ describe('historyPublishers', () => {
     const own = { ...HIDDEN, user_metadata: { full_name: 'Starfsmaður' } };
     const self = { ...NAMED, user_metadata: { ...NAMED.user_metadata, litljomi_account: true } };
     const { deps } = setup({ publishers: [own.id, self.id], accounts: [own, self], rpc: { invitation_list: members } });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }] });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null, draftVersion: 1 });
+  });
+
+  it('names who last saved the draft, without calling them a publisher', async () => {
+    const { deps, getUserById } = setup({ publishers: [ME.id], savedBy: NAMED.id, rpc: { invitation_list: members } });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: 'Jóna Jónsdóttir', draftVersion: 1 });
+    expect(getUserById).toHaveBeenCalledExactlyOnceWith(NAMED.id);
   });
 
   it.each([
-    ['an entry with no revisions the editor can see', []],
+    ["Litljómi's account", HIDDEN.id],
+    ['someone who no longer edits the tenant', ENDED.id],
+    ['a deleted account', GONE],
+    ['an editor without a name', NAMELESS.id],
+  ])('a draft last saved by %s gives the same answer, with nothing of who it was', async (_name, savedBy) => {
+    const { deps } = setup({ publishers: [ME.id], savedBy, rpc: { invitation_list: members } });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: null, draftVersion: 1 });
+  });
+
+  it('reads the page of the history it is asked for', async () => {
+    const { deps, history } = setup();
+    await historyPublishers(deps, 'acme', ENTRY, { at: '2026-12-01T10:00:00.123456+00:00', id: INVITATION });
+    expect(history).toHaveBeenCalledWith('entry_history', expect.objectContaining({ p_before_at: '2026-12-01T10:00:00.123456+00:00', p_before_id: INVITATION }));
+  });
+
+  it.each([
+    ['an entry with no history the editor can see', []],
     ['one the reader alone published', [ME.id, ME.id]],
   ])('%s: the secret key is not reached', async (_name, publishers) => {
-    const { deps, admin } = setup({ publishers });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [] });
+    const { deps, admin } = setup({ publishers, savedBy: ME.id });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: null, draftVersion: 1 });
     expect(admin).not.toHaveBeenCalled();
   });
 
@@ -151,8 +170,8 @@ describe('historyPublishers', () => {
     const refused = setup({ publishers: [NAMED.id], rpc: { invitation_list: null } });
     expect(await historyPublishers(refused.deps, 'acme', ENTRY)).toEqual({ ok: false, code: 'error' });
     expect(refused.getUserById).not.toHaveBeenCalled();
-    const { deps, admin } = setup({ revisionsError: { code: '57014', message: 'boom' } });
-    await expect(historyPublishers(deps, 'acme', ENTRY)).rejects.toThrow(/^revision_list: 57014$/);
+    const { deps, admin } = setup({ historyError: { code: '57014', message: 'boom' } });
+    await expect(historyPublishers(deps, 'acme', ENTRY)).rejects.toThrow(/^entry_history: 57014$/);
     expect(admin).not.toHaveBeenCalled();
   });
 });

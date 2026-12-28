@@ -122,7 +122,6 @@ Ideas and deferred work. Each starts only at Einar's word.
 | B13 | **The per-minute sweep runs in Washington (`iad1`),** not in Dublin like the rest of the CMS (decision 85): Vercel Cron calls the deployment's own address, and the function's region setting (`apps/cms/vercel.json`, `regions: ["dub1"]`) didn't follow there, seen in the logs on 2026-12-20 and 21. Editors' own publishes run in Dublin. It costs the sweep's round trips to the database, not correctness | A possible performance improvement, not pursued in decision 107's work |
 | R14 | An audit of what to build and what to adopt from open source | An initiative of its own (decision 79) |
 | — | `migrate-drafts --local`; a separate staging project; moving one tenant to its own database | The last needs the tenant resolver that was never built (architecture §11.2) |
-| — | An entry's latest committed request exposed to the editor, so that a refused publish doesn't read as a neutral „Ekki staðfest“ | A possible follow-up of stage 6 (decision 110); not started, not designed |
 | — | The section count „í {n} köflum“ | A possible follow-up of stage 6 (decision 110); not started, not designed |
 | S38 | Two-factor sign-in for Umami's admin account (`TWO_FACTOR_ENCRYPTION_KEY` on Vercel `litljomi-umami`) | Not pursued at this stage, by Einar's word of 2026-12-18; not resolved. Umami's administration is the Litljómi Analytics workspace's |
 

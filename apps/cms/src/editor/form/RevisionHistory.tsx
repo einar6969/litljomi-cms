@@ -1,208 +1,346 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { restoreRevisionAction, type RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
+import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
-import { formatDate, formatDateTime, formatTime } from '@/lib/icelandic-date';
+import { formatDayHeading, formatTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
+import { Dialog } from '@/ui/Dialog';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
-import { RESTORED_PARAM, type Publisher, type RevisionSummary } from '../revisions';
+import type { HistoryCursor, HistoryItem, HistoryPage } from '../history';
+import { isSingular } from '../overview';
+import { siteTime, versionTime } from '../publish/controls';
+import type { PublicationStatusRow } from '../publish/status';
+import type { FieldDescriptor } from './descriptors';
+import { foldHistory, lastConfirmed, newestState, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
 import { loadPublishers } from './publisher-loader';
-
-/** What the history says of each account that published, by its id: a name, or the words for one without. */
-export type PublisherNames = ReadonlyMap<string, string>;
-
-type Props = {
-  tenantSlug: string;
-  entryId: string;
-  /** Published revisions, newest first (the page reads them from `api.revision_list`). */
-  revisions: readonly RevisionSummary[];
-  /** The names read so far. The form keeps them, so the panel opens with them the next time. */
-  names: PublisherNames;
-  onNames: (names: PublisherNames) => void;
-  /** The draft version the editor last saw (the autosave's): the restore expects it. */
-  version: number;
-  /** True while the form cannot save on top of what it has (a save conflict, a lost session). */
-  disabled?: boolean;
-  /** True while an edit is not yet saved: a restore now would race the autosave. */
-  hasUnsaved: () => boolean;
-  restore?: (entryId: string, revisionId: string, version: number) => Promise<RestoreRevisionResult>;
-  /** After a restore the page is read again, so the form shows the restored draft. */
-  onRestored?: () => void;
-  readPublishers?: (tenantSlug: string, entryId: string) => Promise<Publisher[] | null>;
-  /** Told while a restore is on its way, so its panel stays open for the answer. */
-  onBusyChange?: (busy: boolean) => void;
-};
-
-type State =
-  | { kind: 'idle' }
-  | { kind: 'confirm'; id: string }
-  | { kind: 'restoring'; id: string }
-  | { kind: 'unsaved' | 'conflict' | 'signed_out' | 'failed' | 'cannot' | 'done' };
-
-/** Opens the entry page again with the restored marker, so the page reads the new draft and says so. */
-function reopenRestored() {
-  const url = new URL(window.location.href);
-  url.searchParams.set(RESTORED_PARAM, '1');
-  window.location.assign(url.toString());
-}
+import { VersionComparison, type VersionComparisonProps } from './VersionComparison';
 
 /**
- * The entry's revision history (spec §5.5; plan M2-16): its published revisions, newest first,
- * with when and who, the one on the site marked. Restoring one copies
- * its data, upcast to the current version, into the draft as a normal versioned save (on the
- * server); nothing is published until the editor publishes. A restore waits for unsaved edits, and
- * asks first, because it replaces the draft. Shown in the history panel (EntryChrome), under the
- * publication's state.
- *
- * It is mounted as the panel opens, and only then asks who the others are; when the reader published
- * them all, or the form has the names, it asks nothing. A read that fails says „Annar ritstjóri“, and
- * the next opening asks again.
+ * What the history says of the accounts in it, by id: a name, or the words for one without; and who last
+ * saved the draft, at the version that was asked about.
  */
-export function RevisionHistory({ tenantSlug, entryId, revisions, names, onNames, version, disabled = false, hasUnsaved, restore = restoreRevisionAction, onRestored = reopenRestored, readPublishers = loadPublishers, onBusyChange }: Props) {
-  const h = t.editor.history;
-  const [state, setState] = useState<State>({ kind: 'idle' });
-  const busy = state.kind === 'restoring' || state.kind === 'done';
-  useEffect(() => onBusyChange?.(busy), [busy, onBusyChange]);
+export type HistoryPeople = { names: ReadonlyMap<string, string>; savedBy: { version: number; name: string | null } | null };
 
-  const unnamed = revisions.some((r) => !r.mine && !names.has(r.by));
-  const [unread, setUnread] = useState(false);
-  useEffect(() => {
-    if (!unnamed) return;
-    void readPublishers(tenantSlug, entryId).then((publishers) => {
-      if (publishers === null) return setUnread(true);
-      const said = new Map(publishers.map((p) => [p.id, p.litljomi ? h.byLitljomi : (p.name ?? h.byOther)]));
-      onNames(new Map(revisions.map((r) => [r.by, said.get(r.by) ?? h.byOther])));
-    });
-  }, [unnamed, revisions, readPublishers, tenantSlug, entryId, onNames, h]);
-  // Until the names are read the line keeps its height, empty.
-  const publisher = (r: RevisionSummary) => (r.mine ? h.byMe : (names.get(r.by) ?? (unread ? h.byOther : '\u00a0')));
+export const NOBODY_YET: HistoryPeople = { names: new Map(), savedBy: null };
 
-  const ask = (id: string) => setState(hasUnsaved() ? { kind: 'unsaved' } : { kind: 'confirm', id });
+/** What the frame that opens the panel gives it (EditorBar, IntroFrame). */
+export type HistoryFrame = {
+  /** The entry's name, under the heading. */
+  sub: string;
+  onClosed: () => void;
+  returnFocus?: RefObject<HTMLElement | null>;
+};
 
-  const run = async (id: string) => {
-    if (hasUnsaved()) return setState({ kind: 'unsaved' });
-    setState({ kind: 'restoring', id });
-    let result: RestoreRevisionResult;
-    try {
-      result = await restore(entryId, id, version);
-    } catch {
-      result = { ok: false, code: 'error' };
-    }
-    if (result.ok) {
-      setState({ kind: 'done' });
-      onRestored();
-      return;
-    }
-    switch (result.code) {
-      case 'version_conflict':
-        return setState({ kind: 'conflict' });
-      case 'auth':
-        return setState({ kind: 'signed_out' });
-      case 'upcast_failed':
-      case 'invalid':
-        return setState({ kind: 'cannot' });
-      default:
-        return setState({ kind: 'failed' });
-    }
+type Props = HistoryFrame &
+  Pick<VersionComparisonProps, 'tenantSlug' | 'entryId' | 'fields' | 'settle' | 'unsaved' | 'blocked' | 'publishing' | 'onRestored'> & {
+    /** The reader, as Supabase Auth verified them for the page. */
+    userId: string;
+    /** What has been read of the history. The form keeps it, so the panel opens with it the next time. */
+    history: HeldHistory;
+    /** The newest request's row, if known, and the last committed one (`usePublication`): what the site is known to show. */
+    request: PublicationStatusRow | null;
+    siteRow: PublicationStatusRow | null;
+    /** The draft version the form is at: past the one the history was read with, the reader saved it. */
+    version: number;
+    /** The names read so far, kept by the form as the history is. */
+    people: HistoryPeople;
+    onPeople: (update: (known: HistoryPeople) => HistoryPeople) => void;
+    /** Reads the page that starts at `before`; rejects when it could not be read. */
+    loadOlder: (before: HistoryCursor) => Promise<HistoryPage>;
+    onOlder: (before: HistoryCursor, page: HistoryPage) => void;
+    readPublishers?: typeof loadPublishers;
   };
 
-  // The newest first, as they come; a day is named once, over its publications.
-  const days: { date: string; revisions: RevisionSummary[] }[] = [];
-  for (const r of revisions) {
-    const date = formatDate(r.committedAt);
+const h = t.editor.history;
+
+/**
+ * „Fyrri útgáfur“ (decision 111; spec §5.5): the entry's versions and withdrawals, newest first, by what
+ * changed in each and who published it (`history-rows.ts` says what each row says), in the panel that
+ * EditorBar and IntroFrame open. A version opens in the same panel, as a comparison
+ * (`VersionComparison`), which is where a restore starts; the way back leads to its row.
+ *
+ * It is mounted as the panel opens, and only then asks who the others are, a page at a time; when the
+ * form has the names, or there is nobody to name, it asks nothing. Until then the line keeps its height,
+ * empty; a read that fails says „Annar ritstjóri“, and the next opening asks again.
+ */
+export function RevisionHistory({
+  sub, onClosed, returnFocus, tenantSlug, entryId, fields, settle, unsaved, blocked, publishing, onRestored,
+  userId, history, request, siteRow, version, people, onPeople, loadOlder, onOlder, readPublishers = loadPublishers,
+}: Props) {
+  const now = new Date();
+  const items = history.pages.flatMap((page) => page.items);
+  const rows = foldHistory(items);
+  const state = newestState(rows, request, siteRow);
+  const confirmedBefore = lastConfirmed(rows, state);
+
+  const { draft } = history;
+  const [unread, setUnread] = useState(false);
+  // Each page is asked about once while the panel is open.
+  const asked = useRef(new Set<string>());
+  useEffect(() => {
+    for (const { before, items } of history.pages) {
+      const others = [...new Set(items.map((i) => i.actor))].filter((id) => id !== userId && !people.names.has(id));
+      const saved = before === null && draft !== null && draft.saved_by !== null && draft.saved_by !== userId && people.savedBy?.version !== draft.version ? draft.version : null;
+      const key = `${before?.id ?? ''}:${items[0]?.id ?? ''}:${saved ?? ''}`;
+      if ((others.length === 0 && saved === null) || asked.current.has(key)) continue;
+      asked.current.add(key);
+      void readPublishers(tenantSlug, entryId, before).then((answer) => {
+        if (answer === null) return setUnread(true);
+        const said = new Map(answer.publishers.map((p) => [p.id, p.litljomi ? h.byLitljomi : (p.name ?? h.byOther)]));
+        onPeople((known) => ({
+          names: new Map([...known.names, ...others.map((id) => [id, said.get(id) ?? h.byOther] as const)]),
+          savedBy: saved === null ? known.savedBy : { version: answer.draftVersion ?? saved, name: answer.savedBy },
+        }));
+      });
+    }
+  }, [history.pages, draft, userId, people, readPublishers, tenantSlug, entryId, onPeople]);
+  /** „Þú birtir“, „{nafn} birti“; a withdrawal has the name alone. */
+  const who = (item: HistoryItem): string => {
+    if (item.actor === userId) return item.action === 'publish' ? h.publishedByMe : h.byMe;
+    const name = people.names.get(item.actor) ?? (unread ? h.byOther : null);
+    if (name === null) return '\u00a0';
+    return item.action === 'publish' ? h.publishedBy.replace('{name}', () => name) : name;
+  };
+
+  const list = useRef<HTMLElement>(null);
+  /** A row's own control; a withdrawal's row, which has none, takes the focus itself. */
+  const focusRow = (id: string) => [...(list.current?.querySelectorAll<HTMLElement>('[data-row]') ?? [])].find((el) => el.dataset.row === id)?.focus();
+
+  // The version opened, in the list's place: the list stays, hidden, with what was opened in it.
+  const [openedId, setOpenedId] = useState<string | null>(null);
+  const opened = rows.find((row) => row.item.id === openedId && isVersion(row.item)) ?? null;
+  const cameFrom = useRef<string | null>(null);
+  const isOpen = opened !== null;
+  useLayoutEffect(() => {
+    if (isOpen) list.current?.closest('.dlg-body')?.scrollTo?.({ top: 0 });
+    else if (cameFrom.current !== null) {
+      focusRow(cameFrom.current);
+      cameFrom.current = null;
+    }
+  }, [isOpen]);
+  const open = (id: string) => {
+    cameFrom.current = id;
+    setOpenedId(id);
+  };
+
+  // „Sýna eldri“: the focus goes to the first row that came, and how many came is said.
+  const [older, setOlder] = useState<'idle' | 'reading' | 'failed'>('idle');
+  const [added, setAdded] = useState('');
+  const came = useRef<{ first: string; rows: number } | null>(null);
+  const readOlder = async () => {
+    const before = history.next;
+    if (before === null || older === 'reading') return;
+    setOlder('reading');
+    setAdded('');
+    try {
+      const page = await loadOlder(before);
+      came.current = page.items[0] ? { first: page.items[0].id, rows: rows.length } : null;
+      onOlder(before, page);
+      setOlder('idle');
+    } catch {
+      setOlder('failed');
+    }
+  };
+  useEffect(() => {
+    const first = came.current && rows.find(({ item, repeats }) => [item, ...repeats].some((i) => i.id === came.current!.first));
+    if (!first) return;
+    const n = rows.length - came.current!.rows;
+    came.current = null;
+    if (n > 0) setAdded((isSingular(n) ? t.home.olderAddedOne : t.home.olderAddedMany).replace('{n}', String(n)));
+    // Not from under an editor who opened a version meanwhile.
+    if (openedId === null) focusRow(first.item.id);
+    // Only a page added changes what this looks for.
+  }, [history.pages]);
+
+  // A day is named once, over its rows.
+  const days: { heading: string; rows: HistoryRow[] }[] = [];
+  for (const row of rows) {
+    const heading = formatDayHeading(row.item.at, now);
     const last = days.at(-1);
-    if (last?.date === date) last.revisions.push(r);
-    else days.push({ date, revisions: [r] });
+    if (last?.heading === heading) last.rows.push(row);
+    else days.push({ heading, rows: [row] });
   }
+  // The draft was the reader's own save if the form is past the version the history was read with.
+  const savedBy = draft && draft.version === version && people.savedBy?.version === version ? people.savedBy.name : null;
 
   return (
-    <section aria-label={h.title} className="hist">
-      {revisions.length === 0 ? (
-        <p className="text-sm text-muted">{h.empty}</p>
-      ) : (
-        days.map((day) => (
-          <div key={day.date} className="hist-day">
-            <h3>{day.date}</h3>
-            <ol>
-              {day.revisions.map((r) => (
-                <li key={r.id} data-testid="revision" className="rev">
-                  <time className="num" dateTime={r.committedAt}>
-                    {formatTime(r.committedAt)}
-                  </time>
-                  <div className="rev-what">
-                    <p className="rev-by" data-testid="revision-by">
-                      {publisher(r)}
-                    </p>
-                    {r.current ? <StatusBadge tone="ok">{h.current}</StatusBadge> : null}
-                  </div>
-                  <button type="button" className="icbtn rev-restore" aria-label={`${h.restore}: ${formatDateTime(r.committedAt)}`} title={h.restore} disabled={disabled || busy} onClick={() => ask(r.id)}>
-                    <Icon name="restore" />
-                  </button>
-                  {state.kind === 'confirm' && state.id === r.id ? (
-                    <div className="rev-ask">
-                      <p className="text-sm">{h.confirm}</p>
-                      <div className="acts">
-                        <Button variant="ink" size="sm" disabled={disabled} onClick={() => void run(r.id)}>
-                          {h.confirmRestore}
-                        </Button>
-                        <Button size="sm" onClick={() => setState({ kind: 'idle' })}>
-                          {h.cancel}
-                        </Button>
-                      </div>
-                    </div>
-                  ) : state.kind === 'restoring' && state.id === r.id ? (
-                    <p className="rev-ask text-sm text-muted">{h.restoring}</p>
-                  ) : null}
-                </li>
-              ))}
-            </ol>
-          </div>
-        ))
+    <Dialog
+      title={opened ? h.versionOf.replace('{when}', versionTime(opened.item.at, now)) : h.title}
+      sub={opened ? who(opened.item) : sub}
+      shape="panel"
+      back={opened ? { label: h.title, onBack: () => setOpenedId(null), titled: true } : undefined}
+      onClosed={onClosed}
+      returnFocus={returnFocus}
+      testId="history-panel"
+    >
+      {(_close, lock) => (
+        <>
+          <section ref={list} aria-label={h.title} className="hist" hidden={isOpen}>
+            {rows.length === 0 ? (
+              <p className="text-sm text-muted">{h.empty}</p>
+            ) : (
+              days.map((day) => (
+                <div key={day.heading} className="hist-day">
+                  <h3>{day.heading}</h3>
+                  <ol>
+                    {day.rows.map((row) => (
+                      <Row
+                        key={row.item.id}
+                        row={row}
+                        fields={fields}
+                        who={who}
+                        state={row === rows[0] ? state : null}
+                        confirmed={row === rows[1] ? confirmedBefore : null}
+                        now={now}
+                        onOpen={open}
+                      />
+                    ))}
+                  </ol>
+                </div>
+              ))
+            )}
+            {older === 'failed' ? (
+              <Notice tone="error" role="alert">
+                {t.trash.failed}
+              </Notice>
+            ) : null}
+            {history.next ? (
+              // While it reads it stays where it is and does nothing, so the focus stays on it.
+              <Button className="hist-older" aria-disabled={older === 'reading' || undefined} aria-busy={older === 'reading' || undefined} onClick={() => void readOlder()}>
+                {older === 'reading' ? <span className="spin" aria-hidden="true" /> : null}
+                {h.older}
+              </Button>
+            ) : null}
+            <p role="status" className="sr-only">
+              {added}
+            </p>
+          </section>
+          {opened && isVersion(opened.item) ? (
+            <>
+              {opened === rows[0] && state ? <StatePill state={state} /> : null}
+              <VersionComparison
+                key={opened.item.id}
+                tenantSlug={tenantSlug}
+                entryId={entryId}
+                version={opened.item}
+                repeats={opened.repeats.map((item) => item.revision_id)}
+                fields={fields}
+                site={items[0]?.action === 'unpublish' ? 'withdrawn' : state?.kind === 'confirmed' ? 'proven' : 'unproven'}
+                siteRevision={items[0]?.revision_id}
+                savedBy={savedBy}
+                draft={draft}
+                settle={settle}
+                unsaved={unsaved}
+                blocked={blocked}
+                publishing={publishing}
+                onBusyChange={lock}
+                onRestored={onRestored}
+              />
+            </>
+          ) : null}
+        </>
       )}
-      <Outcome kind={state.kind} />
-    </section>
+    </Dialog>
   );
 }
 
-function Outcome({ kind }: { kind: State['kind'] }) {
-  const h = t.editor.history;
-  switch (kind) {
-    case 'unsaved':
-      return <Notice role="alert">{h.unsaved}</Notice>;
-    case 'conflict':
-      return (
-        <Notice as="div" tone="error" role="alert">
-          <strong>{t.editor.conflict}</strong>
-          <Button size="sm" onClick={() => window.location.reload()}>
-            {t.editor.reload}
-          </Button>
-        </Notice>
-      );
-    case 'signed_out':
-      return (
-        <Notice as="div" tone="error" role="alert">
-          <strong>{t.editor.signedOut}</strong>
-          <a href="/login" target="_blank" rel="noreferrer">
-            {t.editor.signIn}
-          </a>
-        </Notice>
-      );
-    case 'failed':
-      return (
-        <Notice tone="error" role="alert">
-          {h.failed}
-        </Notice>
-      );
-    case 'cannot':
-      return (
-        <Notice tone="error" role="alert">
-          {h.cannot}
-        </Notice>
-      );
-    default:
-      return null;
-  }
+/** Something to open: a publication, with its version. */
+const isVersion = (item: HistoryItem): item is HistoryItem & { revision_id: string } => item.action === 'publish' && item.revision_id !== null;
+
+const StatePill = ({ state }: { state: NewestState }) => (
+  <StatusBadge tone={state.tone} data-testid="version-state">
+    {state.label}
+  </StatusBadge>
+);
+
+type RowProps = {
+  row: HistoryRow;
+  fields: readonly FieldDescriptor[];
+  who: (item: HistoryItem) => string;
+  /** The newest row's: what the site is known to show of it. */
+  state: NewestState | null;
+  /** The row under an unproven newest one: when it was last confirmed. */
+  confirmed: string | null;
+  now: Date;
+  onOpen: (id: string) => void;
+};
+
+/**
+ * One row: when, what changed and who, and the site's state where it is the newest. A version is one
+ * button, named by its time and described by what the row says; its repeats open in place under it. A
+ * withdrawal has nothing to open.
+ */
+function Row({ row, fields, who, state, confirmed, now, onOpen }: RowProps) {
+  const { item, repeats } = row;
+  const id = useId();
+  const note = state?.detail ? <span className="rev-note">{state.detail}</span> : null;
+  const says = (
+    <span id={id} className="rev-says">
+      <span className="rev-what">
+        {item.action === 'unpublish' ? <Icon name="eyeOff" /> : null}
+        <span>
+          {whatHappened(item, fields, now).map((part, i) => (
+            <span key={i} data-quiet={part.quiet ? '' : undefined}>
+              {part.text}
+            </span>
+          ))}
+        </span>
+      </span>
+      <span className="rev-by" data-testid="revision-by">
+        {who(item)}
+      </span>
+      {item.action === 'unpublish' ? note : null}
+      {state ? <StatePill state={state} /> : null}
+      {item.action === 'publish' ? note : null}
+      {confirmed ? (
+        <span className="rev-note rev-confirmed">
+          <Icon name="check" />
+          {h.lastConfirmed.replace('{when}', siteTime(confirmed, now))}
+        </span>
+      ) : null}
+    </span>
+  );
+  return (
+    <li data-testid="revision" className="rev" {...(isVersion(item) ? {} : { 'data-off': '', 'data-row': item.id, tabIndex: -1 })}>
+      <time className="num" dateTime={item.at}>
+        {formatTime(item.at)}
+      </time>
+      {isVersion(item) ? (
+        <button type="button" className="rev-open" data-row={item.id} aria-label={h.open.replace('{when}', versionTime(item.at, now))} aria-describedby={id} onClick={() => onOpen(item.id)}>
+          {says}
+          <Icon name="chevronRight" />
+        </button>
+      ) : (
+        says
+      )}
+      {repeats.length > 0 ? <Repeats row={row} who={who} now={now} /> : null}
+    </li>
+  );
+}
+
+/** „Birt aftur óbreytt …“: the identical publications of a version, opened in place, each with its time and who. */
+function Repeats({ row, who, now }: Pick<RowProps, 'row' | 'who' | 'now'>) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div className="rev-again">
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}>
+        <Icon name="repeat" />
+        <span>{repeatsLine(row, now)}</span>
+        <Icon name={open ? 'chevronUp' : 'chevronDown'} />
+      </button>
+      <ul id={id} hidden={!open}>
+        {row.repeats.map((item) => (
+          <li key={item.id} data-testid="repeat">
+            <time className="num" dateTime={item.at}>
+              {repeatTime(item.at, row.item.at, now)}
+            </time>
+            <span>{who(item)}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }

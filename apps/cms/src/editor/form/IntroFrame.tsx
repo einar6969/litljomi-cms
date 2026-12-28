@@ -10,6 +10,7 @@ import { Notice } from '@/ui/Notice';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import { PublicationState } from './EditorBar';
+import type { HistoryFrame } from './RevisionHistory';
 
 type Props = {
   /** The heading's id, which names the section. */
@@ -27,7 +28,7 @@ type Props = {
    */
   toPublish: boolean;
   preview: PreviewOptions;
-  history: (lock: (locked: boolean) => void) => ReactNode;
+  history: (frame: HistoryFrame) => ReactNode;
   unpublishQuestion: (close: () => void) => ReactNode;
   notes: ReactNode;
   entryId: string;
@@ -99,11 +100,7 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, toPu
           ) : null}
         </Menu>
       </span>
-      {open === 'history' ? (
-        <Dialog title={t.editor.history.title} sub={name} shape="panel" onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="history-panel">
-          {(_close, lock) => history(lock)}
-        </Dialog>
-      ) : null}
+      {open === 'history' ? history({ sub: name, onClosed: () => setOpen(null), returnFocus: menuTrigger }) : null}
       {open === 'unpublish' ? (
         <Dialog title={`${t.publish.unpublish}: ${name}`} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}

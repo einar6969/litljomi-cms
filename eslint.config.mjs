@@ -56,9 +56,10 @@ const PUBLISHERS_ONLY_MESSAGE = 'The publishers route may import only privileged
 const privilegedExceptPublishersPaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/publishers-route(\\.ts)?$))`, message: PUBLISHERS_ONLY_MESSAGE },
 ];
-// The start page's names (Einar, 2026-12-18): the page (app/(editor)/t/[tenant]/page.tsx) imports one entry,
-// `privileged/editors/people-route`, which gives names and a count of invitations, never addresses.
-const PEOPLE_ONLY_MESSAGE = 'The start page may import only privileged/editors/people-route from privileged/.';
+// The start page's names (Einar, 2026-12-18): the page (app/(editor)/t/[tenant]/page.tsx) and its route for
+// older activity (account/activity/route.ts) import one entry, `privileged/editors/people-route`, which gives
+// names and a count of invitations, never addresses.
+const PEOPLE_ONLY_MESSAGE = 'The start page and its activity route may import only privileged/editors/people-route from privileged/.';
 const privilegedExceptPeoplePaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/people-route(\\.ts)?$))`, message: PEOPLE_ONLY_MESSAGE },
 ];
@@ -312,9 +313,10 @@ export default tseslint.config(
     ],
     rules: rulesOf(secret, privilegedExceptEditors, modules, supabase, integrationTests),
   },
-  // The start page, which names the tenant's editors through its own entry (Einar, 2026-12-18).
+  // The start page, which names the tenant's editors through its own entry (Einar, 2026-12-18), and the
+  // route that reads older activity for it (decision 111.5).
   {
-    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/page.tsx'],
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/page.tsx', 'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/activity/route.ts'],
     rules: rulesOf(secret, privilegedExceptPeople, modules, supabase, integrationTests),
   },
   // Decision 95: the route that names a history's publishers.

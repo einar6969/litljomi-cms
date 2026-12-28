@@ -13,6 +13,8 @@ const TIME_ZONE = 'Atlantic/Reykjavik';
 /** The short month names as Icelandic ICU writes them: a full stop after each, but not after "maí". */
 const MONTHS = ['jan.', 'feb.', 'mar.', 'apr.', 'maí', 'jún.', 'júl.', 'ágú.', 'sep.', 'okt.', 'nóv.', 'des.'] as const;
 
+const LONG_MONTHS = ['janúar', 'febrúar', 'mars', 'apríl', 'maí', 'júní', 'júlí', 'ágúst', 'september', 'október', 'nóvember', 'desember'] as const;
+
 // `h23` so midnight is 0 (`hour12: false` writes it as 24 in some engines).
 const fields = new Intl.DateTimeFormat('en-US', {
   timeZone: TIME_ZONE,
@@ -50,6 +52,10 @@ export const formatDayMonth = (moment: Moment): string => format(moment, (p) => 
 
 /** "16. nóv. 2026" */
 export const formatDate = (moment: Moment): string => format(moment, (p) => `${p.day}. ${MONTHS[p.month - 1]} ${p.year}`);
+
+/** "16. nóvember", a day over what happened on it; with the year ("16. nóvember 2025") when it is not `now`'s. */
+export const formatDayHeading = (moment: Moment, now: Date): string =>
+  format(moment, (p) => `${p.day}. ${LONG_MONTHS[p.month - 1]}${p.year === reykjavikParts(now)?.year ? '' : ` ${p.year}`}`);
 
 /** "04:30", on a 24-hour clock. */
 export const formatTime = (moment: Moment): string => format(moment, (p) => `${pad(p.hour)}:${pad(p.minute)}`);

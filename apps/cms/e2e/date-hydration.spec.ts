@@ -3,7 +3,8 @@
 // date with the browser's Intl writes it in English, and a full page load throws React error #418
 // (a hydration text mismatch). This opens the pages that show a date, as editor_demo, with full page
 // loads, and fails on any hydration error and on a date that is not Icelandic: an entry page with a
-// published revision (the history in `RevisionHistory`, a client component) and the media library
+// published revision (the history in `RevisionHistory`, a client component), the start page („Virkni“,
+// whose days and times are written on the server), and the media library
 // (the upload date, written on the server and handed to the client components).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -25,6 +26,8 @@ const HYDRATION = /error #(418|423|425)\b|hydrat/i;
 /** "2. nóv. 2026, 14:30" and "4. okt. 2026": a day, one of the short Icelandic month names, a year, and for a date and time the 24-hour clock. */
 const MONTH = '(jan\\.|feb\\.|mar\\.|apr\\.|maí|jún\\.|júl\\.|ágú\\.|sep\\.|okt\\.|nóv\\.|des\\.)';
 const TIME = /^\d{2}:\d{2}$/;
+/** The history's day heading: "28. desember", with the year only when it is another. */
+const DAY = /^\d{1,2}\. (janúar|febrúar|mars|apríl|maí|júní|júlí|ágúst|september|október|nóvember|desember)( \d{4})?$/;
 const DATE = new RegExp(`^\\d{1,2}\\. ${MONTH} \\d{4}$`);
 
 /** The errors a page writes to its console or throws, from now on. */
@@ -38,7 +41,7 @@ function errorsOf(page: Page): string[] {
   return found;
 }
 
-test('a full load of an entry page with a history, and of the media library, hydrates and writes its dates in Icelandic', async ({ page }) => {
+test('a full load of an entry page with a history, of the start page and of the media library, hydrates and writes its dates in Icelandic', async ({ page }) => {
   test.setTimeout(5 * 60_000);
   const errors = errorsOf(page);
 
@@ -62,7 +65,16 @@ test('a full load of an entry page with a history, and of the media library, hyd
   await openHistory(page);
   await expect(revisions).toHaveCount(1);
   await expect(revisions.first().locator('time')).toHaveText(TIME);
-  await expect(page.getByTestId('history-panel').getByRole('heading', { level: 3 }).first()).toHaveText(DATE);
+  await expect(page.getByTestId('history-panel').getByRole('heading', { level: 3 }).first()).toHaveText(DAY);
+
+  // The start page: today's publication is the diary's newest, under „Í dag“, or „Í gær“ past midnight.
+  errors.length = 0;
+  await page.goto('/t/demo');
+  await page.waitForLoadState('networkidle');
+  expect(errors.filter((text) => HYDRATION.test(text))).toEqual([]);
+  const activity = page.locator('.home-activity');
+  await expect(activity.getByRole('heading', { level: 3 }).first()).toHaveText(/^Í (dag|gær)$/);
+  await expect(activity.locator('time').first()).toHaveText(TIME);
 
   // The media library, in the list view, with one file so that a date is on the page.
   const chooser = page.waitForEvent('filechooser');

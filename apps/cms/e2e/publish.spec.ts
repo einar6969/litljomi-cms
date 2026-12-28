@@ -10,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { parseEntryMarkers } from '@litljomi/cms-sdk/src/parse-markers.ts';
 import { t } from '../src/i18n/is';
+import { formatDayMonth } from '../src/lib/icelandic-date';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL, DEMO_SITE_URL } from './support/demo-site';
 import { setSendAgain } from './support/console-admin';
@@ -69,7 +70,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   // „Birta“'s place, in a new tab, to the entry on its site: its address read again once the first
   // publish locked the slug.
   await expect(site(page).locator('.pub-mark')).toHaveText(c.confirmed);
-  await expect(site(page)).toContainText(c.version.replace('{when}', t.overview.today));
+  await expect(site(page)).toContainText(c.version.replace('{when}', formatDayMonth(new Date())));
   await expect(draft(page)).toContainText(c.noChanges);
   await expect(birta(page)).toHaveCount(0);
   await expect(openOnSite(page)).toHaveAttribute('href', `${DEMO_SITE_URL}/events/${slug}`);
@@ -113,14 +114,15 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await expect(state(stale)).toHaveText(t.publish.live, CONFIRMED);
   await expect(openOnSite(stale)).toHaveAttribute('href', `${DEMO_SITE_URL}/events/${slug}`);
 
-  // Unpublish: "Tekið af vef", and its detail promises nothing about caches.
+  // Unpublish: "Tekið af vef".
   await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
   const afterRemoval = await openHistory(page);
-  await expect(afterRemoval.getByTestId('publish-detail')).toHaveText(t.publish.removedDetail);
-  // Read again after the unpublish settled: nothing is „Á vefnum núna“ any more.
-  await expect(afterRemoval.getByTestId('revision')).toHaveCount(2);
-  await expect(afterRemoval.getByText(t.editor.history.current)).toHaveCount(0);
+  // Read again after the unpublish settled: it is the newest row, and nothing is „Á vefnum núna“ any more.
+  await expect(afterRemoval.getByTestId('revision')).toHaveCount(3);
+  await expect(afterRemoval.getByTestId('revision').first()).toContainText(t.editor.history.withdrawn);
+  await expect(afterRemoval.getByTestId('version-state')).toHaveText(t.editor.history.notOnSite);
+  await expect(afterRemoval.getByText(t.editor.history.current, { exact: true })).toHaveCount(0);
   await closeHistory(page);
   expect(await currentHash(entryId)).toBeNull();
   const gone = await sitePage(`/events/${slug}`);
@@ -160,7 +162,7 @@ test("a phone's foot: one line about the site and the action, and „Birting“ 
   await expect(page.locator('.bar-dock').getByRole('button')).toHaveCount(1);
   await expect(retry(page)).toHaveCount(0);
 
-  // The line opens „Birting“: a sheet at the bottom with both lines and „Fyrri birtingar“; the focus
+  // The line opens „Birting“: a sheet at the bottom with both lines and „Fyrri útgáfur“; the focus
   // is in it, Escape closes it, and the focus goes back to the line.
   await line.click();
   const sheet = page.getByTestId('publication-panel');

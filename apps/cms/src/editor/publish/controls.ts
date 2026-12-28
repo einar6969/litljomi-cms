@@ -16,7 +16,7 @@ import { t } from '@/i18n/is';
 import { formatDate, formatDayMonth, formatTime, reykjavikParts, type ReykjavikParts } from '@/lib/icelandic-date';
 import type { BadgeTone } from '@/ui/StatusBadge';
 import { isSingular } from '../overview';
-import { displayState, type DisplayState, type PublicationStatusRow } from './status';
+import { displayState, endedBeforeCommit, type DisplayState, type PublicationStatusRow } from './status';
 
 const c = t.publish.controls;
 
@@ -35,8 +35,8 @@ export type ControlsInput = {
   /** The row that state is of, or null (none yet, or this page's own request still without its row). */
   row: PublicationStatusRow | null;
   /**
-   * The last committed request this page read, if decided (`usePublication`'s `siteRow`): what the site
-   * was last known to show, when the latest request ended before its commit and so says nothing of it.
+   * The last committed request this page knows of, decided or not (`usePublication`'s `siteRow`): what
+   * the site's state is read by when the latest request ended before its commit and so says nothing of it.
    * Null when nothing of the site is known: then no version is stated.
    */
   siteRow: PublicationStatusRow | null;
@@ -96,7 +96,7 @@ export type Controls = {
 };
 
 /** What the site's state is, as the site line and the pill read it. */
-type SiteKind = 'confirmed' | 'onTheWay' | 'retrying' | 'notConfirmed' | 'leftOut' | 'warning' | 'removed';
+export type SiteKind = 'confirmed' | 'onTheWay' | 'retrying' | 'notConfirmed' | 'leftOut' | 'warning' | 'removed';
 
 const dayNumber = ({ year, month, day }: ReykjavikParts): number => Date.UTC(year, month - 1, day) / 86_400_000;
 
@@ -111,7 +111,12 @@ export function siteTime(iso: string, now: Date): string {
   return c.at.replace('{day}', day).replace('{time}', formatTime(date));
 }
 
-const DECIDED_BEFORE_COMMIT = new Set(['failed_validation', 'superseded', 'rejected', 'failed']);
+/** A version by its time, after „frá“: always the date, „27. des. kl. 13:58“, which „í gær“ doesn't follow. */
+export function versionTime(iso: string, now: Date): string {
+  const date = new Date(iso);
+  const sameYear = reykjavikParts(date)?.year === reykjavikParts(now)?.year;
+  return t.publish.controls.at.replace('{day}', (sameYear ? formatDayMonth : formatDate)(date)).replace('{time}', formatTime(date));
+}
 
 /** The site's state from a request that reached its commit, or is on its way to it. */
 function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
@@ -147,6 +152,19 @@ function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kin
   }
 }
 
+/**
+ * The site's state as the last committed request has it, whatever came after it: what the controls show
+ * once a request has ended before its commit, and what the history says of its newest row (decision
+ * 111.4). A send again is offered only where the site has not confirmed, so one that ended so leaves it
+ * not confirmed, whatever else is known. Null when nothing of the site is known.
+ */
+export function committedSite(row: PublicationStatusRow | null, siteRow: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
+  const known = row?.status === 'committed' ? row : siteRow;
+  const site = known ? stateOf(displayState(known), known) : null;
+  if (row?.action === 'redeliver' && endedBeforeCommit(row)) return { kind: site?.kind === 'leftOut' ? 'leftOut' : 'notConfirmed', detail: { text: t.publish.requestFailed, tone: 'error' } };
+  return site;
+}
+
 const MARKS: Record<Exclude<SiteKind, 'removed'>, Mark> = {
   confirmed: { label: c.confirmed, tone: 'ok' },
   onTheWay: { label: c.onTheWay, tone: 'pending' },
@@ -161,13 +179,11 @@ export function publishControls(input: ControlsInput): Controls {
   const { request, row, siteRow, loaded, published, everPublished, changed, sendAgain, publishing, redelivering, refusedFields, now } = input;
 
   // A request that ended before its commit changed nothing on the site, and says nothing of it: the
-  // site's state is then the last decided one this page saw. A send again is offered only where the
-  // site has not confirmed, so one that ended so leaves it not confirmed, whatever else is known.
-  const beforeCommit = row !== null && DECIDED_BEFORE_COMMIT.has(row.status);
+  // site's state is then the last committed one's.
+  const beforeCommit = row !== null && endedBeforeCommit(row);
   const redeliverEnded = beforeCommit && row.action === 'redeliver';
   const known = beforeCommit ? siteRow : row;
-  let site = beforeCommit ? (siteRow ? stateOf(displayState(siteRow), siteRow) : null) : request ? stateOf(request, row) : null;
-  if (redeliverEnded) site = { kind: site?.kind === 'leftOut' ? 'leftOut' : 'notConfirmed', detail: { text: t.publish.requestFailed, tone: 'error' } };
+  const site = beforeCommit ? committedSite(row, siteRow) : request ? stateOf(request, row) : null;
   const kind = site?.kind ?? null;
   // Published, or once, and nothing of the site known: no version is stated, and the mark says so quietly.
   const unknown = kind === null && (published || everPublished);
@@ -192,8 +208,8 @@ export function publishControls(input: ControlsInput): Controls {
   const withdrawal = known !== null && known.action === 'unpublish' && kind !== 'removed';
   const siteConfirmed = siteRow !== null && siteRow.action !== 'unpublish' && displayState(siteRow).label === t.publish.live;
   const timeKnown = kind !== 'leftOut' && !unknown && (preCommit || withdrawal ? siteConfirmed : true);
-  const when = timeKnown ? siteWhen(input, preCommit || withdrawal ? siteRow : known) : '';
-  const version = when === '' ? '' : c.version.replace('{when}', when);
+  const versionAt = timeKnown ? publishedTime(input, preCommit || withdrawal ? siteRow : known) : null;
+  const version = versionAt === null ? '' : c.version.replace('{when}', versionTime(versionAt, now));
   const siteValue =
     kind === 'removed' && known
       ? `${t.publish.removed} ${siteTime(known.requested_at, now)}`
@@ -202,7 +218,7 @@ export function publishControls(input: ControlsInput): Controls {
         : !published && !everPublished
           ? c.notOnSite
           : '';
-  const summary = siteValue === '' ? '' : version !== '' && siteValue === version ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
+  const summary = siteValue === '' ? '' : versionAt !== null && siteValue === version ? siteTime(versionAt, now) : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
 
   // The draft. A publish that failed before its commit is said here, where nothing changed.
   const failedPublish = row !== null && row.status === 'failed' && row.action === 'publish';
@@ -243,12 +259,11 @@ export function publishControls(input: ControlsInput): Controls {
 
 /**
  * When the version on the site was published: the history's current revision, or the publish just
- * committed where the history has not caught up yet; '' when the page does not know.
+ * committed where the history has not caught up yet; null when the page does not know.
  */
-function siteWhen({ publishedAt, now }: ControlsInput, known: PublicationStatusRow | null): string {
+function publishedTime({ publishedAt }: ControlsInput, known: PublicationStatusRow | null): string | null {
   const committed = known?.status === 'committed' && known.action === 'publish' ? known.requested_at : null;
-  const at = committed !== null && (publishedAt === null || Date.parse(publishedAt) < Date.parse(committed)) ? committed : publishedAt;
-  return at === null ? '' : siteTime(at, now);
+  return committed !== null && (publishedAt === null || Date.parse(publishedAt) < Date.parse(committed)) ? committed : publishedAt;
 }
 
 function pillOf(kind: SiteKind | null, loaded: boolean, published: boolean, everPublished: boolean, changed: boolean): Controls['pill'] {

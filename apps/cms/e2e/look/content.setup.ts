@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookStage6 } from '../support/console-admin';
+import { ageFileChange, arrangeWorkspace, lookHistory, lookStage6 } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_PASSWORD } from '../support/personas';
@@ -87,5 +87,18 @@ test('content', async ({ page }) => {
   await ageFileChange(assets[1]!.id);
   await caption(2, 'Leiksvæði');
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, pending: assets[2]!.id } satisfies LookIds));
+  // Stage 7: four projects with a week's history each, and four published today (look-history).
+  let made = 0;
+  const bare = async (name: string, i: number) => {
+    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `saga-${run}-${made += 1}`, p_schema_version: 1 })) as string;
+    await save(id, { title: name, images: items([image(i)]) }, name);
+    return id;
+  };
+  const entries = { clean: await bare('clean', 0), dirty: await bare('dirty', 0), refused: await bare('refused', 0), waiting: await bare('waiting', 0) };
+  const others: string[] = [];
+  for (const [i, name] of ['Baðhús við Lón', 'Skólagarðurinn', 'Safnreiturinn', 'Gestastofa á Heiði'].entries()) others.push(await bare(name, i));
+  const [mine] = await apiRows<{ updated_by: string }>(editor, `entry_list?select=updated_by&id=eq.${projects[2]}`);
+  await lookHistory({ entries, others, assets: assets.map((a) => a.id), me: mine!.updated_by });
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, pending: assets[2]!.id } satisfies LookIds));
 });

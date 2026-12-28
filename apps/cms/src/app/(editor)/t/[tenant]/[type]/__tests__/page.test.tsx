@@ -25,11 +25,12 @@ vi.mock('next/link', () => ({
 }));
 // The entry's form, as a singleton type's page shows it: a stand-in, its own tests cover it.
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { entryId: string; userId: string; restored: boolean; trashable: boolean }) => <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} />,
+  EntryForm: (p: { entryId: string; userId: string; restored: string | null; trashable: boolean }) => <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} />,
 }));
 vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 vi.mock('@/editor/NewEntryButton', () => ({ NewEntryButton: () => <button data-new-entry="" /> }));
 vi.mock('@/editor/OpenSingleton', () => ({ OpenSingleton: ({ type }: { type: string }) => <div data-open-singleton={type} /> }));
+const HISTORY = { items: [{ id: 'q1', action: 'publish', revision_id: 'rev-1', at: '2026-12-21T16:31:00Z' }], next: null, site: null, draft: null };
 const rows = vi.hoisted(() => ({
   data: [] as unknown[],
   error: null as { code: string } | null,
@@ -93,7 +94,7 @@ vi.mock('@/lib/supabase/server', () => ({
       },
       rpc: async (name: string, args: unknown) => {
         rows.rpcs.push({ name, args });
-        return { data: name === 'entry_detail_by_id' ? rows.detail : null, error: null, status: 200 };
+        return { data: name === 'entry_detail_by_id' ? rows.detail : name === 'entry_history' ? HISTORY : null, error: null, status: 200 };
       },
       from: (table: string) => {
         rows.tables.push(table);
@@ -223,19 +224,20 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
     ]);
   });
 
-  it('only reads: the functions it calls are the read of that entry and of the switches for automatic releases and sending again, and Auth is asked once', async () => {
+  it('only reads: the functions it calls are the reads of that entry, its history and the switches for automatic releases and sending again, and Auth is asked once', async () => {
     await render();
     expect(rows.rpcs).toEqual([
       { name: 'entry_detail_by_id', args: { p_entry_id: ENTRY_ID } },
+      { name: 'entry_history', args: { p_tenant_id: TENANT.id, p_entry_id: ENTRY_ID, p_before_at: null, p_before_id: null, p_limit: 100 } },
       { name: 'feature_enabled', args: { p_feature: 'shared_releases', p_tenant_id: TENANT.id } },
       { name: 'feature_enabled', args: { p_feature: 'send_again', p_tenant_id: TENANT.id } },
     ]);
     expect(rows.getUser).toBe(1);
   });
 
-  it('says so after a restore from the history, which reopens this address with the marker', async () => {
-    expect(await render()).toContain('data-restored="false"');
-    expect(await render({ restored: '1' })).toContain('data-restored="true"');
+  it('says so after a restore from the history, which reopens this address with the version restored', async () => {
+    expect(await render()).toContain('data-restored="null"');
+    expect(await render({ restored: 'rev-1' })).toContain('data-restored="2026-12-21T16:31:00Z"');
   });
 
   it('sends a signed-out editor to /login rather than showing a form', async () => {

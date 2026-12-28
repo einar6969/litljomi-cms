@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
-import { publishControls, siteTime, type ControlsInput } from '../publish/controls';
+import { publishControls, siteTime, versionTime, type ControlsInput } from '../publish/controls';
 import { displayState, IN_PROGRESS, type PublicationStatusRow } from '../publish/status';
 
 // Stage 6, B.2 (Einar, 2026-12-28): what the two lines, the one action and the pill say for every
@@ -65,6 +65,14 @@ function of(r: PublicationStatusRow | null, patch: Partial<ControlsInput> = {}) 
   });
 }
 
+describe('versionTime', () => {
+  it('is always the date, also today and yesterday, with the year when it is not this one', () => {
+    expect(versionTime(TODAY, NOW)).toBe('28. des. kl. 09:14');
+    expect(versionTime(YESTERDAY, NOW)).toBe('27. des. kl. 14:37');
+    expect(versionTime('2025-11-02T13:12:00Z', NOW)).toBe('2. nóv. 2025 kl. 13:12');
+  });
+});
+
 describe('siteTime', () => {
   it('says the day as the editor does elsewhere, with the time after „kl.“', () => {
     expect(siteTime(TODAY, NOW)).toBe(`${t.overview.today} kl. 09:14`);
@@ -77,7 +85,7 @@ describe('siteTime', () => {
 describe('publishControls: the twelve states of B7Stond', () => {
   it('unpublished changes: the site confirmed, the draft changed, „Birta“, the pill „Óbirt“', () => {
     const x = of(row(), { changed: true });
-    expect(x.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, summary: `${t.overview.yesterday} kl. 14:37`, mark: { label: c.confirmed, tone: 'ok' }, detail: null, retry: false });
+    expect(x.site).toMatchObject({ value: `Útgáfan frá 27. des. kl. 14:37`, summary: `${t.overview.yesterday} kl. 14:37`, mark: { label: c.confirmed, tone: 'ok' }, detail: null, retry: false });
     expect(x.draft).toMatchObject({ value: t.publish.changed, dot: true, mark: null, detail: null });
     expect(x.action).toBe('publish');
     expect(x.pill).toEqual({ label: c.pill.changed, tone: 'warning' });
@@ -296,7 +304,7 @@ describe('publishControls: nothing on the site, or gone from it, before its proo
   it('a withdrawal not yet decided keeps a version only the site confirmed, with the mark; else nothing', () => {
     // Asked, not committed: the version the site confirmed stands; nothing where none was confirmed.
     const going = of(away({ status: 'pending', ...before }), { publishing: true, siteRow: row() });
-    expect(going.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, mark: { label: c.onTheWay } });
+    expect(going.site).toMatchObject({ value: `Útgáfan frá 27. des. kl. 14:37`, mark: { label: c.onTheWay } });
     expect(of(away({ status: 'pending', ...before }), { publishing: true }).site).toMatchObject({ value: '', mark: { label: c.onTheWay } });
     expect(of(away({ status: 'pending', ...before }), { publishing: true, siteRow: omitted }).site.value).toBe('');
     // Committed and retried: the hook knows nothing of the site behind it (siteRow null).
@@ -308,7 +316,7 @@ describe('publishControls: nothing on the site, or gone from it, before its proo
     const pending = row({ status: 'pending', ...before, sites_notified: 0, sites_live_ok: 0 });
     expect(of(pending, { publishing: true, siteRow: omitted }).site).toMatchObject({ value: '', mark: { label: c.onTheWay } });
     expect(of(pending, { publishing: true, siteRow: null }).site.value).toBe('');
-    expect(of(pending, { publishing: true, siteRow: row() }).site.value).toBe(`Útgáfan frá ${t.overview.yesterday} kl. 14:37`);
+    expect(of(pending, { publishing: true, siteRow: row() }).site.value).toBe(`Útgáfan frá 27. des. kl. 14:37`);
     // This page's own request without its row yet: the same.
     expect(of(null, { request: IN_PROGRESS, publishing: true, siteRow: omitted }).site.value).toBe('');
   });
@@ -354,7 +362,7 @@ describe('publishControls: nothing on the site, or gone from it, before its proo
   });
   it('a republish committed while the history has not caught up gives the new time', () => {
     const x = of(row({ requested_at: TODAY, sites_live_ok: 0 }), { publishedAt: YESTERDAY });
-    expect(x.site.value).toBe(`Útgáfan frá ${t.overview.today} kl. 09:14`);
+    expect(x.site.value).toBe(`Útgáfan frá 28. des. kl. 09:14`);
   });
 });
 

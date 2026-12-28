@@ -1,118 +1,124 @@
-// The start page's timeline (Einar, 2026-12-18), with no I/O: what happened, to which entry, by
-// whom and when, from what the database can establish without an event log.
+// „Virkni“, the start page's diary (decision 111.5), with no I/O: which events share a line, where a
+// page ends, and what a publication may claim of the site. The events are `api.tenant_activity`'s
+// (editor/history.ts), newest first; editor/server/activity.ts reads them, and
+// editor/server/activity-lines.ts puts them into words.
 //
-// - A publication: a revision whose release was delivered (`api.revision_list.delivered`), by the
-//   editor who asked for it (`requested_by`), at its commit. Never a request.
-// - A save: an entry's latest save (`api.entry_list.updated_at`, `updated_by`), only while the saved
-//   draft is not on the site (status `changed` or `draft`). Who saved is null when no editor's
-//   session wrote the draft (an import, the CLI's draft migration): the row then names nobody.
-// - A trash: an entry put in the trash (`api.trash_list`), by whom and when.
-//
-// Each entry appears once on the page: an entry the start page lists above (what waits, an
-// unfinished draft) is left out, and so is an older event of the same kind by the same person on
-// the same entry. Unpublishing, restoring, moving and creating are not shown: none of them can be
-// attributed without the audit log, and nothing here guesses.
-import { reykjavikParts, type ReykjavikParts } from '@/lib/icelandic-date';
+// - **A line** is one person's events of one kind on one Reykjavík day, all within an hour of its newest,
+//   and stands where its newest event does. A withdrawal is always a line of its own, and publications of
+//   an entry on either side of its withdrawal never share one.
+// - **A page** ends after `ACTIVITY_PAGE` events, at the first point where no line can take another: an
+//   hour after the newest event of every line, or midnight. So no line is cut, and a later page never
+//   changes one already shown. Its cursor is the last event taken, left out of the lines or not.
+// - **The first page** is a page like any other. The start page shows its first `ACTIVITY_LIMIT` lines and
+//   holds the rest until „Sýna eldri“ is pressed, before it asks for the next page.
+import { reykjavikParts } from '@/lib/icelandic-date';
+import type { ActivityCursor, ActivityRow, ActivityRowKind } from './history';
+import { statusOf, type OverviewStatusRow } from './overview';
 
-export type ActivityKind = 'published' | 'saved' | 'trashed';
-
-/** Where an entry's editor address is made from (editor/entry-url.ts), and how the row names it. */
-export type ActivityEntry = {
-  id: string;
-  type: string;
-  title: string | null;
-  slug?: string | null;
-  first_published_at?: string | null;
-  archived_at?: string | null;
-};
-
-export type ActivityEvent = {
-  kind: ActivityKind;
-  at: string;
-  /** Who did it; null when nobody can be named. */
-  actor: string | null;
-  entry: ActivityEntry;
-};
-
-export type ActivityDay = { key: string; events: ActivityEvent[] };
-
-export type PublicationRow = {
-  entry_id: string;
-  title: string | null;
-  requested_by: string;
-  committed_at: string;
-  type: string;
-  slug: string | null;
-  archived_at: string | null;
-};
-
-export type SaveRow = {
-  id: string;
-  type: string;
-  title: string | null;
-  status: string;
-  updated_at: string;
-  updated_by: string | null;
-  slug: string | null;
-  first_published_at: string | null;
-  archived_at: string | null;
-};
-
-export type TrashRow = { id: string; type: string; title: string | null; trashed_at: string; trashed_by: string | null };
-
-/** How far back the timeline looks, and how many rows it shows at most. */
-export const ACTIVITY_DAYS = 30;
+/** The most lines the start page opens with. */
 export const ACTIVITY_LIMIT = 12;
+/** About how many events a page holds: it goes on from here to where no line is open. */
+export const ACTIVITY_PAGE = 25;
+/** With nothing this recent the start page says so, and shows what there is only when asked. */
+export const ACTIVITY_DAYS = 30;
+/** How many of a line's entries it opens to at first. */
+export const ACTIVITY_OPENED = 8;
 
-const dayKey = ({ year, month, day }: ReykjavikParts): string =>
-  `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+const HOUR = 3_600_000;
+
+/** One line's events, newest first. `day`: „2026-12-17“ in Reykjavík. */
+export type ActivityGroup = { day: string; kind: ActivityRowKind; actor: string | null; rows: ActivityRow[] };
+
+function dayOf(at: string): string {
+  const parts = reykjavikParts(new Date(at));
+  return parts ? `${parts.year}-${String(parts.month).padStart(2, '0')}-${String(parts.day).padStart(2, '0')}` : '';
+}
+
+/** Takes events one by one, newest first, into their lines. */
+function diary() {
+  const groups: ActivityGroup[] = [];
+  /** The line each person's events of a kind go to while they may, and the entries withdrawn since it took them. */
+  const open = new Map<string, { group: ActivityGroup; withdrawn: Set<string> }>();
+  /** The line that began last of those that can take more: when it is closed, all are. */
+  let last: ActivityGroup | null = null;
+  const takes = (group: ActivityGroup, row: ActivityRow) => group.day === dayOf(row.at) && Date.parse(group.rows[0]!.at) - Date.parse(row.at) <= HOUR;
+  return {
+    groups,
+    /** No line could take an event as old as this one. */
+    quietAt: (row: ActivityRow): boolean => last === null || !takes(last, row),
+    add(row: ActivityRow): void {
+      const begin = (): ActivityGroup => {
+        const group = { day: dayOf(row.at), kind: row.kind, actor: row.actor, rows: [row] };
+        groups.push(group);
+        return group;
+      };
+      if (row.kind === 'withdrawn') {
+        for (const { group, withdrawn } of open.values()) if (group.kind === 'published' && group.rows.some((r) => r.entry_id === row.entry_id)) withdrawn.add(row.entry_id ?? '');
+        begin();
+        return;
+      }
+      const who = `${row.kind}|${row.actor ?? ''}`;
+      const current = open.get(who);
+      if (current && takes(current.group, row) && !current.withdrawn.has(row.entry_id ?? '')) {
+        current.group.rows.push(row);
+        return;
+      }
+      last = begin();
+      open.set(who, { group: last, withdrawn: new Set() });
+    },
+  };
+}
+
+/** The lines of these events (newest first), by their newest event. */
+export function groupActivity(rows: readonly ActivityRow[]): ActivityGroup[] {
+  const lines = diary();
+  for (const row of rows) lines.add(row);
+  return lines.groups;
+}
 
 /**
- * The timeline, newest first, grouped by Reykjavík day. `exclude` holds the entries the page lists
- * elsewhere; `since` is the earliest instant shown; `limit` the most rows.
+ * The page these events begin with, or null when it does not end within them and more must be read.
+ * `complete`: nothing older is recorded. `omit`: the entries whose save is left out, since the page lists
+ * them („Bíður þín“, the drafts); their other events are shown, and what is left out does not count.
+ * `force`: the reading stops here, for an hour that never pauses. The page then ends with the last event
+ * read, and only there may a line go on as another on the next page.
  */
-export function buildActivity(
-  { publications, saves, trash }: { publications: readonly PublicationRow[]; saves: readonly SaveRow[]; trash: readonly TrashRow[] },
-  { exclude = new Set<string>(), since, limit = ACTIVITY_LIMIT }: { exclude?: ReadonlySet<string>; since: Date; limit?: number },
-): ActivityDay[] {
-  const events: ActivityEvent[] = [];
-  for (const p of publications) {
-    events.push({
-      kind: 'published',
-      at: p.committed_at,
-      actor: p.requested_by,
-      // The address of what is published: the slug is locked once published, the title the revision's.
-      entry: { id: p.entry_id, type: p.type, title: p.title, slug: p.slug, first_published_at: p.committed_at, archived_at: p.archived_at },
-    });
+export function takePage(
+  rows: readonly ActivityRow[],
+  { complete, omit, size = ACTIVITY_PAGE, force = false }: { complete: boolean; omit: ReadonlySet<string>; size?: number; force?: boolean },
+): { groups: ActivityGroup[]; next: ActivityCursor | null } | null {
+  const shown = (row: ActivityRow) => !(row.kind === 'saved' && row.entry_id !== null && omit.has(row.entry_id));
+  const cursor = ({ at, key }: ActivityRow): ActivityCursor => ({ at, key });
+  const lines = diary();
+  let taken = 0;
+  for (const [i, row] of rows.entries()) {
+    if (taken >= size && lines.quietAt(row)) return { groups: lines.groups, next: complete && !rows.slice(i).some(shown) ? null : cursor(rows[i - 1]!) };
+    if (!shown(row)) continue;
+    lines.add(row);
+    taken += 1;
   }
-  for (const s of saves) {
-    if (s.archived_at || (s.status !== 'changed' && s.status !== 'draft')) continue;
-    events.push({ kind: 'saved', at: s.updated_at, actor: s.updated_by, entry: s });
-  }
-  for (const r of trash) {
-    events.push({ kind: 'trashed', at: r.trashed_at, actor: r.trashed_by, entry: { id: r.id, type: r.type, title: r.title, archived_at: r.trashed_at } });
-  }
-  const floor = since.getTime();
-  const sorted = events
-    .filter((e) => !exclude.has(e.entry.id) && Date.parse(e.at) >= floor)
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || a.entry.id.localeCompare(b.entry.id));
+  const end = rows.at(-1);
+  if (complete || !end) return { groups: lines.groups, next: null };
+  return force ? { groups: lines.groups, next: cursor(end) } : null;
+}
 
-  // One row per entry, kind, person and day: the newest stands for the rest.
-  const seen = new Set<string>();
-  const days: ActivityDay[] = [];
-  let shown = 0;
-  for (const event of sorted) {
-    if (shown >= limit) break;
-    const parts = reykjavikParts(new Date(event.at));
-    if (parts === null) continue;
-    const key = dayKey(parts);
-    const once = `${key}|${event.entry.id}|${event.kind}|${event.actor ?? ''}`;
-    if (seen.has(once)) continue;
-    seen.add(once);
-    const day = days.at(-1);
-    if (day && day.key === key) day.events.push(event);
-    else days.push({ key, events: [event] });
-    shown += 1;
-  }
-  return days;
+/** What a publication may say of the site: proven there, on its way, not confirmed, or (null) nothing. */
+export type PublicationState = 'proven' | 'onTheWay' | 'notConfirmed' | null;
+
+/**
+ * What this publication may claim. The entry's newest is `api.publication_status`'s to say, when its row
+ * is about this very publication, or a send again of it: a row read before the publication was committed,
+ * or a newer request that has reached no commit, says nothing of it. Any other is proven only by its own
+ * confirmation. `status`: the rows by entry; null when they could not be read, and then nothing is claimed.
+ */
+export function publicationState(row: ActivityRow, status: ReadonlyMap<string, OverviewStatusRow> | null): PublicationState {
+  if (status === null) return null;
+  const now = row.latest && row.entry_id !== null ? status.get(row.entry_id) : undefined;
+  const itsOwn =
+    now?.status === 'committed' && (now.action === 'publish' ? row.key === `p:${now.request_id}` : now.action === 'redeliver' && Date.parse(row.at) <= Date.parse(now.requested_at));
+  if (!now || !itsOwn) return row.confirmed_at !== null ? 'proven' : null;
+  const state = statusOf(now);
+  if (state.tone === 'ok') return 'proven';
+  // A site that was asked and did not show it has not confirmed it, tried again or not.
+  return state.tone === 'pending' && !now.live_retrying ? 'onTheWay' : 'notConfirmed';
 }

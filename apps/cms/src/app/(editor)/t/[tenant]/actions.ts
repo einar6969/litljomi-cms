@@ -3,6 +3,7 @@
 import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { syncSlug } from '@/editor/server/auto-slug';
+import { compareRevision, type CompareRevisionResult } from '@/editor/server/compare-revision';
 import { authOrError, failureAmong, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
 import { restoreRevision, type RestoreRevisionResult } from '@/editor/server/restore-revision';
@@ -28,7 +29,7 @@ export type LoadDraftResult =
   | { ok: true; version: number; data: Record<string, unknown> }
   | { ok: false; code: 'auth' | 'invalid' | 'error' };
 
-export type { RestoreRevisionResult, UpdateDraftSchemaResult };
+export type { CompareRevisionResult, RestoreRevisionResult, UpdateDraftSchemaResult };
 
 /**
  * Creates an entry and its empty draft in a tenant the editor is a member of. The tenant comes
@@ -158,18 +159,39 @@ export async function updateDraftSchemaAction(id: string, expectedVersion: numbe
 }
 
 /**
- * Restores a published revision into the draft (§5.5; plan M2-16): the server reads the revision
- * with the editor's session, upcasts it to the type's current version and saves it as a normal
- * versioned update (`restoreRevision`); publishing it is a separate, normal publish. The browser
- * sends only the entry, the revision and the version it saw, never data.
+ * What restoring a published revision would do (decision 111.2): the revision, the newest published
+ * version and the draft, each as a save would store it now, and what became of the files and entries
+ * they name (`compareRevision`). Read with the editor's session; it saves nothing. The browser sends
+ * only the entry and the revision.
  */
-export async function restoreRevisionAction(id: string, revisionId: string, expectedVersion: number): Promise<RestoreRevisionResult> {
-  const args = z.object({ id: entryId, revisionId: z.uuid(), expectedVersion: draftVersion }).safeParse({ id, revisionId, expectedVersion });
+export async function compareRevisionAction(id: string, revisionId: string): Promise<CompareRevisionResult> {
+  const args = z.object({ id: entryId, revisionId: z.uuid() }).safeParse({ id, revisionId });
   if (!args.success) return { ok: false, code: 'invalid' };
   try {
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { ok: false, code: 'auth' };
-    return await restoreRevision(client, args.data.id, args.data.revisionId, args.data.expectedVersion);
+    return await compareRevision(client, args.data.id, args.data.revisionId);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * Restores a published revision into the draft (§5.5; plan M2-16): the server reads the revision
+ * with the editor's session, upcasts it to the type's current version and saves it as a normal
+ * versioned update (`restoreRevision`); publishing it is a separate, normal publish. The browser
+ * sends only the entry, the revision and the two versions its comparison was made at
+ * (`compareRevisionAction`), never data: a draft or a schema that changed since is `version_conflict`.
+ */
+export async function restoreRevisionAction(id: string, revisionId: string, expectedVersion: number, expectedSchemaVersion: number): Promise<RestoreRevisionResult> {
+  const args = z
+    .object({ id: entryId, revisionId: z.uuid(), expectedVersion: draftVersion, expectedSchemaVersion: draftVersion })
+    .safeParse({ id, revisionId, expectedVersion, expectedSchemaVersion });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await restoreRevision(client, args.data.id, args.data.revisionId, args.data.expectedVersion, args.data.expectedSchemaVersion);
   } catch {
     return { ok: false, code: 'error' };
   }

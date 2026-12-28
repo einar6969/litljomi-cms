@@ -67,4 +67,27 @@ describe('Dialog', () => {
     await act(async () => escape());
     expect(onClosed).toHaveBeenCalledOnce();
   });
+
+  it('a step with its own heading: the heading takes the focus, and nothing goes back while locked', async () => {
+    const onBack = vi.fn();
+    let lock: (locked: boolean) => void = () => undefined;
+    const at = (step: boolean) => (
+      <Dialog title={step ? 'Útgáfan' : 'Fyrri útgáfur'} onClosed={vi.fn()} back={step ? { label: 'Fyrri útgáfur', onBack, titled: true } : undefined}>
+        {(_close, l) => ((lock = l), <p>Efni</p>)}
+      </Dialog>
+    );
+    await act(async () => root.render(at(false)));
+    await act(async () => root.render(at(true)));
+    expect(document.activeElement?.tagName).toBe('H2');
+    expect(document.activeElement?.textContent).toBe('Útgáfan');
+    expect(dialog().querySelector('.dlg-title')!.className).not.toContain('sr-only');
+    const wayBack = dialog().querySelector<HTMLButtonElement>('.dlg-back')!;
+    await act(async () => lock(true));
+    await act(async () => escape());
+    expect(wayBack.disabled).toBe(true);
+    expect(onBack).not.toHaveBeenCalled();
+    await act(async () => lock(false));
+    await act(async () => wayBack.click());
+    expect(onBack).toHaveBeenCalledOnce();
+  });
 });

@@ -1,8 +1,9 @@
-// After the pictures: stage 6's site and switches of the workspace tenant off again (content.setup.ts),
+// After the pictures: stage 6's site and switches of the workspace tenant off again, and stage 7's releases (content.setup.ts),
 // so the specs that publish there find it as they expect.
-import { lookStage6 } from '../support/console-admin';
+import { lookHistory, lookStage6 } from '../support/console-admin';
 import { test } from '../support/test';
 
 test('content off', async () => {
+  await lookHistory('off');
   await lookStage6(false);
 });

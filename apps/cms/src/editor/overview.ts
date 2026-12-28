@@ -12,8 +12,9 @@ import { navSections, type NavItem } from './structure';
 /** A read that succeeded, or failed with its code only (never the database's message). */
 export type Read<T> = { ok: true; value: T } | { ok: false; code: string };
 
-/** The columns of `api.publication_status` the overview reads: what `displayState` needs for a state's tone, and what `summarizeStatus` uses. */
+/** The columns of `api.publication_status` the overview reads: what `displayState` needs for a state's tone, what `summarizeStatus` uses, and which request it is (activity.ts). */
 export const OVERVIEW_STATUS_FIELDS = [
+  'request_id',
   'entry_id',
   'action',
   'status',
@@ -90,13 +91,15 @@ type BandReads = { site: Read<OverviewSite | null>; changed: Read<string[]>; sta
 
 /** The rest of a `PublicationStatusRow`: never read. `error` and `missing_assets` only name a failure in detail; without them `displayState` gives the same tone. */
 const UNREAD: Omit<PublicationStatusRow, keyof OverviewStatusRow> = {
-  request_id: '',
   tenant_id: '',
   error: null,
   release_number: null,
   missing_assets: null,
   latest_request_id: '',
 };
+
+/** The §7.4 state of a row as the overview reads it: its tone, and its label but for a refusal's details. */
+export const statusOf = (row: OverviewStatusRow): DisplayState => displayState({ ...row, ...UNREAD });
 
 /** The requests that ended with nothing on its way. Any other status keeps counting, one this file does not know included. */
 const ENDED_STATUSES: ReadonlySet<RequestStatus> = new Set<RequestStatus>(['failed_validation', 'failed', 'rejected', 'superseded']);
@@ -154,7 +157,7 @@ export function summarizeStatus(rows: readonly OverviewStatusRow[], abandoned: R
   let lastPublished: string | null = null;
   for (const row of rows) {
     if (abandoned.has(row.entry_id) && ENDED_STATUSES.has(row.status)) continue;
-    const state = displayState({ ...row, ...UNREAD });
+    const state = statusOf(row);
     if (row.action !== 'unpublish' && state.tone === 'ok') {
       proven.add(row.entry_id);
       const published = row.action === 'publish' ? row.requested_at : (row.content_requested_at ?? null);

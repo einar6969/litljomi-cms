@@ -83,8 +83,9 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- (20261227120000_audit_log_grant, 139) dropped worker_tenants_to_release and worker_tenants_to_release_v2.
 -- Stage 6's reads (20261228100000_stage6_reads, 140) added asset_publication, type_order_publication and
 -- save_asset_detail_fields for editors.
+-- Stage 7's reads (20261228120000_history_reads, 141) added entry_history and tenant_activity.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 109, 'api holds 109 functions');
+select is((select count(*)::int from tests.api_functions()), 111, 'api holds 111 functions');
 select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 72,
   '72 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');

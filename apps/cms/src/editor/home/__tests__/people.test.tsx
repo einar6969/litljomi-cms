@@ -1,13 +1,12 @@
-// „Virkni“ and „Ritstjórar“ on the start page (editor/home/People.tsx): who each row names, from the
-// names privileged/editors gives, and never a guess. An account marked as Litljómi's is „Litljómi“
-// for a publication only (decision 95); its save or trashing names nobody (decision 94.5).
+// „Virkni“ and „Ritstjórar“ on the start page (editor/home/People.tsx): how the diary opens, and who is
+// listed. What its lines say is editor/server/activity-lines.test.ts's, and „Sýna eldri“ activity-log.test.tsx's.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-import type { ActivityDay, ActivityKind } from '@/editor/activity';
+import { ACTIVITY_LIMIT, groupActivity } from '@/editor/activity';
+import type { ActivityCursor, ActivityRow } from '@/editor/history';
 import { t } from '@/i18n/is';
 
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
-vi.mock('@/editor/EntryThumb', () => ({ EntryThumb: () => <span data-thumb="" /> }));
 
 const { Activity, Editors } = await import('../People');
 type People = import('../People').People;
@@ -19,45 +18,60 @@ const PEOPLE: People = {
   people: [
     { id: 'me', name: 'Anna Jónsdóttir', litljomi: false },
     { id: 'bjarki', name: 'Bjarki Pálsson', litljomi: false },
-    { id: 'nameless', name: null, litljomi: false },
     { id: 'staff', name: null, litljomi: true },
   ],
   invitations: 0,
 };
-const day = (kind: ActivityKind, actor: string | null): ActivityDay[] => [
-  { key: '2026-12-18', events: [{ kind, at: '2026-12-18T10:00:00Z', actor, entry: { id: 'e1', type: 'news', title: 'Frétt', slug: 'frett', first_published_at: '2026-12-01T00:00:00Z', archived_at: null } }] },
-];
-const render = async (days: ActivityDay[], people: People = PEOPLE) =>
-  renderToStaticMarkup(await Activity({ days, peoplePromise: Promise.resolve(people), tenantSlug: 'acme', structure: [{ type: 'news', label: 'Fréttir' }], typeLabel: () => 'Fréttir', thumbs: new Map(), now: NOW }));
-const who = (html: string) => html.match(/<span class="home-ev-who">([^<]*)<\/span>/)?.[1];
 
-describe('the timeline names', () => {
-  it.each([
-    ['the reader', 'me', 'published', `${t.home.you} ${t.home.verbs.published.you}`],
-    ['an editor by name', 'bjarki', 'saved', `Bjarki Pálsson ${t.home.verbs.saved.other}`],
-    ['a member without a name', 'nameless', 'trashed', `${t.home.otherEditor} ${t.home.verbs.trashed.other}`],
-    ['someone who no longer edits the tenant', 'gone', 'published', `${t.home.otherEditor} ${t.home.verbs.published.other}`],
-    ["Litljómi's account, for a publication", 'staff', 'published', `${t.home.litljomi} ${t.home.verbs.published.other}`],
-  ] as const)('%s', async (_name, actor, kind, line) => {
-    expect(who(await render(day(kind, actor)))).toBe(line);
+describe('the diary opens', () => {
+  /** `n` publications, two hours apart, the newest at `at`. */
+  const publications = (n: number, at: string): ActivityRow[] =>
+    Array.from({ length: n }, (_, i) => ({
+      at: new Date(Date.parse(at) - i * 7_200_000).toISOString(), key: `p:${i}`, kind: 'published', actor: 'bjarki', entry_id: `e${i}`, entry_type: 'news', title: `Frétt ${i}`, slug: null,
+      first_published_at: null, archived_at: null, latest: false, confirmed_at: null, asset_id: null, filename: null, mime: null, fields: null,
+    }));
+  const render = async (rows: ActivityRow[] | null, next: ActivityCursor | null = null) => {
+    const activity = rows ? { ok: true as const, value: { groups: groupActivity(rows), next, states: new Map(), thumbs: new Map(), files: new Set<string>() } } : { ok: false as const, code: '42501' };
+    return renderToStaticMarkup(await Activity({ activity, peoplePromise: Promise.resolve(PEOPLE), tenantSlug: 'acme', structure: [{ type: 'news', label: 'Fréttir' }], typeLabel: () => 'Fréttir', showWaiting: false, now: NOW }));
+  };
+  const count = (html: string) => html.split('data-line').length - 1;
+  const NEXT = { at: '2026-12-01T00:00:00Z', key: 'p:9' };
+
+  it('with its people named, and the end of the record said', async () => {
+    const html = await render(publications(2, '2026-12-18T10:00:00Z'));
+    expect(html).toContain('Bjarki Pálsson birti ');
+    expect(html).toContain('href="/t/acme/news/e0"');
+    expect(html).toContain(t.home.olderNone);
+    expect(html).not.toContain(t.home.older);
   });
 
-  it.each([['saved'], ['trashed']] as const)("nobody for a %s by Litljómi's account", async (kind) => {
-    const html = await render(day(kind, 'staff'));
-    expect(who(html)).toBe(t.home.savedByNobody);
-    expect(html).not.toContain(t.home.litljomi);
+  it(`with ${ACTIVITY_LIMIT} lines at most, and the rest a press away though nothing older remains to be read`, async () => {
+    const html = await render(publications(ACTIVITY_LIMIT + 2, '2026-12-18T10:00:00Z'));
+    expect(count(html)).toBe(ACTIVITY_LIMIT);
+    expect(html).toContain(t.home.older);
+    expect(html).not.toContain(t.home.olderNone);
   });
 
-  it('nobody for a save no editor wrote', async () => {
-    expect(who(await render(day('saved', null)))).toBe(t.home.savedByNobody);
+  it('without a line after thirty quiet days, says so, and offers the older ones', async () => {
+    const html = await render(publications(2, '2026-11-18T11:59:59Z'), NEXT);
+    expect(html).toContain(t.home.noActivity);
+    expect(count(html)).toBe(0);
+    expect(html).toContain(t.home.older);
+    expect(await render(publications(2, '2026-11-18T12:00:00Z'), NEXT)).not.toContain(t.home.noActivity);
   });
 
-  it('only the reader and "another editor" when the names could not be read', async () => {
-    expect(who(await render(day('published', 'bjarki'), { ok: false }))).toBe(`${t.home.otherEditor} ${t.home.verbs.published.other}`);
+  it('claims no quiet month when the activity could not be read, and offers to read it again', async () => {
+    const html = await render(null);
+    expect(html).not.toContain(t.home.noActivity);
+    expect(html).not.toContain(t.home.olderNone);
+    expect(html).toContain(t.home.failed);
+    expect(html).toContain(t.home.olderRetry);
   });
 
-  it('says so when nothing happened', async () => {
-    expect(await render([])).toContain(t.home.noActivity);
+  it('for a tenant where nothing has happened', async () => {
+    const html = await render([]);
+    expect(html).toContain(t.home.noActivity);
+    expect(html).toContain(t.home.olderNone);
   });
 });
 
@@ -72,7 +86,8 @@ describe('„Ritstjórar“', () => {
   });
 
   it('is not there for one editor alone, or without names', async () => {
-    expect(await renderEditors({ ...PEOPLE, people: [PEOPLE.people[0]!, PEOPLE.people[3]!] })).toBe('');
+    if (!PEOPLE.ok) return;
+    expect(await renderEditors({ ...PEOPLE, people: [PEOPLE.people[0]!, PEOPLE.people[2]!] })).toBe('');
     expect(await renderEditors({ ok: false })).toBe('');
   });
 });

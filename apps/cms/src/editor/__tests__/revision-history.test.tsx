@@ -1,31 +1,35 @@
 // @vitest-environment jsdom
-// The entry's revision history and restore (plan M2-16; spec §5.5): published revisions newest
-// first with when and who, the one on the site marked; restore asks first, waits for unsaved
-// edits, sends the version the editor saw, and reopens the page after a restore.
+// „Fyrri útgáfur“ (decision 111): the rows by day, who, the newest one's state, the repeats opened in
+// place, a version opened in the same panel and the way back to its row, and „Sýna eldri“. What each row
+// says is history-rows.test.ts's; the comparison has its own.
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
-import type { RestoreRevisionResult } from '@/app/(editor)/t/[tenant]/actions';
-import type { Publisher, RevisionSummary } from '../revisions';
+import type { HistoryNames } from '../form/publisher-loader';
+import type { VersionComparisonProps } from '../form/VersionComparison';
+import type { HistoryCursor, HistoryPage } from '../history';
+import { historyPage, NOT_CONFIRMED, repeat, requestRow, version, withdrawal } from './history-fixtures';
 
-vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ restoreRevisionAction: vi.fn() }));
+const comparison = vi.hoisted(() => ({ props: null as unknown }));
+vi.mock('../form/VersionComparison', () => ({
+  VersionComparison: (props: unknown) => ((comparison.props = props), <div data-testid="comparison" />),
+}));
 
-const { RevisionHistory } = await import('../form/RevisionHistory');
-type PublisherNames = import('../form/RevisionHistory').PublisherNames;
+const { NOBODY_YET, RevisionHistory } = await import('../form/RevisionHistory');
+const { holdHistory, withOlder } = await import('../form/history-rows');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const h = t.editor.history;
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
-const NEWER: RevisionSummary = { id: '00000000-0000-4000-8000-0000000000d2', committedAt: '2026-11-02T14:30:00Z', by: 'jona', mine: false, current: true };
-const OLDER: RevisionSummary = { id: '00000000-0000-4000-8000-0000000000d1', committedAt: '2026-11-01T09:05:00Z', by: 'me', mine: true, current: false };
-
-const BOTH = [NEWER, OLDER];
+const FIELDS = [{ key: 'title', kind: 'text', label: 'Titill', required: true }];
 
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T12:00:00Z') });
+  comparison.props = null;
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -33,206 +37,229 @@ beforeEach(() => {
 afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
+  vi.useRealTimers();
 });
 
-// The restore buttons' names say which publication as well; their title is the same for all.
-const buttons = (name: string) => [...container.querySelectorAll('button')].filter((b) => (b.title || (b.getAttribute('aria-label') ?? b.textContent)) === name);
-const items = () => [...container.querySelectorAll('[data-testid="revision"]')];
-const by = (item: Element) => item.querySelector('[data-testid="revision-by"]')!.textContent;
-const text = () => container.textContent ?? '';
+const NEWER = version('b', '2026-12-22T13:58:00Z', { actor: 'jona', published: true });
+const OLDER = version('a', '2026-12-10T18:18:00Z', { first: true, fields: null });
+const NAMES: HistoryNames = { publishers: [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null, draftVersion: null };
 
-type Options = { revisions?: RevisionSummary[]; unsaved?: boolean; disabled?: boolean; names?: PublisherNames; readPublishers?: () => Promise<Publisher[] | null> };
+const dialog = () => document.body.querySelector<HTMLDialogElement>('dialog')!;
+const rows = () => [...document.body.querySelectorAll<HTMLElement>('[data-testid="revision"]')];
+const by = (row: Element) => row.querySelector('[data-testid="revision-by"]')!.textContent;
+const button = (name: string) => [...document.body.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
+const click = (element: HTMLElement | undefined) => act(async () => element!.click());
+const props = () => comparison.props as VersionComparisonProps;
 
-async function render(restore: (entryId: string, revisionId: string, version: number) => Promise<RestoreRevisionResult>, o: Options = {}) {
-  const spy = vi.fn(restore);
-  const onRestored = vi.fn();
-  const unsaved = { value: o.unsaved ?? false };
-  const readPublishers = vi.fn(o.readPublishers ?? (async () => [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }]));
-  // The form keeps the names, outside the panel.
-  const Panel = () => {
-    const [names, setNames] = useState<PublisherNames>(o.names ?? new Map());
+type Options = Partial<Parameters<typeof RevisionHistory>[0]> & { page?: HistoryPage; names?: (before: HistoryCursor | null) => Promise<HistoryNames | null>; older?: (before: HistoryCursor) => Promise<HistoryPage> };
+async function render({ page = historyPage([NEWER, OLDER]), names = async () => NAMES, older = async () => historyPage([]), ...over }: Options = {}) {
+  const readPublishers = vi.fn(async (_slug: string, _entry: string, before: HistoryCursor | null = null) => names(before));
+  const loadOlder = vi.fn(older);
+  // The form keeps what was read, outside the panel.
+  const Form = () => {
+    const [history, setHistory] = useState(() => holdHistory(page));
+    const [people, setPeople] = useState(NOBODY_YET);
     const [open, setOpen] = useState(true);
     return (
       <>
         <button data-testid="toggle" onClick={() => setOpen(!open)} />
         {open ? (
           <RevisionHistory
-            tenantSlug="acme"
-            entryId={ENTRY}
-            revisions={o.revisions ?? BOTH}
-            names={names}
-            onNames={setNames}
-            version={7}
-            disabled={o.disabled ?? false}
-            hasUnsaved={() => unsaved.value}
-            restore={spy}
-            onRestored={onRestored}
-            readPublishers={readPublishers}
+            sub="Bryggjuhús" onClosed={() => setOpen(false)} tenantSlug="acme" entryId={ENTRY} fields={FIELDS} settle={async () => true} unsaved={false} blocked={false} publishing={false}
+            userId="me" history={history} request={requestRow('b')} siteRow={null} version={7} people={people} onPeople={setPeople}
+            loadOlder={loadOlder} onOlder={(before, more) => setHistory((held) => withOlder(held, before, more))} readPublishers={readPublishers} {...over}
           />
         ) : null}
       </>
     );
   };
-  await act(async () => root.render(<Panel />));
-  return { restore: spy, onRestored, unsaved, readPublishers };
+  await act(async () => root.render(<Form />));
+  return { readPublishers, loadOlder, toggle: () => click(document.body.querySelector<HTMLElement>('[data-testid="toggle"]')!) };
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
-}
-
-/** Closes the panel, or opens it. */
-const toggle = () => act(async () => container.querySelector<HTMLButtonElement>('[data-testid="toggle"]')!.click());
-
-/** Clicks "restore" on the older revision, then confirms. */
-async function restoreOlder() {
-  await act(async () => items()[1]!.querySelector('button')!.click());
-  await act(async () => buttons(h.confirmRestore)[0]!.click());
-}
-
-describe('RevisionHistory', () => {
-  it('lists the published revisions newest first, with when, who, and the one on the site', async () => {
-    await render(async () => ({ ok: true, version: 8 }));
-    expect(container.querySelector('section')?.getAttribute('aria-label')).toBe(h.title);
-    const [first, second] = items();
-    expect(by(first!)).toBe('Jóna Jónsdóttir');
-    expect(first!.textContent).toContain(h.current);
-    expect(first!.querySelector('time')!.getAttribute('dateTime')).toBe(NEWER.committedAt);
-    expect(by(second!)).toBe(h.byMe);
-    expect(second!.textContent).not.toContain(h.current);
-    // Reykjavik time, Icelandic format, written the same in a browser without Icelandic locale data.
-    expect([...container.querySelectorAll('h3')].map((d) => d.textContent)).toEqual(['2. nóv. 2026', '1. nóv. 2026']);
-    expect(first!.querySelector('time')!.textContent).toBe('14:30');
-    expect(second!.querySelector('time')!.textContent).toBe('09:05');
-    expect(buttons(h.restore)).toHaveLength(2);
-    expect(buttons(h.restore).every((b) => b.title === 'Endurheimta útgáfu')).toBe(true);
-    // Each says which publication it restores.
-    expect(buttons(h.restore).map((b) => b.getAttribute('aria-label'))).toEqual([`${h.restore}: 2. nóv. 2026, 14:30`, `${h.restore}: 1. nóv. 2026, 09:05`]);
+describe('the list', () => {
+  it('names each day once, by the Reykjavík calendar, over its rows: the time, what changed and who', async () => {
+    await render({ page: historyPage([version('d', '2026-12-23T00:05:00Z'), version('c', '2026-12-22T23:55:00Z', { actor: 'jona' }), OLDER]) });
+    expect([...document.body.querySelectorAll('.hist-day')].map((d) => [d.querySelector('h3')!.textContent, d.querySelectorAll('li').length])).toEqual([['23. desember', 1], ['22. desember', 1], ['10. desember', 1]]);
+    expect(rows().map((r) => r.querySelector('time')!.textContent)).toEqual(['00:05', '23:55', '18:18']);
+    expect(rows()[0]!.textContent).toContain('Breytt: Titill');
+    expect(rows().map(by)).toEqual(['Þú birtir', 'Jóna Jónsdóttir birti', 'Þú birtir']);
+    expect(dialog().querySelector('h2')!.textContent).toBe(h.title);
+    expect(dialog().querySelector('.dlg-title .help')!.textContent).toBe('Bryggjuhús');
   });
 
-  it('names a day once over the publications of that day, by the Reykjavík calendar', async () => {
-    const at = (id: string, committedAt: string) => ({ ...OLDER, id, committedAt });
-    await render(async () => ({ ok: true, version: 8 }), {
-      revisions: [at('c', '2026-11-03T00:05:00Z'), at('b', '2026-11-02T23:55:00Z'), at('a', '2026-11-02T08:00:00Z')],
-    });
-    expect([...container.querySelectorAll('.hist-day')].map((d) => [d.querySelector('h3')!.textContent, d.querySelectorAll('li').length])).toEqual([
-      ['3. nóv. 2026', 1],
-      ['2. nóv. 2026', 2],
-    ]);
+  it('a version is one button named by its time and described by its row; a withdrawal is none, and has the name alone', async () => {
+    await render({ page: historyPage([withdrawal('c', '2026-12-24T10:00:00Z', { actor: 'own' }), NEWER]), names: async () => ({ publishers: [...NAMES.publishers, { id: 'own', name: null, litljomi: true }], savedBy: null, draftVersion: null }) });
+    const [off, on] = rows();
+    expect(off!.querySelector('button')).toBeNull();
+    expect(by(off!)).toBe('Litljómi');
+    const buttons = [...on!.querySelectorAll('button')];
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual(['Opna útgáfuna frá 22. des. kl. 13:58']);
+    expect(document.getElementById(buttons[0]!.getAttribute('aria-describedby')!)!.textContent).toBe('Breytt: TitillJóna Jónsdóttir birti');
   });
 
-  it("names each publisher: the reader, Litljómi, a name, and „Annar ritstjóri“ for one without a name or no longer an editor", async () => {
-    const revisions = ['me', 'own', 'jona', 'nameless', 'gone'].map((id) => ({ ...OLDER, id, by: id, mine: id === 'me' }));
-    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), {
-      revisions,
-      readPublishers: async () => [
-        { id: 'own', name: null, litljomi: true },
-        { id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false },
-        { id: 'nameless', name: null, litljomi: false },
-      ],
-    });
-    expect(items().map(by)).toEqual(['Þú', 'Litljómi', 'Jóna Jónsdóttir', 'Annar ritstjóri', 'Annar ritstjóri']);
-    expect(readPublishers).toHaveBeenCalledExactlyOnceWith('acme', ENTRY);
+  it('the newest row alone carries the state, the one under it when it was last confirmed while that is open', async () => {
+    await render({ page: historyPage([NEWER, { ...OLDER, confirmed_at: '2026-12-10T18:19:00Z' }]), request: requestRow('b', { ...NOT_CONFIRMED, live_retrying: true }) });
+    const [first, second] = rows();
+    expect(first!.textContent).toContain(t.publish.controls.retrying);
+    expect(first!.textContent).toContain(h.retryingDetail);
+    expect(second!.textContent).toContain('Síðast staðfest á vefnum 10. des. kl. 18:19');
+    expect(document.body.querySelectorAll('[data-testid="version-state"]')).toHaveLength(1);
   });
 
-  it('keeps the line empty until the names are read, and does not ask again when the panel is opened again', async () => {
-    const pending = deferred<Publisher[] | null>();
-    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), { readPublishers: () => pending.promise });
-    expect(items().map(by)).toEqual(['\u00a0', h.byMe]);
-    await act(async () => pending.resolve([{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }]));
-    expect(by(items()[0]!)).toBe('Jóna Jónsdóttir');
-    await toggle();
-    expect(items()).toHaveLength(0);
-    await toggle();
-    expect(by(items()[0]!)).toBe('Jóna Jónsdóttir');
-    expect(readPublishers).toHaveBeenCalledOnce();
-  });
-
-  it('says „Annar ritstjóri“ when the names cannot be read, and asks again at the next opening', async () => {
-    let answer: Publisher[] | null = null;
-    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), { readPublishers: async () => answer });
-    expect(by(items()[0]!)).toBe(h.byOther);
-    answer = [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }];
-    await toggle();
-    await toggle();
-    expect(by(items()[0]!)).toBe('Jóna Jónsdóttir');
-    expect(readPublishers).toHaveBeenCalledTimes(2);
-  });
-
-  it('asks nothing when the reader published every revision', async () => {
-    const { readPublishers } = await render(async () => ({ ok: true, version: 8 }), { revisions: [OLDER] });
-    expect(by(items()[0]!)).toBe(h.byMe);
-    expect(readPublishers).not.toHaveBeenCalled();
+  it('repeats open in place under their version, by a button of their own', async () => {
+    await render({ page: historyPage([repeat('d', '2026-12-23T09:12:00Z', { actor: 'jona', published: true }), repeat('c', '2026-12-22T14:02:00Z'), { ...NEWER, published: false }]), request: requestRow('d') });
+    expect(rows()).toHaveLength(1);
+    expect(rows()[0]!.textContent).toContain(h.current);
+    const fold = button('Birt aftur óbreytt 2 sinnum, síðast 23. des. kl. 09:12')!;
+    const list = document.getElementById(fold.getAttribute('aria-controls')!)!;
+    expect([fold.getAttribute('aria-expanded'), list.hidden]).toEqual(['false', true]);
+    await click(fold);
+    expect([fold.getAttribute('aria-expanded'), list.hidden]).toEqual(['true', false]);
+    expect([...list.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['23. des. kl. 09:12Jóna Jónsdóttir birti', '14:02Þú birtir']);
+    expect(document.querySelector('[data-testid="comparison"]')).toBeNull();
   });
 
   it('says so when the entry has never been published', async () => {
-    await render(async () => ({ ok: true, version: 8 }), { revisions: [] });
-    expect(text()).toContain(h.empty);
-    expect(items()).toHaveLength(0);
+    const { readPublishers } = await render({ page: historyPage([]) });
+    expect(dialog().textContent).toContain(h.empty);
+    expect(rows()).toHaveLength(0);
+    expect(readPublishers).not.toHaveBeenCalled();
+  });
+});
+
+describe('the names', () => {
+  it('the line is empty until they are read; one without a name, or no longer an editor, is „Annar ritstjóri“', async () => {
+    let answer: (names: HistoryNames) => void = () => undefined;
+    const page = historyPage(['jona', 'nameless', 'gone'].map((actor, i) => version(actor, `2026-12-2${2 - i}T10:00:00Z`, { actor })));
+    const { readPublishers, toggle } = await render({ page, names: () => new Promise((resolve) => (answer = resolve)) });
+    expect(rows().map(by)).toEqual(['\u00a0', '\u00a0', '\u00a0']);
+    await act(async () => answer({ publishers: [...NAMES.publishers, { id: 'nameless', name: null, litljomi: false }], savedBy: null, draftVersion: null }));
+    expect(rows().map(by)).toEqual(['Jóna Jónsdóttir birti', 'Annar ritstjóri birti', 'Annar ritstjóri birti']);
+    await toggle();
+    await toggle();
+    expect(rows().map(by)[0]).toBe('Jóna Jónsdóttir birti');
+    expect(readPublishers).toHaveBeenCalledExactlyOnceWith('acme', ENTRY, null);
   });
 
-  it('asks before restoring; cancel restores nothing', async () => {
-    const { restore } = await render(async () => ({ ok: true, version: 8 }));
-    await act(async () => items()[1]!.querySelector('button')!.click());
-    expect(text()).toContain(h.confirm);
-    expect(restore).not.toHaveBeenCalled();
-    await act(async () => buttons(h.cancel)[0]!.click());
-    expect(text()).not.toContain(h.confirm);
-    expect(restore).not.toHaveBeenCalled();
+  it('a read that fails says „Annar ritstjóri“, and the next opening asks again', async () => {
+    let answer: HistoryNames | null = null;
+    const { readPublishers, toggle } = await render({ names: async () => answer });
+    expect(by(rows()[0]!)).toBe('Annar ritstjóri birti');
+    answer = NAMES;
+    await toggle();
+    await toggle();
+    expect(by(rows()[0]!)).toBe('Jóna Jónsdóttir birti');
+    expect(readPublishers).toHaveBeenCalledTimes(2);
   });
 
-  it('restores the chosen revision at the version the editor saw, then reopens the page', async () => {
-    const pending = deferred<RestoreRevisionResult>();
-    const { restore, onRestored } = await render(() => pending.promise);
-    await restoreOlder();
-    expect(restore).toHaveBeenCalledWith(ENTRY, OLDER.id, 7);
-    expect(items()[1]!.textContent).toContain(h.restoring);
-    expect(buttons(h.restore).every((b) => b.disabled)).toBe(true);
-    expect(onRestored).not.toHaveBeenCalled();
-    await act(async () => pending.resolve({ ok: true, version: 8 }));
-    expect(onRestored).toHaveBeenCalledTimes(1);
-    expect(buttons(h.restore).every((b) => b.disabled)).toBe(true);
+  it('asks nothing when the reader did everything; asks for whoever else saved the draft last, and names them only while that is so', async () => {
+    const draft = (saved_by: string) => ({ version: 7, saved_at: '2026-12-22T15:00:00Z', saved_by });
+    const mine = await render({ page: historyPage([OLDER], { draft: draft('me') }) });
+    expect(mine.readPublishers).not.toHaveBeenCalled();
+    // The draft in the form, and the one the answer speaks of.
+    for (const [at, said, savedBy] of [[7, 7, 'Birkir Valsson'], [8, 7, null], [7, 8, null]] as const) {
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      const { readPublishers } = await render({ page: historyPage([OLDER], { draft: draft('birkir') }), names: async () => ({ publishers: [], savedBy: 'Birkir Valsson', draftVersion: said }), version: at });
+      expect(readPublishers).toHaveBeenCalledOnce();
+      await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));
+      expect(props().savedBy).toBe(savedBy);
+    }
+  });
+});
+
+describe('a version opened', () => {
+  it('is in the same panel under its own heading, which takes the focus; the way back leads to its row', async () => {
+    await render();
+    const row = button('Opna útgáfuna frá 10. des. kl. 18:18');
+    await click(row);
+    expect(dialog().querySelector('h2')!.textContent).toBe('Útgáfan frá 10. des. kl. 18:18');
+    expect(document.activeElement).toBe(dialog().querySelector('h2'));
+    expect(dialog().querySelector('.dlg-title .help')!.textContent).toBe('Þú birtir');
+    expect(dialog().querySelector<HTMLElement>('.hist')!.hidden).toBe(true);
+    expect(props()).toMatchObject({ tenantSlug: 'acme', entryId: ENTRY, version: { id: 'a', revision_id: 'rev-a' }, fields: FIELDS, site: 'proven' });
+    // An older version has no state of its own.
+    expect(dialog().querySelector('.dlg-body > .pill')).toBeNull();
+    await click(dialog().querySelector<HTMLElement>('.dlg-back')!);
+    expect(document.querySelector('[data-testid="comparison"]')).toBeNull();
+    expect(document.activeElement).toBe(row);
+    expect(dialog().querySelector('h2')!.textContent).toBe(h.title);
   });
 
-  it('waits for unsaved edits: no restore while an edit is not saved yet', async () => {
-    const { restore, unsaved } = await render(async () => ({ ok: true, version: 8 }), { unsaved: true });
-    await act(async () => items()[1]!.querySelector('button')!.click());
-    expect(container.querySelector('[role="alert"]')?.textContent).toBe(h.unsaved);
-    expect(restore).not.toHaveBeenCalled();
-    // An edit made after the question was asked is caught at the confirm too.
-    unsaved.value = false;
-    await act(async () => items()[1]!.querySelector('button')!.click());
-    unsaved.value = true;
-    await act(async () => buttons(h.confirmRestore)[0]!.click());
-    expect(restore).not.toHaveBeenCalled();
-    expect(text()).toContain(h.unsaved);
+  it('the newest says its state under the heading', async () => {
+    await render();
+    await click(button('Opna útgáfuna frá 22. des. kl. 13:58'));
+    expect(dialog().querySelector('.dlg-body > .pill')!.textContent).toBe(h.current);
   });
 
-  it('is disabled while the form is in a conflict or signed out', async () => {
-    await render(async () => ({ ok: true, version: 8 }), { disabled: true });
-    expect(buttons(h.restore).every((b) => b.disabled)).toBe(true);
+  it('what the site shows is proven only by the site, and withdrawn once the entry is', async () => {
+    await render({ request: requestRow('b', { ...NOT_CONFIRMED, live_retrying: true }) });
+    await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));
+    expect(props().site).toBe('unproven');
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await render({ page: historyPage([withdrawal('c', '2026-12-24T10:00:00Z'), OLDER]), request: requestRow('c', { action: 'unpublish' }) });
+    await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));
+    expect(props().site).toBe('withdrawn');
   });
 
-  it.each([
-    ['version_conflict', t.editor.conflict],
-    ['auth', t.editor.signedOut],
-    ['upcast_failed', h.cannot],
-    ['invalid', h.cannot],
-    ['error', h.failed],
-  ] as const)('a %s answer shows its message and does not reopen the page', async (code, message) => {
-    const { onRestored } = await render(async () => ({ ok: false, code }));
-    await restoreOlder();
-    expect(container.querySelector('[role="alert"]')?.textContent).toContain(message);
-    expect(onRestored).not.toHaveBeenCalled();
+  it('while a restore is on its way nothing leaves the comparison', async () => {
+    await render();
+    await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));
+    await act(async () => props().onBusyChange!(true));
+    await act(async () => dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(document.querySelector('[data-testid="comparison"]')).not.toBeNull();
+    await act(async () => props().onBusyChange!(false));
+    await act(async () => dialog().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
+    expect(document.querySelector('[data-testid="comparison"]')).toBeNull();
   });
+});
 
-  it('a thrown action is the generic failure', async () => {
-    await render(async () => {
-      throw new Error('network');
+describe('„Sýna eldri“', () => {
+  const next = { at: '2026-12-22T13:58:00.123456+00:00', id: 'b' };
+  const first = historyPage([NEWER], { next });
+
+  it('adds the next page by its cursor, asks for its names by the same one, focuses the first new row and says how many came', async () => {
+    const { loadOlder, readPublishers } = await render({
+      page: first,
+      older: async () => historyPage([withdrawal('w', '2026-12-14T16:02:00Z', { actor: 'birkir' }), OLDER]),
+      names: async (before) => (before ? { publishers: [{ id: 'birkir', name: 'Birkir Valsson', litljomi: false }], savedBy: null, draftVersion: null } : NAMES),
     });
-    await restoreOlder();
-    expect(text()).toContain(h.failed);
+    await click(button(h.older));
+    expect(loadOlder).toHaveBeenCalledExactlyOnceWith(next);
+    expect(readPublishers.mock.calls.map((c) => c[2])).toEqual([null, next]);
+    expect(rows().map(by)).toEqual(['Jóna Jónsdóttir birti', 'Birkir Valsson', 'Þú birtir']);
+    // A withdrawal has no button: its row takes the focus.
+    expect(document.activeElement).toBe(rows()[1]);
+    expect(dialog().querySelector('[role="status"]')!.textContent).toBe('2 línur bættust við');
+    // The first publication has been reached.
+    expect(button(h.older)).toBeUndefined();
+  });
+
+  it('a failed read keeps the button and says so; the next press adds the page', async () => {
+    let fail = true;
+    await render({
+      page: first,
+      older: async () => {
+        if (fail) throw new Error('offline');
+        return historyPage([OLDER]);
+      },
+    });
+    await click(button(h.older));
+    expect(dialog().querySelector('[role="alert"]')!.textContent).toBe(t.trash.failed);
+    fail = false;
+    await click(button(h.older));
+    expect(dialog().querySelector('[role="alert"]')).toBeNull();
+    expect(document.activeElement).toBe(button('Opna útgáfuna frá 10. des. kl. 18:18'));
+  });
+
+  it('one press at a time, the button staying where the focus is', async () => {
+    const { loadOlder } = await render({ page: first, older: () => new Promise(() => undefined) });
+    await click(button(h.older));
+    await click(button(h.older));
+    expect(loadOlder).toHaveBeenCalledOnce();
+    expect(button(h.older)!.getAttribute('aria-disabled')).toBe('true');
+    expect(button(h.older)!.disabled).toBe(false);
   });
 });

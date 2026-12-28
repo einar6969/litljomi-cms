@@ -21,7 +21,8 @@ import { closeAll, ownerQuery, withTx } from '../src/sql.ts';
 // tenant alone on the local stack, for „Reyna aftur“ in publish.spec.ts (stage 6);
 // set-switch <slug>:<feature>:<on|off>, a tenant's row of
 // stage 6's switches (stage6.spec.ts); look-stage6 <on|off> and age-file-change <asset>, the pictures of
-// stage 6 (e2e/look): the workspace tenant's site and switches, and a change to a file five minutes old.
+// stage 6 (e2e/look): the workspace tenant's site and switches, and a change to a file five minutes old;
+// look-history <json>, the pictures of stage 7 (e2e/look): a history and a diary with every kind of line.
 
 const { id } = PERSONAS.platform_admin;
 /** The workspace tenant's site for stage 6's pictures: a loopback address nothing listens at. */
@@ -191,6 +192,148 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     return { on: true };
   },
 
+  // The pictures of stage 7 („Fyrri útgáfur“, „Virkni“): four projects of the workspace tenant (dld) with
+  // a week's history by its editor, an editor with a name and an account of Litljómi's, delivered to the
+  // site of look-stage6 and confirmed there: `clean` has nothing unpublished, `dirty` a draft the other
+  // editor changed since, `refused` a newest publish that was refused, `waiting` one given up on. Beside
+  // them, today's and yesterday's acts for the diary. Written past the triggers, which take the wall
+  // clock. „off“ takes the releases and what names them away, so the worker never builds on them.
+  async 'look-history'(arg = '') {
+    const [tenant] = await ownerQuery<{ id: string }>(`select id from cms.tenants where slug = 'dld'`);
+    if (!tenant) throw new Error('no workspace tenant');
+    const clear = async () => {
+      await withTx('owner', async (c) => {
+        await c.query('set local session_replication_role = replica');
+        await c.query(`delete from cms.publish_requests where tenant_id = $1 and release_id in (select id from cms.releases where tenant_id = $1 and bundle_path = 'look')`, [tenant.id]);
+        await c.query(`delete from cms.site_deliveries where tenant_id = $1 and release_id in (select id from cms.releases where tenant_id = $1 and bundle_path = 'look')`, [tenant.id]);
+        await c.query(`delete from cms.releases where tenant_id = $1 and bundle_path = 'look'`, [tenant.id]);
+        // Published by the pictures alone: in the trash, as arrange-workspace leaves what it retires.
+        await c.query(`update auth.users set raw_user_meta_data = raw_user_meta_data - 'full_name' where raw_user_meta_data ->> 'full_name' = 'Una Steinars'`);
+        await c.query(`update cms.entries set published_rev_id = null, published_draft_version = null, archived_at = now() where tenant_id = $1 and slug like 'look-%'`, [tenant.id]);
+        await c.query(`delete from cms.activity where tenant_id = $1 and at < now() - interval '1 hour' and ref ->> 'look' = 'true'`, [tenant.id]);
+      });
+    };
+    await clear();
+    if (arg === 'off') return { on: false };
+    const { entries, others, assets, me } = JSON.parse(arg) as { entries: Record<'clean' | 'dirty' | 'refused' | 'waiting', string>; others: string[]; assets: string[]; me: string };
+
+    const account = async (email: string, body: object): Promise<string> => {
+      const [found] = await ownerQuery<{ id: string }>('select id from auth.users where email = $1', [email]);
+      let id = found?.id;
+      if (!id) {
+        const created = await adminAuth('/admin/users', { body: { email, email_confirm: true, password: PERSONA_PASSWORD, ...body } });
+        if (created.status !== 200) throw new Error(`creating the account answered ${brief(created)}`);
+        id = created.json.id as string;
+      }
+      await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2) on conflict do nothing', [tenant.id, id]);
+      return id;
+    };
+    const birkir = await account('look-birkir@test.local', { user_metadata: { full_name: 'Birkir Valsson' } });
+    const litljomi = await account('look-litljomi@test.local', { user_metadata: { full_name: 'Starfsmaður' }, app_metadata: { litljomi_account: true } });
+
+    const items = (values: unknown[]) => values.map((value, i) => ({ _key: `k${i}`, value }));
+    const images = (ids: string[]) => items(ids.map((_ref) => ({ _ref, _kind: 'asset', alt: 'Hæðir og himinn' })));
+    const body = (...paragraphs: string[]) => ({ type: 'doc', content: paragraphs.map((text) => ({ type: 'paragraph', content: [{ type: 'text', text }] })) });
+    const texts = ['Húsið stendur við gömlu bryggjuna og snýr að sjónum.', 'Smíðin hófst í vor og fyrstu íbúarnir flytja inn í mars. Gengið er inn frá bryggjunni, um port sem opnast inn í garðinn.'];
+    const on = (days: number, time: string) => {
+      const at = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+      return `${at}T${time}Z`;
+    };
+    const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
+    return withTx('owner', async (c) => {
+      await c.query('set local session_replication_role = replica');
+      const [site] = (await c.query<{ id: string }>('select id from cms.sites where tenant_id = $1 and base_url = $2 and active', [tenant.id, LOOK_SITE])).rows;
+      if (!site) throw new Error('look-stage6 on comes first');
+      let number = (await c.query<{ n: number }>('select coalesce(max(number), 0)::int as n from cms.releases where tenant_id = $1', [tenant.id])).rows[0]!.n;
+      const release = async (at: string, live: 'ok' | 'given-up' = 'ok') => {
+        number += 1;
+        const [row] = (await c.query<{ id: string }>(
+          `insert into cms.releases (tenant_id, number, status, bundle_path, created_at, delivered_at, cleaned_at) values ($1, $2, 'delivered', 'look', $3::timestamptz + interval '2 s', $3::timestamptz + interval '5 s', now()) returning id`,
+          [tenant.id, number, at],
+        )).rows;
+        await c.query(
+          `insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at, first_failed_at)
+           values ($1, $2, $3, 'ok', 1, $4::timestamptz + interval '6 s', $5, case when $5 = 'ok' then $4::timestamptz + interval '20 s' end, case when $5 <> 'ok' then $4::timestamptz + interval '20 s' end)`,
+          [row!.id, site.id, tenant.id, at, live === 'ok' ? 'ok' : 'not_confirmed'],
+        );
+        return row!.id;
+      };
+      const publish = async (entry: string, version: number, data: { title: string }, by: string, at: string, releaseId: string) => {
+        const [rev] = (await c.query<{ id: string }>(
+          `insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at) values ($1, $2, $3, 1, $4, $5, $6, $7::timestamptz + interval '1 s') returning id`,
+          [tenant.id, entry, version, data, data.title, by, at],
+        )).rows;
+        await c.query(
+          `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id, release_id) values ($1, $2, 'publish', $3, $4, $5, 'committed', $6, $7)`,
+          [tenant.id, entry, version, by, at, rev!.id, releaseId],
+        );
+        await c.query(`update cms.entries set published_rev_id = $2, published_draft_version = $3, first_published_at = coalesce(first_published_at, $4), last_published_at = $4, slug = 'look-' || right(id::text, 12) where id = $1`, [entry, rev!.id, version, at]);
+        return rev!.id;
+      };
+      const draft = (entry: string, version: number, data: { title: string }, by: string, at: string, same: boolean) =>
+        c.query('update cms.drafts set version = $2, data = $3, title = $4, updated_by = $5, updated_at = $6, same_as_published = $7 where entry_id = $1', [entry, version, data, data.title, by, at, same]);
+      const did = (kind: string, by: string, at: string, over: { entry?: string; asset?: string; ref?: object }) =>
+        c.query(
+          `insert into cms.activity (tenant_id, at, actor_id, kind, entry_id, asset_id, entry_type, ref) values ($1, $2, $3, $4, $5, $6, case when $5::uuid is null then null else 'project' end, $7)`,
+          [tenant.id, at, by, kind, over.entry ?? null, over.asset ?? null, { look: 'true', ...over.ref }],
+        );
+
+      // The reader's name is the tenant's own editor's while the pictures are taken.
+      await c.query(`update auth.users set raw_user_meta_data = coalesce(raw_user_meta_data, '{}') || '{"full_name": "Una Steinars"}' where id = $1`, [me]);
+      const titles = { clean: ['Bryggjuhús', 'Bryggjuhús á Sandeyri'], dirty: ['Hafnarhús', 'Hafnarhús í Vík'], refused: ['Vitahús', 'Vitahús á Nesi'], waiting: ['Naust', 'Naust við Voginn'] } as const;
+      const gone = randomUUID();
+      for (const [variant, entry] of Object.entries(entries) as [keyof typeof titles, string][]) {
+        const first = { title: titles[variant][0], lead: 'Hús sem snýr að bryggjunni.', categories: items(['skipulag-utivist']), images: images(assets.slice(0, 4)), body: body(texts[0]!) };
+        const named = { ...first, title: titles[variant][1], body: body('Húsið stendur við gömlu bryggjuna.') };
+        const text = { ...named, body: body(texts[0]!, 'Íbúðirnar eru tólf.') };
+        const pictures = { ...text, lead: 'Hús sem snýr að bryggjunni. Tólf íbúðir og sameiginlegt eldhús á jarðhæð.', images: images([...assets.slice(0, 4), assets[6]!, gone]), categories: items(['skipulag-utivist', 'samkeppnir']) };
+        const now = { ...text, lead: 'Hús sem snýr að bryggjunni og skýlir fyrir norðanáttinni.' };
+        const v = async (version: number, data: { title: string }, by: string, at: string) => publish(entry, version, data, by, at, await release(at));
+        await v(1, first, me, on(6, '10:12:04'));
+        await v(2, named, me, on(5, '18:16:10'));
+        const restorable = await v(3, text, me, on(5, '18:18:31'));
+        await v(4, text, me, on(5, '18:22:02'));
+        await v(5, text, me, on(5, '18:28:47'));
+        const down = on(4, '16:02:11');
+        await c.query(
+          `insert into cms.publish_requests (tenant_id, entry_id, action, requested_by, requested_at, status, release_id) values ($1, $2, 'unpublish', $3, $4, 'committed', $5)`,
+          [tenant.id, entry, litljomi, down, await release(down)],
+        );
+        await v(6, text, me, on(3, '11:20:39'));
+        await v(7, pictures, birkir, on(2, '16:31:08'));
+        await did('draft.restored', birkir, on(2, '16:37:40'), { entry, ref: { revision_id: restorable, draft_version: 8 } });
+        await v(8, text, birkir, on(2, '16:38:15'));
+        await v(9, now, me, on(1, '13:58:22'));
+        await v(10, now, me, on(1, '14:02:05'));
+        const last = on(1, '14:03:51');
+        await publish(entry, 11, now, me, last, await release(last, variant === 'waiting' ? 'given-up' : 'ok'));
+        if (variant === 'dirty') await draft(entry, 12, { ...now, body: body(...texts), categories: items(['skipulag-utivist', 'honnun']) } as typeof now, birkir, ago(95), false);
+        else await draft(entry, 11, now, me, last, true);
+        if (variant === 'refused') {
+          await c.query(
+            `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, error) values ($1, $2, 'publish', 11, $3, $4, 'superseded', '{"code": "superseded"}')`,
+            [tenant.id, entry, me, ago(30)],
+          );
+        }
+      }
+
+      // The diary: one release of several entries, two of them again; and what the record holds.
+      for (const [i, entry] of others.entries()) {
+        const [row] = (await c.query<{ version: number; data: { title: string } }>('select version, data from cms.drafts where entry_id = $1', [entry])).rows;
+        for (const minutes of i === 1 ? [132, 122] : [118 + i * 9]) await publish(entry, row!.version, row!.data, me, ago(minutes), await release(ago(minutes)));
+      }
+      for (const [i, asset] of assets.slice(1, 4).entries()) await did('asset.details_changed', birkir, ago(200 + i * 4), { asset, ref: { fields: ['caption', 'credit'], details_version: 2 } });
+      await did('asset.details_changed', litljomi, on(1, '09:40:00'), { asset: assets[4]!, ref: { fields: ['default_alt'], details_version: 2 } });
+      await did('entry.moved', me, on(1, '15:12:00'), { entry: others[0]! });
+      await did('entry.trashed', me, on(1, '10:47:00'), { entry: others[0]! });
+      await did('entry.untrashed', me, on(1, '10:52:00'), { entry: others[0]! });
+      // One file of the older version is in the trash; another it names never existed here.
+      await c.query('update cms.assets set archived_at = $2, trashed_by = $3 where id = $1', [assets[6]!, on(1, '12:00:00'), me]);
+      return { on: true };
+    });
+  },
+
   // A change to a file's details made six minutes ago: the trigger that owns its time takes the wall
   // clock, so it is passed over for this one statement (the owner's, in its own transaction).
   async 'age-file-change'(assetId) {
@@ -314,8 +457,14 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     }
     for (const [i, id] of [...ids, randomUUID()].entries()) {
       await ownerQuery(
-        `insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at)
-         select tenant_id, entry_id, version, schema_version, data, title, $2, now() - make_interval(days => $3, hours => $3) from cms.drafts where entry_id = $1 and tenant_id = $4`,
+        // Each with a title of its own, so no two fold into one row of the history (decision 111).
+        `with revision as (
+           insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at)
+           select tenant_id, entry_id, version, schema_version, data || jsonb_build_object('title', 'Eldri titill ' || $3::int), title, $2, now() - make_interval(days => $3, hours => $3) from cms.drafts where entry_id = $1 and tenant_id = $4
+           returning id, tenant_id, entry_id, draft_version, requested_by, committed_at
+         )
+         insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id)
+         select tenant_id, entry_id, 'publish', draft_version, requested_by, committed_at, 'committed', id from revision`,
         [entryId, id, i + 1, TENANT.demo],
       );
     }

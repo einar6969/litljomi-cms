@@ -57,7 +57,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   const ids = [A.id, B.id];
-  for (const table of ['revisions', 'entries', 'memberships', 'revoked_editors', 'invitations', 'invitation_sends']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
+  for (const table of ['publish_requests', 'revisions', 'entries', 'memberships', 'revoked_editors', 'invitations', 'invitation_sends']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
   await ownerQuery('delete from cms.tenants where id = any($1::uuid[])', [ids]);
   await deleteThrowawayUsers();
   await deleteThrowawayUsers(created);
@@ -167,11 +167,18 @@ describe("an account marked as Litljómi's", () => {
 });
 
 describe("an entry's publishers (decision 95)", () => {
-  /** An entry of the tenant with one revision by each account. */
+  /** An entry of the tenant with one committed publication by each account. */
   const entryBy = async (tenantId: string, publishers: string[]) => {
     const [entry] = await ownerQuery<{ id: string }>(`insert into cms.entries (tenant_id, type, created_by) values ($1, 'news', $2) returning id`, [tenantId, publishers[0]]);
     for (const [i, id] of publishers.entries()) {
-      await ownerQuery(`insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, requested_by) values ($1, $2, $3, 1, '{}', $4)`, [tenantId, entry!.id, i + 1, id]);
+      const [revision] = await ownerQuery<{ id: string }>(
+        `insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, requested_by) values ($1, $2, $3, 1, '{}', $4) returning id`,
+        [tenantId, entry!.id, i + 1, id],
+      );
+      await ownerQuery(
+        `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id) values ($1, $2, 'publish', $3::int, $4, now() + $3::int * interval '1 second', 'committed', $5)`,
+        [tenantId, entry!.id, i + 1, id, revision!.id],
+      );
     }
     return entry!.id;
   };
@@ -195,10 +202,10 @@ describe("an entry's publishers (decision 95)", () => {
 
     // Another tenant's editor gets nothing: not through that tenant, and not by naming its entry in their own.
     expect(await historyPublishers(editorB.deps, A.slug, entry)).toEqual({ ok: false, code: 'error' });
-    expect(await historyPublishers(editorB.deps, B.slug, entry)).toEqual({ ok: true, publishers: [] });
+    expect(await historyPublishers(editorB.deps, B.slug, entry)).toEqual({ ok: true, publishers: [], savedBy: null, draftVersion: null });
     // An editor of both, asking through the wrong one, gets nothing either; nor does one whose access has ended.
     await join(B.id, named.id);
-    expect(await historyPublishers(named.deps, B.slug, entry)).toEqual({ ok: true, publishers: [] });
+    expect(await historyPublishers(named.deps, B.slug, entry)).toEqual({ ok: true, publishers: [], savedBy: null, draftVersion: null });
     expect(await historyPublishers(former.deps, A.slug, entry)).toEqual({ ok: false, code: 'error' });
   });
 });

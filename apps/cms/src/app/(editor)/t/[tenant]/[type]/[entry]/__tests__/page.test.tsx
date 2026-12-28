@@ -15,8 +15,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown; back: { href: string } }) => (
-    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
+  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; back: { href: string } }) => (
+    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
   ),
 }));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
@@ -49,8 +49,8 @@ const state = vi.hoisted(() => ({
   earlyFilters: [] as unknown[][],
   /** The row the lookup of a trashed entry by slug finds. */
   trashedRow: null as { id: string } | null,
-  revisions: [] as unknown[],
-  revisionsError: null as { code: string } | null,
+  history: null as unknown,
+  historyError: null as { code: string } | null,
   status: null as unknown,
   /** api.feature_enabled for `shared_releases`: its answer, or a failure. */
   feature: { data: false, error: null } as { data: unknown; error: { code: string } | null } | 'throw',
@@ -77,6 +77,7 @@ vi.mock('@/lib/supabase/server', () => ({
         if (state.feature === 'throw') throw new Error('fetch failed');
         return state.feature;
       }
+      if (name === 'entry_history') return { data: state.historyError ? null : state.history, error: state.historyError };
       if (name !== 'entry_detail_by_id') throw new Error(`unexpected rpc ${name}`);
       return { data: state.detailError ? null : state.detail, error: state.detailError, status: 200 };
     },
@@ -90,7 +91,6 @@ vi.mock('@/lib/supabase/server', () => ({
         not: (...a: unknown[]) => (filters.push(['not', ...a]), chain),
         order: () => chain,
         limit: (n: number) => {
-          if (table === 'revision_list') return Promise.resolve({ data: state.revisionsError ? null : state.revisions, error: state.revisionsError });
           filters.push(['limit', n]);
           // entry_list by type and slug with no tenant named: the early lookup, answered at once.
           if (table === 'entry_list' && !filters.some((f) => f[0] === 'eq' && f[1] === 'tenant_id')) {
@@ -130,6 +130,11 @@ vi.mock('@/modules/registry', () => ({
 }));
 vi.mock('@/editor/form/descriptors', () => ({ describeFields: () => [{ key: 'title', kind: 'text', label: 'Titill', required: true }], formSections: () => [] }));
 
+const HISTORY = {
+  items: [{ id: 'q2', action: 'unpublish', revision_id: null, at: '2026-12-22T10:00:00Z' }, { id: 'q1', action: 'publish', revision_id: 'rev-1', at: '2026-12-21T16:31:00Z' }],
+  next: null, site: null, draft: null,
+};
+
 const { default: EntryPage, generateMetadata } = await import('../page');
 
 const params = (entry: string, type = 'news') => Promise.resolve({ tenant: 'acme', type, entry });
@@ -141,7 +146,7 @@ const render = async (entry = ENTRY_ID, searchParams: Record<string, string> = {
 beforeEach(() => {
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
-    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, revisions: [], revisionsError: null, status: null, feature: { data: false, error: null }, singleton: false, introduces: false, typeKnown: true, log: [],
+    slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, history: HISTORY, historyError: null, status: null, feature: { data: false, error: null }, singleton: false, introduces: false, typeKnown: true, log: [],
   });
 });
 
@@ -151,21 +156,19 @@ describe('the entry page', () => {
     expect(html).toContain(`data-form="${ENTRY_ID}"`);
     expect(html).toContain(`data-user="${USER}"`);
     expect(html).toContain('data-trashable="true"');
-    expect(html).toContain('data-restored="false"');
+    expect(html).toContain('data-restored="null"');
     expect(html).toContain(`data-back="/t/acme/news#e-${ENTRY_ID}"`);
     // The page says which entry it shows, whatever its address (the browser specs read it).
     expect(html).toContain(`<main class="page page-ed page-entry" data-entry="${ENTRY_ID}">`);
   });
 
-  it('asks Auth who the editor is once in the request, the history included', async () => {
-    state.revisions = [
-      { id: 'r2', committed_at: '2026-11-04T12:00:00Z', requested_by: USER, is_published: true },
-      { id: 'r1', committed_at: '2026-11-03T12:00:00Z', requested_by: 'someone-else', is_published: false },
-    ];
+  it('asks Auth who the editor is once in the request, and gives the form the first page of the history', async () => {
     const html = await render();
     expect(state.getUser).toBe(1);
-    // "Mine" is decided by the user the page verified.
-    expect(html).toContain('data-mine="true,false"');
+    expect(html).toContain('data-history="q2,q1"');
+    // Nothing to show is nothing, not an error.
+    state.history = null;
+    expect(await render()).toContain(`data-form="${ENTRY_ID}"`);
   });
 
   it('reads the entry once', async () => {
@@ -202,9 +205,10 @@ describe('the entry page', () => {
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     // Then the history, the publishing state and the switch for automatic releases, and nothing else.
-    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:revision_list', 'from:tenant_sites']);
+    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
       `rpc:entry_detail_by_id:${ENTRY_ID}`,
+      `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,
       `rpc:feature_enabled:shared_releases,${TENANT.id}`,
       `rpc:feature_enabled:send_again,${TENANT.id}`,
     ]);
@@ -284,11 +288,14 @@ describe('the entry page', () => {
     await expect(render('jolabakstur', {}, 'other')).rejects.toThrow('NOT_FOUND');
   });
 
-  it('passes the publishing state and the restored marker to the form', async () => {
+  it('passes the publishing state to the form', async () => {
     state.status = { entry_id: ENTRY_ID, state: 'succeeded' };
-    const html = await render(ENTRY_ID, { restored: '1' });
-    expect(html).toContain('data-restored="true"');
-    expect(html).toContain('succeeded');
+    expect(await render()).toContain('succeeded');
+  });
+
+  it('after a restore says when the version was published; anything but one of the entry’s versions says nothing', async () => {
+    expect(await render(ENTRY_ID, { restored: 'rev-1' })).toContain('data-restored="2026-12-21T16:31:00Z"');
+    for (const restored of ['1', 'rev-9', 'q1', 'null', '']) expect(await render(ENTRY_ID, { restored })).toContain('data-restored="null"');
   });
 
   it('a singleton entry goes back home and cannot be put in the trash', async () => {
@@ -321,7 +328,7 @@ describe('what the entry page answers', () => {
     expect(await render()).toBeNull();
     state.detailError = { code: '57014' };
     expect(await render()).toBeNull();
-    expect(state.log).not.toContain('from:revision_list');
+    expect(state.log.some((l) => l.startsWith('rpc:entry_history'))).toBe(false);
     expect(state.log).not.toContain('from:publication_status');
   });
 
@@ -347,23 +354,23 @@ describe('what the entry page answers', () => {
   it("404 for an entry id of another tenant: nothing of it is rendered or read further", async () => {
     state.detail = detail({ tenant_id: OTHER_TENANT, data: { title: 'Leyndarmál' } });
     await expect(render()).rejects.toThrow('NOT_FOUND');
-    expect(state.log).not.toContain('from:revision_list');
+    expect(state.log.some((l) => l.startsWith('rpc:entry_history'))).toBe(false);
     expect(state.log).not.toContain('from:publication_status');
   });
 
   it('404 for an entry id of another type', async () => {
     state.detail = detail({ type: 'events' });
     await expect(render()).rejects.toThrow('NOT_FOUND');
-    expect(state.log).not.toContain('from:revision_list');
+    expect(state.log.some((l) => l.startsWith('rpc:entry_history'))).toBe(false);
   });
 
   it('throws a database error, never reading it as "not found"', async () => {
     state.detailError = { code: '57014' };
     await expect(render()).rejects.toThrow('entry_detail_by_id: 57014');
     state.detailError = null;
-    state.revisionsError = { code: '57014' };
-    await expect(render()).rejects.toThrow('revision_list: 57014');
-    state.revisionsError = null;
+    state.historyError = { code: '57014' };
+    await expect(render()).rejects.toThrow('entry_history: 57014');
+    state.historyError = null;
     state.tenantError = true;
     await expect(render()).rejects.toThrow('my_tenants: 57014');
   });
@@ -373,7 +380,7 @@ describe('what the entry page answers', () => {
     const html = await render();
     expect(html).toContain(`data-trashed="${ENTRY_ID}"`);
     expect(html).not.toContain('data-form');
-    expect(state.log).not.toContain('from:revision_list');
+    expect(state.log.some((l) => l.startsWith('rpc:entry_history'))).toBe(false);
     expect(state.log).not.toContain('from:publication_status');
     expect(state.log.some((l) => l.startsWith('rpc:feature_enabled'))).toBe(false);
   });
@@ -383,7 +390,7 @@ describe('what the entry page answers', () => {
     const html = await render();
     expect(html).toContain(`data-outdated="${ENTRY_ID}"`);
     expect(html).not.toContain('data-form');
-    expect(state.log).not.toContain('from:revision_list');
+    expect(state.log.some((l) => l.startsWith('rpc:entry_history'))).toBe(false);
   });
 });
 

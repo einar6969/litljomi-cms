@@ -1,6 +1,6 @@
 // Phase C: the entry's bar (EditorBar). History is a panel behind the clock button; „Taka af vef…“
 // and „Eyða færslu…“ are in Meira, each asking in a dialog.
-import type { Locator, Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
 
 /** Opens the history panel, and returns it. */
@@ -10,9 +10,22 @@ export async function openHistory(page: Page): Promise<Locator> {
   return panel;
 }
 
-/** Closes the history panel, if it is open. */
+/** Opens the version of a row of the history; the panel then shows it compared, and is returned. */
+export async function openVersion(page: Page, row: Locator): Promise<Locator> {
+  await row.getByRole('button', { name: t.editor.history.open.replace('{when}', '').trim() }).click();
+  const panel = page.getByTestId('history-panel');
+  await expect(panel.getByRole('heading', { level: 2 })).toContainText(t.editor.history.versionOf.replace('{when}', '').trim());
+  return panel;
+}
+
+/** What the page says after a restore, without the version's time. */
+export const RESTORED = t.editor.history.restored.slice(t.editor.history.restored.indexOf('{when}') + '{when}'.length).trim();
+
+/** Closes the history panel, if it is open, and waits until it is gone: it has a status line of its own. */
 export async function closeHistory(page: Page): Promise<void> {
-  if (await page.getByTestId('history-panel').isVisible()) await page.keyboard.press('Escape');
+  const panel = page.getByTestId('history-panel');
+  if (await panel.isVisible()) await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
 }
 
 /** Opens Meira and chooses an item. */

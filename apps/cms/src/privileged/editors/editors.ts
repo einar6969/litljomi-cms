@@ -2,7 +2,8 @@ import 'server-only';
 import { accountNameOf, isOperatorAccount } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import type { Editor, EditorList } from '@/account/editors';
-import { HISTORY_LIMIT, type Publisher } from '@/editor/revisions';
+import { HISTORY_PAGE, type HistoryCursor, type HistoryPage } from '@/editor/history';
+import type { Publisher } from '@/editor/revisions';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { isActive, resolveTenant } from '@/lib/tenant';
 import { acceptedMail, invitationMail, type SendMail } from './mail';
@@ -37,7 +38,7 @@ export type EditorDeps = {
 
 type Failure = 'auth' | 'error';
 export type ListAnswer = ({ ok: true } & EditorList) | { ok: false; code: Failure };
-export type PublishersAnswer = { ok: true; publishers: Publisher[] } | { ok: false; code: Failure };
+export type PublishersAnswer = { ok: true; publishers: Publisher[]; savedBy: string | null; draftVersion: number | null } | { ok: false; code: Failure };
 /** One editor of the tenant as the start page names them: never an address. `litljomi`: marked as Litljómi's, whose name is not given. */
 export type Person = { id: string; name: string | null; litljomi: boolean };
 export type PeopleAnswer = { ok: true; you: string; people: Person[]; invitations: number } | { ok: false; code: Failure };
@@ -128,33 +129,42 @@ export async function listEditors(deps: EditorDeps, slug: string): Promise<ListA
 }
 
 /**
- * Who published the revisions in an entry's history, for its panel (decision 95): only the accounts
- * that `api.revision_list` names for this entry in this tenant, read with the editor's own session
- * (RLS), so the caller names an entry and never an account. The reader themself is left out, and so is
- * whoever no longer edits the tenant, deleted accounts included: the panel has words for both. An
- * account marked as Litljómi's is said to be that and no more. No address is returned.
+ * Who published an entry and who withdrew it, for one page of its history, and who last saved its
+ * draft (decisions 95 and 111): only the accounts that `api.entry_history` names for this entry in
+ * this tenant, read with the editor's own session, so the caller names an entry and a place in its
+ * history, never an account. Whoever no longer edits the tenant is left out, deleted accounts
+ * included, and so is the reader: the panel has words for both. An account marked as Litljómi's is
+ * said to be that and no more, and only for a publication or a withdrawal: `savedBy` is null for it,
+ * as for the reader and for someone who cannot be named, so the answer doesn't tell which; `draftVersion` is
+ * the draft it speaks of. No address is returned.
  */
-export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin'>, slug: string, entryId: string): Promise<PublishersAnswer> {
+export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin'>, slug: string, entryId: string, before: HistoryCursor | null = null): Promise<PublishersAnswer> {
   const actor = await editorOf(deps, slug);
   if (typeof actor === 'string') return { ok: false, code: actor };
-  // The same revisions as the panel lists (editor/server/restore-revision).
-  const { data, error } = await deps.editor
-    .from('revision_list')
-    .select('requested_by')
-    .eq('entry_id', entryId)
-    .eq('tenant_id', actor.tenantId)
-    .order('committed_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(HISTORY_LIMIT);
-  if (error) throw new Error(`revision_list: ${error.code}`);
-  const others = new Set((data as { requested_by: string }[]).map((r) => r.requested_by));
+  const { data, error } = await deps.editor.rpc('entry_history', {
+    p_tenant_id: actor.tenantId,
+    p_entry_id: entryId,
+    p_before_at: before?.at ?? null,
+    p_before_id: before?.id ?? null,
+    p_limit: HISTORY_PAGE,
+  });
+  if (error) throw new Error(`entry_history: ${error.code}`);
+  const page = data as Pick<HistoryPage, 'items' | 'draft'> | null;
+  const others = new Set((page?.items ?? []).map((item) => item.actor));
   others.delete(actor.userId);
-  if (others.size === 0) return { ok: true, publishers: [] };
+  const saver = page?.draft?.saved_by && page.draft.saved_by !== actor.userId ? page.draft.saved_by : null;
+  const draftVersion = page?.draft?.version ?? null;
+  if (others.size === 0 && saver === null) return { ok: true, publishers: [], savedBy: null, draftVersion };
   const admin = deps.admin();
   const list = await listOf(admin, actor.tenantId, actor.userId);
   if (list === null) return { ok: false, code: 'error' };
-  const found = await accounts(admin, list.members.filter((id) => others.has(id)));
-  return { ok: true, publishers: found.map(({ id, name, hidden }) => ({ id, name: hidden ? null : name, litljomi: hidden })) };
+  const found = await accounts(admin, list.members.filter((id) => others.has(id) || id === saver));
+  return {
+    ok: true,
+    publishers: found.filter(({ id }) => others.has(id)).map(({ id, name, hidden }) => ({ id, name: hidden ? null : name, litljomi: hidden })),
+    savedBy: found.find(({ id, hidden }) => id === saver && !hidden)?.name ?? null,
+    draftVersion,
+  };
 }
 
 /**
