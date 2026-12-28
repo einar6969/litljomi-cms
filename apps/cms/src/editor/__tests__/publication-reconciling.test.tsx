@@ -141,6 +141,17 @@ describe('the start page’s actions for a waiting entry', () => {
     vi.doUnmock('@/editor/publish/use-publication');
   });
 
+  it('a publish from the row committed and retried: its state, and nothing to press', async () => {
+    vi.resetModules();
+    const retried = publication({ changed: false, inFlight: true, publishing: false, state: { label: t.publish.notConfirmedRetrying, tone: 'pending' }, label: t.publish.notConfirmedRetrying });
+    vi.doMock('@/editor/publish/use-publication', () => ({ usePublication: () => retried }));
+    const { PendingActions } = await import('../home/PendingActions');
+    await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/x" version={5} publishedVersion={5} />));
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(t.publish.notConfirmedRetrying);
+    expect(container.querySelectorAll('button')).toHaveLength(0);
+    vi.doUnmock('@/editor/publish/use-publication');
+  });
+
   it('still offer „Birta“ for an entry with unpublished changes beside such a check', async () => {
     vi.resetModules();
     const changed = publication({ changed: true, state: { label: t.publish.checkPending, tone: 'pending', reconciling: true }, label: t.publish.checkPending });
