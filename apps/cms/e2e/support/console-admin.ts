@@ -55,6 +55,10 @@ export const lookStage6 = (on: boolean) => run<{ on: boolean }>('look-stage6', o
 /** A file's change waiting since six minutes ago, for the badge of a change not seen on the site in time. */
 export const ageFileChange = (assetId: string) => run<{ aged: true }>('age-file-change', assetId);
 
+/** Stage 7's pictures: a week's history on four projects and a diary (e2e/look); `off` takes its releases away. */
+export const lookHistory = (what: { entries: Record<'clean' | 'dirty' | 'refused' | 'waiting', string>; others: string[]; assets: string[]; me: string } | 'off') =>
+  run<{ on: boolean }>('look-history', typeof what === 'string' ? what : JSON.stringify(what));
+
 /** Takes SELECT on api.publication_status from editors on the local database, so the read really fails. */
 export const revokeStatusRead = () => run<{ revoked: true }>('revoke-status-read');
 
