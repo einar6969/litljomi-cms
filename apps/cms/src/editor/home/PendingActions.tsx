@@ -36,7 +36,10 @@ export function PendingActions({
   const proving = pub.published && !pub.changed && pub.state?.reconciling === true;
   const showState = pub.inFlight || refused || done || proving;
   // Until its commit a request holds the actions back; after it, a delivery being proven or retried is a
-  // state beside them, and „Birta“ is offered again only for changes since (stage 6).
+  // state, and nothing is offered: the row's own publish made the draft the published one. „Birta“
+  // comes back beside that state only when the published version read at the commit differs from the
+  // row's (another tab published a newer version meanwhile, stage 6). An entry already being proven
+  // when the start page was read gets no actions here at all (HomeView's `canPublish`).
   return (
     <div className="home-acts">
       {showState ? (

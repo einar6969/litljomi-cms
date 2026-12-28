@@ -425,7 +425,7 @@ export function EntryForm({
           entryId={entryId}
           name={fixedHeading ?? title}
           publish={inline.publish}
-          unpublished={toPublish}
+          toPublish={toPublish}
           // A refusal that names the field is said at the field, the only one there is: no strip of links.
           notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}
         >

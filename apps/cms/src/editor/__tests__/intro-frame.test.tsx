@@ -11,10 +11,11 @@ const rows = vi.hoisted(() => ({ status: null as unknown, published: 1 }));
 const refresh = vi.hoisted(() => vi.fn());
 const openSingletonAction = vi.hoisted(() => vi.fn());
 const requestPublishAction = vi.hoisted(() => vi.fn());
+const requestUnpublishAction = vi.hoisted(() => vi.fn(async () => ({ requestId: '00000000-0000-4000-8000-0000000000d7' })));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(async (_id: string, version: number) => ({ ok: true, version: version + 1 })), loadDraftAction: vi.fn(), restoreRevisionAction: vi.fn(), openSingletonAction }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction, requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction, requestUnpublishAction, requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
@@ -106,6 +107,23 @@ describe('an introduction in its frame', () => {
     await type('Við hjálpum þér');
     const birta = button('Birta inngang')!;
     expect(birta.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('„Taka af vef…“ in its „Meira“ can be asked and confirmed while a delivery is retried', async () => {
+    const retrying = { ...LIVE, sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true } as PublicationStatusRow;
+    await render({ initialStatus: retrying });
+    const more = [...container.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? '').startsWith(t.entries.bar.more))!;
+    await act(async () => void more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    await wait();
+    const item = [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(t.publish.unpublishMenu))!;
+    expect(item.hasAttribute('data-disabled')).toBe(false);
+    await act(async () => item.click());
+    await wait();
+    const confirm = [...document.body.querySelectorAll<HTMLButtonElement>('[data-testid="unpublish-dialog"] button')].find((b) => b.textContent === t.publish.unpublishConfirmButton)!;
+    expect(confirm.disabled).toBe(false);
+    await act(async () => confirm.click());
+    await wait();
+    expect(requestUnpublishAction).toHaveBeenCalledWith(ENTRY);
   });
 
   it('hides them with no site, once everything is published', async () => {
