@@ -112,7 +112,7 @@ describe('the account page in a tenant', () => {
   });
 
   it('is named in the browser title as the tenant\'s other pages are', async () => {
-    expect(await generateMetadata({ params: Promise.resolve({ tenant: 'acme' }) })).toEqual({ title: `${t.account.title} | Acme Vefstjórn` });
+    expect(await generateMetadata({ params: Promise.resolve({ tenant: 'acme' }) })).toEqual({ title: `${t.account.title} | Vefstjórn` });
   });
 });
 

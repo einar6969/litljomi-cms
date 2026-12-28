@@ -32,7 +32,7 @@ describe('tort module', () => {
   it('declares the tenant, locale, eight types and which are single pages', () => {
     expect(tort.tenant).toBe('tort');
     expect(tort.locale).toBe('is');
-    expect(tort.branding).toEqual({ name: 'TORT lögmenn', shortName: 'TORT' });
+    expect(tort.branding).toEqual({ name: 'TORT lögmenn' });
     expect(tort.types.map((t) => t.name)).toEqual(TYPES);
     expect(structureItems(tort).map((s) => s.type)).toEqual(['lawyer', 'staff', 'practice-area', 'practice-page', 'home', 'about', 'privacy', 'contact']);
     expect(TYPES.filter((t) => isSingleton(tort, t))).toEqual(SINGLETONS);

@@ -287,7 +287,7 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
 
   it('names the page by its label without reading anything', async () => {
     const metadata = await generateMetadata({ params: Promise.resolve({ tenant: 'acme', type: 'news' }) });
-    expect(metadata.title).toContain('Fréttir');
+    expect(metadata.title).toBe('Fréttir | Vefstjórn');
     expect(rows.tables).toEqual([]);
     expect(rows.rpcs).toEqual([]);
     expect(rows.getUser).toBe(0);

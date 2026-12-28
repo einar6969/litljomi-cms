@@ -15,6 +15,7 @@ import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
 import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
 import { t } from '@/i18n/is';
+import { entryName } from '@/lib/page-title';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { currentTenant, isActive, type MyTenant } from '@/lib/tenant';
@@ -41,10 +42,7 @@ const isObject = (value: unknown): value is Record<string, unknown> => typeof va
 export const storedData = (entry: EntryDetail): Record<string, unknown> => (isObject(entry.data) ? entry.data : {});
 
 /** An entry's name in the editor: its preview title, or "Án titils". */
-export const previewTitle = (type: ContentType, stored: Record<string, unknown>): string => {
-  const value = stored[type.preview.title];
-  return typeof value === 'string' && value !== '' ? value : t.entries.untitled;
-};
+export const previewTitle = (type: ContentType, stored: Record<string, unknown>): string => entryName(stored[type.preview.title]);
 
 /**
  * The entry a URL names and its draft, read once per request for the page and its title, under the
