@@ -29,8 +29,8 @@ const INTRO = 'Introduction';
 const SITE_NAME = 'Site name';
 
 const state = (page: Page) => page.getByTestId('publish-state');
-/** The state's detail, in the history panel (Phase C). */
-const detail = async (page: Page) => (await openHistory(page)).getByTestId('publish-detail');
+/** What the newest row of the history says of the site (decision 111). */
+const newest = async (page: Page) => (await openHistory(page)).getByTestId('version-state');
 
 /**
  * Opens a demo singleton and returns its entry id. One that has its entry shows the form at the
@@ -103,7 +103,7 @@ test('a singleton shown on a shared page: publish and withdrawal confirmed there
   await expect(state(page)).toHaveText(t.publish.changed, CONFIRMED);
   await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
-  await expect(await detail(page)).toHaveText(t.publish.removedDetail);
+  await expect(await newest(page)).toHaveText(t.editor.history.notOnSite);
   await closeHistory(page);
   const gone = await sitePage('/events');
   expect(gone.status).toBe(200);
@@ -121,13 +121,14 @@ test('a singleton with no site integration: published but not confirmed, in word
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await page.getByRole('button', { name: t.publish.publish }).click();
   await expect(state(page)).toHaveText(t.publish.liveNothingChecked, CONFIRMED);
-  await expect(await detail(page)).toHaveText(t.publish.liveNothingCheckedDetail);
+  await expect(page.getByTestId('pub-site')).toContainText(t.publish.liveNothingCheckedDetail);
+  await expect(await newest(page)).toHaveText(t.editor.history.notChecked);
   await closeHistory(page);
   await expect(page.getByText(t.publish.live)).toHaveCount(0);
 
   // Withdrawn again, so the demo tenant's overview is as other specs expect it; never "Tekið af vef".
   await unpublishFromBar(page);
   await expect(state(page)).toHaveText(t.publish.removedNothingChecked, CONFIRMED);
-  await expect(await detail(page)).toHaveText(t.publish.removedNothingCheckedDetail);
+  await expect(await newest(page)).toHaveText(t.publish.controls.notConfirmed);
   await closeHistory(page);
 });

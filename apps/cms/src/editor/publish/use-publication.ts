@@ -5,8 +5,9 @@ import type { PublishPreparation } from '@/editor/autosave';
 import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { usePolled } from '../media/use-polled';
 import { nextPollDelay } from './poll-schedule';
-import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
+import { answers, displayState, endedBeforeCommit, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
 
 export type PublicationOptions = {
   entryId: string;
@@ -35,6 +36,16 @@ export type PublicationOptions = {
    * reads it first, as before. Either way the page then reads it itself until the state is final.
    */
   initialStatus?: PublicationStatusRow | null;
+  /**
+   * The entry's last committed request as the page read it (`api.entry_history`'s `site`; null: none
+   * was ever committed), for when the newest request ended before its commit. Undefined when it was not read.
+   */
+  initialSite?: PublicationStatusRow | null;
+  /**
+   * Reads that request again (decision 111.4): when a request sent from this page ends before its commit,
+   * and on until its state is final. Without it the site is then unknown, for a caller that doesn't show it.
+   */
+  loadSite?: (entryId: string, tenantId?: string) => Promise<PublicationStatusRow | null>;
   publish?: typeof requestPublishAction;
   /**
    * The form's autosave, asked before a publish request (2026-12-11): it saves what is pending or
@@ -162,7 +173,7 @@ export type Publication = {
   redelivering: boolean;
   /** A status read has answered (the server's or this page's). */
   loaded: boolean;
-  /** The last committed request this page saw decided: what the site was last known to show. */
+  /** The last committed request, decided or not; null when none is known, and from a send until its answer. */
   siteRow: PublicationStatusRow | null;
   /** The draft version that is published now, as this page knows it; null when none is. */
   publishedVersion: number | null;
@@ -201,16 +212,14 @@ export function usePublication({
   loadDraftStatus = loadEntryDraftStatus,
   onSiteChange,
   initialStatus,
+  initialSite,
+  loadSite,
 }: PublicationOptions): Publication {
   const [row, setRow] = useState<PublicationStatusRow | null>(initialStatus ?? null);
-  // What the site was last known to show, for when a later request ends before its commit and so says
-  // nothing of it: the last committed request this page read, if its state was decided; null when
-  // that one was still undecided, none was read (the view shows only the newest request, and no read
-  // gives the latest committed one), or this page has sent a request since: then nothing of the site
-  // is known, and nothing is said of it.
-  const [siteRow, setSiteRow] = useState<PublicationStatusRow | null>(() =>
-    initialStatus && initialStatus.status === 'committed' && isFinal(displayState(initialStatus)) ? initialStatus : null,
-  );
+  // The last committed request this page was told of, for when a later one ends before its commit and so
+  // says nothing of the site (the status view shows only the newest). Undefined when it is not known:
+  // it was not read, or this page has sent a request since, which may have changed it.
+  const [committedRow, setCommittedRow] = useState<PublicationStatusRow | null | undefined>(() => (initialStatus?.status === 'committed' ? initialStatus : initialSite));
 
   // False until a status read has answered, the server's or this page's own: until then nothing is
   // claimed (probe §14, 10).
@@ -305,9 +314,8 @@ export function usePublication({
       if (cancelled) return;
       const waitingFor = awaitingRef.current;
       const nextState = next ? displayState(next, { fieldLabels: labelsRef.current }) : null;
-      // A request that ended before its commit is final, and the reading stops: the view shows only the
-      // newest request, so a committed one still undecided behind it can't be followed, and the site is
-      // then unknown (`siteRow` null), which is what the controls say.
+      // A request that ended before its commit is final, and this reading stops: the view shows only the
+      // newest request. The committed one behind it is read by itself (`site` below).
       const settled = next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!);
       // A publish (or a send again) is decided at its commit: the entry is published at its version
       // from then on, while the reading goes on until the site's proof (stage 6: a republish reads
@@ -339,8 +347,7 @@ export function usePublication({
       if (next !== undefined) {
         setRow(next);
         setLoaded(true);
-        // What the site was last known to show: a committed request whose state is decided.
-        if (next && next.status === 'committed') setSiteRow(nextState && isFinal(nextState) ? next : null);
+        if (next?.status === 'committed') setCommittedRow(next);
       }
       if (decided && next) {
         setPublished(next.action !== 'unpublish');
@@ -383,7 +390,7 @@ export function usePublication({
   const send = useCallback(
     async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null, action: RequestAction = 'publish'): Promise<boolean> => {
       // Truth first: from here what the site last showed may change, so it is no longer claimed.
-      setSiteRow(null);
+      setCommittedRow(undefined);
       setBusy(true);
       setSending(action);
       setNotice(null);
@@ -447,6 +454,16 @@ export function usePublication({
   }, [prepare, send, publish, entryId, version]);
 
   const answering = row && answers(row, awaiting) ? row : null;
+  // The newest request ended before its commit: the committed one behind it is what the site shows, so it
+  // is read, unless it is known, and followed until its state is final (decision 111.4), on the same
+  // schedule. The key makes an answer to an older question void: another request sent, or answered.
+  const ended = loadSite !== undefined && sending === null && answering !== null && endedBeforeCommit(answering) ? answering.request_id : '';
+  const { value: site } = usePolled<PublicationStatusRow | null | undefined>(async () => loadSite?.(entryId, tenantId), {
+    run: 0,
+    initial: committedRow,
+    pace: (known) => (ended !== '' && (known === undefined || (known !== null && !isFinal(displayState(known)))) ? 'soon' : false),
+    key: ended,
+  });
   // The worker has decided this page's request (committed or not): later edits may be saved again.
   const decided = answering !== null && answering.status !== 'pending' && answering.status !== 'validating';
   useEffect(() => {
@@ -540,7 +557,7 @@ export function usePublication({
     redelivering,
     publishedVersion,
     loaded,
-    siteRow,
+    siteRow: site ?? null,
     publishNow,
     unpublishNow,
     redeliverNow,

@@ -32,7 +32,7 @@ import { DEMO_SITE_URL } from './support/demo-site';
 import { apiRows, editorHeadersOf } from './support/editor-api';
 import { CMS_URL, requireLoopback, SUPABASE_URL } from './support/local';
 import { PERSONA_EMAILS } from './support/personas';
-import { openHistory, unpublishFromBar } from './support/entry-bar';
+import { openHistory, openVersion, RESTORED, unpublishFromBar } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { signIn, submitSignIn } from './support/sign-in';
 import { expect, newLoopbackContext, test } from './support/test';
@@ -440,11 +440,11 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
     await shoot(page, 'history');
 
-    await revisions.nth(1).getByRole('button', { name: t.editor.history.restore }).click();
-    await expect(page.getByText(t.editor.history.confirm)).toBeVisible();
-    await shoot(page, 'history-confirm');
-    await page.getByRole('button', { name: t.editor.history.confirmRestore }).click();
-    await expect(page.getByText(t.editor.history.restored)).toBeVisible(SAVED);
+    const restore = (await openVersion(page, revisions.nth(1))).getByRole('button', { name: t.editor.history.restore });
+    await expect(restore).toBeVisible();
+    await shoot(page, 'history-version');
+    await restore.click();
+    await expect(page.getByText(RESTORED)).toBeVisible(SAVED);
     await shoot(page, 'form-restored');
 
     await unpublishFromBar(page);

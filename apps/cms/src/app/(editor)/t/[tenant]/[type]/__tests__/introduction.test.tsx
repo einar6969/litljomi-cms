@@ -20,7 +20,7 @@ vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined })
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ openSingletonAction: vi.fn(), createEntryAction: vi.fn() }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { entryId: string; userId: string; restored: boolean; fixedHeading: string; inline?: { publish: string }; initialData: { text?: string } }) => (
+  EntryForm: (p: { entryId: string; userId: string; restored: string | null; fixedHeading: string; inline?: { publish: string }; initialData: { text?: string } }) => (
     <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-name={p.fixedHeading} data-publish={p.inline?.publish}>
       {p.initialData.text}
     </div>
@@ -32,12 +32,14 @@ const INTRO = '00000000-0000-4000-8000-0000000000e9';
 const ROW = { id: '00000000-0000-4000-8000-0000000000e1', slug: null, title: 'Skaðabótaréttur', status: 'draft', updated_at: '2026-11-03T12:00:00Z' };
 const detail = (over: Record<string, unknown> = {}) => ({ tenant_id: TENANT.id, type: 'lead', slug: null, data: { text: 'Við hjálpum' }, schema_version: 2, draft_version: 3, published_draft_version: null, first_published_at: null, status: 'draft', singleton: true, ...over });
 
+const HISTORY = { items: [{ id: 'q1', action: 'publish', revision_id: 'rev-1', at: '2026-12-21T16:31:00Z' }], next: null, site: null, draft: null };
 const db = vi.hoisted(() => ({ user: { id: 'u1' } as { id: string } | null, intro: [] as { id: string }[], introError: null as { code: string } | null, list: [] as unknown[], detail: null as unknown, rpcs: [] as string[] }));
 vi.mock('@/lib/supabase/server', () => ({
   createEditorClient: vi.fn(async () => ({
     auth: { getUser: async () => ({ data: { user: db.user }, error: db.user ? null : { name: 'AuthSessionMissingError' } }) },
     rpc: async (name: string) => {
       db.rpcs.push(name);
+      if (name === 'entry_history') return { data: HISTORY, error: null };
       return { data: db.detail, error: null, status: 200 };
     },
     from: (table: string) => {
@@ -75,7 +77,7 @@ afterEach(() => vi.restoreAllMocks());
 describe('an introduction over its list', () => {
   it('is the page’s own form, under its own name and publish words, between the heading and the rows', async () => {
     const html = await render();
-    expect(html).toContain(`data-form="${INTRO}" data-user="u1" data-restored="false" data-name="Inngangur að starfssviðum" data-publish="Birta inngang"`);
+    expect(html).toContain(`data-form="${INTRO}" data-user="u1" data-restored="null" data-name="Inngangur að starfssviðum" data-publish="Birta inngang"`);
     expect(html.indexOf('<h1>')).toBeLessThan(html.indexOf('data-form'));
     expect(html.indexOf('data-form')).toBeLessThan(html.indexOf('entry-search'));
     expect(html).toContain('Skaðabótaréttur');
@@ -87,8 +89,8 @@ describe('an introduction over its list', () => {
     expect(await render()).toContain(`data-form="${INTRO}"`);
   });
 
-  it('says so after a restore from its history, which reopens this address with the marker', async () => {
-    expect(await render('area', { restored: '1' })).toContain('data-restored="true"');
+  it('says so after a restore from its history, which reopens this address with the version restored', async () => {
+    expect(await render('area', { restored: 'rev-1' })).toContain('data-restored="2026-12-21T16:31:00Z"');
   });
 
   it('is on its own list alone', async () => {

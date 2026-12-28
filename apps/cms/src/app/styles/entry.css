@@ -791,18 +791,16 @@
     outline-offset: 2px;
   }
 
-  /* The history panel's top: the state and what it means. */
-  .hist-state {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 8px;
-  }
-
+  /* The history („Fyrri útgáfur“, RevisionHistory): its rows are `.rev`, below. */
   .hist {
     display: flex;
     flex-direction: column;
     gap: 18px;
+  }
+
+  /* While a version is open in its place it stays, out of sight (over the `display` above). */
+  .hist[hidden] {
+    display: none;
   }
 
   .hist h3 {
@@ -894,12 +892,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* A publication reads as a line of a log under its day: when, who, and the quiet restore icon at the
-     right, level with them however far a name wraps. The question opens under all three. */
+  /* A row of the history under its day: when, then what changed and who, all of it the button that
+     opens the version; its repeats under that, a button of their own. */
   .rev {
     display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) 44px;
-    align-items: start;
+    grid-template-columns: 46px minmax(0, 1fr);
     column-gap: 8px;
     border-top: 1px solid var(--border);
     line-height: 20px;
@@ -909,48 +906,160 @@
     padding: 12px 0;
   }
 
-  .rev-what {
-    display: flex;
-    flex-wrap: wrap;
+  /* A withdrawal: on grey a little wider than the column, with nothing to open. */
+  .rev[data-off] {
+    margin: 0 -10px;
+    padding: 0 10px;
+    border-top-color: transparent;
+    border-radius: var(--r-control);
+    background: var(--subtle);
+  }
+
+  .rev[data-off] + .rev {
+    border-top-color: transparent;
+  }
+
+  .rev-open {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16px;
     align-items: center;
-    justify-content: space-between;
-    gap: 4px 8px;
-    padding: 10px 0;
+    column-gap: 8px;
+    width: 100%;
     min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-weight: 400;
+    text-align: left;
   }
 
-  /* A name is the account's own writing, up to 80 characters. */
-  .rev-by {
-    min-width: 0;
-    color: var(--ink-muted);
-    font-size: 13px;
-    overflow-wrap: anywhere;
-  }
-
-  /* 44 px at every width. Its icon stands under the panel's close icon. */
-  .rev-restore {
-    width: 44px;
-    height: 44px;
-    margin-right: calc(var(--icon-btn) / 2 - 26px);
-    justify-self: end;
-  }
-
-  /* Inside the button, clear of the hairlines. */
-  .rev-restore:focus-visible {
+  /* Inside the row, clear of the hairlines. */
+  .rev-open:focus-visible {
     outline-offset: -2px;
   }
 
-  .rev-restore:disabled {
-    background: transparent;
-    color: var(--ink-subtle);
+  .rev-open > .ic {
+    color: var(--ink-muted);
   }
 
-  .rev-ask {
-    grid-column: 1 / -1;
+  .rev-says {
     display: flex;
     flex-direction: column;
-    gap: 8px;
-    padding: 4px 0 8px;
+    align-items: flex-start;
+    gap: 1px;
+    min-width: 0;
+    padding: 12px 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rev-what {
+    display: inline-flex;
+    gap: 7px;
+    font-weight: 500;
+  }
+
+  .rev-what > .ic {
+    margin-top: 2px;
+  }
+
+  .rev-what [data-quiet] {
+    color: var(--ink-muted);
+    font-weight: 400;
+  }
+
+  .rev-open:hover .rev-what > span > :not([data-quiet]) {
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+
+  /* A name is the account's own writing, up to 80 characters. */
+  .rev-by,
+  .rev-note {
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .rev-says > .pill {
+    margin-top: 7px;
+  }
+
+  .rev-says > .pill + .rev-note {
+    margin-top: 5px;
+  }
+
+  .rev-confirmed {
+    display: flex;
+    gap: 6px;
+    margin-top: 5px;
+  }
+
+  .rev-confirmed > .ic {
+    flex: none;
+    margin-top: 1px;
+  }
+
+  .rev-again {
+    grid-column: 2;
+    margin-top: -8px;
+    padding-bottom: 8px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .rev-again > button {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+  }
+
+  .rev-again > button:hover {
+    color: var(--ink);
+  }
+
+  .rev-again > ul {
+    margin: 2px 0 4px 6px;
+    padding-left: 12px;
+    border-left: 1.5px solid var(--border-strong);
+  }
+
+  .rev-again li {
+    display: flex;
+    gap: 10px;
+    padding: 5px 0;
+  }
+
+  .rev-again li > time {
+    flex: none;
+  }
+
+  .rev-again li > span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .rev-again {
+      margin-top: 0;
+      padding-bottom: 4px;
+    }
+
+    .rev-again > button {
+      min-height: 44px;
+    }
+  }
+
+  .hist-older {
+    align-self: center;
   }
 
   .compare {

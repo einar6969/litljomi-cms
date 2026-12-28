@@ -453,8 +453,14 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     }
     for (const [i, id] of [...ids, randomUUID()].entries()) {
       await ownerQuery(
-        `insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at)
-         select tenant_id, entry_id, version, schema_version, data, title, $2, now() - make_interval(days => $3, hours => $3) from cms.drafts where entry_id = $1 and tenant_id = $4`,
+        // Each with a title of its own, so no two fold into one row of the history (decision 111).
+        `with revision as (
+           insert into cms.revisions (tenant_id, entry_id, draft_version, schema_version, data, title, requested_by, committed_at)
+           select tenant_id, entry_id, version, schema_version, data || jsonb_build_object('title', 'Eldri titill ' || $3::int), title, $2, now() - make_interval(days => $3, hours => $3) from cms.drafts where entry_id = $1 and tenant_id = $4
+           returning id, tenant_id, entry_id, draft_version, requested_by, committed_at
+         )
+         insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id)
+         select tenant_id, entry_id, 'publish', draft_version, requested_by, committed_at, 'committed', id from revision`,
         [entryId, id, i + 1, TENANT.demo],
       );
     }

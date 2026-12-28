@@ -5,12 +5,17 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
+import type { VersionComparisonProps } from '../form/VersionComparison';
+import { historyPage, version } from './history-fixtures';
 
 const actions = vi.hoisted(() => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({ auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) } }) }));
+
+const comparison = vi.hoisted(() => ({ props: null as unknown }));
+vi.mock('../form/VersionComparison', () => ({ VersionComparison: (props: unknown) => ((comparison.props = props), null) }));
 
 const { EntryForm } = await import('../form/EntryForm');
 
@@ -45,7 +50,12 @@ afterEach(async () => {
 
 const $ = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
 const alert = () => container.querySelector<HTMLElement>('[role="alert"]');
-const restoreButton = () => document.body.querySelector<HTMLButtonElement>('.rev-restore');
+/** What the form tells the version opened, from which a restore starts. */
+const opened = () => comparison.props as VersionComparisonProps;
+const openVersion = async () => {
+  await openHistory();
+  await act(async () => document.body.querySelector<HTMLButtonElement>('.rev-open')!.click());
+};
 const button = (name: string) => [...document.body.querySelectorAll('button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === name);
 /** Opens the history panel (Phase C: a dialog, portalled to the body). */
 const openHistory = async () => act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
@@ -59,7 +69,7 @@ async function type(input: HTMLInputElement | HTMLTextAreaElement, text: string)
   });
 }
 
-const REVISION = { id: '00000000-0000-4000-8000-0000000000d1', committedAt: '2026-11-01T09:05:00Z', by: '00000000-0000-4000-8000-0000000000b1', mine: true, current: true };
+const HISTORY = historyPage([version('q1', '2026-11-01T09:05:00Z', { actor: '00000000-0000-4000-8000-0000000000b1', published: true })]);
 
 async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þeirra titill', excerpt: 'Inngangur' }) {
   actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'version_conflict' });
@@ -74,7 +84,7 @@ async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þei
         titleKey="title"
         initialData={{ title: 'Upphaf', excerpt: 'Inngangur' }}
         initialVersion={3}
-        revisions={[REVISION]}
+        history={HISTORY}
       />,
     ),
   );
@@ -203,38 +213,36 @@ describe('the conflict view (M2-11)', () => {
   });
 });
 
-// M2-16: restore follows the form's version and state like publishing does.
-describe('restore in the form (M2-16)', () => {
-  it('restore is disabled during the conflict, then restores at the version the form continues from', async () => {
+// Decision 111.2: a restore starts from the version opened, which follows the form's state.
+describe('a version opened from the form', () => {
+  it('knows that the form can’t save on top of what it has, and that it can again once the conflict is settled', async () => {
     await renderInConflict();
-    const h = t.editor.history;
-    await openHistory();
-    expect(restoreButton()?.disabled).toBe(true);
+    await openVersion();
+    expect(opened()).toMatchObject({ entryId: ENTRY, version: { revision_id: 'rev-q1' }, blocked: true });
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await act(async () => button(r.keepMine)!.click());
     await pause(0);
-    expect(restoreButton()?.disabled).toBe(false);
-    actions.restoreRevisionAction.mockReturnValueOnce(new Promise(() => {}));
-    await act(async () => restoreButton()!.click());
-    await act(async () => button(h.confirmRestore)!.click());
-    expect(actions.restoreRevisionAction).toHaveBeenCalledExactlyOnceWith(ENTRY, REVISION.id, 6);
+    expect(opened().blocked).toBe(false);
   });
 
-  it('restore waits while an edit is not saved yet', async () => {
-    await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} revisions={[REVISION]} />),
-    );
+  it('knows of an edit not saved yet, and saves it when asked to settle', async () => {
+    await act(async () => root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} history={HISTORY} />));
     await type($<HTMLInputElement>('#field-title')!, 'Óvistað');
-    await openHistory();
-    await act(async () => restoreButton()!.click());
-    expect(document.body.textContent).toContain(t.editor.history.unsaved);
-    expect(actions.restoreRevisionAction).not.toHaveBeenCalled();
+    await openVersion();
+    expect(opened().unsaved).toBe(true);
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 4 });
+    let settled: boolean | undefined;
+    await act(async () => void (settled = await opened().settle()));
+    expect(settled).toBe(true);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Óvistað' }, USER);
+    expect(opened().unsaved).toBe(false);
   });
 
-  it('says once that an older publication was restored, when the page was opened after a restore', async () => {
+  it('says once which version was restored, when the page was opened after a restore', async () => {
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
     await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={4} restored />),
+      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={4} restored="2026-12-21T16:31:00Z" />),
     );
-    expect([...container.querySelectorAll('[role="status"]')].map((e) => e.textContent)).toContain(t.editor.history.restored);
+    expect([...container.querySelectorAll('[role="status"]')].map((e) => e.textContent)).toContain('Útgáfan frá 21. des. kl. 16:31 er komin í uppkastið. Birtu til að setja hana á vefinn.');
   });
 });

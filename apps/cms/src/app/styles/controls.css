@@ -867,6 +867,21 @@
     padding: 0 12px 0 8px;
   }
 
+  /* A step with a heading of its own: it stands under the way back, across the head. */
+  .dlg-head[data-titled] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 12px;
+  }
+
+  .dlg-head[data-titled] > .dlg-back {
+    justify-self: start;
+  }
+
+  .dlg-head[data-titled] > .dlg-title {
+    grid-area: 2 / 1 / auto / -1;
+  }
+
   /* Things to choose from: white surfaces on the editor's grey, up to 1180 px; the whole screen below
      768 px. */
   .dlg-collection {

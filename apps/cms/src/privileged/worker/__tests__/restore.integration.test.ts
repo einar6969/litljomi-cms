@@ -16,7 +16,8 @@ import { PERSONAS, TENANT } from '../../../../../../tests/integration/src/fixtur
 import { closeAll, ownerQuery, withTx } from '../../../../../../tests/integration/src/sql.ts';
 import { buildRelease } from '../build-release';
 import { processRequestById } from '../process-request';
-import { loadRevisionHistory, restoreRevision } from '@/editor/server/restore-revision';
+import { readHistory } from '@/editor/revisions';
+import { restoreRevision } from '@/editor/server/restore-revision';
 
 let editor: SupabaseClient<any, 'api'>;
 let other: SupabaseClient<any, 'api'>;
@@ -110,12 +111,12 @@ describe('restore from a revision (M2-16)', () => {
     expect(before.map((r) => r.data)).toEqual([v1, v2]);
     const [rev1, rev2] = before;
 
-    // The history: newest first, the editor's own, the published one marked.
+    // The history: newest first, who asked, the published one marked, and what changed.
     const me = await userIdOf(editor);
-    const history = await loadRevisionHistory(editor, TENANT.demo, id, me);
-    expect(history).toEqual([
-      { id: rev2!.id, committedAt: expect.any(String), by: me, mine: true, current: true },
-      { id: rev1!.id, committedAt: expect.any(String), by: me, mine: true, current: false },
+    const history = await readHistory(editor, TENANT.demo, id);
+    expect(history?.items).toMatchObject([
+      { action: 'publish', revision_id: rev2!.id, actor: me, published: true, first: false, fields: ['body', 'title'], restored_from: null },
+      { action: 'publish', revision_id: rev1!.id, actor: me, published: false, first: true, fields: null },
     ]);
 
     // Restore v1: a normal versioned save of its data into the draft.
@@ -143,6 +144,8 @@ describe('restore from a revision (M2-16)', () => {
     expect(after).toHaveLength(3);
     const rev3 = after[2]!;
     expect(rev3).toMatchObject({ draft_version: version + 1, schema_version: 2, data: v1 });
+    // Published as it was restored: the history says from which version.
+    expect((await readHistory(editor, TENANT.demo, id))?.items[0]).toMatchObject({ revision_id: rev3.id, restored_from: { revision_id: rev1!.id } });
     expect([rev1!.id, rev2!.id]).not.toContain(rev3.id);
 
     const result = await buildRelease(TENANT.demo);
@@ -163,7 +166,7 @@ describe('restore from a revision (M2-16)', () => {
     const listed = await other.from('revision_list').select('id').eq('id', rev!.id);
     expect(listed.error).toBeNull();
     expect(listed.data).toEqual([]);
-    expect(await loadRevisionHistory(other, TENANT.demo, id, await userIdOf(other))).toEqual([]);
+    expect(await readHistory(other, TENANT.demo, id)).toBeNull();
     expect(await restoreRevision(other, id, rev!.id, version)).toEqual({ ok: false, code: 'error' });
 
     // Nor can a revision of one entry be restored into another entry.

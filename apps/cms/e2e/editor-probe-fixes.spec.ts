@@ -75,7 +75,8 @@ test.describe('A10: editor fixes from the probe', () => {
     await page.getByLabel('Location').fill(`Staður ${run()}`);
     await saved(page);
     await expect(state(page)).toHaveText(t.publish.changed);
-    await expect((await openHistory(page)).getByTestId('publish-detail')).toHaveText(t.publish.changedDetail);
+    // The history speaks of what is published, not of the draft.
+    await expect((await openHistory(page)).getByTestId('version-state')).toHaveText(t.editor.history.current);
     await page.reload();
     await expect(state(page)).toHaveText(t.publish.changed, CONFIRMED);
 

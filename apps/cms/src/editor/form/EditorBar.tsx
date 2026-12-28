@@ -13,6 +13,7 @@ import { StatusBadge } from '@/ui/StatusBadge';
 import type { Controls, Mark } from '../publish/controls';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
+import type { HistoryFrame } from './RevisionHistory';
 
 /** How long „Birt á vef“'s three steps stay, all done, once this page saw the entry go live. */
 const DONE_MS = 2000;
@@ -201,8 +202,8 @@ type BarProps = {
   /** True while the form cannot publish or preview what is on the screen. */
   blocked: boolean;
   preview: PreviewOptions;
-  /** The history panel's content (the state's detail and the revisions), given its `lock`. */
-  history: (lock: (locked: boolean) => void) => ReactNode;
+  /** The history panel (RevisionHistory), given what frames it here. */
+  history: (frame: HistoryFrame) => ReactNode;
   /** The entry's address on the site, for „Afrita slóð“ while it is published; null when it has none. */
   siteUrl: string | null;
   /** The question „Taka af vef…“ asks, given its close. */
@@ -247,7 +248,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   const [open, setOpen] = useState<Open>(null);
   const historyButton = useRef<HTMLButtonElement>(null);
   // „Birting“ opens from the pill or from the phone's summary line; the focus goes back to the one used,
-  // also after „Fyrri birtingar“ in it opened the history.
+  // also after „Fyrri útgáfur“ in it opened the history.
   const pillButton = useRef<HTMLButtonElement>(null);
   const summaryButton = useRef<HTMLButtonElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
@@ -529,21 +530,16 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
           )}
         </Dialog>
       ) : null}
-      {open === 'history' ? (
-        <Dialog
-          title={t.editor.history.title}
-          sub={scope?.name}
-          shape="panel"
-          onClosed={() => {
-            historyReturn.current = null;
-            setOpen(null);
-          }}
-          returnFocus={historyReturn.current ? historyReturn : historyButton}
-          testId="history-panel"
-        >
-          {(_close, lock) => history(lock)}
-        </Dialog>
-      ) : null}
+      {open === 'history'
+        ? history({
+            sub: scope?.name ?? title,
+            onClosed: () => {
+              historyReturn.current = null;
+              setOpen(null);
+            },
+            returnFocus: historyReturn.current ? historyReturn : historyButton,
+          })
+        : null}
       {open === 'unpublish' ? (
         <Dialog title={about(t.publish.unpublish)} icon={{ name: 'eyeOff' }} onClosed={() => setOpen(null)} returnFocus={menuTrigger} testId="unpublish-dialog">
           {unpublishQuestion}

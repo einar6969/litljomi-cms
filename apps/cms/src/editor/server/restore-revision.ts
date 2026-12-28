@@ -1,35 +1,11 @@
 import 'server-only';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { HISTORY_COLUMNS, HISTORY_LIMIT, toSummary, type HistoryRow, type RevisionSummary } from '../revisions';
 import { loadEntryContext } from './entry-context';
 import { upcastAndSave, type UpdateDraftSchemaResult } from './update-draft-schema';
-
-export type { RevisionSummary };
-export { HISTORY_LIMIT };
 
 export type RestoreRevisionResult = UpdateDraftSchemaResult;
 
 type RevisionRow = { tenant_id: string; entry_id: string; data: unknown; schema_version: number };
-
-/**
- * An entry's published revisions, newest first, read from `api.revision_list` with the editor's
- * own session (RLS: members of the entry's tenant only), filtered to the tenant the page resolved.
- * Who published each is the account's id and whether it is the reader; the panel asks for the others'
- * names when it opens (form/publisher-loader). `userId` is the reader, as Supabase Auth verified them for this request (`requireUserId`), so
- * the history asks Auth nothing itself. A database error is thrown.
- */
-export async function loadRevisionHistory(client: SupabaseClient, tenantId: string, entryId: string, userId: string): Promise<RevisionSummary[]> {
-  const { data, error } = await client
-    .from('revision_list')
-    .select(HISTORY_COLUMNS)
-    .eq('entry_id', entryId)
-    .eq('tenant_id', tenantId)
-    .order('committed_at', { ascending: false })
-    .order('id', { ascending: false })
-    .limit(HISTORY_LIMIT);
-  if (error) throw new Error(`revision_list: ${error.code}`);
-  return (data as HistoryRow[]).map((r) => toSummary(r, userId));
-}
 
 /**
  * Restore from a revision (spec §5.5 "copies its data into the draft (a normal versioned save).

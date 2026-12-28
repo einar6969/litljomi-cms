@@ -11,6 +11,7 @@ import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
+import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
 import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
 import { t } from '@/i18n/is';
@@ -26,7 +27,6 @@ import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-d
 import { featureEnabled } from './feature-switch';
 import { entrySiteLink, readSiteBase } from './site-link';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
-import { loadRevisionHistory } from './restore-revision';
 
 // An entry's editor, for the two addresses that show it: the entry's own
 // (`/t/<tenant>/<type>/<key>`) and, for a singleton type, the type's (`/t/<tenant>/<type>`). Both
@@ -94,8 +94,8 @@ type EditorProps = {
   userId: string;
   /** The entry, from `loadEntry` for this tenant and type. */
   loaded: LoadedEntry;
-  /** Whether the page was opened again after a restore from the history (`RESTORED_PARAM`). */
-  restored: boolean;
+  /** What the address says was restored (`RESTORED_PARAM`), as it stands there: a version's id after a restore. */
+  restored: unknown;
 };
 
 /**
@@ -106,8 +106,8 @@ type EditorProps = {
  */
 async function readForm({ tenant, type, client, userId, loaded, restored }: EditorProps) {
   const { id: entryId, entry } = loaded;
-  const [revisions, initialStatus, siteBase, autoReleases, sendAgain] = await Promise.all([
-    loadRevisionHistory(client, tenant.id, entryId, userId),
+  const [history, initialStatus, siteBase, autoReleases, sendAgain] = await Promise.all([
+    readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
@@ -125,8 +125,9 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     published,
     publishedVersion: entry.published_draft_version ?? null,
     sameAsPublished: entry.status === 'published' && entry.draft_version !== entry.published_draft_version,
-    revisions,
-    restored,
+    history,
+    // Only one of the entry's own versions, by its own time: anything else in the address says nothing.
+    restored: (typeof restored === 'string' && history?.items.find((item) => item.revision_id === restored)?.at) || null,
     initialStatus,
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
@@ -182,7 +183,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const { id: entryId, entry } = loaded;
   // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
   const trashed = entry.status === 'archived';
-  // M2-16: the published revisions, for the history and restore. Not read for an outdated draft,
+  // The history (decision 111), which a restore starts from. Not read for an outdated draft,
   // which shows no form until it is updated, nor for one in the trash.
   const outdated = entry.schema_version < type.version;
   const manifest = getModule(tenant.slug)!;
