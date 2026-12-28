@@ -15,7 +15,7 @@ const get = (query: string, headers: Record<string, string> = {}) =>
 const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 beforeEach(() => {
   errors.mockClear();
-  named.mockReset().mockResolvedValue({ ok: true, publishers: PUBLISHERS });
+  named.mockReset().mockResolvedValue({ ok: true, publishers: PUBLISHERS, savedBy: 'Jóna Jónsdóttir' });
 });
 
 describe('the publishers route', () => {
@@ -23,11 +23,19 @@ describe('the publishers route', () => {
     const response = await get(`?entry=${ENTRY}`, { 'sec-fetch-site': 'same-origin' });
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(await response.json()).toEqual({ publishers: PUBLISHERS });
-    expect(named).toHaveBeenCalledExactlyOnceWith('acme', ENTRY);
+    expect(await response.json()).toEqual({ publishers: PUBLISHERS, savedBy: 'Jóna Jónsdóttir' });
+    expect(named).toHaveBeenCalledExactlyOnceWith('acme', ENTRY, null);
+  });
+
+  it('passes on where the page starts, to the microsecond', async () => {
+    const at = '2026-12-01T10:00:00.123456+00:00';
+    await get(`?${new URLSearchParams({ entry: ENTRY, at, id: ENTRY }).toString()}`);
+    expect(named).toHaveBeenCalledExactlyOnceWith('acme', ENTRY, { at, id: ENTRY });
   });
 
   it.each([
+    ['half a place in the history', `?entry=${ENTRY}&id=${ENTRY}`, {}, 400],
+    ['a place that is no time', `?entry=${ENTRY}&at=now&id=${ENTRY}`, {}, 400],
     ['no entry', '', {}, 400],
     ['an entry that is no id', '?entry=frettir', {}, 400],
     ['a request another site started', `?entry=${ENTRY}`, { 'sec-fetch-site': 'cross-site' }, 403],
