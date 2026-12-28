@@ -9,7 +9,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { adminAuth, auth, brief, passwordSignIn, totp } from '../src/auth-api.ts';
 import { DEMO_SITE, PERSONAS, PERSONA_PASSWORD, TENANT, type PersonaName } from '../src/fixtures.ts';
-import { closeAll, ownerQuery } from '../src/sql.ts';
+import { closeAll, ownerQuery, withTx } from '../src/sql.ts';
 // Also: arrange-pages and clean-pages, the fixtures of console-pages.spec.ts (M4-05);
 // arrange-email-change, address-of <id> and remove-user <id>, those of sign-in-sessions.spec.ts (M5-03);
 // set-demo-site <on|off>, revoke-status-read and grant-status-read, those of the
@@ -17,9 +17,13 @@ import { closeAll, ownerQuery } from '../src/sql.ts';
 // auth.spec.ts (PW-03); invite-account, arrange-account and arrange-totp-admin, the accounts of
 // password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts;
 // arrange-workspace [slug], the tenant and the editor of workspace.spec.ts and introduction.spec.ts; supersede-publish <entry>, the
-// overview's longest message in design.spec.ts.
+// overview's longest message in design.spec.ts; set-switch <slug>:<feature>:<on|off>, a tenant's row of
+// stage 6's switches (stage6.spec.ts); look-stage6 <on|off> and age-file-change <asset>, the pictures of
+// stage 6 (e2e/look): the workspace tenant's site and switches, and a change to a file five minutes old.
 
 const { id } = PERSONAS.platform_admin;
+/** The workspace tenant's site for stage 6's pictures: a loopback address nothing listens at. */
+const LOOK_SITE = 'http://127.0.0.1:9';
 
 type Factor = { id: string; status: string };
 
@@ -136,7 +140,56 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     }
     await ownerQuery('insert into cms.memberships (tenant_id, user_id) values ($1, $2) on conflict do nothing', [tenant!.id, user.id]);
     await ownerQuery('update cms.entries set published_rev_id = null, published_draft_version = null, archived_at = now() where tenant_id = $1 and archived_at is null', [tenant!.id]);
+    // What the pictures of stage 6 turned on (look-stage6), should a run have been stopped before it turned it off.
+    await ownerQuery('update cms.sites set active = false where tenant_id = $1 and base_url = $2', [tenant!.id, LOOK_SITE]);
+    await ownerQuery(`delete from cms.feature_switches where tenant_id = $1 and feature in ('shared_releases', 'asset_undo')`, [tenant!.id]);
     return { email };
+  },
+
+  // A tenant's row of one of stage 6's switches. Only these two, and never a row for all tenants.
+  async 'set-switch'(arg = '') {
+    const [slug, feature, state] = arg.split(':');
+    if (!slug || (feature !== 'shared_releases' && feature !== 'asset_undo') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo>:<on|off>');
+    const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
+    if (!tenant) throw new Error(`no tenant ${slug}`);
+    await ownerQuery('delete from cms.feature_switches where tenant_id = $1 and feature = $2', [tenant.id, feature]);
+    if (state === 'on') await ownerQuery('insert into cms.feature_switches (feature, tenant_id) values ($1, $2)', [feature, tenant.id]);
+    return { [feature]: state === 'on' };
+  },
+
+  // The pictures of stage 6: the workspace tenant (dld) with an active site, so that what its published
+  // entries use is followed to a site, and both switches. Nothing listens at the site's address, and no
+  // release is built while it is on (the pictures only read); off, the site is inactive and the rows go.
+  async 'look-stage6'(state) {
+    if (state !== 'on' && state !== 'off') throw new Error('look-stage6 needs on or off');
+    const [tenant] = await ownerQuery<{ id: string }>(`select id from cms.tenants where slug = 'dld'`);
+    if (!tenant) throw new Error('no workspace tenant');
+    await ownerQuery(`delete from cms.feature_switches where tenant_id = $1 and feature in ('shared_releases', 'asset_undo')`, [tenant.id]);
+    if (state === 'off') {
+      await ownerQuery('update cms.sites set active = false where tenant_id = $1 and base_url = $2', [tenant.id, LOOK_SITE]);
+      return { on: false };
+    }
+    await ownerQuery(
+      `insert into cms.sites (tenant_id, base_url, revalidate_url, webhook_secret_ref, active)
+       select $1, $2, $2 || '/api/cms/revalidate', gen_random_uuid(), true
+       where not exists (select 1 from cms.sites where tenant_id = $1 and base_url = $2)`,
+      [tenant.id, LOOK_SITE],
+    );
+    await ownerQuery('update cms.sites set active = true where tenant_id = $1 and base_url = $2', [tenant.id, LOOK_SITE]);
+    await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('shared_releases', $1), ('asset_undo', $1)`, [tenant.id]);
+    return { on: true };
+  },
+
+  // A change to a file's details made six minutes ago: the trigger that owns its time takes the wall
+  // clock, so it is passed over for this one statement (the owner's, in its own transaction).
+  async 'age-file-change'(assetId) {
+    if (!assetId) throw new Error('age-file-change needs an asset id');
+    const rows = await withTx('owner', async (c) => {
+      await c.query('set local session_replication_role = replica');
+      return (await c.query(`update cms.assets set details_changed_at = now() - interval '6 minutes' where id = $1 and details_pending_since is not null returning id`, [assetId])).rows;
+    });
+    if (rows.length !== 1) throw new Error('the file has no change waiting');
+    return { aged: true };
   },
 
   // A real failed read for the overview, which reads on the server, where a browser route cannot

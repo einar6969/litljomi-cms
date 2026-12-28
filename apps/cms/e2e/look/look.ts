@@ -2,8 +2,11 @@
 import { join } from 'node:path';
 import { SESSION_DIR } from '../support/session';
 
-/** `asset`: a file the published project uses, so its panel shows the note about the site. */
-export type LookIds = { project: string; asset: string };
+/**
+ * `asset`: a file the published project uses, so its panel shows the note about the site; `pending`:
+ * another, with a change on its way to the site (stage 6).
+ */
+export type LookIds = { project: string; asset: string; pending: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');
