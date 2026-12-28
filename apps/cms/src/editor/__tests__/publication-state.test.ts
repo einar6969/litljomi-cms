@@ -112,6 +112,12 @@ describe('usagePill („Notkun“)', () => {
     expect(usagePill(used, read, proof([status({ content_proof: 'unconfirmed' })]))).toEqual({ label: t.publish.notConfirmed, tone: 'error' });
   });
 
+  it('for a change tried no more (left out), is the entry\'s own state, not „Á leiðinni“', () => {
+    const left = row({ state: 'unconfirmed', read_at: null });
+    expect(usagePill(used, left, proof([status({ omitted: true })]))).not.toEqual({ label: t.library.usage.pending, tone: 'pending' });
+    expect(usagePill(used, left, proof([status({ omitted: true })]))).toEqual(usagePill(used, undefined, proof([status({ omitted: true })])));
+  });
+
   it('is in a draft for a draft use, and never on the site when the status could not be read', () => {
     expect(usagePill({ entry_id: ENTRY, in_published: false }, row(), proof([status()]))).toEqual({ label: t.library.usage.draft, tone: 'neutral' });
     expect(usagePill(used, undefined, { ok: false, code: 'x' }).label).not.toBe(t.library.usage.live);

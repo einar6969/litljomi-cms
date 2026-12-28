@@ -127,7 +127,7 @@ const inTextField = (target: EventTarget | null) =>
  * focal point picker, its type, size, dimensions and upload date, a link to its original, its
  * default alt text, caption and credit saved together with one button, and the entries that use it,
  * and „Eyða" (H2: into the trash, refused while the file is in use). The focal point is saved on its
- * own. Both save through `saveAssetDetailsAction` (`api.save_asset_details`), which returns the version
+ * own. Both save through `saveAssetDetailsAction` (`api.save_asset_detail_fields`), which returns the version
  * the save produced. Alt text per use is edited in each entry's image field and is what the site
  * receives. A file the site shows says that a changed caption, credit or focal point reaches the site
  * at the next publish, or within minutes when the tenant's automatic releases are on (`autoReleases`).
@@ -208,7 +208,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
       ? use.state
       : reading.proof !== undefined
       ? usagePill({ entry_id: use.entryId, in_published: use.live }, fileState, { ok: true, value: reading.proof })
-      : use.live && fileState !== undefined && fileState.tracked && (fileState.state === 'pending' || fileState.state === 'problem' || fileState.state === 'unconfirmed') && fileState.read_at === null
+      : use.live && fileState !== undefined && fileState.tracked && (fileState.state === 'pending' || fileState.state === 'problem') && fileState.read_at === null
         ? usagePill({ entry_id: use.entryId, in_published: true }, fileState, { ok: false, code: 'unread' })
         : use.state;
 
@@ -262,7 +262,8 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const saveFocal = (next: FocalPoint | null) => save({ focal: next });
 
   const next: Texts = { alt: texts.alt.trim(), caption: texts.caption.trim(), credit: texts.credit.trim() };
-  const changedTexts = TEXT_FIELDS.filter((f) => next[f] !== saved[f]);
+  // Compared with the stored value trimmed, as the typed one is: stored whitespace alone is no change.
+  const changedTexts = TEXT_FIELDS.filter((f) => next[f] !== saved[f].trim());
   const saveTexts = () => save(Object.fromEntries(changedTexts.map((f) => [CHANGE_KEY[f], orNull(next[f])])) as AssetDetailsChange);
 
   /**
@@ -289,7 +290,8 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         return Object.fromEntries(TEXT_FIELDS.map((f) => [f, typed[f].trim() !== before[f] ? typed[f] : now[f]])) as Texts;
       });
     } catch {
-      if (sequence.current === begun) setNotice('rereadError');
+      // A refused undo's notice says more, and stays.
+      if (sequence.current === begun) setNotice((n) => (n === 'conflict' ? n : 'rereadError'));
     }
   };
 
@@ -321,9 +323,12 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     }
   };
 
-  /** „Afturkalla“ beside a field whose last change this panel can still undo, and is not being typed in again. */
+  /**
+   * „Afturkalla“ beside a field whose last change this panel can still undo, and is not being typed in
+   * again; none while any save or undo is in flight, whose version the undo would have to be guarded by.
+   */
   const undoButton = (field: DetailField, label: string) =>
-    undo && canUndo(chain, field) && (field === 'focal' || next[field] === saved[field]) ? (
+    undo && !busy && canUndo(chain, field) && (field === 'focal' || next[field] === saved[field].trim()) ? (
       <button type="button" className="undo-btn" aria-label={`${t.library.undo.undo}: ${label}`} disabled={busy} onClick={() => void undoField(field)} data-testid={`${ID}-undo-${field}`}>
         <Icon name="restore" />
         {t.library.undo.undo}

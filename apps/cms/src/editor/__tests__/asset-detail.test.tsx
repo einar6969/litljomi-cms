@@ -12,14 +12,20 @@ const browser = vi.hoisted(() => ({
   status: [] as unknown[],
   stored: null as unknown,
   calls: [] as { name: string; args: unknown }[],
+  /** asset_list's answer after a broken chain or a conflict; by default the stored row. */
+  single: null as null | (() => Promise<{ data: unknown; error: unknown }>),
+  /** api.asset_publication's answer; by default the rows. */
+  publication: null as null | (() => Promise<{ data: unknown; error: unknown }>),
 }));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
-    rpc: (name: string, args: unknown) => ({ select: async () => (browser.calls.push({ name, args }), { data: browser.rows, error: null }) }),
+    rpc: (name: string, args: unknown) => ({
+      select: async () => (browser.calls.push({ name, args }), browser.publication ? browser.publication() : { data: browser.rows, error: null }),
+    }),
     from: (table: string) => {
       const chain: Record<string, unknown> = {
         then: (resolve: (a: unknown) => unknown) => (browser.calls.push({ name: table, args: null }), Promise.resolve({ data: browser.status, error: null }).then(resolve)),
-        maybeSingle: async () => (browser.calls.push({ name: table, args: null }), { data: browser.stored, error: null }),
+        maybeSingle: async () => (browser.calls.push({ name: table, args: null }), browser.single ? browser.single() : { data: browser.stored, error: null }),
       };
       for (const m of ['select', 'eq', 'in']) chain[m] = () => chain;
       return chain;
@@ -47,6 +53,8 @@ beforeEach(() => {
   browser.status = [];
   browser.stored = null;
   browser.calls = [];
+  browser.single = null;
+  browser.publication = null;
 });
 afterEach(async () => {
   await act(async () => root.unmount());
@@ -139,6 +147,14 @@ describe('AssetDetail', () => {
     await type($<HTMLInputElement>('#asset-credit')!, 'Jón');
     await act(async () => button(t.library.detail.save).click());
     expect(actions.saveAssetDetailsAction).toHaveBeenLastCalledWith(ASSET, { credit: 'Jón' });
+  });
+
+  it('never names a field whose stored value differs from what is shown only by whitespace', async () => {
+    actions.saveAssetDetailsAction.mockResolvedValue(savedAs({ caption: 'Nýbakað' }));
+    await render(detail({ file: { ...FILE, credit: ' Þóra ' } }));
+    await type($<HTMLTextAreaElement>('#asset-caption')!, 'Nýbakað');
+    await act(async () => button(t.library.detail.save).click());
+    expect(actions.saveAssetDetailsAction).toHaveBeenCalledWith(ASSET, { caption: 'Nýbakað' });
   });
 
   it('keeps the typed text when a save fails, and says why as an alert', async () => {
@@ -412,5 +428,106 @@ describe('AssetDetail, stage 6: the line (I) and the undo beside the field (U2)'
     // Read again, the version first: the other editor's caption shows.
     expect(browser.calls.map((c) => c.name)).toEqual(['asset_publication', 'asset_list']);
     expect($<HTMLTextAreaElement>('#asset-caption')!.value).toBe('Annars');
+  });
+
+  // A promise the test settles itself, to order what lands when.
+  const deferred = <T,>() => {
+    let resolve: (v: T) => void = () => {};
+    const promise = new Promise<T>((r) => (resolve = r));
+    return { promise, resolve };
+  };
+  const stored = (caption: string, credit = 'Þóra') => ({ focal_x: null, focal_y: null, default_alt: 'Brauð', caption, credit });
+
+  it('offers no undo while any save is in flight, and both once both have landed in order', async () => {
+    const text = deferred<unknown>();
+    const point = deferred<unknown>();
+    actions.saveAssetDetailsAction.mockReturnValueOnce(text.promise).mockReturnValueOnce(point.promise);
+    await render(detail({ undo: true, publication: pub({ version: 1, tracked: false }) }));
+    await type($<HTMLTextAreaElement>('#asset-caption')!, 'Nýbakað');
+    await act(async () => void button(t.library.detail.save).click());
+    const picker = $<HTMLButtonElement>('#asset-focal')!;
+    picker.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    await act(async () => void picker.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 30, clientY: 30 })));
+    await act(async () => text.resolve(saved({ caption: 'Nýbakað' }, 2)));
+    // The caption's save has landed, the focal point's has not: no undo yet.
+    expect(undo('caption')).toBeNull();
+    expect(undo('focal')).toBeNull();
+    await act(async () => point.resolve(saved({ focal: { x: 0.3, y: 0.3 } }, 3)));
+    expect(undo('caption')).not.toBeNull();
+    expect(undo('focal')).not.toBeNull();
+  });
+
+  it('after a version gap reads the file again, and an undo then never sends what the panel held before', async () => {
+    actions.saveAssetDetailsAction.mockResolvedValueOnce(saved({ caption: 'Minn' }, 5)).mockResolvedValueOnce(saved({ caption: 'Minn aftur' }, 6));
+    actions.restoreAssetDetailsAction.mockResolvedValue({ ok: true, version: 7 });
+    // Someone else changed the credit meanwhile; the read finds it at version 5.
+    browser.rows = [pub({ version: 5, tracked: false })];
+    browser.stored = stored('Minn', 'Annar ljósmyndari');
+    await render(detail({ undo: true, tenantId: TENANT, publication: pub({ version: 1, tracked: false }) }));
+    await saveCaption('Minn');
+    expect(browser.calls.map((c) => c.name)).toEqual(['asset_publication', 'asset_list']);
+    expect(undo('caption')).toBeNull();
+    expect($<HTMLInputElement>('#asset-credit')!.value).toBe('Annar ljósmyndari');
+    await saveCaption('Minn aftur');
+    await act(async () => undo('caption')!.click());
+    expect(actions.restoreAssetDetailsAction).toHaveBeenCalledWith(ASSET, 6, { focal: null, defaultAlt: 'Brauð', caption: 'Minn', credit: 'Annar ljósmyndari' });
+  });
+
+  it('never applies a read begun before a later save', async () => {
+    const first = deferred<{ data: unknown; error: unknown }>();
+    const second = deferred<{ data: unknown; error: unknown }>();
+    const reads = [first, second];
+    browser.single = () => reads.shift()!.promise;
+    browser.rows = [pub({ version: 5, tracked: false })];
+    actions.saveAssetDetailsAction.mockReset();
+    actions.saveAssetDetailsAction.mockResolvedValueOnce(saved({ caption: 'Fyrsti' }, 5)).mockResolvedValueOnce(saved({ focal: { x: 0.3, y: 0.3 } }, 9));
+    await render(detail({ undo: true, tenantId: TENANT, publication: pub({ version: 1, tracked: false }) }));
+    // The caption's save skips a version, so the file is read again (the first read, held)...
+    await saveCaption('Fyrsti');
+    expect(reads).toHaveLength(1);
+    // ...and a focal point is saved meanwhile, skipping again: a second read.
+    const picker = $<HTMLButtonElement>('#asset-focal')!;
+    picker.getBoundingClientRect = () => ({ left: 0, top: 0, width: 100, height: 100 }) as DOMRect;
+    await act(async () => void picker.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 30, clientY: 30 })));
+    expect(actions.saveAssetDetailsAction).toHaveBeenCalledTimes(2);
+    expect(reads).toHaveLength(0);
+    // The newer read answers first, then the older one, late: it is not applied.
+    await act(async () => second.resolve({ data: stored('Nýrri'), error: null }));
+    expect($<HTMLTextAreaElement>('#asset-caption')!.value).toBe('Nýrri');
+    await act(async () => first.resolve({ data: stored('Gamalt'), error: null }));
+    expect($<HTMLTextAreaElement>('#asset-caption')!.value).toBe('Nýrri');
+  });
+
+  it('says a failed read again with the existing words, and keeps a conflict\'s notice over it', async () => {
+    browser.single = async () => ({ data: null, error: { code: 'XX' } });
+    actions.saveAssetDetailsAction.mockResolvedValueOnce(saved({ caption: 'Minn' }, 5));
+    await render(detail({ undo: true, tenantId: TENANT, publication: pub({ version: 1, tracked: false }) }));
+    await saveCaption('Minn');
+    expect($('[data-testid="asset-notice"]')?.textContent).toBe(t.picker.loadError);
+
+    await reopen();
+    actions.saveAssetDetailsAction.mockResolvedValueOnce(saved({ caption: 'Minn' }, 2));
+    actions.restoreAssetDetailsAction.mockResolvedValue({ ok: false, code: 'version_conflict' });
+    await render(detail({ undo: true, tenantId: TENANT, publication: pub({ version: 1, tracked: false }) }));
+    await saveCaption('Minn');
+    await act(async () => undo('caption')!.click());
+    expect($('[data-testid="asset-notice"]')?.textContent).toBe(t.library.undo.conflict);
+  });
+
+  it('shows the page\'s „Notkun“ pills as they are where the automatic releases are off', async () => {
+    await render(detail({ autoReleases: false, tenantId: TENANT, publication: pub({ version: 2, state: 'pending' }), usage: LIVE }));
+    expect($('[data-testid="asset-usage"]')?.textContent).toContain(t.library.usage.live);
+    expect($('[data-testid="asset-usage"]')?.textContent).not.toContain(t.library.usage.pending);
+  });
+
+  it('says a change tried no more has not been seen, without „Kerfið reynir aftur“', async () => {
+    vi.useFakeTimers();
+    actions.saveAssetDetailsAction.mockResolvedValue(saved({ caption: 'Nýbakað' }, 2));
+    browser.rows = [pub({ version: 2, state: 'unconfirmed' })];
+    await render(detail({ autoReleases: true, tenantId: TENANT, publication: pub() }));
+    await saveCaption('Nýbakað');
+    await later(3_000);
+    expect(line()).toBe(t.library.publication.badgeProblem);
+    expect(line()).not.toContain('Kerfið reynir aftur');
   });
 });

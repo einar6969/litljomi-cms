@@ -172,7 +172,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
   };
 
   /**
-   * Saves the file's focal point through `save_asset_details` (the rest kept as stored), which returns
+   * Saves the file's focal point alone through `save_asset_detail_fields` (the rest as the row holds it), which returns
    * the version the save produced: the line under the image then says where the change is (stage 6).
    */
   const saveFocal = async (point: { x: number; y: number } | null) => {
