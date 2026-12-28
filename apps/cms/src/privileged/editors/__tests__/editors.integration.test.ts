@@ -57,7 +57,7 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   const ids = [A.id, B.id];
-  for (const table of ['revisions', 'entries', 'memberships', 'revoked_editors', 'invitations', 'invitation_sends']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
+  for (const table of ['publish_requests', 'revisions', 'entries', 'memberships', 'revoked_editors', 'invitations', 'invitation_sends']) await ownerQuery(`delete from cms.${table} where tenant_id = any($1::uuid[])`, [ids]);
   await ownerQuery('delete from cms.tenants where id = any($1::uuid[])', [ids]);
   await deleteThrowawayUsers();
   await deleteThrowawayUsers(created);
@@ -176,7 +176,7 @@ describe("an entry's publishers (decision 95)", () => {
         [tenantId, entry!.id, i + 1, id],
       );
       await ownerQuery(
-        `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id) values ($1, $2, 'publish', $3, $4, now() + $3 * interval '1 second', 'committed', $5)`,
+        `insert into cms.publish_requests (tenant_id, entry_id, action, draft_version, requested_by, requested_at, status, revision_id) values ($1, $2, 'publish', $3::int, $4, now() + $3::int * interval '1 second', 'committed', $5)`,
         [tenantId, entry!.id, i + 1, id, revision!.id],
       );
     }
