@@ -351,10 +351,11 @@ images: {
 
 With `images.unoptimized: true` nothing enforces the pattern. Images inside rich text are plain `<img>` tags and never go through the optimiser.
 
-With optimisation on, two more things (the second client's review, 2026-11-23):
+With optimisation on, three more things (the first two from the second client's review, 2026-11-23):
 
 - **Fail the build without `CMS_MEDIA_HOST`.** A `next.config` that falls back to no pattern builds and then serves every CMS image broken. Throw when the variable is missing while the CMS variables are set.
 - **Preview images are not public.** In draft mode a draft's media are signed private URLs, which the pattern rightly refuses, so the editor's preview shows broken images. Render `next/image` unoptimised in draft mode.
+- **The optimiser keeps resized copies of its own,** which can outlive a withdrawn image's file. `images.minimumCacheTTL` (four hours unless set; DLD's site has 3600, as the files themselves) says when a copy is due to be checked again, not when it is gone: a stale one may still be served, and browsers keep theirs. A lower value shortens the exposure and guarantees no time.
 
 **Site 3. `tsconfig.json`.** In `compilerOptions`:
 
