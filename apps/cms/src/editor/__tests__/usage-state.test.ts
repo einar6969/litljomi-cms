@@ -7,6 +7,7 @@ describe('usageState', () => {
   const ENTRY = 'e1';
   const proof = (rows: Parameters<typeof summarizeStatus>[0]): Read<StatusSummary> => ({ ok: true, value: summarizeStatus(rows) });
   const row = (o: Partial<OverviewStatusRow> = {}): OverviewStatusRow => ({
+    request_id: 'r1',
     entry_id: ENTRY,
     action: 'publish',
     status: 'committed',

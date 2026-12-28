@@ -617,6 +617,23 @@ describe('history publishers exception', () => {
   });
 });
 
+// The start page and its route for older activity (decision 111.5) may import privileged/editors/people-route
+// alone, which gives names and never an address.
+describe("the start page's names exception", () => {
+  const ENTRY = `import { x } from '@/privileged/editors/people-route'`;
+  const PATHS = ['apps/cms/src/app/(editor)/t/[tenant]/page.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/account/activity/route.ts'];
+  it.each(PATHS)('lets %s import the entry, and nothing else privileged', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([]);
+    for (const other of ['admin-client', 'editors/editors-route', 'editors/publishers-route', 'editors/editors', 'editors/people-route/../../admin-client']) {
+      expect(await ruleIds(path, `import { x } from '@/privileged/${other}'`), other).toEqual([IMPORT]);
+    }
+    expect(await ruleIds(path, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
+  });
+  it.each(['apps/cms/src/editor/server/activity.ts', 'apps/cms/src/editor/home/ActivityLog.tsx', 'apps/cms/src/app/(editor)/t/[tenant]/account/page.tsx'])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([IMPORT]);
+  });
+});
+
 // Decision 35 (Task 19): triggerWorker lives outside privileged/, in lib/, so the editor's publish
 // action can call it. It needs no Supabase credentials, and lib/ (outside lib/supabase) gets no
 // exception: privileged/, the secret key and Supabase libraries stay forbidden there.

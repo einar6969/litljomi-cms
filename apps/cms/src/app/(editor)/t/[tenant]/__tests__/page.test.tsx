@@ -68,7 +68,7 @@ vi.mock('@/privileged/editors/people-route', () => ({
 vi.mock('@/editor/server/top-pages', () => ({ resolveTopPages: vi.fn(async () => []) }));
 
 type Row = { id: string; type: string; title: string; status: string; updated_at: string; draft_version?: number };
-const load = vi.hoisted(() => ({ calls: [] as unknown[][], waiting: [] as Row[], drafts: [] as Row[], publications: [] as unknown[] }));
+const load = vi.hoisted(() => ({ calls: [] as unknown[][], waiting: [] as Row[], drafts: [] as Row[], activity: { ok: false, code: 'x' } as object }));
 vi.mock('@/editor/server/tenant-overview', () => ({
   loadTenantOverview: vi.fn(async (...args: unknown[]) => {
     load.calls.push(args);
@@ -79,9 +79,7 @@ vi.mock('@/editor/server/tenant-overview', () => ({
       showingWaiting: false,
       drafts: { ok: true, value: load.drafts },
       thumbs: new Map(),
-      publications: { ok: true, value: load.publications },
-      saves: { ok: true, value: [] },
-      trash: { ok: true, value: [] },
+      activity: load.activity,
       trashSoon: { count: 0, soonest: null },
       status: { ok: false, code: 'x' },
     };
@@ -111,7 +109,6 @@ beforeEach(() => {
   load.calls = [];
   load.waiting = [];
   load.drafts = [];
-  load.publications = [];
   missingAlt.calls = [];
   missingAlt.answer = [2];
   tenant.current = ACTIVE;
@@ -208,15 +205,11 @@ describe('the tenant home', () => {
     expect(html).toContain(t.home.continue);
   });
 
-  it('leaves what the page lists above out of the timeline', async () => {
-    load.waiting = [row('w1', 'news')];
-    load.drafts = [row('d1', 'news', 'draft')];
-    const at = new Date(Date.now() - 3_600_000).toISOString();
-    const published = (id: string) => ({ entry_id: id, title: id, requested_by: 'u1', committed_at: at, type: 'news', slug: id, archived_at: null });
-    load.publications = [published('w1'), published('d1'), published('p1')];
+  it("hands „Virkni“ the overview's page as it was read, and how what waits is listed", async () => {
     await render();
-    const { days } = streamed.activity[0] as { days: { events: { entry: { id: string } }[] }[] };
-    expect(days.flatMap((day) => day.events.map((event) => event.entry.id))).toEqual(['p1']);
+    await render({ breytingar: '1' });
+    expect(streamed.activity).toMatchObject([{ showWaiting: false }, { showWaiting: true }]);
+    expect((streamed.activity[0] as { activity: unknown }).activity).toBe(load.activity);
   });
 
   it('looks the names up for the timeline and the editors once, for the tenant', async () => {

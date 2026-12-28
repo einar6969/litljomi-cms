@@ -6,15 +6,14 @@ import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { entryPill, waitingHeading } from '../../overview';
-import { DRAFTS_SHOWN, loadTenantOverview, OVERVIEW_STATUS_COLUMNS, TRASH_WARNING_DAYS } from '../tenant-overview';
+import type { ActivityRow } from '../../history';
+import { DRAFTS_SHOWN, loadOlderActivity, loadTenantOverview, OVERVIEW_STATUS_COLUMNS, TRASH_WARNING_DAYS } from '../tenant-overview';
 
 /**
  * The columns of an entry row the start page lists: its address (editor/entry-url.ts), who saved it
- * last (the timeline), and its two versions (publishing in place).
+ * last, and its two versions (publishing in place).
  */
 const ENTRY_ROW_COLUMNS = 'id, type, title, status, updated_at, updated_by, slug, first_published_at, archived_at, draft_version, published_draft_version';
-const PUBLICATION_COLUMNS = 'entry_id, title, requested_by, committed_at, type, slug, archived_at';
-const TRASH_COLUMNS = 'id, type, title, trashed_at, trashed_by';
 
 type Answer = { data?: unknown; error?: { code: string; message?: string } | null; count?: number | null };
 type Call = {
@@ -29,13 +28,15 @@ type Call = {
   lte: Record<string, unknown>;
   order: unknown[][];
   limit: number | undefined;
+  /** A call of a function: its arguments. */
+  args?: Record<string, unknown>;
 };
 
 /** A PostgREST client whose answers come from `answer`; it records each query. */
 function fakeClient(answer: (call: Call) => Answer | Promise<Answer>) {
   const calls: Call[] = [];
-  const from = (table: string) => {
-    const call: Call = { table, columns: '', options: undefined, eq: {}, is: {}, not: [], in: {}, gte: {}, lte: {}, order: [], limit: undefined };
+  const from = (table: string, args?: Record<string, unknown>) => {
+    const call: Call = { args, table, columns: '', options: undefined, eq: {}, is: {}, not: [], in: {}, gte: {}, lte: {}, order: [], limit: undefined };
     calls.push(call);
     const builder = {
       select(columns: string, options?: Call['options']) {
@@ -84,7 +85,7 @@ function fakeClient(answer: (call: Call) => Answer | Promise<Answer>) {
     };
     return builder;
   };
-  return { client: { from } as unknown as SupabaseClient, calls };
+  return { client: { from: (table: string) => from(table), rpc: (name: string, args: Record<string, unknown>) => from(name, args) } as unknown as SupabaseClient, calls };
 }
 
 const TENANT = '00000000-0000-4000-8000-0000000000f1';
@@ -95,6 +96,7 @@ const STRUCTURE: StructureNode[] = [
 ];
 const ENTRY = { id: 'e1', type: 'news', title: 'Frétt', status: 'published', updated_at: '2026-11-05T12:00:00+00:00' };
 const LIVE = {
+  request_id: 'r1',
   entry_id: 'e1',
   action: 'publish',
   status: 'committed',
@@ -116,12 +118,31 @@ const UNPROVEN = { ...LIVE, entry_id: 'e2', status: 'pending', release_status: n
 /** Entry e2's latest request ended before any release, in `status`. */
 const ENDED = (status: string, action = 'publish') => ({ ...UNPROVEN, status, action, latest_action: action });
 
-/** The page's instant: the timeline's window and the trash's horizon are counted from it. */
+/** The page's instant: the trash's horizon is counted from it. */
 const NOW = new Date('2026-12-18T12:00:00Z');
-const SINCE = '2026-11-18T12:00:00.000Z';
 const HORIZON = '2026-12-25T12:00:00.000Z';
-const PUBLICATION = { entry_id: 'e1', title: 'Frétt', requested_by: 'u1', committed_at: '2026-12-17T10:00:00Z', type: 'news', slug: 'frett', archived_at: null };
-const SAVE = { ...ENTRY, id: 'e5', status: 'changed', updated_by: 'u2', updated_at: '2026-12-18T09:00:00Z' };
+/** An event of the activity, as `api.tenant_activity` answers it. */
+const event = (kind: ActivityRow['kind'], entry_id: string, at: string, extra: Partial<ActivityRow> = {}): ActivityRow => ({
+  at,
+  key: `${kind[0]}:${entry_id}`,
+  kind,
+  actor: 'u1',
+  entry_id,
+  entry_type: 'news',
+  title: entry_id,
+  slug: entry_id,
+  first_published_at: null,
+  archived_at: null,
+  latest: kind === 'published' ? true : null,
+  confirmed_at: null,
+  asset_id: null,
+  filename: null,
+  mime: null,
+  fields: null,
+  ...extra,
+});
+const PUBLICATION = event('published', 'e1', '2026-12-17T10:00:00.123456+00:00', { key: 'p:r1' });
+const SAVE = event('saved', 'e5', '2026-12-18T09:00:00.000000+00:00');
 const DRAFT = { ...ENTRY, id: 'd1', status: 'draft', first_published_at: null };
 
 const isSite = (c: Call) => c.table === 'tenant_sites';
@@ -130,10 +151,9 @@ const isChanged = (c: Call) => c.table === 'entry_list' && c.eq.status === 'chan
 const isPublishedCount = (c: Call) => c.table === 'entry_list' && c.options?.head === true && c.eq.type === undefined && c.in.status === undefined;
 const isCurrentlyPublished = (c: Call) => c.table === 'entry_list' && c.options?.head === true && c.in.status !== undefined;
 const isAbandoned = (c: Call) => c.table === 'entry_list' && c.not.some(([column]) => column === 'archived_at');
-const isPublications = (c: Call) => c.table === 'revision_list';
-const isSaves = (c: Call) => c.table === 'entry_list' && c.gte.updated_at !== undefined;
+const isActivity = (c: Call) => c.table === 'tenant_activity';
+const isFiles = (c: Call) => c.table === 'asset_list';
 const isDrafts = (c: Call) => c.table === 'entry_list' && c.eq.status === 'draft';
-const isTrash = (c: Call) => c.table === 'trash_list' && c.gte.trashed_at !== undefined;
 const isTrashSoon = (c: Call) => c.table === 'trash_list' && c.lte.purge_after !== undefined;
 const isRefs = (c: Call) => c.table === 'draft_asset_refs';
 const isById = (c: Call) => c.table === 'entry_list' && c.in.id !== undefined;
@@ -145,10 +165,8 @@ const healthy = (c: Call): Answer => {
   if (isChanged(c)) return { data: [], count: 0 };
   if (isPublishedCount(c) || isCurrentlyPublished(c)) return { count: 0 };
   if (isAbandoned(c)) return { data: [], count: 0 };
-  if (isPublications(c)) return { data: [PUBLICATION] };
-  if (isSaves(c)) return { data: [SAVE] };
+  if (isActivity(c)) return { data: [SAVE, PUBLICATION] };
   if (isDrafts(c)) return { data: [DRAFT] };
-  if (isTrash(c)) return { data: [] };
   if (isTrashSoon(c)) return { data: [], count: 0 };
   if (isById(c)) return { data: [ENTRY] };
   if (isRefs(c)) return { data: [] };
@@ -159,25 +177,27 @@ const withAnswers = (override: (c: Call) => Answer | undefined) => fakeClient((c
 const load = (client: SupabaseClient, options: { showWaiting?: boolean; structure?: StructureNode[]; mediaPathOf?: (type: string) => string | null } = {}) =>
   loadTenantOverview(client, { tenantId: TENANT, structure: options.structure ?? STRUCTURE, showWaiting: options.showWaiting ?? false, mediaPathOf: options.mediaPathOf, now: NOW });
 
+/** The activity's lines, as `kind:entry` for each event. */
+const linesOf = (activity: Awaited<ReturnType<typeof loadOlderActivity>>) => (activity.ok ? activity.value.groups.map((g) => g.rows.map((r) => `${r.kind}:${r.entry_id}`).join(' ')) : activity.code);
+
 const DENIED: Answer = { error: { code: '42501', message: 'secret database detail' } };
 
 describe('the reads', () => {
   it('scope every read by tenant_id', async () => {
     const { client, calls } = fakeClient(healthy);
     await load(client);
-    expect(calls.length).toBeGreaterThanOrEqual(8);
-    for (const call of calls) expect(call.eq.tenant_id, call.table).toBe(TENANT);
+    expect(calls.length).toBeGreaterThanOrEqual(7);
+    for (const call of calls) expect(call.args?.p_tenant_id ?? call.eq.tenant_id, call.table).toBe(TENANT);
   });
 
   // The entry rows select `slug` and its two dates for the entry's address (editor/entry-url.ts),
-  // `updated_by` for the timeline and the two versions for publishing in place; nothing else does.
+  // `updated_by` and the two versions for publishing in place; nothing else does.
   it('never select data or more than they use', async () => {
     const { client, calls } = fakeClient((c) => (isChanged(c) ? { data: [{ id: 'e9' }], count: 1 } : healthy(c)));
     await load(client, { showWaiting: true });
     for (const call of calls) {
       const columns = call.columns.split(',').map((c) => c.trim());
       if (call.table === 'entry_list' && columns.includes('slug')) expect(columns, call.table).toEqual(ENTRY_ROW_COLUMNS.split(', '));
-      if (call.table === 'revision_list') expect(call.columns).toBe(PUBLICATION_COLUMNS);
       expect(columns, call.table).not.toContain('data');
       expect(columns, call.table).not.toContain('*');
     }
@@ -189,7 +209,7 @@ describe('the reads', () => {
     const status = calls.find(isStatus)!;
     expect(status.columns).toBe(OVERVIEW_STATUS_COLUMNS);
     expect(status.columns).toBe(
-      'entry_id, action, status, requested_at, release_status, omitted, site_count, sites_notified, sites_live_ok, sites_not_confirmed, retries_exhausted, live_retrying, latest_action, nothing_checked, sites_check_pending, sites_check_unconfirmed, content_requested_at, content_proof',
+      'request_id, entry_id, action, status, requested_at, release_status, omitted, site_count, sites_notified, sites_live_ok, sites_not_confirmed, retries_exhausted, live_retrying, latest_action, nothing_checked, sites_check_pending, sites_check_unconfirmed, content_requested_at, content_proof',
     );
     expect(status.columns.split(', ')).not.toContain('error');
     expect(status.columns.split(', ')).not.toContain('missing_assets');
@@ -211,24 +231,13 @@ describe('the reads', () => {
     expect(site).toMatchObject({ columns: 'base_url', eq: { tenant_id: TENANT, active: true }, limit: 1, order: [['base_url']] });
   });
 
-  it('read only delivered publications of the known types in the window, newest first', async () => {
+  it('read the newest activity of the known types once, with the session', async () => {
     const { client, calls } = fakeClient(healthy);
     const overview = await load(client);
-    const publications = calls.find(isPublications)!;
-    expect(publications).toMatchObject({ columns: PUBLICATION_COLUMNS, eq: { tenant_id: TENANT, delivered: true }, gte: { committed_at: SINCE }, limit: 24 });
-    expect(publications.in.type).toEqual(['news', 'event', 'about']);
-    expect(publications.order).toEqual([['committed_at', { ascending: false }]]);
-    expect(overview.publications).toEqual({ ok: true, value: [PUBLICATION] });
-  });
-
-  it("read the window's latest saves of the known types, not in the trash", async () => {
-    const { client, calls } = fakeClient(healthy);
-    const overview = await load(client);
-    const saves = calls.find(isSaves)!;
-    expect(saves).toMatchObject({ columns: ENTRY_ROW_COLUMNS, is: { archived_at: null }, gte: { updated_at: SINCE }, limit: 24 });
-    expect(saves.in.type).toEqual(['news', 'event', 'about']);
-    expect(saves.order).toEqual([['updated_at', { ascending: false }]]);
-    expect(overview.saves).toEqual({ ok: true, value: [SAVE] });
+    const activity = calls.filter(isActivity);
+    expect(activity.map((c) => c.args)).toEqual([{ p_tenant_id: TENANT, p_types: ['news', 'event', 'about'], p_before_at: null, p_before_key: null, p_limit: 100 }]);
+    expect(linesOf(overview.activity)).toEqual(['saved:e5', 'published:e1']);
+    expect(overview.activity).toMatchObject({ ok: true, value: { next: null } });
   });
 
   it('read the newest unfinished drafts: never published, not in the trash, a few', async () => {
@@ -238,12 +247,6 @@ describe('the reads', () => {
     expect(drafts).toMatchObject({ columns: ENTRY_ROW_COLUMNS, eq: { tenant_id: TENANT, status: 'draft' }, is: { first_published_at: null, archived_at: null }, limit: DRAFTS_SHOWN });
     expect(drafts.order).toEqual([['updated_at', { ascending: false }]]);
     expect(overview.drafts).toEqual({ ok: true, value: [DRAFT] });
-  });
-
-  it("read the window's trashed entries only, newest first", async () => {
-    const { client, calls } = fakeClient(healthy);
-    await load(client);
-    expect(calls.find(isTrash)).toMatchObject({ columns: TRASH_COLUMNS, eq: { tenant_id: TENANT, kind: 'entry' }, gte: { trashed_at: SINCE }, order: [['trashed_at', { ascending: false }]], limit: 24 });
   });
 
   it('count what goes for good within the warning, exactly, and read only the soonest', async () => {
@@ -257,7 +260,7 @@ describe('the reads', () => {
     await load(client);
     expect(calls.filter((c) => c.options?.head === true)).toEqual([]);
     expect(calls.filter((c) => c.table === 'entry_list' && c.in.type !== undefined && c.limit === undefined)).toEqual([]);
-    expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'entry_list', 'publication_status', 'revision_list', 'tenant_sites', 'trash_list', 'trash_list']);
+    expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'publication_status', 'tenant_activity', 'tenant_sites', 'trash_list']);
   });
 
   it('read the changed ids with an exact count', async () => {
@@ -317,12 +320,11 @@ describe('the reads', () => {
     expect(current[0]!.eq.tenant_id).toBe(TENANT);
   });
 
-  it('skip the type reads for a tenant with no structure, and still read the band', async () => {
+  it('skip the drafts for a tenant with no structure, ask for no type of activity, and still read the band', async () => {
     const { client, calls } = fakeClient(healthy);
     const overview = await load(client, { structure: [] });
     expect(calls.some((c) => c.in.type !== undefined || c.eq.type !== undefined)).toBe(false);
-    expect(overview.publications).toEqual({ ok: true, value: [] });
-    expect(overview.saves).toEqual({ ok: true, value: [] });
+    expect(calls.find(isActivity)!.args!.p_types).toEqual([]);
     expect(overview.drafts).toEqual({ ok: true, value: [] });
     expect(overview.band.heading).toBe(t.overview.upToDate);
   });
@@ -497,15 +499,13 @@ describe('capped and failed reads', () => {
     const { client } = withAnswers((c) => (isStatus(c) ? DENIED : undefined));
     const overview = await load(client);
     expect(overview.status.ok).toBe(false);
-    expect(overview.publications).toEqual({ ok: true, value: [PUBLICATION] });
+    expect(linesOf(overview.activity)).toEqual(['saved:e5', 'published:e1']);
     expect(overview.drafts).toEqual({ ok: true, value: [DRAFT] });
   });
 
   it.each([
-    ['publications', isPublications, 'publications'],
-    ['saves', isSaves, 'saves'],
+    ['activity', isActivity, 'activity'],
     ['drafts', isDrafts, 'drafts'],
-    ['trash', isTrash, 'trash'],
   ] as const)('a failed %s read stays a failure, never an empty list, and leaves the band alone', async (_name, is, key) => {
     const { client } = withAnswers((c) => (is(c) ? DENIED : undefined));
     const overview = await load(client);
@@ -519,8 +519,7 @@ describe('capped and failed reads', () => {
     });
     const overview = await load(client);
     expect(overview.band.heading).toBe(t.publish.statusUnavailable);
-    expect(overview.publications).toEqual({ ok: false, code: 'unknown' });
-    expect(overview.saves).toEqual({ ok: false, code: 'unknown' });
+    expect(overview.activity).toEqual({ ok: false, code: 'unknown' });
   });
 
   it('carries only codes, never the database message', async () => {
@@ -607,7 +606,7 @@ describe('the waiting entries', () => {
 
 describe("the shown entries' pictures", () => {
   const waiting = (c: Call) =>
-    isChanged(c) ? { data: [{ id: 'n1' }, { id: 'v1' }], count: 2 } : isPublications(c) || isSaves(c) || isDrafts(c) ? { data: [] } : undefined;
+    isChanged(c) ? { data: [{ id: 'n1' }, { id: 'v1' }], count: 2 } : isActivity(c) || isDrafts(c) ? { data: [] } : undefined;
   const rows = [{ ...ENTRY, id: 'n1', type: 'news' }, { ...ENTRY, id: 'v1', type: 'event' }];
   const mediaPathOf = (type: string) => (type === 'news' ? 'cover' : null);
 
@@ -639,10 +638,18 @@ describe("the shown entries' pictures", () => {
     expect(overview.waiting.ok).toBe(true);
   });
 
-  it("reads the timeline's and the drafts' pictures in the same one read, only for types with a picture", async () => {
+  it("reads the activity's and the drafts' pictures in the same one read, only of what is shown with one", async () => {
     const { client, calls } = withAnswers((c) =>
-      isPublications(c)
-        ? { data: [PUBLICATION, { ...PUBLICATION, entry_id: 'v9', type: 'event' }] }
+      isActivity(c)
+        ? {
+            data: [
+              SAVE,
+              PUBLICATION,
+              event('published', 'v9', PUBLICATION.at, { entry_type: 'event' }),
+              event('trashed', 'x1', PUBLICATION.at, { archived_at: PUBLICATION.at }),
+              event('moved', 'm1', PUBLICATION.at),
+            ],
+          }
         : isRefs(c)
           ? { data: [{ entry_id: 'd1', asset_id: 'a-draft', type: 'news', path: 'cover' }] }
           : undefined,
@@ -650,7 +657,7 @@ describe("the shown entries' pictures", () => {
     const overview = await load(client, { mediaPathOf });
     const refs = calls.filter(isRefs);
     expect(refs).toHaveLength(1);
-    expect(refs[0]!.in.entry_id).toEqual(['d1', 'e1', 'e5']);
+    expect(refs[0]!.in.entry_id!.toSorted()).toEqual(['d1', 'e1', 'e5']);
     expect(new Map(overview.thumbs)).toEqual(new Map([['d1', 'a-draft'], ['e1', null], ['e5', null]]));
   });
 });
@@ -675,10 +682,115 @@ describe('the trash', () => {
     const { client } = withAnswers(soon(answer));
     expect((await load(client)).trashSoon.count).toBe(0);
   });
+});
 
-  it('gives the timeline the rows of the window as read', async () => {
-    const row = { id: 'x', type: 'news', title: 'x', trashed_at: '2026-12-17T12:00:00Z', trashed_by: 'u1' };
-    const { client } = withAnswers((c) => (isTrash(c) ? { data: [row] } : undefined));
-    expect((await load(client)).trash).toEqual({ ok: true, value: [row] });
+describe('„Virkni“', () => {
+  const activity = (...rows: ActivityRow[]) => (c: Call) => (isActivity(c) ? { data: rows } : undefined);
+  /** One event every `minutes`, newest first, from `from` on. */
+  const every = (n: number, minutes: number, from = 0) =>
+    Array.from({ length: n }, (_, i) => event('published', `n${from + i}`, new Date(Date.UTC(2026, 11, 17, 23, 59) - (from + i) * minutes * 60_000).toISOString(), { key: `p:n${from + i}` }));
+
+  it('leaves out the save of an entry listed above it, and shows its other events', async () => {
+    const { client } = withAnswers(
+      (c) =>
+        (isChanged(c) ? { data: [{ id: 'e1' }], count: 1 } : undefined) ??
+        activity(event('saved', 'e1', '2026-12-18T10:00:00Z'), event('saved', 'd1', '2026-12-18T09:30:00Z'), SAVE, PUBLICATION, event('trashed', 'd1', '2026-12-17T09:00:00Z'))(c),
+    );
+    expect(linesOf((await load(client)).activity)).toEqual(['saved:e5', 'published:e1', 'trashed:d1']);
+  });
+
+  it('shows the save of an entry that waits but is not among those listed, until all are', async () => {
+    const changed = Array.from({ length: 9 }, (_, i) => ({ id: `w${i}` }));
+    const answers = (c: Call) => (isChanged(c) ? { data: changed, count: 9 } : isDrafts(c) ? { data: [] } : activity(event('saved', 'w7', '2026-12-18T10:00:00Z'), event('saved', 'w8', '2026-12-18T09:59:00Z'))(c));
+    expect(linesOf((await load(withAnswers(answers).client)).activity)).toEqual(['saved:w8']);
+    expect(linesOf((await load(withAnswers(answers).client, { showWaiting: true })).activity)).toEqual([]);
+  });
+
+  it("gives the newest publication the state of its own request's row", async () => {
+    const states = async (override: (c: Call) => Answer | undefined) => {
+      const { activity: read } = await load(withAnswers(override).client);
+      return read.ok ? read.value.states.get('p:r1') : read.code;
+    };
+    expect(await states(() => undefined)).toBe('proven');
+    expect(await states((c) => (isStatus(c) ? { data: [{ ...LIVE, sites_live_ok: 0 }], count: 1 } : undefined))).toBe('onTheWay');
+    // A failed or capped read of the states claims nothing.
+    expect(await states((c) => (isStatus(c) ? DENIED : undefined))).toBeNull();
+    expect(await states((c) => (isStatus(c) ? { data: [LIVE], count: 1001 } : undefined))).toBeNull();
+  });
+
+  it('reads on from the last event while its page has no end, and no further than it needs', async () => {
+    // Two people take turns by the half hour, so one's line is open wherever the other's closes.
+    const day = every(150, 1).map((row, i) => ({ ...row, actor: `u${Math.floor(i / 30) % 2}` }));
+    const { client, calls } = withAnswers((c) => (isActivity(c) ? { data: c.args!.p_before_key === null ? day.slice(0, 100) : day.slice(100) } : undefined));
+    const overview = await load(client);
+    expect(calls.filter(isActivity).map((c) => [c.args!.p_before_at, c.args!.p_before_key, c.args!.p_limit])).toEqual([
+      [null, null, 100],
+      [day[99]!.at, day[99]!.key, 200],
+    ]);
+    expect(overview.activity.ok && overview.activity.value.groups.flatMap((g) => g.rows)).toHaveLength(150);
+    expect(overview.activity).toMatchObject({ value: { next: null } });
+  });
+
+  it('stops an hour that never pauses, with the cursor where it stopped', async () => {
+    let asked = 0;
+    const { client } = withAnswers((c) => {
+      if (!isActivity(c)) return undefined;
+      const limit = c.args!.p_limit as number;
+      const data = Array.from({ length: limit }, (_, i) => event('details', 'x', new Date(Date.UTC(2026, 11, 17, 12) - (asked + i) * 1000).toISOString(), { key: `a:${10_000 - asked - i}`, entry_id: null, entry_type: null, asset_id: `f${asked + i}` }));
+      asked += limit;
+      return { data };
+    });
+    const { activity: read } = await load(client);
+    expect(asked).toBe(500);
+    expect(read.ok && read.value.groups.map((g) => g.rows.length)).toEqual([500]);
+    expect(read.ok && read.value.next?.key).toBe('a:9501');
+  });
+
+  it('is a failed read, not a shorter page, when a further read fails', async () => {
+    const { client } = withAnswers((c) => (isActivity(c) ? (c.args!.p_before_key === null ? { data: every(100, 0.1) } : DENIED) : undefined));
+    expect((await load(client)).activity).toEqual({ ok: false, code: '42501' });
+  });
+
+  it('asks which of the files it names are in the library, by tenant and outside the trash', async () => {
+    const file = (id: string) => event('details', '', PUBLICATION.at, { key: `a:${id}`, entry_id: null, entry_type: null, asset_id: id, fields: ['caption'] });
+    const { client, calls } = withAnswers((c) => activity(file('f1'), file('f2'), file('f1'))(c) ?? (isFiles(c) ? { data: [{ id: 'f2' }] } : undefined));
+    const { activity: read } = await load(client);
+    expect(calls.filter(isFiles)).toHaveLength(1);
+    expect(calls.find(isFiles)).toMatchObject({ columns: 'id', eq: { tenant_id: TENANT }, is: { archived_at: null }, in: { id: ['f1', 'f2'] } });
+    expect(read.ok && [...read.value.files]).toEqual(['f2']);
+    const failed = await load(withAnswers((c) => activity(file('f1'))(c) ?? (isFiles(c) ? DENIED : undefined)).client);
+    expect(failed.activity.ok && failed.activity.value.files.size).toBe(0);
+  });
+
+  describe('older', () => {
+    const BEFORE = { at: '2026-12-17T10:00:00.123456+00:00', key: 'p:r1' };
+    const older = (client: SupabaseClient, options: { showWaiting?: boolean; mediaPathOf?: (type: string) => string | null } = {}) =>
+      loadOlderActivity(client, { tenantId: TENANT, structure: STRUCTURE, showWaiting: options.showWaiting ?? false, mediaPathOf: options.mediaPathOf ?? (() => null), before: BEFORE });
+
+    it('starts at the cursor as given, to the microsecond, and reads only what it needs, by tenant', async () => {
+      const { client, calls } = fakeClient(healthy);
+      expect(linesOf(await older(client))).toEqual(['saved:e5', 'published:e1']);
+      expect(calls.find(isActivity)!.args).toMatchObject({ p_before_at: BEFORE.at, p_before_key: BEFORE.key });
+      expect(calls.map((c) => c.table).sort()).toEqual(['entry_list', 'entry_list', 'entry_list', 'publication_status', 'tenant_activity']);
+      for (const call of calls) expect(call.args?.p_tenant_id ?? call.eq.tenant_id, call.table).toBe(TENANT);
+    });
+
+    it('leaves out the same saves as the page, with all that waits listed too', async () => {
+      const changed = Array.from({ length: 9 }, (_, i) => ({ id: `w${i}` }));
+      const answers = (c: Call) => (isChanged(c) ? { data: changed, count: 9 } : activity(event('saved', 'w8', '2026-12-18T10:00:00Z'), event('saved', 'w0', '2026-12-18T09:00:00Z'), event('saved', 'd1', '2026-12-18T08:30:00Z'), PUBLICATION)(c));
+      expect(linesOf(await older(withAnswers(answers).client))).toEqual(['saved:w8', 'published:e1']);
+      expect(linesOf(await older(withAnswers(answers).client, { showWaiting: true }))).toEqual(['published:e1']);
+    });
+
+    it('brings the pictures and the states of what it shows', async () => {
+      const { client } = withAnswers((c) => (isRefs(c) ? { data: [{ entry_id: 'e1', asset_id: 'a1', type: 'news', path: 'cover' }] } : undefined));
+      const page = await older(client, { mediaPathOf: (type) => (type === 'news' ? 'cover' : null) });
+      expect(page.ok && [...page.value.thumbs]).toEqual([['e5', null], ['e1', 'a1']]);
+      expect(page.ok && [...page.value.states]).toEqual([['p:r1', 'proven']]);
+    });
+
+    it('is a failed read when the activity is not read', async () => {
+      expect(await older(withAnswers((c) => (isActivity(c) ? DENIED : undefined)).client)).toEqual({ ok: false, code: '42501' });
+    });
   });
 });

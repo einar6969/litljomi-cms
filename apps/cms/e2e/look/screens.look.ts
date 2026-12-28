@@ -31,6 +31,15 @@ const openPublication = async (page: Page) => {
 
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // „Virkni“ with a line opened to its entries, where one is about several (decision 111.5).
+  'start-activity': {
+    path: '',
+    open: async (page) => {
+      const several = page.locator('.home-activity [data-line] > button').first();
+      if (await several.isVisible()) await several.click();
+      await page.locator('.home-activity').scrollIntoViewIfNeeded();
+    },
+  },
   'start-new': {
     path: '',
     open: async (page) => {

@@ -79,6 +79,7 @@ describe('badgeOf (variant 2)', () => {
 describe('usagePill („Notkun“)', () => {
   const ENTRY = 'e1';
   const status = (o: Partial<OverviewStatusRow> = {}): OverviewStatusRow => ({
+    request_id: 'r1',
     entry_id: ENTRY,
     action: 'publish',
     status: 'committed',

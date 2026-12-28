@@ -24,7 +24,7 @@ import { join } from 'node:path';
 import type { Page, Route } from '@playwright/test';
 import { DRAFT_OUTDATED } from '@litljomi/cms-schema/src/upcast.ts';
 import { t } from '../src/i18n/is';
-import { deriveBand, summarizeStatus, type OverviewStatusRow } from '../src/editor/overview';
+import { deriveBand, isSingular, summarizeStatus, type OverviewStatusRow } from '../src/editor/overview';
 import { arrangePages, cleanPages, grantStatusRead, resetAdmin, retireSingleton, revokeStatusRead, setDemoSiteActive, supersedePublish } from './support/console-admin';
 import { ensureDemoSite, newDemoEvent } from './support/demo-release';
 import { createEvent, createNews } from './support/editor';
@@ -583,7 +583,19 @@ test.describe('the tenant overview', () => {
   const viewSite = (page: Page) => page.getByRole('link', { name: new RegExp(`^${t.overview.viewSite}: `) });
   const waitingRows = (page: Page) => page.locator('.home-work-row').filter({ hasNot: page.locator('.home-tag-draft') });
   const clear = (page: Page) => page.getByRole('link', { name: t.entries.filter.clear });
-  const timeline = (page: Page) => page.locator('.home-ev');
+  /** The lines of „Virkni“ (decision 111.5): each a link, or a button that opens to its entries. */
+  const activity = (page: Page) => page.locator('.home-activity');
+  const activityLines = (page: Page) => activity(page).locator('[data-line] > :is(a, button, div)');
+
+  /** Waits until „Sýna eldri“ has answered: lines were added, as many as it says, or the record had ended. */
+  async function expectAdded(page: Page, before: number): Promise<number> {
+    const end = activity(page).getByText(t.home.olderNone);
+    await expect(activity(page).getByRole('status').filter({ hasText: /bætt/ }).or(end).first()).toBeAttached();
+    const count = await activityLines(page).count();
+    if (count === before) await expect(end).toBeFocused();
+    else await expect(activity(page).getByRole('status')).toHaveText((isSingular(count - before) ? t.home.olderAddedOne : t.home.olderAddedMany).replace('{n}', String(count - before)));
+    return count;
+  }
 
   /** Every link and button of the start page at phone width: 44 px or taller. */
   async function expectTapTargets(page: Page): Promise<void> {
@@ -635,17 +647,47 @@ test.describe('the tenant overview', () => {
     expect(n, 'n in the band heading').toBeGreaterThan(0);
     await expect(waitingRows(page)).toHaveCount(Math.min(n, 8));
     await expect(showAll(page)).toHaveCount(n > 8 ? 1 : 0);
-    // The edited event is published and its change saved, so it waits. The timeline leaves out what the
-    // page lists above it, and only that: with more than eight waiting, the event may be among those not
-    // listed, and then the timeline has it. Its publication was confirmed, so there is at least one row.
+    // The edited event is published and its change saved, so it waits. „Virkni“ leaves out the save of what
+    // the page lists above it, and only that: the publication is there, the newest of its line, and proven.
+    // With more than eight waiting the event may be among those not listed, and then its save is there too.
     const listed = waitingRows(page).filter({ hasText: title });
     if (n <= 8) await expect(listed).toHaveCount(1);
-    if ((await listed.count()) > 0) await expect(timeline(page).filter({ hasText: title })).toHaveCount(0);
-    else await expect(timeline(page).filter({ hasText: title })).not.toHaveCount(0);
-    await expect(timeline(page).first()).toBeVisible();
+    const published = activityLines(page).filter({ hasText: `${t.home.you} ${t.home.verbs.published.you}` }).filter({ hasText: title });
+    await expect(published).toHaveCount(1);
+    await expect(activityLines(page).filter({ hasText: `${t.home.you} ${t.home.verbs.saved.you}` }).filter({ hasText: title })).toHaveCount((await listed.count()) > 0 ? 0 : 1);
     await expect(clear(page)).toHaveCount(0);
     await expectTapTargets(page);
     await shoot(page, 'home-overview-populated');
+
+    // „Sýna eldri“ adds older lines in place, says how many, and takes the focus to the first of them. The
+    // tenant keeps every run's entries, so there is more than the page opens with, or the end is said.
+    const older = activity(page).getByRole('button', { name: t.home.older });
+    if (await older.isVisible()) {
+      const before = await activityLines(page).count();
+      await older.focus();
+      await page.keyboard.press('Enter');
+      const count = await expectAdded(page, before);
+      const focused = await activity(page).evaluate((card) => {
+        const at = document.activeElement;
+        const line = at?.closest('[data-line]') ?? (at?.matches('h3') ? at.parentElement!.querySelector('[data-line]') : null);
+        return line ? [...card.querySelectorAll('[data-line]')].indexOf(line) : -1;
+      });
+      expect(focused, 'the focus is at the first line added').toBe(count === before ? -1 : before);
+      // No day is headed twice.
+      const days = await activity(page).getByRole('heading', { level: 3 }).allTextContents();
+      expect(new Set(days).size).toBe(days.length);
+    } else await expect(activity(page)).toContainText(t.home.olderNone);
+
+    // A line about several entries opens to them, and every row still has a finger's room at phone width.
+    const several = activity(page).locator('[data-line] > button').first();
+    if ((await several.count()) > 0) {
+      await several.click();
+      await expect(several).toHaveAttribute('aria-expanded', 'true');
+      await expect(activity(page).locator('.home-ev-items a').first()).toBeVisible();
+      await page.setViewportSize({ width: 375, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth), 'the page scrolls sideways at 375 px').toBeLessThanOrEqual(0);
+    }
+    await expectTapTargets(page);
 
     // With more than eight waiting, „Sýna allar" lists every one, up to the bound of the read.
     // The demo tenant keeps every run's entries, so more than eight normally wait.
