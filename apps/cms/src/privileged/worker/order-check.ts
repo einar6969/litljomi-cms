@@ -14,7 +14,7 @@
 // What this proves is document order. That a visitor sees the same order is the module's assertion.
 import { isManuallyOrdered, type ModuleManifest, type OrderedPage } from '@litljomi/cms-schema';
 import { scanEntryMarkers, type Bundle } from '@litljomi/cms-sdk';
-import { DEFAULT_POLL_MS, DEFAULT_TIMEOUT_MS, MAX_PAGE_BYTES, NOT_MADE, createPageFetcher, isSitePath, type FetchedPage, type LiveCheckFailure, type PageFetcher } from './live-check';
+import { DEFAULT_POLL_MS, DEFAULT_TIMEOUT_MS, MAX_PAGE_BYTES, NOT_MADE, createPageFetcher, isSitePath, sleepUntil, type FetchedPage, type LiveCheckFailure, type PageFetcher } from './live-check';
 import { manualTypes, releaseView } from './live-targets';
 
 /** The entries of the type, and every entry, in the release the page should show. */
@@ -98,11 +98,9 @@ export async function runOrderChecks(o: OrderCheckInput): Promise<LiveCheckFailu
         const look = checkOrder(await fetchPage(`${base}${path}`, deadline, MAX_PAGE_BYTES), ids, o);
         if (look.pass) return [];
         if (reason === undefined || look.reason !== NOT_MADE) reason = look.reason;
-        const left = deadline - Date.now();
-        if (left <= 0) return [{ path, reason }];
-        await new Promise((resolve) => setTimeout(resolve, Math.min(pollMs, left)));
-        // After a wait to the deadline there is no look, even when the timer fired just before it.
-        if (pollMs >= left || Date.now() >= deadline) return [{ path, reason }];
+        if (Date.now() >= deadline) return [{ path, reason }];
+        await sleepUntil(Math.min(Date.now() + pollMs, deadline));
+        if (Date.now() >= deadline) return [{ path, reason }];
       }
     }),
   );

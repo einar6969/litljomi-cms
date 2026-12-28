@@ -46,8 +46,8 @@ const servedPage = (path: string) => {
 /**
  * `run` on a fake clock, with a fetcher that reads the fake site's pages without HTTP: for tests
  * that assert the last failure reason of a page that fails on every poll (decision 48, quality r2).
- * On a real clock a loaded machine can use the 400 ms up before the first look is made, and the check
- * then ends as `timeout`. The scan and the polling are the same; only the transport and the clock differ.
+ * On a real clock and under load, a fetch can take longer than it is given, and the check then ends with
+ * that as its reason (`fetch_failed`). The scan and the polling are the same; only the transport and the clock differ.
  */
 async function runOnFakeClock(o: RunInput): Promise<Awaited<ReturnType<typeof runLiveChecks>>> {
   vi.useFakeTimers({ now: 1_000_000 });
@@ -501,7 +501,7 @@ describe('the end of the window', () => {
     vi.useRealTimers();
   });
   /** Runs one 4 s window; `answer` gives each look's answer, by its number and moment. */
-  const runWindow = async (answer: (look: number, at: number) => Awaited<ReturnType<PageFetcher>>, pollMs = 60_000) => {
+  const runWindow = async (answer: (look: number, at: number) => Awaited<ReturnType<PageFetcher>>, pollMs = 60_000, o: Partial<Parameters<typeof runLiveChecks>[0]> = {}) => {
     const start = Date.now();
     const looks: number[] = [];
     const done = runLiveChecks({
@@ -518,6 +518,7 @@ describe('the end of the window', () => {
       },
       pollMs,
       timeoutMs: 4_000,
+      ...o,
     });
     await vi.advanceTimersByTimeAsync(4_001);
     return { ...(await done), looks };
@@ -525,17 +526,32 @@ describe('the end of the window', () => {
   const stale = { status: 200, body: html('', entryMarker(ID, OLD)) };
   const notMade = { status: 0, body: null, error: 'timeout' };
 
-  it.each([60_000, 1_500])('begins no look after the wait to the deadline, though its timer fires a millisecond early (a poll every %i ms)', async (pollMs) => {
+  /** Every timer fires a millisecond before its time. */
+  const earlyTimers = () => {
     const setTimer = globalThis.setTimeout;
     vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms = 0, ...args: unknown[]) => setTimer(fn, ms > 1 ? ms - 1 : ms, ...args)) as typeof setTimeout);
+  };
+
+  it.each([60_000, 1_500])('begins no look after the wait to the deadline, though its timer fires a millisecond early (a poll every %i ms)', async (pollMs) => {
+    earlyTimers();
     const { live, failures, looks } = await runWindow((_, at) => (at >= 3_990 ? notMade : stale), pollMs);
     expect({ live, failures }).toEqual({ live: false, failures: [{ path: OWN, reason: 'stale_hash' }] });
     expect(looks.length).toBeGreaterThan(1);
     expect(looks.at(-1)).toBeLessThan(3_990);
   });
 
+  it('sends a resend due in the last interval at its moment, though its timer fires early', async () => {
+    earlyTimers();
+    const start = Date.now();
+    const resends: number[] = [];
+    // Polls at 0, 1, 2 and 3 s; the resend is due at 3.5 s, and the window closes at 3.8 s.
+    await runWindow(() => stale, 1_000, { timeoutMs: 3_800, lastSentAt: start, resendIntervalMs: 3_500, resend: async () => void resends.push(Date.now() - start) });
+    expect(resends).toEqual([3_500]);
+  });
+
   it('a look that could not be made keeps the reason of the last one that was', async () => {
-    expect(await runWindow((look) => (look === 1 ? stale : notMade))).toMatchObject({ live: false, failures: [{ path: OWN, reason: 'stale_hash' }] });
+    const unmarked = { status: 200, body: html('', '') };
+    expect(await runWindow((look) => [stale, unmarked][look - 1] ?? notMade)).toMatchObject({ live: false, failures: [{ path: OWN, reason: 'marker_missing' }] });
   });
 
   it('ends as `timeout` when no look could be made', async () => {
@@ -566,7 +582,11 @@ describe('limits', () => {
   });
   it('fails a page larger than the size cap', async () => {
     site.pages.set(OWN, page(entryMarker(ID, NEW) + 'x'.repeat(6 * 1024 * 1024)));
-    expect(await run({ checks: [present()] })).toMatchObject({ live: false, failures: [{ reason: 'too_large' }] });
+    // The real fetcher with 10 s for each fetch: near the deadline a fetch gets 1 s, which reading 5 MB on
+    // a slow machine could exceed.
+    const fetcher = createPageFetcher();
+    const fetchPage: PageFetcher = (url, _deadline, maxBytes) => fetcher(url, Date.now() + 10_000, maxBytes);
+    expect(await run({ checks: [present()], fetchPage })).toMatchObject({ live: false, failures: [{ reason: 'too_large' }] });
   });
   it('with no checks and no media, the entry is live (nothing declared)', async () => {
     expect(await run({ checks: [] })).toEqual({ live: true, failures: [] });

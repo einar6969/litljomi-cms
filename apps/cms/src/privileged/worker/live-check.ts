@@ -250,9 +250,6 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
     if (left <= 0) break;
     const roundEndedAt = Date.now();
     const nextPoll = roundEndedAt + Math.min(pollMs, left);
-    // The wait is to the deadline: no poll follows it. Not left to the clock, since a timer can fire just
-    // before its time, and a poll begun then finds the window closed at its fetch.
-    const last = pollMs >= left;
     if (round === 1) {
       // Its result is not looked at for a resend: only a regular poll's miss arms one (below).
       let took = roundEndedAt - roundStartedAt;
@@ -260,7 +257,7 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
         const at = roundEndedAt + after;
         if (at < Date.now()) continue; // the recheck before it took longer
         if (at >= nextPoll || at + took > nextPoll) break;
-        await sleep(at - Date.now());
+        await sleepUntil(at);
         const recheckStartedAt = Date.now();
         await checkPending();
         took = Date.now() - recheckStartedAt;
@@ -271,17 +268,24 @@ export async function runLiveChecks(o: LiveCheckInput): Promise<{ live: boolean;
     // A resend due before the next poll is sent at its moment; the poll keeps its time. Since
     // dueAt() < nextPoll <= deadline here, the resend never falls outside the window.
     if (missSeen && resends < maxResends && dueAt() < nextPoll) {
-      await sleep(dueAt() - Date.now());
+      await sleepUntil(dueAt());
       await resendWhenDue();
     }
-    await sleep(nextPoll - Date.now());
-    if (last || Date.now() >= deadline) break;
+    await sleepUntil(nextPoll);
+    if (Date.now() >= deadline) break;
   }
   for (const item of pending.values()) failures.push({ path: item.path, reason: lastReason.get(item.key) ?? 'unknown' });
   return { live: failures.length === 0, failures };
 }
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, Math.max(0, ms)));
+/**
+ * Waits until `Date.now()` has reached `at`, and one timer at least. A single timer can fire just before
+ * its time: a poll then began inside the window and found it closed, and a resend wasn't due yet.
+ */
+export async function sleepUntil(at: number): Promise<void> {
+  do await new Promise((resolve) => setTimeout(resolve, Math.max(0, at - Date.now())));
+  while (Date.now() < at);
+}
 
 /** GET without redirects or caching, the body read up to `maxBytes` (0: not read). */
 async function fetchCapped(url: string, deadline: number, maxBytes: number): Promise<FetchedPage> {

@@ -211,7 +211,8 @@ describe('runOrderChecks at the end of its window', () => {
   });
 
   it('a look that could not be made keeps the reason of the last one that was', async () => {
-    expect((await runWindow((look) => (look === 1 ? wrong : notMade), 1_000)).failures).toEqual([{ path: '/spjold', reason: 'entry_missing' }]);
+    const swapped = page(mark(B, A));
+    expect((await runWindow((look) => [wrong, swapped][look - 1] ?? notMade, 1_000)).failures).toEqual([{ path: '/spjold', reason: 'order_differs' }]);
   });
 
   it('ends as `timeout` when no look could be made', async () => {
