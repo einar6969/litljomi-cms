@@ -783,7 +783,7 @@ curl -s -o /dev/null -w 'worker, wrong header: %{http_code}\n' -X POST -H 'Conte
 
 **Set up, or replace the address:**
 
-1. At Healthchecks.io, a check named `vefstjorn sweep`: schedule **Simple**, period **1 minute**, grace time **10 minutes**, with an email to the platform admin on. To replace a leaked address, make a new check.
+1. At Healthchecks.io, a check named `vefstjorn sweep`: schedule **Simple**, period **1 minute**, grace time **10 minutes**, with an email to `ops@vefstjorn.is` on (decision 112). To replace a leaked address, make a new check.
 2. In Vercel, the project `vefstjorn`, Settings, Environment Variables: `CMS_HEARTBEAT_URL`, the check's ping URL, **Production** only, **Sensitive**.
 3. It takes effect with the next production deployment (section 8), or a redeploy (`vercel redeploy`, as under "Internal and cron secrets"). Delete the old check, if there was one, after step 4.
 4. **Verify:** the check turns **up** within two minutes and its log gains a call a minute. **Look there, not in Vercel:** the service answers `200` to an address it doesn't know. The CMS project's logs hold no `heartbeat not sent`.

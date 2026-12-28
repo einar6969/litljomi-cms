@@ -12,7 +12,7 @@ How production is configured where no file in this repository holds it: Supabase
 | The CMS | Vercel project `vefstjorn` → `https://vefstjorn.is` (`www` redirects to it) |
 | The demo site | Vercel project `vefstjorn-demo` → `https://demo.vefstjorn.is` |
 | Client sites | Their own Vercel projects; each is named in `modules/<client>/README.md` |
-| Mail | SendGrid, Einar's account; `litljomi.is` is authenticated there |
+| Mail | SendGrid, Einar's account; `vefstjorn.is` and `litljomi.is` are authenticated there. `vefstjorn.is` receives through iCloud (section 6) |
 | The sweep's heartbeat (decision 88) | Healthchecks.io, Einar's account, free plan. It receives the time of each call and the address of Vercel's server, nothing else. Setting it up: [operations.md](operations.md), section 4 |
 | DNS | `vefstjorn.is` and `litljomi.is`. Einar makes every change |
 | Umami, the sites' web analytics (decision 100; architecture §2.3) | `https://e.litljomi.is`, Umami v3.5.1: the Vercel project `litljomi-umami` (`dub1`, Fluid compute) over the Supabase project Litljómi Analytics (`rtzefxbekbuhqjlveeyk`), which is separate from the CMS's. **Owned and run by the Litljómi Analytics workspace** (`~/litljomi-analytics`; its `CLAUDE.md`, and in its `DECISIONS.md` UPGRADE-v3.5.1, MIGRATE-vercel and CMS-vefstjorn-reader). It deploys from GitHub `einar6969/umami` (production branch `main`, preview deployments off; the `*.vercel.app` addresses behind Vercel Authentication). Upgrades and its database's migrations are done from that workspace, and a migration is an explicit step, never part of a build (`SKIP_DB_MIGRATION`, and `SKIP_DB_CHECK`: a build doesn't touch the database). **What the CMS uses:** the Umami user `vefstjorn`, view-only, a View-only member of the team „Vefstjórn“. The CMS can read only that team's websites, and today the team holds DLD's alone. Its API key is `UMAMI_API_KEY` (section 8). Einar administers Umami as its admin. ⚠ **Deleting the team „Vefstjórn“ in Umami deletes its websites and their data:** transfer them out first. The workspace's internal dashboard, `analytics.litljomi.is` (Vercel `litljomi-analytics`), isn't part of the CMS |
@@ -257,9 +257,20 @@ Any other is a finding: fix it, or put it to Einar. Accepting one is his, and ad
 
 ## 6. Mail
 
-Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, sender `innskraning@litljomi.is`, name „Litljómi vefstjórn“. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` variables (section 9): the alerts, the invitation of an editor whose address already has an account, and the notice to Einar of each new editor (decision 94). **So `CMS_ALERT_EMAIL_FROM` is a name clients' people see:** since 2026-12-15 it is the sender Auth uses, `Litljómi vefstjórn <innskraning@litljomi.is>`, and the two are kept alike. Vercel doesn't show the value. And without these variables such an invitation says that it couldn't be sent.
+Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values.
 
-SendGrid's Sender Authentication must show `litljomi.is` verified, and `dig +short TXT _dmarc.litljomi.is` exactly one DMARC record. Changing an email record is Einar's decision.
+**The addresses (decision 112).** iCloud receives mail for `vefstjorn.is`; SendGrid sends for it.
+
+| Address | For | Set in |
+|---|---|---|
+| `notifications@vefstjorn.is`, name „Litljómi vefstjórn“ | Mail to clients' people: Auth's mail, and the CMS's invitation of an editor whose address already has an account | Auth's SMTP sender; `CMS_NOTIFY_EMAIL_FROM` |
+| `status@vefstjorn.is`, name "Litljómi CMS" | Internal mail the CMS sends: the alerts and the notice of each new editor (decision 94) | `CMS_ALERT_EMAIL_FROM` |
+| `ops@vefstjorn.is` | Receives the internal mail, and Healthchecks.io's | `CMS_ALERT_EMAIL_TO`; the check's email at Healthchecks.io |
+| `einsi@vefstjorn.is` | People writing to Litljómi: the Help dialog's address. Sent from iCloud | `is.ts` |
+
+**The switch isn't made yet.** Until Einar has set the three senders and the recipient above, Auth and the CMS both send as `innskraning@litljomi.is`. Set `CMS_NOTIFY_EMAIL_FROM` before `CMS_ALERT_EMAIL_FROM`, after the code that reads it is deployed: without it, editors' invitations go from the alerts' sender.
+
+SendGrid's Sender Authentication must show `vefstjorn.is` and `litljomi.is` verified, and `dig +short TXT _dmarc.<domain>` exactly one DMARC record for each. On `vefstjorn.is` iCloud's MX, SPF and `sig1` DKIM records stand beside SendGrid's. Changing an email record is Einar's decision.
 
 ## 7. Vercel and DNS
 
@@ -323,7 +334,8 @@ The same set as `.env.example` (`tools/checks/__tests__/env-example.test.ts` che
 | `CMS_ALERT_SMTP_PORT` | CMS app (alert emails) | No | `587` (STARTTLS, required for any non-loopback host); `465` for implicit TLS. Default `587` | `vefstjorn` |
 | `CMS_ALERT_SMTP_USER` | CMS app (alert emails) | No | `apikey` (SendGrid's SMTP user name) | `vefstjorn` |
 | `CMS_ALERT_SMTP_PASSWORD` | CMS app (alert emails) | **Yes** | A SendGrid API key with Mail Send only; entered by Einar (section 8) | `vefstjorn` |
-| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails, editors' invitations) | No | `Litljómi vefstjórn <innskraning@litljomi.is>`, as Auth's sender (section 6) | `vefstjorn` |
+| `CMS_ALERT_EMAIL_FROM` | CMS app (alert emails, the notice of a new editor) | No | The internal sender (section 6) | `vefstjorn` |
+| `CMS_NOTIFY_EMAIL_FROM` | CMS app (`privileged/editors/mail.ts`, editors' invitations) | No | Auth's sender (section 6). Unset: `CMS_ALERT_EMAIL_FROM` | `vefstjorn` |
 | `CMS_ALERT_EMAIL_TO` | CMS app (alert emails, the notice of a new editor) | No | The platform admin's address(es), comma-separated | `vefstjorn` |
 | `CMS_HEARTBEAT_URL` | CMS app (`privileged/worker/heartbeat.ts`, after a sweep in which no step failed) | **Yes** | The check's ping URL from Healthchecks.io, `https://hc-ping.com/<uuid>`; entered by Einar ([operations.md](operations.md), section 4). Read only in a production deployment. Unset: no heartbeat | `vefstjorn`, production only |
 | `UMAMI_API_URL` | CMS app (`lib/analytics/umami.ts`, the „Tölfræði“ page) | No | Umami's address: `https://e.litljomi.is`. Must be `https` (plain `http` only on loopback, for a local mock). Unset, or without the key: the page says that the figures are not connected | `vefstjorn` |

@@ -8,6 +8,9 @@ import type { Acceptance } from './editors';
 /**
  * The two emails of editor invitations that Auth doesn't send (decision 94), over the SMTP the alerts
  * use (CMS_ALERT_SMTP_*, worker/alert-email.ts). Neither carries a token or signs anybody in.
+ *
+ * The invitation goes to a client's person, from CMS_NOTIFY_EMAIL_FROM (unset: the alerts' sender);
+ * the notice to the platform admin is internal and goes from the alerts' sender (decision 112).
  */
 export type InvitationMail = {
   /** The one recipient, or the platform admin (CMS_ALERT_EMAIL_TO). */
@@ -31,7 +34,8 @@ export function mailIsConfigured(): boolean {
 export const sendMail: SendMail = async ({ to, ...email }) => {
   const config = alertEmailConfig();
   if (config === null) throw new Error('CMS_ALERT_SMTP_HOST is not set');
-  await sendSmtp(to === 'platform_admin' ? config : { ...config, to: [to] }, email);
+  const notifyFrom = process.env.CMS_NOTIFY_EMAIL_FROM?.trim() || config.from;
+  await sendSmtp(to === 'platform_admin' ? config : { ...config, from: notifyFrom, to: [to] }, email);
 };
 
 const escapeHtml = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

@@ -7,7 +7,7 @@ export const is = {
     tenantTitle: '{page} | {tenant} Vefstjórn',
     signOut: 'Skrá út',
     help: 'Hjálp',
-    helpEmail: 'einsi@litljomi.is',
+    helpEmail: 'einsi@vefstjorn.is',
     helpDialog: {
       title: 'Vantar þig aðstoð?',
       body: 'Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent mér tölvupóst.',

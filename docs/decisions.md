@@ -120,6 +120,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [108](#108) | The newest request wins | Active | For publish, unpublish and „Send again“ alike (§6.2) |
 | [109](#109) | Decision 107 completed by controlled verification in place of the observation periods | Active | Amends 107.10 and 107.11: the gates' periods and counts give way to the revised criteria in the plan's section 8; sessions write the switch rows that pass them. Stage 6 stays out. Carried out on 2026-12-27: every activation and the cleanup passed (history.md) |
 | [110](#110) | Stage 6, the editor's publishing: the site and the draft as two lines, recovery without „Senda aftur“, feedback in the line, badges for what is on its way or wrong, undo beside the field | Active | The design on the canvas pages „V · Birting (stig 6)“ and „V.2 · Birting, fágun“. Released 2026-12-28; on Einar's approval `asset_undo` is on for every tenant since 05:27:18 UTC and `send_again` since 05:35:04 (the entry's addendum). How it looks: [design-system.md](design-system.md) |
+| [112](#112) | The platform's mail addresses at `vefstjorn.is`: one each for mail to clients' people, internal mail, its recipient, and correspondence | Active | |
 | [111](#111) | Stage 7, „Fyrri útgáfur“ and „Virkni“: versions by what changed, a restore from a comparison, a diary with „Sýna eldri“, nothing claimed that isn't recorded | Active | Extends 95 and 102.4 (item 6) and amends the Guarantee in architecture §4.4 (item 7); lifts the exclusion in 107.11 |
 
 ## The decisions
@@ -1343,6 +1344,12 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 112
+
+*Active.*
+
+112. **The platform's mail addresses (Einar, 2026-12-28).** His words in chat: "I've established four new email addresses under `vefstjorn.is`: `notifications@vefstjorn.is` — customer-facing automated emails; `status@vefstjorn.is` — internal automated emails; `ops@vefstjorn.is` — operational notifications and alerts recipient; `einsi@vefstjorn.is` — human correspondence and customer support." Automated mail is sent through SendGrid; iCloud receives for the domain. It replaces the sender of 42.5 and 94. Where each is set: [environment.md](environment.md), section 6.
 
 ### 111
 
