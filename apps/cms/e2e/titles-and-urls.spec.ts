@@ -55,8 +55,8 @@ test('titles name the page; a published entry opens at its slug and at its id', 
   await page.getByLabel(TITLE).fill(renamed);
   await expect(page.getByRole('status').filter({ hasText: t.editor.saved })).toHaveText(t.editor.saved, SAVED);
 
-  // The tab says the new title at once, the list its own name after a click there, and the browser's Back
-  // the entry's title as it is now, not as it was when the page was first read.
+  // The tab says the new title at once, and the list its own name after a click there. The browser's
+  // Back reads the entry again, and the tab then says its title as it is now.
   await expect(page).toHaveTitle(titled(renamed));
   await page.getByRole('link', { name: t.entries.back }).click();
   await expect(page).toHaveTitle(titled(listLabel));
@@ -86,6 +86,26 @@ test('a new entry after a named one starts untitled in the tab', async ({ page }
   await page.getByRole('button', { name: 'New event' }).click();
   await expect(page).toHaveURL(/\/t\/demo\/event\/[0-9a-f-]{36}$/);
   await expect(page).toHaveTitle(titled(t.entries.untitled));
+});
+
+// The search leads to the same entry without the query a restore leaves in the address: the form stays
+// and Next.js mounts the page's own title again. The next save is still what the tab says.
+test('the tab goes on following an entry reached again through the search', async ({ page }) => {
+  const name = `Leit ${randomBytes(4).toString('hex')}`;
+  const { entryId } = await newDemoEvent(page, name);
+  await page.goto(`/t/demo/event/${entryId}?restored=x`);
+  await page.getByLabel(TITLE).fill(`${name} tvö`);
+  await expect(page).toHaveTitle(titled(`${name} tvö`), SAVED);
+
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByTestId('search-palette');
+  await palette.getByRole('combobox', { name: t.search.label }).fill(name);
+  await palette.getByRole('option').filter({ hasText: name }).click();
+  await expect(page).toHaveURL(new RegExp(`/t/demo/event/${entryId}$`));
+  await expect(palette).toHaveCount(0);
+
+  await page.getByLabel(TITLE).fill(`${name} þrjú`);
+  await expect(page).toHaveTitle(titled(`${name} þrjú`), SAVED);
 });
 
 test('pages that name nothing say so', async ({ page }) => {

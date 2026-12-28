@@ -15,7 +15,8 @@ type Props = { searchParams: Promise<{ token_hash?: Param; type?: Param; next?: 
 
 const first = (value: Param): string => (Array.isArray(value) ? (value[0] ?? '') : (value ?? ''));
 
-// The URL carries the token hash: no Referer header passes it on. The title is the page's heading.
+// The URL carries the token hash: no Referer header passes it on. The title names the step
+// the link is for; the question before a session is replaced is part of it, and names no account.
 export async function generateMetadata({ searchParams }: Props) {
   const emailChange = first((await searchParams).type) === 'email_change';
   return { title: pageTitle(emailChange ? t.confirm.emailChangeTitle : t.confirm.title), referrer: 'no-referrer' } satisfies Metadata;

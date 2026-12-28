@@ -160,8 +160,10 @@ export function EntryForm({
   }, []);
   const [store] = useState(() => unsavedStore(userId));
   // The entry's name as this form last saved it, or took it from a newer version: what the browser
-  // title says from then on (`browserTitle`). Null until then: the page's own title is right.
-  const [savedTitle, setSavedTitle] = useState<string | null>(null);
+  // title says from then on (`browserTitle`), and how many times that has happened. Null until then:
+  // the page's own title is right.
+  const [saved, setSaved] = useState<{ title: string; count: number } | null>(null);
+  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), count: (last?.count ?? 0) + 1 })), [titleKey]);
   const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown) =>
     noteSave(
       id,
@@ -169,7 +171,7 @@ export function EntryForm({
         // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
         if (result.ok) {
           noteVersion(id, result.version);
-          setSavedTitle(entryName((values as Record<string, unknown>)[titleKey]));
+          nameSaved(values as Record<string, unknown>);
         }
         return result;
       }),
@@ -192,8 +194,8 @@ export function EntryForm({
     const theirs = takeTheirs();
     if (theirs === null) return;
     replaceValues(theirs);
-    setSavedTitle(entryName(theirs[titleKey]));
-  }, [takeTheirs, replaceValues, titleKey]);
+    nameSaved(theirs);
+  }, [takeTheirs, replaceValues, nameSaved]);
   const change = useCallback(
     (key: string, value: unknown) => {
       const next = { ...latest.current };
@@ -212,9 +214,11 @@ export function EntryForm({
   const title = entryName(data[titleKey]);
   // The browser title follows the entry's title as it is saved, never as it is typed. A single page,
   // and an introduction above its list, are named by their place in the navigation, which no save
-  // changes. React puts the newest <title> first in the head, where the browser reads it, and takes it
-  // away with the form; the page's own is left alone, so the next page's title is never this one.
-  const browserTitle = savedTitle !== null && frame === 'entry' && !inline ? <title>{pageTitle(savedTitle)}</title> : null;
+  // changes. The browser reads the first <title> in the head, where React puts one as it is mounted,
+  // and takes it away with the form; the page's own is left alone, so the next page's title is never
+  // this one. A new element for each save (`key`): the page's own may have been mounted again since,
+  // ahead of this one, by a link to this same entry with another query (Next.js keys its head by it).
+  const browserTitle = saved !== null && frame === 'entry' && !inline ? <title key={saved.count}>{pageTitle(saved.title)}</title> : null;
   const fieldsByKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
   const titleField = fixedHeading === undefined ? fieldsByKey.get(titleKey) : undefined;
   // Without sections from the page: one part with every field but the title in the heading.

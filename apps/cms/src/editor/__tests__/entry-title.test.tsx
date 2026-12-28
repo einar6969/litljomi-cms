@@ -81,6 +81,25 @@ describe("an entry's browser title", () => {
     expect(document.title).toBe(SERVER);
   });
 
+  // Next.js mounts the page's title again, first in the head, when a link leads to the same entry with
+  // another query (from `?restored=…`, through the search), while the form stays.
+  it("is first again at each save, also after the page's own title was mounted again", async () => {
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 4 }).mockResolvedValueOnce({ ok: true, version: 5 });
+    await render();
+    await type('Sumarhús');
+    await pause();
+    const remounted = document.createElement('title');
+    remounted.textContent = 'Annað heiti | Vefstjórn';
+    document.head.prepend(remounted);
+    expect(document.title).toBe('Annað heiti | Vefstjórn');
+    // The same name as this form saved last: still the newest thing saved.
+    await type('Sumarhúsið');
+    await type('Sumarhús');
+    await pause();
+    expect(document.title).toBe('Sumarhús | Vefstjórn');
+    expect(document.querySelectorAll('title')).toHaveLength(3);
+  });
+
   it('goes with the form, leaving the page its own', async () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 4 });
     await render();
