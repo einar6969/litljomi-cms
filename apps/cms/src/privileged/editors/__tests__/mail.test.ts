@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
+const sendSmtp = vi.fn();
+vi.mock('../../worker/alert-email', async (original) => ({ ...(await original<typeof import('../../worker/alert-email')>()), sendSmtp }));
 const { acceptedMail, invitationMail, mailIsConfigured, sendMail } = await import('../mail');
 
 beforeEach(() => vi.stubEnv('CMS_PUBLIC_URL', 'https://cms.example.is'));
@@ -44,6 +46,32 @@ it('a mail is never taken for sent when the SMTP is not configured', async () =>
   vi.stubEnv('CMS_ALERT_SMTP_HOST', 'smtp.example.is');
   vi.stubEnv('CMS_ALERT_EMAIL_FROM', '');
   expect(mailIsConfigured(), 'half configured').toBe(false);
+});
+
+describe('the sender', () => {
+  const sentFrom = async (to: string) => {
+    sendSmtp.mockClear();
+    await sendMail({ to, subject: 's', text: 't' });
+    return sendSmtp.mock.calls[0]![0].from;
+  };
+  beforeEach(() => {
+    vi.stubEnv('CMS_ALERT_SMTP_HOST', 'smtp.example.is');
+    vi.stubEnv('CMS_ALERT_EMAIL_FROM', 'status@example.is');
+    vi.stubEnv('CMS_ALERT_EMAIL_TO', 'ops@example.is');
+  });
+
+  it("is the notifications' address to a person, and the alerts' to the platform admin", async () => {
+    vi.stubEnv('CMS_NOTIFY_EMAIL_FROM', 'notifications@example.is');
+    expect(await sentFrom('x@example.is')).toBe('notifications@example.is');
+    expect(await sentFrom('platform_admin')).toBe('status@example.is');
+  });
+
+  it("is the alerts' address while no other is set", async () => {
+    for (const unset of [undefined, '  ']) {
+      vi.stubEnv('CMS_NOTIFY_EMAIL_FROM', unset);
+      expect(await sentFrom('x@example.is')).toBe('status@example.is');
+    }
+  });
 });
 
 it('the notice says when the inviter could not be read', () => {

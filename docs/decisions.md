@@ -52,7 +52,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [40](#40) | Editor design | History | The first editor design, built; the current look is in the design-system document |
 | [41](#41) | The finish line to C3 | Active in part | Item 3's trusted site author stands. Of item 1, the rules for emailed links stand: verified only by the button's POST, usable in any browser, redirecting only to a validated path. Signing in by magic link is replaced by 72 |
 | [42](#42) | Rulings at checkpoint C3 | Active in part | Item 2, Q1 stands: a visitor already signed in is told so and keeps the session until they choose, and no address goes in the URL. Item 4's vendored SDK stands; its hosted plan is replaced by 43 and 74 |
-| [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, the CMS's region by 85, link lifetime is 24 hours |
+| [43](#43) | The stretch to C4: Task 28 and Task 29 | Active in part | Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, the CMS's region by 85, link lifetime is 24 hours, the sender address by 112 |
 | [44](#44) | Sitting 2 rulings: auto-expose, `cms provision`, G6 | Active in part | `public` stays unexposed. Item 2's refusal of a rerun is replaced (see 60): a rerun succeeds and changes nothing |
 | [45](#45) | Before P-1: build order, first articles, link files, hosts | Active in part | Item 1 stands: publish first, then deploy the site |
 | [46](#46) | The A1–A4 adapter for staging | Active | The `boundary-check` tool |
@@ -121,6 +121,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [109](#109) | Decision 107 completed by controlled verification in place of the observation periods | Active | Amends 107.10 and 107.11: the gates' periods and counts give way to the revised criteria in the plan's section 8; sessions write the switch rows that pass them. Stage 6 stays out. Carried out on 2026-12-27: every activation and the cleanup passed (history.md) |
 | [110](#110) | Stage 6, the editor's publishing: the site and the draft as two lines, recovery without „Senda aftur“, feedback in the line, badges for what is on its way or wrong, undo beside the field | Active | The design on the canvas pages „V · Birting (stig 6)“ and „V.2 · Birting, fágun“. Released 2026-12-28; on Einar's approval `asset_undo` is on for every tenant since 05:27:18 UTC and `send_again` since 05:35:04 (the entry's addendum). How it looks: [design-system.md](design-system.md) |
 | [111](#111) | Stage 7, „Fyrri útgáfur“ and „Virkni“: versions by what changed, a restore from a comparison, a diary with „Sýna eldri“, nothing claimed that isn't recorded | Active | Extends 95 and 102.4 (item 6) and amends the Guarantee in architecture §4.4 (item 7); lifts the exclusion in 107.11 |
+| [112](#112) | The platform's mail addresses at `vefstjorn.is`: one each for mail to clients' people, internal mail, its recipient, and correspondence | Active | Production is switched by Einar's settings; until then mail goes as before ([environment.md](environment.md), section 6) |
 
 ## The decisions
 
@@ -436,7 +437,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 43
 
-*Active in part. Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, link lifetime is 24 hours.*
+*Active in part. Credentials rule stands: Einar does every login and enters every key. Sign-in is replaced by 72, hosting by 74 and 76, link lifetime is 24 hours, the sender address by 112.*
 
 43. **The stretch to C4: Task 28 and Task 29 (Einar, 2026-11-03).** Einar in chat: "My decisions for this stretch (Einar, 2026-11-03). Record them as decision 43, quoting this message. Where they differ from decision 42 or the runbook, they replace it, and the runbook is updated to match." The message, verbatim (headings and list markers as he wrote them):
 
@@ -1343,6 +1344,12 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 112
+
+*Active.*
+
+112. **The platform's mail addresses (Einar, 2026-12-28).** His words in chat: "I've established four new email addresses under `vefstjorn.is`: `notifications@vefstjorn.is` — customer-facing automated emails; `status@vefstjorn.is` — internal automated emails; `ops@vefstjorn.is` — operational notifications and alerts recipient; `einsi@vefstjorn.is` — human correspondence and customer support." Automated mail is sent through SendGrid; iCloud receives for the domain. It replaces the sender of 43.5, which the mails of 94 also used. Where each is set: [environment.md](environment.md), section 6.
 
 ### 111
 

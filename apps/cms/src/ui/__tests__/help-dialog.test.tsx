@@ -12,7 +12,7 @@ HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
 
 const { HelpDialog } = await import('../HelpDialog');
 
-const EMAIL = 'einsi@litljomi.is';
+const EMAIL = 'einsi@vefstjorn.is';
 let container: HTMLDivElement;
 let root: Root;
 beforeEach(async () => {
