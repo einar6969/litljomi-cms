@@ -114,6 +114,7 @@ describe('historyPublishers', () => {
         { id: NAMELESS.id, name: null, litljomi: false },
       ],
       savedBy: null,
+      draftVersion: 1,
     });
     expect(JSON.stringify(answer)).not.toContain('@');
     // The entry's own history in the tenant, as the panel reads it; Auth is asked once for each.
@@ -123,7 +124,7 @@ describe('historyPublishers', () => {
 
   it("says nothing of a member who did not publish the entry, Litljómi's accounts above all, and doesn't look them up", async () => {
     const { deps, getUserById } = setup({ publishers: [NAMED.id], rpc: { invitation_list: members } });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: NAMED.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null, draftVersion: 1 });
     expect(getUserById).toHaveBeenCalledExactlyOnceWith(NAMED.id);
   });
 
@@ -131,12 +132,12 @@ describe('historyPublishers', () => {
     const own = { ...HIDDEN, user_metadata: { full_name: 'Starfsmaður' } };
     const self = { ...NAMED, user_metadata: { ...NAMED.user_metadata, litljomi_account: true } };
     const { deps } = setup({ publishers: [own.id, self.id], accounts: [own, self], rpc: { invitation_list: members } });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [{ id: own.id, name: null, litljomi: true }, { id: self.id, name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null, draftVersion: 1 });
   });
 
   it('names who last saved the draft, without calling them a publisher', async () => {
     const { deps, getUserById } = setup({ publishers: [ME.id], savedBy: NAMED.id, rpc: { invitation_list: members } });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: 'Jóna Jónsdóttir' });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: 'Jóna Jónsdóttir', draftVersion: 1 });
     expect(getUserById).toHaveBeenCalledExactlyOnceWith(NAMED.id);
   });
 
@@ -147,7 +148,7 @@ describe('historyPublishers', () => {
     ['an editor without a name', NAMELESS.id],
   ])('a draft last saved by %s gives the same answer, with nothing of who it was', async (_name, savedBy) => {
     const { deps } = setup({ publishers: [ME.id], savedBy, rpc: { invitation_list: members } });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: null });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: null, draftVersion: 1 });
   });
 
   it('reads the page of the history it is asked for', async () => {
@@ -161,7 +162,7 @@ describe('historyPublishers', () => {
     ['one the reader alone published', [ME.id, ME.id]],
   ])('%s: the secret key is not reached', async (_name, publishers) => {
     const { deps, admin } = setup({ publishers, savedBy: ME.id });
-    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: null });
+    expect(await historyPublishers(deps, 'acme', ENTRY)).toEqual({ ok: true, publishers: [], savedBy: null, draftVersion: 1 });
     expect(admin).not.toHaveBeenCalled();
   });
 

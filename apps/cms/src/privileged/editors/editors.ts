@@ -38,7 +38,7 @@ export type EditorDeps = {
 
 type Failure = 'auth' | 'error';
 export type ListAnswer = ({ ok: true } & EditorList) | { ok: false; code: Failure };
-export type PublishersAnswer = { ok: true; publishers: Publisher[]; savedBy: string | null } | { ok: false; code: Failure };
+export type PublishersAnswer = { ok: true; publishers: Publisher[]; savedBy: string | null; draftVersion: number | null } | { ok: false; code: Failure };
 /** One editor of the tenant as the start page names them: never an address. `litljomi`: marked as Litljómi's, whose name is not given. */
 export type Person = { id: string; name: string | null; litljomi: boolean };
 export type PeopleAnswer = { ok: true; you: string; people: Person[]; invitations: number } | { ok: false; code: Failure };
@@ -135,8 +135,8 @@ export async function listEditors(deps: EditorDeps, slug: string): Promise<ListA
  * history, never an account. Whoever no longer edits the tenant is left out, deleted accounts
  * included, and so is the reader: the panel has words for both. An account marked as Litljómi's is
  * said to be that and no more, and only for a publication or a withdrawal: `savedBy` is null for it,
- * as for the reader and for someone who cannot be named, so the answer doesn't tell which. No address
- * is returned.
+ * as for the reader and for someone who cannot be named, so the answer doesn't tell which; `draftVersion` is
+ * the draft it speaks of. No address is returned.
  */
 export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin'>, slug: string, entryId: string, before: HistoryCursor | null = null): Promise<PublishersAnswer> {
   const actor = await editorOf(deps, slug);
@@ -153,7 +153,8 @@ export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin
   const others = new Set((page?.items ?? []).map((item) => item.actor));
   others.delete(actor.userId);
   const saver = page?.draft?.saved_by && page.draft.saved_by !== actor.userId ? page.draft.saved_by : null;
-  if (others.size === 0 && saver === null) return { ok: true, publishers: [], savedBy: null };
+  const draftVersion = page?.draft?.version ?? null;
+  if (others.size === 0 && saver === null) return { ok: true, publishers: [], savedBy: null, draftVersion };
   const admin = deps.admin();
   const list = await listOf(admin, actor.tenantId, actor.userId);
   if (list === null) return { ok: false, code: 'error' };
@@ -162,6 +163,7 @@ export async function historyPublishers(deps: Pick<EditorDeps, 'editor' | 'admin
     ok: true,
     publishers: found.filter(({ id }) => others.has(id)).map(({ id, name, hidden }) => ({ id, name: hidden ? null : name, litljomi: hidden })),
     savedBy: found.find(({ id, hidden }) => id === saver && !hidden)?.name ?? null,
+    draftVersion,
   };
 }
 

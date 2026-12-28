@@ -38,9 +38,10 @@
 --      no late retry can have seen newer content;
 --   5. the release was delivered from 2026-11-14 on: that an entry has no page to check is recorded
 --      since 2026-11-13 (20261112220000_nothing_checked), and before that `ok` may mean nothing was looked at;
---   6. when the release also carries a withdrawal, the confirmation came before the tenant's next release was
---      delivered: after that the worker checks only the withdrawals again (confirmWithdrawals), and `ok` then
---      says nothing of when, or whether, the publication was seen.
+--   6. the confirmation came before the tenant's next release was delivered: after that the worker checks only
+--      a release's withdrawals again (confirmWithdrawals), and `ok` then says nothing of when, or whether, the
+--      publication was seen. It holds for every release, since a withdrawal's request goes with its entry when
+--      that is deleted for good. So a full check that ended after the next delivery gives no time either.
 -- A send again of the same revision is evidence by the same rules. Without the evidence: null.
 --
 -- **`site`** is the entry's last committed request in api.publication_status's own columns, by that view's
@@ -373,11 +374,9 @@ as $$
                           where n.tenant_id = ev.tenant_id and n.entry_id = ev.entry_id and n.status = 'committed'
                             and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (ev.requested_at, ev.id)
                             and nl.created_at <= ok.at)
-          and not (exists (select 1 from cms.publish_requests w
-                           where w.tenant_id = ev.tenant_id and w.release_id = l.id and w.status = 'committed' and w.action = 'unpublish')
-                   and exists (select 1 from cms.releases later
-                               where later.tenant_id = l.tenant_id and later.number > l.number and later.status = 'delivered'
-                                 and later.delivered_at <= ok.at))
+          and not exists (select 1 from cms.releases later
+                          where later.tenant_id = l.tenant_id and later.number > l.number and later.status = 'delivered'
+                            and later.delivered_at <= ok.at)
       ) as confirmed on j.action = 'publish'
       where j.rn <= (select last from ending)), '[]'::jsonb),
     'next', (select pg_catalog.jsonb_build_object('at', j.requested_at, 'id', j.id)
@@ -521,11 +520,9 @@ as $$
                       where n.tenant_id = ev.tenant_id and n.entry_id = ev.entry_id and n.status = 'committed'
                         and n.action in ('publish', 'unpublish') and (n.requested_at, n.id) > (ev.requested_at, ev.id)
                         and nl.created_at <= ok.at)
-      and not (exists (select 1 from cms.publish_requests w
-                       where w.tenant_id = ev.tenant_id and w.release_id = l.id and w.status = 'committed' and w.action = 'unpublish')
-               and exists (select 1 from cms.releases later
-                           where later.tenant_id = l.tenant_id and later.number > l.number and later.status = 'delivered'
-                             and later.delivered_at <= ok.at))
+      and not exists (select 1 from cms.releases later
+                      where later.tenant_id = l.tenant_id and later.number > l.number and later.status = 'delivered'
+                        and later.delivered_at <= ok.at)
   ) as confirmed on event.kind = 'published'
   order by event.at desc, event.key collate "C" desc;
 $$;

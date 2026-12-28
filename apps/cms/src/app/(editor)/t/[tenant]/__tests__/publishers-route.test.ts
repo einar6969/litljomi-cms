@@ -15,7 +15,7 @@ const get = (query: string, headers: Record<string, string> = {}) =>
 const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
 beforeEach(() => {
   errors.mockClear();
-  named.mockReset().mockResolvedValue({ ok: true, publishers: PUBLISHERS, savedBy: 'Jóna Jónsdóttir' });
+  named.mockReset().mockResolvedValue({ ok: true, publishers: PUBLISHERS, savedBy: 'Jóna Jónsdóttir', draftVersion: 7 });
 });
 
 describe('the publishers route', () => {
@@ -23,7 +23,7 @@ describe('the publishers route', () => {
     const response = await get(`?entry=${ENTRY}`, { 'sec-fetch-site': 'same-origin' });
     expect(response.status).toBe(200);
     expect(response.headers.get('cache-control')).toBe('private, no-store');
-    expect(await response.json()).toEqual({ publishers: PUBLISHERS, savedBy: 'Jóna Jónsdóttir' });
+    expect(await response.json()).toEqual({ publishers: PUBLISHERS, savedBy: 'Jóna Jónsdóttir', draftVersion: 7 });
     expect(named).toHaveBeenCalledExactlyOnceWith('acme', ENTRY, null);
   });
 

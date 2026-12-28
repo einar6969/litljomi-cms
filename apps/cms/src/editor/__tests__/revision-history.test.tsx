@@ -42,7 +42,7 @@ afterEach(async () => {
 
 const NEWER = version('b', '2026-12-22T13:58:00Z', { actor: 'jona', published: true });
 const OLDER = version('a', '2026-12-10T18:18:00Z', { first: true, fields: null });
-const NAMES: HistoryNames = { publishers: [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null };
+const NAMES: HistoryNames = { publishers: [{ id: 'jona', name: 'Jóna Jónsdóttir', litljomi: false }], savedBy: null, draftVersion: null };
 
 const dialog = () => document.body.querySelector<HTMLDialogElement>('dialog')!;
 const rows = () => [...document.body.querySelectorAll<HTMLElement>('[data-testid="revision"]')];
@@ -89,7 +89,7 @@ describe('the list', () => {
   });
 
   it('a version is one button named by its time and described by its row; a withdrawal is none, and has the name alone', async () => {
-    await render({ page: historyPage([withdrawal('c', '2026-12-24T10:00:00Z', { actor: 'own' }), NEWER]), names: async () => ({ publishers: [...NAMES.publishers, { id: 'own', name: null, litljomi: true }], savedBy: null }) });
+    await render({ page: historyPage([withdrawal('c', '2026-12-24T10:00:00Z', { actor: 'own' }), NEWER]), names: async () => ({ publishers: [...NAMES.publishers, { id: 'own', name: null, litljomi: true }], savedBy: null, draftVersion: null }) });
     const [off, on] = rows();
     expect(off!.querySelector('button')).toBeNull();
     expect(by(off!)).toBe('Litljómi');
@@ -134,7 +134,7 @@ describe('the names', () => {
     const page = historyPage(['jona', 'nameless', 'gone'].map((actor, i) => version(actor, `2026-12-2${2 - i}T10:00:00Z`, { actor })));
     const { readPublishers, toggle } = await render({ page, names: () => new Promise((resolve) => (answer = resolve)) });
     expect(rows().map(by)).toEqual(['\u00a0', '\u00a0', '\u00a0']);
-    await act(async () => answer({ publishers: [...NAMES.publishers, { id: 'nameless', name: null, litljomi: false }], savedBy: null }));
+    await act(async () => answer({ publishers: [...NAMES.publishers, { id: 'nameless', name: null, litljomi: false }], savedBy: null, draftVersion: null }));
     expect(rows().map(by)).toEqual(['Jóna Jónsdóttir birti', 'Annar ritstjóri birti', 'Annar ritstjóri birti']);
     await toggle();
     await toggle();
@@ -157,10 +157,11 @@ describe('the names', () => {
     const draft = (saved_by: string) => ({ version: 7, saved_at: '2026-12-22T15:00:00Z', saved_by });
     const mine = await render({ page: historyPage([OLDER], { draft: draft('me') }) });
     expect(mine.readPublishers).not.toHaveBeenCalled();
-    for (const [at, savedBy] of [[7, 'Birkir Valsson'], [8, null]] as const) {
+    // The draft in the form, and the one the answer speaks of.
+    for (const [at, said, savedBy] of [[7, 7, 'Birkir Valsson'], [8, 7, null], [7, 8, null]] as const) {
       await act(async () => root.unmount());
       root = createRoot(container);
-      const { readPublishers } = await render({ page: historyPage([OLDER], { draft: draft('birkir') }), names: async () => ({ publishers: [], savedBy: 'Birkir Valsson' }), version: at });
+      const { readPublishers } = await render({ page: historyPage([OLDER], { draft: draft('birkir') }), names: async () => ({ publishers: [], savedBy: 'Birkir Valsson', draftVersion: said }), version: at });
       expect(readPublishers).toHaveBeenCalledOnce();
       await click(button('Opna útgáfuna frá 10. des. kl. 18:18'));
       expect(props().savedBy).toBe(savedBy);
@@ -223,7 +224,7 @@ describe('„Sýna eldri“', () => {
     const { loadOlder, readPublishers } = await render({
       page: first,
       older: async () => historyPage([withdrawal('w', '2026-12-14T16:02:00Z', { actor: 'birkir' }), OLDER]),
-      names: async (before) => (before ? { publishers: [{ id: 'birkir', name: 'Birkir Valsson', litljomi: false }], savedBy: null } : NAMES),
+      names: async (before) => (before ? { publishers: [{ id: 'birkir', name: 'Birkir Valsson', litljomi: false }], savedBy: null, draftVersion: null } : NAMES),
     });
     await click(button(h.older));
     expect(loadOlder).toHaveBeenCalledExactlyOnceWith(next);

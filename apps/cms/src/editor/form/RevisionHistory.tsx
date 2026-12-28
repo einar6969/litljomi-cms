@@ -91,7 +91,7 @@ export function RevisionHistory({
         const said = new Map(answer.publishers.map((p) => [p.id, p.litljomi ? h.byLitljomi : (p.name ?? h.byOther)]));
         onPeople((known) => ({
           names: new Map([...known.names, ...others.map((id) => [id, said.get(id) ?? h.byOther] as const)]),
-          savedBy: saved === null ? known.savedBy : { version: saved, name: answer.savedBy },
+          savedBy: saved === null ? known.savedBy : { version: answer.draftVersion ?? saved, name: answer.savedBy },
         }));
       });
     }

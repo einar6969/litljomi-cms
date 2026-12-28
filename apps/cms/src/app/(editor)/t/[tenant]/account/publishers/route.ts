@@ -24,7 +24,7 @@ export async function GET(req: Request, ctx: { params: Promise<{ tenant: string 
   try {
     const answer = await historyPublishersAsEditor((await ctx.params).tenant, entry.data, before.data);
     if (!answer.ok) return answer.code === 'auth' ? readAnswer({ error: 'auth' }, 401) : readAnswer({ error: 'not_found' }, 404);
-    return readAnswer({ publishers: answer.publishers, savedBy: answer.savedBy });
+    return readAnswer({ publishers: answer.publishers, savedBy: answer.savedBy, draftVersion: answer.draftVersion });
   } catch (error) {
     // Our own errors hold a function's name and a code, never a name or an address.
     console.error("[editors] a history's publishers could not be read:", error instanceof Error ? error.message.slice(0, 200) : 'unknown error');
