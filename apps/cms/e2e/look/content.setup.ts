@@ -88,8 +88,9 @@ test('content', async ({ page }) => {
   await caption(2, 'Leiksvæði');
 
   // Stage 7: four projects with a week's history each, and four published today (look-history).
+  let made = 0;
   const bare = async (name: string, i: number) => {
-    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `saga-${run}-${name}`, p_schema_version: 1 })) as string;
+    const id = (await rpc('create_entry', { p_tenant_id: tenant!.id, p_type: 'project', p_slug: `saga-${run}-${made += 1}`, p_schema_version: 1 })) as string;
     await save(id, { title: name, images: items([image(i)]) }, name);
     return id;
   };
