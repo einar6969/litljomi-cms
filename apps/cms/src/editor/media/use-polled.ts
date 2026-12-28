@@ -14,29 +14,47 @@ export type PollPace = 'soon' | 'seldom' | false;
  * P1; editor/publish/use-publication.ts): one read at a time, the next scheduled only once the last
  * has answered, never while the tab is hidden (a hidden tab reads once it is shown), backing off after
  * failed reads, and fast just after `run` changed (a save of this page's), slower later. A run that
- * was replaced (a new `run`, the page gone) applies nothing it reads.
+ * was replaced (a new `run`, a new `initial` or `key`, the page gone) applies nothing it reads.
  *
- * `run` 0 is the page as it opened: it reads at once only when `pace(initial)` asks for it. A failed
- * read keeps the last value, and `failed` says so; nothing is claimed from it.
+ * `run` 0 is the page as it opened: it reads at once only when `pace(initial)` asks for it.
+ * A new `initial` (by identity: the server read the page again) is taken over as the page's, and
+ * so is it when `key` changes (another file): what an earlier run read is dropped, read or in flight,
+ * and `pace` decides afresh, reading at once when the new value asks for it. A failed read keeps the
+ * last value, and `failed` says so; nothing is claimed from it.
  */
-export function usePolled<T>(read: () => Promise<T>, { run, initial, pace }: { run: number; initial: T; pace: (value: T) => PollPace }): { value: T; failed: boolean } {
+export function usePolled<T>(
+  read: () => Promise<T>,
+  { run, initial, pace, key = '' }: { run: number; initial: T; pace: (value: T) => PollPace; key?: string },
+): { value: T; failed: boolean } {
+  const [source, setSource] = useState<{ initial: T; key: string }>({ initial, key });
   const [value, setValue] = useState<T>(initial);
   const [failed, setFailed] = useState(false);
+  const [epoch, setEpoch] = useState(0);
+  if (source.initial !== initial || source.key !== key) {
+    setSource({ initial, key });
+    setValue(initial);
+    setFailed(false);
+    setEpoch((n) => n + 1);
+  }
   const readRef = useRef(read);
   readRef.current = read;
   const paceRef = useRef(pace);
   paceRef.current = pace;
   const valueRef = useRef(value);
   valueRef.current = value;
+  // The run the loop below was last started for: a new one is a save's, read on the save's schedule.
+  const startedRun = useRef(0);
 
   useEffect(() => {
-    if (run === 0 && paceRef.current(valueRef.current) === false) return;
+    const saved = run !== startedRun.current;
+    startedRun.current = run;
+    if (!saved && paceRef.current(valueRef.current) === false) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let parked = false;
     let failures = 0;
     const startedAt = Date.now();
-    const requestedAt = run === 0 ? null : startedAt;
+    const requestedAt = saved ? startedAt : null;
     const hidden = () => document.visibilityState === 'hidden';
     // `first`: the read just after a save, made whatever the state before it said.
     const schedule = (latest: T, first = false) => {
@@ -79,14 +97,14 @@ export function usePolled<T>(read: () => Promise<T>, { run, initial, pace }: { r
     document.addEventListener('visibilitychange', onVisibility);
     if (hidden()) parked = true;
     // Just after a save the first read waits as the publish panel's does (nothing is on its way yet).
-    else if (requestedAt !== null) schedule(valueRef.current, true);
+    else if (saved) schedule(valueRef.current, true);
     else void tick();
     return () => {
       cancelled = true;
       document.removeEventListener('visibilitychange', onVisibility);
       if (timer !== undefined) clearTimeout(timer);
     };
-  }, [run]);
+  }, [run, epoch]);
 
   return { value, failed };
 }

@@ -25,6 +25,8 @@ type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'moved'; text: str
  */
 export type OrderFollow = { tenantId: string; type: string };
 
+const NO_READ: { run: number; row: OrderRow | undefined } = { run: 0, row: undefined };
+
 export type EntryMoves = {
   /** The rows in the order they now have. */
   order: ListRow[];
@@ -65,19 +67,22 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
   // Each move of a published entry that is followed starts a run of reads; a read belongs to its run.
   const [run, setRun] = useState(0);
   const [followed, setFollowed] = useState(false);
+  // The step last shown, so a read that no longer counts the move as recent claims nothing new.
+  const lastStep = useRef<OrderStep>(null);
   const { value: read } = usePolled<{ run: number; row: OrderRow | undefined }>(
     async () => ({ run, row: await readOrderPublication(createBrowserEditorClient(), follow!.tenantId, follow!.type) }),
     {
       run,
-      initial: { run: 0, row: undefined },
+      initial: NO_READ,
       pace: (value) => {
         if (!followed || follow === null) return false;
-        const step = value.run === run ? orderStep(value.row) : 'pending';
+        const step = value.run === run ? orderStep(value.row, lastStep.current) : 'pending';
         return step === 'pending' ? 'soon' : step === 'late' ? 'seldom' : false;
       },
     },
   );
-  const step: OrderStep = followed && follow !== null ? (read.run === run ? orderStep(read.row) : 'pending') : null;
+  const step: OrderStep = followed && follow !== null ? (read.run === run ? orderStep(read.row, lastStep.current) : 'pending') : null;
+  lastStep.current = step;
 
   useEffect(() => {
     if (focusId === null) return;
@@ -179,6 +184,11 @@ export function OrderStatus({ status }: { status: Status }) {
           <span className="pub-step">
             <Icon name="warning" />
             {o.notSeen}
+          </span>
+        ) : step === 'final' ? (
+          <span className="pub-step">
+            <Icon name="warning" />
+            {o.notSeenFinal}
           </span>
         ) : (
           status.text

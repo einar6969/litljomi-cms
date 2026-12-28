@@ -37,15 +37,32 @@ describe('saveLine (Direction I)', () => {
     expect(orderStep(row({ state: 'unchecked' }))).toBeNull();
   });
 
+  it('never arrives without a confirmation time: a change no longer recent keeps what was last seen, or claims nothing', () => {
+    const old = row({ state: null, read_at: null, confirmed_at: null });
+    expect(saveLine(3, old, on)).toEqual({ kind: 'saved' });
+    expect(saveLine(3, old, { ...on, last: { kind: 'late' } })).toEqual({ kind: 'late' });
+    expect(saveLine(3, old, { ...on, last: { kind: 'final' } })).toEqual({ kind: 'final' });
+    expect(saveLine(3, old, { ...on, last: { kind: 'arrived', at: '2026-12-28T09:32:00Z' } })).toEqual({ kind: 'saved' });
+    expect(orderStep(old)).toBeNull();
+    expect(orderStep(old, 'late')).toBe('late');
+  });
+
+  it('is final, without „Kerfið reynir aftur“, when nothing tries again; its badge is the problem one', () => {
+    expect(saveLine(3, row({ state: 'unconfirmed' }), on)).toEqual({ kind: 'final' });
+    expect(lineWaits({ kind: 'final' })).toBe(false);
+    expect(badgeOf(row({ state: 'unconfirmed' }))).toBe('problem');
+    expect(orderStep(row({ state: 'unconfirmed' }))).toBe('final');
+  });
+
   it('is on the site, at the confirmation time, only for a read with no state; late for a problem', () => {
     expect(saveLine(3, row({ state: null, read_at: '2026-12-28T09:31:00Z', confirmed_at: '2026-12-28T09:32:00Z' }), on)).toEqual({ kind: 'arrived', at: '2026-12-28T09:32:00Z' });
     expect(saveLine(3, row({ state: 'problem' }), on)).toEqual({ kind: 'late' });
   });
 
   it('waits while on its way or late, and says the time as HH:MM in Reykjavík', () => {
-    expect([{ kind: 'pending' }, { kind: 'late' }, { kind: 'arrived', at: null }, { kind: 'saved' }].map((l) => lineWaits(l as never))).toEqual([true, true, false, false]);
+    expect([{ kind: 'pending' }, { kind: 'late' }, { kind: 'final' }, { kind: 'arrived', at: 'x' }, { kind: 'saved' }].map((l) => lineWaits(l as never))).toEqual([true, true, false, false, false]);
     expect(arrivedAt('2026-12-28T09:32:00Z')).toBe('kl. 09:32');
-    expect(arrivedAt(null)).toBe('');
+    expect(arrivedAt('not a date')).toBe('');
   });
 });
 

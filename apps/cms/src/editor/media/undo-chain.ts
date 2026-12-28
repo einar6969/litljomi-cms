@@ -12,8 +12,11 @@
 // **When the chain breaks, every undo goes.** A save that returns a version not exactly one above the
 // chain's latest (somebody saved in between), or none (it changed nothing, so the file is at a version
 // someone made, perhaps not this panel), or a version the panel never knew (its first read failed),
-// means that the earlier values the panel holds may not be the ones the save replaced. A conflict on
-// an undo means the same. The chain then starts again from what is read or returned, with no undo.
+// means that the values the panel holds for the fields it did not save may not be the file's: the save
+// writes only the fields named (`api.save_asset_detail_fields`), and the others are whatever the row
+// held. A conflict on an undo means the same. The chain's version is then unknown, so nothing can be
+// undone, until the panel has read the file again (its version first, then its values) and starts a
+// chain from that read.
 import type { FocalPoint } from './focal-point';
 
 export type DetailField = 'focal' | 'alt' | 'caption' | 'credit';
@@ -42,15 +45,22 @@ export const changedFields = (before: Details, after: Details): DetailField[] =>
 export const startChain = (version: number | null, saved: Details): UndoChain => ({ version, saved, undos: {} });
 
 /**
- * After this panel's save, which returned `version` (null: it changed nothing) and stored `saved`.
- * Unbroken (exactly one above the chain's latest): each field the save changed gets its undo, to the
- * value before this save, replacing an earlier one; the others keep theirs. Broken: no undo at all.
+ * After this panel's save, which returned `version` (null: it changed nothing) and wrote `written`, the
+ * fields it named. Unbroken (exactly one above the chain's latest): the other fields are as the chain
+ * holds them, each field the save changed gets its undo, to the value before this save, replacing an
+ * earlier one; the others keep theirs. Broken: no undo at all, and the version unknown until a read.
  */
-export function afterSave(chain: UndoChain, result: { version: number | null; saved: Details }): UndoChain {
-  if (result.version === null || chain.version === null || result.version !== chain.version + 1) return startChain(result.version, result.saved);
+export function afterSave(chain: UndoChain, result: { version: number | null; written: Partial<Details> }): UndoChain {
+  const saved: Details = { ...chain.saved, ...result.written };
+  if (breaks(chain, result.version)) return startChain(null, saved);
   const undos: Partial<Details> = { ...chain.undos };
-  for (const field of changedFields(chain.saved, result.saved)) (undos as Record<DetailField, unknown>)[field] = chain.saved[field];
-  return { version: result.version, saved: result.saved, undos };
+  for (const field of changedFields(chain.saved, saved)) (undos as Record<DetailField, unknown>)[field] = chain.saved[field];
+  return { version: result.version, saved, undos };
+}
+
+/** Whether a save that returned `version` breaks the chain; the panel then reads the file again. */
+export function breaks(chain: UndoChain, version: number | null): boolean {
+  return version === null || chain.version === null || version !== chain.version + 1;
 }
 
 /** Whether a field's undo stands. */

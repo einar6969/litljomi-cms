@@ -61,19 +61,6 @@ const text = (max: number) =>
     .nullable()
     .transform((s) => (s === null || s.trim() === '' ? null : s.trim()));
 
-/**
- * A file's three texts, saved together by the library's "Vista breytingar" through
- * `api.update_asset_text`: its default alt text, caption and credit. All three are always given.
- */
-export const assetTextShape = z.strictObject({ defaultAlt: text(MAX_ALT_LENGTH), caption: text(MAX_CAPTION_LENGTH), credit: text(MAX_CREDIT_LENGTH) });
-
-export type AssetTexts = z.input<typeof assetTextShape>;
-
-/** Calls `api.update_asset_text` (tenant from the row, tenant active) with already parsed texts. */
-export function saveAssetText(client: { rpc: (fn: 'update_asset_text', args: Record<string, unknown>) => PromiseLike<RpcResult> }, id: string, texts: z.output<typeof assetTextShape>) {
-  return client.rpc('update_asset_text', { p_asset_id: id, p_default_alt: texts.defaultAlt, p_caption: texts.caption, p_credit: texts.credit });
-}
-
 type RpcResult = { error: { code?: string; message?: string } | null; status?: number };
 
 /** The one call this needs from an `api` client. */
@@ -94,10 +81,9 @@ export function saveAssetMetadata(client: RpcClient, metadata: AssetMetadata) {
 }
 
 /**
- * What one save of a file's panel changes, through `api.save_asset_details` (stage 6): any of the five
- * details the build reads, each as `assetChangeShape` and `assetTextShape` take it. A part left out
- * keeps its stored value, read just before the save, so the panel never sends back another editor's
- * earlier value of a field it did not change.
+ * What one save of a file's panel changes, through `api.save_asset_detail_fields` (stage 6): any of the
+ * details the build reads, each as `assetChangeShape` and `assetTextShape` take it. A part left out is
+ * not sent and not written: the row keeps its own value, whatever another editor saved meanwhile.
  */
 export const assetDetailsChangeShape = z
   .strictObject({
@@ -113,29 +99,18 @@ export type AssetDetailsChange = z.input<typeof assetDetailsChangeShape>;
 /** The five details as stored, the focal point as one value: what a save or an undo of the panel writes. */
 export type AssetDetails = { focal: { x: number; y: number } | null; defaultAlt: string | null; caption: string | null; credit: string | null };
 
-/** All five, each as the change takes it: what an undo sends back. */
+/**
+ * All five, as an undo sends them back: exactly as the panel last saved or read them, never trimmed or
+ * otherwise changed, so the four the undo is not about are written as they are stored.
+ */
 export const assetDetailsShape = z.strictObject({
   focal: z.strictObject({ x: unit, y: unit }).nullable(),
-  defaultAlt: text(MAX_ALT_LENGTH),
-  caption: text(MAX_CAPTION_LENGTH),
-  credit: text(MAX_CREDIT_LENGTH),
+  defaultAlt: z.string().max(MAX_ALT_LENGTH).nullable(),
+  caption: z.string().max(MAX_CAPTION_LENGTH).nullable(),
+  credit: z.string().max(MAX_CREDIT_LENGTH).nullable(),
 });
 
-/** The stored details of a file, as `api.asset_list` returns them. */
-export type StoredAssetDetails = { focal_x: number | null; focal_y: number | null; default_alt: string | null; caption: string | null; credit: string | null };
-
-/** The details to save: the change, and the stored value of every part it leaves out. */
-export function mergeAssetDetails(stored: StoredAssetDetails, change: z.output<typeof assetDetailsChangeShape>): AssetDetails {
-  const storedFocal = stored.focal_x === null || stored.focal_y === null ? null : { x: stored.focal_x, y: stored.focal_y };
-  return {
-    focal: change.focal === undefined ? storedFocal : change.focal,
-    defaultAlt: change.defaultAlt === undefined ? stored.default_alt : change.defaultAlt,
-    caption: change.caption === undefined ? stored.caption : change.caption,
-    credit: change.credit === undefined ? stored.credit : change.credit,
-  };
-}
-
-type DetailsRpcClient = { rpc: (fn: 'save_asset_details' | 'restore_asset_details', args: Record<string, unknown>) => PromiseLike<RpcResult & { data?: unknown }> };
+type DetailsRpcClient = { rpc: (fn: 'restore_asset_details', args: Record<string, unknown>) => PromiseLike<RpcResult & { data?: unknown }> };
 
 const detailArgs = (id: string, d: AssetDetails) => ({
   p_asset_id: id,
@@ -146,12 +121,33 @@ const detailArgs = (id: string, d: AssetDetails) => ({
   p_credit: d.credit,
 });
 
+/** The field names `api.save_asset_detail_fields` takes, by the change's keys. */
+const FIELD_NAMES = { focal: 'focal', defaultAlt: 'default_alt', caption: 'caption', credit: 'credit' } as const;
+
 /**
- * Calls `api.save_asset_details` (tenant from the row, tenant active). Its data is the details version
- * the save produced, or null when it changed nothing.
+ * The arguments of `api.save_asset_detail_fields` for a parsed change: the fields it names, and their
+ * values; every other value is null and, not being named, is not written (the row keeps its own).
  */
-export function saveAssetDetails(client: DetailsRpcClient, id: string, details: AssetDetails) {
-  return client.rpc('save_asset_details', detailArgs(id, details));
+export function detailFieldArgs(id: string, change: z.output<typeof assetDetailsChangeShape>) {
+  const fields = (Object.keys(FIELD_NAMES) as (keyof typeof FIELD_NAMES)[]).filter((key) => change[key] !== undefined);
+  return {
+    p_asset_id: id,
+    p_fields: fields.map((key) => FIELD_NAMES[key]),
+    p_focal_x: change.focal?.x ?? null,
+    p_focal_y: change.focal?.y ?? null,
+    p_default_alt: change.defaultAlt ?? null,
+    p_caption: change.caption ?? null,
+    p_credit: change.credit ?? null,
+  };
+}
+
+/**
+ * Calls `api.save_asset_detail_fields` (tenant from the row, tenant active): only the details the
+ * change names are written, in one statement under the row's lock, so a concurrent change to any
+ * other is kept. Its data is the details version the save produced, or null when it changed nothing.
+ */
+export function saveAssetDetailFields(client: { rpc: (fn: 'save_asset_detail_fields', args: Record<string, unknown>) => PromiseLike<RpcResult & { data?: unknown }> }, id: string, change: z.output<typeof assetDetailsChangeShape>) {
+  return client.rpc('save_asset_detail_fields', detailFieldArgs(id, change));
 }
 
 /**

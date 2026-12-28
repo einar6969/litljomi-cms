@@ -16,11 +16,12 @@ export type PublicationRow = {
   /** The state is about a site: the file is used by a published entry, the tenant has an active site. */
   tracked: boolean;
   /**
-   * On its way, not seen in time, or `unchecked`: read by a delivered release but confirmed by no page
-   * (only nothing_checked proofs, or nothing it changed shows the file), which claims nothing. Null is
-   * on the site, and only after a real confirmation.
+   * On its way (`pending`); not seen five minutes after the change while the system still tries
+   * (`problem`); not seen, and nothing tries again by itself (`unconfirmed`: a proof ran out, or the
+   * release left it out); or `unchecked`: read by a delivered release but confirmed by no page, which
+   * claims nothing. Null is on the site only with `confirmed_at`; without it, it says nothing.
    */
-  state: 'pending' | 'problem' | 'unchecked' | null;
+  state: 'pending' | 'problem' | 'unconfirmed' | 'unchecked' | null;
   changed_at: string | null;
   /** The delivery of the first release that read the change; null while none has. */
   read_at: string | null;
@@ -40,10 +41,11 @@ export const DETAILS_SAVED_EVENT = 'cms:asset-details-saved';
 export const PUBLICATION_COLUMNS = 'version, tracked, state, changed_at, read_at, confirmed_at';
 
 /**
- * What the line after a save says: the save alone („Vistað“), on its way, on the site (at a time), or
- * not seen there five minutes after the change.
+ * What the line after a save says: the save alone („Vistað“), on its way, on the site (at a time), not
+ * seen there five minutes after the change while the system tries again (`late`), or not seen and
+ * tried no more (`final`).
  */
-export type Line = { kind: 'saved' } | { kind: 'pending' } | { kind: 'arrived'; at: string | null } | { kind: 'late' };
+export type Line = { kind: 'saved' } | { kind: 'pending' } | { kind: 'arrived'; at: string } | { kind: 'late' } | { kind: 'final' };
 
 /**
  * The line after this panel's own save (or undo) that produced `version` (null: it changed nothing).
@@ -54,34 +56,41 @@ export type Line = { kind: 'saved' } | { kind: 'pending' } | { kind: 'arrived'; 
  *
  * - No change, or a file nothing on the site uses: the save alone.
  * - No read yet, or a read of a version below the save's (from before it): on its way.
- * - Otherwise the read's state; null is on the site, and only then. `unchecked` (no page confirmed it)
- *   is the save alone: nothing is claimed of the site (§7.4).
+ * - Otherwise the read's state. On the site only for no state with `confirmed_at`. No state without it
+ *   (the change no longer counts as recent) says nothing: the line keeps what this panel last saw
+ *   (`last`) if that was on its way or not seen, or else is the save alone. `unchecked` (no page
+ *   confirmed it) is the save alone: nothing is claimed of the site (§7.4).
  */
-export function saveLine(version: number | null, row: PublicationRow | undefined, { enabled, tracked }: { enabled: boolean; tracked: boolean }): Line {
+export function saveLine(
+  version: number | null,
+  row: PublicationRow | undefined,
+  { enabled, tracked, last = null }: { enabled: boolean; tracked: boolean; last?: Line | null },
+): Line {
   if (!enabled || version === null) return { kind: 'saved' };
   if (row === undefined || row.version < version) return tracked ? { kind: 'pending' } : { kind: 'saved' };
   if (!row.tracked || row.state === 'unchecked') return { kind: 'saved' };
   if (row.state === 'pending') return { kind: 'pending' };
   if (row.state === 'problem') return { kind: 'late' };
-  return { kind: 'arrived', at: row.confirmed_at };
+  if (row.state === 'unconfirmed') return { kind: 'final' };
+  if (row.confirmed_at !== null) return { kind: 'arrived', at: row.confirmed_at };
+  return last !== null && (last.kind === 'pending' || last.kind === 'late' || last.kind === 'final') ? last : { kind: 'saved' };
 }
 
-/** Whether a line still waits for the site, so the panel keeps reading. A late one may still arrive. */
+/** Whether a line still waits for the site, so the panel keeps reading. A late one may still arrive; a final one is tried no more. */
 export const lineWaits = (line: Line): boolean => line.kind === 'pending' || line.kind === 'late';
 
-/** „Komið á vefinn“'s time, „kl. 09:32“, or nothing when the time is unknown or unreadable. */
-export function arrivedAt(at: string | null): string {
-  if (at === null) return '';
+/** „Komið á vefinn“'s time, „kl. 09:32“, or nothing when the time is unreadable. */
+export function arrivedAt(at: string): string {
   const time = formatTime(new Date(at));
   return time === '' ? '' : t.library.publication.at.replace('{time}', time);
 }
 
-/** A card's badge (variant 2): on its way, or a problem; nothing otherwise, and no lasting status. */
+/** A card's badge (variant 2): on its way, or a problem (late or final); nothing otherwise, and no lasting status. */
 export type Badge = 'pending' | 'problem' | null;
 
 export function badgeOf(row: PublicationRow | undefined): Badge {
   if (row === undefined || !row.tracked) return null;
-  return row.state === 'pending' || row.state === 'problem' ? row.state : null;
+  return row.state === 'pending' ? 'pending' : row.state === 'problem' || row.state === 'unconfirmed' ? 'problem' : null;
 }
 
 /**
@@ -98,23 +107,26 @@ export function usagePill(
   proof: Read<StatusSummary>,
 ): { label: string; tone: BadgeTone } {
   if (!in_published) return { label: t.library.usage.draft, tone: 'neutral' };
-  if (file !== undefined && file.tracked && (file.state === 'pending' || file.state === 'problem') && file.read_at === null) return { label: t.library.usage.pending, tone: 'pending' };
+  if (file !== undefined && file.tracked && (file.state === 'pending' || file.state === 'problem' || file.state === 'unconfirmed') && file.read_at === null) return { label: t.library.usage.pending, tone: 'pending' };
   if (proof.ok && proof.value.reconciling.has(entry_id)) return { label: t.library.usage.pending, tone: 'pending' };
   return usageState({ entry_id, in_draft: false, in_published }, proof);
 }
 
-/** What a hand-ordered list's move line adds: on its way, on the site, or not seen there in time. */
-export type OrderStep = 'pending' | 'arrived' | 'late' | null;
+/** What a hand-ordered list's move line adds: on its way, on the site, not seen there in time (still tried), or not seen and tried no more. */
+export type OrderStep = 'pending' | 'arrived' | 'late' | 'final' | null;
 
 /**
  * The step after a move that produced a new order of the type (a published entry moved). `row` is the
  * latest read of the type's order state made after the move (so its version is the move's or a later
- * one); undefined while there is none, or the last read failed: on its way.
+ * one); undefined while there is none, or the last read failed: on its way. On the site only with
+ * `confirmed_at`; no state without it keeps the step last seen (`last`), or claims nothing.
  */
-export function orderStep(row: PublicationRow | undefined): OrderStep {
+export function orderStep(row: PublicationRow | undefined, last: OrderStep = null): OrderStep {
   if (row === undefined) return 'pending';
   if (!row.tracked || row.state === 'unchecked') return null;
   if (row.state === 'pending') return 'pending';
   if (row.state === 'problem') return 'late';
-  return 'arrived';
+  if (row.state === 'unconfirmed') return 'final';
+  if (row.confirmed_at !== null) return 'arrived';
+  return last === 'pending' || last === 'late' || last === 'final' ? last : null;
 }

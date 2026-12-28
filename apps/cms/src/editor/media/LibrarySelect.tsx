@@ -14,9 +14,9 @@ import { SELECTION_SLOT_ID, type LibraryView } from './library-filter';
 import { LibraryFiles, type LibraryFile } from './LibraryFiles';
 import type { FileRow } from './publication-state';
 import { useLibraryBadges } from './use-library-badges';
+import { TrashQuestion } from './TrashQuestion';
 
 const NO_ROWS: FileRow[] = [];
-import { TrashQuestion } from './TrashQuestion';
 
 /** The bar in the toolbar's slot, once the page has it; in place before that, or where there is none. */
 function SelectionSlot({ children }: { children: ReactNode }) {

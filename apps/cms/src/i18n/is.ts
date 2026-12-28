@@ -360,6 +360,9 @@ export const is = {
       // there five minutes after the move. While it is on its way the line adds `library.publication.onTheWay`.
       arrived: 'Nýja röðin er komin á vefinn.',
       notSeen: 'Nýja röðin hefur ekki enn sést á vefnum. Kerfið reynir aftur.',
+      // FOR EINAR'S APPROVAL (stage 6 fixes): `notSeen` without its last clause, for an order whose proof ran
+      // out, where nothing tries again and „Kerfið reynir aftur.“ would not be true.
+      notSeenFinal: 'Nýja röðin hefur ekki enn sést á vefnum.',
     },
   },
   editor: {

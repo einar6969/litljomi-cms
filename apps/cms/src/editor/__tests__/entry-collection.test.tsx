@@ -311,7 +311,9 @@ it('keeps a moved entry’s place, and a move still being saved, when the view c
 
 describe('stage 6: the new order followed to the site', () => {
   const FOLLOW = { tenantId: '00000000-0000-4000-8000-0000000000f1', type: 'partner' };
-  const order = (state: string | null, version = 4) => [{ type: 'partner', version, tracked: true, state, changed_at: '2026-12-28T09:40:00Z', read_at: null, confirmed_at: null }];
+  const order = (state: string | null, version = 4) => [
+    { type: 'partner', version, tracked: true, state, changed_at: '2026-12-28T09:40:00Z', read_at: state === null ? '2026-12-28T09:41:00Z' : null, confirmed_at: state === null ? '2026-12-28T09:41:30Z' : null },
+  ];
   const later = async (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
   beforeEach(() => {
     vi.useFakeTimers();
@@ -334,6 +336,22 @@ describe('stage 6: the new order followed to the site', () => {
     const reads = orders.reads.length;
     await later(60_000);
     expect(orders.reads.length).toBe(reads);
+  });
+
+  it('says it has not been seen, without „Kerfið reynir aftur“ once nothing tries again; never arrived without a confirmation', async () => {
+    orders.answers = [order('unconfirmed')];
+    await render(ROWS.map((r) => ({ ...r, published: true })), false, { follow: FOLLOW });
+    await click(button(label(o.moveDown, 'Alfa'))!);
+    await later(2_600);
+    expect(statusText()).toBe(o.notSeenFinal);
+
+    // No state but no confirmation (the move no longer counts as recent): the step last seen stays.
+    orders.answers = [order('problem'), [{ ...order(null)[0]!, read_at: null, confirmed_at: null }]];
+    await click(button(label(o.moveUp, 'Alfa'))!);
+    await later(2_600);
+    expect(statusText()).toBe(o.notSeen);
+    await later(30_000);
+    expect(statusText()).toBe(o.notSeen);
   });
 
   it('says it has not been seen for a problem; and a draft\'s move, or a list not followed, keeps the line as before', async () => {

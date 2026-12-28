@@ -991,6 +991,10 @@
     margin-top: -14px;
   }
 
+  .pub-line:empty {
+    min-height: 0;
+  }
+
   .pub-step {
     display: inline-flex;
     align-items: center;

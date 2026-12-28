@@ -362,7 +362,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
             </a>
           </div>
           {said}
-          {fileLine.line ? <SavedLine line={fileLine.line} testId={`${id}-line`} inForm /> : null}
+          <SavedLine line={fileLine.line} testId={`${id}-line`} inForm />
           <div className="imgp-foot">
             {picker}
             {fromLibrary}
@@ -400,7 +400,8 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
         </div>
       )}
       {image && panel ? null : said}
-      {image && !panel && fileLine.line ? <SavedLine line={fileLine.line} testId={`${id}-line`} inForm /> : null}
+      {/* Always in the page, empty until a save, so that its first words are announced. */}
+      {image && !panel ? <SavedLine line={fileLine.line} testId={`${id}-line`} inForm /> : null}
       {picking ? (
         <LibraryPicker
           mode="one"

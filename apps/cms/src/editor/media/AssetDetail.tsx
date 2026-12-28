@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetPreviewAction, restoreAssetDetailsAction, saveAssetDetailsAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
@@ -18,7 +18,7 @@ import type { StatusSummary } from '../overview';
 import { readEntriesProof, readFilePublication } from './publication-reads';
 import { DETAILS_SAVED_EVENT, lineWaits, saveLine, usagePill, type Line, type PublicationRow } from './publication-state';
 import { SavedLine } from './SavedLine';
-import { afterConflict, afterRestore, afterSave, canUndo, restoreOf, startChain, type DetailField, type Details, type UndoChain } from './undo-chain';
+import { afterConflict, afterRestore, afterSave, breaks, canUndo, restoreOf, startChain, type DetailField, type Details, type UndoChain } from './undo-chain';
 import { usePolled } from './use-polled';
 import { TrashAsset } from './TrashAsset';
 import { formatBytes, kindLabel } from './library-format';
@@ -85,12 +85,13 @@ type Props = {
   undo?: boolean;
 };
 
-type Notice = 'updateError' | 'previewError' | 'auth' | 'conflict';
+type Notice = 'updateError' | 'previewError' | 'auth' | 'conflict' | 'rereadError';
 
 const messages: Record<Exclude<Notice, 'auth'>, string> = {
   updateError: t.editor.image.updateError,
   previewError: t.editor.image.previewError,
   conflict: t.library.undo.conflict,
+  rereadError: t.picker.loadError,
 };
 
 /** A preview that fails to load (an expired signed URL) is signed again at most this many times. */
@@ -104,7 +105,13 @@ const TEXT_FIELDS: readonly TextField[] = ['alt', 'caption', 'credit'];
 const textsOf = (d: Details): Texts => ({ alt: d.alt ?? '', caption: d.caption ?? '', credit: d.credit ?? '' });
 const orNull = (s: string) => (s === '' ? null : s);
 const detailsOf = (file: AssetFile): Details => ({ focal: file.focal, alt: file.defaultAlt, caption: file.caption, credit: file.credit });
-const fromStored = (d: AssetDetails): Details => ({ focal: d.focal, alt: d.defaultAlt, caption: d.caption, credit: d.credit });
+/** The fields a save wrote, by the panel's names. */
+const writtenOf = (d: Partial<AssetDetails>): Partial<Details> => ({
+  ...(d.focal !== undefined ? { focal: d.focal } : {}),
+  ...(d.defaultAlt !== undefined ? { alt: d.defaultAlt } : {}),
+  ...(d.caption !== undefined ? { caption: d.caption } : {}),
+  ...(d.credit !== undefined ? { credit: d.credit } : {}),
+});
 const toStored = (d: Details): AssetDetails => ({ focal: d.focal, defaultAlt: d.alt, caption: d.caption, credit: d.credit });
 const CHANGE_KEY: Record<TextField, 'defaultAlt' | 'caption' | 'credit'> = { alt: 'defaultAlt', caption: 'caption', credit: 'credit' };
 
@@ -142,8 +149,18 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const isDocument = file.mime === 'application/pdf';
   const [resigns, setResigns] = useState(0);
   const [chain, setChain] = useState<UndoChain>(() => startChain(publication?.version ?? null, detailsOf(file)));
+  // The chain as the latest save, undo or read left it, for handlers that finish after a render.
+  const chainRef = useRef(chain);
+  const commit = (next: (c: UndoChain) => UndoChain) => {
+    chainRef.current = next(chainRef.current);
+    setChain(chainRef.current);
+  };
   const [texts, setTexts] = useState(() => textsOf(detailsOf(file)));
-  const [busy, setBusy] = useState(false);
+  // Saves and undos in flight: no undo is offered while any is.
+  const [inFlight, setInFlight] = useState(0);
+  const busy = inFlight > 0;
+  // Raised by every save and undo: a read of the file begun before one is not applied after it.
+  const sequence = useRef(0);
   const [notice, setNotice] = useState<Notice | null>(null);
   // This panel's last save or undo, which the line speaks of; `run` restarts the reads after each.
   const [last, setLast] = useState<{ version: number | null; undone: boolean } | null>(null);
@@ -156,8 +173,11 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const tracked = publication?.tracked ?? false;
   const liveIds = usage.filter((u) => u.live).map((u) => u.entryId);
 
+  // The line last shown: a read that no longer counts the change as recent claims nothing new.
+  const shownLine = useRef<Line | null>(null);
   const lineOf = (row: PublicationRow | undefined): Line | null =>
-    last === null ? null : saveLine(last.version, row, { enabled: autoReleases && tenantId !== undefined, tracked });
+    last === null ? null : saveLine(last.version, row, { enabled: autoReleases && tenantId !== undefined, tracked, last: shownLine.current });
+  const initialReading = useMemo<Reading>(() => ({ row: publication, proof: undefined }), [publication]);
   const { value: reading } = usePolled<Reading>(
     async () => {
       const client = createBrowserEditorClient();
@@ -169,7 +189,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     },
     {
       run,
-      initial: { row: publication, proof: undefined },
+      initial: initialReading,
       pace: (value) => {
         const line = lineOf(value.row);
         return line === null || !lineWaits(line) ? false : line.kind === 'late' ? 'seldom' : 'soon';
@@ -177,15 +197,18 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     },
   );
   const line = lineOf(reading.row);
+  shownLine.current = line;
   // Until a read of this save's version answers, the file's change is on its way for every use.
   const fileState: PublicationRow | undefined =
     line?.kind === 'pending' && last !== null && (reading.row === undefined || reading.row.version < (last.version ?? 0))
       ? { version: last.version ?? 0, tracked: true, state: 'pending', changed_at: null, read_at: null, confirmed_at: null }
       : reading.row;
   const pillOf = (use: AssetUse) =>
-    reading.proof !== undefined
+    !autoReleases || tenantId === undefined
+      ? use.state
+      : reading.proof !== undefined
       ? usagePill({ entry_id: use.entryId, in_published: use.live }, fileState, { ok: true, value: reading.proof })
-      : use.live && fileState !== undefined && fileState.tracked && (fileState.state === 'pending' || fileState.state === 'problem') && fileState.read_at === null
+      : use.live && fileState !== undefined && fileState.tracked && (fileState.state === 'pending' || fileState.state === 'problem' || fileState.state === 'unconfirmed') && fileState.read_at === null
         ? usagePill({ entry_id: use.entryId, in_published: true }, fileState, { ok: false, code: 'unread' })
         : use.state;
 
@@ -211,26 +234,28 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
 
   /** Saves what changed; a save that fails keeps what was typed and says why. */
   const save = async (change: AssetDetailsChange) => {
-    setBusy(true);
+    setInFlight((n) => n + 1);
+    sequence.current += 1;
     try {
       const result = await saveAssetDetailsAction(file.id, change);
+      sequence.current += 1;
       if (result.ok) {
-        const stored = fromStored(result.saved);
-        const before = saved;
-        setChain((c) => afterSave(c, { version: result.version, saved: stored }));
-        // A field this save did not send keeps what is being typed in it (a focal point saved mid-sentence).
-        setTexts((typed) => {
-          const now = textsOf(stored);
-          return Object.fromEntries(TEXT_FIELDS.map((f) => [f, !(CHANGE_KEY[f] in change) && typed[f].trim() !== before[f] ? typed[f] : now[f]])) as Texts;
-        });
+        const written = writtenOf(result.saved);
+        // A field this save did not send keeps what is shown or being typed in it.
+        setTexts((typed) => ({ ...typed, ...Object.fromEntries(TEXT_FIELDS.filter((f) => f in written).map((f) => [f, written[f] ?? ''])) }));
+        const broken = breaks(chainRef.current, result.version);
+        commit((c) => afterSave(c, { version: result.version, written }));
         setNotice(null);
         setLast({ version: result.version, undone: false });
         told();
+        // Someone else saved in between (or nothing changed): what the panel holds of the other fields may
+        // be older than the file, so it reads the file again before anything can be undone.
+        if (broken) await reread();
       } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
     } catch {
       setNotice('updateError');
     } finally {
-      setBusy(false);
+      setInFlight((n) => n - 1);
     }
   };
 
@@ -240,35 +265,44 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   const changedTexts = TEXT_FIELDS.filter((f) => next[f] !== saved[f]);
   const saveTexts = () => save(Object.fromEntries(changedTexts.map((f) => [CHANGE_KEY[f], orNull(next[f])])) as AssetDetailsChange);
 
-  /** Reads the file again after a refused undo: its version first, so the chain can only be older than the values. */
+  /**
+   * Reads the file again after a broken chain or a refused undo: its version first, so the chain can only
+   * be older than the values. A read begun before a later save or undo is not applied (`sequence`); one
+   * that fails says so, and nothing can be undone until the next save starts a chain.
+   */
   const reread = async () => {
     if (tenantId === undefined) return;
+    const begun = sequence.current;
+    const before = textsOf(chainRef.current.saved);
     try {
       const client = createBrowserEditorClient();
       const [row] = await readFilePublication(client, tenantId, file.id);
       const { data, error } = await client.from('asset_list').select('focal_x, focal_y, default_alt, caption, credit').eq('id', file.id).eq('tenant_id', tenantId).maybeSingle();
-      if (error || !data) return;
+      if (error || !data || row === undefined) throw new Error('unread');
+      if (sequence.current !== begun) return;
       const d = data as { focal_x: number | null; focal_y: number | null; default_alt: string | null; caption: string | null; credit: string | null };
       const values: Details = { focal: d.focal_x !== null && d.focal_y !== null ? { x: d.focal_x, y: d.focal_y } : null, alt: d.default_alt, caption: d.caption, credit: d.credit };
-      setChain(startChain(row?.version ?? null, values));
+      commit(() => startChain(row.version, values));
       // What the editor is typing in a field stays; the others show what is stored now.
       setTexts((typed) => {
         const now = textsOf(values);
-        return Object.fromEntries(TEXT_FIELDS.map((f) => [f, typed[f].trim() !== saved[f] ? typed[f] : now[f]])) as Texts;
+        return Object.fromEntries(TEXT_FIELDS.map((f) => [f, typed[f].trim() !== before[f] ? typed[f] : now[f]])) as Texts;
       });
     } catch {
-      // Nothing is offered until the next save starts a chain again.
+      if (sequence.current === begun) setNotice('rereadError');
     }
   };
 
   const undoField = async (field: DetailField) => {
-    const restore = restoreOf(chain, field);
+    const restore = restoreOf(chainRef.current, field);
     if (restore === null || busy) return;
-    setBusy(true);
+    setInFlight((n) => n + 1);
+    sequence.current += 1;
     try {
       const result = await restoreAssetDetailsAction(file.id, restore.expectedVersion, toStored(restore.values));
+      sequence.current += 1;
       if (result.ok) {
-        setChain((c) => afterRestore(c, field, result.version));
+        commit((c) => afterRestore(c, field, result.version));
         if (field !== 'focal') setTexts((typed) => ({ ...typed, [field]: restore.values[field] ?? '' }));
         setNotice(null);
         setLast({ version: result.version, undone: true });
@@ -276,14 +310,14 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         // The button goes with its undo: the focus goes to what it put back.
         focus.current?.querySelector<HTMLElement>(field === 'focal' ? `#${ID}-focal` : `#${ID}-${field}`)?.focus();
       } else if (result.code === 'version_conflict') {
-        setChain((c) => afterConflict(c));
+        commit(afterConflict);
         setNotice('conflict');
-        void reread();
+        await reread();
       } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
     } catch {
       setNotice('updateError');
     } finally {
-      setBusy(false);
+      setInFlight((n) => n - 1);
     }
   };
 

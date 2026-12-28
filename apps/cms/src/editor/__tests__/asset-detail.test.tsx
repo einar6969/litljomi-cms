@@ -118,7 +118,8 @@ describe('AssetDetail', () => {
   const savedAs = (o: Partial<{ focal: { x: number; y: number } | null; defaultAlt: string | null; caption: string | null; credit: string | null }>, version: number | null = 2) => ({
     ok: true,
     version,
-    saved: { focal: null, defaultAlt: 'Brauð', caption: null, credit: 'Þóra', ...o },
+    // The action answers with the fields it wrote, only.
+    saved: o,
   });
 
   it('saves the texts that changed, trimmed, and says „Vistað“ in a polite line', async () => {
@@ -134,7 +135,7 @@ describe('AssetDetail', () => {
     expect($<HTMLInputElement>('#asset-alt')!.value).toBe('Rúgbrauð á borði');
     expect(button(t.library.detail.save).disabled).toBe(true);
     // Only what changed is sent: the server keeps the rest as stored.
-    actions.saveAssetDetailsAction.mockResolvedValue(savedAs({ defaultAlt: 'Rúgbrauð á borði', caption: 'Nýbakað', credit: 'Jón' }, 3));
+    actions.saveAssetDetailsAction.mockResolvedValue(savedAs({ credit: 'Jón' }, 3));
     await type($<HTMLInputElement>('#asset-credit')!, 'Jón');
     await act(async () => button(t.library.detail.save).click());
     expect(actions.saveAssetDetailsAction).toHaveBeenLastCalledWith(ASSET, { credit: 'Jón' });
@@ -269,7 +270,7 @@ describe('AssetDetail', () => {
 describe('AssetDetail, stage 6: the line (I) and the undo beside the field (U2)', () => {
   const TENANT = '00000000-0000-4000-8000-0000000000f1';
   const pub = (o: Record<string, unknown> = {}) => ({ version: 1, tracked: true, state: null, changed_at: null, read_at: null, confirmed_at: null, ...o });
-  const saved = (o: Record<string, unknown>, version: number | null) => ({ ok: true, version, saved: { focal: null, defaultAlt: 'Brauð', caption: null, credit: 'Þóra', ...o } });
+  const saved = (o: Record<string, unknown>, version: number | null) => ({ ok: true, version, saved: o });
   const LIVE = [{ entryId: ENTRY, href: `/t/demo/news/${ENTRY}`, title: 'Frétt', typeLabel: 'Fréttir', live: true, state: { label: t.library.usage.live, tone: 'ok' as const } }];
   const line = () => $('[data-testid="asset-line"]')?.textContent;
   const undo = (field: string) => $<HTMLButtonElement>(`[data-testid="asset-undo-${field}"]`);

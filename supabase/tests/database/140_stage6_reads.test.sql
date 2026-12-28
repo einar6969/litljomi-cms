@@ -22,7 +22,7 @@
 --   release   #1 delivered an hour ago, read every file at version 1 and `news` at 1
 begin;
 \ir _helpers.sql
-select plan(52);
+select plan(73);
 
 create function tests.k(p_key text) returns uuid
 language plpgsql
@@ -201,7 +201,7 @@ select tests.act_as_owner();
 select tests.file(2, -60, false);
 update cms.site_entry_proofs set status = 'unconfirmed' where site_id = tests.k('5b02');
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.file_state(), 'problem', 'a proof unconfirmed: a problem at once');
+select is(tests.file_state(), 'unconfirmed', 'a proof unconfirmed (its checks ran out): unconfirmed at once, final');
 select tests.act_as_owner();
 update cms.site_entry_proofs set status = 'nothing_checked', proven_by = 'sweep', checked_at = tests.at(-5) where site_id = tests.k('5b02');
 select tests.act_as(tests.persona('editor_labak'));
@@ -258,7 +258,11 @@ select tests.file(2, -60, true);
 select tests.release('a102', 2, 'delivered', -30, jsonb_build_object('assets', '{}'::jsonb, 'left_out', jsonb_build_object(tests.k('a801'), 2)));
 select tests.release('a103', 3, 'failed', -20, jsonb_build_object('assets', jsonb_build_object(tests.k('a801'), 2)));
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.file_state(), 'pending', 'left out by #2 and read by #3, which failed: pending');
+select is(tests.file_state(), 'unconfirmed', 'left out by #2 (and read only by #3, which failed): unconfirmed, final');
+select tests.act_as_owner();
+update cms.releases set inputs = jsonb_build_object('assets', '{}'::jsonb) where id = tests.k('a102');
+select tests.act_as(tests.persona('editor_labak'));
+select is(tests.file_state(), 'pending', 'read by no delivered release, left out by none: pending (a failed release counts for nothing)');
 select tests.act_as_owner();
 select tests.release('a104', 4, 'delivered', -10, jsonb_build_object('assets', jsonb_build_object(tests.k('a801'), 2)));
 select tests.act_as(tests.persona('editor_labak'));
@@ -291,6 +295,16 @@ select is((select string_agg(right(p.asset_id::text, 4) || '=' || p.tracked || '
 select is((select p.version || '/' || p.tracked || '/' || coalesce(p.state, '-') || '/' || coalesce(p.changed_at::text, '-')
            from api.asset_publication(tests.tenant('labak'), tests.k('a803')) p),
   '2/true/-/-', 'one file named, changed a week ago: its version, tracked, no state and no time');
+select tests.act_as_owner();
+update cms.assets set details_changed_at = tests.at(-3 * 86400) where id = tests.k('a801');
+select tests.act_as(tests.persona('editor_labak'));
+select is((select string_agg(right(p.asset_id::text, 4) || '=' || coalesce(p.state, '-'), ' ' order by p.asset_id) from api.asset_publication(tests.tenant('labak')) p),
+  'a801=problem a802=-', 'a change three days old that no release has read stays listed, as a problem');
+select tests.act_as_owner();
+update cms.assets set details_pending_since = null where id = tests.k('a801');
+select tests.act_as(tests.persona('editor_labak'));
+select is((select coalesce(p.state, '-') from api.asset_publication(tests.tenant('labak')) p where p.asset_id = tests.k('a801')),
+  'problem', 'and so without its pending mark, within the seven days: the marks decide nothing');
 select is((select count(*)::int from api.asset_publication(tests.tenant('labak'), tests.k('a851'))), 0,
   'another tenant''s file named under this tenant: no row');
 select tests.act_as(tests.persona('editor_demo'));
@@ -334,7 +348,7 @@ select tests.act_as_owner();
 update cms.type_orders set changed_at = tests.at(-60) where tenant_id = tests.tenant('labak');
 update cms.site_order_proofs set status = 'unconfirmed' where site_id = tests.k('5b02');
 select tests.act_as(tests.persona('editor_labak'));
-select is(tests.order_state(), 'problem', 'an unconfirmed order proof: a problem at once');
+select is(tests.order_state(), 'unconfirmed', 'an unconfirmed order proof: unconfirmed at once, final');
 select tests.act_as_owner();
 update cms.site_order_proofs set status = 'confirmed', checked_at = tests.at(-4) where site_id = tests.k('5b02');
 select tests.act_as(tests.persona('editor_labak'));
@@ -373,6 +387,62 @@ select tests.act_as_anon();
 select throws_ok($$ select * from api.asset_publication(null, null) $$, '42501', null, 'anon cannot call asset_publication');
 select tests.act_as_service();
 select throws_ok($$ select * from api.type_order_publication(null, null) $$, '42501', null, 'service_role cannot call type_order_publication');
+
+-- ---------------------------------------------------------------------------
+-- 6. The panel's partial save, api.save_asset_detail_fields (the version trigger on again here).
+select tests.act_as_owner();
+alter table cms.assets enable trigger assets_zz_details_version;
+select is((select count(*)::int from pg_proc p
+           where p.oid = 'api.save_asset_detail_fields(uuid, text[], real, real, text, text, text)'::regprocedure
+             and not p.prosecdef and p.provolatile = 'v' and p.proconfig = array['search_path=""']), 1,
+  'save_asset_detail_fields is SECURITY INVOKER with search_path = ''''');
+select is_empty($$ select 1 from pg_proc p
+  where p.oid = 'api.save_asset_detail_fields(uuid, text[], real, real, text, text, text)'::regprocedure
+    and (not has_function_privilege('authenticated', p.oid, 'execute')
+         or has_function_privilege('anon', p.oid, 'execute')
+         or has_function_privilege('service_role', p.oid, 'execute')
+         or exists (select 1 from aclexplode(p.proacl) a
+                    where a.grantee = 0 or a.grantee::regrole::text not in ('postgres', 'authenticated'))) $$,
+  'it is executable by authenticated only (and the owner)');
+update cms.assets set caption = 'Fyrri', credit = 'Þóra', focal_x = null, focal_y = null where id = tests.k('a803');
+create temp table v0 as select details_version as v from cms.assets where id = tests.k('a803');
+grant select on v0 to authenticated;
+-- Another editor's focal point lands after this editor's panel read the file, before its caption save.
+update cms.assets set focal_x = 0.2, focal_y = 0.8 where id = tests.k('a803');
+select tests.act_as(tests.persona('editor_labak'));
+select is(api.save_asset_detail_fields(tests.k('a803'), array['caption'], null, null, null, 'Ný', null), (select v + 2 from v0),
+  'a caption saved alone returns the version it made (two above what the panel read: the other save came between)');
+select tests.act_as_owner();
+select is((select row(focal_x, focal_y, caption, credit)::text from cms.assets where id = tests.k('a803')), '(0.2,0.8,Ný,Þóra)',
+  'the other editor''s focal point, and the credit, are kept: only the caption was written');
+select tests.act_as(tests.persona('editor_labak'));
+select is(api.save_asset_detail_fields(tests.k('a803'), array['caption'], 0.9, 0.9, 'x', 'Ný', 'x'), null,
+  'naming only the caption, which is already so, changes nothing (the other values sent are not written): null');
+select is(api.save_asset_detail_fields(tests.k('a803'), array['focal', 'credit'], null, null, null, null, null), (select v + 3 from v0),
+  'a field named with null clears it');
+select tests.act_as_owner();
+select is((select row(focal_x, focal_y, caption, credit)::text from cms.assets where id = tests.k('a803')), '(,,Ný,)',
+  'the focal point and the credit cleared, the caption kept');
+select tests.act_as(tests.persona('editor_labak'));
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array[]::text[], null, null, null, 'x', null) $$, 'P0001', 'no_fields', 'an empty list is refused');
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), null, null, null, null, 'x', null) $$, 'P0001', 'no_fields', 'a null list is refused');
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array['caption', 'title'], null, null, null, 'x', null) $$, 'P0001', 'unknown_field', 'an unknown field is refused');
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array[null]::text[], null, null, null, 'x', null) $$, 'P0001', 'unknown_field', 'a null field is refused');
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array['focal'], 2, 2, null, null, null) $$, '23514', null, 'a value out of range is refused by the column''s check');
+select tests.act_as(tests.persona('editor_demo'));
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array['caption'], null, null, null, 'Annars', null) $$, 'P0001', 'not_found', 'another tenant''s editor: not_found');
+select tests.act_as(tests.persona('outsider'));
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array['caption'], null, null, null, 'Annars', null) $$, 'P0001', 'not_found', 'an outsider: not_found');
+select tests.act_as_anon();
+select throws_ok($$ select api.save_asset_detail_fields(null, null, null, null, null, null, null) $$, '42501', null, 'anon cannot call it');
+select tests.act_as_service();
+select throws_ok($$ select api.save_asset_detail_fields(null, null, null, null, null, null, null) $$, '42501', null, 'nor service_role');
+select tests.act_as_owner();
+update cms.tenants set status = 'suspended' where id = tests.tenant('labak');
+select tests.act_as(tests.persona('editor_labak'));
+select throws_ok($$ select api.save_asset_detail_fields(tests.k('a803'), array['caption'], null, null, null, 'Annars', null) $$, 'P0001', 'tenant_inactive', 'a suspended tenant: tenant_inactive');
+select tests.act_as_owner();
+select is((select caption from cms.assets where id = tests.k('a803')), 'Ný', 'no refused call changed anything');
 
 select * from finish();
 rollback;

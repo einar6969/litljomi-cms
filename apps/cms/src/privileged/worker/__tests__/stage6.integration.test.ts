@@ -15,6 +15,7 @@ import { editorClient, secretClient } from '../../../../../../tests/integration/
 import { env } from '../../../../../../tests/integration/src/env.ts';
 import { PERSONAS } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
+import { afterSave, startChain } from '@/editor/media/undo-chain';
 import { modules } from '@/modules/registry';
 import { deliverTenant } from '../deliver';
 import { processAndDeliver, sweep } from '../pipeline';
@@ -134,7 +135,9 @@ const orderRow = async (tenant: Tenant, type: string) => (await rpc<Row[]>('type
 const stateOf = (row: Row | undefined) => (row === undefined ? 'no row' : `${row.state ?? 'on the site'}${row.read_at ? ', read' : ''}`);
 
 const details = (assetId: string, caption: string | null) => ({ p_asset_id: assetId, p_focal_x: null, p_focal_y: null, p_default_alt: null, p_caption: caption, p_credit: null });
-const save = (assetId: string, caption: string | null, client = editor) => rpc<number | null>('save_asset_details', details(assetId, caption), client);
+/** The panel's save of the caption alone (api.save_asset_detail_fields). */
+const save = (assetId: string, caption: string | null, client = editor) =>
+  rpc<number | null>('save_asset_detail_fields', { p_asset_id: assetId, p_fields: ['caption'], p_focal_x: null, p_focal_y: null, p_default_alt: null, p_caption: caption, p_credit: null }, client);
 const restore = (assetId: string, expected: number, caption: string | null, client = editor) =>
   call<number>(client, 'restore_asset_details', { ...details(assetId, caption), p_expected_version: expected });
 const stored = async (assetId: string) =>
@@ -202,6 +205,26 @@ describe('a caption change, followed to the site', () => {
     expect(await stored(picture)).toEqual({ caption: 'Texti hins', version: theirs });
     // A save that changes nothing returns no version: the panel then offers no undo.
     expect(await save(picture, 'Texti hins')).toBeNull();
+  });
+
+  it("keeps another editor's focal point that landed after this panel opened, and withdraws this panel's undos", async () => {
+    const tenant = await withSite();
+    await admin('admin_add_membership', { p_tenant_id: tenant.id, p_user_id: PERSONAS.editor_labak.id });
+    const picture = await photo(tenant);
+    await save(picture, 'Fyrri texti');
+    // Editor 1 opens the panel: the version first, then the values (as loadLibraryFile reads them).
+    const opened = (await fileRow(tenant, picture))!.version;
+    let chain = startChain(opened, { focal: null, alt: null, caption: 'Fyrri texti', credit: null });
+    // Editor 2's focal point lands.
+    const theirs = await rpc<number>('save_asset_detail_fields', { p_asset_id: picture, p_fields: ['focal'], p_focal_x: 0.3, p_focal_y: 0.6, p_default_alt: null, p_caption: null, p_credit: null }, other);
+    expect(theirs).toBe(opened + 1);
+    // Editor 1 saves the caption alone, as the panel's action does: nothing read first.
+    const mine = await rpc<number>('save_asset_detail_fields', { p_asset_id: picture, p_fields: ['caption'], p_focal_x: null, p_focal_y: null, p_default_alt: null, p_caption: 'Nýr texti', p_credit: null });
+    expect(mine).toBe(opened + 2);
+    expect(await ownerQuery('select focal_x, focal_y, caption from cms.assets where id = $1', [picture])).toEqual([{ focal_x: 0.3, focal_y: 0.6, caption: 'Nýr texti' }]);
+    chain = afterSave(chain, { version: mine, written: { caption: 'Nýr texti' } });
+    expect(chain.undos).toEqual({});
+    expect(chain.version).toBeNull();
   });
 
   it('is read by members only: another tenant\'s editor reads no row', async () => {

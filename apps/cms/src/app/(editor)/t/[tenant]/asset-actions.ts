@@ -17,17 +17,13 @@ import {
   assetDetailsShape,
   assetIdShape,
   assetMetadataShape,
-  assetTextShape,
   mergeAssetChange,
-  mergeAssetDetails,
   restoreAssetDetails,
-  saveAssetDetails,
+  saveAssetDetailFields,
   saveAssetMetadata,
-  saveAssetText,
   type AssetChange,
   type AssetDetails,
   type AssetDetailsChange,
-  type AssetTexts,
 } from '@/editor/media/asset-metadata';
 import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
@@ -51,8 +47,11 @@ export type AssetPreviewResult =
   | { ok: false; code: Failure };
 export type EnsureThumbnailResult = { ok: true; url: string } | { ok: false; code: Failure };
 export type UpdateAssetResult = { ok: true } | { ok: false; code: Failure };
-/** A save of a file's panel: the version it produced (null: it changed nothing) and the five details as stored. */
-export type SaveAssetDetailsResult = { ok: true; version: number | null; saved: AssetDetails } | { ok: false; code: Failure };
+/**
+ * A save of a file's panel: the version it produced (null: it changed nothing) and the details it wrote,
+ * as stored (trimmed, an empty text null); the others are as they were, whoever saved them.
+ */
+export type SaveAssetDetailsResult = { ok: true; version: number | null; saved: Partial<AssetDetails> } | { ok: false; code: Failure };
 /** An undo of the panel: the version the file is at afterwards, or a conflict (the file moved on), and nothing changed. */
 export type RestoreAssetDetailsResult = { ok: true; version: number } | { ok: false; code: Failure | 'version_conflict' };
 /** An image as the library picker lists it: a signed URL of its thumbnail, or null when it has none yet. */
@@ -131,8 +130,6 @@ type AssetRow = {
   default_alt: string | null;
   focal_x: number | null;
   focal_y: number | null;
-  caption: string | null;
-  credit: string | null;
 };
 
 /**
@@ -141,7 +138,7 @@ type AssetRow = {
  * error is thrown, never read as "not found".
  */
 async function loadAsset(client: SupabaseClient, id: string): Promise<AssetRow | null> {
-  const asset = await client.from('asset_list').select('id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y, caption, credit').eq('id', id).maybeSingle();
+  const asset = await client.from('asset_list').select('id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y').eq('id', id).maybeSingle();
   if (asset.error) throw new Error(`asset_list: ${asset.error.code}`);
   if (!asset.data) return null;
   const row = asset.data as AssetRow;
@@ -225,39 +222,15 @@ export async function updateAssetAction(id: string, change: AssetChange): Promis
   }
 }
 
-const textArgs = z.object({ id: assetIdShape, texts: assetTextShape });
-
-/**
- * Saves a file's default alt text, caption and credit together, from the library's detail panel
- * (docs-1.0:docs/plans/media-library.md section 6.1), through `api.update_asset_text`, which finds the row
- * under RLS and refuses a suspended tenant. Each text is trimmed; an empty one is cleared. The
- * tenant comes from the asset and must be active.
- */
-export async function updateAssetTextAction(id: string, texts: AssetTexts): Promise<UpdateAssetResult> {
-  const args = textArgs.safeParse({ id, texts });
-  if (!args.success) return { ok: false, code: 'invalid' };
-  try {
-    const client = await createEditorClient();
-    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
-    const asset = await loadAsset(client, args.data.id);
-    if (!asset) return { ok: false, code: 'error' };
-    const { error, status } = await saveAssetText(client, args.data.id, args.data.texts);
-    if (error) return { ok: false, code: authOrError({ error, status }) };
-    return { ok: true };
-  } catch {
-    return { ok: false, code: 'error' };
-  }
-}
-
 const detailsArgs = z.object({ id: assetIdShape, change: assetDetailsChangeShape });
 
 /**
- * Saves what the editor changed in a file's panel (stage 6) through `api.save_asset_details` (§4.6), so
- * that the panel learns the version its save produced, which its undo is guarded by (undo-chain.ts).
- * The parts the change leaves out keep the values just read from `api.asset_list`, as
- * `updateAssetAction` does; a save by someone else in between is seen by the panel as a version it did
- * not expect, and it then offers no undo. Texts are trimmed, an empty one cleared. The tenant comes
- * from the asset and must be active.
+ * Saves what the editor changed in a file's panel (stage 6) through `api.save_asset_detail_fields`
+ * (§4.6), which writes only the details named, in one statement under the row's lock, and returns the
+ * version the save produced, which the panel's undo is guarded by (undo-chain.ts). Nothing is read
+ * first: a detail the editor did not change keeps the row's own value, so another editor's change to it
+ * stands, and the panel sees a version it did not expect and offers no undo. Texts are trimmed, an
+ * empty one cleared. The tenant comes from the asset's row (RLS) and must be active.
  */
 export async function saveAssetDetailsAction(id: string, change: AssetDetailsChange): Promise<SaveAssetDetailsResult> {
   const args = detailsArgs.safeParse({ id, change });
@@ -265,12 +238,9 @@ export async function saveAssetDetailsAction(id: string, change: AssetDetailsCha
   try {
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { ok: false, code: 'auth' };
-    const asset = await loadAsset(client, args.data.id);
-    if (!asset) return { ok: false, code: 'error' };
-    const saved = mergeAssetDetails(asset, args.data.change);
-    const result = await saveAssetDetails(client, args.data.id, saved);
+    const result = await saveAssetDetailFields(client, args.data.id, args.data.change);
     if (result.error) return { ok: false, code: authOrError({ error: result.error, status: result.status }) };
-    return { ok: true, version: typeof result.data === 'number' ? result.data : null, saved };
+    return { ok: true, version: typeof result.data === 'number' ? result.data : null, saved: args.data.change };
   } catch {
     return { ok: false, code: 'error' };
   }
