@@ -23,6 +23,8 @@ export type ListRow = {
   media?: string | null;
   /** The type's contextual fact (`preview.detail`, cms.drafts.preview_detail); null when the entry has none. */
   detail?: string | null;
+  /** The entry is on the site (published, with or without changes since): its move changes the site's order. */
+  published?: boolean;
 };
 
 /** Icelandic: 1, 21, 31 … take the singular, 11 the plural. */

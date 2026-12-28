@@ -12,7 +12,11 @@ import { UsesList } from '../trash/UsesList';
 import { selectedLine, trashedLine } from '../trash/words';
 import { SELECTION_SLOT_ID, type LibraryView } from './library-filter';
 import { LibraryFiles, type LibraryFile } from './LibraryFiles';
+import type { FileRow } from './publication-state';
+import { useLibraryBadges } from './use-library-badges';
 import { TrashQuestion } from './TrashQuestion';
+
+const NO_ROWS: FileRow[] = [];
 
 /** The bar in the toolbar's slot, once the page has it; in place before that, or where there is none. */
 function SelectionSlot({ children }: { children: ReactNode }) {
@@ -27,6 +31,11 @@ type Props = {
   files: LibraryFile[];
   activeId: string | null;
   trash?: (tenantSlug: string, ids: string[]) => Promise<TrashAssetsResult>;
+  /**
+   * Stage 6's badges: the tenant and its files with recent activity as the page read them
+   * (`api.asset_publication`). Absent where the tenant's automatic releases are off: no badge.
+   */
+  publication?: { tenantId: string; rows: FileRow[] };
 };
 
 /** What one „Eyða" of several files did: how many went to the trash, which are in use, and whether any failed. */
@@ -41,7 +50,8 @@ type Summary = { trashed: number; inUse: { id: string; filename: string; uses: T
  * refused because it is in use, with the entries that use it (those stay ticked). Files that went
  * are hidden at once and the page is read again.
  */
-export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trashAssetsAction }: Props) {
+export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trashAssetsAction, publication }: Props) {
+  const badges = useLibraryBadges(publication?.tenantId ?? null, publication?.rows ?? NO_ROWS);
   const router = useRouter();
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [asking, setAsking] = useState(false);
@@ -131,7 +141,7 @@ export function LibrarySelect({ tenantSlug, view, files, activeId, trash = trash
           {summary.signedOut ? <p>{t.editor.signedOut}</p> : summary.failed ? <p>{d.failed}</p> : null}
         </Notice>
       ) : null}
-      <LibraryFiles view={view} files={shown} activeId={activeId} selection={{ selected, toggle }} />
+      <LibraryFiles view={view} files={shown} activeId={activeId} selection={{ selected, toggle }} badges={badges} />
     </>
   );
 }

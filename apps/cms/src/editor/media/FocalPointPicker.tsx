@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import { InfoTip } from '@/ui/InfoTip';
@@ -27,6 +27,8 @@ type Props = {
    * site within minutes; off or absent, at the next publish.
    */
   autoReleases?: boolean;
+  /** Beside the clear button: the file panel's „Afturkalla“ for the focal point (stage 6). */
+  aside?: ReactNode;
 };
 
 /** Arrow key presses closer together than this are saved once, after the last one. */
@@ -48,7 +50,7 @@ const describe = (focal: FocalPoint | null) => {
  * The button is exactly the image's box, in the image's own proportions, whatever frame it stands in:
  * a click and the marker are both fractions of that box (`.focal-image`, media.css).
  */
-export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, panel = false, autoReleases = false }: Props) {
+export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, panel = false, autoReleases = false, aside = null }: Props) {
   // A keyboard move not saved yet; null when the shown point is the saved one.
   const [pending, setPending] = useState<FocalPoint | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -129,6 +131,12 @@ export function FocalPointPicker({ id, url, alt, focal, onSave, onImageError, pa
             {describe(shown)} {t.editor.image.focalHelp} {autoReleases ? t.editor.gallery.focalSharedSoon : t.editor.gallery.focalShared}
           </InfoTip>
           {clear}
+          {aside}
+        </div>
+      ) : aside ? (
+        <div className="focal-acts">
+          {clear}
+          {aside}
         </div>
       ) : (
         clear

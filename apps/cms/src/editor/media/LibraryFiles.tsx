@@ -4,10 +4,10 @@ import Link from 'next/link';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { ensureThumbnailAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
-import { AltMissing } from '@/ui/AltMissing';
 import { Icon } from '@/ui/Icon';
 import { fileMeta, formatBytes, kindLabel } from './library-format';
 import type { LibraryView } from './library-filter';
+import type { Badge } from './publication-state';
 
 /** One file as the library lists it: read from `api.asset_list`, its thumbnail signed by the page. */
 export type LibraryFile = {
@@ -37,7 +37,36 @@ export type LibraryFile = {
 /** Files ticked for „Eyða" (LibrarySelect): each card and row has a checkbox. */
 export type LibrarySelection = { selected: ReadonlySet<string>; toggle: (id: string) => void };
 
-type Props = { view: LibraryView; files: LibraryFile[]; activeId: string | null; selection?: LibrarySelection };
+type Props = {
+  view: LibraryView;
+  files: LibraryFile[];
+  activeId: string | null;
+  selection?: LibrarySelection;
+  /** Stage 6's badges by file id (use-library-badges.ts): a change on its way, or not seen on the site in time. */
+  badges?: ReadonlyMap<string, Badge>;
+};
+
+/**
+ * A card's badge (stage 6, variant 2), top right on its thumbnail: „Á leið“ with a spinner while a
+ * change of the file's is on its way to the site, the warning's icon when it has not been seen there
+ * in time, whose words („Hefur ekki enn sést á vefnum.“) are its tooltip and are read with the card.
+ * Nothing otherwise: no lasting status. `id` is for the card's `aria-describedby`.
+ */
+export function FileBadge({ badge, id, inline = false }: { badge: Badge; id: string; inline?: boolean }) {
+  if (badge === null) return null;
+  const className = `lib-badge lib-badge-${badge}${inline ? ' lib-badge-inline' : ''}`;
+  return badge === 'pending' ? (
+    <span className={className} id={id} data-testid="file-badge" data-badge="pending">
+      <span className="spin" aria-hidden="true" />
+      {t.library.publication.badgePending}
+    </span>
+  ) : (
+    <span className={className} id={id} data-testid="file-badge" data-badge="problem" data-tip={t.library.publication.badgeProblem}>
+      <Icon name="warning" />
+      <span className="sr-only">{t.library.publication.badgeProblem}</span>
+    </span>
+  );
+}
 
 /** A file's checkbox, named by the file; its target is 44 px, the box inside it 20. */
 function Pick({ file, selection, tabIndex, onFocus }: { file: LibraryFile; selection: LibrarySelection; tabIndex?: number; onFocus?: () => void }) {
@@ -61,11 +90,12 @@ function Pick({ file, selection, tabIndex, onFocus }: { file: LibraryFile; selec
  * cards or a table, from the same rows. The grid is one stop for Tab, which then reaches the
  * current card's checkbox and the card: the arrow keys, Home and End move between the cards, Space
  * ticks the checkbox, Enter on a card opens its details. Each card is a link named by the file's
- * name and alt text, its thumbnail decorative; an image without alt text says so on its card. With
+ * name and alt text, its thumbnail decorative; that an image has no alt text is read with its card,
+ * not shown on it, and a change on its way to the site has a badge (stage 6). With
  * a pointer a checkbox shows on hover and focus, and on every card once one is ticked; on a touch
  * screen it always shows (app/styles). When a file's details close, focus goes back to its card.
  */
-export function LibraryFiles({ view, files, activeId, selection }: Props) {
+export function LibraryFiles({ view, files, activeId, selection, badges }: Props) {
   const list = useRef<HTMLElement>(null);
   const opened = useRef(activeId);
   const activeIndex = Math.max(0, files.findIndex((f) => f.id === activeId));
@@ -118,9 +148,10 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
                   <span className="lib-row">
                     {selection ? <Pick file={file} selection={selection} /> : null}
                     <FileThumb file={file} />
-                    <Link href={file.href} scroll={false} className="t" data-file-id={file.id}>
+                    <Link href={file.href} scroll={false} className="t" data-file-id={file.id} aria-describedby={badges?.get(file.id) ? `file-${file.id}-badge` : undefined}>
                       {file.filename}
                     </Link>
+                    <FileBadge badge={badges?.get(file.id) ?? null} id={`file-${file.id}-badge`} inline />
                   </span>
                 </td>
                 <td role="cell">{kindLabel(file.mime)}</td>
@@ -148,6 +179,8 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
     <ul className={ticking ? 'lib-grid ticking' : 'lib-grid'} data-testid="library-grid" ref={(el) => void (list.current = el)} onKeyDown={move}>
       {files.map((file, i) => {
         const noAlt = file.kind === 'image' && file.alt === null;
+        const badge = badges?.get(file.id) ?? null;
+        const described = [`file-${file.id}-meta`, noAlt ? `file-${file.id}-alt` : null, badge ? `file-${file.id}-badge` : null].filter(Boolean).join(' ');
         return (
           <li key={file.id} className={selection?.selected.has(file.id) ? 'picked' : undefined}>
             {selection ? <Pick file={file} selection={selection} tabIndex={i === current ? 0 : -1} onFocus={() => setCurrent(i)} /> : null}
@@ -159,11 +192,20 @@ export function LibraryFiles({ view, files, activeId, selection }: Props) {
               tabIndex={i === current ? 0 : -1}
               aria-current={file.id === activeId ? 'true' : undefined}
               aria-label={file.alt ? `${file.filename}, ${file.alt}` : file.filename}
-              aria-describedby={noAlt ? `file-${file.id}-meta file-${file.id}-alt` : `file-${file.id}-meta`}
+              aria-describedby={described}
               onFocus={() => setCurrent(i)}
             >
-              <FileThumb file={file}>{noAlt ? <AltMissing short id={`file-${file.id}-alt`} /> : null}</FileThumb>
+              <FileThumb file={file}>
+                <FileBadge badge={badge} id={`file-${file.id}-badge`} />
+              </FileThumb>
               <span className="lib-name">{file.filename}</span>
+              {/* That an image has no alt text is read with its card, not shown on it (Einar, 2026-12-28): the
+                  „Vantar alt-texta“ tab lists and counts them. */}
+              {noAlt ? (
+                <span className="sr-only" id={`file-${file.id}-alt`}>
+                  {t.editor.image.altMissing}
+                </span>
+              ) : null}
               <span className="lib-meta mono" id={`file-${file.id}-meta`}>
                 {fileMeta(file)}
               </span>

@@ -4,9 +4,10 @@ import { SESSION_DIR } from '../support/session';
 
 /**
  * `asset`: a file the published project uses, so its panel shows the note about the site. `changed`: a
- * published project with changes saved since; `draft`: one never published (the publishing controls).
+ * published project with changes saved since; `draft`: one never published (the publishing controls);
+ * `pending`: another file, with a change on its way to the site (stage 6).
  */
-export type LookIds = { project: string; asset: string; changed: string; draft: string };
+export type LookIds = { project: string; asset: string; changed: string; draft: string; pending: string };
 export const LOOK_SESSION = join(SESSION_DIR, 'look.json');
 export const LOOK_IDS = join(SESSION_DIR, 'look-ids.json');
 export const LOOK_SHOTS = join(import.meta.dirname, '..', '..', 'e2e-screenshots', 'look');

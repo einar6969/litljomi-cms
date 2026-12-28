@@ -61,19 +61,6 @@ const text = (max: number) =>
     .nullable()
     .transform((s) => (s === null || s.trim() === '' ? null : s.trim()));
 
-/**
- * A file's three texts, saved together by the library's "Vista breytingar" through
- * `api.update_asset_text`: its default alt text, caption and credit. All three are always given.
- */
-export const assetTextShape = z.strictObject({ defaultAlt: text(MAX_ALT_LENGTH), caption: text(MAX_CAPTION_LENGTH), credit: text(MAX_CREDIT_LENGTH) });
-
-export type AssetTexts = z.input<typeof assetTextShape>;
-
-/** Calls `api.update_asset_text` (tenant from the row, tenant active) with already parsed texts. */
-export function saveAssetText(client: { rpc: (fn: 'update_asset_text', args: Record<string, unknown>) => PromiseLike<RpcResult> }, id: string, texts: z.output<typeof assetTextShape>) {
-  return client.rpc('update_asset_text', { p_asset_id: id, p_default_alt: texts.defaultAlt, p_caption: texts.caption, p_credit: texts.credit });
-}
-
 type RpcResult = { error: { code?: string; message?: string } | null; status?: number };
 
 /** The one call this needs from an `api` client. */
@@ -91,4 +78,83 @@ export function saveAssetMetadata(client: RpcClient, metadata: AssetMetadata) {
     p_focal_y: metadata.focalY,
     p_default_alt: metadata.defaultAlt,
   });
+}
+
+/**
+ * What one save of a file's panel changes, through `api.save_asset_detail_fields` (stage 6): any of the
+ * details the build reads, each as `assetChangeShape` and `assetTextShape` take it. A part left out is
+ * not sent and not written: the row keeps its own value, whatever another editor saved meanwhile.
+ */
+export const assetDetailsChangeShape = z
+  .strictObject({
+    focal: z.strictObject({ x: unit, y: unit }).nullable().optional(),
+    defaultAlt: text(MAX_ALT_LENGTH).optional(),
+    caption: text(MAX_CAPTION_LENGTH).optional(),
+    credit: text(MAX_CREDIT_LENGTH).optional(),
+  })
+  .refine((c) => c.focal !== undefined || c.defaultAlt !== undefined || c.caption !== undefined || c.credit !== undefined, 'nothing to change');
+
+export type AssetDetailsChange = z.input<typeof assetDetailsChangeShape>;
+
+/** The five details as stored, the focal point as one value: what a save or an undo of the panel writes. */
+export type AssetDetails = { focal: { x: number; y: number } | null; defaultAlt: string | null; caption: string | null; credit: string | null };
+
+/**
+ * All five, as an undo sends them back: exactly as the panel last saved or read them, never trimmed or
+ * otherwise changed, so the four the undo is not about are written as they are stored.
+ */
+export const assetDetailsShape = z.strictObject({
+  focal: z.strictObject({ x: unit, y: unit }).nullable(),
+  defaultAlt: z.string().max(MAX_ALT_LENGTH).nullable(),
+  caption: z.string().max(MAX_CAPTION_LENGTH).nullable(),
+  credit: z.string().max(MAX_CREDIT_LENGTH).nullable(),
+});
+
+type DetailsRpcClient = { rpc: (fn: 'restore_asset_details', args: Record<string, unknown>) => PromiseLike<RpcResult & { data?: unknown }> };
+
+const detailArgs = (id: string, d: AssetDetails) => ({
+  p_asset_id: id,
+  p_focal_x: d.focal?.x ?? null,
+  p_focal_y: d.focal?.y ?? null,
+  p_default_alt: d.defaultAlt,
+  p_caption: d.caption,
+  p_credit: d.credit,
+});
+
+/** The field names `api.save_asset_detail_fields` takes, by the change's keys. */
+const FIELD_NAMES = { focal: 'focal', defaultAlt: 'default_alt', caption: 'caption', credit: 'credit' } as const;
+
+/**
+ * The arguments of `api.save_asset_detail_fields` for a parsed change: the fields it names, and their
+ * values; every other value is null and, not being named, is not written (the row keeps its own).
+ */
+export function detailFieldArgs(id: string, change: z.output<typeof assetDetailsChangeShape>) {
+  const fields = (Object.keys(FIELD_NAMES) as (keyof typeof FIELD_NAMES)[]).filter((key) => change[key] !== undefined);
+  return {
+    p_asset_id: id,
+    p_fields: fields.map((key) => FIELD_NAMES[key]),
+    p_focal_x: change.focal?.x ?? null,
+    p_focal_y: change.focal?.y ?? null,
+    p_default_alt: change.defaultAlt ?? null,
+    p_caption: change.caption ?? null,
+    p_credit: change.credit ?? null,
+  };
+}
+
+/**
+ * Calls `api.save_asset_detail_fields` (tenant from the row, tenant active): only the details the
+ * change names are written, in one statement under the row's lock, so a concurrent change to any
+ * other is kept. Its data is the details version the save produced, or null when it changed nothing.
+ */
+export function saveAssetDetailFields(client: { rpc: (fn: 'save_asset_detail_fields', args: Record<string, unknown>) => PromiseLike<RpcResult & { data?: unknown }> }, id: string, change: z.output<typeof assetDetailsChangeShape>) {
+  return client.rpc('save_asset_detail_fields', detailFieldArgs(id, change));
+}
+
+/**
+ * Calls `api.restore_asset_details`: the five values, applied only while the file is at exactly
+ * `expectedVersion` (otherwise `version_conflict`, and nothing changes); refused (`feature_off`) until
+ * the switch `asset_undo` is on. Its data is the version the file is at afterwards.
+ */
+export function restoreAssetDetails(client: DetailsRpcClient, id: string, expectedVersion: number, details: AssetDetails) {
+  return client.rpc('restore_asset_details', { ...detailArgs(id, details), p_expected_version: expectedVersion });
 }

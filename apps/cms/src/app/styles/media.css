@@ -535,17 +535,6 @@
     object-fit: cover;
   }
 
-  /* „Alt vantar“ on an image's card: over the thumbnail's corner. */
-  .alt-missing-card {
-    position: absolute;
-    right: 6px;
-    bottom: 6px;
-    min-height: 20px;
-    padding: 0 7px;
-    border-color: transparent;
-    background: var(--canvas);
-    box-shadow: var(--sh-1);
-  }
 
   .lib-name {
     overflow: hidden;
@@ -981,4 +970,191 @@
     }
   }
 
+  /* ---- stage 6 (decision 107): where a change to shared state is on its way to the site ---- */
+
+  /* The line after a save (editor/media/SavedLine): „Vistað“ · „Á leið á vefinn…“, then the site's green
+     „Komið á vefinn“, or amber when it has not been seen there in time. Quiet, as the form's save line. */
+  .pub-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 2px 6px;
+    min-height: 20px;
+    color: var(--ink-muted);
+    font: 400 13px/20px var(--body);
+  }
+
+  /* Empty before the first save, and kept in the page so its first words are announced: it takes no
+     room in the panel's form. */
+  .lib-texts > .pub-line:empty {
+    min-height: 0;
+    margin-top: -14px;
+  }
+
+  .pub-line:empty {
+    min-height: 0;
+  }
+
+  .pub-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .pub-line .ic {
+    flex: none;
+  }
+
+  .pub-line .spin {
+    width: 12px;
+    height: 12px;
+  }
+
+  .pub-sep {
+    color: var(--ink-subtle);
+  }
+
+  .pub-arrived {
+    color: var(--accent-text);
+  }
+
+  .pub-at {
+    color: var(--ink-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pub-late {
+    color: var(--warn);
+  }
+
+  /* „Afturkalla“ beside a changed field (U2): quiet, at the end of its label's line, or beside the
+     focal point's clear button. Its target is 44 px high on a touch screen, larger than it looks, so
+     the label's line keeps its height. */
+  .undo-btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    margin: -4px -8px -4px 0;
+    padding: 0 8px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-muted);
+    font: 500 13px/1 var(--body);
+    cursor: pointer;
+    transition: background-color var(--t-0-out) var(--ease-out), color var(--t-0-out) var(--ease-out);
+  }
+
+  .undo-btn:hover {
+    background: var(--hover);
+    color: var(--ink);
+    transition-duration: var(--t-0);
+  }
+
+  .undo-btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+  }
+
+  .undo-btn::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .undo-btn::before {
+      inset: -8px 0;
+    }
+  }
+
+  .focal-acts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .focal-acts .undo-btn {
+    margin: 0 -8px 0 auto;
+  }
+
+  .lib-edit {
+    display: contents;
+  }
+
+  /* A card's badge (variant 2): a white chip at the thumbnail's top right, „Á leið“ with a spinner, or
+     the warning's icon in red, whose words are its tooltip (with a pointer, and on keyboard focus). */
+  .lib-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 24px;
+    min-width: 24px;
+    padding: 0 8px;
+    border-radius: 12px;
+    background: var(--canvas);
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    color: var(--ink);
+    font: 500 12px/1 var(--body);
+    white-space: nowrap;
+  }
+
+  .lib-badge .spin {
+    width: 11px;
+    height: 11px;
+  }
+
+  .lib-badge-problem {
+    padding: 0;
+    color: var(--danger-text);
+  }
+
+  .lib-badge-problem .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  .lib-badge-inline {
+    position: static;
+    flex: none;
+    box-shadow: none;
+    background: var(--subtle);
+  }
+
+  .lib-badge[data-tip]::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    right: 0;
+    z-index: 2;
+    width: max-content;
+    max-width: 150px;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--canvas);
+    box-shadow: var(--sh-3);
+    color: var(--ink);
+    font: 400 13px/18px var(--body);
+    white-space: normal;
+    text-align: left;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity var(--t-0-out) var(--ease-out);
+  }
+
+  .lib-card:hover .lib-badge[data-tip]::after,
+  .lib-card:focus-visible .lib-badge[data-tip]::after,
+  .lib-row:hover .lib-badge[data-tip]::after {
+    opacity: 1;
+    transition-duration: var(--t-1);
+  }
 }

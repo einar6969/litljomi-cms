@@ -22,6 +22,18 @@ vi.mock('next/link', () => ({
 
 const loadAssetPreview = vi.hoisted(() => vi.fn());
 vi.mock('../media/preview-loader', () => ({ loadAssetPreview }));
+/** api.type_order_publication's answers (stage 6), one per read, the last repeated, and the reads made. */
+const orders = vi.hoisted(() => ({ answers: [] as unknown[][], reads: [] as unknown[] }));
+vi.mock('@/lib/supabase/browser', () => ({
+  createBrowserEditorClient: () => ({
+    rpc: (_name: string, args: unknown) => ({
+      select: async () => {
+        orders.reads.push(args);
+        return { data: orders.answers.length > 1 ? orders.answers.shift() : orders.answers[0], error: null };
+      },
+    }),
+  }),
+}));
 
 const { EntryCollection } = await import('../EntryCollection');
 type ListRow = import('../EntryCells').ListRow;
@@ -63,11 +75,11 @@ afterEach(async () => {
 });
 
 const TABLE: readonly EntryView[] = ['table'];
-type Shown = { views?: readonly EntryView[]; view?: EntryView; manual?: boolean; path?: string };
-const render = async (rows = ROWS, filtered = false, { views = TABLE, view = views[0]!, manual = true, path = '/' }: Shown = {}) =>
+type Shown = { views?: readonly EntryView[]; view?: EntryView; manual?: boolean; path?: string; follow?: { tenantId: string; type: string } | null };
+const render = async (rows = ROWS, filtered = false, { views = TABLE, view = views[0]!, manual = true, path = '/', follow = null }: Shown = {}) =>
   act(async () =>
     root.render(
-      <EntryCollection rows={rows} views={views} view={view} path={path} tenantSlug="acme" manual={manual} filtered={filtered} fieldLabels={{}} detailLabel={null} dateLabel={null} icon="layers" toolbar={<i data-toolbar="" />} empty={<p>Tómt</p>} />,
+      <EntryCollection rows={rows} views={views} view={view} path={path} tenantSlug="acme" manual={manual} filtered={filtered} fieldLabels={{}} detailLabel={null} dateLabel={null} icon="layers" toolbar={<i data-toolbar="" />} empty={<p>Tómt</p>} follow={follow} />,
     ),
   );
 const titles = () => [...container.querySelectorAll('tbody tr')].map((tr) => tr.querySelector('a')!.textContent);
@@ -295,4 +307,71 @@ it('keeps a moved entry’s place, and a move still being saved, when the view c
   expect(cards()).toEqual(['Alfa', 'Beta', t.entries.untitled]);
   await click(viewButton(t.library.view.list));
   expect(titles()).toEqual(['Alfa', 'Beta', t.entries.untitled]);
+});
+
+describe('stage 6: the new order followed to the site', () => {
+  const FOLLOW = { tenantId: '00000000-0000-4000-8000-0000000000f1', type: 'partner' };
+  const order = (state: string | null, version = 4) => [
+    { type: 'partner', version, tracked: true, state, changed_at: '2026-12-28T09:40:00Z', read_at: state === null ? '2026-12-28T09:41:00Z' : null, confirmed_at: state === null ? '2026-12-28T09:41:30Z' : null },
+  ];
+  const later = async (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  beforeEach(() => {
+    vi.useFakeTimers();
+    orders.answers = [];
+    orders.reads = [];
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('after a published entry\'s move: on its way, then „Nýja röðin er komin á vefinn.“ only once read so', async () => {
+    orders.answers = [order('pending'), order(null)];
+    await render(ROWS.map((r) => ({ ...r, published: true })), false, { follow: FOLLOW });
+    await click(button(label(o.moveDown, 'Alfa'))!);
+    expect(statusText()).toBe(`${label(o.moved, 'Alfa').replace('{n}', '2').replace('{total}', '3')}·${t.library.publication.onTheWay}`);
+    // The first read waits 2.5 s, as the publish panel's does.
+    await later(2_600);
+    expect(orders.reads).toEqual([{ p_tenant_id: FOLLOW.tenantId, p_type: 'partner' }]);
+    expect(statusText()).toContain(t.library.publication.onTheWay);
+    await later(600);
+    expect(statusText()).toBe(o.arrived);
+    const reads = orders.reads.length;
+    await later(60_000);
+    expect(orders.reads.length).toBe(reads);
+  });
+
+  it('says it has not been seen, without „Kerfið reynir aftur“ once nothing tries again; never arrived without a confirmation', async () => {
+    orders.answers = [order('unconfirmed')];
+    await render(ROWS.map((r) => ({ ...r, published: true })), false, { follow: FOLLOW });
+    await click(button(label(o.moveDown, 'Alfa'))!);
+    await later(2_600);
+    expect(statusText()).toBe(o.notSeenFinal);
+
+    // No state but no confirmation (the move no longer counts as recent): the step last seen stays.
+    orders.answers = [order('problem'), [{ ...order(null)[0]!, read_at: null, confirmed_at: null }]];
+    await click(button(label(o.moveUp, 'Alfa'))!);
+    await later(2_600);
+    expect(statusText()).toBe(o.notSeen);
+    await later(30_000);
+    expect(statusText()).toBe(o.notSeen);
+  });
+
+  it('says it has not been seen for a problem; and a draft\'s move, or a list not followed, keeps the line as before', async () => {
+    orders.answers = [order('problem')];
+    await render(ROWS.map((r) => ({ ...r, published: true })), false, { follow: FOLLOW });
+    await click(button(label(o.moveDown, 'Alfa'))!);
+    await later(3_000);
+    expect(statusText()).toBe(o.notSeen);
+
+    orders.reads = [];
+    await render(ROWS.map((r) => ({ ...r, published: false })), false, { follow: FOLLOW });
+    await click(button(label(o.moveDown, 'Beta'))!);
+    await later(5_000);
+    expect(statusText()).not.toContain(t.library.publication.onTheWay);
+    expect(orders.reads).toEqual([]);
+
+    await render(ROWS.map((r) => ({ ...r, published: true })), false, { follow: null });
+    await click(button(label(o.moveUp, 'Beta'))!);
+    await later(5_000);
+    expect(statusText()).not.toContain(t.library.publication.onTheWay);
+    expect(orders.reads).toEqual([]);
+  });
 });

@@ -59,7 +59,7 @@ const fake = {
 };
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 
-const { assetPreviewAction, ensureThumbnailAction, pickerFilesAction, registerAssetAction, updateAssetAction, updateAssetTextAction } = await import('../asset-actions');
+const { assetPreviewAction, ensureThumbnailAction, pickerFilesAction, registerAssetAction, restoreAssetDetailsAction, saveAssetDetailsAction, updateAssetAction } = await import('../asset-actions');
 
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
 const OTHER_TENANT = '00000000-0000-4000-8000-0000000000f2';
@@ -107,7 +107,7 @@ beforeEach(() => {
     my_tenants: { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'active' } },
     asset_list: { data: row() },
   };
-  state.rpc = { register_asset: { data: ASSET }, update_asset: {}, update_asset_text: {}, set_asset_thumbnail: {} };
+  state.rpc = { register_asset: { data: ASSET }, update_asset: {}, set_asset_thumbnail: {} };
   state.object = { data: blobOf(jpeg), error: null };
   state.upload = { error: null };
   state.signed = { data: { signedUrl: SIGNED }, error: null };
@@ -487,63 +487,61 @@ describe('updateAssetAction', () => {
   });
 });
 
-describe('updateAssetTextAction', () => {
-  const texts = { defaultAlt: 'Rúgbrauð á borði', caption: 'Nýbakað', credit: 'Þóra Ægisdóttir' };
-
-  it('saves the three texts through update_asset_text, trimmed, an empty one as null', async () => {
-    await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: true });
-    await expect(updateAssetTextAction(ASSET, { defaultAlt: '  Brauð ', caption: '   ', credit: '' })).resolves.toEqual({ ok: true });
-    await expect(updateAssetTextAction(ASSET, { defaultAlt: null, caption: null, credit: null })).resolves.toEqual({ ok: true });
+describe('saveAssetDetailsAction (stage 6)', () => {
+  it('writes only the details changed, through save_asset_detail_fields, with nothing read first', async () => {
+    state.rpc.save_asset_detail_fields = { data: 8 };
+    await expect(saveAssetDetailsAction(ASSET, { caption: '  Nýbakað ' })).resolves.toEqual({ ok: true, version: 8, saved: { caption: 'Nýbakað' } });
+    await expect(saveAssetDetailsAction(ASSET, { focal: null, credit: '' })).resolves.toEqual({ ok: true, version: 8, saved: { focal: null, credit: null } });
     expect(state.calls).toEqual([
-      { name: 'update_asset_text', args: { p_asset_id: ASSET, p_default_alt: 'Rúgbrauð á borði', p_caption: 'Nýbakað', p_credit: 'Þóra Ægisdóttir' } },
-      { name: 'update_asset_text', args: { p_asset_id: ASSET, p_default_alt: 'Brauð', p_caption: null, p_credit: null } },
-      { name: 'update_asset_text', args: { p_asset_id: ASSET, p_default_alt: null, p_caption: null, p_credit: null } },
+      { name: 'save_asset_detail_fields', args: { p_asset_id: ASSET, p_fields: ['caption'], p_focal_x: null, p_focal_y: null, p_default_alt: null, p_caption: 'Nýbakað', p_credit: null } },
+      { name: 'save_asset_detail_fields', args: { p_asset_id: ASSET, p_fields: ['focal', 'credit'], p_focal_x: null, p_focal_y: null, p_default_alt: null, p_caption: null, p_credit: null } },
+    ]);
+    // No read of the file before the write: a detail not named keeps the row's own value.
+    expect(state.queries).toEqual([]);
+    state.rpc.save_asset_detail_fields = { data: null };
+    await expect(saveAssetDetailsAction(ASSET, { caption: 'Nýbakað' })).resolves.toEqual({ ok: true, version: null, saved: { caption: 'Nýbakað' } });
+  });
+
+  it('refuses a change that names nothing, an unknown key, a value past its limit or out of range, and a malformed id, calling nothing', async () => {
+    for (const args of [['x', { caption: 'a' }], [ASSET, {}], [ASSET, { title: 'a' }], [ASSET, { caption: 'x'.repeat(1001) }], [ASSET, { focal: { x: 2, y: 0 } }], [ASSET, null]] as const) {
+      await expect(saveAssetDetailsAction(...(args as unknown as Parameters<typeof saveAssetDetailsAction>))).resolves.toEqual({ ok: false, code: 'invalid' });
+    }
+    expect(state.calls).toEqual([]);
+  });
+
+  it('maps refusals to the generic error and a lost session to auth', async () => {
+    for (const message of ['not_found', 'tenant_inactive', 'no_fields', 'unknown_field']) {
+      state.rpc.save_asset_detail_fields = { error: { code: 'P0001', message } };
+      await expect(saveAssetDetailsAction(ASSET, { caption: 'a' })).resolves.toEqual({ ok: false, code: 'error' });
+    }
+    state.rpc.save_asset_detail_fields = { error: { code: 'PGRST301', message: 'JWT expired' }, status: 401 };
+    await expect(saveAssetDetailsAction(ASSET, { caption: 'a' })).resolves.toEqual({ ok: false, code: 'auth' });
+    state.user = null;
+    await expect(saveAssetDetailsAction(ASSET, { caption: 'a' })).resolves.toEqual({ ok: false, code: 'auth' });
+  });
+});
+
+describe('restoreAssetDetailsAction (stage 6)', () => {
+  const values = { focal: { x: 0.25, y: 0.75 }, defaultAlt: ' Brauð ', caption: null, credit: 'Þóra' };
+
+  it('sends the five values exactly as the panel holds them, guarded by the version', async () => {
+    state.rpc.restore_asset_details = { data: 9 };
+    await expect(restoreAssetDetailsAction(ASSET, 8, values)).resolves.toEqual({ ok: true, version: 9 });
+    expect(state.calls).toEqual([
+      { name: 'restore_asset_details', args: { p_asset_id: ASSET, p_expected_version: 8, p_focal_x: 0.25, p_focal_y: 0.75, p_default_alt: ' Brauð ', p_caption: null, p_credit: 'Þóra' } },
     ]);
   });
 
-  it('rejects texts past their limits, missing or extra keys and malformed ids without reading or calling the database', async () => {
-    for (const args of [
-      ['x', texts],
-      [ASSET, { ...texts, defaultAlt: 'x'.repeat(1001) }],
-      [ASSET, { ...texts, caption: 'x'.repeat(1001) }],
-      [ASSET, { ...texts, credit: 'x'.repeat(301) }],
-      [ASSET, { defaultAlt: 'a', caption: 'b' }],
-      [ASSET, { ...texts, focal: { x: 0.5, y: 0.5 } }],
-      [ASSET, { ...texts, credit: 1 }],
-      [ASSET, null],
-    ] as const) {
-      await expect(updateAssetTextAction(...(args as unknown as Parameters<typeof updateAssetTextAction>))).resolves.toEqual({ ok: false, code: 'invalid' });
+  it('answers a conflict as such, anything else as the generic error, and refuses malformed arguments', async () => {
+    state.rpc.restore_asset_details = { error: { code: 'P0001', message: 'version_conflict' } };
+    await expect(restoreAssetDetailsAction(ASSET, 8, values)).resolves.toEqual({ ok: false, code: 'version_conflict' });
+    state.rpc.restore_asset_details = { error: { code: 'P0001', message: 'feature_off' } };
+    await expect(restoreAssetDetailsAction(ASSET, 8, values)).resolves.toEqual({ ok: false, code: 'error' });
+    state.calls = [];
+    for (const args of [[ASSET, 0, values], [ASSET, 8, { ...values, credit: undefined }], [ASSET, 8, { ...values, caption: 'x'.repeat(1001) }], ['x', 8, values]] as const) {
+      await expect(restoreAssetDetailsAction(...(args as unknown as Parameters<typeof restoreAssetDetailsAction>))).resolves.toEqual({ ok: false, code: 'invalid' });
     }
     expect(state.calls).toEqual([]);
-    expect(state.queries).toEqual([]);
-  });
-
-  it('accepts texts exactly at their limits', async () => {
-    await expect(updateAssetTextAction(ASSET, { defaultAlt: 'a'.repeat(1000), caption: 'b'.repeat(1000), credit: 'c'.repeat(300) })).resolves.toEqual({ ok: true });
-  });
-
-  it('refuses an asset it cannot see or of a suspended tenant, and maps database errors to the generic error', async () => {
-    state.tables.asset_list = { data: null };
-    await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: false, code: 'error' });
-    state.tables.asset_list = { data: row() };
-    state.tables.my_tenants = { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'suspended' } };
-    await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: false, code: 'error' });
-    expect(state.calls).toEqual([]);
-    state.tables.my_tenants = { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'active' } };
-    for (const message of ['not_found', 'tenant_inactive']) {
-      state.rpc.update_asset_text = { error: { code: 'P0001', message } };
-      await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: false, code: 'error' });
-    }
-    state.rpc.update_asset_text = { error: { code: '23514', message: 'assets_credit_length' } };
-    await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: false, code: 'error' });
-  });
-
-  it('answers auth without a session or with an expired one', async () => {
-    state.user = null;
-    await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: false, code: 'auth' });
-    state.user = { id: 'u1' };
-    state.rpc.update_asset_text = { error: { code: 'PGRST301', message: 'JWT expired' }, status: 401 };
-    await expect(updateAssetTextAction(ASSET, texts)).resolves.toEqual({ ok: false, code: 'auth' });
   });
 });
 

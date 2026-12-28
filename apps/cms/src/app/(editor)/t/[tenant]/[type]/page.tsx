@@ -32,6 +32,7 @@ import { createEditorClient } from '@/lib/supabase/server';
 import type { SupabaseClient } from '@/lib/supabase/types';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
+import { featureEnabled } from '@/editor/server/feature-switch';
 
 type Props = {
   params: Promise<{ tenant: string; type: string }>;
@@ -161,12 +162,16 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const media = mediaPath
     ? client.from('draft_asset_refs').select('entry_id, asset_id').eq('tenant_id', tenant.id).eq('type', type.name).eq('path', mediaPath).limit(1000)
     : Promise.resolve({ data: [] as { entry_id: string; asset_id: string }[], error: null });
-  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }] = await Promise.all([
+  // A move's new order is followed to the site (stage 6) where the releases are automatic and the module
+  // declares a page that proves the type's order; the switch fails closed (off).
+  const declaresOrder = manual && Object.hasOwn(manifest.site, type.name) && typeof manifest.site[type.name]?.ordered === 'function';
+  const [{ data, error }, proof, { data: sites }, counted, { data: mediaRows }, autoReleases] = await Promise.all([
     ordered.limit(MAX_ROWS),
     loadPublishProof(client, tenant.id),
     site,
     Promise.all(STATUS_FILTERS.map(countOf)),
     media,
+    declaresOrder ? featureEnabled(client, 'shared_releases', tenant.id) : false,
   ]);
   if (error) throw new Error(`entry_list: ${error.code}`);
   const introduction = await introRead;
@@ -202,6 +207,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
     date: dateOf(row),
     media: mediaPath ? (mediaOf.get(row.id) ?? null) : undefined,
     detail: row.preview_detail ?? null,
+    published: row.status === 'published' || row.status === 'changed',
   }));
   // The type's contextual column (preview.detail), headed by its field's label.
   const detailKey = type.preview.detail;
@@ -247,6 +253,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
             path={base}
             tenantSlug={tenant.slug}
             manual={manual}
+            follow={autoReleases ? { tenantId: tenant.id, type: type.name } : null}
             filtered={filtered}
             fieldLabels={fieldLabels}
             detailLabel={detailLabel}

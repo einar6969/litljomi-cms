@@ -1,10 +1,12 @@
 'use client';
 
 import { useEffect, useRef, useState, type DragEvent, type ReactNode } from 'react';
-import { registerAssetAction, updateAssetAction } from '@/app/(editor)/t/[tenant]/asset-actions';
+import { registerAssetAction, saveAssetDetailsAction, updateAssetAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { MAX_ALT_LENGTH, type AssetChange } from '@/editor/media/asset-metadata';
 import { announceFocal, Crop } from '@/editor/media/asset-view';
 import { FocalPointPicker } from '@/editor/media/FocalPointPicker';
+import { SavedLine } from '@/editor/media/SavedLine';
+import { useFileLine } from '@/editor/media/use-file-line';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
@@ -23,7 +25,7 @@ import { Notice as NoticeBox, type NoticeTone } from '@/ui/Notice';
 
 type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null };
 
-type Notice = 'uploading' | 'type' | 'size' | 'uploadError' | 'previewError' | 'auth' | 'defaultAltSaved' | 'focalSaved' | 'updateError';
+type Notice = 'uploading' | 'type' | 'size' | 'uploadError' | 'previewError' | 'auth' | 'defaultAltSaved' | 'updateError';
 
 const messages: Record<Notice, string> = {
   uploading: t.editor.image.uploading,
@@ -33,7 +35,6 @@ const messages: Record<Notice, string> = {
   previewError: t.editor.image.previewError,
   auth: t.editor.signedOut,
   defaultAltSaved: t.editor.image.defaultAltSaved,
-  focalSaved: t.editor.image.focalSaved,
   updateError: t.editor.image.updateError,
 };
 
@@ -104,6 +105,8 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
   const alt = useRef(image?.alt ?? '');
   alt.current = image?.alt ?? '';
   const libraryButton = useRef<HTMLButtonElement>(null);
+  // The focal point belongs to the file: after its save, the line says where the change is (stage 6).
+  const fileLine = useFileLine(tenant.id, ref, tenant.autoReleases === true);
 
   // The picker gives focus back to the button that opened it; when choosing swapped the empty box
   // for the image, that button is a new one, and takes it instead. Only once a picker has closed.
@@ -168,7 +171,29 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
     }
   };
 
-  /** Saves a change to the asset's focal point or default alt text (`update_asset`); the rest is kept as stored. */
+  /**
+   * Saves the file's focal point through `save_asset_details` (the rest kept as stored), which returns
+   * the version the save produced: the line under the image then says where the change is (stage 6).
+   */
+  const saveFocal = async (point: { x: number; y: number } | null) => {
+    if (!image || !preview) return;
+    const assetId = image._ref;
+    try {
+      const result = await saveAssetDetailsAction(assetId, { focal: point });
+      if (result.ok) {
+        announceFocal(assetId, point);
+        setPreview((p) => (p === null ? p : { ...p, focalX: point?.x ?? null, focalY: point?.y ?? null }));
+        setNotice(null);
+        fileLine.saved(result.version);
+      } else {
+        setNotice(noticeFor(result.code, 'updateError'));
+      }
+    } catch {
+      setNotice('updateError');
+    }
+  };
+
+  /** Saves a change to the asset's default alt text (`update_asset`); the rest is kept as stored. */
   const updateAsset = async (change: AssetChange, saved: Notice) => {
     if (!image || !preview) return;
     try {
@@ -254,7 +279,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
         url={preview.url}
         alt={of.alt}
         focal={preview.focalX !== null && preview.focalY !== null ? { x: preview.focalX, y: preview.focalY } : null}
-        onSave={(point) => void updateAsset({ focal: point }, 'focalSaved')}
+        onSave={(point) => void saveFocal(point)}
         onImageError={previewFailed}
         panel={panel}
         autoReleases={tenant.autoReleases === true}
@@ -337,6 +362,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
             </a>
           </div>
           {said}
+          <SavedLine line={fileLine.line} testId={`${id}-line`} inForm />
           <div className="imgp-foot">
             {picker}
             {fromLibrary}
@@ -374,6 +400,8 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
         </div>
       )}
       {image && panel ? null : said}
+      {/* Always in the page, empty until a save, so that its first words are announced. */}
+      {image && !panel ? <SavedLine line={fileLine.line} testId={`${id}-line`} inForm /> : null}
       {picking ? (
         <LibraryPicker
           mode="one"
