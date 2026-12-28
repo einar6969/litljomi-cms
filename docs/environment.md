@@ -268,7 +268,7 @@ Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, us
 | `ops@vefstjorn.is` | Receives the internal mail, and Healthchecks.io's | `CMS_ALERT_EMAIL_TO`; the check's email at Healthchecks.io |
 | `einsi@vefstjorn.is` | People writing to Litljómi: the Help dialog's address. Sent from iCloud | `is.ts` |
 
-**The switch isn't made yet.** Until Einar has set the three senders and the recipient above, Auth and the CMS both send as `innskraning@litljomi.is`. Set `CMS_NOTIFY_EMAIL_FROM` before `CMS_ALERT_EMAIL_FROM`, after the code that reads it is deployed: without it, editors' invitations go from the alerts' sender. A changed Vercel variable takes effect only with a new production deployment or a redeploy; Auth's sender needs none.
+**Switched on 2026-12-28.** A changed Vercel variable takes effect only with a new production deployment or a redeploy; Auth's sender needs none. Without `CMS_NOTIFY_EMAIL_FROM`, editors' invitations go from the alerts' sender. SendGrid adds its open-tracking image to the mail Auth sends.
 
 SendGrid's Sender Authentication must show `vefstjorn.is` and `litljomi.is` verified, and `dig +short TXT _dmarc.<domain>` exactly one DMARC record for each. On `vefstjorn.is` iCloud's MX, SPF and `sig1` DKIM records stand beside SendGrid's. Changing an email record is Einar's decision.
 
