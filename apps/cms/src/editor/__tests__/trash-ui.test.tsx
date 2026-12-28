@@ -12,6 +12,11 @@ const mocks = vi.hoisted(() => ({ refresh: vi.fn(), ensureThumbnailAction: vi.fn
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: mocks.refresh, push: vi.fn() }) }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ ensureThumbnailAction: mocks.ensureThumbnailAction }));
+// The badges' reads (stage 6): what api.asset_publication answers in the browser.
+const badgeReads = vi.hoisted(() => ({ rows: [] as unknown[], calls: 0 }));
+vi.mock('@/lib/supabase/browser', () => ({
+  createBrowserEditorClient: () => ({ rpc: () => ({ select: async () => (badgeReads.calls++, { data: badgeReads.rows, error: null }) }) }),
+}));
 vi.mock('@/app/(editor)/t/[tenant]/trash-actions', () => ({
   trashEntryAction: vi.fn(),
   restoreEntryAction: vi.fn(),
@@ -202,6 +207,33 @@ describe('LibrarySelect', () => {
     expect(container.querySelector('[data-testid="library-trash-summary"]')?.textContent).toBe(d.failed);
     expect(cards()).toHaveLength(3);
     expect(mocks.refresh).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('LibrarySelect, stage 6: badges', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const files: LibraryFiles = [1, 2].map((n) => ({
+    id: id(n), href: `/t/${SLUG}/assets?file=${id(n)}`, filename: `mynd-${n}.jpg`, mime: 'image/jpeg', kind: 'image', alt: 'x',
+    width: 10, height: 10, bytes: 10, createdAt: '2026-10-04T12:00:00Z', uploaded: '4. okt. 2026', thumbUrl: null, usage: null,
+  }));
+  const row = (n: number, state: 'pending' | 'unconfirmed' | null) => ({ asset_id: id(n), version: 2, tracked: true, state, changed_at: '2026-12-28T09:30:00Z', read_at: null, confirmed_at: null });
+  const TENANT = '00000000-0000-4000-8000-0000000000f1';
+  const badges = () => [...container.querySelectorAll('[data-testid="file-badge"]')].map((b) => `${b.closest('a')?.getAttribute('data-file-id')?.slice(-1)}:${b.getAttribute('data-badge')}`);
+
+  it('takes over the rows of a newer server read, and none without the automatic releases', async () => {
+    badgeReads.rows = [];
+    badgeReads.calls = 0;
+    await render(<LibrarySelect tenantSlug={SLUG} view="grid" files={files} activeId={null} publication={{ tenantId: TENANT, rows: [] }} />);
+    expect(badges()).toEqual([]);
+    // The page is read again on the server (a navigation): its rows are taken over at once.
+    badgeReads.rows = [row(1, 'pending'), row(2, 'unconfirmed')];
+    await render(<LibrarySelect tenantSlug={SLUG} view="grid" files={files} activeId={null} publication={{ tenantId: TENANT, rows: [row(1, 'pending'), row(2, 'unconfirmed')] }} />);
+    expect(badges()).toEqual(['1:pending', '2:problem']);
+    // One on its way is read again at once.
+    expect(badgeReads.calls).toBe(1);
+    await render(<LibrarySelect tenantSlug={SLUG} view="grid" files={files} activeId={null} />);
+    expect(badges()).toEqual([]);
   });
 });
 

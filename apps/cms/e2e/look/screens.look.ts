@@ -9,13 +9,24 @@ import { chooseFromMenu, openHistory } from '../support/entry-bar';
 import { expect, test } from '../support/test';
 import { LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookIds } from './look';
 
-type Screen = { path: string | ((ids: LookIds) => string); open?: (page: Page) => Promise<unknown> };
+/** `serial`: the screen saves something, so its widths are taken one after the other (stage 6). */
+type Screen = { path: string | ((ids: LookIds) => string); open?: (page: Page) => Promise<unknown>; serial?: true };
 
 const project = ({ project }: LookIds) => `/project/${project}`;
 const picker = (page: Page) => page.getByTestId('library-picker');
 const openPicker = async (page: Page) => {
   await page.getByRole('button', { name: t.editor.gallery.add }).click();
   await expect(picker(page).getByRole('option').first()).toBeVisible();
+};
+
+/** „Birting“: from the phone's line about the site, else from the bar's pill; the column shows both lines itself. */
+const openPublication = async (page: Page) => {
+  const line = page.getByRole('button', { name: new RegExp(`^${t.publish.controls.site}:`) });
+  const pill = page.getByRole('button', { name: new RegExp(`^${t.publish.heading}:`) });
+  const opener = (await line.isVisible()) ? line : (await pill.isVisible()) ? pill : null;
+  if (!opener) return;
+  await opener.click();
+  await expect(page.getByTestId('publication-panel')).toBeVisible();
 };
 
 const SCREENS: Record<string, Screen> = {
@@ -38,7 +49,35 @@ const SCREENS: Record<string, Screen> = {
   list: { path: '/project' },
   entry: { path: project },
   workspace: { path: '/home' },
+  // Stage 6: two changes on their way and one not seen on the site in time carry badges (content.setup.ts).
   library: { path: '/assets' },
+  'library-list': { path: '/assets?view=list' },
+  // A file's panel after a save of its caption: the line, and „Afturkalla“ beside the field.
+  'library-line': {
+    path: ({ pending }) => `/assets?file=${pending}`,
+    serial: true,
+    open: async (page) => {
+      const detail = page.getByTestId('asset-panel');
+      await detail.getByLabel(t.library.detail.caption).fill(`Leiksvæði við ána ${Date.now() % 1000}`);
+      await detail.getByRole('button', { name: t.library.detail.save }).click();
+      await expect(detail.getByTestId('asset-line')).toContainText(t.library.publication.onTheWay);
+      await expect(detail.getByRole('button', { name: `${t.library.undo.undo}: ${t.library.detail.caption}` })).toBeVisible();
+      await detail.getByTestId('asset-line').scrollIntoViewIfNeeded();
+    },
+  },
+  // And once undone.
+  'library-undone': {
+    path: ({ asset }) => `/assets?file=${asset}`,
+    serial: true,
+    open: async (page) => {
+      const detail = page.getByTestId('asset-panel');
+      await detail.getByLabel(t.library.detail.credit).fill('Ljósmynd: DLD');
+      await detail.getByRole('button', { name: t.library.detail.save }).click();
+      await detail.getByRole('button', { name: `${t.library.undo.undo}: ${t.library.detail.credit}` }).click();
+      await expect(detail.getByTestId('asset-line')).toContainText(t.library.undo.undone);
+      await detail.getByTestId('asset-line').scrollIntoViewIfNeeded();
+    },
+  },
   // A file on the site: its panel's note follows the switch `shared_releases` (stage 4b).
   'library-file': { path: ({ asset }) => `/assets?file=${asset}`, open: (page) => page.getByTestId('asset-usage').scrollIntoViewIfNeeded() },
   // An image's panel in the entry form, its (i) about the focal point open: it follows `shared_releases` too.
@@ -75,12 +114,17 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   history: { path: project, open: openHistory },
+  // The publishing controls of B.2 (stage 6): the column at 1440, the phone's foot at 375; published
+  // (no site is connected on the stack, so never confirmed), with changes, never published, and „Birting“.
+  'entry-changed': { path: ({ changed }) => `/project/${changed}` },
+  'entry-draft': { path: ({ draft }) => `/project/${draft}` },
+  'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
   unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
 };
 
 test.use({ storageState: LOOK_SESSION });
 
-for (const [name, { path, open }] of Object.entries(SCREENS)) {
+const take = (name: string, { path, open }: Screen) => {
   for (const [width, height] of [[1440, 900], [375, 812]] as const) {
     test(`${name} ${width}`, async ({ page }) => {
       await page.setViewportSize({ width, height });
@@ -101,4 +145,9 @@ for (const [name, { path, open }] of Object.entries(SCREENS)) {
       });
     });
   }
+};
+
+for (const [name, screen] of Object.entries(SCREENS)) {
+  if (screen.serial) test.describe.serial(name, () => take(name, screen));
+  else take(name, screen);
 }

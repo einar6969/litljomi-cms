@@ -356,6 +356,13 @@ export const is = {
       saving: 'Vistar röðina…',
       moved: '„{title}“ er nú í sæti {n} af {total}.',
       failed: 'Ekki tókst að færa færsluna. Röðin er óbreytt. Reyndu aftur.',
+      // Stage 6, approved by Einar 2026-12-28: the move's line once the new order is on the site, or not seen
+      // there five minutes after the move. While it is on its way the line adds `library.publication.onTheWay`.
+      arrived: 'Nýja röðin er komin á vefinn.',
+      notSeen: 'Nýja röðin hefur ekki enn sést á vefnum. Kerfið reynir aftur.',
+      // FOR EINAR'S APPROVAL (stage 6 fixes): `notSeen` without its last clause, for an order whose proof ran
+      // out, where nothing tries again and „Kerfið reynir aftur.“ would not be true.
+      notSeenFinal: 'Nýja röðin hefur ekki enn sést á vefnum.',
     },
   },
   editor: {
@@ -566,7 +573,6 @@ export const is = {
       focalAt: 'Þungamiðja: {x} % frá vinstri, {y} % ofan frá.',
       focalNone: 'Engin þungamiðja valin: myndin er skorin um miðjuna.',
       clearFocal: 'Fjarlægja þungamiðju',
-      focalSaved: 'Þungamiðja vistuð',
       details: 'Upplýsingar um myndina (opnast í nýjum flipa)',
       // Phase II.1: the same link in an image's panel, with an arrow in place of the words in brackets.
       detailsShort: 'Upplýsingar um myndina',
@@ -714,6 +720,45 @@ export const is = {
       // After „Kerfisstjóra hefur verið gert viðvart.“ when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',
     },
+    // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
+    // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“
+    // what is saved here. `{when}` is `at`, or `today`/`yesterday` of the overview with the time
+    // (`siteTime`). „{n} reitur/reitir“ is the draft line's mark for a refusal (board B7Stond).
+    controls: {
+      site: 'Vefurinn',
+      draft: 'Uppkast',
+      version: 'Útgáfan frá {when}',
+      at: '{day} kl. {time}',
+      notOnSite: 'Ekki á vefnum',
+      noChanges: 'Engar óbirtar breytingar',
+      neverPublished: 'Aldrei birt',
+      confirmed: 'Staðfest',
+      onTheWay: 'Á leiðinni',
+      retrying: 'Reynt aftur',
+      notConfirmed: 'Ekki staðfest',
+      leftOut: 'Komst ekki',
+      retryingDetail: 'Vefurinn hefur ekki staðfest hana. Kerfið reynir aftur sjálfkrafa.',
+      exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs. Kerfisstjóra var gert viðvart.',
+      publishResolves: 'Birting sendir nýju útgáfuna á vefinn.',
+      nothingChanged: 'Ekkert breyttist, hvorki uppkastið né vefurinn.',
+      leftOutDetail: 'Nýja útgáfan komst ekki á vefinn vegna efnis hennar. Kerfisstjóra var gert viðvart.',
+      failed: 'Birting mistókst',
+      retry: 'Reyna aftur',
+      open: 'Opna á vef',
+      fieldsOne: '{n} reitur',
+      fieldsMany: '{n} reitir',
+      // The pill in the bar below 1280 px and on a single page: the site's state wins when it is not
+      // confirmed; only a confirmed site says „Óbirt“ or „Á vef“.
+      pill: {
+        onTheWay: 'Á leið',
+        retrying: 'Reynt aftur',
+        notConfirmed: 'Ekki staðfest',
+        notOnSite: 'Ekki á vef',
+        onSite: 'Á vef',
+        changed: 'Óbirt',
+        withdrawn: 'Tekið af vef',
+      },
+    },
     reference: {
       line: '{field}: {target} {reason}',
       unpublished: 'er ekki birt.',
@@ -762,8 +807,6 @@ export const is = {
     searchShort: 'Leita',
     // Phase C WS2 (DRAFT): the end of the summary line under the heading, where files can be dropped.
     dropHint: 'dragðu skrár hingað',
-    // Phase C WS2 (DRAFT): the badge on an image's card when it has no default alt text.
-    altMissing: 'Alt vantar',
     sort: {
       // The sort menu's name, read by screen readers only. Not in the plan's list.
       label: 'Röðun',
@@ -810,7 +853,6 @@ export const is = {
       credit: 'Ljósmyndari / heimild',
       creditHelp: 'Til dæmis nafn ljósmyndara. Birtist með myndinni þar sem vefurinn sýnir það.',
       save: 'Vista breytingar',
-      saved: 'Breytingar vistaðar',
       // Only for a file used on the site. `nextPublish` while the tenant's automatic releases are off (switch
       // `shared_releases`); `liveSoon` once they are on and a changed file reaches the site by itself (stage 4b,
       // docs/plans/publishing-architecture.md). `liveSoon` approved with the activation (decision 109).
@@ -825,6 +867,28 @@ export const is = {
       none: 'Þessi skrá er hvergi í notkun.',
       live: 'Á vefnum',
       draft: 'Í uppkasti',
+      // Stage 6, approved by Einar 2026-12-28: an entry whose new content (a changed file's) is not proven on
+      // the site yet.
+      pending: 'Á leiðinni',
+    },
+    // Stage 6, approved by Einar 2026-12-28 (Direction I and badge variant 2): where a change to a file's
+    // details is. The line after „Vistað“ (or „Afturkallað“) in its panel, then the card's badge.
+    publication: {
+      onTheWay: 'Á leið á vefinn…',
+      arrived: 'Komið á vefinn',
+      // After `arrived`, in the line's muted grey; {time} is HH:MM.
+      at: 'kl. {time}',
+      notSeen: 'Hefur ekki enn sést á vefnum. Kerfið reynir aftur.',
+      badgePending: 'Á leið',
+      // The problem badge's tooltip and accessible name.
+      badgeProblem: 'Hefur ekki enn sést á vefnum.',
+    },
+    // Stage 6, approved by Einar 2026-12-28 (Direction U2): the undo beside a changed field. The button's
+    // accessible name is `undo` and the field's label („Afturkalla: Myndatexti“).
+    undo: {
+      undo: 'Afturkalla',
+      undone: 'Afturkallað',
+      conflict: 'Ekki hægt að afturkalla. Myndinni hefur verið breytt síðan.',
     },
   },
   // H2 (DRAFT): „Eyða" and the trash (docs-1.0:docs/plans/2026-12-03-trash.md section 7). `{n}` and `{name}`

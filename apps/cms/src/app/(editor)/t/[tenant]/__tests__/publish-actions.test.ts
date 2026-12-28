@@ -21,6 +21,8 @@ const fake = {
     const chain = {
       select: () => chain,
       eq: (column: string, value: unknown) => (query.filters.push([column, value]), chain),
+      order: () => chain,
+      limit: async () => ({ data: null, error: null, ...state.tables[table] }),
       maybeSingle: async () => ({ data: null, error: null, ...state.tables[table] }),
     };
     return chain;
@@ -40,7 +42,7 @@ vi.mock('@/lib/worker-trigger', () => ({
   },
 }));
 
-const { requestPublishAction, requestUnpublishAction } = await import('../publish-actions');
+const { entrySiteLinkAction, requestPublishAction, requestRedeliverAction, requestUnpublishAction } = await import('../publish-actions');
 
 const ENTRY = '00000000-0000-4000-8000-0000000000e1';
 const REQUEST = '00000000-0000-4000-8000-0000000000d1';
@@ -62,7 +64,7 @@ beforeEach(() => {
     entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name } },
     my_tenants: { data: { id: TENANT_ID, slug: SLUG, status: 'active' } },
   };
-  state.rpc = { request_publish: { data: REQUEST }, request_unpublish: { data: REQUEST } };
+  state.rpc = { request_publish: { data: REQUEST }, request_unpublish: { data: REQUEST }, request_redeliver: { data: REQUEST } };
 });
 
 const runAfter = async () => {
@@ -176,5 +178,82 @@ describe('requestUnpublishAction', () => {
     state.rpc.request_unpublish = { error: { code: 'P0001', message: 'not_published' } };
     await expect(requestUnpublishAction(ENTRY)).resolves.toEqual({ error: 'not_published' });
     expect(state.after).toEqual([]);
+  });
+});
+
+describe('requestRedeliverAction', () => {
+  it('asks for what is published to be sent again, at the published version the editor read, and triggers the worker after the response', async () => {
+    await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ requestId: REQUEST });
+    expect(state.queries).toEqual([
+      { table: 'entry_list', filters: [['id', ENTRY]] },
+      { table: 'my_tenants', filters: [['id', TENANT_ID]] },
+    ]);
+    expect(state.calls).toEqual([{ name: 'request_redeliver', args: { p_entry_id: ENTRY, p_expected_draft_version: 4 } }]);
+    expect(state.triggered).toEqual([]);
+    await runAfter();
+    expect(state.triggered).toEqual([REQUEST]);
+  });
+
+  it('rejects malformed arguments, a missing session and an entry outside an active tenant before any request', async () => {
+    for (const [id, v] of [['x', 4], [ENTRY, 0], [ENTRY, 1.5], [ENTRY, null]] as const) {
+      await expect(requestRedeliverAction(id as string, v as number)).resolves.toEqual({ error: 'invalid' });
+    }
+    state.user = null;
+    await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: 'auth' });
+    state.user = { id: 'u1' };
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: SLUG, status: 'suspended' } };
+    await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: 'error' });
+    expect(state.calls).toEqual([]);
+  });
+
+  it("reads every refusal of the send again as a request not sent, but a lost session and an inactive tenant", async () => {
+    const cases: [Answer, string][] = [
+      [{ error: { code: 'P0001', message: 'feature_off' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'in_flight' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'not_published' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'version_conflict' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'not_found' } }, 'error'],
+      [{ error: { code: 'P0001', message: 'tenant_inactive' } }, 'tenant_inactive'],
+      [{ error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 }, 'auth'],
+    ];
+    for (const [answer, code] of cases) {
+      state.rpc.request_redeliver = answer;
+      await expect(requestRedeliverAction(ENTRY, 4)).resolves.toEqual({ error: code });
+    }
+    expect(state.after).toEqual([]);
+  });
+});
+
+describe('entrySiteLinkAction', () => {
+  // A type of the registered module with a page of its own on the site.
+  const paged = Object.keys(module_.site).find((name) => module_.site[name]?.path) ?? null;
+
+  it('signed out: null, and nothing is read', async () => {
+    state.user = null;
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+    expect(state.queries).toEqual([]);
+  });
+
+  it("another tenant's entry, which RLS hides, or a tenant not the editor's: null", async () => {
+    state.tables.entry_list = { data: null };
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name, slug: 'frett' } };
+    state.tables.my_tenants = { data: null };
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+    expect(state.queries.some((q) => q.table === 'tenant_sites')).toBe(false);
+  });
+
+  it('a malformed id or a failed read: null', async () => {
+    await expect(entrySiteLinkAction('x')).resolves.toBeNull();
+    state.tables.entry_list = { error: { code: 'XX000', message: 'boom' } };
+    await expect(entrySiteLinkAction(ENTRY)).resolves.toBeNull();
+  });
+
+  it.skipIf(paged === null)("the entry's address on the tenant's site, by its slug now", async () => {
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: paged, slug: 'frett-um-vorid' } };
+    state.tables.tenant_sites = { data: [{ base_url: 'https://vefur.example' }] };
+    const url = await entrySiteLinkAction(ENTRY);
+    expect(url).toMatch(/^https:\/\/vefur\.example\//);
+    expect(state.queries.find((q) => q.table === 'tenant_sites')?.filters).toEqual([['tenant_id', TENANT_ID], ['active', true]]);
   });
 });

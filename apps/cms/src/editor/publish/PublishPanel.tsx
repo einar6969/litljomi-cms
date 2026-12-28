@@ -67,7 +67,9 @@ function useStateWidth(head: RefObject<HTMLElement | null>, label: string) {
 
 /** The publish panel: the entry's publication state (`usePublication`), its actions and the preview. */
 export function PublishPanel({ children, ...options }: Props) {
-  const { state, label, track, check, loadFailed, notice, published, inFlight, publishNow, unpublishNow } = usePublication(options);
+  // Held back only until a request is committed (`publishing`): a delivery being proven or retried
+  // blocks neither a publish nor a withdrawal, which the database takes then (stage 6).
+  const { state, label, track, check, loadFailed, notice, published, publishing, publishNow, unpublishNow } = usePublication(options);
   const disabled = options.disabled ?? false;
   // "Taka af vef" asks first (Einar, 2026-11-16).
   const [asking, setAsking] = useState(false);
@@ -75,14 +77,14 @@ export function PublishPanel({ children, ...options }: Props) {
   useStateWidth(head, label);
   // A question left open closes when a request starts or the entry is no longer published.
   useEffect(() => {
-    if (inFlight || !published) setAsking(false);
-  }, [inFlight, published]);
+    if (publishing || !published) setAsking(false);
+  }, [publishing, published]);
   const unpublishControl = (placement: string) =>
     published ? (
       <Unpublish
         className={placement}
         asking={asking}
-        disabled={inFlight}
+        disabled={publishing}
         ask={() => setAsking(true)}
         cancel={() => setAsking(false)}
         confirm={() => void unpublishNow()}
@@ -128,7 +130,7 @@ export function PublishPanel({ children, ...options }: Props) {
         ) : null}
         <div className="pub-acts">
           <div className={published ? 'btns' : 'btns one'}>
-            <Button variant="primary" disabled={disabled || inFlight} onClick={() => void publishNow()}>
+            <Button variant="primary" disabled={disabled || publishing} onClick={() => void publishNow()}>
               {t.publish.publish}
             </Button>
             {unpublishControl('unpub-in')}

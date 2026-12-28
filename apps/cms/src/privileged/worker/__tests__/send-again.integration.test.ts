@@ -3,6 +3,7 @@
 // 2.4 and 3.6, stage 5). As site-proofs.integration.test.ts: a tenant of its own per test, with a module
 // registered for the run only, and a site that renders whatever the tenant's pointer names. The switch
 // `send_again` gets a row for that tenant alone. What the database refuses is in 133_send_again.
+// The last test asks through the editor's own server action („Reyna aftur“ at the site line, stage 6).
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -19,6 +20,14 @@ import { deliverTenant } from '../deliver';
 import { processAndDeliver, sweep } from '../pipeline';
 import { processRequestById } from '../process-request';
 import { startBundleSite, type BundleSite } from './bundle-site';
+
+// The editor's server action runs with the session this file gives it (shared through globalThis, as the
+// integration files run in one process: see conflict.integration.test.ts), and its trigger after the
+// response is left to the test, which runs the worker itself.
+const session = vi.hoisted(() => ((globalThis as { editorSession?: { current: unknown } }).editorSession ??= { current: null }));
+vi.mock('@/lib/supabase/server', () => ({ createEditorClient: async () => session.current }));
+vi.mock('next/server', () => ({ after: () => undefined }));
+const { requestRedeliverAction } = await import('@/app/(editor)/t/[tenant]/publish-actions');
 
 const fast = { pollMs: 50, timeoutMs: 1_500 };
 const miss = { pollMs: 50, timeoutMs: 300 };
@@ -287,6 +296,25 @@ describe('send again', () => {
     expect((await request(again)).number).toBe((await request(away)).number);
     expect(await shown(e)).toEqual({ action: 'unpublish', request: away, label: t.publish.removed });
     expect(await proof(tenant, e)).toMatchObject({ expect: 'absent', status: 'confirmed' });
+  });
+  it("asked from the editor's own action („Reyna aftur“), it goes through the worker, is proven, and writes no revision", async () => {
+    const tenant = await start();
+    const e = await publish(tenant, 'Birt');
+    const before = await content(e);
+    // As the CMS's own server client: the `api` schema with the editor's session.
+    session.current = { auth: editor.auth, from: (table: string) => editor.schema('api').from(table), rpc: (fn: string, args: object) => editor.schema('api').rpc(fn, args) };
+    await askedTenSecondsAgo(e.id);
+    const answer = await requestRedeliverAction(e.id, e.version);
+    if (!('requestId' in answer)) throw new Error(`refused: ${answer.error}`);
+    await processAndDeliver(answer.requestId, fast);
+    expect(await request(answer.requestId)).toMatchObject({ status: 'committed', error: null });
+    expect(await shown(e)).toEqual({ action: 'redeliver', request: answer.requestId, label: t.publish.live });
+    expect(await content(e)).toEqual(before);
+
+    // With the switch off the database refuses it, and the action says only that nothing was sent.
+    await ownerQuery(`delete from cms.feature_switches where feature = 'send_again' and tenant_id = $1`, [tenant.id]);
+    await askedTenSecondsAgo(e.id);
+    expect(await requestRedeliverAction(e.id, e.version)).toEqual({ error: 'error' });
   });
 });
 

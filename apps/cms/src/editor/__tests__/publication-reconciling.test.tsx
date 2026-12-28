@@ -11,7 +11,7 @@ import type { PublicationStatusRow } from '../publish/status';
 import type { Publication } from '../publish/use-publication';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/editor/publish/PreviewButton', () => ({ usePreview: () => ({ busy: false, notice: null, open: vi.fn() }) }));
 
 const { usePublication } = await vi.importActual<typeof import('../publish/use-publication')>('../publish/use-publication');
@@ -97,6 +97,7 @@ describe('a publish decided while the sweep proves a later release’s content',
 describe('the start page’s actions for a waiting entry', () => {
   const publication = (patch: Partial<Publication>): Publication => ({
     state: null,
+    request: null,
     label: '',
     track: undefined,
     check: undefined,
@@ -107,7 +108,13 @@ describe('the start page’s actions for a waiting entry', () => {
     published: true,
     changed: false,
     inFlight: false,
+    publishing: false,
+    redelivering: false,
+    publishedVersion: 1,
+    loaded: true,
+    siteRow: null,
     publishNow: vi.fn(async () => {}),
+    redeliverNow: vi.fn(async () => {}),
     unpublishNow: vi.fn(async () => {}),
     ...patch,
   });
@@ -120,6 +127,28 @@ describe('the start page’s actions for a waiting entry', () => {
     await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/x" version={5} publishedVersion={5} />));
     expect(container.querySelector('[role="status"]')?.textContent).toBe(t.publish.revalidated);
     expect([...container.querySelectorAll('button')].map((b) => b.textContent)).not.toContain(t.publish.publish);
+    vi.doUnmock('@/editor/publish/use-publication');
+  });
+
+  it('a delivery committed and retried is a state beside „Birta“ for changes since, not a block (stage 6)', async () => {
+    vi.resetModules();
+    const retried = publication({ changed: true, inFlight: true, publishing: false, state: { label: t.publish.notConfirmedRetrying, tone: 'pending' }, label: t.publish.notConfirmedRetrying });
+    vi.doMock('@/editor/publish/use-publication', () => ({ usePublication: () => retried }));
+    const { PendingActions } = await import('../home/PendingActions');
+    await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/x" version={5} publishedVersion={4} />));
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(t.publish.notConfirmedRetrying);
+    expect([...container.querySelectorAll('button')].map((b) => b.textContent)).toContain(t.publish.publish);
+    vi.doUnmock('@/editor/publish/use-publication');
+  });
+
+  it('a publish from the row committed and retried: its state, and nothing to press', async () => {
+    vi.resetModules();
+    const retried = publication({ changed: false, inFlight: true, publishing: false, state: { label: t.publish.notConfirmedRetrying, tone: 'pending' }, label: t.publish.notConfirmedRetrying });
+    vi.doMock('@/editor/publish/use-publication', () => ({ usePublication: () => retried }));
+    const { PendingActions } = await import('../home/PendingActions');
+    await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/x" version={5} publishedVersion={5} />));
+    expect(container.querySelector('[role="status"]')?.textContent).toBe(t.publish.notConfirmedRetrying);
+    expect(container.querySelectorAll('button')).toHaveLength(0);
     vi.doUnmock('@/editor/publish/use-publication');
   });
 

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
+import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
 import { signOut } from '@/app/login/actions';
@@ -17,6 +18,7 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
+import { publishControls } from '../publish/controls';
 import { usePublication, type Publication } from '../publish/use-publication';
 import type { RevisionSummary } from '../revisions';
 import { noteSave, noteVersion } from '../seen-versions';
@@ -34,7 +36,7 @@ import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
 import { RevisionHistory, type PublisherNames } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
-import { SaveLine } from './SaveLine';
+import { SaveLine, SaveWord } from './SaveLine';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
@@ -74,6 +76,8 @@ type Props = {
   sections?: FormSection[];
   /** The entry's address on the site, for „Afrita slóð“ while it is published (null: none). */
   siteUrl?: string | null;
+  /** The tenant's site, where „Opna á vef“ goes when the entry has no address of its own (null: none). */
+  siteHome?: string | null;
   /** The type's fields side by side in so many columns, where there is room (`TypeDefinition.columns`). */
   columns?: 2 | 3;
   /** The workspace this page is a tab of, and the type it shows; null for a page that stands alone. */
@@ -86,6 +90,8 @@ type Props = {
   shortcuts?: readonly FormShortcut[];
   /** Reads the history again after a request this page saw settle (`loadRevisions`). */
   loadHistory?: typeof loadRevisions;
+  /** Reads the entry's address on the site again (its slug locked by the first publish). */
+  readSiteLink?: typeof entrySiteLinkAction;
 };
 
 /**
@@ -122,12 +128,14 @@ export function EntryForm({
   trashable = false,
   revisions: initialRevisions = [],
   loadHistory = loadRevisions,
+  readSiteLink = entrySiteLinkAction,
   restored = false,
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
   fixedHeading,
   sections: givenSections,
   siteUrl = null,
+  siteHome = null,
   columns,
   workspace = null,
   frame = 'entry',
@@ -218,6 +226,9 @@ export function EntryForm({
   // Whether this form holds what the site does not: typed and not yet saved, changed since it was
   // published, refused, still on its way (nothing is claimed before its proof), or never published.
   const unpublished = !publication.published || publication.inFlight || publication.changed || publication.state?.tone === 'error' || pendingData() !== null;
+  // What the introduction's frame offers to publish: the same, but a delivery committed and being proven
+  // or retried is a state there, not something to publish again (stage 6).
+  const toPublish = !publication.published || publication.publishing || publication.changed || publication.state?.tone === 'error' || pendingData() !== null;
   const stuck = blocked || autosave.state === 'error';
   const leaving = useMemo(() => ({ settle, stuck }), [settle, stuck]);
   const heading = useRef<HTMLDivElement>(null);
@@ -318,6 +329,50 @@ export function EntryForm({
     );
   };
 
+  // The entry's address on the site, as the page read it with its slug. A slug follows the title until
+  // the first publish locks it (decision 81), so once this page sees its first publish committed the
+  // address is read again, and then stays.
+  const [siteAddress, setSiteAddress] = useState(siteUrl);
+  // Read once it has answered; a read that fails (or answers nothing) is tried once more.
+  const addressRead = useRef(published);
+  const addressTries = useRef(0);
+  const [addressRetry, setAddressRetry] = useState(0);
+  useEffect(() => {
+    if (!publication.published || addressRead.current || addressTries.current >= 2) return;
+    addressTries.current += 1;
+    let live = true;
+    const again = () => live && addressTries.current < 2 && setAddressRetry((n) => n + 1);
+    readSiteLink(entryId)
+      .then((url) => {
+        if (!live) return;
+        if (url === null) return again();
+        addressRead.current = true;
+        setSiteAddress(url);
+      })
+      .catch(again);
+    return () => {
+      live = false;
+    };
+  }, [publication.published, entryId, readSiteLink, addressRetry]);
+
+  // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
+  // differs from what is published once an edit is typed, not only once it is saved.
+  const controls = publishControls({
+    request: publication.request,
+    row: publication.answering,
+    siteRow: publication.siteRow,
+    loaded: publication.loaded,
+    published: publication.published,
+    everPublished: publication.published || revisions.length > 0,
+    changed: publication.changed || pending || autosave.state === 'saving',
+    publishedAt: revisions.find((r) => r.current)?.committedAt ?? null,
+    sendAgain: tenant.sendAgain === true,
+    publishing: publication.publishing,
+    redelivering: publication.redelivering,
+    refusedFields: refused?.length ?? 0,
+    now: new Date(),
+  });
+
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
     publication,
@@ -370,7 +425,7 @@ export function EntryForm({
           entryId={entryId}
           name={fixedHeading ?? title}
           publish={inline.publish}
-          unpublished={unpublished}
+          toPublish={toPublish}
           // A refusal that names the field is said at the field, the only one there is: no strip of links.
           notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}
         >
@@ -412,7 +467,14 @@ export function EntryForm({
           back={back}
           title={fixedHeading ?? title}
           heading={heading}
-          siteUrl={siteUrl}
+          controls={controls}
+          saveWord={<SaveWord state={autosave.state} pending={pending} />}
+          siteUrl={siteAddress}
+          siteLink={siteAddress ?? siteHome}
+          // What the two lines say themselves (a delivery not confirmed, a publish failed before its
+          // commit) steps aside from the strip where the lines are in view (the column, entry.css), and
+          // what the phone's foot says itself below 1024 px (responsive.css).
+          notes={<PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
           // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
           trashQuestion={
             trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
@@ -561,7 +623,7 @@ function goToField(f: RefusedField) {
  * What the publication has to say under the bar: a request that could not be sent, a status that
  * could not be read, and a state that went wrong, with its detail and what it names.
  */
-function PublicationNotes({ publication, refusal }: { publication: Publication; refusal: ReactNode }) {
+function PublicationNotes({ publication, refusal, lined = false, noted = false }: { publication: Publication; refusal: ReactNode; lined?: boolean; noted?: boolean }) {
   const { state, loadFailed, notice } = publication;
   const failed = state?.tone === 'error';
   if (!failed && !loadFailed && !notice) return null;
@@ -569,7 +631,7 @@ function PublicationNotes({ publication, refusal }: { publication: Publication; 
     <>
       {/* A refusal that names its fields says so with links (R16); any other failure in words. */}
       {refusal ?? (failed ? (
-        <div className="bar-strip" data-testid="publish-refusal">
+        <div className="bar-strip" data-testid="publish-refusal" data-lined={lined ? '' : undefined} data-noted={noted ? '' : undefined}>
           <strong>{state.label}</strong>
           {state.lines ? (
             <ul data-testid="publish-lines">
@@ -612,7 +674,7 @@ function UnpublishQuestion({ publication, blocked, close }: { publication: Publi
         </Button>
         <Button
           variant="danger"
-          disabled={blocked || publication.inFlight}
+          disabled={blocked || publication.publishing}
           onClick={() => {
             void publication.unpublishNow();
             close();

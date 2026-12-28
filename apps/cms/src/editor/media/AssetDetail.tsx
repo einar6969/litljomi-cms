@@ -1,18 +1,25 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
-import { assetPreviewAction, updateAssetAction, updateAssetTextAction } from '@/app/(editor)/t/[tenant]/asset-actions';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { assetPreviewAction, restoreAssetDetailsAction, saveAssetDetailsAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
+import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { AltMissing } from '@/ui/AltMissing';
 import { Button } from '@/ui/Button';
 import { Field, fieldHelpId } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
 import { Notice as NoticeBox } from '@/ui/Notice';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
-import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH, MAX_CREDIT_LENGTH, type AssetChange } from './asset-metadata';
+import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH, MAX_CREDIT_LENGTH, type AssetDetails, type AssetDetailsChange } from './asset-metadata';
 import type { FocalPoint } from './focal-point';
 import { FocalPointPicker } from './FocalPointPicker';
+import type { StatusSummary } from '../overview';
+import { readEntriesProof, readFilePublication } from './publication-reads';
+import { DETAILS_SAVED_EVENT, lineWaits, saveLine, usagePill, type Line, type PublicationRow } from './publication-state';
+import { SavedLine } from './SavedLine';
+import { afterConflict, afterRestore, afterSave, breaks, canUndo, restoreOf, startChain, type DetailField, type Details, type UndoChain } from './undo-chain';
+import { usePolled } from './use-polled';
 import { TrashAsset } from './TrashAsset';
 import { formatBytes, kindLabel } from './library-format';
 
@@ -36,7 +43,8 @@ export type AssetFile = {
 
 /**
  * One entry that uses the file (`api.asset_usage`): `live` when its published revision does (the
- * publish note), `state` the pill, which says "Á vefnum" only for a publish proven live (§7.4).
+ * publish note), `state` the pill as the page read it, which says "Á vefnum" only for a publish proven
+ * live (§7.4) and „Á leiðinni“ while a change of the file's is on its way (`usagePill`).
  */
 export type AssetUse = { entryId: string; href: string; title: string | null; typeLabel: string; live: boolean; state: { label: string; tone: BadgeTone } };
 
@@ -65,15 +73,25 @@ type Props = {
    * and the note says so; off, or when the switch could not be read, it says the next publish.
    */
   autoReleases: boolean;
+  /** The file's tenant: the panel reads where its changes are (`api.asset_publication`) as it. */
+  tenantId?: string;
+  /**
+   * The file's row of `api.asset_publication` as the page read it, before the file itself: its details
+   * version (where the undo's chain starts) and whether anything on the site uses it. Undefined when it
+   * could not be read: the panel then offers no undo until a save, and claims nothing of the site.
+   */
+  publication?: PublicationRow;
+  /** Whether the tenant's switch `asset_undo` is on (read once by the page; an error is off). */
+  undo?: boolean;
 };
 
-type Notice = 'focalSaved' | 'saved' | 'updateError' | 'previewError' | 'auth';
+type Notice = 'updateError' | 'previewError' | 'auth' | 'conflict' | 'rereadError';
 
 const messages: Record<Exclude<Notice, 'auth'>, string> = {
-  focalSaved: t.editor.image.focalSaved,
-  saved: t.library.detail.saved,
   updateError: t.editor.image.updateError,
   previewError: t.editor.image.previewError,
+  conflict: t.library.undo.conflict,
+  rereadError: t.picker.loadError,
 };
 
 /** A preview that fails to load (an expired signed URL) is signed again at most this many times. */
@@ -82,10 +100,23 @@ const MAX_PREVIEW_RESIGNS = 3;
 const ID = 'asset';
 
 type Texts = { alt: string; caption: string; credit: string };
-const textsOf = (file: AssetFile): Texts => ({ alt: file.defaultAlt ?? '', caption: file.caption ?? '', credit: file.credit ?? '' });
-const trimmed = (texts: Texts): Texts => ({ alt: texts.alt.trim(), caption: texts.caption.trim(), credit: texts.credit.trim() });
-const same = (a: Texts, b: Texts) => a.alt === b.alt && a.caption === b.caption && a.credit === b.credit;
+type TextField = keyof Texts;
+const TEXT_FIELDS: readonly TextField[] = ['alt', 'caption', 'credit'];
+const textsOf = (d: Details): Texts => ({ alt: d.alt ?? '', caption: d.caption ?? '', credit: d.credit ?? '' });
 const orNull = (s: string) => (s === '' ? null : s);
+const detailsOf = (file: AssetFile): Details => ({ focal: file.focal, alt: file.defaultAlt, caption: file.caption, credit: file.credit });
+/** The fields a save wrote, by the panel's names. */
+const writtenOf = (d: Partial<AssetDetails>): Partial<Details> => ({
+  ...(d.focal !== undefined ? { focal: d.focal } : {}),
+  ...(d.defaultAlt !== undefined ? { alt: d.defaultAlt } : {}),
+  ...(d.caption !== undefined ? { caption: d.caption } : {}),
+  ...(d.credit !== undefined ? { credit: d.credit } : {}),
+});
+const toStored = (d: Details): AssetDetails => ({ focal: d.focal, defaultAlt: d.alt, caption: d.caption, credit: d.credit });
+const CHANGE_KEY: Record<TextField, 'defaultAlt' | 'caption' | 'credit'> = { alt: 'defaultAlt', caption: 'caption', credit: 'credit' };
+
+/** What the panel's reads hold: the file's state, and its entries' when one was read (else the page's pills stand). */
+type Reading = { row: PublicationRow | undefined; proof: StatusSummary | undefined };
 
 /** Whether a key press belongs to a text the editor is typing in, where Escape must not close the panel. */
 const inTextField = (target: EventTarget | null) =>
@@ -94,28 +125,92 @@ const inTextField = (target: EventTarget | null) =>
 /**
  * One file's details (docs-1.0:docs/plans/media-library.md section 6.1; spec §5.6): its thumbnail with the
  * focal point picker, its type, size, dimensions and upload date, a link to its original, its
- * default alt text, caption and credit saved together with one button (`updateAssetTextAction`),
- * and the entries that use it, and „Eyða" (H2: into the trash, refused while the file is in use).
- * The focal point is saved on its own (`updateAssetAction`). Alt text per use is edited in each
- * entry's image field and is what the site receives. A file the site shows says that a changed
- * caption, credit or focal point reaches the site at the next publish, or within minutes when the
- * tenant's automatic releases are on (`autoReleases`).
+ * default alt text, caption and credit saved together with one button, and the entries that use it,
+ * and „Eyða" (H2: into the trash, refused while the file is in use). The focal point is saved on its
+ * own. Both save through `saveAssetDetailsAction` (`api.save_asset_detail_fields`), which returns the version
+ * the save produced. Alt text per use is edited in each entry's image field and is what the site
+ * receives. A file the site shows says that a changed caption, credit or focal point reaches the site
+ * at the next publish, or within minutes when the tenant's automatic releases are on (`autoReleases`).
+ *
+ * **Stage 6.** After a save, a quiet line says „Vistað“ and, where the automatic releases are on and
+ * the site shows the file, where the change is (Direction I): on its way, on the site at a time, or not
+ * seen there five minutes after the change; „Notkun“ shows each entry's state beside it. The panel reads
+ * the state again while it waits (`usePolled`), and claims nothing it has not read (publication-state.ts).
+ * Where the switch `asset_undo` is on, each field a save changed has „Afturkalla“ beside its label (the
+ * focal point's under the image), until that field changes again or the panel closes: an undo puts back
+ * that field alone, only while the file is still at the version this panel last made (undo-chain.ts).
  *
  * In the library (`closeHref`) it is the panel beside the files: it takes focus on its heading when
  * it opens, and its close link, or Escape outside a text field, goes back to the files. On the
  * file's own page it is the page's content.
  */
-export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash, sheet = false, autoReleases }: Props) {
+export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeHref, trash, sheet = false, autoReleases, tenantId, publication, undo = false }: Props) {
   const [url, setUrl] = useState(initialUrl);
   const isDocument = file.mime === 'application/pdf';
   const [resigns, setResigns] = useState(0);
-  const [focal, setFocal] = useState(file.focal);
-  const [saved, setSaved] = useState(() => textsOf(file));
-  const [texts, setTexts] = useState(() => textsOf(file));
-  const [saving, setSaving] = useState(false);
+  const [chain, setChain] = useState<UndoChain>(() => startChain(publication?.version ?? null, detailsOf(file)));
+  // The chain as the latest save, undo or read left it, for handlers that finish after a render.
+  const chainRef = useRef(chain);
+  const commit = (next: (c: UndoChain) => UndoChain) => {
+    chainRef.current = next(chainRef.current);
+    setChain(chainRef.current);
+  };
+  const [texts, setTexts] = useState(() => textsOf(detailsOf(file)));
+  // Saves and undos in flight: no undo is offered while any is.
+  const [inFlight, setInFlight] = useState(0);
+  const busy = inFlight > 0;
+  // Raised by every save and undo: a read of the file begun before one is not applied after it.
+  const sequence = useRef(0);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // This panel's last save or undo, which the line speaks of; `run` restarts the reads after each.
+  const [last, setLast] = useState<{ version: number | null; undone: boolean } | null>(null);
+  const [run, setRun] = useState(0);
   const heading = useRef<HTMLHeadingElement>(null);
   const close = useRef<HTMLAnchorElement>(null);
+  const focus = useRef<HTMLDivElement>(null);
+  const saved = textsOf(chain.saved);
+  const focal = chain.saved.focal;
+  const tracked = publication?.tracked ?? false;
+  const liveIds = usage.filter((u) => u.live).map((u) => u.entryId);
+
+  // The line last shown: a read that no longer counts the change as recent claims nothing new.
+  const shownLine = useRef<Line | null>(null);
+  const lineOf = (row: PublicationRow | undefined): Line | null =>
+    last === null ? null : saveLine(last.version, row, { enabled: autoReleases && tenantId !== undefined, tracked, last: shownLine.current });
+  const initialReading = useMemo<Reading>(() => ({ row: publication, proof: undefined }), [publication]);
+  const { value: reading } = usePolled<Reading>(
+    async () => {
+      const client = createBrowserEditorClient();
+      const [rows, proof] = await Promise.all([
+        readFilePublication(client, tenantId!, file.id),
+        liveIds.length > 0 ? readEntriesProof(client, tenantId!, liveIds) : Promise.resolve(undefined),
+      ]);
+      return { row: rows[0], proof };
+    },
+    {
+      run,
+      initial: initialReading,
+      pace: (value) => {
+        const line = lineOf(value.row);
+        return line === null || !lineWaits(line) ? false : line.kind === 'late' ? 'seldom' : 'soon';
+      },
+    },
+  );
+  const line = lineOf(reading.row);
+  shownLine.current = line;
+  // Until a read of this save's version answers, the file's change is on its way for every use.
+  const fileState: PublicationRow | undefined =
+    line?.kind === 'pending' && last !== null && (reading.row === undefined || reading.row.version < (last.version ?? 0))
+      ? { version: last.version ?? 0, tracked: true, state: 'pending', changed_at: null, read_at: null, confirmed_at: null }
+      : reading.row;
+  const pillOf = (use: AssetUse) =>
+    !autoReleases || tenantId === undefined
+      ? use.state
+      : reading.proof !== undefined
+      ? usagePill({ entry_id: use.entryId, in_published: use.live }, fileState, { ok: true, value: reading.proof })
+      : use.live && fileState !== undefined && fileState.tracked && (fileState.state === 'pending' || fileState.state === 'problem') && fileState.read_at === null
+        ? usagePill({ entry_id: use.entryId, in_published: true }, fileState, { ok: false, code: 'unread' })
+        : use.state;
 
   useEffect(() => {
     if (closeHref && !sheet) heading.current?.focus();
@@ -131,34 +226,114 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
     return () => document.removeEventListener('keydown', onKey);
   }, [closeHref]);
 
-  const saveFocal = async (next: FocalPoint | null) => {
-    try {
-      const result = await updateAssetAction(file.id, { focal: next } satisfies AssetChange);
-      if (result.ok) {
-        setFocal(next);
-        setNotice('focalSaved');
-      } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
-    } catch {
-      setNotice('updateError');
-    }
+  const told = () => {
+    // Where the line can say no more than „Vistað“, nothing is read.
+    if (autoReleases && tenantId !== undefined) setRun((n) => n + 1);
+    window.dispatchEvent(new CustomEvent(DETAILS_SAVED_EVENT, { detail: { assetId: file.id } }));
   };
 
-  const next = trimmed(texts);
-  const saveTexts = async () => {
-    setSaving(true);
+  /** Saves what changed; a save that fails keeps what was typed and says why. */
+  const save = async (change: AssetDetailsChange) => {
+    setInFlight((n) => n + 1);
+    sequence.current += 1;
     try {
-      const result = await updateAssetTextAction(file.id, { defaultAlt: orNull(next.alt), caption: orNull(next.caption), credit: orNull(next.credit) });
+      const result = await saveAssetDetailsAction(file.id, change);
+      sequence.current += 1;
       if (result.ok) {
-        setSaved(next);
-        setTexts(next);
-        setNotice('saved');
+        const written = writtenOf(result.saved);
+        // A field this save did not send keeps what is shown or being typed in it.
+        setTexts((typed) => ({ ...typed, ...Object.fromEntries(TEXT_FIELDS.filter((f) => f in written).map((f) => [f, written[f] ?? ''])) }));
+        const broken = breaks(chainRef.current, result.version);
+        commit((c) => afterSave(c, { version: result.version, written }));
+        setNotice(null);
+        setLast({ version: result.version, undone: false });
+        told();
+        // Someone else saved in between (or nothing changed): what the panel holds of the other fields may
+        // be older than the file, so it reads the file again before anything can be undone.
+        if (broken) await reread();
       } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
     } catch {
       setNotice('updateError');
     } finally {
-      setSaving(false);
+      setInFlight((n) => n - 1);
     }
   };
+
+  const saveFocal = (next: FocalPoint | null) => save({ focal: next });
+
+  const next: Texts = { alt: texts.alt.trim(), caption: texts.caption.trim(), credit: texts.credit.trim() };
+  // Compared with the stored value trimmed, as the typed one is: stored whitespace alone is no change.
+  const changedTexts = TEXT_FIELDS.filter((f) => next[f] !== saved[f].trim());
+  const saveTexts = () => save(Object.fromEntries(changedTexts.map((f) => [CHANGE_KEY[f], orNull(next[f])])) as AssetDetailsChange);
+
+  /**
+   * Reads the file again after a broken chain or a refused undo: its version first, so the chain can only
+   * be older than the values. A read begun before a later save or undo is not applied (`sequence`); one
+   * that fails says so, and nothing can be undone until the next save starts a chain.
+   */
+  const reread = async () => {
+    if (tenantId === undefined) return;
+    const begun = sequence.current;
+    const before = textsOf(chainRef.current.saved);
+    try {
+      const client = createBrowserEditorClient();
+      const [row] = await readFilePublication(client, tenantId, file.id);
+      const { data, error } = await client.from('asset_list').select('focal_x, focal_y, default_alt, caption, credit').eq('id', file.id).eq('tenant_id', tenantId).maybeSingle();
+      if (error || !data || row === undefined) throw new Error('unread');
+      if (sequence.current !== begun) return;
+      const d = data as { focal_x: number | null; focal_y: number | null; default_alt: string | null; caption: string | null; credit: string | null };
+      const values: Details = { focal: d.focal_x !== null && d.focal_y !== null ? { x: d.focal_x, y: d.focal_y } : null, alt: d.default_alt, caption: d.caption, credit: d.credit };
+      commit(() => startChain(row.version, values));
+      // What the editor is typing in a field stays; the others show what is stored now.
+      setTexts((typed) => {
+        const now = textsOf(values);
+        return Object.fromEntries(TEXT_FIELDS.map((f) => [f, typed[f].trim() !== before[f] ? typed[f] : now[f]])) as Texts;
+      });
+    } catch {
+      // A refused undo's notice says more, and stays.
+      if (sequence.current === begun) setNotice((n) => (n === 'conflict' ? n : 'rereadError'));
+    }
+  };
+
+  const undoField = async (field: DetailField) => {
+    const restore = restoreOf(chainRef.current, field);
+    if (restore === null || busy) return;
+    setInFlight((n) => n + 1);
+    sequence.current += 1;
+    try {
+      const result = await restoreAssetDetailsAction(file.id, restore.expectedVersion, toStored(restore.values));
+      sequence.current += 1;
+      if (result.ok) {
+        commit((c) => afterRestore(c, field, result.version));
+        if (field !== 'focal') setTexts((typed) => ({ ...typed, [field]: restore.values[field] ?? '' }));
+        setNotice(null);
+        setLast({ version: result.version, undone: true });
+        told();
+        // The button goes with its undo: the focus goes to what it put back.
+        focus.current?.querySelector<HTMLElement>(field === 'focal' ? `#${ID}-focal` : `#${ID}-${field}`)?.focus();
+      } else if (result.code === 'version_conflict') {
+        commit(afterConflict);
+        setNotice('conflict');
+        await reread();
+      } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
+    } catch {
+      setNotice('updateError');
+    } finally {
+      setInFlight((n) => n - 1);
+    }
+  };
+
+  /**
+   * „Afturkalla“ beside a field whose last change this panel can still undo, and is not being typed in
+   * again; none while any save or undo is in flight, whose version the undo would have to be guarded by.
+   */
+  const undoButton = (field: DetailField, label: string) =>
+    undo && !busy && canUndo(chain, field) && (field === 'focal' || next[field] === saved[field].trim()) ? (
+      <button type="button" className="undo-btn" aria-label={`${t.library.undo.undo}: ${label}`} disabled={busy} onClick={() => void undoField(field)} data-testid={`${ID}-undo-${field}`}>
+        <Icon name="restore" />
+        {t.library.undo.undo}
+      </button>
+    ) : null;
 
   const loadPreview = async () => {
     const result = await assetPreviewAction(file.id).catch(() => null);
@@ -179,7 +354,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   };
 
   const live = usage.some((u) => u.live);
-  const field = (name: keyof Texts) => ({
+  const field = (name: TextField) => ({
     id: `${ID}-${name}`,
     name,
     value: texts[name],
@@ -227,42 +402,53 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           ) : null}
         </div>
       )}
-      {isDocument ? (
-        <div className="thumb lib-doc" data-testid="asset-document">
-          <Icon name="file" size={20} />
-          <span>{t.library.pdf}</span>
-        </div>
-      ) : url !== null ? (
-        <div className="lib-preview">
-          <FocalPointPicker id={ID} url={url} alt={saved.alt} focal={focal} onSave={(point) => void saveFocal(point)} onImageError={() => void previewFailed()} />
-        </div>
-      ) : (
-        <div className="thumb" />
-      )}
-      {/* A PDF is only linked to (LB-32): alt text, caption and credit are an image's. */}
-      {isDocument ? null : (
-        <form
-          className="lib-texts"
-          onSubmit={(e) => {
-            e.preventDefault();
-            void saveTexts();
-          }}
-        >
-          <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp}>
-            <input type="text" maxLength={MAX_ALT_LENGTH} {...field('alt')} />
-          </Field>
-          {next.alt === '' ? <AltMissing /> : null}
-          <Field label={t.library.detail.caption} htmlFor={`${ID}-caption`} help={t.library.detail.captionHelp}>
-            <textarea rows={2} maxLength={MAX_CAPTION_LENGTH} {...field('caption')} />
-          </Field>
-          <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp}>
-            <input type="text" maxLength={MAX_CREDIT_LENGTH} {...field('credit')} />
-          </Field>
-          <Button type="submit" variant="ink" disabled={saving || same(next, saved)}>
-            {t.library.detail.save}
-          </Button>
-        </form>
-      )}
+      <div ref={focus} className="lib-edit">
+        {isDocument ? (
+          <div className="thumb lib-doc" data-testid="asset-document">
+            <Icon name="file" size={20} />
+            <span>{t.library.pdf}</span>
+          </div>
+        ) : url !== null ? (
+          <div className="lib-preview">
+            <FocalPointPicker
+              id={ID}
+              url={url}
+              alt={saved.alt}
+              focal={focal}
+              onSave={(point) => void saveFocal(point)}
+              onImageError={() => void previewFailed()}
+              aside={undoButton('focal', t.editor.image.focalShort)}
+            />
+          </div>
+        ) : (
+          <div className="thumb" />
+        )}
+        {/* A PDF is only linked to (LB-32): alt text, caption and credit are an image's. */}
+        {isDocument ? null : (
+          <form
+            className="lib-texts"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void saveTexts();
+            }}
+          >
+            <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp} labelAside={undoButton('alt', t.library.detail.alt)}>
+              <input type="text" maxLength={MAX_ALT_LENGTH} {...field('alt')} />
+            </Field>
+            {next.alt === '' ? <AltMissing /> : null}
+            <Field label={t.library.detail.caption} htmlFor={`${ID}-caption`} help={t.library.detail.captionHelp} labelAside={undoButton('caption', t.library.detail.caption)}>
+              <textarea rows={2} maxLength={MAX_CAPTION_LENGTH} {...field('caption')} />
+            </Field>
+            <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp} labelAside={undoButton('credit', t.library.detail.credit)}>
+              <input type="text" maxLength={MAX_CREDIT_LENGTH} {...field('credit')} />
+            </Field>
+            <Button type="submit" variant="ink" disabled={busy || changedTexts.length === 0}>
+              {t.library.detail.save}
+            </Button>
+            <SavedLine line={line} undone={last?.undone ?? false} testId={`${ID}-line`} />
+          </form>
+        )}
+      </div>
       {live ? <NoticeBox tone="info">{autoReleases ? t.library.detail.liveSoon : t.library.detail.nextPublish}</NoticeBox> : null}
       {notice === 'auth' ? (
         <NoticeBox as="div" tone="error" role="alert" data-testid={`${ID}-notice`}>
@@ -272,11 +458,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
           </a>
         </NoticeBox>
       ) : notice ? (
-        <NoticeBox
-          data-testid={`${ID}-notice`}
-          tone={notice === 'saved' || notice === 'focalSaved' ? 'success' : 'error'}
-          {...(notice === 'saved' || notice === 'focalSaved' ? { 'aria-live': 'polite' as const } : { role: 'alert' })}
-        >
+        <NoticeBox data-testid={`${ID}-notice`} tone="error" role="alert">
           {messages[notice]}
         </NoticeBox>
       ) : null}
@@ -295,7 +477,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
         ) : (
           <ul>
             {usage.map((use) => {
-              const pill = use.state;
+              const pill = pillOf(use);
               return (
                 <li key={use.entryId}>
                   <span className="min-w-0">

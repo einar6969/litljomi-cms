@@ -46,7 +46,8 @@ test('sets the focal point with the keyboard, with a visible focus ring, and edi
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Shift+ArrowUp');
     await expect(page.getByTestId('field-image-focal-value')).toContainText('60 % frá vinstri, 49 % ofan frá');
-    await expect(page.getByTestId('field-image-notice')).toHaveText(t.editor.image.focalSaved, SAVED);
+    // The line under the image (stage 6): „Vistað“, then where the change is where the releases are automatic.
+    await expect(page.getByTestId('field-image-line')).toContainText(t.editor.saved, SAVED);
     await expect.poll(() => metadataOf(editor, assetId), SAVED).toEqual({ focal_x: 0.6, focal_y: 0.49, default_alt: null });
   });
 
@@ -59,7 +60,7 @@ test('sets the focal point with the keyboard, with a visible focus ring, and edi
     await expect(detail.getByTestId('asset-focal-value')).toContainText('60 % frá vinstri, 49 % ofan frá');
     await detail.getByLabel(t.library.detail.alt, { exact: true }).fill('Rúgbrauð á borði');
     await detail.getByRole('button', { name: t.library.detail.save }).click();
-    await expect(detail.getByTestId('asset-notice')).toHaveText(t.library.detail.saved, SAVED);
+    await expect(detail.getByTestId('asset-line')).toContainText(t.editor.saved, SAVED);
     expect(await metadataOf(editor, assetId)).toEqual({ focal_x: 0.6, focal_y: 0.49, default_alt: 'Rúgbrauð á borði' });
 
     // Removing the focal point there keeps the alt text just saved.

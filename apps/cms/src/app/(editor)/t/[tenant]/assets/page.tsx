@@ -13,6 +13,7 @@ import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/m
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
 import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, countLibraryFiles, loadLibraryFile, loadLibraryFiles, loadLibrarySummary, loadUsageCounts } from '@/editor/server/library';
+import { readFilePublication } from '@/editor/media/publication-reads';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { tenantMetadata } from '@/editor/page-title';
 import { t } from '@/i18n/is';
@@ -69,13 +70,17 @@ export default async function LibraryPage({ params, searchParams }: Props) {
   const title = documents ? t.library.titleDocuments : t.library.title;
 
   const tabFilters: (LibraryFilter | null)[] = documents ? [null, 'images', 'documents', 'missing-alt', 'unused'] : [null, 'missing-alt', 'unused'];
-  // The switch is asked only for a file's panel, whose note it words; it fails closed (off).
-  const [summary, listed, detail, counts, autoReleases] = await Promise.all([
+  // The automatic releases word the panel's note and decide whether the line after a save and the
+  // cards' badges say where a change is (stage 6); the undo has its own switch. Both fail closed (off),
+  // and so does a failed read of the badges: no card has one.
+  const [summary, listed, detail, counts, autoReleases, undo, badgeRows] = await Promise.all([
     loadLibrarySummary(client, tenant.id),
     loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
     countLibraryFiles(client, tenant.id, state.q, tabFilters),
-    state.file === null ? false : featureEnabled(client, 'shared_releases', tenant.id),
+    featureEnabled(client, 'shared_releases', tenant.id),
+    state.file === null ? false : featureEnabled(client, 'asset_undo', tenant.id),
+    readFilePublication(client, tenant.id).catch(() => null),
   ]);
   const tabs = tabFilters.map((filter, i) => ({
     label: filter === null ? t.entries.filter.all : FILTER_LABELS[filter],
@@ -170,7 +175,13 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               </div>
             ) : (
               <>
-                <LibrarySelect tenantSlug={tenant.slug} view={state.view} files={files} activeId={openFile} />
+                <LibrarySelect
+                  tenantSlug={tenant.slug}
+                  view={state.view}
+                  files={files}
+                  activeId={openFile}
+                  publication={autoReleases && badgeRows !== null ? { tenantId: tenant.id, rows: badgeRows } : undefined}
+                />
                 {listed.hasMore && state.page < MAX_LIBRARY_PAGE ? (
                   <Link href={href({ page: state.page + 1, file: null })} className="btn btn-line lib-more" scroll={false}>
                     {t.library.more}
@@ -186,11 +197,14 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               key={detail.file.id}
               file={detail.file}
               url={detail.url}
-              usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof))}
+              usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof, autoReleases ? detail.publication : undefined))}
               originalHref={`${base}/${detail.file.id}/original`}
               closeHref={closeHref}
               trash={{ tenantSlug: tenant.slug, libraryHref: closeHref }}
               autoReleases={autoReleases}
+              tenantId={tenant.id}
+              publication={detail.publication}
+              undo={undo}
             />
           ) : null}
         </div>

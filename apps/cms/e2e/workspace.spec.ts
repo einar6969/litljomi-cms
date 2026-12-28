@@ -126,7 +126,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     await panel.locator('.focal-image img').waitFor();
     const image = (await panel.locator('.focal-image').boundingBox())!;
     await page.mouse.click(image.x + image.width * 0.25, image.y + image.height * 0.5);
-    await expect(panel.getByText(t.editor.image.focalSaved)).toBeVisible();
+    await expect(panel.getByTestId(/-line$/)).toContainText(t.editor.saved);
     const [, x, y] = /(\d+) % frá vinstri, (\d+) % ofan frá/.exec((await panel.getByTestId(/-focal-value$/).textContent())!)!;
     expect(Number(x)).toBeLessThan(30);
     // Both crops, and the gallery behind them, show the file around the point just saved.

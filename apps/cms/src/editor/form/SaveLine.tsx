@@ -26,3 +26,19 @@ export function SaveLine({ state, pending }: { state: AutosaveState; pending: bo
     </p>
   );
 }
+
+/**
+ * The save line's word where the publishing controls show it a second time (the draft line in the
+ * column and in the „Birting“ panel): seen only, never announced and never text, so the page keeps one
+ * status (SaveLine) and nothing finds its word twice.
+ */
+export function SaveWord({ state, pending }: { state: AutosaveState; pending: boolean }) {
+  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+  const saved = (state === 'idle' && !pending) || state === 'saved';
+  const word = saved ? t.editor.saved : bad || state === 'restored' ? t.editor.notSaved : t.editor.saving;
+  return (
+    <span aria-hidden="true" className={bad ? 'save save-bad' : 'save'} data-word={word}>
+      {saved ? <Icon name="check" /> : bad ? <Icon name="alert" /> : null}
+    </span>
+  );
+}

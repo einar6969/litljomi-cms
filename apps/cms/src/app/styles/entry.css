@@ -135,7 +135,6 @@
     margin-left: auto;
   }
 
-  .bar-say,
   .ed-toc {
     display: none;
   }
@@ -230,40 +229,113 @@
       background: var(--surface);
     }
 
+    /* One grid of the two lines, the action, and the history and Meira under a hairline. The draft
+       line's parts and the status's are its own, so the page's one save line (in the status) stands at
+       the draft line's right; the copy of its word there is the panel's. The pill is the bar's alone,
+       and the state is still said beside it (sr-only); the steps stand under the lines while a request
+       is on its way, but for the retry, which the site's line says. */
     .page-entry .bar-pub {
-      display: flex;
-      flex-wrap: wrap;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'site site'
+        'dlab dmark'
+        'dval dflag'
+        'dx dx'
+        'steps steps'
+        'acts acts'
+        'hist more';
       align-items: center;
-      gap: 12px 8px;
+      column-gap: 8px;
       padding: 18px;
-      reading-flow: flex-visual;
+      reading-flow: grid-rows;
     }
 
-    .page-entry .bar-status {
-      flex: 1 0 100%;
-      justify-content: space-between;
-      min-width: 0;
+    .page-entry .bar :is(.pub-lines, .pub-line[data-testid='pub-draft'], .bar-status) {
+      display: contents;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-site'] {
+      grid-area: site;
+      padding: 0 0 12px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-lab {
+      grid-area: dlab;
+      padding-top: 12px;
+    }
+
+    /* Without a mark of the draft's own, its value has the row. */
+    .page-entry .bar-pub:not(:has(.pub-flag)) {
+      grid-template-areas:
+        'site site'
+        'dlab dmark'
+        'dval dval'
+        'dx dx'
+        'steps steps'
+        'acts acts'
+        'hist more';
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .save[aria-hidden],
+    .page-entry .bar-status > .save {
+      grid-area: dmark;
+      justify-self: end;
+      padding-top: 12px;
+      font-size: 12px;
+      line-height: 18px;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .save[aria-hidden] {
+      display: none;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-flag {
+      grid-area: dflag;
+      justify-self: end;
+    }
+
+    /* The strip under the bar steps aside for what the lines say themselves (EntryForm). */
+    .page-entry .bar-strip[data-lined] {
+      display: none;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-val {
+      grid-area: dval;
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-x {
+      grid-area: dx;
     }
 
     .page-entry .bar-state {
+      grid-area: steps;
       min-width: 0;
     }
 
-    .page-entry .bar-state .pill {
-      max-width: 100%;
+    .page-entry .bar-state:has(.steps) {
+      margin-top: 14px;
     }
 
-    .page-entry .bar-say {
-      display: block;
-      flex: 1 0 100%;
-      color: var(--ink-muted);
-      font-size: 13px;
-      line-height: 19px;
+    .page-entry .bar-state:has(.steps[data-at='2']) {
+      margin-top: 0;
+    }
+
+    .page-entry .bar-state .steps[data-at='2'],
+    .page-entry .bar-pill {
+      display: none;
+    }
+
+    .page-entry .bar-state:has(.bar-pill) .steps:not([data-at='2']) {
+      display: flex;
     }
 
     .page-entry .bar-acts {
-      flex: 1 0 100%;
-      order: 1;
+      grid-area: acts;
+      margin-top: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
     }
 
     .page-entry .bar-acts .btn {
@@ -273,8 +345,8 @@
 
     /* The history and Meira, under the actions, each with its word. */
     .page-entry .bar-pub .bar-icon {
-      order: 2;
       display: inline-flex;
+      margin-top: 10px;
       align-items: center;
       justify-content: flex-start;
       gap: 6px;
@@ -285,7 +357,14 @@
     }
 
     .page-entry .bar-pub > .bar-icon {
-      margin: 0 auto 0 -8px;
+      grid-area: hist;
+      justify-self: start;
+      margin-left: -8px;
+    }
+
+    .page-entry .bar-menu > .bar-icon {
+      grid-area: more;
+      justify-self: end;
     }
 
     .page-entry .bar-pub .bar-icon .ic {
@@ -444,7 +523,7 @@
   /* While the steps show, the save line steps aside: out of sight, still the page's
      status for a screen reader. Edits wait while a publish is decided anyway. */
   @media (min-width: 1024px) {
-    .bar-status:has(.steps) .save {
+    .bar-status:has(.steps):not(:has(.bar-pill)) .save {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -917,4 +996,198 @@
     gap: 6px;
   }
 
+
+  /* ---- the publishing controls of B.2 (EditorBar.PublishLines; stage 6) ----
+     Two lines, „Vefurinn“ and „Uppkast“, each a label with its mark at the right, its value under them,
+     and a sentence where there is one. In the column from 1280 px and in „Birting“; the bar has the pill. */
+  .bar .pub-lines {
+    display: none;
+  }
+
+  .pub-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 2px 10px;
+    padding: 12px 0;
+  }
+
+  .pub-line + .pub-line {
+    border-top: 1px solid var(--border);
+  }
+
+  .pub-lab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    color: var(--ink-muted);
+    font: 400 12px/18px var(--body);
+  }
+
+  .pub-lab .ic,
+  .pub-mark .ic {
+    width: 13px;
+    height: 13px;
+  }
+
+  .pub-line > :is(.pub-mark, .save) {
+    grid-area: 1 / 2;
+    justify-self: end;
+    min-height: 18px;
+    font-size: 12px;
+    line-height: 18px;
+  }
+
+  .pub-line > .pub-mark.pub-flag {
+    grid-area: 2 / 2;
+  }
+
+  .pub-line:has(> .pub-flag) > .pub-val {
+    grid-column: 1;
+  }
+
+  .pub-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--ink-muted);
+    font: 500 12px/18px var(--body);
+    white-space: nowrap;
+  }
+
+  .pub-mark .spin {
+    width: 11px;
+    height: 11px;
+    border-width: 1.5px;
+  }
+
+  .pub-mark[data-tone='ok'] {
+    color: var(--accent-text);
+  }
+
+  .pub-mark[data-tone='warning'] {
+    color: var(--warn);
+  }
+
+  .pub-mark[data-tone='error'] {
+    color: var(--danger-text);
+  }
+
+  .pub-val {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    color: var(--ink);
+    font: 400 14px/20px var(--body);
+  }
+
+  .pub-val[data-muted] {
+    color: var(--ink-muted);
+  }
+
+  .pub-dot {
+    flex: none;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--warn-dot);
+  }
+
+  .pub-x {
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+    color: var(--ink-muted);
+    font: 400 13px/18px var(--body);
+  }
+
+  .pub-x[data-tone='error'] {
+    color: var(--danger-text);
+  }
+
+  .pub-act {
+    grid-column: 1 / -1;
+    display: flex;
+    margin-top: 8px;
+  }
+
+  /* Below 1024 px the bar's foot (responsive.css); from it, the action stays in the bar's row. */
+  .bar-dock {
+    display: contents;
+  }
+
+  .bar-sum-row,
+  .bar-note,
+  .bar-retry {
+    display: none;
+  }
+
+  /* The pill opens „Birting“, at every width the column is not: a button with nothing of its own to
+     show but the focus ring. On a touch screen it is a 44 px target without making the bar taller. The
+     steps are the column's alone; beside the pill they would crowd the bar. */
+  .bar-state:has(.bar-pill) :is(.steps, .steps-short) {
+    display: none;
+  }
+
+  .bar-pill {
+    display: inline-flex;
+    align-items: center;
+    max-width: 100%;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    cursor: pointer;
+  }
+
+  .bar-pill .pill {
+    min-height: 26px;
+    padding: 0 9px;
+  }
+
+  @media (pointer: coarse) {
+    .bar-pill {
+      min-height: 44px;
+      margin-block: -9px;
+    }
+  }
+
+  .bar-pill:hover .pill {
+    border-color: var(--border-strong);
+  }
+
+  /* „Birting“: the panel's kind (decision 104), only as tall as the two lines need. */
+  .dlg-panel.dlg-pub {
+    height: auto;
+  }
+
+  .pub-sheet {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .pub-sheet .pub-line:first-child {
+    padding-top: 4px;
+  }
+
+  .pub-sheet-acts {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+
+  .pub-sheet-acts > .btn {
+    flex: 1;
+    min-height: var(--control-h);
+  }
+
+  .pub-sheet-hist {
+    align-self: flex-start;
+    margin: 12px 0 0 -8px;
+    padding-inline: 8px;
+  }
 }

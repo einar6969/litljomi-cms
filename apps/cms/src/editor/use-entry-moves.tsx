@@ -3,14 +3,29 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { moveEntryAction } from '@/app/(editor)/t/[tenant]/order-actions';
 import { t } from '@/i18n/is';
+import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { useHydrated } from '@/ui/useHydrated';
+import { readOrderPublication } from './media/publication-reads';
+import { orderStep, type OrderRow, type OrderStep } from './media/publication-state';
+import { usePolled } from './media/use-polled';
 import { applyMove, isNoMove, shiftMove, stepMove, type Move } from './entry-order';
 import type { ListRow } from './EntryCells';
 
 const o = t.entries.order;
 
-type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'moved'; text: string } | { kind: 'failed' };
+type Status = { kind: 'idle' } | { kind: 'saving' } | { kind: 'moved'; text: string; step?: OrderStep } | { kind: 'failed' };
+
+/**
+ * Where a type's new order is followed to the site (stage 6): the tenant, for the read of
+ * `api.type_order_publication`, and the type. Given only where the tenant's automatic releases are on
+ * and the module declares a page the order is proven on (`ordered`): without that page nothing ever
+ * proves an order, and the line says only where the entry now is, as before.
+ */
+export type OrderFollow = { tenantId: string; type: string };
+
+const NO_READ: { run: number; row: OrderRow | undefined } = { run: 0, row: undefined };
 
 export type EntryMoves = {
   /** The rows in the order they now have. */
@@ -36,7 +51,7 @@ export type EntryMoves = {
  * says so. One move at a time: one asked for while another is being saved is ignored. In a filtered
  * list, a move is relative to the entries shown (`entry-order.ts`).
  */
-export function useEntryMoves(rows: ListRow[]): EntryMoves {
+export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null): EntryMoves {
   const hydrated = useHydrated();
   const [source, setSource] = useState(rows);
   const [order, setOrder] = useState(rows);
@@ -49,6 +64,25 @@ export function useEntryMoves(rows: ListRow[]): EntryMoves {
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
   const [focusId, setFocusId] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
+  // Each move of a published entry that is followed starts a run of reads; a read belongs to its run.
+  const [run, setRun] = useState(0);
+  const [followed, setFollowed] = useState(false);
+  // The step last shown, so a read that no longer counts the move as recent claims nothing new.
+  const lastStep = useRef<OrderStep>(null);
+  const { value: read } = usePolled<{ run: number; row: OrderRow | undefined }>(
+    async () => ({ run, row: await readOrderPublication(createBrowserEditorClient(), follow!.tenantId, follow!.type) }),
+    {
+      run,
+      initial: NO_READ,
+      pace: (value) => {
+        if (!followed || follow === null) return false;
+        const step = value.run === run ? orderStep(value.row, lastStep.current) : 'pending';
+        return step === 'pending' ? 'soon' : step === 'late' ? 'seldom' : false;
+      },
+    },
+  );
+  const step: OrderStep = followed && follow !== null ? (read.run === run ? orderStep(read.row, lastStep.current) : 'pending') : null;
+  lastStep.current = step;
 
   useEffect(() => {
     if (focusId === null) return;
@@ -65,6 +99,7 @@ export function useEntryMoves(rows: ListRow[]): EntryMoves {
     setOrder(next);
     setBusy(true);
     setStatus({ kind: 'saving' });
+    setFollowed(false);
     // The entry's node moves in the list, which can drop its focus: put it back on the handle.
     setFocusId(move.entryId);
     let ok = false;
@@ -76,8 +111,13 @@ export function useEntryMoves(rows: ListRow[]): EntryMoves {
     setBusy(false);
     if (ok) {
       const n = next.findIndex((r) => r.id === move.entryId) + 1;
-      const title = byId.get(move.entryId)!.title ?? t.entries.untitled;
+      const moved = byId.get(move.entryId)!;
+      const title = moved.title ?? t.entries.untitled;
       setStatus({ kind: 'moved', text: o.moved.replace('{title}', title).replace('{n}', String(n)).replace('{total}', String(next.length)) });
+      // Only a published entry's move changes the order the site shows (and raises its version).
+      const follows = follow !== null && moved.published === true;
+      setFollowed(follows);
+      if (follows) setRun((r) => r + 1);
     } else {
       setOrder(before);
       setStatus({ kind: 'failed' });
@@ -96,7 +136,7 @@ export function useEntryMoves(rows: ListRow[]): EntryMoves {
     save,
     step: (index, delta) => asked(stepMove(ids, index, delta)),
     shift: (from, to) => asked(shiftMove(ids, from, to)),
-    status,
+    status: status.kind === 'moved' && step !== null ? { ...status, step } : status,
   };
 }
 
@@ -110,12 +150,49 @@ export function OrderHelp({ filtered }: { filtered: boolean }) {
   );
 }
 
-/** The result of the last move, in words: where the entry now is, or that it failed. */
+/**
+ * The result of the last move, in words: where the entry now is, or that it failed. Where the new order
+ * is followed to the site (stage 6), the line goes on: „… · Á leið á vefinn…“, then „Nýja röðin er komin
+ * á vefinn.“, or, five minutes after the move, that it has not been seen there yet.
+ */
 export function OrderStatus({ status }: { status: Status }) {
+  const step = status.kind === 'moved' ? status.step : undefined;
   return (
     <>
-      <p role="status" className="help" data-testid="order-status">
-        {status.kind === 'saving' ? o.saving : status.kind === 'moved' ? status.text : ''}
+      <p role="status" className={step ? `help order-status pub-line pub-${step}` : 'help'} data-testid="order-status">
+        {status.kind === 'saving' ? (
+          o.saving
+        ) : status.kind !== 'moved' ? (
+          ''
+        ) : step === 'pending' ? (
+          <>
+            <span className="pub-step">{status.text}</span>
+            <span className="pub-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="pub-step">
+              <span className="spin" aria-hidden="true" />
+              {t.library.publication.onTheWay}
+            </span>
+          </>
+        ) : step === 'arrived' ? (
+          <span className="pub-step">
+            <Icon name="check" />
+            {o.arrived}
+          </span>
+        ) : step === 'late' ? (
+          <span className="pub-step">
+            <Icon name="warning" />
+            {o.notSeen}
+          </span>
+        ) : step === 'final' ? (
+          <span className="pub-step">
+            <Icon name="warning" />
+            {o.notSeenFinal}
+          </span>
+        ) : (
+          status.text
+        )}
       </p>
       {status.kind === 'failed' ? (
         <Notice tone="error" role="alert">

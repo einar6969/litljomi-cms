@@ -20,8 +20,12 @@ type Props = {
   publication: Publication;
   save: ReactNode;
   blocked: boolean;
-  /** Whether the introduction holds what the site does not: only then are there actions to show. */
-  unpublished: boolean;
+  /**
+   * Whether there is something to publish: a change, a draft never published, a failure, or a request
+   * not yet committed. Only then are there actions to show; a delivery committed and being proven or
+   * retried is a state, not something to publish again (stage 6).
+   */
+  toPublish: boolean;
   preview: PreviewOptions;
   history: (lock: (locked: boolean) => void) => ReactNode;
   unpublishQuestion: (close: () => void) => ReactNode;
@@ -34,20 +38,22 @@ type Props = {
 /**
  * The frame of an introduction edited above its list: the editor bar's actions (EditorBar) for this one
  * entry, in a line over its form. At rest it is the name and the state; „Forskoða“ and „Birta …“ come when there is
- * something to publish, in room that is already there, and the rest is behind „Meira“.
+ * something to publish (`toPublish`), in room that is already there, and the rest is behind „Meira“.
+ * „Birta …“ and „Taka af vef…“ wait only while a request is being sent or not yet committed.
  */
-export function IntroFrame({ id, name, publish, publication, save, blocked, unpublished, preview, history, unpublishQuestion, notes, entryId, children }: Props) {
+export function IntroFrame({ id, name, publish, publication, save, blocked, toPublish, preview, history, unpublishQuestion, notes, entryId, children }: Props) {
   const [open, setOpen] = useState<'history' | 'unpublish' | null>(null);
   const menuWrap = useRef<HTMLSpanElement>(null);
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
   const preview_ = usePreview(preview);
-  // The actions go once the site has confirmed: focus that was on them goes to the menu beside them.
+  // The actions go once nothing is left to publish (the request committed, nothing changed since):
+  // focus that was on them goes to the menu beside them.
   const held = useRef(false);
   useEffect(() => {
-    if (unpublished || !held.current) return;
+    if (toPublish || !held.current) return;
     held.current = false;
     menuWrap.current?.querySelector('button')?.focus();
-  }, [unpublished]);
+  }, [toPublish]);
   return (
     <section className="intro" aria-labelledby={id} data-entry={entryId}>
       <h2 id={id} className="intro-name">
@@ -69,14 +75,14 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
       ) : null}
       {children}
       {/* After the text, so Tab goes from what was written to what sends it, and to „Meira“ last, as they stand. */}
-      {unpublished ? (
+      {toPublish ? (
         <span className="intro-acts" onFocus={() => (held.current = true)} onBlur={() => (held.current = false)}>
           <Button variant="secondary" size="sm" disabled={blocked || preview_.busy} aria-label={`${preview_.busy ? t.preview.openingLabel : t.preview.openLabel}: ${name}`} onClick={() => void preview_.open()}>
             {preview_.busy ? t.preview.opening : t.preview.open}
             <Icon name="arrowUpRight" />
           </Button>
-          <Button variant="primary" size="sm" aria-disabled={publication.inFlight || undefined} disabled={blocked} onClick={() => (publication.inFlight ? undefined : void publication.publishNow())}>
-            {publication.inFlight ? t.publish.publishing : publish}
+          <Button variant="primary" size="sm" aria-disabled={publication.publishing || undefined} disabled={blocked} onClick={() => (publication.publishing ? undefined : void publication.publishNow())}>
+            {publication.publishing ? t.publish.publishing : publish}
           </Button>
         </span>
       ) : null}
@@ -86,7 +92,7 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
           {publication.published ? (
             <>
               <MenuSeparator />
-              <MenuItem icon="eyeOff" danger disabled={blocked || publication.inFlight} onSelect={() => setOpen('unpublish')}>
+              <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={() => setOpen('unpublish')}>
                 {t.publish.unpublishMenu}
               </MenuItem>
             </>

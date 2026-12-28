@@ -149,7 +149,8 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
       const caption = `Nýbakað ${token} ${width}`;
       await panel.getByLabel(t.library.detail.caption).fill(caption);
       await panel.getByRole('button', { name: t.library.detail.save }).click();
-      await expect(page.getByTestId('asset-notice')).toHaveText(t.library.detail.saved, SAVED);
+      // Used by a draft only: the line is the save alone (stage 6), nothing on the site to follow.
+      await expect(page.getByTestId('asset-line')).toHaveText(t.editor.saved, SAVED);
       expect(await apiRows(editor, `asset_list?select=caption&id=eq.${used}`)).toEqual([{ caption }]);
 
       // Closing returns to the files and focus to the card.

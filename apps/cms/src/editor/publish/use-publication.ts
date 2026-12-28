@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { PublishPreparation } from '@/editor/autosave';
-import { requestPublishAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { nextPollDelay } from './poll-schedule';
-import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow } from './status';
+import { answers, displayState, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
 
 export type PublicationOptions = {
   entryId: string;
@@ -44,6 +44,8 @@ export type PublicationOptions = {
    */
   prepare?: () => Promise<PublishPreparation>;
   unpublish?: typeof requestUnpublishAction;
+  /** „Reyna aftur“ at the site line: what is published, sent again (decision 107.4). */
+  redeliver?: typeof requestRedeliverAction;
   /** The entry's tenant, for the status read: with it the view reads that tenant's deliveries only. */
   tenantId?: string;
   loadStatus?: (entryId: string, tenantId?: string) => Promise<PublicationStatusRow | null>;
@@ -129,6 +131,11 @@ const requestNotice = (result: Exclude<PublishActionResult, { requestId: string 
 export type Publication = {
   /** The state shown, as `displayState` gives it (or "Óbirtar breytingar"); null before one is known. */
   state: DisplayState | null;
+  /**
+   * The state of the request alone, as `displayState` gives it (IN_PROGRESS while this page's own request
+   * has no row yet), not folded with the draft's changes: what the publishing controls read the site by.
+   */
+  request: DisplayState | null;
   /** The state's label, or "Ekki birt" / "Sæki stöðu…" before there is one. */
   label: string;
   /** The way to the site while a request is on it (TRACKS). */
@@ -149,10 +156,22 @@ export type Publication = {
   changed: boolean;
   /** A request is being sent or is on its way: no control may start another. */
   inFlight: boolean;
+  /** Being sent, or not yet committed: only this holds back the publishing controls' action. */
+  publishing: boolean;
+  /** What is being sent or not yet committed is a send again, not a publish of the draft. */
+  redelivering: boolean;
+  /** A status read has answered (the server's or this page's). */
+  loaded: boolean;
+  /** The last committed request this page saw decided: what the site was last known to show. */
+  siteRow: PublicationStatusRow | null;
+  /** The draft version that is published now, as this page knows it; null when none is. */
+  publishedVersion: number | null;
   /** Saves what is pending (`prepare`), then asks to publish the version saved. */
   publishNow: () => Promise<void>;
   /** Asks to take the entry off the site. */
   unpublishNow: () => Promise<void>;
+  /** Asks for what is published to be delivered again and proven, at the published version this page knows. */
+  redeliverNow: () => Promise<void>;
 };
 
 /**
@@ -174,6 +193,7 @@ export function usePublication({
   publish = requestPublishAction,
   prepare,
   unpublish = requestUnpublishAction,
+  redeliver = requestRedeliverAction,
   tenantId,
   loadStatus = loadPublicationStatus,
   loadTitles = loadEntryTitles,
@@ -183,6 +203,15 @@ export function usePublication({
   initialStatus,
 }: PublicationOptions): Publication {
   const [row, setRow] = useState<PublicationStatusRow | null>(initialStatus ?? null);
+  // What the site was last known to show, for when a later request ends before its commit and so says
+  // nothing of it: the last committed request this page read, if its state was decided; null when
+  // that one was still undecided, none was read (the view shows only the newest request, and no read
+  // gives the latest committed one), or this page has sent a request since: then nothing of the site
+  // is known, and nothing is said of it.
+  const [siteRow, setSiteRow] = useState<PublicationStatusRow | null>(() =>
+    initialStatus && initialStatus.status === 'committed' && isFinal(displayState(initialStatus)) ? initialStatus : null,
+  );
+
   // False until a status read has answered, the server's or this page's own: until then nothing is
   // claimed (probe §14, 10).
   const [loaded, setLoaded] = useState(initialStatus !== undefined);
@@ -193,6 +222,9 @@ export function usePublication({
   const sentVersionRef = useRef<number | null>(null);
   const [titles, setTitles] = useState<Record<string, string | null>>({});
   const [busy, setBusy] = useState(false);
+  // What is being sent, and what this page's own request asks: a send again is no publish of the draft.
+  const [sending, setSending] = useState<RequestAction | null>(null);
+  const [awaitingAction, setAwaitingAction] = useState<RequestAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   // The request this page just made: until the view shows it, the state is "Í birtingu…".
   const [awaiting, setAwaiting] = useState<string | null>(null);
@@ -273,18 +305,17 @@ export function usePublication({
       if (cancelled) return;
       const waitingFor = awaitingRef.current;
       const nextState = next ? displayState(next, { fieldLabels: labelsRef.current }) : null;
+      // A request that ended before its commit is final, and the reading stops: the view shows only the
+      // newest request, so a committed one still undecided behind it can't be followed, and the site is
+      // then unknown (`siteRow` null), which is what the controls say.
       const settled = next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!);
-      // Delivered, and pending only on the sweep's own check (`reconciling`: a later release's content
-      // being proven, or a site connected later): the request is decided, so the entry is published
-      // at its version now, as when settled, while the reading goes on. Applied once per request.
-      const decided =
-        settled ||
-        (next != null &&
-          answers(next, waitingFor) &&
-          nextState?.reconciling === true &&
-          next.status === 'committed' &&
-          next.release_status === 'delivered' &&
-          next.request_id !== appliedFor);
+      // A publish (or a send again) is decided at its commit: the entry is published at its version
+      // from then on, while the reading goes on until the site's proof (stage 6: a republish reads
+      // „Engar óbirtar breytingar“ while on its way, and a first publish is no longer „Aldrei birt“).
+      // Whether the site shows it is the request's own state, never this. So is a withdrawal: the draft
+      // is no longer published from its commit (the action is „Birta“), while the site's line keeps
+      // what was published, with its mark, until the removal is confirmed. Once per request.
+      const decided = next != null && answers(next, waitingFor) && next.status === 'committed' && next.request_id !== appliedFor;
       // The version a settled committed publish made the published one. The worker publishes
       // exactly the version a request carried (§6.2), so for this page's own request that is the
       // version it sent. Any other (one on its way when the page was opened, or one the view shows
@@ -308,16 +339,16 @@ export function usePublication({
       if (next !== undefined) {
         setRow(next);
         setLoaded(true);
+        // What the site was last known to show: a committed request whose state is decided.
+        if (next && next.status === 'committed') setSiteRow(nextState && isFinal(nextState) ? next : null);
       }
-      if (decided && next !== undefined) {
-        if (next && next.status === 'committed') {
-          setPublished(next.action !== 'unpublish');
-          if (next.action === 'unpublish') setPublishedVersion(null);
-          else if (settledVersion !== undefined) setPublishedVersion(settledVersion);
-          appliedFor = next.request_id;
-        }
-        if (settled) return;
+      if (decided && next) {
+        setPublished(next.action !== 'unpublish');
+        if (next.action === 'unpublish') setPublishedVersion(null);
+        else if (settledVersion !== undefined) setPublishedVersion(settledVersion);
+        appliedFor = next.request_id;
       }
+      if (settled && next !== undefined) return;
       failures = next === undefined ? failures + 1 : 0;
       schedule();
     };
@@ -350,8 +381,11 @@ export function usePublication({
   // One click at a time, also before React has re-rendered the button disabled.
   const sendingRef = useRef(false);
   const send = useCallback(
-    async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null) => {
+    async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null, action: RequestAction = 'publish'): Promise<boolean> => {
+      // Truth first: from here what the site last showed may change, so it is no longer claimed.
+      setSiteRow(null);
       setBusy(true);
+      setSending(action);
       setNotice(null);
       try {
         const result = await call();
@@ -362,16 +396,20 @@ export function usePublication({
           sentVersionRef.current = sentVersion;
           requestedAtRef.current = Date.now();
           setAwaiting(result.requestId);
+          setAwaitingAction(action);
           awaitingRef.current = result.requestId;
           setPollRun((n) => n + 1);
-        } else {
-          setNotice(requestNotice(result.error));
+          return true;
         }
+        setNotice(requestNotice(result.error));
+        return false;
       } catch {
         setNotice(t.publish.requestFailed);
+        return false;
       } finally {
         release?.(); // no request was made: nothing to hold edits for
         setBusy(false);
+        setSending(null);
       }
     },
     [releaseHold],
@@ -433,6 +471,10 @@ export function usePublication({
   // The sweep's own check of an entry published before its site was connected is no request of the
   // editor's: it keeps being polled, but holds back neither button.
   const inFlight = busy || (requestState !== null && !isFinal(requestState) && !requestState.reconciling);
+  // Being sent, or not yet committed: the only time the publishing controls' action waits (stage 6).
+  // A committed request on its way to the site, retried or given up on, holds it back no more.
+  const publishing =
+    busy || (requestState !== null && requestState.tone === 'pending' && (answering === null || answering.status === 'pending' || answering.status === 'validating'));
   // The draft has saved changes since the published version (probe §14, 11), unless the database found
   // its content to be the published content again (an edit undone).
   const changed = publishedVersion !== null && version !== publishedVersion && sameAsPublishedAt !== version;
@@ -441,6 +483,7 @@ export function usePublication({
     requestState?.tone === 'ok' && changed
       ? { label: t.publish.changed, tone: 'warning', detail: t.publish.changedDetail }
       : requestState;
+  const redelivering = publishing && (busy ? sending === 'redeliver' : answering !== null ? answering.action === 'redeliver' : awaitingAction === 'redeliver');
   const onSite = published || inFlight;
   useEffect(() => {
     onSiteChange?.(onSite);
@@ -456,6 +499,50 @@ export function usePublication({
     setSeen({ label: shownLabel, draw: shownLabel === t.publish.live && seen.label !== null });
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
-  const unpublishNow = useCallback(() => send(() => unpublish(entryId), null), [send, unpublish, entryId]);
-  return { state, label, track, check, answering, titles, loadFailed, notice, published, changed, inFlight, publishNow, unpublishNow };
+  const unpublishNow = useCallback(async () => {
+    await send(() => unpublish(entryId), null, null, 'unpublish');
+  }, [send, unpublish, entryId]);
+  // A send again names the published version this page knows; the worker re-reads it when it settles
+  // (no version is sent with it, so `settledVersion` is read again).
+  // A refusal (another version published, a request on its way, the switch taken back) means what this
+  // page knows is old: the published version is read again and so is the status.
+  const redeliverNow = useCallback(async () => {
+    if (sendingRef.current || publishedVersion === null) return;
+    sendingRef.current = true;
+    try {
+      const sent = await send(() => redeliver(entryId, publishedVersion), null, null, 'redeliver');
+      if (!sent && mountedRef.current) {
+        try {
+          setPublishedVersion(await loadPublishedVersionRef.current(entryId));
+        } catch {
+          // Unread: the next refusal reads it again.
+        }
+        setPollRun((n) => n + 1);
+      }
+    } finally {
+      sendingRef.current = false;
+    }
+  }, [send, redeliver, entryId, publishedVersion]);
+  return {
+    state,
+    request: requestState,
+    label,
+    track,
+    check,
+    answering,
+    titles,
+    loadFailed,
+    notice,
+    published,
+    changed,
+    inFlight,
+    publishing,
+    redelivering,
+    publishedVersion,
+    loaded,
+    siteRow,
+    publishNow,
+    unpublishNow,
+    redeliverNow,
+  };
 }

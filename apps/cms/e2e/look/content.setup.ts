@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { arrangeWorkspace } from '../support/console-admin';
+import { ageFileChange, arrangeWorkspace, lookStage6 } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_PASSWORD } from '../support/personas';
@@ -70,5 +70,22 @@ test('content', async ({ page }) => {
   await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, { timeout: 60_000 });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]!, asset: assets[0]!.id } satisfies LookIds));
+  // A second one published, then changed, for the publishing controls with unpublished changes (stage 6).
+  await page.goto(`/t/dld/project/${projects[1]}`);
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
+  await expect(page.getByTestId('publish-state')).toHaveText(t.publish.noSite, { timeout: 60_000 });
+  await rpc('save_draft', { p_entry_id: projects[1], p_expected_version: 2, p_data: { title: TITLES[1], images: items([image(1)]) }, p_schema_version: 1, p_title: TITLES[1], p_sort_at: null, p_preview_detail: null });
+
+  // Stage 6: the tenant's site (nothing listens there) and its switches, turned on once the publish is
+  // done, so no release is built towards it; and three changes no release has read: two on their way,
+  // one not seen on the site five minutes after it was made. The teardown turns them off.
+  await lookStage6(true);
+  const caption = (i: number, text: string) =>
+    rpc('save_asset_details', { p_asset_id: assets[i]!.id, p_focal_x: null, p_focal_y: null, p_default_alt: i % 2 ? null : 'Hæðir og himinn', p_caption: text, p_credit: 'Dagný Land Design' });
+  await caption(0, 'Torgið við höfnina, horft til norðurs');
+  await caption(1, 'Garður á þaki');
+  await ageFileChange(assets[1]!.id);
+  await caption(2, 'Leiksvæði');
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, pending: assets[2]!.id } satisfies LookIds));
 });

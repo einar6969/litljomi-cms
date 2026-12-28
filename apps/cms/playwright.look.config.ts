@@ -19,7 +19,8 @@ export default defineConfig({
   use: { ...base.use, ...devices['Desktop Chrome'], actionTimeout: 8_000 },
   webServer: { ...cms!, command: `sh ../../tests/integration/scripts/cms-next.sh dev -p ${CMS_PORT} -H 127.0.0.1`, reuseExistingServer: true },
   projects: [
-    { name: 'content', testMatch: /content\.setup\.ts$/, timeout: 120_000 },
+    { name: 'content', testMatch: /content\.setup\.ts$/, timeout: 120_000, teardown: 'content-teardown' },
+    { name: 'content-teardown', testMatch: /content\.teardown\.ts$/ },
     { name: 'look', testMatch: /\.look\.ts$/, dependencies: ['content'] },
   ],
 });

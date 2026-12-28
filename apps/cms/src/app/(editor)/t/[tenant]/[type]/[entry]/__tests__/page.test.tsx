@@ -15,8 +15,8 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { tenant: { autoReleases?: boolean }; entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown; back: { href: string } }) => (
-    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} />
+  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: boolean; trashable: boolean; revisions: { mine: boolean }[]; initialStatus: unknown; back: { href: string } }) => (
+    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-mine={p.revisions.map((r) => r.mine).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
   ),
 }));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
@@ -173,19 +173,22 @@ describe('the entry page', () => {
     expect(state.log.filter((l) => l.startsWith('rpc:entry_detail_by_id'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`]);
   });
 
-  it("asks the tenant's switch for automatic releases once, with the form, and gives the form its answer", async () => {
+  it("asks the tenant's switches for automatic releases and for sending again once each, with the form, and gives the form their answers", async () => {
     state.feature = { data: true, error: null };
     let html = await render();
-    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toEqual([`rpc:feature_enabled:shared_releases,${TENANT.id}`, `rpc:feature_enabled:send_again,${TENANT.id}`]);
     expect(html).toContain('data-auto-releases="true"');
+    // „Reyna aftur“ at the site line only where the switch `send_again` is on (stage 6).
+    expect(html).toContain('data-send-again="true"');
 
     // Off, and every failure, is off: the form says the next publish.
     for (const feature of [{ data: false, error: null }, { data: null, error: { code: 'PGRST202' } }, 'throw'] as const) {
       state.feature = feature;
       state.log = [];
       html = await render();
-      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(1);
+      expect(state.log.filter((l) => l.startsWith('rpc:feature_enabled'))).toHaveLength(2);
       expect(html).toContain('data-auto-releases="false"');
+      expect(html).toContain('data-send-again="false"');
     }
   });
 
@@ -200,7 +203,11 @@ describe('the entry page', () => {
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
     // Then the history, the publishing state and the switch for automatic releases, and nothing else.
     expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:revision_list', 'from:tenant_sites']);
-    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([`rpc:entry_detail_by_id:${ENTRY_ID}`, `rpc:feature_enabled:shared_releases,${TENANT.id}`]);
+    expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
+      `rpc:entry_detail_by_id:${ENTRY_ID}`,
+      `rpc:feature_enabled:shared_releases,${TENANT.id}`,
+      `rpc:feature_enabled:send_again,${TENANT.id}`,
+    ]);
   });
 
   it('starts a slug\'s lookup beside the tenant lookup, and reads the entry once the tenant is known', async () => {

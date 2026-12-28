@@ -39,8 +39,14 @@ export default async function AssetPage({ params }: Props) {
   const tenant = await currentTenant(slug);
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
-  // The note under the file follows the tenant's automatic releases; the switch fails closed (off).
-  const [detail, autoReleases] = await Promise.all([loadFile(tenant.id, assetId), createEditorClient().then((client) => featureEnabled(client, 'shared_releases', tenant.id))]);
+  // The note under the file, and the line after a save (stage 6), follow the tenant's automatic
+  // releases; the undo its switch. Both switches fail closed (off).
+  const client = await createEditorClient();
+  const [detail, autoReleases, undo] = await Promise.all([
+    loadFile(tenant.id, assetId),
+    featureEnabled(client, 'shared_releases', tenant.id),
+    featureEnabled(client, 'asset_undo', tenant.id),
+  ]);
   if (!detail) notFound();
   const libraryPath = `/t/${encodeURIComponent(tenant.slug)}/assets`;
   return (
@@ -59,10 +65,13 @@ export default async function AssetPage({ params }: Props) {
         <AssetDetail
           file={detail.file}
           url={detail.url}
-          usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof))}
+          usage={detail.usage.map((row) => assetUse(row, tenant.slug, (type) => getType(tenant.slug, type)?.label, detail.proof, autoReleases ? detail.publication : undefined))}
           originalHref={`${libraryPath}/${detail.file.id}/original`}
           trash={{ tenantSlug: tenant.slug, libraryHref: libraryPath }}
           autoReleases={autoReleases}
+          tenantId={tenant.id}
+          publication={detail.publication}
+          undo={undo}
         />
       </main>
     </>

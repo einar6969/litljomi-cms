@@ -46,6 +46,15 @@ export const retireSingleton = (type: string) => run<{ retired: number }>('retir
 /** Makes the tenant of a module with workspaces (`dld` unless named) and an editor of it alone, and retires what an earlier run left there; answers the editor's address. */
 export const arrangeWorkspace = (slug = 'dld') => run<{ email: string }>('arrange-workspace', slug);
 
+/** A tenant's row of stage 6's switches (`shared_releases`, `asset_undo`), on or off. */
+export const setSwitch = (slug: string, feature: 'shared_releases' | 'asset_undo', on: boolean) => run<Record<string, boolean>>('set-switch', `${slug}:${feature}:${on ? 'on' : 'off'}`);
+
+/** Stage 6's pictures: the workspace tenant's site and both switches, on or off (e2e/look). */
+export const lookStage6 = (on: boolean) => run<{ on: boolean }>('look-stage6', on ? 'on' : 'off');
+
+/** A file's change waiting since six minutes ago, for the badge of a change not seen on the site in time. */
+export const ageFileChange = (assetId: string) => run<{ aged: true }>('age-file-change', assetId);
+
 /** Takes SELECT on api.publication_status from editors on the local database, so the read really fails. */
 export const revokeStatusRead = () => run<{ revoked: true }>('revoke-status-read');
 
@@ -103,3 +112,6 @@ export const arrangePublishers = (entryId: string) => run<{ ids: string[] }>('ar
 
 /** Records that an entry's latest publish was refused because its draft changed after „Birta“ (`superseded`). */
 export const supersedePublish = (entryId: string) => run<{ superseded: true }>('supersede-publish', entryId);
+
+/** The switch `send_again` for the demo tenant alone, on the local stack („Reyna aftur“, stage 6). */
+export const setSendAgain = (on: boolean) => run<{ on: boolean }>('send-again', on ? 'on' : 'off');

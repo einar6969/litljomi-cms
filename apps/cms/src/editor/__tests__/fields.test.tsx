@@ -7,6 +7,7 @@ import { t } from '@/i18n/is';
 const actions = vi.hoisted(() => ({
   registerAssetAction: vi.fn(),
   updateAssetAction: vi.fn(),
+  saveAssetDetailsAction: vi.fn(),
   pickerFilesAction: vi.fn(),
   ensureThumbnailAction: vi.fn(),
 }));
@@ -18,7 +19,7 @@ vi.mock('@/editor/media/preview-loader', () => loader);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 // The form's publish panel (Task 25) is tested in publish-panel.test.tsx.
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 const uploadOriginal = vi.hoisted(() => vi.fn());
 vi.mock('../upload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../upload')>()), uploadOriginal }));
 
@@ -312,18 +313,23 @@ describe('ImageField', () => {
 
   it('saves a clicked focal point, and removes it, as changes of the focal point only', async () => {
     loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: 'Brauð', focalX: null, focalY: null });
-    actions.updateAssetAction.mockResolvedValue({ ok: true });
+    // Through save_asset_details (stage 6), so the line can follow the change to the site.
+    actions.saveAssetDetailsAction.mockResolvedValue({ ok: true, version: 2, saved: { focal: { x: 0.25, y: 0.75 }, defaultAlt: 'Brauð', caption: null, credit: null } });
     await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð' }} onChange={vi.fn()} />);
     await until(() => expect($('[data-testid="field-x-preview"]')).not.toBeNull());
     const picker = $<HTMLButtonElement>('#field-x-focal')!;
     picker.getBoundingClientRect = () => ({ left: 10, top: 20, width: 200, height: 100 }) as DOMRect;
     await act(async () => picker.dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 1, clientX: 60, clientY: 95 })));
-    expect(actions.updateAssetAction).toHaveBeenLastCalledWith(ASSET, { focal: { x: 0.25, y: 0.75 } });
-    expect($('[data-testid="field-x-notice"]')?.textContent).toBe(t.editor.image.focalSaved);
+    expect(actions.saveAssetDetailsAction).toHaveBeenLastCalledWith(ASSET, { focal: { x: 0.25, y: 0.75 } });
+    // The form's one status is its save line: this one is announced politely, never a second status.
+    const line = $('[data-testid="field-x-line"]')!;
+    expect(line.textContent).toBe(t.editor.saved);
+    expect(line.getAttribute('aria-live')).toBe('polite');
+    expect(line.hasAttribute('role')).toBe(false);
     expect($('[data-testid="field-x-focal-marker"]')?.getAttribute('style')).toContain('left: 25%');
     const clear = [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.image.clearFocal)!;
     await act(async () => clear.click());
-    expect(actions.updateAssetAction).toHaveBeenLastCalledWith(ASSET, { focal: null });
+    expect(actions.saveAssetDetailsAction).toHaveBeenLastCalledWith(ASSET, { focal: null });
     expect($('[data-testid="field-x-focal-marker"]')).toBeNull();
   });
 
