@@ -193,6 +193,7 @@ describe('what a version refers to', () => {
 
   it('tells a file that is there from one in the trash and one that is gone, and the same of entries', async () => {
     state.tables.entry_list!.push({ id: id(51), tenant_id: TENANT, title: 'Binned', archived_at: '2026-12-15T10:00:00Z' });
+    state.tables.trash_list!.push({ id: id(51), tenant_id: TENANT, purge_after: '2027-01-15T10:00:00Z' });
     state.draft = { ...state.draft, data: { related: entry(51) } };
     const { files, entries } = await compare();
     expect(files).toEqual({
@@ -200,7 +201,7 @@ describe('what a version refers to', () => {
       [id(2)]: { state: 'trashed', url: 'https://signed/t/2', purgeAfter: '2027-01-14T10:00:00Z' },
       [id(3)]: { state: 'gone' },
     });
-    expect(entries).toEqual({ [id(50)]: { state: 'gone' }, [id(51)]: { state: 'trashed', title: 'Binned' } });
+    expect(entries).toEqual({ [id(50)]: { state: 'gone' }, [id(51)]: { state: 'trashed', title: 'Binned', purgeAfter: '2027-01-15T10:00:00Z' } });
   });
 
   it('a file whose picture cannot be signed is still there', async () => {

@@ -12,7 +12,7 @@ export type Data = Record<string, unknown>;
  */
 export type FileState = { state: 'live'; url: string | null } | { state: 'trashed'; url: string | null; purgeAfter: string } | { state: 'gone' };
 
-export type EntryState = { state: 'live' | 'trashed'; title: string | null } | { state: 'gone' };
+export type EntryState = { state: 'live'; title: string | null } | { state: 'trashed'; title: string | null; purgeAfter: string } | { state: 'gone' };
 
 /** One version of an entry beside the newest published one and the draft, each as a save would store it now. */
 export type Compared = {

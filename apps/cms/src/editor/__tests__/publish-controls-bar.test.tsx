@@ -168,7 +168,7 @@ describe('the column: two lines and one action', () => {
   it('says what visitors see and its proof, and what is saved here', async () => {
     await renderBar({ status: () => row(), changed: true });
     const site = q('[data-testid="pub-site"]')!;
-    expect(site.textContent).toContain(`Útgáfan frá ${t.overview.yesterday} kl. 14:37`);
+    expect(site.textContent).toContain(`Útgáfan frá 27. des. kl. 14:37`);
     expect(site.querySelector('.pub-mark')?.textContent).toBe(c.confirmed);
     const draft = q('[data-testid="pub-draft"]')!;
     expect(draft.textContent).toContain(t.publish.changed);
@@ -441,7 +441,7 @@ describe('usePublication', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
     expect(current!.published).toBe(true);
     expect(q('[data-testid="pub-draft"]')!.textContent).toContain(c.noChanges);
-    expect(q('[data-testid="pub-site"]')!.textContent).toContain(`Útgáfan frá ${t.overview.today} kl. 09:14`);
+    expect(q('[data-testid="pub-site"]')!.textContent).toContain(`Útgáfan frá 28. des. kl. 09:14`);
     expect(q('[data-testid="pub-site"] .pub-mark')?.textContent).toBe(c.onTheWay);
   });
 

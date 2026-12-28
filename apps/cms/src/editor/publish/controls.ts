@@ -208,8 +208,8 @@ export function publishControls(input: ControlsInput): Controls {
   const withdrawal = known !== null && known.action === 'unpublish' && kind !== 'removed';
   const siteConfirmed = siteRow !== null && siteRow.action !== 'unpublish' && displayState(siteRow).label === t.publish.live;
   const timeKnown = kind !== 'leftOut' && !unknown && (preCommit || withdrawal ? siteConfirmed : true);
-  const when = timeKnown ? siteWhen(input, preCommit || withdrawal ? siteRow : known) : '';
-  const version = when === '' ? '' : c.version.replace('{when}', when);
+  const versionAt = timeKnown ? publishedTime(input, preCommit || withdrawal ? siteRow : known) : null;
+  const version = versionAt === null ? '' : c.version.replace('{when}', versionTime(versionAt, now));
   const siteValue =
     kind === 'removed' && known
       ? `${t.publish.removed} ${siteTime(known.requested_at, now)}`
@@ -218,7 +218,7 @@ export function publishControls(input: ControlsInput): Controls {
         : !published && !everPublished
           ? c.notOnSite
           : '';
-  const summary = siteValue === '' ? '' : version !== '' && siteValue === version ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
+  const summary = siteValue === '' ? '' : versionAt !== null && siteValue === version ? siteTime(versionAt, now) : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
 
   // The draft. A publish that failed before its commit is said here, where nothing changed.
   const failedPublish = row !== null && row.status === 'failed' && row.action === 'publish';
@@ -259,12 +259,11 @@ export function publishControls(input: ControlsInput): Controls {
 
 /**
  * When the version on the site was published: the history's current revision, or the publish just
- * committed where the history has not caught up yet; '' when the page does not know.
+ * committed where the history has not caught up yet; null when the page does not know.
  */
-function siteWhen({ publishedAt, now }: ControlsInput, known: PublicationStatusRow | null): string {
+function publishedTime({ publishedAt }: ControlsInput, known: PublicationStatusRow | null): string | null {
   const committed = known?.status === 'committed' && known.action === 'publish' ? known.requested_at : null;
-  const at = committed !== null && (publishedAt === null || Date.parse(publishedAt) < Date.parse(committed)) ? committed : publishedAt;
-  return at === null ? '' : siteTime(at, now);
+  return committed !== null && (publishedAt === null || Date.parse(publishedAt) < Date.parse(committed)) ? committed : publishedAt;
 }
 
 function pillOf(kind: SiteKind | null, loaded: boolean, published: boolean, everPublished: boolean, changed: boolean): Controls['pill'] {

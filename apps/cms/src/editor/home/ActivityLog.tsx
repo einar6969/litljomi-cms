@@ -264,7 +264,7 @@ export function ActivityLog({ tenantSlug, first, opened, next: from, failed: unr
       {phase === 'loading' ? <Skeleton /> : null}
       {phase === 'failed' ? (
         <Notice tone="error" role="alert">
-          {h.olderFailed}
+          {unread && lines.length === 0 ? h.failed : h.olderFailed}
         </Notice>
       ) : null}
       <div className="home-ev-foot">

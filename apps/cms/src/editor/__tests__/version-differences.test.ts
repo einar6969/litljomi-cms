@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
-import { differencesOf, imageChanges, lostLines, missingLines, valueText } from '../form/version-differences';
+import { differencesOf, imageChanges, lostLines, markChanges, missingLines, valueText } from '../form/version-differences';
 import { refsOf, type Compared, type Data } from '../form/version-refs';
 
 const h = t.editor.history;
@@ -20,6 +20,10 @@ const compared = (version: Data, newest: Data, draft: Data, over: Partial<Compar
   entries: {},
   ...over,
 });
+const text = (words: string, ...marks: object[]) => ({ type: 'text', text: words, ...(marks.length > 0 ? { marks } : {}) });
+const link = (attrs: object) => ({ type: 'link', attrs });
+const para = (...content: object[]) => ({ type: 'paragraph', content });
+const doc = (...content: object[]) => ({ type: 'doc', content });
 const keys = (fields: readonly FieldDescriptor[]) => fields.map((f) => f.key);
 
 describe('differencesOf', () => {
@@ -88,8 +92,30 @@ describe('refsOf', () => {
   });
 });
 
+describe('what the words of a text do not show', () => {
+  const [plain, bold] = [doc(para(text('Sjá vefinn'))), doc(para(text('Sjá '), text('vefinn', { type: 'bold' })))];
+  const to = (href: string) => doc(para(text('Sjá '), text('vefinn', link({ href }))));
+
+  it('tells where links lead from how the text is formatted', () => {
+    expect(markChanges(to('https://a.is'), to('https://b.is'))).toEqual({ links: true, format: false });
+    expect(markChanges(plain, bold)).toEqual({ links: false, format: true });
+    expect(markChanges(doc({ type: 'heading', attrs: { level: 2 }, content: [text('A')] }), doc({ type: 'heading', attrs: { level: 3 }, content: [text('A')] })).format).toBe(true);
+    expect(markChanges(items({ body: to('https://a.is') }), items({ body: plain }))).toEqual({ links: true, format: false });
+  });
+
+  it('is nothing where only the words differ, however the marked ones are cut into nodes', () => {
+    expect(markChanges(bold, doc(para(text('Skoða '), text('vef', { type: 'bold' }), text('inn', { type: 'bold' }))))).toEqual({ links: false, format: false });
+    expect(markChanges('a', 'b')).toEqual({ links: false, format: false });
+  });
+
+  it('is said among what a restore takes', () => {
+    expect(lostLines(to('https://a.is'), plain)).toEqual([h.linksChanged]);
+    expect(lostLines(bold, plain)).toEqual([h.formatChanged]);
+  });
+});
+
 describe('valueText', () => {
-  const entries = { e1: { state: 'live', title: 'Verk' }, e2: { state: 'trashed', title: 'Gamalt' }, e3: { state: 'gone' } } as const;
+  const entries = { e1: { state: 'live', title: 'Verk' }, e2: { state: 'trashed', title: 'Gamalt', purgeAfter: '2027-01-14T10:00:00Z' }, e3: { state: 'gone' } } as const;
   const ref = (id: string) => ({ _ref: id, _kind: 'entry' });
 
   it('says values as the form shows them', () => {
@@ -125,6 +151,21 @@ describe('missingLines', () => {
     expect(of({ a: { state: 'gone' }, b: { state: 'live', url: null } }).gone).toBe(h.goneOne.replace('{n}', '1'));
     const twice = compared({ cover: img('a'), images: items(img('a')) }, {}, {}, { files: { a: { state: 'gone' } } });
     expect(missingLines(twice, now).gone).toBe(h.goneOne.replace('{n}', '1'));
+  });
+
+  it('says the same of linked entries and documents, each kind in its own sentence', () => {
+    const gone = { state: 'gone' as const };
+    const binned = (purgeAfter: string) => ({ state: 'trashed' as const, title: 'Verk', purgeAfter });
+    expect(of({}, { e: gone })).toEqual({ trashed: null, gone: '1 færsla er ekki lengur til. Veldu aðra áður en þú birtir.' });
+    expect(of({}, { e: binned('2027-01-14T10:00:00Z') }).trashed).toBe('1 færsla er í ruslakörfunni og eyðist 14. jan. Taktu hana þaðan áður en þú birtir.');
+    const linked = (...ids: string[]) => ({ body: doc(...ids.map((id) => para(text(id, link({ asset: { _ref: id, _kind: 'asset' } }))))) });
+    const read = (files: Compared['files'], entries: Compared['entries'] = {}) =>
+      missingLines(compared({ ...linked(...Object.keys(files)), related: Object.keys(entries).map((id) => ({ _ref: id, _kind: 'entry' })) }, {}, {}, { files, entries }), now);
+    expect(read({ d: trashed('2027-01-14T10:00:00Z') })).toEqual({ trashed: '1 skjal er í ruslakörfunni og eyðist 14. jan. Taktu það þaðan áður en þú birtir.', gone: null });
+    expect(read({ d: gone, f: gone }).gone).toBe('2 skjöl eru ekki lengur til. Veldu önnur eða fjarlægðu tenglana áður en þú birtir.');
+    expect(read({ d: trashed('2027-01-14T10:00:00Z') }, { e: binned('2027-01-20T10:00:00Z') }).trashed).toBe(
+      '1 skjal er í ruslakörfunni og eyðist 14. jan. Taktu það þaðan áður en þú birtir. 1 færsla er í ruslakörfunni og eyðist 20. jan. Taktu hana þaðan áður en þú birtir.',
+    );
   });
 
   it('names images and entries that are gone together', () => {

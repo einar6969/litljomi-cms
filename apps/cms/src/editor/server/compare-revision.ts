@@ -108,6 +108,17 @@ async function readRows<T extends { id: string }>(client: SupabaseClient, view: 
   return rows;
 }
 
+/** When each of `rows` that is in the trash is deleted, as the trash says it (`api.trash_list`). */
+async function readPurges(client: SupabaseClient, tenantId: string, rows: readonly { id: string; archived_at: string | null }[]): Promise<(id: string) => string> {
+  const purges = await readRows<{ id: string; purge_after: string }>(client, 'trash_list', 'id, purge_after', tenantId, rows.filter((r) => r.archived_at !== null).map((r) => r.id));
+  return (id) => {
+    const purge = purges.get(id);
+    // Taken out of the trash, or deleted, between the two reads: neither can be said of it.
+    if (!purge) throw new Error('trash_list: a file or an entry changed between two reads');
+    return purge.purge_after;
+  };
+}
+
 type FileRow = AssetRow & { mime: string; archived_at: string | null };
 
 /**
@@ -119,7 +130,7 @@ async function readFiles(client: SupabaseClient, tenantId: string, ids: readonly
   const rows = await readRows<FileRow>(client, 'asset_list', 'id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y, mime, archived_at', tenantId, ids);
   const all = [...rows.values()];
   const [purges, previews] = await Promise.all([
-    readRows<{ id: string; purge_after: string }>(client, 'trash_list', 'id, purge_after', tenantId, all.filter((r) => r.archived_at !== null).map((r) => r.id)),
+    readPurges(client, tenantId, all),
     signAssetPreviews(client, all.filter((r) => r.mime.startsWith('image/') && pictures.has(r.id))),
   ]);
   return Object.fromEntries(
@@ -128,20 +139,19 @@ async function readFiles(client: SupabaseClient, tenantId: string, ids: readonly
       if (!row) return [id, { state: 'gone' }];
       const url = previews[id]?.url ?? null;
       if (row.archived_at === null) return [id, { state: 'live', url }];
-      const purge = purges.get(id);
-      // Taken out of the trash, or deleted, between the two reads: neither can be said of it.
-      if (!purge) throw new Error('trash_list: a file changed between two reads');
-      return [id, { state: 'trashed', url, purgeAfter: purge.purge_after }];
+      return [id, { state: 'trashed', url, purgeAfter: purges(id) }];
     }),
   );
 }
 
 async function readEntries(client: SupabaseClient, tenantId: string, ids: readonly string[]): Promise<Record<string, EntryState>> {
   const rows = await readRows<{ id: string; title: string | null; archived_at: string | null }>(client, 'entry_list', 'id, title, archived_at', tenantId, ids);
+  const purges = await readPurges(client, tenantId, [...rows.values()]);
   return Object.fromEntries(
     ids.map((id): [string, EntryState] => {
       const row = rows.get(id);
-      return [id, row ? { state: row.archived_at === null ? 'live' : 'trashed', title: row.title } : { state: 'gone' }];
+      if (!row) return [id, { state: 'gone' }];
+      return [id, row.archived_at === null ? { state: 'live', title: row.title } : { state: 'trashed', title: row.title, purgeAfter: purges(id) }];
     }),
   );
 }

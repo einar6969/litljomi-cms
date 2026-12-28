@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import type { FieldDescriptor } from './descriptors';
-import { imageChanges, imagesDiffer, imagesLine, isPictures, lostLines, valueText, type ImageChanges } from './version-differences';
+import { imageChanges, imagesDiffer, imagesLine, isPictures, lostLines, markChanges, valueText, type ImageChanges } from './version-differences';
 import { refsOf, type Compared, type ImageUse } from './version-refs';
 import { diffWords, excerpt, type Segment } from './word-diff';
 
@@ -24,7 +24,8 @@ export function ComparedField({ field, a, b, other, onSite, compared }: { field:
   const changes = imageChanges(refs.images, theirs);
   const pictures = imagesDiffer(changes);
   const [textA, textB] = [valueText(field, a, compared.entries), valueText(field, b, compared.entries)];
-  const documentGone = refs.documents.some((id) => compared.files[id]?.state === 'gone');
+  const marks = markChanges(a, b);
+  const documentIs = (state: 'gone' | 'trashed') => refs.documents.some((id) => compared.files[id]?.state === state);
   return (
     <section className="vc-field" data-testid="version-field" data-key={field.key}>
       <h3>{field.label}</h3>
@@ -32,7 +33,10 @@ export function ComparedField({ field, a, b, other, onSite, compared }: { field:
         <PictureChanges field={field} a={refs.images} b={theirs} changes={changes} other={other} onSite={onSite} files={compared.files} />
       ) : null}
       {isPictures(field) || (pictures && textA === textB) ? null : <TextChanges label={field.label} a={textA} b={textB} other={other} />}
-      {documentGone ? <p className="vc-note">{h.fileGone}</p> : null}
+      {marks.links ? <p className="vc-note">{h.linksDiffer}</p> : null}
+      {marks.format ? <p className="vc-note">{h.formatDiffers}</p> : null}
+      {documentIs('trashed') ? <p className="vc-note">{h.fileTrashed}</p> : null}
+      {documentIs('gone') ? <p className="vc-note">{h.fileGone}</p> : null}
     </section>
   );
 }

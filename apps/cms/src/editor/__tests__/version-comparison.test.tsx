@@ -193,6 +193,19 @@ describe('pictures', () => {
     expect(text()).not.toContain(h.goneOne.replace('{n}', '1'));
   });
 
+  it('says that links and formatting differ where the words are the same, and that a linked document is in the trash', async () => {
+    const body = (attrs: object) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Skýrslan', marks: [{ type: 'link', attrs }] }] }] });
+    const old = body({ asset: { _ref: 'd', _kind: 'asset' } });
+    const site = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Skýrslan' }] }] };
+    await open(answer({ body: old }, { body: site }, { body: body({ href: 'https://a.is' }) }, { files: { d: { state: 'trashed', url: null, purgeAfter: '2099-01-14T10:00:00Z' } } }), { fields: [...FIELDS, field('body', 'Texti', 'richText')] });
+    expect(field$('body')!.textContent).toContain(h.linksDiffer);
+    expect(field$('body')!.textContent).not.toContain(h.formatDiffers);
+    expect(field$('body')!.textContent).toContain(h.fileTrashed);
+    expect(container.querySelector('[data-testid="version-lost"]')!.textContent).toContain(h.linksChanged);
+    expect(text()).toContain('1 skjal er í ruslakörfunni og eyðist 14. jan.');
+    expect(container.querySelector('a')?.getAttribute('href')).toBe('/t/acme/trash');
+  });
+
   it('says it in words of a single image and an entry that are gone', async () => {
     await open(answer({ cover: img('a'), related: { _ref: 'e', _kind: 'entry' } }, { cover: img('b') }, undefined, { files: { a: { state: 'gone' }, b: live() }, entries: { e: { state: 'gone' } } }));
     expect(field$('cover')!.textContent).toContain(h.imageGone);

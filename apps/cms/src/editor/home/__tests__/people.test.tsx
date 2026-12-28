@@ -64,7 +64,7 @@ describe('the diary opens', () => {
     const html = await render(null);
     expect(html).not.toContain(t.home.noActivity);
     expect(html).not.toContain(t.home.olderNone);
-    expect(html).toContain(t.home.olderFailed);
+    expect(html).toContain(t.home.failed);
     expect(html).toContain(t.home.olderRetry);
   });
 

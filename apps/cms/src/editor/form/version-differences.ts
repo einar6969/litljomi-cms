@@ -7,7 +7,7 @@ import { isSingular } from '../overview';
 import { describeValue, sameValue } from './conflict';
 import type { FieldDescriptor } from './descriptors';
 import { formatNumber } from './fields/NumberField';
-import { differs, isEmpty, refsOf, type Compared, type EntryState, type ImageUse } from './version-refs';
+import { differs, isEmpty, refsOf, type Compared, type EntryState, type FileState, type ImageUse } from './version-refs';
 
 const h = t.editor.history;
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -145,14 +145,60 @@ function onlyReordered(a: unknown, b: unknown): boolean {
   return x !== null && y !== null && !sameValue(x, y) && sameValue([...x].sort(), [...y].sort());
 }
 
-/** What happened to a field's pictures and to its order since it was published, one sentence each. */
+/**
+ * How a value's texts are formatted and what they link to, in order, without their words: a heading, a
+ * list, a quote, bold and italic, and each link's target. One mark over neighbouring words counts once.
+ */
+function textMarks(value: unknown): { format: string[]; links: string[] } {
+  const format: string[] = [];
+  const links: string[] = [];
+  let open = new Set<string>();
+  const inline = (nodes: readonly unknown[]) => {
+    open = new Set();
+    for (const node of nodes) {
+      if (!isObject(node) || node.type !== 'text') continue;
+      const marks = new Set((Array.isArray(node.marks) ? node.marks : []).filter(isObject).map((m) => (m.type === 'link' ? `link ${JSON.stringify(m.attrs)}` : String(m.type))));
+      for (const mark of marks) if (!open.has(mark)) (mark.startsWith('link ') ? links : format).push(mark);
+      open = marks;
+    }
+  };
+  const block = (node: unknown): void => {
+    if (!isObject(node)) return;
+    const content = Array.isArray(node.content) ? node.content : [];
+    if (node.type === 'heading') format.push(`heading ${JSON.stringify(node.attrs)}`);
+    else if (node.type === 'bulletList' || node.type === 'orderedList' || node.type === 'blockquote') format.push(`${node.type} ${JSON.stringify(node.attrs ?? null)}`);
+    if (node.type === 'paragraph' || node.type === 'heading') inline(content);
+    else content.forEach(block);
+  };
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (isObject(v)) {
+      if (v.type === 'doc') block(v);
+      else Object.values(v).forEach(walk);
+    }
+  };
+  walk(value);
+  return { format, links };
+}
+
+/** What differs in two values' texts that their words don't show: where links lead, and the formatting. */
+export function markChanges(a: unknown, b: unknown): { links: boolean; format: boolean } {
+  const [x, y] = [textMarks(a), textMarks(b)];
+  const links = !sameValue(x.links, y.links);
+  return { links, format: !sameValue(x.format, y.format) };
+}
+
+/** What happened to a field's pictures, its order, its links and its formatting since it was published, one sentence each. */
 export function lostLines(draft: unknown, newest: unknown): string[] {
   const images = imageChanges(refsOf(draft).images, refsOf(newest).images);
   const added = images.added.filter(Boolean).length;
+  const marks = markChanges(draft, newest);
   return [
     ...(added > 0 ? [count(added, h.addedOne, h.addedMany)] : []),
     ...(images.removed > 0 ? [count(images.removed, h.removedOne, h.removedMany)] : []),
     ...(images.reordered || onlyReordered(draft, newest) ? [h.orderChanged] : []),
+    ...(marks.links ? [h.linksChanged] : []),
+    ...(marks.format ? [h.formatChanged] : []),
   ];
 }
 
@@ -162,28 +208,44 @@ export const imagesLine = (n: number, onSite: number): string => count(n, h.imag
 
 export type Missing = { trashed: string | null; gone: string | null };
 
+/** The sentence for `days` that things in the trash are deleted on; null for none. A short month's full stop is the sentence's too: „14. jan. Taktu …“. */
+function trashedLine(purges: readonly string[], now: Date, one: string, many: string, manyFrom: string): string | null {
+  // A day that has passed (the sweep hasn't deleted it yet) is said as today.
+  const at = purges.map((p) => Math.max(new Date(p).getTime(), now.getTime())).sort((a, b) => a - b);
+  const days = [...new Set(at.map((ms) => formatDayMonth(new Date(ms))))];
+  return days.length === 0 ? null : count(at.length, one, days.length > 1 ? manyFrom : many).replace('{day}.', days[0]!.replace(/\.?$/, '.'));
+}
+
+const lines = (...all: (string | null)[]): string | null => all.filter((line) => line !== null).join(' ') || null;
+
 /**
- * What the version refers to that isn't there, each file and entry once. A file whose picture couldn't
- * be shown is there, and isn't counted. A day that has passed (the sweep hasn't deleted the file yet) is
- * said as today.
+ * What the version refers to that isn't there, each picture, document and entry once. A file whose
+ * picture couldn't be shown is there, and isn't counted.
  */
 export function missingLines(c: Compared, now: Date): Missing {
   const refs = refsOf(c.version);
   const images = [...new Set(refs.images.map((i) => i.id))].map((id) => c.files[id]);
-  const goneImages = images.filter((f) => f?.state === 'gone').length;
-  const goneEntries = [...new Set(refs.entries)].filter((id) => c.entries[id]?.state === 'gone').length;
-  const purged = images.flatMap((f) => (f?.state === 'trashed' ? [Math.max(new Date(f.purgeAfter).getTime(), now.getTime())] : [])).sort((a, b) => a - b);
-  const days = [...new Set(purged.map((at) => formatDayMonth(new Date(at))))];
+  const documents = [...new Set(refs.documents)].map((id) => c.files[id]);
+  const entries = [...new Set(refs.entries)].map((id) => c.entries[id]);
+  const purges = (states: readonly (FileState | EntryState | undefined)[]) => states.flatMap((s) => (s?.state === 'trashed' ? [s.purgeAfter] : []));
+  const [goneImages, goneDocuments, goneEntries] = [images, documents, entries].map((states) => (states as (FileState | EntryState | undefined)[]).filter((s) => s?.state === 'gone').length) as [number, number, number];
   return {
-    // A short month's full stop is the sentence's too: „14. jan. Taktu …“.
-    trashed: days.length === 0 ? null : count(purged.length, h.trashedOne, days.length > 1 ? h.trashedManyFrom : h.trashedMany).replace('{day}.', days[0]!.replace(/\.?$/, '.')),
-    gone:
+    trashed: lines(
+      trashedLine(purges(images), now, h.trashedOne, h.trashedMany, h.trashedManyFrom),
+      trashedLine(purges(documents), now, h.documentTrashedOne, h.documentTrashedMany, h.documentTrashedManyFrom),
+      trashedLine(purges(entries), now, h.entryTrashedOne, h.entryTrashedMany, h.entryTrashedManyFrom),
+    ),
+    gone: lines(
       goneImages > 0 && goneEntries > 0
         ? h.goneBoth
             .replace('{images}', count(goneImages, h.goneBothImagesOne, h.goneBothImagesMany))
             .replace('{entries}', count(goneEntries, t.entries.summary.one, t.entries.summary.many))
         : goneImages > 0
           ? count(goneImages, h.goneOne, h.goneMany)
-          : null,
+          : goneEntries > 0
+            ? count(goneEntries, h.entryGoneOne, h.entryGoneMany)
+            : null,
+      goneDocuments > 0 ? count(goneDocuments, h.documentGoneOne, h.documentGoneMany) : null,
+    ),
   };
 }
