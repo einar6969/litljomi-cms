@@ -17,7 +17,8 @@ import { closeAll, ownerQuery } from '../src/sql.ts';
 // auth.spec.ts (PW-03); invite-account, arrange-account and arrange-totp-admin, the accounts of
 // password.spec.ts (PW-03); retire-singleton <type>, the first open of a singleton in design.spec.ts;
 // arrange-workspace [slug], the tenant and the editor of workspace.spec.ts and introduction.spec.ts; supersede-publish <entry>, the
-// overview's longest message in design.spec.ts.
+// overview's longest message in design.spec.ts; send-again <on|off>, the switch `send_again` for the demo
+// tenant alone on the local stack, for „Reyna aftur“ in publish.spec.ts (stage 6).
 
 const { id } = PERSONAS.platform_admin;
 
@@ -95,6 +96,15 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
 
   // The tenant overview without an active site (design.spec.ts). The seed turns the site on again
   // after a run killed in between (tests/integration/src/seed.ts).
+  // The switch `send_again` (20261220100000_feature_switches.sql) for the demo tenant alone: on is its row,
+  // off is none. Local stack only, as every step here.
+  async 'send-again'(state) {
+    if (state !== 'on' && state !== 'off') throw new Error('send-again takes on or off');
+    await ownerQuery(`delete from cms.feature_switches where feature = 'send_again' and tenant_id = $1`, [TENANT.demo]);
+    if (state === 'on') await ownerQuery(`insert into cms.feature_switches (feature, tenant_id) values ('send_again', $1)`, [TENANT.demo]);
+    return { on: state === 'on' };
+  },
+
   async 'set-demo-site'(state) {
     if (state !== 'on' && state !== 'off') throw new Error('set-demo-site needs on or off');
     const changed = await ownerQuery<{ active: boolean }>('update cms.sites set active = $3 where tenant_id = $1 and base_url = $2 returning active', [

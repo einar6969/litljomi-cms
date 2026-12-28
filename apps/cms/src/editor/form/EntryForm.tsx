@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
+import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
 import { signOut } from '@/app/login/actions';
@@ -89,6 +90,8 @@ type Props = {
   shortcuts?: readonly FormShortcut[];
   /** Reads the history again after a request this page saw settle (`loadRevisions`). */
   loadHistory?: typeof loadRevisions;
+  /** Reads the entry's address on the site again (its slug locked by the first publish). */
+  readSiteLink?: typeof entrySiteLinkAction;
 };
 
 /**
@@ -125,6 +128,7 @@ export function EntryForm({
   trashable = false,
   revisions: initialRevisions = [],
   loadHistory = loadRevisions,
+  readSiteLink = entrySiteLinkAction,
   restored = false,
   initialStatus,
   back = { href: '.', label: t.entries.back, name: t.entries.back },
@@ -322,17 +326,36 @@ export function EntryForm({
     );
   };
 
+  // The entry's address on the site, as the page read it with its slug. A slug follows the title until
+  // the first publish locks it (decision 81), so once this page sees its first publish committed the
+  // address is read again, and then stays.
+  const [siteAddress, setSiteAddress] = useState(siteUrl);
+  const addressRead = useRef(published);
+  useEffect(() => {
+    if (!publication.published || addressRead.current) return;
+    addressRead.current = true;
+    let live = true;
+    readSiteLink(entryId)
+      .then((url) => live && url !== null && setSiteAddress(url))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [publication.published, entryId, readSiteLink]);
+
   // The publishing controls of B.2 (stage 6): the two lines, the one action and the pill. The draft
   // differs from what is published once an edit is typed, not only once it is saved.
   const controls = publishControls({
     request: publication.request,
     row: publication.answering,
+    siteRow: publication.siteRow,
+    loaded: publication.loaded,
     published: publication.published,
     everPublished: publication.published || revisions.length > 0,
     changed: publication.changed || pending || autosave.state === 'saving',
     publishedAt: revisions.find((r) => r.current)?.committedAt ?? null,
     sendAgain: tenant.sendAgain === true,
-    inFlight: publication.inFlight,
+    publishing: publication.publishing,
     redelivering: publication.redelivering,
     refusedFields: refused?.length ?? 0,
     now: new Date(),
@@ -432,13 +455,13 @@ export function EntryForm({
           back={back}
           title={fixedHeading ?? title}
           heading={heading}
-          siteUrl={siteUrl}
           controls={controls}
           saveWord={<SaveWord state={autosave.state} pending={pending} />}
-          siteLink={siteUrl ?? siteHome}
+          siteUrl={siteAddress}
+          siteLink={siteAddress ?? siteHome}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
-          // commit) is not said again in the strip under the bar.
-          notes={<PublicationNotes publication={publication} strip={controls.strip} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
+          // commit) steps aside from the strip where the lines are in view (the column, entry.css).
+          notes={<PublicationNotes publication={publication} lined={controls.lined} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
           // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
           trashQuestion={
             trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
@@ -587,15 +610,15 @@ function goToField(f: RefusedField) {
  * What the publication has to say under the bar: a request that could not be sent, a status that
  * could not be read, and a state that went wrong, with its detail and what it names.
  */
-function PublicationNotes({ publication, refusal, strip = true }: { publication: Publication; refusal: ReactNode; strip?: boolean }) {
+function PublicationNotes({ publication, refusal, lined = false }: { publication: Publication; refusal: ReactNode; lined?: boolean }) {
   const { state, loadFailed, notice } = publication;
-  const failed = state?.tone === 'error' && strip;
+  const failed = state?.tone === 'error';
   if (!failed && !loadFailed && !notice) return null;
   return (
     <>
       {/* A refusal that names its fields says so with links (R16); any other failure in words. */}
       {refusal ?? (failed ? (
-        <div className="bar-strip" data-testid="publish-refusal">
+        <div className="bar-strip" data-testid="publish-refusal" data-lined={lined ? '' : undefined}>
           <strong>{state.label}</strong>
           {state.lines ? (
             <ul data-testid="publish-lines">

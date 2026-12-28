@@ -67,49 +67,61 @@ export function PublicationState({ publication, pill }: { publication: Publicati
   // Below 1024 px a refusal reads just „Ekki hægt að birta“ in the bar (Einar, 2026-12-14): the
   // strip under it names the fields. The full label stays the element's text.
   const short = label.startsWith(t.publish.invalid) ? t.publish.invalid.replace(/:\s*$/, '') : undefined;
-  // With the publishing controls' pill (EditorBar), the pill is a button that opens „Birting“, and the
-  // state's whole label is said to a screen reader beside it, politely, as the steps' is.
-  const spoken = (
-    <span className="sr-only" data-testid="publish-state" data-tone={tone} aria-live={pill ? 'polite' : undefined}>
-      {label}
-    </span>
-  );
+  const stepsView = steps ? (
+    <>
+      <ol className="steps" aria-hidden="true" data-at={steps.at}>
+        {steps.labels.map((step, i) => (
+          <li key={i} data-step={i < steps.at ? 'done' : i === steps.at ? 'now' : 'next'}>
+            <span className="step-dot">
+              <svg viewBox="0 0 10 10">
+                <path d="M2 5.2l2 1.8 4-4" />
+              </svg>
+            </span>
+            {step}
+          </li>
+        ))}
+      </ol>
+      <span className="steps-short" aria-hidden="true">
+        {/* The count while the request is on its way; the retry names itself without one. */}
+        {steps.at < 2 ? <span className="num">{steps.at + 1}/3</span> : null}
+        {steps.labels[Math.min(steps.at, 2)]}
+      </span>
+    </>
+  ) : null;
+  const progress = steps ? <span className="bar-progress" aria-hidden="true" style={{ width: `${(Math.min(steps.at, 3) / 3) * 100}%` }} /> : null;
+  if (pill) {
+    // The publishing controls' pill (EditorBar): always there, a button that opens „Birting“, the way
+    // to the two lines wherever the column is not. The steps stand beside it only in the column (the
+    // stylesheet's). The state's whole label is said politely by one element that stays as the pill
+    // and the steps change, so a screen reader hears each state once.
+    return (
+      <span className="bar-state" data-tone={tone}>
+        <span className="sr-only" data-testid="publish-state" data-tone={tone} aria-live="polite">
+          {label}
+        </span>
+        <button ref={pill.ref} type="button" className="bar-pill" aria-haspopup="dialog" aria-expanded={pill.expanded} aria-label={`${t.publish.heading}: ${pill.label}`} onClick={pill.onOpen}>
+          <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
+        </button>
+        {stepsView}
+        {progress}
+      </span>
+    );
+  }
   return (
-    <span className="bar-state" data-tone={tone} aria-live={pill ? undefined : 'polite'}>
+    <span className="bar-state" data-tone={tone} aria-live="polite">
       {steps ? (
         <>
-          <ol className="steps" aria-hidden="true" data-at={steps.at}>
-            {steps.labels.map((step, i) => (
-              <li key={i} data-step={i < steps.at ? 'done' : i === steps.at ? 'now' : 'next'}>
-                <span className="step-dot">
-                  <svg viewBox="0 0 10 10">
-                    <path d="M2 5.2l2 1.8 4-4" />
-                  </svg>
-                </span>
-                {step}
-              </li>
-            ))}
-          </ol>
-          <span className="steps-short" aria-hidden="true">
-            {/* The count while the request is on its way; the retry names itself without one. */}
-            {steps.at < 2 ? <span className="num">{steps.at + 1}/3</span> : null}
-            {steps.labels[Math.min(steps.at, 2)]}
+          {stepsView}
+          <span className="sr-only" data-testid="publish-state" data-tone={tone}>
+            {label}
           </span>
-          {spoken}
-        </>
-      ) : pill ? (
-        <>
-          <button ref={pill.ref} type="button" className="bar-pill" aria-haspopup="dialog" aria-expanded={pill.expanded} aria-label={`${t.publish.heading}: ${pill.label}`} onClick={pill.onOpen}>
-            <StatusBadge tone={pill.tone}>{pill.label}</StatusBadge>
-          </button>
-          {spoken}
         </>
       ) : (
         <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} data-short={short} title={label}>
           {label}
         </StatusBadge>
       )}
-      {steps ? <span className="bar-progress" aria-hidden="true" style={{ width: `${(Math.min(steps.at, 3) / 3) * 100}%` }} /> : null}
+      {progress}
     </span>
   );
 }
@@ -120,9 +132,9 @@ type PillButton = Controls['pill'] & { onOpen: () => void; expanded: boolean; re
 const c = t.publish.controls;
 
 /** A line's mark: a check, a turning ring while it is on its way, or the warning's sign, and its word. */
-function LineMark({ mark }: { mark: Mark }) {
+function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
   return (
-    <span className="pub-mark" data-tone={mark.tone}>
+    <span className={flag ? 'pub-mark pub-flag' : 'pub-mark'} data-tone={mark.tone}>
       {mark.tone === 'pending' ? <span className="spin" aria-hidden="true" /> : <Icon name={mark.tone === 'ok' ? 'check' : 'warning'} />}
       {mark.label}
     </span>
@@ -159,11 +171,13 @@ export function PublishLines({ controls, saveWord, retry }: { controls: Controls
           <Icon name="pencil" />
           {c.draft}
         </span>
-        {draft.mark ? <LineMark mark={draft.mark} /> : saveWord}
+        {saveWord}
         <span className="pub-val">
           {draft.dot ? <span className="pub-dot" aria-hidden="true" /> : null}
           {draft.value}
         </span>
+        {/* A failed publish, a refusal: beside the value, so the save word stays in view. */}
+        {draft.mark ? <LineMark mark={draft.mark} flag /> : null}
         {draft.detail ? (
           <p className="pub-x" data-tone={draft.detail.tone}>
             {draft.detail.text}
@@ -295,39 +309,66 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         <Icon name="arrowUpRight" />
       </a>
     ) : null;
-  /** The one action: „Birta“, „Birtir…“ on the way, a green „Reyna aftur“ after a publish that failed before its commit, or „Opna á vef“. */
+  /** The one action: „Birta“, „Birtir…“ until its commit, a green „Reyna aftur“ after a publish that failed before its commit, or „Opna á vef“. */
   const action = (className = '') => {
-    switch (controls.action) {
-      case 'open':
-        // Nothing to open without a site: the preview stays the way to see it.
-        return openSite(className) ?? previewButton;
-      case 'retry':
-        return (
-          <>
-            {previewButton}
-            <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
-              {c.retry}
-            </Button>
-          </>
-        );
-      default:
-        return (
-          <>
-            {previewButton}
-            <Button variant="primary" disabled={blocked || inFlight} onClick={() => void publishNow()}>
-              {controls.action === 'publishing' ? t.publish.publishing : (scope?.publish ?? t.publish.publish)}
-            </Button>
-          </>
-        );
-    }
+    // Nothing to open without a site: the preview stays the way to see it.
+    if (controls.action === 'open') return openSite(className) ?? previewButton;
+    const words = controls.action === 'retry' ? c.retry : controls.action === 'publishing' ? t.publish.publishing : (scope?.publish ?? t.publish.publish);
+    return (
+      <>
+        {previewButton}
+        <Button variant="primary" disabled={blocked || publication.publishing} onClick={() => void publishNow()}>
+          {words}
+        </Button>
+      </>
+    );
   };
-  // „Reyna aftur“ at the site line: what is published, sent again. Disabled while any request is on its way.
-  const retry = (
-    <Button variant="secondary" size="sm" disabled={blocked || inFlight || publication.publishedVersion === null} aria-busy={publication.redelivering || undefined} onClick={() => void redeliverNow()}>
+  // „Reyna aftur“ at the site line: what is published, sent again. While a request is being sent or is
+  // not yet committed it stays where it is but does nothing (aria-disabled, so the focus stays on it).
+  const retryInert = blocked || publication.publishing || publication.publishedVersion === null;
+  const retryButton = (
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-disabled={retryInert || undefined}
+      aria-busy={publication.redelivering || undefined}
+      onClick={() => (retryInert ? undefined : void redeliverNow())}
+    >
       <Icon name="restore" />
       {c.retry}
     </Button>
   );
+  // When the action changes under the focus („Birta“ becomes „Opna á vef“, „Reyna aftur“ goes once its
+  // request is on its way), the focus moves to the action there is now, not to the page.
+  const held = useRef(false);
+  const dock = useRef<HTMLDivElement>(null);
+  const sheetActs = useRef<HTMLDivElement>(null);
+  const sheet = useRef<HTMLDivElement>(null);
+  // Where the focus last went, by the document's focusin: an element removed under the focus moves it
+  // nowhere and says nothing, so "it was in the actions" is what is still known then.
+  useEffect(() => {
+    const note = (e: Event) => {
+      const target = e.target as Node;
+      held.current = (dock.current?.contains(target) ?? false) || (sheet.current?.contains(target) ?? false) || (target instanceof Element && target.closest('.pub-retry') !== null);
+    };
+    document.addEventListener('focusin', note);
+    return () => document.removeEventListener('focusin', note);
+  }, []);
+  const retry = (
+    <span className="pub-retry">
+      {retryButton}
+    </span>
+  );
+  const actionKey = `${controls.action}:${controls.site.retry}`;
+  useEffect(() => {
+    // Another dialog (the history, a question) takes the focus itself.
+    if (!held.current || (open !== null && open !== 'publication')) return;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (!lost) return;
+    const within = open === 'publication' ? sheetActs.current : dock.current?.querySelector('.bar-acts');
+    const candidates = [...(within?.querySelectorAll<HTMLElement>('a[href], button') ?? [])];
+    (candidates.find((el) => el.getClientRects().length > 0) ?? candidates[0])?.focus();
+  }, [actionKey, open]);
   const { site, note } = controls;
   // Below 1024 px: nothing to do is one row, the summary line and „Opna á vef“ as an icon.
   const single = controls.action === 'open' && !site.retry && siteLink !== null;
@@ -398,7 +439,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               </span>
             ) : null}
             {/* Below 1024 px pinned at the bottom: one line about the site, which opens „Birting“, and the action under it. */}
-            <div className="bar-dock" data-single={single ? '' : undefined}>
+            <div ref={dock} className="bar-dock" data-single={single ? '' : undefined}>
               <div className="bar-sum-row">
                 <button ref={summaryButton} type="button" className="bar-sum" aria-haspopup="dialog" aria-expanded={open === 'publication'} onClick={openPublication(summaryButton)}>
                   <Icon name="globe" />
@@ -442,9 +483,22 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       {open === 'publication' ? (
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
           {() => (
-            <div className="pub-sheet">
+            <div className="pub-sheet" ref={sheet}>
               <PublishLines controls={controls} saveWord={saveWord} retry={retry} />
-              <div className="pub-sheet-acts">{action()}</div>
+              <div ref={sheetActs} className="pub-sheet-acts">
+                {action()}
+              </div>
+              {/* The page behind is inert while the panel is open: what a request or the preview answers is said here too. */}
+              {preview_.notice ? (
+                <Notice tone="error" role="alert">
+                  {preview_.notice}
+                </Notice>
+              ) : null}
+              {publication.notice ? (
+                <Notice tone="error" role="alert">
+                  {publication.notice}
+                </Notice>
+              ) : null}
               <button
                 type="button"
                 className="btn btn-quiet pub-sheet-hist"

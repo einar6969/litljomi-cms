@@ -103,3 +103,6 @@ export const arrangePublishers = (entryId: string) => run<{ ids: string[] }>('ar
 
 /** Records that an entry's latest publish was refused because its draft changed after „Birta“ (`superseded`). */
 export const supersedePublish = (entryId: string) => run<{ superseded: true }>('supersede-publish', entryId);
+
+/** The switch `send_again` for the demo tenant alone, on the local stack („Reyna aftur“, stage 6). */
+export const setSendAgain = (on: boolean) => run<{ on: boolean }>('send-again', on ? 'on' : 'off');

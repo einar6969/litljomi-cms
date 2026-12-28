@@ -12,6 +12,7 @@ import { parseEntryMarkers } from '@litljomi/cms-sdk/src/parse-markers.ts';
 import { t } from '../src/i18n/is';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL, DEMO_SITE_URL } from './support/demo-site';
+import { setSendAgain } from './support/console-admin';
 import { requireLoopback } from './support/local';
 import { sessionState } from './support/session';
 import { closeHistory, hasUnpublish, openHistory, unpublishFromBar } from './support/entry-bar';
@@ -65,13 +66,13 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await expect(state(page)).toHaveText(ON_THE_WAY);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   // Confirmed and nothing to publish: „Staðfest“, „Engar óbirtar breytingar“, and „Opna á vef“ in
-  // „Birta“'s place, in a new tab: to the site, as the page was opened before the entry had an address
-  // there (a page opened on it published goes to the entry, below).
+  // „Birta“'s place, in a new tab, to the entry on its site: its address read again once the first
+  // publish locked the slug.
   await expect(site(page).locator('.pub-mark')).toHaveText(c.confirmed);
   await expect(site(page)).toContainText(c.version.replace('{when}', t.overview.today));
   await expect(draft(page)).toContainText(c.noChanges);
   await expect(birta(page)).toHaveCount(0);
-  await expect(openOnSite(page)).toHaveAttribute('href', DEMO_SITE_URL);
+  await expect(openOnSite(page)).toHaveAttribute('href', `${DEMO_SITE_URL}/events/${slug}`);
   await expect(openOnSite(page)).toHaveAttribute('target', '_blank');
   await expect(retry(page)).toHaveCount(0);
   // The history, read again once the publish settled, lists it as the one on the site (no reload).
@@ -194,4 +195,50 @@ test("a phone's foot: one line about the site and the action, and „Birting“ 
   await expect(line).toBeFocused();
   // Nothing at 375 px scrolls sideways.
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("„Reyna aftur“ only where the system gave up on a delivery: hidden with the switch off, a send again with it on", async ({ page }) => {
+  test.setTimeout(5 * 60_000);
+  await ensureDemoSite(page);
+  await newDemoEvent(page, `Viðburður ${randomBytes(3).toString('hex')}`);
+  const asked = Date.now();
+  await page.getByRole('button', { name: t.publish.publish }).click();
+  await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+  // The site gave up on it: the status the page reads says what 24 hours of failed checks leave
+  // (retries exhausted, the site not confirmed). Only the browser's read is changed; nothing on the stack.
+  const gaveUp = async () =>
+    page.route('**/rest/v1/publication_status*', async (route) => {
+      const response = await route.fetch();
+      const read = (await response.json()) as Record<string, unknown> | Record<string, unknown>[];
+      const gone = (r: Record<string, unknown>) => ({ ...r, sites_live_ok: 0, sites_not_confirmed: 1, retries_exhausted: true, live_retrying: false });
+      await route.fulfill({ response, json: Array.isArray(read) ? read.map(gone) : gone(read) });
+    });
+  try {
+    await gaveUp();
+    await page.reload();
+    await expect(state(page)).toHaveText(t.publish.deliveryFailed, CONFIRMED);
+    await expect(site(page).locator('.pub-mark')).toHaveText(c.notConfirmed);
+    await expect(site(page)).toContainText(c.exhaustedDetail);
+    await expect(retry(page)).toHaveCount(0);
+
+    await setSendAgain(true);
+    await page.reload();
+    await expect(state(page)).toHaveText(t.publish.deliveryFailed, CONFIRMED);
+    const again = site(page).getByRole('button', { name: c.retry });
+    await expect(again).toBeVisible();
+    // The database takes a send again five seconds after the entry's newest request at the earliest
+    // (20261221110000_send_again_dating.sql): that publish was asked at `asked`.
+    const wait = asked + 6_000 - Date.now();
+    if (wait > 0) await page.waitForTimeout(wait);
+    // From here the page reads the real status: the send again goes out and is proven.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await again.click();
+    await expect(state(page)).toHaveText(ON_THE_WAY);
+    await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
+    await expect(page.getByText(t.publish.requestFailed)).toHaveCount(0);
+    await expect(retry(page)).toHaveCount(0);
+  } finally {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await setSendAgain(false);
+  }
 });

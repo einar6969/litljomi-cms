@@ -55,7 +55,9 @@ test('Publish right after typing saves the typing first and publishes it, one re
   const editor = await editorHeaders(page);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved);
-  expect(actions()).toBe(2); // one save, one publish request
+  // One save, one publish request, and (stage 6) the entry's address on the site read once its first
+  // publish locked the slug: a double click asks for nothing more.
+  expect(actions()).toBe(3);
   const d = await detail(editor, entryId);
   expect(d).toEqual({ status: 'published', draft_version: d.published_draft_version, published_draft_version: d.draft_version });
   expect(await latestRequest(editor, entryId)).toEqual([{ status: 'committed' }]);

@@ -6,7 +6,7 @@ import { t } from '@/i18n/is';
 import { displayState, type PublicationStatusRow } from '../publish/status';
 
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn()}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 
 const { PublishPanel, POLL_MS } = await import('../publish/PublishPanel');
 const { FAILURE_BACKOFF_MS, FAST_FROM_MS, FAST_POLL_MS, FAST_UNTIL_MS, SLOW_FROM_MS, SLOW_POLL_MS } = await import('../publish/poll-schedule');

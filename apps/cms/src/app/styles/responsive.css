@@ -356,7 +356,12 @@
       display: contents;
     }
 
-    .bar-retry > .btn {
+    .bar-retry,
+    .bar-retry .pub-retry {
+      display: contents;
+    }
+
+    .bar-retry .btn {
       flex: 1;
     }
 

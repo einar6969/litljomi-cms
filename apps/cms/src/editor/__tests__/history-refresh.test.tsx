@@ -10,7 +10,7 @@ import type { RevisionSummary } from '../revisions';
 const rows = vi.hoisted(() => ({ status: null as unknown }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
-vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn()}));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
@@ -66,7 +66,7 @@ describe('the history after a publish on the page', () => {
     await render({ ...ROW, status: 'pending' }, loadHistory);
     expect(loadHistory).toHaveBeenCalledExactlyOnceWith(TENANT.id, ENTRY, USER);
     // The panel shows the list read.
-    await act(async () => document.body.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
     expect(document.body.querySelectorAll('[data-testid="revision"]')).toHaveLength(1);
   });
 
@@ -90,7 +90,7 @@ describe('the history after a publish on the page', () => {
     );
     for (let i = 0; i < 5; i++) await act(async () => new Promise((resolve) => setTimeout(resolve, 10)));
     expect(loadHistory).toHaveBeenCalledOnce();
-    await act(async () => document.body.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+    await act(async () => document.body.querySelector<HTMLButtonElement>(`button[aria-label="${t.entries.bar.history}"]`)!.click());
     expect(document.body.querySelectorAll('[data-testid="revision"]')).toHaveLength(1);
   });
 

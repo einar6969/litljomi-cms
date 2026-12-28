@@ -240,7 +240,7 @@
       grid-template-areas:
         'site site'
         'dlab dmark'
-        'dval dval'
+        'dval dflag'
         'dx dx'
         'steps steps'
         'acts acts'
@@ -266,7 +266,19 @@
       padding-top: 12px;
     }
 
-    .page-entry .bar .pub-line[data-testid='pub-draft'] > :is(.pub-mark, .save[aria-hidden]),
+    /* Without a mark of the draft's own, its value has the row. */
+    .page-entry .bar-pub:not(:has(.pub-flag)) {
+      grid-template-areas:
+        'site site'
+        'dlab dmark'
+        'dval dval'
+        'dx dx'
+        'steps steps'
+        'acts acts'
+        'hist more';
+    }
+
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .save[aria-hidden],
     .page-entry .bar-status > .save {
       grid-area: dmark;
       justify-self: end;
@@ -279,14 +291,14 @@
       display: none;
     }
 
-    /* A mark of the draft's own (a failed publish, a refusal) takes the place: the save line is then
-       said, not seen, as while the steps show. */
-    .page-entry .bar-pub:has([data-testid='pub-draft'] > .pub-mark) .bar-status > .save {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
+    .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-flag {
+      grid-area: dflag;
+      justify-self: end;
+    }
+
+    /* The strip under the bar steps aside for what the lines say themselves (EntryForm). */
+    .page-entry .bar-strip[data-lined] {
+      display: none;
     }
 
     .page-entry .bar .pub-line[data-testid='pub-draft'] > .pub-val {
@@ -313,6 +325,10 @@
     .page-entry .bar-state .steps[data-at='2'],
     .page-entry .bar-pill {
       display: none;
+    }
+
+    .page-entry .bar-state:has(.bar-pill) .steps:not([data-at='2']) {
+      display: flex;
     }
 
     .page-entry .bar-acts {
@@ -507,7 +523,7 @@
   /* While the steps show, the save line steps aside: out of sight, still the page's
      status for a screen reader. Edits wait while a publish is decided anyway. */
   @media (min-width: 1024px) {
-    .bar-status:has(.steps) .save {
+    .bar-status:has(.steps):not(:has(.bar-pill)) .save {
       position: absolute;
       width: 1px;
       height: 1px;
@@ -1023,6 +1039,14 @@
     line-height: 18px;
   }
 
+  .pub-line > .pub-mark.pub-flag {
+    grid-area: 2 / 2;
+  }
+
+  .pub-line:has(> .pub-flag) > .pub-val {
+    grid-column: 1;
+  }
+
   .pub-mark {
     display: inline-flex;
     align-items: center;
@@ -1100,8 +1124,13 @@
     display: none;
   }
 
-  /* The pill opens „Birting“: a button with nothing of its own to show but the focus ring. Its own
-     height, also on a touch screen: the phone's 44 px way there is the line at the foot. */
+  /* The pill opens „Birting“, at every width the column is not: a button with nothing of its own to
+     show but the focus ring. On a touch screen it is a 44 px target without making the bar taller. The
+     steps are the column's alone; beside the pill they would crowd the bar. */
+  .bar-state:has(.bar-pill) :is(.steps, .steps-short) {
+    display: none;
+  }
+
   .bar-pill {
     display: inline-flex;
     align-items: center;
@@ -1118,6 +1147,13 @@
   .bar-pill .pill {
     min-height: 26px;
     padding: 0 9px;
+  }
+
+  @media (pointer: coarse) {
+    .bar-pill {
+      min-height: 44px;
+      margin-block: -9px;
+    }
   }
 
   .bar-pill:hover .pill {

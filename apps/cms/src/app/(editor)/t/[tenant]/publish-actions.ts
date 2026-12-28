@@ -3,6 +3,7 @@
 import { after } from 'next/server';
 import { z } from 'zod';
 import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError } from '@/editor/server/entry-context';
+import { entrySiteLink, readSiteBase } from '@/editor/server/site-link';
 import { createEditorClient } from '@/lib/supabase/server';
 import { triggerWorker } from '@/lib/worker-trigger';
 
@@ -102,4 +103,25 @@ export async function requestRedeliverAction(entryIdArg: string, publishedVersio
     (client, entry) => client.rpc('request_redeliver', { p_entry_id: entry, p_expected_draft_version: args.data.version }),
     (error, status) => (error.code === 'P0001' && error.message === 'tenant_inactive' ? 'tenant_inactive' : authOrError({ error, status })),
   );
+}
+
+/**
+ * The entry's address on its site, read again („Opna á vef“, „Afrita slóð“) once the page has seen its
+ * first publish, which locks the slug: by the type's path and the slug as it is now, with the editor's
+ * own session (the entry through `api.entry_list` and an active tenant of theirs, `loadEntryContext`;
+ * the site through `api.tenant_sites`). Null for anything else, a failure included: the page keeps the
+ * address it has, or the site.
+ */
+export async function entrySiteLinkAction(entryIdArg: string): Promise<string | null> {
+  const args = entryId.safeParse(entryIdArg);
+  if (!args.success) return null;
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return null;
+    const context = await loadEntryContext(client, args.data);
+    if (!context) return null;
+    return entrySiteLink(await readSiteBase(client, context.tenantId), context.tenantSlug, context.type.name, { id: context.entryId, slug: context.slug });
+  } catch {
+    return null;
+  }
 }

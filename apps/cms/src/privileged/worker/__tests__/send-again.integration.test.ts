@@ -312,7 +312,7 @@ describe('send again', () => {
     expect(await content(e)).toEqual(before);
 
     // With the switch off the database refuses it, and the action says only that nothing was sent.
-    await ownerQuery(`delete from cms.feature_switches where feature = 'send_again'`);
+    await ownerQuery(`delete from cms.feature_switches where feature = 'send_again' and tenant_id = $1`, [tenant.id]);
     await askedTenSecondsAgo(e.id);
     expect(await requestRedeliverAction(e.id, e.version)).toEqual({ error: 'error' });
   });

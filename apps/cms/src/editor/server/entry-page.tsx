@@ -3,7 +3,7 @@ import { imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentTyp
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
-import { entryRowId, entrySiteUrl, isEntryId } from '@/editor/entry-url';
+import { entryRowId, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
 import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
@@ -11,7 +11,6 @@ import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
-import { usableSiteUrl } from '@/editor/overview';
 import { structureLabel } from '@/editor/structure';
 import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
 import { t } from '@/i18n/is';
@@ -25,6 +24,7 @@ import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { featureEnabled } from './feature-switch';
+import { entrySiteLink, readSiteBase } from './site-link';
 import { findLiveBySlug, resolveEntryKey } from './entry-ref';
 import { loadRevisionHistory } from './restore-revision';
 
@@ -128,11 +128,12 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     revisions,
     restored,
     initialStatus,
-    // „Afrita slóð“: the entry's own address on the site, for an entry the page found published (a
-    // draft has no address yet); the menu offers it only while it is published.
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
-    siteUrl: !published ? null : entrySiteUrl(siteBase, getModule(tenant.slug)!.site[type.name]?.path, { id: entryId, type: type.name, slug: entry.slug ?? null, sort_at: null, status: 'published', archived_at: null }),
+    // The entry's own address on the site, by its slug now, whatever its status: „Afrita slóð“ offers
+    // it while the entry is published and „Opna á vef“ when nothing waits; the form reads it again
+    // after its first publish, which locks the slug.
+    siteUrl: entrySiteLink(siteBase, tenant.slug, type.name, { id: entryId, slug: entry.slug ?? null }),
   };
 }
 
@@ -255,12 +256,6 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
       </main>
     </>
   );
-}
-
-/** The tenant's first active site's address, as the list reads it, for „Afrita slóð“; null without one. */
-async function readSiteBase(client: SupabaseClient, tenantId: string): Promise<string | null> {
-  const { data } = await client.from('tenant_sites').select('base_url').eq('tenant_id', tenantId).eq('active', true).order('base_url').limit(1);
-  return usableSiteUrl(((data ?? []) as { base_url: string }[])[0]?.base_url ?? '');
 }
 
 /**

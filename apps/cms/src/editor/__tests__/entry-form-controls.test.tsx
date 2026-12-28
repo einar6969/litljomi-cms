@@ -1,0 +1,120 @@
+// @vitest-environment jsdom
+// Stage 6, B.2: the form tells the publishing controls the draft differs from what is published as
+// soon as an edit is typed, not only once it is saved; a save that fails leaves it so; and an edit
+// undone, once the database finds the saved content the published one again, reads „Engar óbirtar
+// breytingar“ with „Opna á vef“ again (EntryForm: `publication.changed || pending || saving`).
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@/i18n/is';
+import type { PublicationStatusRow } from '../publish/status';
+
+const actions = vi.hoisted(() => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
+const db = vi.hoisted(() => ({ detail: { draft_version: 1, published_draft_version: 1, status: 'published' } as Record<string, unknown> }));
+vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
+vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn(), requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null) }));
+vi.mock('@/lib/supabase/browser', () => ({
+  createBrowserEditorClient: () => ({
+    auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
+    from: (table: string) => {
+      const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: table === 'entry_detail' ? db.detail : ROW, error: null }) };
+      return chain;
+    },
+  }),
+}));
+
+const { EntryForm } = await import('../form/EntryForm');
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const TENANT = { id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme' };
+const ENTRY = '00000000-0000-4000-8000-0000000000e1';
+const USER = '00000000-0000-4000-8000-0000000000b1';
+const SITE = 'https://vefur.example/frettir/frett';
+const FIELDS = [
+  { key: 'title', kind: 'text', label: 'Titill', required: true },
+  { key: 'excerpt', kind: 'text', label: 'Inngangur', required: false, multiline: true },
+];
+const ROW = {
+  request_id: 'q1', latest_request_id: 'q1', status: 'committed', tenant_id: TENANT.id, entry_id: ENTRY, action: 'publish', latest_action: 'publish', error: null,
+  requested_at: '2026-12-27T14:37:00Z', release_number: 1, release_status: 'delivered', omitted: false, missing_assets: null, site_count: 1,
+  sites_notified: 1, sites_live_ok: 1, sites_not_confirmed: 0, retries_exhausted: false, live_retrying: false, nothing_checked: false,
+  sites_check_pending: 0, sites_check_unconfirmed: 0,
+} as unknown as PublicationStatusRow;
+
+let container: HTMLDivElement;
+let root: Root;
+beforeEach(async () => {
+  sessionStorage.clear();
+  vi.useFakeTimers();
+  vi.clearAllMocks();
+  db.detail = { draft_version: 1, published_draft_version: 1, status: 'published' };
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () =>
+    root.render(
+      <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} />,
+    ),
+  );
+  await pause(0);
+});
+afterEach(async () => {
+  await act(async () => root.unmount());
+  container.remove();
+  vi.useRealTimers();
+});
+
+const pause = (ms = 1600) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+const draft = () => container.querySelector('[data-testid="pub-draft"] .pub-val')?.textContent;
+const birta = () => [...container.querySelectorAll('button')].filter((b) => b.textContent === t.publish.publish);
+const open = () => [...container.querySelectorAll('a')].filter((a) => a.textContent === t.publish.controls.open);
+async function type(text: string) {
+  const input = container.querySelector<HTMLTextAreaElement>('#field-excerpt')!;
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!;
+  await act(async () => {
+    setter.call(input, text);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+describe('the form and the publishing controls', () => {
+  it('as published at first: „Engar óbirtar breytingar“ and „Opna á vef“', () => {
+    expect(draft()).toBe(t.publish.controls.noChanges);
+    expect(open().length).toBeGreaterThan(0);
+    expect(birta()).toHaveLength(0);
+  });
+
+  it('an edit typed, before it is saved, already differs: „Óbirtar breytingar“ and „Birta“', async () => {
+    actions.saveDraftAction.mockReturnValue(new Promise(() => {}));
+    await type('Nýr inngangur');
+    expect(actions.saveDraftAction).not.toHaveBeenCalled();
+    expect(draft()).toBe(t.publish.changed);
+    expect(birta()).toHaveLength(1);
+    expect(open()).toHaveLength(0);
+  });
+
+  it('a save that fails leaves it differing', async () => {
+    actions.saveDraftAction.mockResolvedValue({ ok: false, code: 'error' });
+    await type('Nýr inngangur');
+    await pause();
+    await pause();
+    expect(actions.saveDraftAction).toHaveBeenCalled();
+    expect(draft()).toBe(t.publish.changed);
+    expect(birta()).toHaveLength(1);
+  });
+
+  it('an edit undone reads as published again once the database finds the saved content the published one', async () => {
+    actions.saveDraftAction.mockResolvedValue({ ok: true, version: 2 });
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'published' };
+    await type('Nýr inngangur');
+    await type('Inngangur');
+    expect(draft()).toBe(t.publish.changed);
+    await pause();
+    await pause(100);
+    expect(actions.saveDraftAction).toHaveBeenCalledOnce();
+    expect(draft()).toBe(t.publish.controls.noChanges);
+    expect(open().length).toBeGreaterThan(0);
+  });
+});

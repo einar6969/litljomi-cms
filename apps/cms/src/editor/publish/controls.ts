@@ -7,13 +7,16 @@
 // publishes again after a publish that failed before its commit.
 //
 // Derived from what `usePublication` knows: the request's own state as `displayState` gives it (so
-// nothing here is confirmed that status.ts does not confirm), its row, and the draft. The pill below
-// 1280 px follows the same rule: the site's state wins whenever it is not confirmed.
+// nothing here is confirmed that status.ts does not confirm), its row, the last decided state of the
+// site this page saw, and the draft. Nothing is said to be on the site, or gone from it, before its
+// proof (§7.4): a withdrawal reads „Tekið af vef“ only once confirmed, and a version left out of the
+// release never gives the site line its time. The pill below 1280 px follows the same rule: the site's
+// state wins whenever it is not confirmed, and only a confirmed site reads „Á vef“ or „Óbirt“.
 import { t } from '@/i18n/is';
 import { formatDate, formatDayMonth, formatTime, reykjavikParts, type ReykjavikParts } from '@/lib/icelandic-date';
 import type { BadgeTone } from '@/ui/StatusBadge';
 import { isSingular } from '../overview';
-import type { DisplayState, PublicationStatusRow } from './status';
+import { displayState, type DisplayState, type PublicationStatusRow } from './status';
 
 const c = t.publish.controls;
 
@@ -31,7 +34,14 @@ export type ControlsInput = {
   request: DisplayState | null;
   /** The row that state is of, or null (none yet, or this page's own request still without its row). */
   row: PublicationStatusRow | null;
-  /** The entry has a published revision now. */
+  /**
+   * The last committed request this page saw decided (`usePublication`'s `siteRow`): what the site was
+   * last known to show, when the latest request ended before its commit and so says nothing of it.
+   */
+  siteRow: PublicationStatusRow | null;
+  /** A status read has answered: before it nothing is claimed. */
+  loaded: boolean;
+  /** The entry has a published revision now (from the commit of its publish on). */
   published: boolean;
   /** The entry was ever published (its history has a revision): withdrawn rather than never published. */
   everPublished: boolean;
@@ -41,9 +51,12 @@ export type ControlsInput = {
   publishedAt: string | null;
   /** The tenant's switch `send_again` is on (asked by the page; off when it could not be read). */
   sendAgain: boolean;
-  /** A request is being sent or is on its way: no control may start another. */
-  inFlight: boolean;
-  /** What is on its way is a send again (no publish of the draft). */
+  /**
+   * A request is being sent or is not yet committed (`usePublication`'s `publishing`): only this holds
+   * back the action. A committed request on its way, retried or given up on holds back nothing.
+   */
+  publishing: boolean;
+  /** What is being sent or not yet committed is a send again (no publish of the draft). */
   redelivering: boolean;
   /** How many fields a refused publish names, as the form places them (0 when not refused). */
   refusedFields: number;
@@ -51,8 +64,11 @@ export type ControlsInput = {
 };
 
 export type Controls = {
-  /** `retry`: „Reyna aftur“ at the site line, a send again; disabled while `inFlight`. */
-  /** `summary`: the phone's line after „Vefurinn:“, the time alone when published. */
+  /**
+   * `value`: what visitors see, or '' when that is not known (a version left out, a withdrawal not yet
+   * confirmed). `summary`: the phone's line after „Vefurinn:“ ('' for none). `retry`: „Reyna aftur“
+   * at the site line, a send again; it stays while its own request is sent, inert (`publishing`).
+   */
   site: { value: string; summary: string; muted: boolean; mark: Mark | null; detail: Detail | null; retry: boolean };
   draft: { value: string; dot: boolean; mark: Mark | null; detail: Detail | null };
   /** The one action: publish the draft, publish again after a failure before the commit, the site, or wait. */
@@ -60,12 +76,16 @@ export type Controls = {
   pill: { label: string; tone: BadgeTone };
   /** The phone's bar has room for one sentence under its summary line: what matters most of the details. */
   note: Detail | null;
-  /** The request failed in a way neither line says (a refusal, superseded, rejected): today's strip under the bar says it. */
-  strip: boolean;
+  /**
+   * The request's failure is one the two lines say themselves (a delivery not confirmed or left out, a
+   * publish or a send again that failed before its commit): the strip under the bar, which says it at
+   * every width where the lines are not in view, steps aside where they are (the column).
+   */
+  lined: boolean;
 };
 
 /** What the site's state is, as the site line and the pill read it. */
-type SiteKind = 'confirmed' | 'onTheWay' | 'retrying' | 'notConfirmed' | 'leftOut' | 'warning';
+type SiteKind = 'confirmed' | 'onTheWay' | 'retrying' | 'notConfirmed' | 'leftOut' | 'warning' | 'removed';
 
 const dayNumber = ({ year, month, day }: ReykjavikParts): number => Date.UTC(year, month - 1, day) / 86_400_000;
 
@@ -82,14 +102,8 @@ export function siteTime(iso: string, now: Date): string {
 
 const DECIDED_BEFORE_COMMIT = new Set(['failed_validation', 'superseded', 'rejected', 'failed']);
 
-/**
- * The site's state from the request's: only a request that reached the commit, or is on its way to it,
- * says anything about the site. A request that failed before its commit changed nothing there, but the
- * view's row is then that request, so what the site showed before is not known: no mark.
- */
-function siteState(request: DisplayState | null, row: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
-  if (request === null) return null;
-  if (row !== null && DECIDED_BEFORE_COMMIT.has(row.status)) return null;
+/** The site's state from a request that reached its commit, or is on its way to it. */
+function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
   const p = t.publish;
   const unpublish = row?.action === 'unpublish';
   switch (request.label) {
@@ -103,7 +117,7 @@ function siteState(request: DisplayState | null, row: PublicationStatusRow | nul
     case p.live:
       return { kind: 'confirmed', detail: null };
     case p.removed:
-      return null;
+      return { kind: 'removed', detail: null };
     case p.deliveryFailed:
       // §7.1: left out of the release because of its content; else 24 hours of failed builds,
       // notifications or live checks (M3-02, M3-03), and the administrator was alerted.
@@ -122,7 +136,7 @@ function siteState(request: DisplayState | null, row: PublicationStatusRow | nul
   }
 }
 
-const MARKS: Record<SiteKind, Mark> = {
+const MARKS: Record<Exclude<SiteKind, 'removed'>, Mark> = {
   confirmed: { label: c.confirmed, tone: 'ok' },
   onTheWay: { label: c.onTheWay, tone: 'pending' },
   retrying: { label: c.retrying, tone: 'pending' },
@@ -133,30 +147,45 @@ const MARKS: Record<SiteKind, Mark> = {
 
 /** The two lines, the action and the pill for the entry's state (board B7Stond). */
 export function publishControls(input: ControlsInput): Controls {
-  const { request, row, published, everPublished, changed, sendAgain, inFlight, redelivering, refusedFields, now } = input;
-  const site = siteState(request, row);
+  const { request, row, siteRow, loaded, published, everPublished, changed, sendAgain, publishing, redelivering, refusedFields, now } = input;
+
+  // A request that ended before its commit changed nothing on the site, and says nothing of it: the
+  // site's state is then the last decided one this page saw. A send again is offered only where the
+  // site has not confirmed, so one that ended so leaves it not confirmed, whatever else is known.
+  const beforeCommit = row !== null && DECIDED_BEFORE_COMMIT.has(row.status);
+  const redeliverEnded = beforeCommit && row.action === 'redeliver';
+  const known = beforeCommit ? siteRow : row;
+  let site = beforeCommit ? (siteRow ? stateOf(displayState(siteRow), siteRow) : null) : request ? stateOf(request, row) : null;
+  if (redeliverEnded) site = { kind: site?.kind === 'leftOut' ? 'leftOut' : 'notConfirmed', detail: { text: t.publish.requestFailed, tone: 'error' } };
   const kind = site?.kind ?? null;
   const unresolved = kind === 'notConfirmed' || kind === 'leftOut' || kind === 'retrying';
 
   // A send again: what is published, delivered again and proven; no new revision. Only where the
   // entry is published with nothing unpublished (else „Birta“ sends the new version and resolves it),
   // the delivery reached its commit and was given up on, the entry was not left out for its content,
-  // something is checked on a connected site, and the tenant's switch is on.
-  const redeliverFailed = row?.action === 'redeliver' && row.status === 'failed';
+  // something is checked on a connected site, and the tenant's switch is on; or again after a send
+  // again that failed or was superseded before its commit (not one the database rejected).
   const deliveryGivenUp =
-    kind === 'notConfirmed' && row !== null && row.status === 'committed' && row.action !== 'unpublish' && !row.omitted && row.nothing_checked === false && row.site_count > 0;
-  // While a request is on its way it stays where it is, disabled (`inFlight`), so the focus is not lost;
-  // the state it answers then leaves it out.
-  const retry = sendAgain && published && !changed && (deliveryGivenUp || redeliverFailed);
+    kind === 'notConfirmed' && known !== null && known.status === 'committed' && known.action !== 'unpublish' && !known.omitted && known.nothing_checked === false && known.site_count > 0;
+  const redeliverAgain = redeliverEnded && (row.status === 'failed' || row.status === 'superseded') && kind !== 'leftOut';
+  const retry = sendAgain && published && !changed && (deliveryGivenUp || redeliverAgain);
 
-  const when = siteWhen(input);
-  const siteValue = published
-    ? c.version.replace('{when}', when)
-    : row?.action === 'unpublish' && row.status === 'committed'
-      ? `${t.publish.removed} ${siteTime(row.requested_at, now)}`
-      : c.notOnSite;
-  const summary = published ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
-  const siteDetail = site?.detail ?? (redeliverFailed || (row?.action === 'redeliver' && row.status === 'rejected') ? { text: t.publish.requestFailed, tone: 'error' as const } : null);
+  // What visitors see. Never the time of a version left out of the release, and „Tekið af vef“ only
+  // once the withdrawal is confirmed; else nothing, with the mark saying where it stands.
+  const when = siteWhen(input, known);
+  const siteValue =
+    kind === 'leftOut'
+      ? ''
+      : published
+        ? when === ''
+          ? ''
+          : c.version.replace('{when}', when)
+        : kind === 'removed' && known
+          ? `${t.publish.removed} ${siteTime(known.requested_at, now)}`
+          : everPublished
+            ? ''
+            : c.notOnSite;
+  const summary = siteValue === '' ? '' : published ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
 
   // The draft. A publish that failed before its commit is said here, where nothing changed.
   const failedPublish = row !== null && row.status === 'failed' && row.action === 'publish';
@@ -172,26 +201,32 @@ export function publishControls(input: ControlsInput): Controls {
     : published && changed && unresolved
       ? { text: c.publishResolves, tone: 'muted' }
       : null;
+  const siteDetail = site?.detail ?? null;
 
-  const action: Controls['action'] = inFlight && !redelivering ? 'publishing' : failedPublish ? 'retry' : changed || !published ? 'publish' : 'open';
+  const action: Controls['action'] = publishing && !redelivering ? 'publishing' : failedPublish ? 'retry' : changed || !published ? 'publish' : 'open';
+  const ownFailure = !beforeCommit && (kind === 'notConfirmed' || kind === 'leftOut');
 
   return {
-    site: { value: siteValue, summary, muted: !published, mark: kind ? MARKS[kind] : null, detail: siteDetail, retry },
+    site: { value: siteValue, summary, muted: !published || siteValue === '', mark: kind && kind !== 'removed' ? MARKS[kind] : null, detail: siteDetail, retry },
     draft: { value: draftValue, dot: published && changed, mark: draftMark, detail: draftDetail },
     action,
-    pill: pillOf(kind, published, everPublished, changed),
+    pill: pillOf(kind, loaded, published, everPublished, changed),
     note: draftDetail ?? (siteDetail?.tone === 'error' ? siteDetail : null),
-    strip: request?.tone === 'error' && kind !== 'notConfirmed' && kind !== 'leftOut' && !failedPublish && row?.action !== 'redeliver',
+    lined: request?.tone === 'error' && (ownFailure || failedPublish || redeliverEnded),
   };
 }
 
-/** When the version on the site was published: the history's current revision, else the publish just decided. */
-function siteWhen({ publishedAt, row, now }: ControlsInput): string {
-  const at = publishedAt ?? (row?.status === 'committed' && row.action === 'publish' ? row.requested_at : null);
-  return at === null ? t.entries.statuses.published : siteTime(at, now);
+/**
+ * When the version on the site was published: the history's current revision, or the publish just
+ * committed where the history has not caught up yet; '' when the page does not know.
+ */
+function siteWhen({ publishedAt, now }: ControlsInput, known: PublicationStatusRow | null): string {
+  const committed = known?.status === 'committed' && known.action === 'publish' ? known.requested_at : null;
+  const at = committed !== null && (publishedAt === null || Date.parse(publishedAt) < Date.parse(committed)) ? committed : publishedAt;
+  return at === null ? '' : siteTime(at, now);
 }
 
-function pillOf(kind: SiteKind | null, published: boolean, everPublished: boolean, changed: boolean): Controls['pill'] {
+function pillOf(kind: SiteKind | null, loaded: boolean, published: boolean, everPublished: boolean, changed: boolean): Controls['pill'] {
   const p = c.pill;
   switch (kind) {
     case 'onTheWay':
@@ -205,9 +240,14 @@ function pillOf(kind: SiteKind | null, published: boolean, everPublished: boolea
       return { label: p.notConfirmed, tone: 'warning' };
     case 'confirmed':
       return changed ? { label: p.changed, tone: 'warning' } : { label: p.onSite, tone: 'ok' };
+    case 'removed':
+      return { label: p.withdrawn, tone: 'neutral' };
     default:
-      if (!published) return { label: everPublished ? p.withdrawn : p.notOnSite, tone: 'neutral' };
-      // Published, its proof not known (no row, or a request that failed before its commit): never green.
-      return changed ? { label: p.changed, tone: 'warning' } : { label: p.onSite, tone: 'neutral' };
+      // Before the first read nothing is claimed. After it, „Á vef“ and „Óbirt“ need a confirmed site,
+      // and „Tekið af vef“ a confirmed withdrawal: an entry published, or once published, whose proof
+      // is not known reads „Ekki staðfest“, quietly.
+      if (!loaded) return { label: t.publish.loading, tone: 'neutral' };
+      if (published || everPublished) return { label: p.notConfirmed, tone: 'neutral' };
+      return { label: p.notOnSite, tone: 'neutral' };
   }
 }
