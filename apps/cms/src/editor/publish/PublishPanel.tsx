@@ -67,7 +67,9 @@ function useStateWidth(head: RefObject<HTMLElement | null>, label: string) {
 
 /** The publish panel: the entry's publication state (`usePublication`), its actions and the preview. */
 export function PublishPanel({ children, ...options }: Props) {
-  const { state, label, track, check, loadFailed, notice, published, inFlight, publishNow, unpublishNow } = usePublication(options);
+  // Held back only until a request is committed (`publishing`): a delivery being proven or retried
+  // blocks neither a publish nor a withdrawal, which the database takes then (stage 6).
+  const { state, label, track, check, loadFailed, notice, published, publishing: inFlight, publishNow, unpublishNow } = usePublication(options);
   const disabled = options.disabled ?? false;
   // "Taka af vef" asks first (Einar, 2026-11-16).
   const [asking, setAsking] = useState(false);

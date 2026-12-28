@@ -75,8 +75,8 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
             {preview_.busy ? t.preview.opening : t.preview.open}
             <Icon name="arrowUpRight" />
           </Button>
-          <Button variant="primary" size="sm" aria-disabled={publication.inFlight || undefined} disabled={blocked} onClick={() => (publication.inFlight ? undefined : void publication.publishNow())}>
-            {publication.inFlight ? t.publish.publishing : publish}
+          <Button variant="primary" size="sm" aria-disabled={publication.publishing || undefined} disabled={blocked} onClick={() => (publication.publishing ? undefined : void publication.publishNow())}>
+            {publication.publishing ? t.publish.publishing : publish}
           </Button>
         </span>
       ) : null}
@@ -86,7 +86,7 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, unpu
           {publication.published ? (
             <>
               <MenuSeparator />
-              <MenuItem icon="eyeOff" danger disabled={blocked || publication.inFlight} onSelect={() => setOpen('unpublish')}>
+              <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={() => setOpen('unpublish')}>
                 {t.publish.unpublishMenu}
               </MenuItem>
             </>
