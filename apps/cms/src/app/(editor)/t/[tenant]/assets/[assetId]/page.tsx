@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import { assetIdShape } from '@/editor/media/asset-metadata';
 import { AssetDetail } from '@/editor/media/AssetDetail';
-import { tenantMetadata } from '@/editor/page-title';
+import { NOT_FOUND, tenantMetadata } from '@/editor/page-title';
 import { featureEnabled } from '@/editor/server/feature-switch';
 import { assetUse, loadLibraryFile } from '@/editor/server/library';
 import { t } from '@/i18n/is';
@@ -22,7 +22,7 @@ const loadFile = cache(async (tenantId: string, assetId: string) => loadLibraryF
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { tenant, assetId } = await params;
-  if (!assetIdShape.safeParse(assetId).success) return {};
+  if (!assetIdShape.safeParse(assetId).success) return NOT_FOUND;
   return tenantMetadata(tenant, async (resolved) => (await loadFile(resolved.id, assetId))?.file.filename ?? null);
 }
 

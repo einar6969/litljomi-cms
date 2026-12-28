@@ -67,12 +67,11 @@ export interface ModuleManifest {
   tenant: string;
   locale: 'is';
   /**
-   * `shortName`: how the editor's browser titles name the tenant (`Verk | DLD Vefstjórn`); without
-   * it they use the tenant's own name. `mark`: the tenant's brand mark as SVG markup, shown where
-   * the editor otherwise shows the tenant's initial (the sidebar, the tenant chooser, the account
-   * page); `checkMark` says what it may hold.
+   * `mark`: the tenant's brand mark as SVG markup, shown where the editor otherwise shows the
+   * tenant's initial (the sidebar, the tenant chooser, the account page); `checkMark` says what it
+   * may hold.
    */
-  branding: { name: string; shortName?: string; mark?: BrandMark };
+  branding: { name: string; mark?: BrandMark };
   types: ContentType[];
   /** Editor navigation (§3.2): items and groups of items, in the order the editor shows them. */
   structure: StructureNode[];
@@ -359,7 +358,6 @@ function checkAnalytics(analytics: ModuleAnalytics | undefined): void {
  * declares ordered pages (`checkOrdered`).
  */
 export function defineModule(m: ModuleManifest): ModuleManifest {
-  if (m.branding.shortName !== undefined && blank(m.branding.shortName)) throw new Error('branding: shortName is blank');
   checkMark(m.branding.mark);
   checkAnalytics(m.analytics);
   checkTypeNames(m);

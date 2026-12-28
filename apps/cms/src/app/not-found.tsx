@@ -1,7 +1,11 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { t } from '@/i18n/is';
+import { pageTitle } from '@/lib/page-title';
 import { linkButtonClasses } from '@/ui/Button';
 import { Wordmark } from '@/ui/Wordmark';
+
+export const metadata: Metadata = { title: pageTitle(t.notFound.title) };
 
 export default function NotFound() {
   return (

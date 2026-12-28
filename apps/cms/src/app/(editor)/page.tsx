@@ -1,8 +1,10 @@
+import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 // Imported here, on the server, so that `signOut` is registered on this route (login/page.tsx).
 import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
 import { requireUser } from '@/lib/auth/session';
+import { pageTitle } from '@/lib/page-title';
 import { createEditorClient } from '@/lib/supabase/server';
 import { listMyTenants } from '@/lib/tenant';
 import { getMark } from '@/modules/registry';
@@ -14,6 +16,8 @@ import { TopBar } from '@/ui/TopBar';
 import { Icon } from '@/ui/Icon';
 import { TenantMark } from '@/ui/TenantMark';
 import { Cloud } from '@/ui/Wordmark';
+
+export const metadata: Metadata = { title: pageTitle(t.tenants.title) };
 
 // Someone with no tenant may have been invited to one: an account just made from the invitation's
 // link, or one that came in through „Gleymt lykilorð?“ after the link had expired. A failure to ask is

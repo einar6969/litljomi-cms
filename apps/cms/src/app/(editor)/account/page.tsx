@@ -4,6 +4,7 @@ import { loadAccount } from '@/account/load';
 // Imported here, on the server, so that `signOut` is registered on this route (login/page.tsx).
 import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
+import { pageTitle } from '@/lib/page-title';
 import { createEditorClient } from '@/lib/supabase/server';
 import { listMyTenants } from '@/lib/tenant';
 import { getMark } from '@/modules/registry';
@@ -11,7 +12,7 @@ import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
 import { TopBar } from '@/ui/TopBar';
 
-export const metadata: Metadata = { title: `${t.account.title} | ${t.app.title}` };
+export const metadata: Metadata = { title: pageTitle(t.account.title) };
 
 // The account page outside a tenant: for someone with no tenant or several (the tenant picker's
 // sidebar leads here), and for the editor of a suspended tenant, whose pages are not shown. Inside

@@ -77,6 +77,12 @@ A sidebar (decision 105) whose top is the tenant's name in Bricolage, 26 px, wra
 
 Every page but the start page has `ui/PageHeader`: the way back where there is one, the title, one quiet line under it, and at the right what the page does. No name is said twice, and no kicker stands over the title. The pages are of three kinds: **dashboards** (the start page, „Tölfræði“), **collections** (the lists, the library, the trash) and **workspaces** (an entry, a single page, several pages in tabs).
 
+### The browser tab
+
+- **Every page is titled `{page} | Vefstjórn`,** the sign-in pages, the console and the pages shown for an error included. `{page}` is the page's name as its heading or the navigation has it; for an entry, its title, or „Án titils“. A page's name comes first, because a narrow tab shows little else. The tenant isn't named after it, nor an action before it („Breyta“), nor is there a mark for unsaved changes (Einar, 2026-12-28).
+- An entry's title changes in the tab when it has been saved, not as it is typed.
+- In code: `pageTitle` (`lib/page-title.ts`), through `tenantMetadata` or `consoleMetadata` where the page depends on who asks. A page without a title fails `lib/__tests__/page-title.test.ts`.
+
 ### Overlays
 
 What opens over a page is one of three kinds (`shape` of `ui/Dialog`; decision 104):

@@ -11,7 +11,7 @@ vi.mock('@/ui/KeepSessionFresh', () => ({ KeepSessionFresh: () => <i data-keep-s
 const KEEPER = '<i data-keep-session-fresh=""></i>';
 
 const { createEditorClient } = await import('@/lib/supabase/server');
-const { default: ConfirmPage, metadata } = await import('../page');
+const { default: ConfirmPage, generateMetadata } = await import('../page');
 const { t } = await import('@/i18n/is');
 
 const HASH = 'pkce_16b012167d533434e7798fb52bd2c600ea40eac016b347f9d5dd10f3';
@@ -119,8 +119,11 @@ describe('GET /auth/confirm', () => {
     expect(html).toContain(`>${t.confirm.submit}</button>`);
   });
 
-  it('sends no referrer, so the token hash in the URL is not passed on', () => {
-    expect(metadata.referrer).toBe('no-referrer');
+  it('sends no referrer, so the token hash in the URL is not passed on, and is titled as its heading', async () => {
+    const metadata = (query: Query) => generateMetadata({ searchParams: Promise.resolve(query) });
+    expect(await metadata({ token_hash: HASH, type: 'recovery' })).toEqual({ title: `${t.confirm.title} | Vefstjórn`, referrer: 'no-referrer' });
+    expect(await metadata({ token_hash: HASH, type: 'email_change' })).toEqual({ title: `${t.confirm.emailChangeTitle} | Vefstjórn`, referrer: 'no-referrer' });
+    expect(await metadata({})).toEqual({ title: `${t.confirm.title} | Vefstjórn`, referrer: 'no-referrer' });
   });
 });
 

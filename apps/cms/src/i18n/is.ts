@@ -2,9 +2,8 @@
 export const is = {
   app: {
     title: 'Litljómi vefstjórn',
-    // The browser title of a tenant's pages (Einar, 2026-11-16): `{page}` is the page's name,
-    // `{tenant}` the tenant's short name (the module's branding.shortName, else the tenant's name).
-    tenantTitle: '{page} | {tenant} Vefstjórn',
+    // The browser title of every page (Einar, 2026-12-28): `{page}` is the page's name.
+    pageTitle: '{page} | Vefstjórn',
     signOut: 'Skrá út',
     help: 'Hjálp',
     helpEmail: 'einsi@vefstjorn.is',

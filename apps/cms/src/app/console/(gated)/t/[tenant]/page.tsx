@@ -1,8 +1,10 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
+import { cache } from 'react';
 import { consoleAccess } from '@/lib/console-access';
 import { findTenant, tenantDetail, LIMIT } from '@/console/data';
 import { statusText, when } from '@/console/format';
+import { consoleMetadata } from '@/console/metadata';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { ConsoleFrame } from '../../../_components/ConsoleFrame';
@@ -10,18 +12,31 @@ import { ReleaseStatus } from '../../../_components/ReleaseStatus';
 import { Section } from '../../../_components/Section';
 import { TenantStatus } from '../../../_components/TenantStatus';
 
+type Props = { params: Promise<{ tenant: string }> };
+
+/** The tenant, read once per request for the page and its title. */
+const loadTenant = cache((slug: string) => findTenant(slug));
+
+// Named by the tenant, as its heading is. Below `aal2` nothing is read: the page goes to /console/mfa.
+export const generateMetadata = ({ params }: Props) =>
+  consoleMetadata(async (access) => {
+    if (access !== 'ok') return 'Console';
+    const found = await loadTenant((await params).tenant);
+    return found.ok ? (found.tenant?.name ?? null) : 'Console';
+  });
+
 /** A timestamp in the console's monospace. */
 const time = (value: string | null) => <span className="mono">{when(value)}</span>;
 
 // A layout is not the boundary: the page checks access itself before it reads (§4.4). An unknown
 // slug is a 404, as for anyone who may not see the tenant.
-export default async function ConsoleTenantPage({ params }: { params: Promise<{ tenant: string }> }) {
+export default async function ConsoleTenantPage({ params }: Props) {
   const access = await consoleAccess();
   if (access === 'none') notFound();
   if (access === 'needs_mfa') redirect('/console/mfa');
 
   const { tenant: slug } = await params;
-  const found = await findTenant(slug);
+  const found = await loadTenant(slug);
   if (!found.ok) {
     return (
       <ConsoleFrame>

@@ -1,12 +1,15 @@
 import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import { consoleAccess } from '@/lib/console-access';
+import { consoleMetadata } from '@/console/metadata';
 import { latestReleases, listTenants, type Release, type Tenant } from '@/console/data';
 import { Notice } from '@/ui/Notice';
 import { ConsoleFrame } from '../_components/ConsoleFrame';
 import { ReleaseStatus } from '../_components/ReleaseStatus';
 import { Section } from '../_components/Section';
 import { TenantStatus } from '../_components/TenantStatus';
+
+export const generateMetadata = () => consoleMetadata(() => 'Console');
 
 // A layout is not the boundary and may not rerun on soft navigation: the page checks access itself
 // before it reads (§4.4). The views return nothing below aal2 in any case (§4.5).

@@ -3,6 +3,7 @@ import type { Metadata } from 'next';
 import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
 import { requireUser } from '@/lib/auth/session';
+import { pageTitle } from '@/lib/page-title';
 import { createEditorClient } from '@/lib/supabase/server';
 import { pendingInvitationsOfVisitor } from '@/privileged/editors/editors-route';
 import { AuthFrame } from '@/ui/AuthFrame';
@@ -11,7 +12,7 @@ import { KeepSessionFresh } from '@/ui/KeepSessionFresh';
 import { SignOutForm } from '@/ui/SignOutForm';
 import { acceptInvitationAction } from './actions';
 
-export const metadata: Metadata = { title: `${t.invitation.title} | ${t.app.title}` };
+export const metadata: Metadata = { title: pageTitle(t.invitation.title) };
 
 /**
  * The invited person's page (decision 94): which site they are invited to edit, and „Samþykkja boð“.

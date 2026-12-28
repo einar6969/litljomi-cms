@@ -7,6 +7,7 @@ import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // (app/login/page.tsx registers it).
 import { signOut } from '@/app/login/actions';
 import { t } from '@/i18n/is';
+import { entryName, pageTitle } from '@/lib/page-title';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
@@ -158,12 +159,20 @@ export function EntryForm({
     setGeneration((g) => g + 1);
   }, []);
   const [store] = useState(() => unsavedStore(userId));
+  // The entry's name as this form last saved it, or took it from a newer version: what the browser
+  // title says from then on (`browserTitle`), and how many times that has happened. Null until then:
+  // the page's own title is right.
+  const [saved, setSaved] = useState<{ title: string; count: number } | null>(null);
+  const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), count: (last?.count ?? 0) + 1 })), [titleKey]);
   const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown) =>
     noteSave(
       id,
       saveDraftAction(id, version, values, userId).then((result) => {
         // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
-        if (result.ok) noteVersion(id, result.version);
+        if (result.ok) {
+          noteVersion(id, result.version);
+          nameSaved(values as Record<string, unknown>);
+        }
         return result;
       }),
     ),
@@ -183,8 +192,10 @@ export function EntryForm({
   const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored';
   const reloadTheirs = useCallback(() => {
     const theirs = takeTheirs();
-    if (theirs !== null) replaceValues(theirs);
-  }, [takeTheirs, replaceValues]);
+    if (theirs === null) return;
+    replaceValues(theirs);
+    nameSaved(theirs);
+  }, [takeTheirs, replaceValues, nameSaved]);
   const change = useCallback(
     (key: string, value: unknown) => {
       const next = { ...latest.current };
@@ -200,8 +211,14 @@ export function EntryForm({
   // Whether the publish panel says the entry is on the site or on its way there (H2).
   const [onSite, setOnSite] = useState(published);
 
-  const typedTitle = data[titleKey];
-  const title = typeof typedTitle === 'string' && typedTitle.trim() !== '' ? typedTitle : t.entries.untitled;
+  const title = entryName(data[titleKey]);
+  // The browser title follows the entry's title as it is saved, never as it is typed. A single page,
+  // and an introduction above its list, are named by their place in the navigation, which no save
+  // changes. The browser reads the first <title> in the head, where React puts one as it is mounted,
+  // and takes it away with the form; the page's own is left alone, so the next page's title is never
+  // this one. A new element for each save (`key`): the page's own may have been mounted again since,
+  // ahead of this one, by a link to this same entry with another query (Next.js keys its head by it).
+  const browserTitle = saved !== null && frame === 'entry' && !inline ? <title key={saved.count}>{pageTitle(saved.title)}</title> : null;
   const fieldsByKey = useMemo(() => new Map(fields.map((f) => [f.key, f])), [fields]);
   const titleField = fixedHeading === undefined ? fieldsByKey.get(titleKey) : undefined;
   // Without sections from the page: one part with every field but the title in the heading.
@@ -472,6 +489,7 @@ export function EntryForm({
   return (
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
+        {browserTitle}
         {header}
         <EditorBar
           {...actions}

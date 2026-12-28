@@ -1,8 +1,11 @@
 import type { Metadata } from 'next';
+import { t } from '@/i18n/is';
+import { pageTitle } from '@/lib/page-title';
 import { RefreshSession } from './RefreshSession';
 
 // `next` may be the confirm page's link, with its token hash: no Referer passes it on.
-export const metadata = { referrer: 'no-referrer' } satisfies Metadata;
+// The page shows nothing and goes on by itself, back to the page or to sign in.
+export const metadata = { title: pageTitle(t.login.title), referrer: 'no-referrer' } satisfies Metadata;
 
 type Props = { searchParams: Promise<{ next?: string | string[] }> };
 
