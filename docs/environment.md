@@ -257,7 +257,7 @@ Any other is a finding: fix it, or put it to Einar. Accepting one is his, and ad
 
 ## 6. Mail
 
-Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values. Without the `CMS_ALERT_*` variables no mail is sent, and such an invitation says that it couldn't be sent; `CMS_NOTIFY_EMAIL_FROM` alone enables nothing.
+Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, user `apikey`, password a SendGrid key restricted to **Mail Send**, and the sender below. The CMS's own mails use SendGrid too, through the `CMS_ALERT_*` and `CMS_NOTIFY_EMAIL_FROM` variables (section 9). Vercel doesn't show their values. Without the `CMS_ALERT_*` variables the CMS sends no mail, and an invitation to an address that already has an account says that it couldn't be sent; `CMS_NOTIFY_EMAIL_FROM` alone enables nothing.
 
 **The addresses (decision 112).** iCloud receives mail for `vefstjorn.is`; SendGrid sends for it.
 
