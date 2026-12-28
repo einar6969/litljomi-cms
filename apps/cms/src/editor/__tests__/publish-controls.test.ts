@@ -293,19 +293,31 @@ describe('publishControls: what the lines say themselves (the strip steps aside 
 describe('publishControls: nothing on the site, or gone from it, before its proof (§7.4)', () => {
   const before = { release_number: null, release_status: null } as const;
   const away = (patch: Partial<PublicationStatusRow>) => row({ action: 'unpublish', requested_at: '2026-12-28T10:00:00Z', ...patch });
-  it('a withdrawal on its way or retried keeps the version that was published, with the mark', () => {
-    // Until a withdrawal is final the entry is still published (usePublication applies it then).
-    const going = of(away({ status: 'pending', ...before }), { publishing: true });
+  it('a withdrawal not yet decided keeps a version only the site confirmed, with the mark; else nothing', () => {
+    // Asked, not committed: the version the site confirmed stands; nothing where none was confirmed.
+    const going = of(away({ status: 'pending', ...before }), { publishing: true, siteRow: row() });
     expect(going.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, mark: { label: c.onTheWay } });
-    const retried = of(away({ sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true }));
-    expect(retried.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, mark: { label: c.retrying } });
-    expect(retried.site.value).not.toContain(t.publish.removed);
+    expect(of(away({ status: 'pending', ...before }), { publishing: true }).site).toMatchObject({ value: '', mark: { label: c.onTheWay } });
+    expect(of(away({ status: 'pending', ...before }), { publishing: true, siteRow: omitted }).site.value).toBe('');
+    // Committed and retried: the hook knows nothing of the site behind it (siteRow null).
+    const retried = of(away({ sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true }), { published: false });
+    expect(retried.site).toMatchObject({ value: '', mark: { label: c.retrying } });
   });
-  it('a withdrawal is applied to the draft at its commit: „Birta“ and „Ekki birt“, while the site keeps what was published', () => {
+
+  it('while a new publish has not reached its commit, a version only the site confirmed: never one left out', () => {
+    const pending = row({ status: 'pending', ...before, sites_notified: 0, sites_live_ok: 0 });
+    expect(of(pending, { publishing: true, siteRow: omitted }).site).toMatchObject({ value: '', mark: { label: c.onTheWay } });
+    expect(of(pending, { publishing: true, siteRow: null }).site.value).toBe('');
+    expect(of(pending, { publishing: true, siteRow: row() }).site.value).toBe(`Útgáfan frá ${t.overview.yesterday} kl. 14:37`);
+    // This page's own request without its row yet: the same.
+    expect(of(null, { request: IN_PROGRESS, publishing: true, siteRow: omitted }).site.value).toBe('');
+  });
+  it('a withdrawal is applied to the draft at its commit: „Birta“ and „Ekki birt“', () => {
     const x = of(away({ sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true }), { published: false });
     expect(x.draft.value).toBe(t.publish.none);
     expect(x.action).toBe('publish');
-    expect(x.site).toMatchObject({ value: `Útgáfan frá ${t.overview.yesterday} kl. 14:37`, summary: `${t.overview.yesterday} kl. 14:37`, mark: { label: c.retrying } });
+    // The site's line: nothing is known of the site behind an undecided withdrawal, so no version.
+    expect(x.site).toMatchObject({ value: '', summary: '', mark: { label: c.retrying } });
     expect(x.pill.label).toBe(c.pill.retrying);
   });
 
@@ -343,5 +355,17 @@ describe('publishControls: nothing on the site, or gone from it, before its proo
   it('a republish committed while the history has not caught up gives the new time', () => {
     const x = of(row({ requested_at: TODAY, sites_live_ok: 0 }), { publishedAt: YESTERDAY });
     expect(x.site.value).toBe(`Útgáfan frá ${t.overview.today} kl. 09:14`);
+  });
+});
+
+describe('publishControls: the strip on a phone', () => {
+  it('steps aside only where the foot says the same failure', () => {
+    expect(of(exhausted).noted).toBe(true);
+    expect(of(omitted).noted).toBe(true);
+    // Changes typed since: the foot says „Birting sendir nýju útgáfuna á vefinn.“, the strip the failure.
+    expect(of(exhausted, { changed: true }).noted).toBe(false);
+    // A publish or a send again that failed before its commit: the strip names it.
+    expect(of(row({ status: 'failed', release_number: null, release_status: null }), { changed: true }).noted).toBe(false);
+    expect(of(row({ action: 'redeliver', status: 'failed', release_number: null, release_status: null })).noted).toBe(false);
   });
 });

@@ -87,6 +87,12 @@ export type Controls = {
    * every width where the lines are not in view, steps aside where they are (the column).
    */
   lined: boolean;
+  /**
+   * The phone's line under its summary says that same failure (a delivery not confirmed or left out,
+   * nothing typed since): the strip steps aside below 1024 px too. A publish or a send again that failed
+   * before its commit keeps the strip there, which names it.
+   */
+  noted: boolean;
 };
 
 /** What the site's state is, as the site line and the pill read it. */
@@ -177,23 +183,26 @@ export function publishControls(input: ControlsInput): Controls {
   const redeliverAgain = redeliverEnded && row.status === 'failed' && kind !== 'leftOut';
   const retry = sendAgain && published && !changed && (deliveryGivenUp || redeliverAgain);
 
-  // What visitors see. Never the time of a version left out of the release, nor any version when nothing
-  // of the site is known; „Tekið af vef“ only once the withdrawal is confirmed, and until then what was
-  // published, with the mark saying where the withdrawal stands.
-  const when = siteWhen(input, known);
+  // What visitors see. A version's time only from what is known of the site: this publish's own
+  // committed version (on its way, retried or given up on, with its mark), or a decided one. Never a
+  // version left out of the release, nor any while nothing of the site is known; and while a request
+  // has not reached its commit, or a withdrawal is undecided, only a version the site confirmed. „Tekið
+  // af vef“ only once the withdrawal is confirmed. Otherwise nothing, with the mark.
+  const preCommit = row === null ? request !== null && request.tone === 'pending' : row.status === 'pending' || row.status === 'validating';
+  const withdrawal = known !== null && known.action === 'unpublish' && kind !== 'removed';
+  const siteConfirmed = siteRow !== null && siteRow.action !== 'unpublish' && displayState(siteRow).label === t.publish.live;
+  const timeKnown = kind !== 'leftOut' && !unknown && (preCommit || withdrawal ? siteConfirmed : true);
+  const when = timeKnown ? siteWhen(input, preCommit || withdrawal ? siteRow : known) : '';
   const version = when === '' ? '' : c.version.replace('{when}', when);
-  const withdrawing = !published && known !== null && known.action === 'unpublish' && kind !== null && kind !== 'removed';
   const siteValue =
-    kind === 'leftOut' || unknown
-      ? ''
-      : published || withdrawing
+    kind === 'removed' && known
+      ? `${t.publish.removed} ${siteTime(known.requested_at, now)}`
+      : timeKnown && (published || withdrawal)
         ? version
-        : kind === 'removed' && known
-          ? `${t.publish.removed} ${siteTime(known.requested_at, now)}`
-          : everPublished
-            ? ''
-            : c.notOnSite;
-  const summary = siteValue === '' ? '' : published || withdrawing ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
+        : !published && !everPublished
+          ? c.notOnSite
+          : '';
+  const summary = siteValue === '' ? '' : version !== '' && siteValue === version ? when : siteValue.charAt(0).toLowerCase() + siteValue.slice(1);
 
   // The draft. A publish that failed before its commit is said here, where nothing changed.
   const failedPublish = row !== null && row.status === 'failed' && row.action === 'publish';
@@ -218,7 +227,7 @@ export function publishControls(input: ControlsInput): Controls {
     site: {
       value: siteValue,
       summary,
-      muted: (!published && !withdrawing) || siteValue === '',
+      muted: siteValue === '' || siteValue !== version,
       mark: kind && kind !== 'removed' ? MARKS[kind] : unknown && loaded ? { label: c.notConfirmed, tone: 'neutral' } : null,
       detail: siteDetail,
       retry,
@@ -228,6 +237,7 @@ export function publishControls(input: ControlsInput): Controls {
     pill: pillOf(kind, loaded, published, everPublished, changed),
     note: draftDetail ?? (siteDetail?.tone === 'error' ? siteDetail : null),
     lined: request?.tone === 'error' && (ownFailure || failedPublish || redeliverEnded),
+    noted: request?.tone === 'error' && ownFailure && siteDetail !== null && (draftDetail ?? siteDetail) === siteDetail,
   };
 }
 

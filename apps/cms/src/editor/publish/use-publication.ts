@@ -205,14 +205,13 @@ export function usePublication({
   const [row, setRow] = useState<PublicationStatusRow | null>(initialStatus ?? null);
   // What the site was last known to show, for when a later request ends before its commit and so says
   // nothing of it: the last committed request this page read, if its state was decided; null when
-  // that one was still undecided, or none was read (the view shows only the newest request, and no
-  // read gives the latest committed one: then nothing of the site is known, and nothing is said).
+  // that one was still undecided, none was read (the view shows only the newest request, and no read
+  // gives the latest committed one), or this page has sent a request since: then nothing of the site
+  // is known, and nothing is said of it.
   const [siteRow, setSiteRow] = useState<PublicationStatusRow | null>(() =>
     initialStatus && initialStatus.status === 'committed' && isFinal(displayState(initialStatus)) ? initialStatus : null,
   );
-  // The last committed request read was still undecided: the status is read on, even after a newer
-  // request that ended before its commit.
-  const siteOpenRef = useRef(initialStatus != null && initialStatus.status === 'committed' && !isFinal(displayState(initialStatus)));
+
   // False until a status read has answered, the server's or this page's own: until then nothing is
   // claimed (probe §14, 10).
   const [loaded, setLoaded] = useState(initialStatus !== undefined);
@@ -306,10 +305,10 @@ export function usePublication({
       if (cancelled) return;
       const waitingFor = awaitingRef.current;
       const nextState = next ? displayState(next, { fieldLabels: labelsRef.current }) : null;
-      if (next && next.status === 'committed') siteOpenRef.current = !isFinal(nextState!);
-      const endedBeforeCommit = next != null && next.status !== 'committed' && next.status !== 'pending' && next.status !== 'validating';
-      const settled =
-        next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!) && !(endedBeforeCommit && siteOpenRef.current);
+      // A request that ended before its commit is final, and the reading stops: the view shows only the
+      // newest request, so a committed one still undecided behind it can't be followed, and the site is
+      // then unknown (`siteRow` null), which is what the controls say.
+      const settled = next === null ? waitingFor === null : next !== undefined && answers(next, waitingFor) && isFinal(nextState!);
       // A publish (or a send again) is decided at its commit: the entry is published at its version
       // from then on, while the reading goes on until the site's proof (stage 6: a republish reads
       // „Engar óbirtar breytingar“ while on its way, and a first publish is no longer „Aldrei birt“).
@@ -383,6 +382,8 @@ export function usePublication({
   const sendingRef = useRef(false);
   const send = useCallback(
     async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null, action: RequestAction = 'publish'): Promise<boolean> => {
+      // Truth first: from here what the site last showed may change, so it is no longer claimed.
+      setSiteRow(null);
       setBusy(true);
       setSending(action);
       setNotice(null);
