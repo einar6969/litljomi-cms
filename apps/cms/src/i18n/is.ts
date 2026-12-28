@@ -349,7 +349,7 @@ export const is = {
     linkCopied: 'Slóð afrituð',
     // Phase C copy batch (DRAFT until Einar approves it): the entry's bar.
     bar: {
-      history: 'Birting og fyrri birtingar',
+      history: 'Birting og fyrri útgáfur',
       more: 'Meira',
     },
     statuses: {
