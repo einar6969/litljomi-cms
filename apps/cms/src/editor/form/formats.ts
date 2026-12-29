@@ -15,16 +15,19 @@ export function looksLikeEmail(value: string): boolean {
  * between them, and one + at the front at most, which may stand inside the first bracket. Seven digits
  * or more (an Icelandic number, with or without +354) and at most fifteen (the longest an
  * international number can be). Three- and four-digit numbers (112, 1700) pass too. A field may hold
- * several numbers, parted by „/“, a comma, a semicolon or „og“: each is read for itself. An extension
- * after a number is not understood, and gets the notice.
+ * several numbers, parted by „/“, a comma, a semicolon or „og“: each is read for itself, and each needs
+ * seven digits or more, so that one number mistyped („555/1234“) is not taken for two short ones. An
+ * extension after a number is not understood, and gets the notice.
  */
 export function looksLikePhone(value: string): boolean {
-  return value.split(/[/,;]|(?<=\s)og(?=\s)/).every(isPhoneNumber);
+  const parts = value.split(/[/,;]|(?<=\s)og(?=\s)/);
+  return parts.every((part) => isPhoneNumber(part, parts.length === 1));
 }
 
-function isPhoneNumber(part: string): boolean {
+/** `alone`: the field's one number, which may be a three- or four-digit one. */
+function isPhoneNumber(part: string, alone: boolean): boolean {
   const s = part.trim();
   if (!/^(\(\s*\+|\+)?[\d\s().\u2010-\u2013-]+$/.test(s)) return false;
   const digits = s.replace(/\D/g, '').length;
-  return digits === 3 || digits === 4 || (digits >= 7 && digits <= 15);
+  return (alone && (digits === 3 || digits === 4)) || (digits >= 7 && digits <= 15);
 }

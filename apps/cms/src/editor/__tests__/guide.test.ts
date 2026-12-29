@@ -169,7 +169,7 @@ describe('formats notify, they never refuse (WR-06)', () => {
 
   it('a phone number: Icelandic with or without +354, spaces and hyphens, and international ones', () => {
     for (const ok of ['5551234', '555 1234', '555-1234', '+354 555 1234', '+3545551234', '00354 555 1234', '(555) 1234', '+44 20 7946 0958', '+1 (212) 555-0100', '112', '1700', ' 555 1234 ', '(+354) 555 1234', '555–1234', '555‐1234', '555 1234 / 555 5678', '555 1234, 555 5678', '555 1234; 555 5678', '555 1234 og 555 5678', '+354 555 1234/+354 555 5678']) expect(looksLikePhone(ok), ok).toBe(true);
-    for (const slip of ['555 123', '55512', 'sími 555 1234', '555 1234 innanhúss 12', '5551234a', '+', '++354 555 1234', '1234567890123456', 'jon@example.is', '555 1234 /', '555 1234 / 55512', '555 1234 og sími', '((+354 555 1234']) expect(looksLikePhone(slip), slip).toBe(false);
+    for (const slip of ['555 123', '55512', 'sími 555 1234', '555 1234 innanhúss 12', '5551234a', '+', '++354 555 1234', '1234567890123456', 'jon@example.is', '555 1234 /', '555 1234 / 55512', '555 1234 og sími', '((+354 555 1234', '555/1234', '555,1234', '555;1234', '112 / 1700', '555 1234 / 112']) expect(looksLikePhone(slip), slip).toBe(false);
   });
 
   it('a value that looks wrong gets a patient notice; an empty one and a plain text field get none', () => {
