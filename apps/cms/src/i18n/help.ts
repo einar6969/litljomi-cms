@@ -106,7 +106,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Þar er hver birt útgáfa, með því sem breyttist og hver birti. Aðeins birtar útgáfur eru geymdar, ekki hver vistun.',
       'Veldu útgáfu til að bera hana saman við það sem er á vefnum núna.',
       '„{editor.history.restore}“ setur útgáfuna í uppkastið. Ef óbirtar breytingar hverfa við það segir glugginn hverjar þær eru og hnappurinn heitir „{editor.history.replace}“.',
-      'Óbirtar breytingar sem hverfa við endurheimt koma ekki aftur.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16.
+      'Uppkast sem víkur er geymt í sjö daga undir „{editor.history.title}“ og hægt er að taka það aftur.',
       'Endurheimt breytir ekki vefnum. Birtu færsluna til að setja útgáfuna þangað.',
     ],
   },

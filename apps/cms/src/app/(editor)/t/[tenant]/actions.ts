@@ -7,6 +7,7 @@ import { compareRevision, type CompareRevisionResult } from '@/editor/server/com
 import { authOrError, failureAmong, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
 import { gapsOf, type Gap } from '@/editor/publish/gaps';
+import { compareReplaced, takeBackDraft, type CompareReplacedResult, type TakeBackDraftResult } from '@/editor/server/replaced-drafts';
 import { restoreRevision, type RestoreRevisionResult } from '@/editor/server/restore-revision';
 import { openSingleton, type OpenSingletonResult } from '@/editor/server/singleton';
 import { updateDraftSchema, type UpdateDraftSchemaResult } from '@/editor/server/update-draft-schema';
@@ -34,7 +35,7 @@ export type LoadDraftResult =
   | { ok: true; version: number; data: Record<string, unknown> }
   | { ok: false; code: 'auth' | 'invalid' | 'error' };
 
-export type { CompareRevisionResult, RestoreRevisionResult, UpdateDraftSchemaResult };
+export type { CompareReplacedResult, CompareRevisionResult, RestoreRevisionResult, TakeBackDraftResult, UpdateDraftSchemaResult };
 
 /**
  * Creates an entry and its empty draft in a tenant the editor is a member of. The tenant comes
@@ -208,6 +209,42 @@ export async function restoreRevisionAction(id: string, revisionId: string, expe
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { ok: false, code: 'auth' };
     return await restoreRevision(client, args.data.id, args.data.revisionId, args.data.expectedVersion, args.data.expectedSchemaVersion);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * What taking a replaced draft back would do (§5.5): the copy beside the draft, each as a save would store
+ * it now (`compareReplaced`). Read with the editor's session; it saves nothing. The browser sends only the
+ * entry and the copy's id.
+ */
+export async function compareReplacedAction(id: string, replacedId: string): Promise<CompareReplacedResult> {
+  const args = z.object({ id: entryId, replacedId: z.uuid() }).safeParse({ id, replacedId });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await compareReplaced(client, args.data.id, args.data.replacedId);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * Takes a replaced draft back into the draft (§5.5; `takeBackDraft`). The browser sends only the entry,
+ * the copy and the two versions its comparison was made at, never data: a draft or a schema that changed
+ * since is `version_conflict`.
+ */
+export async function takeBackDraftAction(id: string, replacedId: string, expectedVersion: number, expectedSchemaVersion: number): Promise<TakeBackDraftResult> {
+  const args = z
+    .object({ id: entryId, replacedId: z.uuid(), expectedVersion: draftVersion, expectedSchemaVersion: draftVersion })
+    .safeParse({ id, replacedId, expectedVersion, expectedSchemaVersion });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await takeBackDraft(client, args.data.id, args.data.replacedId, args.data.expectedVersion, args.data.expectedSchemaVersion);
   } catch {
     return { ok: false, code: 'error' };
   }

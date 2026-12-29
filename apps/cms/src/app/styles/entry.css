@@ -1015,6 +1015,11 @@
     padding: 12px 0;
   }
 
+  /* A replaced draft: its name says when, so it has no column for the time. */
+  .rev[data-draft] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   /* A withdrawal: on grey a little wider than the column, with nothing to open. */
   .rev[data-off] {
     margin: 0 -10px;

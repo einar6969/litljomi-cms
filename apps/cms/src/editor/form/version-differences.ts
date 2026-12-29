@@ -264,7 +264,7 @@ const lines = (...all: (string | null)[]): string | null => all.filter((line) =>
  * What the version refers to that isn't there, each picture, document and entry once. A file whose
  * picture couldn't be shown is there, and isn't counted.
  */
-export function missingLines(c: Compared, now: Date): Missing {
+export function missingLines(c: Pick<Compared, 'version' | 'files' | 'entries'>, now: Date): Missing {
   const refs = refsOf(c.version);
   const images = [...new Set(refs.images.map((i) => i.id))].map((id) => c.files[id]);
   const documents = [...new Set(refs.documents)].map((id) => c.files[id]);

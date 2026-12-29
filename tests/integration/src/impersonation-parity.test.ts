@@ -1,5 +1,5 @@
 // A14: pgTAP impersonation (role plus request.jwt.claims inside a transaction,
-// spec §8.5) reproduces PostgREST (spec §11.1; plan Task 12). Twelve
+// spec §8.5) reproduces PostgREST (spec §11.1; plan Task 12). Fourteen
 // representative allow and deny cases from Tasks 5–11 run twice: through the
 // Data API with a real session or key, and through a database connection
 // impersonating the same role the way the pgTAP helpers and PostgREST do. Both
@@ -10,11 +10,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { anonClient, editorClient, secretClient } from './clients.ts';
 import { DEMO_SITE, TENANT, type PersonaName } from './fixtures.ts';
-import { closeAll, closeClient, pgAs } from './sql.ts';
+import { closeAll, closeClient, ownerQuery, pgAs } from './sql.ts';
 
 type Caller = PersonaName | 'anon' | 'service';
 type Outcome = { ok: true; value: unknown } | { ok: false; code: string | undefined; message: string | undefined };
-type Context = { labakEntry: string; demoEntry: string };
+type Context = { labakEntry: string; demoEntry: string; demoCopy: string };
 type Case = {
   name: string;
   as: Caller;
@@ -45,6 +45,11 @@ const PARITY_CASES: Case[] = [
     args: () => ({ p_tenant_id: TENANT.labak, p_type: 'news' }), expected: denied('P0001', 'not_found') },
   { name: 'revoked member saves a draft', as: 'revoked', rpc: 'save_draft',
     args: (c) => draftArgs(c.labakEntry), expected: denied('P0001', 'not_found') },
+  // Replaced drafts (20261230111000): a copy is a document, held to its tenant.
+  { name: 'editor reads another tenant\'s replaced draft', as: 'editor_labak', rpc: 'replaced_draft_by_id',
+    args: (c) => ({ p_id: c.demoCopy }), expected: { ok: true, value: null } },
+  { name: 'editor takes another tenant\'s replaced draft back into it', as: 'editor_labak', rpc: 'take_back_draft',
+    args: (c) => ({ ...draftArgs(c.demoEntry), p_replaced_id: c.demoCopy, p_preview_detail: null }), expected: denied('P0001', 'not_found') },
   { name: 'editor of demo requests publication of a labak entry', as: 'editor_demo', rpc: 'request_publish',
     args: (c) => ({ p_entry_id: c.labakEntry, p_expected_draft_version: 1 }), expected: denied('P0001', 'not_found') },
   { name: 'editor registers an asset outside its path', as: 'editor_labak', rpc: 'register_asset',
@@ -114,7 +119,8 @@ async function viaSql(c: Case, ctx: Context): Promise<Outcome> {
 // the function, so to_jsonb(r) is {"<function name>": value}; unwrap takes the
 // value. (A function returning a composite yields its columns instead, and is
 // kept whole.)
-const unwrap = (v: Record<string, unknown>) => {
+const unwrap = (v: Record<string, unknown> | null) => {
+  if (v === null) return null; // a jsonb function that answered null
   const values = Object.values(v);
   return values.length === 1 ? values[0] : v;
 };
@@ -128,11 +134,17 @@ describe('A14: SQL impersonation and PostgREST agree', () => {
     expect(demo.error).toBeNull();
     ctx.labakEntry = labak.data as string;
     ctx.demoEntry = demo.data as string;
+    const [copy] = await ownerQuery<{ id: string }>(
+      `insert into cms.replaced_drafts (tenant_id, entry_id, draft_version, schema_version, data, reason, saved_at)
+       values ($1, $2, 1, 1, '{"title": "demo"}', 'conflict', now()) returning id`,
+      [TENANT.demo, ctx.demoEntry],
+    );
+    ctx.demoCopy = copy!.id;
   });
   afterAll(closeAll);
 
-  it('has 12 cases', () => {
-    expect(PARITY_CASES).toHaveLength(12);
+  it('has 14 cases', () => {
+    expect(PARITY_CASES).toHaveLength(14);
   });
 
   it.each(PARITY_CASES.map((c) => [c.name, c] as const))('SQL impersonation and REST agree: %s', async (_name, c) => {

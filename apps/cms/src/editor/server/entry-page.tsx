@@ -13,6 +13,7 @@ import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
+import { readReplaced } from '@/editor/replaced';
 import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
 import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
@@ -96,6 +97,8 @@ type EditorProps = {
   loaded: LoadedEntry;
   /** What the address says was restored (`RESTORED_PARAM`), as it stands there: a version's id after a restore. */
   restored: unknown;
+  /** The same for a replaced draft that was taken back (`TAKEN_PARAM`): the copy's id. */
+  taken?: unknown;
 };
 
 /**
@@ -104,14 +107,19 @@ type EditorProps = {
  * form; off when it can't be read), which an image's panel words its focal point by, and whether
  * „Reyna aftur“ may send again (the switch `send_again`, the same way).
  */
-async function readForm({ tenant, type, client, userId, loaded, restored }: EditorProps) {
+async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
+    // A read that fails takes nothing from the form: the history asks again as it opens.
+    readReplaced(client, tenant.id, entryId).catch((error: unknown) => {
+      console.error('[editor] the replaced drafts could not be read:', error instanceof Error ? error.message : 'unknown error');
+      return [];
+    }),
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
   return {
@@ -132,6 +140,9 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     history,
     // Only one of the entry's own versions, by its own time: anything else in the address says nothing.
     restored: (typeof restored === 'string' && history?.items.find((item) => item.revision_id === restored)?.at) || null,
+    replaced,
+    // Only one of the entry's own that is still kept, by its own time.
+    taken: (typeof taken === 'string' && replaced.find((copy) => copy.id === taken)?.saved_at) || null,
     initialStatus,
     // „Opna á vef“ where the entry has no address of its own.
     siteHome: siteBase,
@@ -148,7 +159,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
  * compact frame. Nothing is created by looking: without an entry it offers to start one. A read that
  * fails leaves the list as it is, with a way to the introduction's own page.
  */
-export async function introEditor({ tenant, type, client, userId, intro, restored }: Omit<EditorProps, 'loaded'> & { intro: StructureIntro }): Promise<ReactElement> {
+export async function introEditor({ tenant, type, client, userId, intro, restored, taken }: Omit<EditorProps, 'loaded'> & { intro: StructureIntro }): Promise<ReactElement> {
   const href = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   try {
     const id = await liveSingletonId(client, tenant.id, type.name);
@@ -156,7 +167,7 @@ export async function introEditor({ tenant, type, client, userId, intro, restore
     // Only an entry marked a singleton is the page (as at its own address): else the action answers.
     if (!loaded || loaded.entry.status === 'archived' || loaded.entry.singleton !== true) return <StartIntro tenantSlug={tenant.slug} type={type.name} label={intro.label} />;
     if (loaded.entry.schema_version < type.version) return <IntroNotOpen label={intro.label} href={href} />;
-    const form = await readForm({ tenant, type, client, userId, loaded, restored });
+    const form = await readForm({ tenant, type, client, userId, loaded, restored, taken });
     return <CurrentEntryForm key={loaded.id} {...form} fixedHeading={intro.label} inline={{ publish: intro.publish }} />;
   } catch (error) {
     unstable_rethrow(error);
@@ -183,7 +194,7 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
  * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older
  * version, what is shown instead. Nothing here depends on the address it is shown at.
  */
-export async function entryEditor({ tenant, type, client, userId, loaded, restored }: EditorProps): Promise<ReactElement> {
+export async function entryEditor({ tenant, type, client, userId, loaded, restored, taken }: EditorProps): Promise<ReactElement> {
   const { id: entryId, entry } = loaded;
   // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
   const trashed = entry.status === 'archived';
@@ -194,7 +205,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const [form, workspace, shortcuts] = outdated || trashed
     ? [null, null, []]
     : await Promise.all([
-        readForm({ tenant, type, client, userId, loaded, restored }),
+        readForm({ tenant, type, client, userId, loaded, restored, taken }),
         readWorkspace(client, tenant, manifest, type.name),
         readShortcuts(client, tenant, manifest, type),
       ]);

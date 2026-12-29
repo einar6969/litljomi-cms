@@ -9,6 +9,7 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { HistoryItem, HistoryPage } from '../history';
 import { siteTime, versionTime } from '../publish/controls';
+import { TAKEN_PARAM } from '../replaced';
 import { RESTORED_PARAM } from '../revisions';
 import { ComparedField, LostField, type FieldFetch } from './ComparedField';
 import type { FieldDescriptor } from './descriptors';
@@ -64,6 +65,7 @@ type Restore = 'idle' | 'restoring' | 'done' | 'conflict' | 'auth' | 'error';
 function reopenRestored(revisionId: string) {
   const url = new URL(window.location.href);
   url.searchParams.set(RESTORED_PARAM, revisionId);
+  url.searchParams.delete(TAKEN_PARAM);
   window.location.assign(url.toString());
 }
 
@@ -264,7 +266,7 @@ export function VersionComparison(props: VersionComparisonProps) {
   );
 }
 
-function Loading() {
+export function Loading() {
   return (
     <div className="vc-loading">
       <p role="status" className="help">
@@ -278,7 +280,7 @@ function Loading() {
 }
 
 /** No comparison, and so no restore: why, and what can be done about it. */
-function Unread({ code, again }: { code: 'cannot' | 'auth' | 'error'; again: () => void }) {
+export function Unread({ code, again }: { code: 'cannot' | 'auth' | 'error'; again: () => void }) {
   if (code === 'cannot') return <Notice role="alert">{h.cannot}</Notice>;
   return (
     <div className="vc-stack">
@@ -290,14 +292,14 @@ function Unread({ code, again }: { code: 'cannot' | 'auth' | 'error'; again: () 
   );
 }
 
-const SignIn = () => (
+export const SignIn = () => (
   <a href="/login" target="_blank" rel="noreferrer" className={linkButtonClasses('ink')} data-act="">
     {t.editor.signIn}
   </a>
 );
 
 /** The foot's one button. Off, it keeps the focus and does nothing. */
-function Act({ off = false, describedBy, onClick, children }: { off?: boolean; describedBy?: string; onClick: () => void; children: ReactNode }) {
+export function Act({ off = false, describedBy, onClick, children }: { off?: boolean; describedBy?: string; onClick: () => void; children: ReactNode }) {
   return (
     <Button variant="ink" data-act="" aria-disabled={off || undefined} aria-describedby={describedBy} onClick={off ? undefined : onClick}>
       {children}
@@ -393,7 +395,7 @@ function Foot({ tenantSlug, compared, lost, nothing, restore, waiting, again, ru
   return <div className="vc-stack vc-foot">{content}</div>;
 }
 
-function Before({ tenantSlug, compared, lost }: { tenantSlug: string; compared: Compared; lost: number }) {
+export function Before({ tenantSlug, compared, lost }: { tenantSlug: string; compared: Pick<Compared, 'dropsFields' | 'version' | 'files' | 'entries'>; lost: number }) {
   const missing = useMemo(() => missingLines(compared, new Date()), [compared]);
   return (
     <>

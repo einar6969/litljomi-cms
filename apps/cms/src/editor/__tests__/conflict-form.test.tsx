@@ -5,6 +5,7 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
+import type { ReplacedDraft } from '../replaced';
 import type { VersionComparisonProps } from '../form/VersionComparison';
 import { historyPage, version } from './history-fixtures';
 
@@ -71,6 +72,10 @@ async function type(input: HTMLInputElement | HTMLTextAreaElement, text: string)
 
 const HISTORY = historyPage([version('q1', '2026-11-01T09:05:00Z', { actor: '00000000-0000-4000-8000-0000000000b1', published: true })]);
 
+/** What the read of the replaced drafts answers after „Halda minni útgáfu“. */
+const loadReplaced = vi.fn<(tenantId: string, entryId: string) => Promise<ReplacedDraft[]>>(async () => []);
+const keptAt = (draft_version: number): ReplacedDraft => ({ id: `copy-${draft_version}`, draft_version, reason: 'conflict', saved_at: '2026-12-27T13:58:00Z', replaced_at: '2026-12-27T14:00:00Z', expires_at: '2999-01-03T14:00:00Z' });
+
 async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þeirra titill', excerpt: 'Inngangur' }) {
   actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'version_conflict' });
   actions.loadDraftAction.mockResolvedValue({ ok: true, version: 5, data: theirs });
@@ -85,6 +90,7 @@ async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þei
         initialData={{ title: 'Upphaf', excerpt: 'Inngangur' }}
         initialVersion={3}
         history={HISTORY}
+        loadReplaced={loadReplaced}
       />,
     ),
   );
@@ -165,6 +171,36 @@ describe('the conflict view (M2-11)', () => {
     expect(alert()).toBeNull();
     expect(container.querySelector('[role="status"]')?.textContent).toBe(t.editor.saved);
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Minn titill');
+  });
+
+  it('WR-16: says that their draft is kept only once the save has landed and the list has that very draft', async () => {
+    const said = () => container.querySelector('[data-testid="kept-over"]')?.textContent;
+    loadReplaced.mockResolvedValue([keptAt(5), keptAt(2)]);
+    await renderInConflict();
+    expect(container.textContent).toContain('Hin útgáfan er áfram til undir „Fyrri útgáfur“ í sjö daga.');
+    // The save fails: nothing was replaced, and nothing is said.
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'error' });
+    await act(async () => button(r.keepMine)!.click());
+    await pause(0);
+    expect([loadReplaced.mock.calls.length, said()]).toEqual([0, undefined]);
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
+    await act(async () => button(t.editor.retry)!.click());
+    await pause(0);
+    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, expect.anything(), USER, { over: true });
+    expect(said()).toBe(t.editor.history.replaced.kept);
+  });
+
+  it.each([
+    ['the list has no such draft (what it held is published already)', async () => [keptAt(4)]],
+    ['the list could not be read', async () => Promise.reject(new Error('network'))],
+  ])('WR-16: says nothing of a kept draft when %s', async (_name, answer) => {
+    loadReplaced.mockImplementation(answer);
+    await renderInConflict();
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
+    await act(async () => button(r.keepMine)!.click());
+    await pause(0);
+    expect(loadReplaced).toHaveBeenCalledExactlyOnceWith(TENANT.id, ENTRY);
+    expect(container.querySelector('[data-testid="kept-over"]')).toBeNull();
   });
 
   it('"reload theirs" puts their values in the form and continues from their version', async () => {

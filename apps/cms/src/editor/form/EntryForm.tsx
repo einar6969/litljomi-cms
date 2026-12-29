@@ -17,7 +17,7 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
-import { publishControls, restoredLine } from '../publish/controls';
+import { publishControls, restoredLine, takenLine } from '../publish/controls';
 import type { Gap } from '../publish/gaps';
 import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
@@ -26,13 +26,14 @@ import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
+import { keepsVersion, type ReplacedDraft } from '../replaced';
 import type { Workspace } from '../workspace';
 import { changedFields } from './conflict';
 import type { FieldDescriptor, FormSection } from './descriptors';
 import { EditorBar } from './EditorBar';
 import { IntroFrame } from './IntroFrame';
 import { holdHistory, withFirst, withOlder } from './history-rows';
-import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
+import { loadCommittedRequest, loadHistoryPage, loadReplacedDrafts } from './revision-loader';
 import { goToField } from './go-to-field';
 import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
@@ -75,6 +76,10 @@ type Props = {
   history?: HistoryPage | null;
   /** The page was opened right after a restore: when the version restored was published, said once (null: nothing was). */
   restored?: string | null;
+  /** The drafts of the entry that something else replaced and that are still kept (§5.5), the latest first. */
+  replaced?: ReplacedDraft[];
+  /** The page was opened right after one of them was taken back: when that draft was last saved, said once (null: none was). */
+  taken?: string | null;
   /** The entry's publication status as the page read it (PublishPanel's `initialStatus`). */
   initialStatus?: PublicationStatusRow | null;
   /** The way back (the bar's „‹ {list}“): the list at this entry's row, or a single page's home. */
@@ -104,6 +109,8 @@ type Props = {
   loadHistory?: typeof loadHistoryPage;
   /** Reads the last committed request again after one that ended before its commit. */
   loadSite?: typeof loadCommittedRequest;
+  /** Reads the replaced drafts again: as the history opens, and after „Halda minni útgáfu“. */
+  loadReplaced?: typeof loadReplacedDrafts;
   /** Reads the entry's address on the site again (its slug locked by the first publish). */
   readSiteLink?: typeof entrySiteLinkAction;
 };
@@ -144,6 +151,9 @@ export function EntryForm({
   history: initialHistory = null,
   loadHistory = loadHistoryPage,
   loadSite = loadCommittedRequest,
+  loadReplaced = loadReplacedDrafts,
+  replaced: initialReplaced = [],
+  taken = null,
   readSiteLink = entrySiteLinkAction,
   restored = null,
   initialStatus,
@@ -180,6 +190,24 @@ export function EntryForm({
   // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
   const savedGaps = useSavedGaps(initialVersion, initialGaps, initialData);
   const { saved: gapsSaved, forget: forgetGaps } = savedGaps;
+  // The drafts that something else replaced (§5.5). `keptOver`: „Halda minni útgáfu“ was saved, and the list
+  // read after it has the very draft it went over. Said only then, never from the save alone.
+  const [replaced, setReplaced] = useState(initialReplaced);
+  const [keptOver, setKeptOver] = useState(false);
+  const replacedRead = useRef(0);
+  const readReplaced = useCallback(
+    async (over?: number) => {
+      const read = ++replacedRead.current;
+      const list = await loadReplaced(tenant.id, entryId).catch(() => null);
+      if (list === null) return;
+      if (over !== undefined) setKeptOver(keepsVersion(list, over));
+      if (read === replacedRead.current) setReplaced(list);
+    },
+    [loadReplaced, tenant.id, entryId],
+  );
+  // The draft a restore or a take-back replaced, when the page was opened right after it: the version just
+  // before the one the page read, and nothing has been saved since.
+  const keptBefore = (restored !== null || taken !== null) && keepsVersion(initialReplaced, initialVersion - 1);
   const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown, over?: true) =>
     noteSave(
       id,
@@ -189,6 +217,7 @@ export function EntryForm({
           noteVersion(id, result.version);
           nameSaved(values as Record<string, unknown>);
           gapsSaved(result.version, result.gaps, values as Record<string, unknown>);
+          if (over) void readReplaced(version);
         }
         return result;
       }),
@@ -479,6 +508,8 @@ export function EntryForm({
         blocked={blocked}
         publishing={publication.publishing}
         onFetchField={outside.set}
+        replaced={replaced}
+        onReadReplaced={() => void readReplaced()}
       />
     ),
     unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} blocked={blocked} close={close} />,
@@ -491,12 +522,24 @@ export function EntryForm({
   };
   const notices = (
     <>
-      {restored ? (
+      {taken ? (
+        <Notice tone="success" role="status">
+          <span suppressHydrationWarning>{takenLine(taken, new Date())}</span>
+          {keptBefore ? ` ${t.editor.history.replaced.kept}` : null}
+        </Notice>
+      ) : restored ? (
         <Notice tone="success" role="status">
           {/* What the draft's line says beside it: something to publish, or nothing (OB-01). */}
           <span suppressHydrationWarning>
             {restoredLine(restored, { published: publication.published, changed: publication.changed || pending || autosave.state === 'saving' }, new Date())}
           </span>
+          {keptBefore ? ` ${t.editor.history.replaced.kept}` : null}
+        </Notice>
+      ) : null}
+      {keptOver && !blocked ? (
+        // Not role="status": the save line is the page's one status region while the form is edited.
+        <Notice tone="success" aria-live="polite" data-testid="kept-over">
+          {t.editor.history.replaced.kept}
         </Notice>
       ) : null}
       {autosave.state === 'conflict' ? (

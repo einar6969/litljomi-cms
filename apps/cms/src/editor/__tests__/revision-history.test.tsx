@@ -9,11 +9,17 @@ import { t } from '@/i18n/is';
 import type { HistoryNames } from '../form/publisher-loader';
 import type { VersionComparisonProps } from '../form/VersionComparison';
 import type { HistoryCursor, HistoryPage } from '../history';
+import type { ReplacedDraft } from '../replaced';
 import { historyPage, NOT_CONFIRMED, repeat, requestRow, version, withdrawal } from './history-fixtures';
 
 const comparison = vi.hoisted(() => ({ props: null as unknown }));
 vi.mock('../form/VersionComparison', () => ({
   VersionComparison: (props: unknown) => ((comparison.props = props), <div data-testid="comparison" />),
+}));
+
+const draftComparison = vi.hoisted(() => ({ props: null as unknown }));
+vi.mock('../form/ReplacedComparison', () => ({
+  ReplacedComparison: (props: unknown) => ((draftComparison.props = props), <div data-testid="draft-comparison" />),
 }));
 
 const { NOBODY_YET, RevisionHistory } = await import('../form/RevisionHistory');
@@ -261,5 +267,42 @@ describe('„Sýna eldri“', () => {
     expect(loadOlder).toHaveBeenCalledOnce();
     expect(button(h.older)!.getAttribute('aria-disabled')).toBe('true');
     expect(button(h.older)!.disabled).toBe(false);
+  });
+});
+
+describe('the drafts that something else replaced (WR-16)', () => {
+  const kept = (id: string, reason: ReplacedDraft['reason'], over: Partial<ReplacedDraft> = {}): ReplacedDraft => ({ id, draft_version: 4, reason, saved_at: '2026-12-27T13:58:00Z', replaced_at: '2026-12-27T14:00:00Z', expires_at: '2027-01-03T14:00:00Z', ...over });
+  const drafts = () => [...document.body.querySelectorAll<HTMLElement>('[data-testid="replaced-draft"]')];
+
+  it('stand above the versions, with when, why and how long, also for an entry never published', async () => {
+    await render({ page: historyPage([]), replaced: [kept('x', 'restore'), kept('y', 'conflict'), kept('z', 'take_back'), kept('w', 'other')] });
+    const until = h.replaced.until.replace('{when}', '3. jan. 2027 kl. 14:00');
+    expect(drafts().map((d) => d.textContent)).toEqual([h.replaced.byRestore, h.replaced.byConflict, h.replaced.byTakeBack, ''].map((by) => `Uppkastið frá 27. des. kl. 13:58${by}${until}`));
+    expect(dialog().textContent).toContain(h.empty);
+  });
+
+  it('are not there once their time is over, nor when there are none', async () => {
+    await render({ replaced: [kept('x', 'restore', { expires_at: '2026-12-28T12:00:00Z' })] });
+    expect(dialog().textContent).not.toContain(h.replaced.title);
+  });
+
+  it('are read again each time the panel opens', async () => {
+    const onReadReplaced = vi.fn();
+    const { toggle } = await render({ onReadReplaced });
+    expect(onReadReplaced).toHaveBeenCalledTimes(1);
+    await toggle();
+    await toggle();
+    expect(onReadReplaced).toHaveBeenCalledTimes(2);
+  });
+
+  it('one opens in the panel, named by its time, and the way back leads to its row', async () => {
+    await render({ replaced: [kept('x', 'conflict'), kept('y', 'restore')] });
+    await click(drafts()[1]!.querySelector('button')!);
+    expect(dialog().querySelector('h2')!.textContent).toBe('Uppkastið frá 27. des. kl. 13:58');
+    expect(draftComparison.props).toMatchObject({ entryId: ENTRY, copy: { id: 'y' } });
+    expect(document.querySelector('[data-testid="comparison"]')).toBeNull();
+    await click(button(h.title));
+    expect(document.querySelector('[data-testid="draft-comparison"]')).toBeNull();
+    expect(document.activeElement).toBe(drafts()[1]!.querySelector('button'));
   });
 });

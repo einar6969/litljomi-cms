@@ -300,6 +300,40 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     const { error } = await (await editorClient('editor_labak')).schema('api').rpc('restore_draft', args);
     expect([error?.code, error?.message]).toEqual(['P0001', 'not_found']);
   });
+
+  // Decision 113.7 (20261230111000_replaced_drafts): the copies are documents.
+  it('A3: a replaced draft is read and taken back by its tenant’s editors alone, one at a time, and the list never carries it', async () => {
+    const c = (await editorClient('editor_labak')).schema('api');
+    const { data: entry } = await c.rpc('create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
+    const save = (version: number, title: string) => ({ p_entry_id: entry, p_expected_version: version, p_data: { title }, p_schema_version: 1, p_title: title, p_sort_at: null, p_preview_detail: null });
+    expect((await c.rpc('save_draft', save(1, 'Leyndarmál'))).data).toBe(2);
+    expect((await c.rpc('save_draft_over', save(2, 'Mitt'))).data).toBe(3);
+    const { data: list } = await c.from('replaced_draft_list').select('*').eq('entry_id', entry);
+    expect(list).toHaveLength(1);
+    expect(Object.keys(list![0]!)).not.toContain('data');
+    expect((await c.from('replaced_draft_list').select('data').eq('entry_id', entry)).error?.code).toBe('42703');
+    const id = list![0]!.id as string;
+    expect((await c.rpc('replaced_draft_by_id', { p_id: id })).data).toMatchObject({ id, entry_id: entry, reason: 'conflict', data: { title: 'Leyndarmál' } });
+
+    const takeBack = { ...save(3, 'x'), p_replaced_id: id };
+    for (const persona of ['editor_demo', 'outsider', 'revoked', 'platform_admin'] as const) {
+      const other = (await editorClient(persona)).schema('api');
+      expect((await other.from('replaced_draft_list').select('id').eq('entry_id', entry)).data, persona).toEqual([]);
+      expect(await other.rpc('replaced_draft_by_id', { p_id: id }), persona).toMatchObject({ data: null, error: null });
+      expect((await other.rpc('take_back_draft', takeBack)).error?.message, persona).toBe('not_found');
+      expect((await other.rpc('save_draft_over', save(3, 'x'))).error?.message, persona).toBe('not_found');
+    }
+    for (const other of [anonClient(), secretClient()]) {
+      expect((await other.schema('api').from('replaced_draft_list').select('id')).error?.code).toBe('42501');
+      for (const [fn, args] of [['replaced_draft_by_id', { p_id: id }], ['take_back_draft', takeBack], ['save_draft_over', save(3, 'x')]] as const) {
+        expect((await other.schema('api').rpc(fn, args)).error?.code, fn).toBe('42501');
+      }
+    }
+    expect((await c.rpc('worker_delete_expired_replaced_drafts', { p_now: '2999-01-01', p_limit: 100 })).error?.code).toBe('42501');
+    // The declaration is a setting of the transaction, and nothing an editor calls sets it as they like.
+    expect((await c.rpc('set_config', { setting_name: 'cms.draft_write', new_value: 'edit', is_local: false })).error?.code).toBe('PGRST202');
+    expect((await c.rpc('take_back_draft', takeBack)).data).toBe(4);
+  });
 });
 
 // Architecture §8.3 (R20): deleting an auth user who holds memberships through

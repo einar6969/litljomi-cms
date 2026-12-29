@@ -714,7 +714,8 @@ export const is = {
       loadFailed: 'Ekki tókst að sækja útgáfuna.',
       // What a restore takes from the draft.
       lost: 'Hverfur úr uppkastinu',
-      lostDetail: 'Þessar óbirtu breytingar hverfa úr uppkastinu. Ekki er hægt að afturkalla.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: the second sentence.
+      lostDetail: 'Þessar óbirtu breytingar hverfa úr uppkastinu. Uppkastið eins og það er núna geymist í sjö daga undir „Fyrri útgáfur“.',
       lastSaved: '{name} vistaði síðast, {when}.',
       addedOne: '{n} mynd bættist við',
       addedMany: '{n} myndir bættust við',
@@ -783,6 +784,25 @@ export const is = {
       failed: 'Ekki tókst að endurheimta.',
       retry: 'Reyna aftur',
       failedDetail: 'Vefurinn er óbreyttur.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: a draft that something else
+      // replaced, kept for seven days. Its rows above the versions, the comparison it opens in, and the
+      // lines the form says once afterwards (`taken`, and `kept` only when the list has that very draft).
+      replaced: {
+        title: 'Uppköst sem var skipt út',
+        row: 'Uppkastið frá {when}',
+        until: 'Geymt til {when}',
+        byRestore: 'Vék fyrir útgáfu sem var endurheimt',
+        byConflict: 'Vék þegar önnur útgáfa var valin',
+        byTakeBack: 'Vék þegar annað uppkast var tekið aftur',
+        take: 'Taka uppkastið aftur',
+        taking: 'Tek uppkastið aftur…',
+        safe: 'Það sem er í uppkastinu núna tapast ekki: það geymist í sjö daga eða er þegar til sem birt útgáfa.',
+        same: 'Uppkastið er eins og þetta. Ekkert er að taka aftur.',
+        gone: 'Þetta uppkast er ekki lengur geymt.',
+        failed: 'Ekki tókst að taka uppkastið aftur.',
+        taken: 'Uppkastið frá {when} er komið aftur. Vefurinn breytist ekki fyrr en þú birtir.',
+        kept: 'Uppkastið sem vék er geymt í sjö daga undir „Fyrri útgáfur“.',
+      },
     },
     // Phase II.1, approved by Einar on 2026-12-18: the alt text of one use of an image, in the picker
     // and in the image field (ui/AltField).

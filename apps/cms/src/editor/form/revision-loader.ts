@@ -3,6 +3,7 @@
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import type { HistoryCursor, HistoryPage } from '../history';
 import type { PublicationStatusRow } from '../publish/status';
+import { readReplaced, type ReplacedDraft } from '../replaced';
 import { readHistory } from '../revisions';
 
 /**
@@ -14,6 +15,11 @@ export async function loadHistoryPage(tenantId: string, entryId: string, before:
   const page = await readHistory(createBrowserEditorClient(), tenantId, entryId, before);
   if (!page) throw new Error('entry_history: none');
   return page;
+}
+
+/** The entry's replaced drafts, read in the browser with the editor's own session. Rejects when they could not be read. */
+export async function loadReplacedDrafts(tenantId: string, entryId: string): Promise<ReplacedDraft[]> {
+  return readReplaced(createBrowserEditorClient(), tenantId, entryId);
 }
 
 /** The entry's last committed request (the history's `site`), for `usePublication`; the shortest page there is. */

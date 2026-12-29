@@ -2,6 +2,7 @@ import { isSingleton } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { tenantMetadata } from '@/editor/page-title';
+import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
 import { entryEditor, loadEntry, previewTitle, storedData } from '@/editor/server/entry-page';
@@ -63,6 +64,6 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const userId = await userRead;
   const loaded = await entryRead;
   if (!loaded) notFound();
-  const restored = (await searchParams)?.[RESTORED_PARAM];
-  return entryEditor({ tenant, type, client, userId, loaded, restored });
+  const query = await searchParams;
+  return entryEditor({ tenant, type, client, userId, loaded, restored: query?.[RESTORED_PARAM], taken: query?.[TAKEN_PARAM] });
 }
