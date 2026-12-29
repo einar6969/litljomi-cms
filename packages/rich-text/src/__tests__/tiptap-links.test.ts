@@ -468,6 +468,55 @@ describe('condition 3: an address pasted over a selection goes through setLink, 
     });
   });
 
+  // A Shift let go outside the text (⇧Tab away) never reaches its keyup. As ProseMirror does, the
+  // next press of the pointer says again whether Shift is held, and a drop is never „as plain text“.
+  describe('a Shift key whose release the text never saw', () => {
+    const article = 'https://visir.is/g/2026123/grein';
+    const copied = { html: `<a href="${article}">visir.is</a>`, plain: 'visir.is' };
+    const shiftDown = (editor: Editor) => editor.view.dom.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift', keyCode: 16, shiftKey: true, bubbles: true, cancelable: true }));
+    /** A press of the pointer in the text. jsdom lays nothing out, so no position is found for it. */
+    const press = (editor: Editor) => {
+      editor.view.posAtCoords = () => null;
+      editor.view.dom.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }));
+      editor.view.dom.dispatchEvent(new MouseEvent('mouseup', { bubbles: true, cancelable: true }));
+    };
+    /** A drop at a position, as a browser delivers it, from outside the text. */
+    const drop = (editor: Editor, at: number) => {
+      editor.view.posAtCoords = () => ({ pos: at, inside: -1 });
+      const held: Record<string, string> = { 'text/plain': copied.plain, 'text/html': copied.html };
+      const event = new Event('drop', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'dataTransfer', { value: { types: Object.keys(held), files: [], getData: (kind: string) => held[kind] ?? '' } });
+      editor.view.dom.dispatchEvent(event);
+    };
+
+    it('a press without it, then a paste over selected words: the copied link keeps its address', () => {
+      const editor = editorWith('<p>orð hér</p>');
+      shiftDown(editor);
+      press(editor);
+      editor.commands.setTextSelection({ from: 1, to: 4 });
+      paste(editor, copied);
+      expect(runs(editor)).toEqual([['orð', { href: article }], [' hér', null]]);
+      editor.destroy();
+    });
+
+    it('and a paste with nothing selected', () => {
+      const editor = editorWith('<p></p>');
+      shiftDown(editor);
+      press(editor);
+      paste(editor, copied);
+      expect(runs(editor)).toEqual([['visir.is', { href: article }]]);
+      editor.destroy();
+    });
+
+    it('a dropped copied link keeps its address, Shift held or not', () => {
+      const editor = editorWith('<p></p>');
+      shiftDown(editor);
+      drop(editor, 1);
+      expect(runs(editor)).toEqual([['visir.is', { href: article }]]);
+      editor.destroy();
+    });
+  });
+
   it("what Tiptap's handler would have done: setMark keeps the old target beside the new", () => {
     const editor = editorWith(doc(text('lesa meira', entry)));
     editor.commands.selectAll();
