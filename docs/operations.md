@@ -1,6 +1,6 @@
 # Operations
 
-The Hub's procedures: a new tenant, secrets, suspension and revocation, the platform admin, deploying, rehearsing, changing stored values, giving a tenant its site's figures, and decision 107's switches and records. How the hosted environment is configured is in [environment.md](environment.md). "Section N" means this document; "§" means [architecture.md](architecture.md).
+The Hub's procedures: a new tenant, secrets, suspension and revocation, the platform admin, deploying, rehearsing, changing stored values, giving a tenant its site's figures, decision 107's switches and records, and the friction record. How the hosted environment is configured is in [environment.md](environment.md). "Section N" means this document; "§" means [architecture.md](architecture.md).
 
 **Contents.**
 
@@ -16,6 +16,7 @@ The Hub's procedures: a new tenant, secrets, suspension and revocation, the plat
 10. Changing stored values: a new schema version
 11. Site analytics: giving a tenant „Tölfræði“
 12. Decision 107's switches and records
+13. The friction record
 
 ## 1. Rules and limits
 
