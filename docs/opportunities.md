@@ -64,7 +64,7 @@ Seven records about lists, search and getting to the right place.
 | ID | Opportunity | Need and benefit | Evidence and sources | Value · Effort | Bears on it | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
 | NV-01 | **„Færa efst“ and „Færa í sæti…“.** Move an ordered entry to the top or to a numbered place in one action. | DLD orders 58 projects by hand; a new one travels a step or a drag at a time. | Deficiency, seen („Verk“, 58 cards with arrows). High. I-B1 | High for DLD · S | WR-18 is the richer alternative | **Pursue.** |
-| NV-02 | **Sort a table by its columns.** Click a heading to sort by title, date or status. | Lists have one fixed order; finding the oldest item or sorting members by name is impossible. | Deficiency, read (no sort handler) and seen. High. I-B2 | Medium · S to M | CK-08 covers correct Icelandic sort order | **Pursue.** Includes correct Icelandic alphabetical order, from CK-08 |
+| NV-02 | **Sort a table by its columns.** Click a heading to sort by title, date or status. | Lists have one fixed order; finding the oldest item or sorting members by name is impossible. | Deficiency, read (no sort handler) and seen. High. I-B2 | Medium · S to M | CK-08 covers correct Icelandic sort order | **Pursue.** Includes correct Icelandic alphabetical order, which CK-08 also names |
 | NV-03 | **Search that does things, remembers, and knows your words.** ⌘K opens on recent entries, finds files, and runs actions. „fela“ and „taka niður“ reach „Taka af vef“. An empty result says what was searched. | Search finds titles only; „birta“ returned „Engin færsla fannst“. | Deficiency, seen. Shown elsewhere: [Superhuman’s palette](https://blog.superhuman.com/how-to-build-a-remarkable-command-palette/), [Storyblok](https://www.storyblok.com/cl/improved-content-search). High. I-B3, II-C5 | Medium · M | Shares ⌘K with WR-01 | **Pursue.** Extends decision 102.5: search reaches files and actions, beyond entry titles |
 | NV-04 | **Search inside the text.** Find an entry by a phrase in its body. | Editors remember a phrase, not a title. LABAK has 64 news items. | Deficiency by decision: search is titles only. High. I-B4 | Medium, rising · M | Decision 102.5 and §10.2 set titles only. CK-08 adds matching across Icelandic word forms. SV-10 would show how often searches come up empty | Open |
 | NV-05 | **Paging past 200.** Lists and the entry picker continue beyond 200 rows. | No client is near the cap; kept in view. | Deficiency, read (`MAX_ROWS = 200`). High. I-B5 | Low now · S | — | **Pursue.** |
@@ -95,6 +95,11 @@ Fourteen records about getting pictures and documents in, describing them, and k
 ## CK. Checks and assistance
 
 Fourteen records about catching mistakes a non-expert would not look for, Icelandic language quality, and help from machines.
+
+**Set aside as a whole for an initiative of its own, Editorial Intelligence & Assistance** (Einar, 2026-12-29). All 14 records stay, with the dispositions they have, and are planned and built there, not with the rest of this inventory. Their evaluation is suspended until then: a record marked Open is undecided. This is about order and scope, and rejects nothing. Two things for that initiative:
+
+- **A start on CK-10, CK-12 and CK-13, put to Einar on 2026-12-28 and not decided.** Rules for machine help: it suggests and the editor decides; it runs only when asked and sends only the text in question; it is off until the client has agreed; the supplier processes within the EEA, without training on the text or keeping it; it never invents facts or writes alt text; the CMS works fully without it. For proofreading, a small trial on news already published, with Miðeind asked about storage and terms. For sent-in material, a pasted email first.
+- **What the rest keeps without it.** NV-02 sorts in correct Icelandic order by itself. WR-05 and WR-17 stand without CK-01, and ST-03 without CK-02.
 
 | ID | Opportunity | Need and benefit | Evidence and sources | Value · Effort | Bears on it | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
