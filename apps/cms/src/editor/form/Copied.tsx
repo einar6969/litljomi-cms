@@ -65,7 +65,7 @@ export function useCopied({ entryId, checks, fields, data, initialData }: { entr
     },
     [entryId],
   );
-  /** All of them were confirmed with a publish (AskFirst). */
+  /** All of them were let go by a publish that went ahead without the review („Birta án yfirferðar“, AskFirst): the notes go, and nothing says that anything was looked over. */
   const confirmedAll = useCallback(() => setConfirmed(new Set(copied.map(({ place }) => place))), [copied]);
   const value = useMemo<Copied>(() => (copied.length === 0 ? NOTHING : { at, busy, failed, confirm }), [copied, at, busy, failed, confirm]);
   return { value, confirmedAll };

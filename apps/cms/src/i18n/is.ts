@@ -237,7 +237,7 @@ export const is = {
     // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the start page's D1. „Sýna allar“ opens every waiting entry;
     // the nudge beside the content types appears only when images lack alt text.
     showAll: 'Sýna allar',
-    // Phase V, increment 1 (OB-02), DRAFT for Einar's batch: the way back from the full waiting list.
+    // Phase V, increment 1 (OB-02), approved by Einar 2026-12-29: the way back from the full waiting list.
     showFewer: 'Sýna færri',
     altMissingOne: '{n} mynd vantar alt-texta.',
     altMissingMany: '{n} myndir vantar alt-texta.',
@@ -255,11 +255,11 @@ export const is = {
     creates: 'Búa til',
     loading: 'Leita…',
     failed: 'Leitin tókst ekki. Reyndu aftur.',
-    // Phase V, increment 5 (NV-03, NV-04), DRAFT for Einar's batch, down to `words`: the search finds texts,
+    // Phase V, increment 5 (NV-03, NV-04), approved by Einar 2026-12-29, down to `words`: the search finds texts,
     // files and an open entry's actions. {q}: what was typed; {action}: the action's own words. `openFirst`
     // is said where no entry is open, `notNow` where the open one doesn't have the action now.
     label: 'Leita að færslum, skrám og aðgerðum',
-    placeholder: 'Leita að færslum, skrám og aðgerðum…',
+    placeholder: 'Færslur, skrár, aðgerðir…',
     minChars: 'Sláðu inn minnst tvo stafi til að leita.',
     none: 'Ekkert fannst fyrir „{q}“. Leitað var í titlum og texta færslna og í heiti, alt-texta, myndatexta og ljósmyndara skráa.',
     more: 'Fleiri færslur passa við leitina. Skrifaðu meira til að þrengja hana.',
@@ -278,7 +278,7 @@ export const is = {
       openSite: 'opna á vef',
       preview: 'forskoða, skoða',
       copyLink: 'afrita slóð, tengill, deila',
-      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10.
+      // Phase V, increment 6 (approved by Einar 2026-12-29), WR-10.
       copyEntry: 'afrita, tvöfalda, eintak',
       history: 'saga, fyrri útgáfur, endurheimta',
       trash: 'eyða, henda, fjarlægja',
@@ -390,7 +390,7 @@ export const is = {
   },
   entries: {
     new: 'Ný færsla',
-    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-12: under the title of a new entry, which
+    // Phase V, increment 6 (approved by Einar 2026-12-29), WR-12: under the title of a new entry, which
     // isn't made before something is written in it.
     notMade: 'Færslan verður til þegar þú byrjar að skrifa.',
     empty: 'Engar færslur ennþá.',
@@ -403,7 +403,7 @@ export const is = {
     // A row's quiet action (RowActions): copies the entry's address on the site. Einar, 2026-11-16 (the Motion Lab's wording).
     copyLink: 'Afrita slóð',
     linkCopied: 'Slóð afrituð',
-    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10: in „Meira“ and ⌘K. `copying` and
+    // Phase V, increment 6 (approved by Einar 2026-12-29), WR-10: in „Meira“ and ⌘K. `copying` and
     // `copyFailed` are said under the bar.
     copy: 'Afrita færslu',
     copying: 'Bý til afrit…',
@@ -444,7 +444,7 @@ export const is = {
     waiting: '{n} með óbirtum breytingum',
     draftOne: '{n} uppkast',
     draftMany: '{n} uppköst',
-    // Phase V, increment 5 (NV-02, NV-05), DRAFT for Einar's batch: the order an editor puts a list in. The menu
+    // Phase V, increment 5 (NV-02, NV-05), approved by Einar 2026-12-29: the order an editor puts a list in. The menu
     // stands where the column headings don't; {label} is a column's own name („Titill, A–Ö“). `notSiteOrder` and
     // `siteOrder` are for a hand-ordered list shown in another order. `capped`: the list shows its last row.
     sort: {
@@ -459,7 +459,7 @@ export const is = {
       siteOrder: 'Sýna röðina á vefnum',
     },
     capped: 'Aðeins fyrstu {n} færslurnar eru sýndar. Leitaðu til að finna aðrar.',
-    // Phase V, increment 5 (ST-06), DRAFT for Einar's batch: the card under an entry's form with the entries
+    // Phase V, increment 5 (ST-06), approved by Einar 2026-12-29: the card under an entry's form with the entries
     // that refer to it. It says which version refers, never that the site shows it. `askOne` and `askMany` are
     // the line „Taka af vef“ and „Eyða færslu“ add to their questions.
     uses: {
@@ -494,7 +494,7 @@ export const is = {
       // FOR EINAR'S APPROVAL (stage 6 fixes): `notSeen` without its last clause, for an order whose proof ran
       // out, where nothing tries again and „Kerfið reynir aftur.“ would not be true.
       notSeenFinal: 'Nýja röðin hefur ekki enn sést á vefnum.',
-      // Phase V, increment 1 (NV-01), DRAFT for Einar's batch: „Færa efst“ and „Færa í sæti…“. `more` names
+      // Phase V, increment 1 (NV-01), approved by Einar 2026-12-29: „Færa efst“ and „Færa í sæti…“. `more` names
       // the menu on a row or card; `toFront` is `toTop` on cards, whose buttons say „framar“ and „aftar“.
       // The dialog: its heading, the field with the line under it, what a wrong number answers, its button.
       more: 'Fleiri leiðir til að færa „{title}“',
@@ -528,7 +528,7 @@ export const is = {
       reloadTheirs: 'Hlaða nýju útgáfunni',
       reloadTheirsHint: 'Breytingarnar þínar hverfa og nýja útgáfan birtist í forminu.',
       keepMine: 'Halda minni útgáfu',
-      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: the second sentence.
+      // Phase V, increment 6 (approved by Einar 2026-12-29), WR-16: the second sentence.
       keepMineHint: 'Þín útgáfa er vistuð ofan á nýju útgáfuna og kemur í stað hennar í reitunum sem eru ólíkir. Hin útgáfan er áfram til undir „Fyrri útgáfur“ í sjö daga.',
       empty: '(tómt)',
       yes: 'Já',
@@ -546,16 +546,17 @@ export const is = {
     restoredCopyDiscard: 'Henda þeim og opna vistuðu útgáfuna',
     retry: 'Reyna aftur',
     error: 'Ekki tókst að vista. Breytingarnar þínar eru enn á skjánum.',
-    // Phase V, increment 6 (DRAFT until Einar approves the batch): the type of the entry was changed by an
+    // Phase V, increment 6 (approved by Einar 2026-12-29): the type of the entry was changed by an
     // update while the form was open, so what is on the screen can't be saved from it (`outdated`).
     outdatedForm: {
       title: 'Formið er af eldri gerð',
       body: 'Vefstjórnin var uppfærð á meðan síðan var opin og ekki er hægt að vista héðan. Síðustu breytingarnar þínar eru enn á skjánum. Afritaðu það sem þú vilt halda og hladdu síðan síðunni aftur.',
     },
-    // The same batch (DRAFT), WR-10: a copied entry's own page. The card over the form names what is left to
+    // The same batch (approved; the card's title as Einar worded it on 2026-12-29, the same for one and for many,
+    // since „atriði“ is both), WR-10: a copied entry's own page. The card over the form names what is left to
     // look over; the note stands under each field, with its button. {field}: the field's name, for a screen reader.
     copied: {
-      title: 'Úr afritinu: {n} atriði til að yfirfara',
+      title: '{n} atriði til yfirferðar',
       body: 'Þessi færsla er afrit. Breyttu því sem á ekki lengur við og staðfestu hitt.',
       note: 'Kom með úr afritinu. Á þetta enn við?',
       noteText: 'Textinn kom með úr afritinu. Lestu hann yfir: nöfn, verð og dagsetningar geta leynst í honum.',
@@ -563,10 +564,10 @@ export const is = {
       confirmed: 'Staðfest: {field}',
       failed: 'Ekki tókst að staðfesta. Reyndu aftur.',
     },
-    // The same batch (DRAFT), WR-13: said once, at the next visit after a page was closed with something
+    // The same batch (approved), WR-13: said once, at the next visit after a page was closed with something
     // unsaved: that it did not land, or, where that isn't known, that it isn't (editor/left-unsaved.ts).
     leftUnsaved: 'Síðustu breytingarnar þínar hér náðu ekki að vistast þegar þú lokaðir síðunni {when}.',
-    leftUnsavedUnsure: 'Óvíst er hvort síðustu breytingarnar þínar hér náðu að vistast þegar þú lokaðir síðunni {when}. Lestu textann yfir.',
+    leftUnsavedUnsure: 'Óvíst er hvort síðustu breytingarnar þínar hér náðu að vistast þegar þú lokaðir síðunni {when}. Farðu yfir færsluna.',
     unsupportedField: 'Þennan reit er ekki hægt að breyta hér ennþá. Gildi hans helst óbreytt.',
     entryLink: 'Tengill á aðra færslu. Honum er ekki breytt hér og hann helst óbreyttur.',
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's
@@ -593,7 +594,7 @@ export const is = {
       placeholder: 'Veldu…',
       unknown: 'Gildið „{value}“ er ekki lengur í boði. Veldu annað.',
     },
-    // Phase V, increment 1 (DRAFT until Einar approves the batch), WR-07: a date and time is typed and
+    // Phase V, increment 1 (approved by Einar 2026-12-29), WR-07: a date and time is typed and
     // shown on the site's clock, Reykjavík's, wherever the editor's computer is.
     datetime: {
       help: 'Íslenskur tími, hvar sem þú ert.',
@@ -627,7 +628,7 @@ export const is = {
         year: { accusative: { one: 'ár', many: 'ár' }, dative: { one: 'ári', many: 'árum' } },
       },
     },
-    // The same batch (DRAFT), WR-14: „?“ in an entry opens the list of keys (editor/form/FormKeys.tsx). The
+    // The same batch (approved), WR-14: „?“ in an entry opens the list of keys (editor/form/FormKeys.tsx). The
     // rich text's rows use `richText`'s own words. `space` is the space bar's name on its key.
     keys: {
       title: 'Flýtilyklar',
@@ -637,7 +638,7 @@ export const is = {
       save: 'Vista strax',
       show: 'Sýna flýtilykla',
       text: 'Í texta',
-      // Phase V, increment 2 (DRAFT, WR-01): ⌘K in a text, which is the search's everywhere else.
+      // Phase V, increment 2 (approved by Einar 2026-12-29, WR-01): ⌘K in a text, which is the search's everywhere else.
       link: 'Tengill, með orð valin eða bendilinn í tengli',
       undo: 'Afturkalla',
       redo: 'Endurgera',
@@ -768,7 +769,7 @@ export const is = {
       notChecked: 'Birt, ekki staðfest á vef',
       notOnSite: 'Ekki á vefnum núna',
       lastConfirmed: 'Síðast staðfest á vefnum {when}',
-      // Phase V, increment 6 (DRAFT until Einar approves the batch), TM-09: when a version was on the site, only
+      // Phase V, increment 6 (approved by Einar 2026-12-29), TM-09: when a version was on the site, only
       // where the evidence is recorded (`onSiteLines`).
       onSiteFrom: 'Á vefnum frá {from}',
       onSiteFromTo: 'Á vefnum frá {from} til {to}',
@@ -796,7 +797,7 @@ export const is = {
       loadFailed: 'Ekki tókst að sækja útgáfuna.',
       // What a restore takes from the draft.
       lost: 'Hverfur úr uppkastinu',
-      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: the second sentence.
+      // Phase V, increment 6 (approved by Einar 2026-12-29), WR-16: the second sentence.
       lostDetail: 'Þessar óbirtu breytingar hverfa úr uppkastinu. Uppkastið eins og það er núna geymist í sjö daga undir „Fyrri útgáfur“.',
       lastSaved: '{name} vistaði síðast, {when}.',
       addedOne: '{n} mynd bættist við',
@@ -813,7 +814,7 @@ export const is = {
       siteUnchanged: 'Vefurinn breytist ekki fyrr en þú birtir.',
       restoring: 'Endurheimtir…',
       restored: 'Útgáfan frá {when} er komin í uppkastið. Birtu til að setja hana á vefinn.',
-      // Phase V, increment 1 (DRAFT until Einar approves the batch), OB-01: the same line when the restored
+      // Phase V, increment 1 (approved by Einar 2026-12-29), OB-01: the same line when the restored
       // draft is what is published, so there is nothing to publish. It says nothing of the site: whether the
       // site has it is the publication status's to say (§7.4).
       restoredSame: 'Útgáfan frá {when} er komin í uppkastið. Uppkastið er nú eins og birta útgáfan og ekkert þarf að birta.',
@@ -842,7 +843,7 @@ export const is = {
       imageGone: 'Myndin er ekki lengur til.',
       fileGone: 'Skjalið er ekki lengur til.',
       fileTrashed: 'Skjalið er í ruslakörfunni.',
-      // Phase V, increment 3 (DRAFT until Einar approves the batch), TM-13: one field of a version
+      // Phase V, increment 3 (approved by Einar 2026-12-29), TM-13: one field of a version
       // put into the form, under each field that differs from the draft. `fetched` is the button once
       // pressed; `fetchedLine` stands beside the field in the form, before „Afturkalla“ (`list.undo`);
       // `fetchGone` in the button's place when the field refers to something that is deleted.
@@ -866,11 +867,11 @@ export const is = {
       failed: 'Ekki tókst að endurheimta.',
       retry: 'Reyna aftur',
       failedDetail: 'Vefurinn er óbreyttur.',
-      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: a draft that something else
+      // Phase V, increment 6 (approved by Einar 2026-12-29), WR-16: a draft that something else
       // replaced, kept for seven days. Its rows above the versions, the comparison it opens in, and the
       // lines the form says once afterwards (`taken`, and `kept` only when the list has that very draft).
       replaced: {
-        title: 'Uppköst sem var skipt út',
+        title: 'Fyrri uppköst',
         row: 'Uppkastið frá {when}',
         until: 'Geymt til {when}',
         byRestore: 'Vék fyrir útgáfu sem var endurheimt',
@@ -895,7 +896,7 @@ export const is = {
       here: 'Gildir aðeins hér.',
       fromLibrary: 'Úr safninu. Breyting gildir aðeins hér.',
     },
-    // Phase V, increment 2 (DRAFT, MD-06): what a caption is called where two versions of a text are
+    // Phase V, increment 2 (approved by Einar 2026-12-29, MD-06): what a caption is called where two versions of a text are
     // compared („Myndatexti, Mynd 2“), as `alt.label` is for an alt text.
     caption: {
       label: 'Myndatexti',
@@ -913,7 +914,7 @@ export const is = {
       uploadError: 'Ekki tókst að hlaða myndinni upp. Reyndu aftur.',
       previewError: 'Ekki tókst að sýna myndina.',
       alt: 'Alt-texti (lýsing myndarinnar hér)',
-      // Phase V, increment 2 (DRAFT, MD-06): the caption of one image in a text, in its controls.
+      // Phase V, increment 2 (approved by Einar 2026-12-29, MD-06): the caption of one image in a text, in its controls.
       caption: 'Myndatexti (undir myndinni hér)',
       // Phase C copy batch: an image used without alt text (the badge).
       altMissing: 'Alt-texta vantar',
@@ -971,7 +972,7 @@ export const is = {
       linkFile: 'Tengja við skjal',
       pickFile: 'Velja skjal', // the document picker's title and its confirm button (Einar, 2026-12-12)
       fileLinked: 'Tengill á skjalið {heiti}',
-      // Phase V, increment 2 (DRAFT, WR-02): a link from a text to another entry. `linkEntry` is the
+      // Phase V, increment 2 (approved by Einar 2026-12-29, WR-02): a link from a text to another entry. `linkEntry` is the
       // control's button and the picker's title; `entryLinked` names the entry a link leads to
       // (`{heiti}`: its title in „ “), and `entryLinkedOther` stands where the title is not known.
       linkEntry: 'Tengja við færslu',
@@ -992,7 +993,7 @@ export const is = {
     slug: {
       label: 'Slóð',
     },
-    // Phase V, increment 3 (DRAFT until Einar approves the batch): what guides the editor under a field
+    // Phase V, increment 3 (approved by Einar 2026-12-29): what guides the editor under a field
     // (editor/form/guide.ts). A notice informs and never refuses. A number that ends in 1, but not in
     // 11, takes the `One` form.
     guide: {
@@ -1067,7 +1068,7 @@ export const is = {
     rejected: 'Ekki heimilt að birta',
     failed: 'Birting mistókst. Reyndu aftur síðar.',
     deliveryFailed: 'Birting á vef mistókst',
-    // Phase V, increment 1 (DRAFT until Einar approves the batch), OB-05: said only once the system has
+    // Phase V, increment 1 (approved by Einar 2026-12-29), OB-05: said only once the system has
     // given up (24 hours of retries, privileged/worker/deliver.ts) or left the entry out of a release, so it
     // says that nothing more is tried by itself. No time is promised for the administrator's answer.
     deliveryFailedDetail: 'Kerfið reynir ekki aftur sjálfkrafa. Kerfisstjóra hefur verið gert viðvart.',
@@ -1111,7 +1112,7 @@ export const is = {
       listMinMany: 'Hér þurfa að vera að minnsta kosti {n} atriði til að geta birt.',
       tooMany: 'Of mörg atriði. Fjarlægðu einhver og birtu aftur.',
       tooLong: 'Textinn er of langur. Styttu hann og birtu aftur.',
-      // Phase V, increment 3 (DRAFT, WR-03): the same line with the excess, while the form still holds
+      // Phase V, increment 3 (approved by Einar 2026-12-29, WR-03): the same line with the excess, while the form still holds
       // a text over the limit. `{n}` ending in 1, but not in 11, takes `One`.
       tooLongByOne: 'Textinn er {n} staf of langur (hámark {max}). Styttu hann og birtu aftur.',
       tooLongByMany: 'Textinn er {n} stöfum of langur (hámark {max}). Styttu hann og birtu aftur.',
@@ -1123,7 +1124,7 @@ export const is = {
       // After `deliveryFailedDetail` when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',
     },
-    // Phase V, increment 3 (DRAFT until Einar approves the batch), WR-05: the readiness line near the
+    // Phase V, increment 3 (approved by Einar 2026-12-29), WR-05: the readiness line near the
     // publishing controls, from what the publish validator has against the draft as it was last saved
     // (editor/publish/readiness.ts). `missing` when every gap is something left empty, `toFix` when some
     // are there but must be changed. „Atriði“ and both verbs are the same for every number. It never says
@@ -1152,14 +1153,14 @@ export const is = {
       open: 'Opna færsluna',
       confirm: 'Birta samt',
     },
-    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10: the same question about a copied entry
+    // Phase V, increment 6 (approved by Einar 2026-12-29), WR-10: the same question about a copied entry
     // with something not yet looked over; `askBoth` heads it when „XX“ is asked about too.
     askBoth: 'Birta færsluna svona?',
     copied: {
       title: 'Birta án þess að yfirfara afritið?',
       bodyOne: 'Þessi reitur er óbreyttur úr afritinu og hefur ekki verið staðfestur:',
       bodyMany: 'Þessir reitir eru óbreyttir úr afritinu og hafa ekki verið staðfestir:',
-      confirm: 'Staðfesta allt og birta',
+      confirm: 'Birta án yfirferðar',
     },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
     // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“
@@ -1179,7 +1180,7 @@ export const is = {
       notConfirmed: 'Ekki staðfest',
       leftOut: 'Komst ekki',
       retryingDetail: 'Vefurinn hefur ekki staðfest hana. Kerfið reynir aftur sjálfkrafa.',
-      // OB-05 (DRAFT, the same batch): `exhaustedDetail` and `leftOutDetail` reworded, and
+      // OB-05 (approved, the same batch): `exhaustedDetail` and `leftOutDetail` reworded, and
       // `exhaustedRetryDetail` for where „Reyna aftur“ stands at the line.
       exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs og reynir ekki aftur sjálfkrafa. Kerfisstjóra var gert viðvart.',
       exhaustedRetryDetail: 'Kerfið reyndi í sólarhring án árangurs og reynir ekki aftur sjálfkrafa. Veldu „Reyna aftur“ til að senda útgáfuna aftur. Kerfisstjóra var gert viðvart.',
@@ -1189,7 +1190,7 @@ export const is = {
       failed: 'Birting mistókst',
       retry: 'Reyna aftur',
       open: 'Opna á vef',
-      // Phase V, increment 1 (DRAFT until Einar approves the batch), ST-02: beside „Afrita slóð“
+      // Phase V, increment 1 (approved by Einar 2026-12-29), ST-02: beside „Afrita slóð“
       // (`entries.copyLink`) at the site line once the site has confirmed: the browser's own share sheet.
       share: 'Deila',
       fieldsOne: '{n} reitur',
@@ -1253,7 +1254,7 @@ export const is = {
     // Phase C, workstream 2 copy batch (DRAFT): the search field's placeholder; its label is the line above.
     searchShort: 'Leita',
     // Phase C WS2 (DRAFT): the end of the summary line under the heading, where files can be dropped.
-    // Phase V, increment 1 (MD-08), DRAFT for Einar's batch: was „dragðu skrár hingað“.
+    // Phase V, increment 1 (MD-08), approved by Einar 2026-12-29: was „dragðu skrár hingað“.
     dropHint: 'dragðu skrár hingað eða límdu mynd',
     sort: {
       // The sort menu's name, read by screen readers only. Not in the plan's list.
@@ -1436,7 +1437,7 @@ export const is = {
     failedOne: 'Ekki tókst að hlaða upp {f} skrá.',
     failedMany: 'Ekki tókst að hlaða upp {f} skrám.',
     tooMany: 'Mest er hægt að hlaða upp {max} skrám í einu. Þeim sem voru umfram var sleppt.',
-    // Phase V, increment 1 (OB-03), DRAFT for Einar's batch: after the sentence that says how many arrived,
+    // Phase V, increment 1 (OB-03), approved by Einar 2026-12-29: after the sentence that says how many arrived,
     // where the search, the filter or the sort in use may hide the new files. Leads to the library, newest first.
     showNewest: 'Sýna nýjustu skrárnar',
   },
@@ -1509,7 +1510,7 @@ export const is = {
     referrers: 'Hvaðan gestir koma',
     referrer: 'Vefur',
     noReferrers: 'Engir gestir komu af öðrum vefjum á tímabilinu.',
-    // Phase V, increment 1 (ST-05), DRAFT for Einar's batch. A service that sends visitors from several
+    // Phase V, increment 1 (ST-05), approved by Einar 2026-12-29. A service that sends visitors from several
     // hosts (its website, its mobile site, its app) is one row under its plain name, with each host and
     // its own figure beneath, and no total: Umami's figure for a host is its distinct visitors, so two
     // hosts' figures can count one visitor twice (lib/analytics/sources.ts). The (i) beside the heading,

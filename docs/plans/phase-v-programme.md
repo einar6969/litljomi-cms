@@ -31,7 +31,6 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **A picture's smallest size and a rule between dates** (increment 3) | The notices are built; only `demo`'s fields name any | A client's layout, read per client |
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
-| **Comments in `apps/cms/src/i18n/is.ts` still say DRAFT** over the strings of increments 1 to 3, which Einar approved on 2026-12-29 | Comments only; increment 4's are corrected | The next change to that file |
 
 **Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all four increments ([status.md](../status.md), "To verify when the occasion comes").
 
