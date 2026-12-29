@@ -388,8 +388,9 @@ export const is = {
   },
   entries: {
     new: 'Ný færsla',
-    creating: 'Bý til…',
-    createFailed: 'Ekki tókst að búa til færsluna. Reyndu aftur.',
+    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-12: under the title of a new entry, which
+    // isn't made before something is written in it.
+    notMade: 'Færslan verður til þegar þú byrjar að skrifa.',
     empty: 'Engar færslur ennþá.',
     untitled: 'Án titils',
     title: 'Titill',

@@ -22,8 +22,12 @@ import { clearLeftUnsaved } from './left-unsaved';
  *
  * `schemaVersion`: the type's version the form had. After a deploy that changed the type the page has
  * another, and a copy of the old shape must not be saved as one of the new. Absent from an older copy.
+ *
+ * `creationKey`: the copy is of a form whose entry isn't made yet (WR-12), kept under the type's slot
+ * (`newSlot`) in place of an entry's id. The create that carried this key may have landed with its answer
+ * lost, so the next try carries the same one.
  */
-export type UnsavedCopy = { version: number; data: Record<string, unknown>; over?: true; schemaVersion?: number };
+export type UnsavedCopy = { version: number; data: Record<string, unknown>; over?: true; schemaVersion?: number; creationKey?: string };
 
 export type UnsavedStore = {
   read: (entryId: string) => UnsavedCopy | null;
@@ -55,9 +59,9 @@ function parse(raw: string | null): UnsavedCopy | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (!isObject(value) || !isObject(value.data)) return null;
-    const { version, schemaVersion } = value;
+    const { version, schemaVersion, creationKey } = value;
     if (!isVersion(version) || (schemaVersion !== undefined && !isVersion(schemaVersion))) return null;
-    return { version, data: value.data, ...(value.over === true ? { over: true as const } : {}), ...(schemaVersion === undefined ? {} : { schemaVersion }) };
+    return { version, data: value.data, ...(value.over === true ? { over: true as const } : {}), ...(schemaVersion === undefined ? {} : { schemaVersion }), ...(typeof creationKey === 'string' ? { creationKey } : {}) };
   } catch {
     return null;
   }

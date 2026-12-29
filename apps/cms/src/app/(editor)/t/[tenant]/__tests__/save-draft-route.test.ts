@@ -25,7 +25,7 @@ const client = {
 };
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => (state.clients++, client)) }));
 const TYPE = defineType({ name: 'sign', version: 2, label: 'Sign', fields: { title: text({ label: 'Title', required: true }), body: text({ label: 'Body' }), note: text({ label: 'Note' }) }, preview: { title: 'title' }, orderBy: 'title', transforms: { 1: (data) => data } });
-vi.mock('@/modules/registry', () => ({ getType: () => TYPE, getModule: () => undefined }));
+vi.mock('@/modules/registry', () => ({ getType: () => TYPE, getModule: () => ({ structure: [] }) }));
 const { POST } = await import('../save-draft/route');
 
 const OWN = { 'sec-fetch-site': 'same-origin', 'content-type': 'application/json' };
@@ -163,5 +163,41 @@ describe('what it saves', () => {
   it('a name of JavaScript\'s own is only a key', async () => {
     await post(`{"user":"${USER}","schemaVersion":2,"entry":{"id":"${ENTRY}","expectedVersion":3},"set":{"__proto__":{"title":"x"},"constructor":"y"},"unset":[]}`);
     for (const { args } of state.saves) expect(args.p_data).toEqual({ title: 'Upphaf', body: 'Texti', note: 'x' });
+  });
+});
+
+describe('the first save of a new entry (WR-12)', () => {
+  const KEY = '00000000-0000-4000-8000-0000000000c1';
+  const written = (over: Row = {}) => ({ user: USER, schemaVersion: 2, create: { type: 'sign', key: KEY }, set: { title: 'Nýtt' }, ...over });
+  beforeEach(() => {
+    state.answer = { data: { entry_id: ENTRY, version: 1, created: true } };
+  });
+
+  it('makes the entry in the tenant of the address, once for its key, and says which it is', async () => {
+    const response = await post(written());
+    expect([response.status, await response.json()]).toMatchObject([200, { ok: true, version: 1, entryId: ENTRY }]);
+    expect(state.saves).toEqual([{ name: 'create_entry_with_draft', args: expect.objectContaining({ p_tenant_id: TENANT, p_type: 'sign', p_creation_key: KEY, p_data: { title: 'Nýtt' }, p_checks: [] }) }]);
+  });
+
+  it('is held to what every save is held to', async () => {
+    const answers = async (sent: unknown, headers?: Record<string, string>) => {
+      const response = await post(sent, headers);
+      return [response.status, state.saves.length];
+    };
+    expect(await answers(written(), { ...OWN, 'sec-fetch-site': 'cross-site' })).toEqual([403, 0]);
+    // Both an entry and a new one, a list of fields to take out, a key that is none, and anything more than the shape.
+    for (const over of [{ entry: { id: ENTRY, expectedVersion: 3 } }, { unset: [] }, { create: { type: 'sign', key: 'x' } }, { create: { type: 'sign', key: KEY, id: ENTRY } }, { create: { type: 'sign', key: KEY, checks: [] } }, { slug: 'x' }]) expect(await answers(written(over))).toEqual([400, 0]);
+    state.user = { id: '00000000-0000-4000-8000-0000000000b9' };
+    expect(await answers(written())).toEqual([401, 0]);
+    state.user = { id: USER };
+    state.tenant = { id: TENANT, slug: 'acme', name: 'Acme', status: 'suspended' };
+    expect(await answers(written())).toEqual([404, 0]);
+    state.tenant = null;
+    expect(await answers(written())).toEqual([404, 0]);
+  });
+
+  it('an older form is outdated, and nothing is made', async () => {
+    expect(await (await post(written({ schemaVersion: 1 }))).json()).toEqual({ ok: false, code: 'outdated' });
+    expect(state.saves).toEqual([]);
   });
 });

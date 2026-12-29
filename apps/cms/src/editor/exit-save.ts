@@ -9,6 +9,9 @@ export type Change = { set: Document; unset: string[] };
 /** One save in a request that outlives the page; null when it can't be sent so, and nothing was sent. */
 export type ExitSave = (entryId: string, expectedVersion: number, change: Change, over?: true) => Promise<SaveDraftResult> | null;
 
+/** The first save of a form with no entry yet, the same way: everything written, and the form's key. */
+export type ExitCreate = (key: string, data: Document) => Promise<SaveDraftResult> | null;
+
 /** The most the endpoint reads, and the most a browser lets a page's `keepalive` requests carry in all. */
 export const EXIT_BYTES = 64 * 1024;
 
@@ -30,15 +33,23 @@ export function changeOf(stored: Document, next: Document): Change {
  *
  * A redirect is the proxy's word that there is no session.
  */
-export function exitSave({ tenantSlug, userId, schemaVersion }: { tenantSlug: string; userId: string; schemaVersion: number }): ExitSave {
-  return (entryId, expectedVersion, change, over) => {
-    const body = JSON.stringify({ user: userId, schemaVersion, entry: { id: entryId, expectedVersion, ...(over ? { over } : {}) }, ...change });
-    if (new TextEncoder().encode(body).byteLength > EXIT_BYTES) return null;
-    return send(`/t/${encodeURIComponent(tenantSlug)}/save-draft`, body);
-  };
+export function exitSave({ tenantSlug, userId, schemaVersion }: Sender): ExitSave {
+  return (entryId, expectedVersion, change, over) => send(tenantSlug, { user: userId, schemaVersion, entry: { id: entryId, expectedVersion, ...(over ? { over } : {}) }, ...change });
 }
 
-async function send(url: string, body: string): Promise<SaveDraftResult> {
+export function exitCreate({ tenantSlug, userId, schemaVersion, type }: Sender & { type: string }): ExitCreate {
+  return (key, data) => send(tenantSlug, { user: userId, schemaVersion, create: { type, key }, set: changeOf({}, data).set });
+}
+
+type Sender = { tenantSlug: string; userId: string; schemaVersion: number };
+
+function send(tenantSlug: string, message: Document): Promise<SaveDraftResult> | null {
+  const body = JSON.stringify(message);
+  if (new TextEncoder().encode(body).byteLength > EXIT_BYTES) return null;
+  return post(`/t/${encodeURIComponent(tenantSlug)}/save-draft`, body);
+}
+
+async function post(url: string, body: string): Promise<SaveDraftResult> {
   const response = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true, redirect: 'manual', credentials: 'same-origin', cache: 'no-store' });
   if (response.type === 'opaqueredirect' || response.status === 401) return { ok: false, code: 'auth' };
   if (response.status !== 200) return { ok: false, code: 'error' };

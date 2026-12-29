@@ -249,6 +249,8 @@ type BarProps = {
    * its field; and its sentence for the phone's foot, which opens the panel. Absent when there is none.
    */
   readiness?: { line: (leave: () => void) => ReactNode; words: string } | null;
+  /** A new entry with nothing written in it (WR-12): there is nothing to publish yet. */
+  untouched?: boolean;
 };
 
 /** From here an entry's controls have their column (docs/design-system.md, "Breakpoints"). */
@@ -266,7 +268,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -383,9 +385,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       : null,
   );
 
+  // A new entry until its first save: no preview and no history, which are of an entry.
+  const unmade = preview.entryId === null;
   const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
   const previewButton = (
-    <Button variant="secondary" disabled={blocked || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
+    <Button variant="secondary" disabled={blocked || unmade || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
       {preview_.busy ? t.preview.opening : t.preview.open}
       <Icon name="arrowUpRight" />
     </Button>
@@ -405,7 +409,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     return (
       <>
         {previewButton}
-        <Button variant="primary" disabled={blocked || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
+        <Button variant="primary" disabled={blocked || untouched || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
       </>
@@ -503,6 +507,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               title={t.entries.bar.history}
               aria-haspopup="dialog"
               aria-expanded={open === 'history'}
+              disabled={unmade}
               onClick={openHistory}
             >
               <Icon name="clock" size={20} />
@@ -619,6 +624,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               <button
                 type="button"
                 className="btn btn-quiet pub-sheet-hist"
+                disabled={unmade}
                 onClick={() => {
                   historyReturn.current = returnTo.current;
                   setOpen('history');

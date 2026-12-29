@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { loadDraftAction, saveDraftAction } from '@/app/(editor)/t/[tenant]/actions';
+import { createDraftAction, loadDraftAction, saveDraftAction, type SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
 import { entrySiteLinkAction } from '@/app/(editor)/t/[tenant]/publish-actions';
 // A sign-out posted after the session lapsed is sent on to /login by the proxy and runs there
 // (app/login/page.tsx registers it).
@@ -14,7 +14,8 @@ import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
-import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
+import { useAutosave, type AutosaveState, type CreateDraft, type SaveDraft, type TheirVersion } from '../autosave';
+import { entryHref } from '../entry-url';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
 import { publishControls, restoredLine, siteTime, takenLine } from '../publish/controls';
@@ -24,7 +25,8 @@ import { ReadinessLine } from '../publish/ReadinessLine';
 import { PlaceholderQuestion } from '../publish/PlaceholderQuestion';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
-import { exitSave, type ExitSave } from '../exit-save';
+import { exitCreate, exitSave, type ExitCreate, type ExitSave } from '../exit-save';
+import { historyPlace, moveAddress, noteMade } from '../new-entry';
 import { leftStore } from '../left-unsaved';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
@@ -55,12 +57,17 @@ import { TitleInput } from './TitleInput';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
+/** A new entry's page (new-entry.ts): its own id, the type, where the tab keeps the copy, its address, and what is done when the entry is made after the form was left. */
+type Fresh = { pageId: string; type: string; slot: string; href: string; madeAway: () => void };
+
 type Props = {
   /** The entry's tenant, as the page resolved it through `api.my_tenants`. */
   tenant: EditorTenant;
   /** The signed-in user the page was rendered for, as Supabase Auth verified it. */
   userId: string;
-  entryId: string;
+  /** Null, with `fresh`: a new entry, made by the first save (NewEntryForm). */
+  entryId: string | null;
+  fresh?: Fresh;
   fields: FieldDescriptor[];
   /** The type's version the page was rendered with, which every save names (`saveDraft`: another is `outdated`). */
   schemaVersion: number;
@@ -142,11 +149,17 @@ async function sessionIsUser(userId: string): Promise<boolean> {
  * through by itself once the same editor has signed in again, and a reload of the tab brings them
  * back with a notice, saved only when the editor chooses to. Every save names the user, so another
  * account's session never saves them. Signing out, in this tab or another, drops them.
+ *
+ * A new entry (`fresh`, WR-12) has no id, and nothing of it is anywhere, until something is written in it:
+ * the first save makes it, and from then on this is that entry's form, at its address. Until then nothing says
+ * „Vistað“, and what needs an entry (the preview, the history, „Meira“'s actions) is not there to be used.
+ * „Birta“ works from the first letter on: it makes the entry and publishes it.
  */
 export function EntryForm({
   tenant,
   userId,
-  entryId,
+  entryId: givenId,
+  fresh,
   fields,
   schemaVersion,
   titleKey,
@@ -198,7 +211,7 @@ export function EntryForm({
   const nameSaved = useCallback((values: Record<string, unknown>) => setSaved((last) => ({ title: entryName(values[titleKey]), count: (last?.count ?? 0) + 1 })), [titleKey]);
   // WR-05: what the last save said the draft still lacks. It is of the saved draft, a beat behind what
   // is typed, and only ever replaced by the answer of a newer save (publish/readiness.ts).
-  const savedGaps = useSavedGaps(initialVersion, initialGaps, initialData);
+  const savedGaps = useSavedGaps(fresh ? 0 : initialVersion, initialGaps, initialData);
   const { saved: gapsSaved, forget: forgetGaps } = savedGaps;
   // The drafts that something else replaced (§5.5). `keptOver`: „Halda minni útgáfu“ was saved, and the list
   // read after it has the very draft it went over. Said only then, never from the save alone.
@@ -206,35 +219,53 @@ export function EntryForm({
   const [keptOver, setKeptOver] = useState(false);
   const replacedRead = useRef(0);
   const readReplaced = useCallback(
-    async (over?: number) => {
+    async (id: string, over?: number) => {
       const read = ++replacedRead.current;
-      const list = await loadReplaced(tenant.id, entryId).catch(() => null);
+      const list = await loadReplaced(tenant.id, id).catch(() => null);
       if (list === null) return;
       if (over !== undefined) setKeptOver(keepsVersion(list, over));
       if (read === replacedRead.current) setReplaced(list);
     },
-    [loadReplaced, tenant.id, entryId],
+    [loadReplaced, tenant.id],
   );
   // The draft a restore or a take-back replaced, when the page was opened right after it: the version just
   // before the one the page read, and nothing has been saved since.
   const keptBefore = (restored !== null || taken !== null) && keepsVersion(initialReplaced, initialVersion - 1);
-  // What every save of this form does with its answer, whichever way it was sent.
+  // Whether the form is still on the screen, for the answer of a save sent as it was left; and since when.
+  const shown = useRef(true);
+  const openedAt = useRef(0);
+  const place = useRef<string | null>(null);
+  useEffect(() => {
+    shown.current = true;
+    openedAt.current = Date.now();
+    place.current = historyPlace();
+    return () => {
+      shown.current = false;
+    };
+  }, []);
+  // What every save of this form does with its answer, whichever way it was sent. `id`: the entry's, or a
+  // new one's slot, whose answer says which entry it is now.
   const answered = useCallback(
     (id: string, sending: ReturnType<SaveDraft>, values: Record<string, unknown>, version: number, over?: true) =>
       noteSave(
         id,
-        sending.then((result) => {
+        sending.then((result: SaveDraftResult) => {
+          if (fresh && result.entryId !== undefined) {
+            noteMade(fresh.pageId, result.entryId);
+            if (place.current !== null) noteMade(place.current, result.entryId);
+            if (!shown.current) fresh.madeAway();
+          }
           // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
           if (result.ok) {
-            noteVersion(id, result.version);
+            noteVersion(result.entryId ?? id, result.version);
             nameSaved(values);
             gapsSaved(result.version, result.gaps, values);
-            if (over) void readReplaced(version);
+            if (over) void readReplaced(id, version);
           }
           return result;
         }),
       ),
-    [nameSaved, gapsSaved, readReplaced],
+    [nameSaved, gapsSaved, readReplaced, fresh],
   );
   const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown, over?: true) =>
     answered(id, saveDraftAction(id, version, values, userId, over ? { schemaVersion, over } : { schemaVersion }), values as Record<string, unknown>, version, over),
@@ -248,15 +279,33 @@ export function EntryForm({
     };
     return saving;
   });
+  // WR-12: the first save of a new entry, which makes it, and the same as the tab is hidden or closed.
+  const [making] = useState(() => {
+    if (!fresh) return undefined;
+    const { pageId, type, slot, href } = fresh;
+    const send = exitCreate({ tenantSlug: tenant.slug, userId, schemaVersion, type });
+    const create: CreateDraft = (key, values) => answered(slot, createDraftAction(tenant.slug, type, key, values, userId, schemaVersion), values as Record<string, unknown>, 1);
+    const exitMaking: ExitCreate = (key, values) => {
+      const sending = send(key, values);
+      return sending === null ? null : answered(slot, sending, values, 1);
+    };
+    const onMade = (id: string) => moveAddress(href, entryHref(tenant.slug, type, { id }), openedAt.current, () => shown.current);
+    return { slot, key: pageId, create, exit: exitMaking, onMade };
+  });
   const [left] = useState(() => leftStore(userId));
   const [leftUnsaved, setLeftUnsaved] = useState<string | null>(null);
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
-  const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, savedByMe: initialHistory?.draft?.saved_by === userId, onLeftUnsaved: setLeftUnsaved });
+  const autosave = useAutosave({ entryId: givenId, fresh: making, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, savedByMe: initialHistory?.draft?.saved_by === userId, onLeftUnsaved: setLeftUnsaved });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, abandon } = autosave;
+  const entryId = givenId ?? autosave.madeId ?? null;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
+  // A new entry with nothing written in it: there is nothing to save, nothing saved and nothing to publish.
+  const untouched = entryId === null && !pending;
   // Every version this form has come to hold, for the pages the browser may bring back (seen-versions.ts).
-  useEffect(() => noteVersion(entryId, autosave.version), [entryId, autosave.version]);
+  useEffect(() => {
+    if (entryId !== null) noteVersion(entryId, autosave.version);
+  }, [entryId, autosave.version]);
   useEffect(() => onSignOut(close), [close]);
   const discardCopy = useCallback(() => {
     discardRestored();
@@ -364,7 +413,7 @@ export function EntryForm({
   const historyFor = useRef<string | null | undefined>(undefined);
   const historyRead = useRef(0);
   useEffect(() => {
-    if (historyFor.current === undefined || settled === null || settled === historyFor.current) {
+    if (entryId === null || historyFor.current === undefined || settled === null || settled === historyFor.current) {
       historyFor.current = settled ?? historyFor.current ?? null;
       return;
     }
@@ -468,7 +517,7 @@ export function EntryForm({
   const addressTries = useRef(0);
   const [addressRetry, setAddressRetry] = useState(0);
   useEffect(() => {
-    if (!publication.published || addressRead.current || addressTries.current >= 2) return;
+    if (entryId === null || !publication.published || addressRead.current || addressTries.current >= 2) return;
     addressTries.current += 1;
     let live = true;
     const again = () => live && addressTries.current < 2 && setAddressRetry((n) => n + 1);
@@ -511,11 +560,11 @@ export function EntryForm({
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
     publication,
-    save: <SaveLine state={autosave.state} pending={pending} asked={saveAsked} />,
+    save: <SaveLine state={autosave.state} pending={pending} asked={saveAsked} nothing={untouched} />,
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
     preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
-    history: (panel: HistoryFrame) => (
+    history: (panel: HistoryFrame) => entryId === null ? null : (
       <RevisionHistory
         {...panel}
         tenantSlug={tenant.slug}
@@ -536,7 +585,7 @@ export function EntryForm({
         publishing={publication.publishing}
         onFetchField={outside.set}
         replaced={replaced}
-        onReadReplaced={() => void readReplaced()}
+        onReadReplaced={() => void readReplaced(entryId)}
       />
     ),
     unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} uses={uses} blocked={blocked} close={close} />,
@@ -584,7 +633,7 @@ export function EntryForm({
     </>
   );
 
-  if (inline)
+  if (inline && entryId !== null)
     return (
       <EditorTenantProvider value={tenant}>
         <IntroFrame
@@ -649,7 +698,8 @@ export function EntryForm({
           title={fixedHeading ?? title}
           heading={heading}
           controls={controls}
-          saveWord={<SaveWord state={autosave.state} pending={pending} />}
+          saveWord={<SaveWord state={autosave.state} pending={pending} nothing={untouched} />}
+          untouched={untouched}
           siteUrl={siteAddress}
           addressSure={addressSure}
           siteLink={siteAddress ?? siteHome}
@@ -667,7 +717,7 @@ export function EntryForm({
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable ? (close, lock) => <TrashEntry entryId={entryId} uses={uses} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
+            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} uses={uses} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
           }
           scope={
             workspace && here
@@ -704,6 +754,12 @@ export function EntryForm({
                 ) : (
                   <h1>{fixedHeading ?? title}</h1>
                 )}
+                {/* It keeps its room once something is written, so that nothing moves under the first letter. */}
+                {fresh ? (
+                  <p className="ed-not-made" data-over={untouched ? undefined : ''} data-testid="not-made">
+                    {t.entries.notMade}
+                  </p>
+                ) : null}
               </div>
             )}
             {sections.map((part, i) => (

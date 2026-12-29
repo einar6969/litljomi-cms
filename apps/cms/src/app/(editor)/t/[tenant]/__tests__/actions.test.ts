@@ -33,7 +33,7 @@ const fake = {
 };
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 
-const { createEntryAction, loadDraftAction, openSingletonAction, saveDraftAction: saveDraftAs } = await import('../actions');
+const { createDraftAction, loadDraftAction, openSingletonAction, saveDraftAction: saveDraftAs } = await import('../actions');
 /** A save by the signed-in editor the form was opened for (M2-17: every save names its user). */
 const saveDraftAction = (id: string, expectedVersion: number, data: unknown) => saveDraftAs(id, expectedVersion, data, USER);
 
@@ -59,41 +59,61 @@ beforeEach(() => {
     my_tenants: { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'active' } },
     entry_list: { data: { id: ENTRY, tenant_id: TENANT_ID, type: TYPE.name } },
   };
-  state.rpc = { save_draft: { data: 4 }, set_slug: {}, create_entry: { data: ENTRY } };
+  state.rpc = { save_draft: { data: 4 }, set_slug: {} };
 });
 
-describe('createEntryAction', () => {
-  it('creates the entry in the tenant named only through my_tenants, at the type\'s version', async () => {
-    await expect(createEntryAction(SLUG, TYPE.name)).resolves.toEqual({ entryId: ENTRY });
+describe('createDraftAction (WR-12)', () => {
+  const KEY = '00000000-0000-4000-8000-0000000000c1';
+  const DATA = { [TYPE.preview.title]: 'Nýtt' };
+  const create = (over: { slug?: unknown; type?: unknown; key?: unknown; data?: unknown; user?: unknown; version?: unknown } = {}) =>
+    createDraftAction(...([SLUG, TYPE.name, KEY, DATA, USER, TYPE.version].map((value, i) => { const key = (['slug', 'type', 'key', 'data', 'user', 'version'] as const)[i]!; return key in over ? over[key] : value; }) as Parameters<typeof createDraftAction>));
+  beforeEach(() => {
+    state.rpc.create_entry_with_draft = { data: { entry_id: ENTRY, version: 1, created: true } };
+  });
+
+  it('makes the entry with what was written, in the tenant named only through my_tenants, at the type\'s version, and gives it its slug', async () => {
+    await expect(create()).resolves.toMatchObject({ ok: true, version: 1, entryId: ENTRY });
     expect(state.queries[0]).toEqual({ table: 'my_tenants', filters: [['slug', SLUG]] });
-    expect(state.calls).toEqual([{ name: 'create_entry', args: { p_tenant_id: TENANT_ID, p_type: TYPE.name, p_slug: null, p_schema_version: TYPE.version } }]);
+    expect(state.calls).toEqual([
+      { name: 'create_entry_with_draft', args: expect.objectContaining({ p_tenant_id: TENANT_ID, p_type: TYPE.name, p_creation_key: KEY, p_data: DATA, p_schema_version: TYPE.version, p_title: 'Nýtt', p_checks: [] }) },
+      { name: 'set_slug', args: { p_entry_id: ENTRY, p_slug: 'nytt' } },
+    ]);
   });
 
-  it('rejects a type that is not in the tenant\'s module, without calling the database', async () => {
-    await expect(createEntryAction(SLUG, 'nonexistent')).rejects.toThrow();
-    await expect(createEntryAction(SLUG, 'x'.repeat(500))).rejects.toThrow();
-    expect(state.calls).toEqual([]);
+  it('a key that has made its entry already saves over it at version 1, so whatever was saved since is a conflict', async () => {
+    state.rpc.create_entry_with_draft = { data: { entry_id: ENTRY, version: 1, created: false } };
+    await expect(create()).resolves.toMatchObject({ ok: true, version: 4, entryId: ENTRY });
+    expect(state.calls[1]).toEqual({ name: 'save_draft', args: expect.objectContaining({ p_entry_id: ENTRY, p_expected_version: 1, p_data: DATA }) });
+    state.rpc.save_draft = { data: null, error: { code: 'P0001', message: 'version_conflict' } };
+    // The form is told which entry it is all the same, so that it can show the newer version.
+    await expect(create()).resolves.toEqual({ ok: false, code: 'version_conflict', entryId: ENTRY });
   });
 
-  it('rejects a tenant the editor is not a member of, and a suspended one', async () => {
-    state.tables.my_tenants = { data: null };
-    await expect(createEntryAction(SLUG, TYPE.name)).rejects.toThrow();
-    state.tables.my_tenants = { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'suspended' } };
-    await expect(createEntryAction(SLUG, TYPE.name)).rejects.toThrow();
-    expect(state.calls).toEqual([]);
-  });
-
-  it('rejects arguments that are not strings', async () => {
-    await expect(createEntryAction({} as unknown as string, TYPE.name)).rejects.toThrow();
-    await expect(createEntryAction(SLUG, 7 as unknown as string)).rejects.toThrow();
-  });
-});
-
-describe('createEntryAction and singletons (M2-09)', () => {
-  it('refuses a singleton type without calling the database: it is opened, never created as a new entry', async () => {
+  it('refuses, without calling the database: another type, a single page, another tenant, a suspended one, an older form, another user', async () => {
+    await expect(create({ type: 'nonexistent' })).resolves.toEqual({ ok: false, code: 'error' });
+    await expect(create({ version: TYPE.version + 1 })).resolves.toEqual({ ok: false, code: 'outdated' });
+    await expect(create({ user: OTHER_USER })).resolves.toEqual({ ok: false, code: 'auth' });
     state.tables.my_tenants = { data: { id: TENANT_ID, slug: singletonModule.tenant, name: 'T', status: 'active' } };
-    await expect(createEntryAction(singletonModule.tenant, SINGLETON.name)).rejects.toThrow();
+    await expect(create({ slug: singletonModule.tenant, type: SINGLETON.name, version: SINGLETON.version })).resolves.toEqual({ ok: false, code: 'error' });
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: SLUG, name: 'T', status: 'suspended' } };
+    await expect(create()).resolves.toEqual({ ok: false, code: 'error' });
+    state.tables.my_tenants = { data: null };
+    await expect(create()).resolves.toEqual({ ok: false, code: 'error' });
+    state.user = null;
+    await expect(create()).resolves.toEqual({ ok: false, code: 'auth' });
     expect(state.calls).toEqual([]);
+  });
+
+  it('refuses arguments of another shape before anything is asked', async () => {
+    for (const over of [{ slug: {} }, { type: 7 }, { type: 'x'.repeat(500) }, { key: 'x' }, { key: undefined }, { user: 'x' }, { version: 0 }]) await expect(create(over)).resolves.toEqual({ ok: false, code: 'invalid' });
+    expect(state.queries).toEqual([]);
+  });
+
+  it('a refusal by the database, or an answer that is none, is an error and nothing is claimed', async () => {
+    state.rpc.create_entry_with_draft = { data: null, error: { code: 'P0001', message: 'not_found' } };
+    await expect(create()).resolves.toEqual({ ok: false, code: 'error' });
+    state.rpc.create_entry_with_draft = { data: 'x' };
+    await expect(create()).resolves.toEqual({ ok: false, code: 'error' });
   });
 });
 

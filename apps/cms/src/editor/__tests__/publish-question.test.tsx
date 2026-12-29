@@ -190,7 +190,7 @@ describe('a publish that asks first (WR-17)', () => {
 
   it('holds back no edits after asking: the autosave is released, and each press saves first', async () => {
     const release = vi.fn();
-    const prepare = vi.fn(async (): Promise<PublishPreparation> => ({ ok: true, version: 6, release }));
+    const prepare = vi.fn(async (): Promise<PublishPreparation> => ({ ok: true, version: 6, entryId: ENTRY, release }));
     const publish = vi.fn<Publish>(async (_id, version, confirmed) => (confirmed === version ? { requestId: SENT } : ask(version, TITLE)));
     await render({ publish, prepare });
     await press();
@@ -206,7 +206,7 @@ describe('a publish that asks first (WR-17)', () => {
 
   it('a draft saved since the question is asked about afresh: the answer to the older one publishes nothing unasked', async () => {
     const versions = [6, 7];
-    const prepare = async (): Promise<PublishPreparation> => ({ ok: true, version: versions.shift()!, release: () => undefined });
+    const prepare = async (): Promise<PublishPreparation> => ({ ok: true, version: versions.shift()!, entryId: ENTRY, release: () => undefined });
     // As the server does: only a confirmation of this very version skips the question.
     const publish = vi.fn<Publish>(async (_id, version, confirmed) => (confirmed === version ? { requestId: SENT } : ask(version, version === 7 ? HEADING : TITLE)));
     await render({ publish, prepare });
@@ -220,7 +220,7 @@ describe('a publish that asks first (WR-17)', () => {
   });
 
   it('a save that fails before the confirm publishes nothing', async () => {
-    const answers: PublishPreparation[] = [{ ok: true, version: 6, release: () => undefined }, { ok: false }];
+    const answers: PublishPreparation[] = [{ ok: true, version: 6, entryId: ENTRY, release: () => undefined }, { ok: false }];
     const publish = vi.fn<Publish>(async () => ask(6, TITLE));
     await render({ publish, prepare: async () => answers.shift()! });
     await press();

@@ -2,7 +2,7 @@
 // WR-13: what the save of a tab that is hidden or closed carries, how it is sent, and what its answers mean;
 // and the note, without content, that something typed did not go out.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { changeOf, EXIT_BYTES, exitSave } from '../exit-save';
+import { changeOf, EXIT_BYTES, exitCreate, exitSave } from '../exit-save';
 import { isMissing, LEFT_KEY_PREFIX, leftKey, leftStore } from '../left-unsaved';
 import { announceSignOut } from '../unsaved';
 
@@ -37,6 +37,18 @@ describe('exitSave', () => {
     expect(JSON.parse(init.body as string)).toEqual({ user: USER, schemaVersion: 2, entry: { id: ENTRY, expectedVersion: 3 }, set: { title: 'x' }, unset: ['excerpt'] });
     await save(ENTRY, 3, { set: {}, unset: [] }, true);
     expect(JSON.parse(fetch.mock.calls[1]![1].body as string).entry).toEqual({ id: ENTRY, expectedVersion: 3, over: true });
+  });
+
+  it('the first save of a new entry carries everything written and the form\u2019s key, and is refused by its size alike', async () => {
+    const fetch = answering({ type: 'basic', status: 200, json: async () => ({ ok: true, version: 1, entryId: ENTRY }) });
+    const create = exitCreate({ tenantSlug: 'acme', userId: USER, schemaVersion: 2, type: 'sign' });
+    await expect(create('k1', { title: 'x', body: undefined })).resolves.toEqual({ ok: true, version: 1, entryId: ENTRY });
+    const [url, init] = fetch.mock.calls[0]!;
+    expect(url).toBe('/t/acme/save-draft');
+    expect(init.keepalive).toBe(true);
+    expect(JSON.parse(init.body as string)).toEqual({ user: USER, schemaVersion: 2, create: { type: 'sign', key: 'k1' }, set: { title: 'x' } });
+    expect(create('k1', { title: 'x'.repeat(EXIT_BYTES) })).toBeNull();
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
 
   it('a redirect or a 401 is a lost session, anything else unexpected an error', async () => {

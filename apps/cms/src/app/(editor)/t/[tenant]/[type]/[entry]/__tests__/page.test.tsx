@@ -19,6 +19,9 @@ vi.mock('@/editor/form/EntryForm', () => ({
     <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
   ),
 }));
+vi.mock('@/editor/form/NewEntryForm', () => ({
+  NewEntryForm: (p: { pageId: string; type: string; schemaVersion: number; uses?: unknown; back: { href: string }; history: { items: unknown[] } }) => <div data-new={p.type} data-page={p.pageId} data-version={p.schemaVersion} data-uses={String(p.uses)} data-back={p.back.href} data-history={p.history.items.length} />,
+}));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
 vi.mock('@/editor/form/TrashedEntry', () => ({ TrashedEntry: ({ entryId }: { entryId: string }) => <div data-trashed={entryId} /> }));
 
@@ -150,6 +153,34 @@ beforeEach(() => {
   Object.assign(state, {
     user: { id: USER }, getUser: 0, tenant: { ...TENANT }, tenantGate: null, tenantError: false, detail: detail(), detailError: null,
     slugRows: {}, earlyRows: null, earlyError: null, earlyFilters: [], trashedRow: null, history: HISTORY, historyError: null, status: null, feature: { data: false, error: null }, singleton: false, introduces: false, typeKnown: true, log: [],
+  });
+});
+
+describe('the page of a new entry (WR-12)', () => {
+  it('is the type\u2019s form with an id of its own each time, for the signed-in editor, and nothing is looked for or made', async () => {
+    const [one, two] = [(await render('_new'))!, (await render('_new'))!];
+    expect(one).toContain('data-new="news"');
+    expect(one).toMatch(/data-page="[0-9a-f-]{36}" data-version="2" data-uses="undefined" data-back="\/t\/acme\/news" data-history="0"/);
+    expect(/data-page="(.*?)"/.exec(one)![1]).not.toBe(/data-page="(.*?)"/.exec(two)![1]);
+    // It shows no entry, and says so to who asks which one it shows.
+    expect(one).not.toContain('data-entry');
+    expect(state.log.filter((l) => !['getUser', 'tenant', 'from:tenant_sites'].includes(l) && !l.startsWith('rpc:feature_enabled'))).toEqual([]);
+    expect((await generateMetadata({ params: params('_new') })).title).toBe('Ný færsla | Vefstjórn');
+  });
+
+  it('is not there for a single page, for a type or a tenant that is not, or without a session', async () => {
+    state.user = null;
+    await expect(render('_new')).rejects.toThrow('REDIRECT');
+    state.user = { id: USER };
+    await expect(render('_new', {}, 'other')).rejects.toThrow('NOT_FOUND');
+    state.singleton = true;
+    await expect(render('_new')).rejects.toThrow('NOT_FOUND');
+    expect(await generateMetadata({ params: params('_new') })).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
+    state.tenant = null;
+    await expect(render('_new')).rejects.toThrow('NOT_FOUND');
+    state.tenant = { ...TENANT, status: 'suspended' };
+    state.singleton = false;
+    expect(await render('_new')).toBeNull();
   });
 });
 

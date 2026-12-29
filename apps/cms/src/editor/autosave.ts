@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { loadDraftAction, SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
-import { changeOf, type ExitSave } from './exit-save';
+import { changeOf, type ExitCreate, type ExitSave } from './exit-save';
 import { sameValue } from './form/conflict';
+import { isEmpty } from './form/version-refs';
 import { isMissing, type LeftStore } from './left-unsaved';
 import type { UnsavedStore } from './unsaved';
 
@@ -14,8 +15,26 @@ export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_o
  */
 export type SaveDraft = (entryId: string, expectedVersion: number, data: unknown, over?: true) => Promise<SaveDraftResult>;
 
+/** The first save of a form that has no entry yet (WR-12): `createDraftAction`, which makes the entry once for each key. */
+export type CreateDraft = (key: string, data: unknown) => Promise<SaveDraftResult>;
+
+/** A form that has no entry until something is written in it. */
+export type NewEntry = {
+  /** Where the tab keeps the copy of what is not saved yet (`newSlot`), in place of an entry's id. */
+  slot: string;
+  /** The form's own random key: however often the create is sent, it makes one entry. */
+  key: string;
+  create: CreateDraft;
+  /** The same in a request that outlives the page; null when it can't be sent so. */
+  exit?: ExitCreate;
+  /** The entry is there. Not called for a form that is no longer on the screen. */
+  onMade?: (entryId: string) => void;
+};
+
 export type AutosaveOptions = {
-  entryId: string;
+  /** Null: there is no entry yet, and `fresh` says how the first save makes it. */
+  entryId: string | null;
+  fresh?: NewEntry;
   initialVersion: number;
   save: SaveDraft;
   debounceMs?: number;
@@ -60,7 +79,8 @@ export type TheirVersion =
   | { status: 'failed' }
   | { status: 'ready'; version: number; data: Record<string, unknown> };
 
-export type AutosaveSnapshot = { version: number; state: AutosaveState; theirs?: TheirVersion };
+/** `madeId`: the entry this form made (`fresh`). */
+export type AutosaveSnapshot = { version: number; state: AutosaveState; theirs?: TheirVersion; madeId?: string };
 
 export const DEFAULT_DEBOUNCE_MS = 1500;
 
@@ -72,8 +92,11 @@ export const PUBLISH_HOLD_MS = 30_000;
 
 const isDocument = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Nothing was written in it: no value, or only empty ones and a yes/no that says no. No entry is made of it. */
+const holdsNothing = (data: unknown): boolean => isDocument(data) && Object.values(data).every((value) => isEmpty(value) || value === false);
+
 /** What `prepareToPublish()` answers: the saved version to publish, or that nothing may be sent. */
-export type PublishPreparation = { ok: true; version: number; release: () => void } | { ok: false };
+export type PublishPreparation = { ok: true; version: number; entryId: string; release: () => void } | { ok: false };
 
 /** While signed out, how often the form checks whether the editor has signed in again (M2-17). */
 export const RESUME_POLL_MS = 5000;
@@ -109,6 +132,12 @@ export const RESUME_POLL_MS = 5000;
  * A save whose answer never came may have landed (a phone that put the page to sleep, a network that
  * dropped). The retry is then refused at the old version, and it is no conflict: when the newer draft is the
  * next version and holds exactly what that save sent, it is this form's own (`landedUnseen`).
+ *
+ * A form with no entry yet (`fresh`, WR-12; spec §5.5): the first save makes the entry, with what was
+ * written, and from its answer on this is any other form. While nothing is written nothing is sent, and what
+ * was written and taken away again before the first save makes nothing. One save at a time holds for the create
+ * too, and its key goes with every try, also from the tab's copy, so a create whose answer was lost is not a
+ * second entry: the server answers the first, and saves over it by the version rule.
  */
 export class AutosaveController {
   private snapshot: AutosaveSnapshot;
@@ -144,8 +173,14 @@ export class AutosaveController {
   /** Who waits for that hold to end (`settle`). */
   private holdWaiters: (() => void)[] = [];
   private readonly listeners = new Set<() => void>();
+  /** The entry, once there is one. */
+  private id: string | null;
+  /** The key the create carries: the form's own, or the one a restored copy was first sent with. */
+  private key: string;
 
   constructor(private readonly o: AutosaveOptions) {
+    this.id = o.entryId;
+    this.key = o.fresh?.key ?? '';
     this.snapshot = { version: o.initialVersion, state: 'idle' };
     this.stored = o.initialData ?? null;
   }
@@ -160,6 +195,7 @@ export class AutosaveController {
   /** Records the latest complete data and saves it once the edits pause. */
   schedule(data: unknown): void {
     if (this.closed) return;
+    if (this.takenBack(data)) return;
     const first = this.pending === null;
     this.pending = { data };
     this.seq += 1;
@@ -173,6 +209,26 @@ export class AutosaveController {
     this.clearTimer();
     if (this.holdTimer !== null) return; // held for a publish: saved on release
     this.timer = setTimeout(() => void this.flush(), this.o.debounceMs ?? DEFAULT_DEBOUNCE_MS);
+  }
+
+  /**
+   * With no entry yet, everything written was taken away again: nothing waits, and none is made. Not once a
+   * create was sent that may have made one (on its way, or its answer lost): then this is an edit of it.
+   */
+  private takenBack(data: unknown): boolean {
+    const s = this.snapshot.state;
+    if (this.id !== null || this.inFlight || this.unanswered !== null || s === 'restored' || s === 'outdated' || !holdsNothing(data)) return false;
+    this.clearTimer();
+    this.pending = null;
+    this.seq += 1;
+    this.persist();
+    this.set({ state: 'idle' });
+    return true;
+  }
+
+  /** What the tab's copy is kept under. */
+  private place(): string {
+    return this.id ?? this.o.fresh?.slot ?? '';
   }
 
   /**
@@ -224,14 +280,15 @@ export class AutosaveController {
     if (this.closed || this.disposed) return;
     if (this.holdTimer !== null && this.pending !== null && !this.inFlight) void this.flush(true, undefined, true);
     else this.flushNow();
-    if (!this.unsettled()) return;
+    // An entry not made yet has no page to say it on.
+    if (!this.unsettled() || this.id === null) return;
     const onItsWay = this.inFlight && this.sending === this.seq;
-    this.o.left?.write(this.o.entryId, { version: onItsWay ? this.snapshot.version : null, at: new Date().toISOString() });
+    this.o.left?.write(this.id, { version: onItsWay ? this.snapshot.version : null, at: new Date().toISOString() });
   }
 
   /** The page came back from the browser's back cache: it holds what was unsaved, and will note it again if it goes. */
   returned(): void {
-    this.o.left?.clear(this.o.entryId);
+    if (this.id !== null) this.o.left?.clear(this.id);
   }
 
   private flushWaiting(exit: boolean): void {
@@ -314,26 +371,28 @@ export class AutosaveController {
     this.disposed = false;
     if (this.restoreChecked || this.closed) return;
     this.restoreChecked = true;
-    const copy = this.o.store?.read(this.o.entryId);
-    const left = this.o.left?.read(this.o.entryId) ?? null;
-    if (left) this.o.left?.clear(this.o.entryId); // said once, or not at all
+    const copy = this.o.store?.read(this.place());
+    const left = this.id === null ? null : (this.o.left?.read(this.id) ?? null);
+    if (left && this.id !== null) this.o.left?.clear(this.id); // said once, or not at all
     if (!copy) {
       if (left && isMissing(left, { version: this.o.initialVersion, mine: this.o.savedByMe === true })) this.o.onLeftUnsaved?.(left.at);
       return;
     }
     // Made in a form of another version of the type: it can be neither shown in this one nor saved.
     if (copy.schemaVersion !== undefined && this.o.schemaVersion !== undefined && copy.schemaVersion !== this.o.schemaVersion) {
-      this.o.store?.clear(this.o.entryId);
+      this.o.store?.clear(this.place());
       this.o.onLeftUnsaved?.(left?.at ?? new Date().toISOString());
       return;
     }
     // The draft holds exactly this: the save sent as the page was left landed, and there is nothing to restore.
     if (this.o.initialData !== undefined && sameValue(copy.data, this.o.initialData)) {
-      this.o.store?.clear(this.o.entryId);
+      this.o.store?.clear(this.place());
       return;
     }
     this.pending = { data: copy.data };
     this.over = copy.over === true;
+    // The create may have been sent with this key before the page was read again.
+    if (this.id === null && copy.creationKey !== undefined) this.key = copy.creationKey;
     if (copy.version !== this.o.initialVersion) this.stored = null;
     this.seq += 1;
     this.set({ version: copy.version, state: 'restored' });
@@ -356,6 +415,7 @@ export class AutosaveController {
     if (this.closed || this.snapshot.state !== 'restored') return;
     this.pending = null;
     this.over = false;
+    this.key = this.o.fresh?.key ?? '';
     this.stored = this.o.initialData ?? null;
     this.seq += 1;
     this.set({ version: this.o.initialVersion, state: 'idle' });
@@ -389,8 +449,8 @@ export class AutosaveController {
     this.pending = null;
     this.seq += 1;
     this.rerun = false;
-    this.o.store?.clear(this.o.entryId);
-    this.o.left?.clear(this.o.entryId);
+    this.o.store?.clear(this.place());
+    if (this.id !== null) this.o.left?.clear(this.id);
     return true;
   }
 
@@ -430,7 +490,8 @@ export class AutosaveController {
           if (this.savedSeq === before) break;
           continue;
         }
-        return { ok: true, version: this.snapshot.version, release: () => this.releaseHold(id) };
+        if (this.id === null) break; // nothing is written, so there is nothing to publish
+        return { ok: true, version: this.snapshot.version, entryId: this.id, release: () => this.releaseHold(id) };
       }
     } catch (error) {
       this.releaseHold(id);
@@ -541,7 +602,8 @@ export class AutosaveController {
       // One save is a server action that reads the session, the entry and its tenant before the
       // RPC, all with the editor's own session (Task 23 security design). Do not "optimise" it into
       // a save that trusts a tenant or type the browser sends.
-      const result = await ((exit ? this.sendExit(version, data) : null) ?? (this.over ? this.o.save(this.o.entryId, version, data, true) : this.o.save(this.o.entryId, version, data)));
+      const result = await ((exit ? this.sendExit(version, data) : null) ?? this.send(version, data));
+      if (this.id === null && result.entryId !== undefined) this.made(result.entryId);
       if (result.ok) {
         const clean = sent === this.seq;
         if (clean) this.pending = null;
@@ -586,20 +648,39 @@ export class AutosaveController {
     }
   }
 
+  private send(version: number, data: unknown): Promise<SaveDraftResult> {
+    const { id } = this;
+    if (id === null) return this.o.fresh ? this.o.fresh.create(this.key, data) : Promise.resolve({ ok: false, code: 'error' });
+    return this.over ? this.o.save(id, version, data, true) : this.o.save(id, version, data);
+  }
+
+  /** The entry is there, whether this answer saved into it or was refused: from here on it is any entry's form. */
+  private made(entryId: string): void {
+    if (this.closed) return;
+    this.o.store?.clear(this.place());
+    this.id = entryId;
+    this.snapshot = { ...this.snapshot, madeId: entryId };
+    this.persist();
+    if (!this.disposed) this.o.fresh?.onMade?.(entryId);
+  }
+
   /** A save has landed: the draft holds `data`, and nothing goes over somebody else's version any more. */
   private landed(seq: number, data: unknown): void {
     this.over = false;
     this.savedSeq = seq;
     this.unanswered = null;
     this.stored = isDocument(data) ? data : null;
-    if (this.pending === null) this.o.left?.clear(this.o.entryId);
+    if (this.pending === null && this.id !== null) this.o.left?.clear(this.id);
   }
 
   /** The save in a request that outlives the page; null when there is none, or it can't carry this one. */
   private sendExit(version: number, data: unknown): ReturnType<ExitSave> {
-    if (!this.o.exit || this.stored === null || !isDocument(data)) return null;
+    if (!isDocument(data)) return null;
+    const { id } = this;
+    if (id === null) return this.o.fresh?.exit?.(this.key, data) ?? null;
+    if (!this.o.exit || this.stored === null) return null;
     const change = changeOf(this.stored, data);
-    return this.over ? this.o.exit(this.o.entryId, version, change, true) : this.o.exit(this.o.entryId, version, change);
+    return this.over ? this.o.exit(id, version, change, true) : this.o.exit(id, version, change);
   }
 
   /**
@@ -608,9 +689,9 @@ export class AutosaveController {
    */
   private async landedUnseen(version: number): Promise<{ version: number; data: Record<string, unknown>; seq: number } | null> {
     const lost = this.unanswered;
-    if (lost === null || lost.version !== version || !this.o.loadLatest) return null;
+    if (lost === null || lost.version !== version || !this.o.loadLatest || this.id === null) return null;
     try {
-      const now = await this.o.loadLatest(this.o.entryId);
+      const now = await this.o.loadLatest(this.id);
       return now.ok && now.version === version + 1 && sameValue(now.data, lost.data) ? { version: now.version, data: now.data, seq: lost.seq } : null;
     } catch {
       return null;
@@ -619,12 +700,13 @@ export class AutosaveController {
 
   private async loadTheirs(): Promise<void> {
     const load = this.o.loadLatest;
-    if (!load) return;
+    const { id } = this;
+    if (!load || id === null) return;
     const mine = ++this.loadSeq;
     this.set({ theirs: { status: 'loading' } });
     let theirs: TheirVersion;
     try {
-      const result = await load(this.o.entryId);
+      const result = await load(id);
       theirs = result.ok ? { status: 'ready', version: result.version, data: result.data } : { status: 'failed' };
     } catch {
       theirs = { status: 'failed' };
@@ -639,9 +721,9 @@ export class AutosaveController {
     if (!store || this.closed) return;
     const data = this.pending?.data;
     if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
-      store.write(this.o.entryId, { version: this.snapshot.version, data: data as Record<string, unknown>, ...(this.over ? { over: true as const } : {}), ...(this.o.schemaVersion === undefined ? {} : { schemaVersion: this.o.schemaVersion }) });
+      store.write(this.place(), { version: this.snapshot.version, data: data as Record<string, unknown>, ...(this.over ? { over: true as const } : {}), ...(this.id === null ? { creationKey: this.key } : {}), ...(this.o.schemaVersion === undefined ? {} : { schemaVersion: this.o.schemaVersion }) });
     } else {
-      store.clear(this.o.entryId);
+      store.clear(this.place());
     }
   }
 

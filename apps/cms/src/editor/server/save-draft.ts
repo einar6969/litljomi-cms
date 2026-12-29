@@ -1,18 +1,23 @@
 import 'server-only';
+import { isSingleton, type ContentType } from '@litljomi/cms-schema';
+import { z } from 'zod';
 import { gapsOf, type Gap } from '@/editor/publish/gaps';
 import type { SupabaseClient } from '@/lib/supabase/types';
+import { isActive } from '@/lib/tenant';
+import { getModule, getType } from '@/modules/registry';
 import { syncSlug } from './auto-slug';
 import { authOrError, failureAmong, loadEntryContext, sessionUserId, type EntryContext } from './entry-context';
 import { readEntryDetail } from './entry-detail';
 
+/** `entryId`: from a save that was to make the entry (`createDraftIn`), the entry there is now, also where the save into it was refused. */
 export type SaveDraftResult =
   /**
    * `gaps`: what the publish validator has against the draft as it was just saved (WR-05, `gapsOf`);
    * null or absent when that is not known. It says nothing of what else publishing checks.
    */
-  | { ok: true; version: number; gaps?: Gap[] | null }
+  | { ok: true; version: number; gaps?: Gap[] | null; entryId?: string }
   /** `outdated`: the form is of another version of the type than the one deployed now. Nothing was saved. */
-  | { ok: false; code: 'version_conflict' | 'outdated' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[] };
+  | { ok: false; code: 'version_conflict' | 'outdated' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[]; entryId?: string };
 
 /** The top-level fields that changed since the version the save expects: what the exit endpoint carries. */
 export type DraftChange = { set: Record<string, unknown>; unset: readonly string[] };
@@ -84,10 +89,7 @@ export async function saveDraftIn(client: SupabaseClient, context: EntryContext,
     data = withChange(read.data.data, save.change);
   }
   const parsed = context.type.draftValidator().safeParse(data);
-  if (!parsed.success) {
-    const issues = parsed.error.issues.map((i) => ({ path: i.path.map((p) => (typeof p === 'number' ? p : String(p))), message: i.message }));
-    return { ok: false, code: 'invalid', issues };
-  }
+  if (!parsed.success) return invalid(parsed.error);
   const { title, sortAt, detail } = context.type.queryColumns(parsed.data);
   const result = await client.rpc(entry.over === true ? 'save_draft_over' : 'save_draft', {
     p_entry_id: context.entryId,
@@ -102,6 +104,72 @@ export async function saveDraftIn(client: SupabaseClient, context: EntryContext,
   if (typeof result.data !== 'number') return { ok: false, code: 'error' };
   await syncSlug(client, context.entryId, context.slug, title);
   return { ok: true, version: result.data, gaps: gapsOf(context.type, parsed.data) };
+}
+
+const invalid = (error: z.ZodError): SaveDraftResult => ({
+  ok: false,
+  code: 'invalid',
+  issues: error.issues.map((i) => ({ path: i.path.map((p) => (typeof p === 'number' ? p : String(p))), message: i.message })),
+});
+
+/** A tenant of the caller's, as `api.my_tenants` answered it under their session. */
+type MemberTenant = { id: string; slug: string; status: string };
+
+/** The type a new entry may be made of: in the active tenant's module, and not a single page, whose one entry is opened. */
+export function entryTypeOf(tenant: MemberTenant | null, name: string): ContentType | null {
+  const type = tenant && isActive(tenant) ? getType(tenant.slug, name) : undefined;
+  return tenant && type && !isSingleton(getModule(tenant.slug)!, type.name) ? type : null;
+}
+
+const madeRow = z.object({ entry_id: z.uuid(), created: z.boolean() });
+
+/** What an entry is made of: its first document, valid for a draft of the type, and for a copy the places to look over. */
+export type NewDraft = { key: string; data: Record<string, unknown>; checks?: readonly { place: string; value_hash: string }[] };
+
+/**
+ * An entry and its first draft (`api.create_entry_with_draft`), once for each key: `created` is false where the
+ * key had made one already, and nothing was written. The type is the caller's to check (`entryTypeOf`), and so
+ * is the document. Nothing here names a slug, a version or anything of publication: the slug follows from the
+ * title, as after any save (decision 81).
+ */
+export async function makeEntry(client: SupabaseClient, tenantId: string, type: ContentType, { key, data, checks = [] }: NewDraft): Promise<{ ok: true; entryId: string; created: boolean } | { ok: false; code: 'auth' | 'error' }> {
+  const { title, sortAt, detail } = type.queryColumns(data);
+  const result = await client.rpc('create_entry_with_draft', {
+    p_tenant_id: tenantId,
+    p_type: type.name,
+    p_creation_key: key,
+    p_data: data,
+    p_schema_version: type.version,
+    p_title: title,
+    p_sort_at: sortAt,
+    p_preview_detail: detail,
+    p_checks: checks,
+  });
+  if (result.error) return { ok: false, code: authOrError({ error: result.error, status: result.status }) };
+  const made = madeRow.safeParse(result.data);
+  if (!made.success) return { ok: false, code: 'error' };
+  const { entry_id: entryId, created } = made.data;
+  if (created) await syncSlug(client, entryId, null, title);
+  return { ok: true, entryId, created };
+}
+
+/**
+ * The first save of a form that has no entry yet (WR-12; spec §5.5), for a session and a type the caller has
+ * checked: the action's, and the exit endpoint's. It is held to what every save is held to. Sent again after
+ * its answer was lost, or by a closing tab beside one on its way, it makes no second entry: the key answers the
+ * first, and what this one carries is saved over it at version 1, so that anything saved since is a conflict.
+ */
+export async function createDraftIn(client: SupabaseClient, tenantId: string, type: ContentType, { key, data, schemaVersion }: { key: string; data: unknown; schemaVersion: number }): Promise<SaveDraftResult> {
+  if (schemaVersion !== type.version) return { ok: false, code: 'outdated' };
+  const parsed = type.draftValidator().safeParse(data);
+  if (!parsed.success) return invalid(parsed.error);
+  const made = await makeEntry(client, tenantId, type, { key, data: parsed.data });
+  if (!made.ok) return made;
+  const { entryId } = made;
+  if (made.created) return { ok: true, version: 1, gaps: gapsOf(type, parsed.data), entryId };
+  const context = await loadEntryContext(client, entryId);
+  if (!context) return { ok: false, code: 'error' };
+  return { ...(await saveDraftIn(client, context, { entry: { expectedVersion: 1 }, data: parsed.data, schemaVersion })), entryId };
 }
 
 /** The stored document with the changed fields in it; anything but an object is stored as an empty one. */

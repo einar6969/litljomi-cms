@@ -538,7 +538,7 @@ describe('saving before publishing (2026-12-11)', () => {
 
   it('sends the version the autosave acknowledged, not the one it was rendered with', async () => {
     const release = vi.fn();
-    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 7, release }));
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 7, entryId: ENTRY, release }));
     const loadStatus = vi.fn(async () => null);
     const { publish } = await renderPanel({ loadStatus, version: 4, prepare });
     await act(async () => button(t.publish.publish)!.click());
@@ -568,7 +568,7 @@ describe('saving before publishing (2026-12-11)', () => {
       publishButton.click(); // before React has re-rendered it disabled
     });
     expect(publishButton.disabled).toBe(true);
-    await act(async () => answer({ ok: true, version: 5, release }));
+    await act(async () => answer({ ok: true, version: 5, entryId: ENTRY, release }));
     await advance(0);
     expect(prepare).toHaveBeenCalledOnce();
     expect(publish).toHaveBeenCalledExactlyOnceWith(ENTRY, 5);
@@ -581,7 +581,7 @@ describe('saving before publishing (2026-12-11)', () => {
     const { publish } = await renderPanel({ loadStatus: vi.fn(async () => null), prepare });
     await act(async () => button(t.publish.publish)!.click());
     await act(async () => root.unmount());
-    await act(async () => answer({ ok: true, version: 5, release }));
+    await act(async () => answer({ ok: true, version: 5, entryId: ENTRY, release }));
     expect(publish).not.toHaveBeenCalled();
     expect(release).toHaveBeenCalledOnce();
     root = createRoot(container); // afterEach unmounts again
@@ -589,7 +589,7 @@ describe('saving before publishing (2026-12-11)', () => {
 
   it('a refused request ends the hold at once', async () => {
     const release = vi.fn();
-    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, release }));
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, entryId: ENTRY, release }));
     const { publish } = await renderPanel({ loadStatus: vi.fn(async () => null), prepare });
     publish.mockResolvedValueOnce({ error: 'version_conflict' });
     await act(async () => button(t.publish.publish)!.click());
@@ -600,7 +600,7 @@ describe('saving before publishing (2026-12-11)', () => {
 
   it('ends the hold once the worker has decided the request, not before', async () => {
     const release = vi.fn();
-    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, release }));
+    const prepare = vi.fn(async (): Promise<Prepared> => ({ ok: true, version: 5, entryId: ENTRY, release }));
     let shown: PublicationStatusRow | null = null;
     const loadStatus = vi.fn(async () => shown);
     await renderPanel({ loadStatus, prepare });

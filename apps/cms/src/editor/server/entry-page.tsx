@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest, type StructureIntro } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
@@ -7,12 +8,14 @@ import { entryRowId, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
 import { titleInHeading } from '@/editor/form/title-in-heading';
 import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
+import { NewEntryForm } from '@/editor/form/NewEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
 import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
+import type { HistoryPage } from '@/editor/history';
 import { readReplaced } from '@/editor/replaced';
 import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
@@ -195,6 +198,49 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
   const live = (data ?? []) as { id: string }[];
   return live.length === 1 ? live[0]!.id : null;
 }
+
+/**
+ * The page of a new entry (WR-12; spec §5.5): the type's form with nothing in it, for a type that has a list.
+ * Reading the page makes nothing. Its first save makes the entry with this page's own id as the key.
+ */
+export async function newEntryEditor({ tenant, type, client, userId }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'>): Promise<ReactElement> {
+  const manifest = getModule(tenant.slug)!;
+  const [siteHome, autoReleases, sendAgain, shortcuts] = await Promise.all([
+    readSiteBase(client, tenant.id),
+    featureEnabled(client, 'shared_releases', tenant.id),
+    featureEnabled(client, 'send_again', tenant.id),
+    readShortcuts(client, tenant, manifest, type),
+  ]);
+  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug));
+  const inHeading = titleInHeading(fields, type.preview.title, false);
+  const pageId = randomUUID();
+  return (
+    <main className="page page-ed page-entry">
+      <NewEntryForm
+        // Asked for again, it is another entry's form.
+        key={pageId}
+        pageId={pageId}
+        type={type.name}
+        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain }}
+        userId={userId}
+        fields={fields}
+        schemaVersion={type.version}
+        titleKey={type.preview.title}
+        initialStatus={null}
+        history={NO_HISTORY}
+        trashable
+        siteHome={siteHome}
+        back={{ href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`, label: structureLabel(manifest.structure, type.name) ?? type.label, name: t.entries.back }}
+        fixedHeading={inHeading ? undefined : type.label}
+        sections={formSections(type, inHeading ? type.preview.title : '')}
+        columns={type.columns}
+        shortcuts={shortcuts}
+      />
+    </main>
+  );
+}
+
+const NO_HISTORY: HistoryPage = { items: [], next: null, site: null, draft: null };
 
 /**
  * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older

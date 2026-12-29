@@ -42,10 +42,10 @@ const sideways = (page: Page) => page.evaluate(() => document.documentElement.sc
 /** Creates an entry of the type from its list, named, and goes back to the list. */
 async function create(page: Page, type: string, button: string, label: string, name: string) {
   await page.goto(`/t/tort/${type}`);
-  await page.getByRole('button', { name: button }).click();
-  await page.waitForURL(new RegExp(`/t/tort/${type}/[0-9a-f-]{36}$`));
+  await page.getByRole('link', { name: button }).click();
   await page.getByLabel(label).fill(name);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await page.waitForURL(new RegExp(`/t/tort/${type}/[0-9a-f-]{36}$`));
 }
 
 test('an introduction above its list, and two lists in one place', async ({ page, context }) => {

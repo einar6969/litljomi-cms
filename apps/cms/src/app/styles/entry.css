@@ -582,6 +582,18 @@
     letter-spacing: -0.035em;
   }
 
+  /* A new entry says that it isn't there yet (WR-12). Its line keeps its room once something is written. */
+  .ed-not-made {
+    margin-top: 6px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .ed-not-made[data-over] {
+    visibility: hidden;
+  }
+
   /* The title is the heading: the field itself, as wide as its words, with a line under them and the
      pencil after them. Being typed in, it is a field like any other. */
   .ed-title-row {

@@ -83,9 +83,9 @@ test('a new entry after a named one starts untitled in the tab', async ({ page }
   await expect(page).toHaveTitle(/^Fyrri .* \| Vefstjórn$/);
   await page.getByRole('link', { name: t.entries.back }).click();
   await expect(page).not.toHaveTitle(/^Fyrri/);
-  await page.getByRole('button', { name: 'New event' }).click();
-  await expect(page).toHaveURL(/\/t\/demo\/event\/[0-9a-f-]{36}$/);
-  await expect(page).toHaveTitle(titled(t.entries.untitled));
+  await page.getByRole('link', { name: 'New event' }).click();
+  await expect(page).toHaveURL(/\/t\/demo\/event\/_new$/);
+  await expect(page).toHaveTitle(titled('New event'));
 });
 
 // The search leads to the same entry without the query a restore leaves in the address: the form stays

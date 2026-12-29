@@ -3,11 +3,11 @@
 import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import { compareRevision, type CompareRevisionResult } from '@/editor/server/compare-revision';
-import { authOrError, hasSession, loadEntryContext } from '@/editor/server/entry-context';
+import { authOrError, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
 import { compareReplaced, takeBackDraft, type CompareReplacedResult, type TakeBackDraftResult } from '@/editor/server/replaced-drafts';
 import { restoreRevision, type RestoreRevisionResult } from '@/editor/server/restore-revision';
-import { saveDraft, type SaveDraftResult } from '@/editor/server/save-draft';
+import { createDraftIn, entryTypeOf, saveDraft, type SaveDraftResult } from '@/editor/server/save-draft';
 import { openSingleton, type OpenSingletonResult } from '@/editor/server/singleton';
 import { updateDraftSchema, type UpdateDraftSchemaResult } from '@/editor/server/update-draft-schema';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -29,26 +29,25 @@ export type LoadDraftResult =
 export type { CompareReplacedResult, CompareRevisionResult, RestoreRevisionResult, SaveDraftResult, TakeBackDraftResult, UpdateDraftSchemaResult };
 
 /**
- * Creates an entry and its empty draft in a tenant the editor is a member of. The tenant comes
- * only from `api.my_tenants` and the type must be in that tenant's module and not a singleton (a
- * singleton is opened with `openSingletonAction`). Throws on any failure; the form shows one
- * generic message.
+ * The first save of a form that has no entry yet (WR-12): makes the entry with what was written, once for each
+ * `key` (`createDraftIn`). The tenant comes only from `api.my_tenants`, the type must be in its module and not a
+ * single page, and the session must be the user's the form was opened for, as for every save.
  */
-export async function createEntryAction(tenantSlug: string, type: string): Promise<{ entryId: string }> {
-  if (typeof tenantSlug !== 'string' || typeof type !== 'string' || type.length > MAX_NAME_LENGTH) throw new Error('create_entry: invalid arguments');
-  const client = await createEditorClient();
-  const tenant = await resolveTenant(client, tenantSlug);
-  const contentType = tenant && isActive(tenant) ? getType(tenant.slug, type) : undefined;
-  if (!tenant || !contentType) throw new Error('create_entry: unknown tenant or type');
-  if (isSingleton(getModule(tenant.slug)!, contentType.name)) throw new Error('create_entry: singleton type');
-  const { data, error } = await client.rpc('create_entry', {
-    p_tenant_id: tenant.id,
-    p_type: contentType.name,
-    p_slug: null,
-    p_schema_version: contentType.version,
-  });
-  if (error || typeof data !== 'string') throw new Error(`create_entry: ${error?.code ?? 'no id'}`);
-  return { entryId: data };
+export async function createDraftAction(tenantSlug: string, type: string, key: string, data: unknown, expectedUserId: string, schemaVersion: number): Promise<SaveDraftResult> {
+  const args = z
+    .object({ tenantSlug: z.string(), type: z.string().max(MAX_NAME_LENGTH), key: z.uuid(), expectedUserId: z.uuid(), schemaVersion: draftVersion })
+    .safeParse({ tenantSlug, type, key, expectedUserId, schemaVersion });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if ((await sessionUserId(client)) !== args.data.expectedUserId) return { ok: false, code: 'auth' };
+    const tenant = await resolveTenant(client, args.data.tenantSlug);
+    const contentType = entryTypeOf(tenant, args.data.type);
+    if (!tenant || !contentType) return { ok: false, code: 'error' };
+    return await createDraftIn(client, tenant.id, contentType, { key: args.data.key, data, schemaVersion: args.data.schemaVersion });
+  } catch {
+    return { ok: false, code: 'error' };
+  }
 }
 
 /**

@@ -10,7 +10,8 @@ import { nextPollDelay } from './poll-schedule';
 import { answers, displayState, endedBeforeCommit, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
 
 export type PublicationOptions = {
-  entryId: string;
+  /** Null: a new entry that isn't made yet (WR-12). Nothing is read of it; `prepare` makes it, and says which it is. */
+  entryId: string | null;
   /** The draft version the editor last saw (the autosave's): a publish request carries it. */
   version: number;
   /** True while the form cannot publish what is on the screen (a save conflict, a lost session). */
@@ -280,7 +281,7 @@ export function usePublication({
   const [sameAsPublishedAt, setSameAsPublishedAt] = useState<number | null>(initiallySameAsPublished ? version : null);
   const askedAt = useRef<number | null>(initiallySameAsPublished ? version : null);
   useEffect(() => {
-    if (publishedVersion === null || version === publishedVersion || askedAt.current === version) return;
+    if (entryId === null || publishedVersion === null || version === publishedVersion || askedAt.current === version) return;
     askedAt.current = version;
     let live = true;
     loadDraftStatusRef.current(entryId)
@@ -299,6 +300,7 @@ export function usePublication({
   }, [entryId, version, publishedVersion]);
 
   useEffect(() => {
+    if (entryId === null) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // True while no read is in flight or scheduled because the tab is hidden: becoming visible reads
@@ -466,10 +468,10 @@ export function usePublication({
     if (sendingRef.current) return;
     sendingRef.current = true;
     // Without a confirmation the request is the very call it has always been.
-    const request = (draftVersion: number) => (confirmed === undefined ? publish(entryId, draftVersion) : publish(entryId, draftVersion, confirmed));
+    const request = (id: string, draftVersion: number) => (confirmed === undefined ? publish(id, draftVersion) : publish(id, draftVersion, confirmed));
     try {
       if (!prepare) {
-        await send(() => request(version), version);
+        if (entryId !== null) await send(() => request(entryId, version), version);
         return;
       }
       setBusy(true);
@@ -489,8 +491,8 @@ export function usePublication({
         setBusy(false);
         return;
       }
-      const saved = prepared.version;
-      await send(() => request(saved), saved, prepared.release);
+      const { version: saved, entryId: savedId } = prepared;
+      await send(() => request(savedId, saved), saved, prepared.release);
     } finally {
       sendingRef.current = false;
     }
@@ -515,7 +517,7 @@ export function usePublication({
   // is read, unless it is known, and followed until its state is final (decision 111.4), on the same
   // schedule. The key makes an answer to an older question void: another request sent, or answered.
   const ended = loadSite !== undefined && sending === null && answering !== null && endedBeforeCommit(answering) ? answering.request_id : '';
-  const { value: site } = usePolled<PublicationStatusRow | null | undefined>(async () => loadSite?.(entryId, tenantId), {
+  const { value: site } = usePolled<PublicationStatusRow | null | undefined>(async () => (entryId === null ? undefined : loadSite?.(entryId, tenantId)), {
     run: 0,
     initial: committedRow,
     pace: (known) => (ended !== '' && (known === undefined || (known !== null && !isFinal(displayState(known)))) ? 'soon' : false),
@@ -575,14 +577,14 @@ export function usePublication({
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
   const unpublishNow = useCallback(async () => {
-    await send(() => unpublish(entryId), null, null, 'unpublish');
+    if (entryId !== null) await send(() => unpublish(entryId), null, null, 'unpublish');
   }, [send, unpublish, entryId]);
   // A send again names the published version this page knows; the worker re-reads it when it settles
   // (no version is sent with it, so `settledVersion` is read again).
   // A refusal (another version published, a request on its way, the switch taken back) means what this
   // page knows is old: the published version is read again and so is the status.
   const redeliverNow = useCallback(async () => {
-    if (sendingRef.current || publishedVersion === null) return;
+    if (sendingRef.current || entryId === null || publishedVersion === null) return;
     sendingRef.current = true;
     try {
       const sent = await send(() => redeliver(entryId, publishedVersion), null, null, 'redeliver');

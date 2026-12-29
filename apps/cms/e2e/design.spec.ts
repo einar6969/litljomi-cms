@@ -208,19 +208,15 @@ test.describe('labak: shell, list and news form', () => {
     await expect(page.getByText(t.entries.filter.none)).toBeVisible();
     await shoot(page, 'list-no-match');
 
+    // A new entry: nothing is made yet; then a save that fails, which is said where every failed save is.
     await page.goto('/t/labak/news');
-    const release = await holdActions(page);
-    await page.getByRole('button', { name: 'Ný frétt' }).click();
-    await expect(page.getByRole('button', { name: t.entries.creating })).toBeDisabled();
-    await shoot(page, 'list-creating');
-    release();
-    await page.waitForURL(/\/t\/labak\/news\/[0-9a-f-]{36}$/);
-
-    await page.goto('/t/labak/news');
+    await page.getByRole('link', { name: 'Ný frétt' }).click();
+    await expect(page.getByTestId('not-made')).toBeVisible();
+    await shoot(page, 'form-new');
     await failActions(page);
-    await page.getByRole('button', { name: 'Ný frétt' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: t.entries.createFailed })).toBeVisible();
-    await shoot(page, 'list-create-failed');
+    await page.getByLabel(TITLE).fill('Óvistuð frétt');
+    await expect(page.getByRole('alert').filter({ hasText: t.editor.error })).toBeVisible(SAVED);
+    await shoot(page, 'form-new-failed');
   });
 
   test('the news form: rich text, link, saving, save failed, copy restored', async ({ page }) => {
@@ -560,8 +556,7 @@ test.describe('the ordered list', () => {
   test('two partners, in the site\'s order', async ({ page }) => {
     for (const name of ['Alfa', 'Beta']) {
       await page.goto('/t/demo/partner');
-      await page.getByRole('button', { name: 'New partner' }).click();
-      await page.waitForURL(/\/t\/demo\/partner\/[0-9a-f-]{36}$/);
+      await page.getByRole('link', { name: 'New partner' }).click();
       await page.getByLabel('Name').fill(`${name} ${Date.now()}`);
       await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     }

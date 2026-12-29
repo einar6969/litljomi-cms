@@ -26,8 +26,7 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: sessionState('editor_demo') });
   for (const name of [ONE, TWO]) {
     await page.goto(LIST);
-    await page.getByRole('button', { name: 'New partner' }).click();
-    await page.waitForURL(/\/partner\/[0-9a-f-]{36}$/);
+    await page.getByRole('link', { name: 'New partner' }).click();
     await page.getByLabel('Name').fill(name);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
   }

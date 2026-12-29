@@ -24,7 +24,8 @@ const STATUSES = [
 async function ensureRow(page: Page, type: string): Promise<void> {
   await page.goto(`/t/demo/${type}`);
   if ((await page.locator('.entry-table tbody tr').count()) > 0) return;
-  await page.getByRole('button', { name: type === 'partner' ? 'New partner' : 'New event' }).click();
+  await page.getByRole('link', { name: type === 'partner' ? 'New partner' : 'New event' }).click();
+  await page.getByLabel(type === 'partner' ? 'Name' : 'Title').fill('Röð');
   await page.waitForURL(new RegExp(`/t/demo/${type}/[0-9a-f-]{36}$`));
   await page.goto(`/t/demo/${type}`);
   await expect(page.locator('.entry-table tbody tr').first()).toBeVisible();

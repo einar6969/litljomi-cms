@@ -1545,3 +1545,180 @@ describe('a request that outlives the page (WR-13)', () => {
     });
   });
 });
+
+// WR-12: a form with no entry until something is written in it.
+describe('a new entry', () => {
+  const MADE = '00000000-0000-4000-8000-0000000000e9';
+  const SLOT = 'new:t1:news';
+  type Fresh = NonNullable<ConstructorParameters<typeof AutosaveController>[0]['fresh']>;
+  const kept = () => {
+    const copies = new Map<string, UnsavedCopy>();
+    const store: UnsavedStore = { read: (id) => copies.get(id) ?? null, write: (id, copy) => void copies.set(id, copy), clear: (id) => void copies.delete(id) };
+    return { copies, store };
+  };
+  const form = (o: { create?: Fresh['create']; exit?: Fresh['exit']; save?: Save } & Partial<Omit<ConstructorParameters<typeof AutosaveController>[0], 'exit'>> = {}) => {
+    const { create, exit, save = saveAnswering(), ...extra } = o;
+    const made = vi.fn<(id: string) => void>();
+    const making = vi.fn<Fresh['create']>(create ?? (async () => ({ ok: true, version: 1, entryId: MADE })));
+    const c = new AutosaveController({ entryId: null, fresh: { slot: SLOT, key: 'k1', create: making, exit, onMade: made }, initialVersion: 1, initialData: {}, save, ...extra });
+    return { c, making, made, save };
+  };
+
+  it('untouched, nothing ever makes it: not \u2318S, hiding the tab, leaving, or publishing; and nothing is said to be saved', async () => {
+    const { copies, store } = kept();
+    const { c, making } = form({ store });
+    c.start();
+    c.saveNow();
+    c.flushNow();
+    c.leave();
+    expect(await c.prepareToPublish()).toEqual({ ok: false });
+    await expect(c.settle()).resolves.toBe(true);
+    c.dispose();
+    await pause();
+    expect(making).not.toHaveBeenCalled();
+    expect([c.getSnapshot(), c.unsettled(), copies.size]).toEqual([{ version: 1, state: 'idle' }, false, 0]);
+  });
+
+  it('is made once with what was written; from then on it is saved as any entry', async () => {
+    const { copies, store } = kept();
+    const { c, making, made, save } = form({ store, save: saveAnswering({ ok: true, version: 2 }) });
+    c.schedule({ title: 'N' });
+    expect(copies.get(SLOT)).toEqual({ version: 1, data: { title: 'N' }, creationKey: 'k1' });
+    expect(c.getSnapshot()).toEqual({ version: 1, state: 'idle' });
+    await pause();
+    expect(making).toHaveBeenCalledExactlyOnceWith('k1', { title: 'N' });
+    expect(made).toHaveBeenCalledExactlyOnceWith(MADE);
+    expect(c.getSnapshot()).toEqual({ version: 1, state: 'saved', madeId: MADE });
+    expect(copies.size).toBe(0);
+    c.schedule({ title: 'Ný' });
+    expect(copies.get(MADE)).toEqual({ version: 1, data: { title: 'Ný' } });
+    await pause();
+    expect(save).toHaveBeenCalledExactlyOnceWith(MADE, 1, { title: 'Ný' });
+    expect(making).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([[{}], [{ title: '' }], [{ title: undefined, tags: [], shown: false, body: null }]])('what was taken away again before the save (%o) makes nothing', async (empty) => {
+    const { copies, store } = kept();
+    const { c, making } = form({ store });
+    c.schedule({ title: 'N' });
+    await pause(500);
+    c.schedule(empty);
+    expect([c.unsettled(), copies.size]).toEqual([false, 0]);
+    await pause();
+    c.dispose();
+    await pause();
+    expect(making).not.toHaveBeenCalled();
+  });
+
+  it.each([[{ shown: true }], [{ count: 0 }], [{ tags: ['a'] }]])('any choice makes it, not only a text: %o', async (data) => {
+    const { c, making } = form();
+    c.schedule(data);
+    await pause();
+    expect(making).toHaveBeenCalledExactlyOnceWith('k1', data);
+  });
+
+  it('typed while it is being made: one create, then a save into it, also when all was taken away again', async () => {
+    let answer!: (r: Result) => void;
+    const { c, making, save } = form({ create: () => new Promise((resolve) => (answer = resolve)), save: saveAnswering({ ok: true, version: 2 }) });
+    c.schedule({ title: 'N' });
+    await pause();
+    c.schedule({});
+    c.flushNow();
+    await pause();
+    expect(making).toHaveBeenCalledTimes(1);
+    answer({ ok: true, version: 1, entryId: MADE });
+    await pause();
+    expect(save).toHaveBeenCalledExactlyOnceWith(MADE, 1, {});
+  });
+
+  it('\u201eBirta\u201c makes it at once and answers which entry to publish', async () => {
+    const { c, making } = form();
+    c.schedule({ title: 'N' });
+    expect(await c.prepareToPublish()).toMatchObject({ ok: true, version: 1, entryId: MADE });
+    expect(making).toHaveBeenCalledTimes(1);
+  });
+
+  it('a create that fails or loses its answer is tried again with the same key, and never says saved', async () => {
+    const answers: (() => Promise<Result>)[] = [async () => ({ ok: false, code: 'error' }), () => Promise.reject(new Error('network')), async () => ({ ok: true, version: 2, entryId: MADE })];
+    const { c, making } = form({ create: () => answers.shift()!() });
+    c.schedule({ title: 'N' });
+    await pause();
+    expect(c.getSnapshot()).toEqual({ version: 1, state: 'error' });
+    c.retry();
+    await pause(0);
+    expect(c.getSnapshot().state).toBe('error');
+    // It may be there: what is taken away now is taken out of it, not forgotten.
+    c.schedule({});
+    expect(c.unsettled()).toBe(true);
+    await pause();
+    expect(making.mock.calls.map(([key]) => key)).toEqual(['k1', 'k1', 'k1']);
+    expect(c.getSnapshot()).toEqual({ version: 2, state: 'saved', madeId: MADE });
+  });
+
+  it('the page read again offers what was not saved, with the key it was first sent with; given up, the form has its own', async () => {
+    const { copies, store } = kept();
+    copies.set(SLOT, { version: 1, data: { title: 'Fyrr' }, creationKey: 'k0' });
+    const restored = vi.fn();
+    const first = form({ store, onRestore: restored });
+    first.c.start();
+    expect(first.c.getSnapshot().state).toBe('restored');
+    expect(restored).toHaveBeenCalledWith({ title: 'Fyrr' });
+    first.c.saveRestored();
+    await pause(0);
+    expect(first.making).toHaveBeenCalledExactlyOnceWith('k0', { title: 'Fyrr' });
+    copies.set(SLOT, { version: 1, data: { title: 'Fyrr' }, creationKey: 'k0' });
+    const second = form({ store });
+    second.c.start();
+    second.c.discardRestored();
+    expect(copies.size).toBe(0);
+    second.c.schedule({ title: 'Annað' });
+    await pause();
+    expect(second.making).toHaveBeenCalledExactlyOnceWith('k1', { title: 'Annað' });
+  });
+
+  it('a save refused because the entry was there already, and changed since, is a conflict in that entry', async () => {
+    const loadLatest = vi.fn(async () => ({ ok: true as const, version: 3, data: { title: 'Þeirra' } }));
+    const { c, made } = form({ create: async () => ({ ok: false, code: 'version_conflict', entryId: MADE }), loadLatest });
+    c.schedule({ title: 'Mín' });
+    await pause();
+    expect(made).toHaveBeenCalledWith(MADE);
+    expect(loadLatest).toHaveBeenCalledWith(MADE);
+    expect(c.getSnapshot()).toMatchObject({ state: 'conflict', madeId: MADE, theirs: { status: 'ready', version: 3 } });
+  });
+
+  it('left before the save, it is made then, and the page left is told nothing', async () => {
+    const { copies, store } = kept();
+    const { c, making, made } = form({ store });
+    c.schedule({ title: 'N' });
+    c.dispose();
+    await pause(0);
+    expect(making).toHaveBeenCalledTimes(1);
+    expect(made).not.toHaveBeenCalled();
+    expect(copies.size).toBe(0);
+  });
+
+  it('the tab closed: the create goes in the request that outlives it, beside none on its way, and leaves no mark', async () => {
+    const left: LeftStore = { read: () => null, write: vi.fn(), clear: vi.fn() };
+    const exit = vi.fn<NonNullable<Fresh['exit']>>(() => new Promise(() => undefined));
+    const { c, making } = form({ exit, left });
+    c.schedule({ title: 'N' });
+    c.leave();
+    c.leave();
+    expect(exit).toHaveBeenCalledExactlyOnceWith('k1', { title: 'N' });
+    expect(making).not.toHaveBeenCalled();
+    expect(left.write).not.toHaveBeenCalled();
+  });
+
+  it('signed out while it is being made: nothing is kept and the form is not moved to it', async () => {
+    let answer!: (r: Result) => void;
+    const { copies, store } = kept();
+    const { c, made } = form({ store, create: () => new Promise((resolve) => (answer = resolve)) });
+    c.schedule({ title: 'N' });
+    await pause();
+    c.close();
+    answer({ ok: true, version: 1, entryId: MADE });
+    await pause(0);
+    expect(made).not.toHaveBeenCalled();
+    expect([c.getSnapshot().state, copies.size]).toEqual(['signed_out', 0]);
+  });
+});
