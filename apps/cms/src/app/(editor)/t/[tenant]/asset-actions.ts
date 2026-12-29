@@ -54,8 +54,8 @@ export type UpdateAssetResult = { ok: true } | { ok: false; code: Failure };
 export type SaveAssetDetailsResult = { ok: true; version: number | null; saved: Partial<AssetDetails> } | { ok: false; code: Failure };
 /** An undo of the panel: the version the file is at afterwards, or a conflict (the file moved on), and nothing changed. */
 export type RestoreAssetDetailsResult = { ok: true; version: number } | { ok: false; code: Failure | 'version_conflict' };
-/** An image as the library picker lists it: a signed URL of its thumbnail, or null when it has none yet. */
-export type PickerFile = { id: string; filename: string; defaultAlt: string | null; width: number | null; height: number | null; bytes: number; thumbUrl: string | null };
+/** An image as the library picker lists it: a signed URL of its thumbnail, or null when it has none yet; `caption`: the file's own. */
+export type PickerFile = { id: string; filename: string; defaultAlt: string | null; caption: string | null; width: number | null; height: number | null; bytes: number; thumbUrl: string | null };
 /** The picker's tab counts under the search: every file of the kind, the unused ones, and (images) those without alt text. */
 export type PickerCounts = { all: number | null; unused: number | null; 'missing-alt': number | null };
 export type PickerFilesResult = { ok: true; files: PickerFile[]; hasMore: boolean; counts?: PickerCounts } | { ok: false; code: Failure };
@@ -315,6 +315,7 @@ export async function pickerFilesAction(
         id: f.id,
         filename: f.filename,
         defaultAlt: f.default_alt,
+        caption: f.caption,
         width: f.width,
         height: f.height,
         bytes: f.bytes,

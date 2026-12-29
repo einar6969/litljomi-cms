@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
 import type { FieldDescriptor } from './descriptors';
-import { imageChanges, imagesDiffer, imagesLine, isPictures, lostLines, markChanges, valueText, type ImageChanges } from './version-differences';
+import { captionOf, imageChanges, imagesDiffer, imagesLine, isPictures, lostLines, markChanges, valueText, type ImageChanges } from './version-differences';
 import { refsOf, type Compared, type ImageUse } from './version-refs';
 import { diffWords, excerpt, type Segment } from './word-diff';
 
@@ -82,6 +82,16 @@ function PictureChanges({ field, a, b, changes, other, onSite, files }: { field:
             {field.kind === 'image' ? '' : `, ${r.image} ${use.index + 1}`}
           </p>
           <TextChanges label={t.editor.alt.label} a={use.a.alt} b={use.b.alt} other={other} />
+        </div>
+      ))}
+      {/* A caption (an image in a text), named as the alt text is. */}
+      {changes.captioned.map((use) => (
+        <div key={use.index} className="vc-alt">
+          <p className="vc-label">
+            {t.editor.caption.label}
+            {field.kind === 'image' ? '' : `, ${r.image} ${use.index + 1}`}
+          </p>
+          <TextChanges label={t.editor.caption.label} a={captionOf(use.a)} b={captionOf(use.b)} other={other} />
         </div>
       ))}
     </>
@@ -192,7 +202,7 @@ export function LostField({ field, compared }: { field: FieldDescriptor; compare
   const [text, was] = [valueText(field, draft, compared.entries), valueText(field, newest, compared.entries)];
   const diff = useMemo(() => diffWords(text, was), [text, was]);
   const lines = lostLines(draft, newest);
-  const alts = imageChanges(refsOf(draft).images, refsOf(newest).images).altered;
+  const { altered: alts, captioned: captions } = imageChanges(refsOf(draft).images, refsOf(newest).images);
   return (
     <div data-testid="version-lost-field" data-key={field.key}>
       <dt>{field.label}</dt>
@@ -203,7 +213,12 @@ export function LostField({ field, compared }: { field: FieldDescriptor; compare
             {t.editor.alt.label}: {use.a.alt === '' ? r.empty : use.a.alt}
           </p>
         ))}
-        {isPictures(field) || (text === was && lines.length + alts.length > 0) ? null : (
+        {captions.map((use) => (
+          <p key={use.index}>
+            {t.editor.caption.label}: {captionOf(use.a) === '' ? r.empty : captionOf(use.a)}
+          </p>
+        ))}
+        {isPictures(field) || (text === was && lines.length + alts.length + captions.length > 0) ? null : (
           <LongText label={field.label} sides={[diff.a]} first={diff.first}>
             {([mine]) => <Marked parts={mine!} />}
           </LongText>

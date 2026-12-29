@@ -169,6 +169,9 @@ describe('the keys listed', () => {
     expect(keysFor(k.show)).toEqual([['?']]);
     expect(keysFor(t.editor.richText.bold)).toEqual([['⌘', 'B']]);
     expect(keysFor(t.editor.richText.italic)).toEqual([['⌘', 'I']]);
+    // ⌘K is the search's, and in a text with words selected or the caret in a link the link control's (WR-01).
+    expect(keysFor(k.link)).toEqual([['⌘', 'K']]);
+    expect(keyGroups(true).find((group) => group.label === k.text)!.rows.map((row) => row.does)).toContain(k.link);
     expect(keysFor(k.moveItem)).toEqual([['↑'], ['↓']]);
     expect(keysFor(k.moveLine)).toEqual([['⌥', '↑'], ['⌥', '↓']]);
   });

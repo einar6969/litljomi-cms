@@ -294,3 +294,71 @@ test('clicking into a published body that ends with an image, without typing, sa
     ]);
   });
 });
+
+// MD-06 (Phase V, increment 2): the caption the format already carries, set for one use of an image.
+// That a site shows it under the picture is the renderer's (packages/rich-text render.test.tsx).
+test('an image in a text takes a caption: shown under it, saved with this use, and taken away when emptied', async ({ page }) => {
+  const token = randomBytes(3).toString('hex');
+  const CAPTION = `Rúgbrauð úr ofninum ${token}`;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { entryId } = await newDemoEvent(page, `Myndatexti ${token}`);
+  const body = page.getByRole('textbox', { name: 'Description' });
+  const panel = page.getByTestId('field-description-image');
+  const caption = page.locator('#field-description-image-caption');
+  const draft = async (editor: EditorHeaders) => (await entryDetail<{ data: { description?: Doc } }>(editor, entryId)).data.description;
+
+  await body.click();
+  await body.pressSequentially('Inngangur.');
+  await toolbarOf(page, 'field-description').getByRole('button', { name: r.image, exact: true }).click();
+  await expect(picker(page)).toBeVisible();
+  const { assetId, editor } = await uploadInPicker(page, `Myndatexti ${token}.jpg`);
+  await expect(panel).toBeVisible();
+  await expect(page.getByLabel(t.editor.image.caption)).toBeVisible();
+  // A file just uploaded has no caption of its own, so neither has this use.
+  await expect(caption).toHaveValue('');
+  await expect(body.locator('.rt-cap')).toHaveCount(0);
+
+  await test.step('set: it stands under the image, which stays selected, and is saved in the image', async () => {
+    await caption.fill(CAPTION);
+    await expect(body.locator('.rt-img .rt-cap')).toHaveText(CAPTION);
+    await expect(body.locator('.rt-img[data-selected]')).toHaveCount(1);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    await expect.poll(async () => images(await draft(editor)), SAVED).toEqual([{ type: 'image', attrs: { asset: { _ref: assetId, _kind: 'asset' }, alt: '', caption: CAPTION } }]);
+  });
+
+  /**
+   * Selects the image by the pointer, with the text focused first. In WebKit a click on the image of a
+   * text that did not have the focus left the image unselected in some runs and selected in others
+   * (2026-12-29, not explained), and a window that changes size did not keep a selection.
+   * With the text focused first it was selected every time.
+   */
+  const selectImage = async () => {
+    const text = page.getByRole('textbox', { name: 'Description' });
+    await text.getByText('Inngangur.').click();
+    await expect(text).toBeFocused();
+    await text.locator('.rt-img').click();
+    await expect(caption).toBeVisible();
+  };
+
+  await test.step('after a reload it is there, and at 375 px the controls fit', async () => {
+    await page.reload();
+    const again = page.getByRole('textbox', { name: 'Description' });
+    await expect(again.locator('.rt-img .rt-cap')).toHaveText(CAPTION, SAVED);
+    await selectImage();
+    await expect(caption).toHaveValue(CAPTION);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await selectImage();
+    await expect(caption).toHaveValue(CAPTION);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  await test.step('emptied: nothing under the image, and the saved image has no caption', async () => {
+    await selectImage();
+    await expect(caption).toHaveValue(CAPTION);
+    await caption.fill('');
+    await expect(page.getByRole('textbox', { name: 'Description' }).locator('.rt-cap')).toHaveCount(0);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    await expect.poll(async () => images(await draft(editor)), SAVED).toEqual([{ type: 'image', attrs: { asset: { _ref: assetId, _kind: 'asset' }, alt: '' } }]);
+  });
+});

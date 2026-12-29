@@ -1,4 +1,4 @@
-import { richTextDocSchema, toPlainText } from '@litljomi/rich-text';
+import { richTextDocSchema, toPlainText, type RichTextBlock, type RichTextDoc } from '@litljomi/rich-text';
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from './descriptors';
 
@@ -33,6 +33,32 @@ const isListItems = (value: unknown[]): value is { _key: string; value: unknown 
   value.every((item) => isObject(item) && typeof item._key === 'string' && 'value' in item);
 
 /**
+ * A text in words, block by block as `toPlainText` gives it, with each image where it stands (MD-06):
+ * a line as an image field is described, and its caption named on a line under it. Without them a
+ * change to an image, its alt text or its caption would show as a changed field with the same words
+ * on both sides.
+ */
+function describeText(doc: RichTextDoc): string {
+  const blocks = (all: readonly RichTextBlock[], separator: string): string => all.map(block).filter((text) => text !== '').join(separator);
+  const block = (b: RichTextBlock): string => {
+    switch (b.type) {
+      case 'image': {
+        const image = describe({ ...b.attrs.asset, alt: b.attrs.alt });
+        return b.attrs.caption ? `${image}\n${t.editor.caption.label}: ${b.attrs.caption}` : image;
+      }
+      case 'bulletList':
+      case 'orderedList':
+        return b.content.map((item) => blocks(item.content, '\n')).join('\n');
+      case 'blockquote':
+        return blocks(b.content, '\n\n');
+      default:
+        return toPlainText({ type: 'doc', content: [b] });
+    }
+  };
+  return blocks(doc.content, '\n\n');
+}
+
+/**
  * `nested`: the value is inside a list item or a group, where a list is one line ("a; b"); a list
  * field of its own has a numbered line per item.
  */
@@ -52,7 +78,7 @@ function describe(value: unknown, nested = false): string {
   if (!isObject(value)) return t.editor.resolve.empty;
   if (value.type === 'doc') {
     const doc = richTextDocSchema.safeParse(value);
-    return doc.success ? toPlainText(doc.data) || t.editor.resolve.empty : canonical(value);
+    return doc.success ? describeText(doc.data) || t.editor.resolve.empty : canonical(value);
   }
   if (value._kind === 'asset') {
     const image = `${t.editor.resolve.image} ${shortId(value._ref)}`;
@@ -80,9 +106,10 @@ const cut = (text: string, from: number): string => {
 };
 
 /**
- * A short, readable text of a field value for the conflict view: rich text by its text, an image by
- * its asset (first eight characters of its id) and alt, a video by its title, address and still, a
- * group by its values, a list by its items' values, one numbered line each.
+ * A short, readable text of a field value for the conflict view: rich text by its text, with its
+ * images and their captions where they stand, an image by its asset (first eight characters of its
+ * id) and alt, a video by its title, address and still, a group by its values, a list by its items'
+ * values, one numbered line each.
  */
 export function describeValue(value: unknown): string {
   return cut(describe(value), 0);

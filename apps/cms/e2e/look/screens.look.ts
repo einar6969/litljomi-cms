@@ -206,6 +206,18 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByTestId('keys-dialog')).toBeVisible();
     },
   },
+  // „Tengill“ in a text (Phase V, WR-01 and WR-02): the address with the focus, „Tengja við færslu“ and,
+  // in a field that takes documents, „Tengja við skjal“. Nothing is typed, so nothing is saved.
+  'entry-link': {
+    path: ({ draft }) => `/project/${draft}`,
+    open: async (page) => {
+      const box = page.locator('.rt-box', { has: page.locator('#field-body') });
+      await box.getByRole('button', { name: t.editor.richText.link, exact: true }).click();
+      const control = page.getByTestId('field-body-link');
+      await expect(control.getByLabel(t.editor.richText.linkUrl)).toBeFocused();
+      await expect(control.getByRole('button', { name: t.editor.richText.linkEntry })).toBeEnabled();
+    },
+  },
 };
 
 test.use({ storageState: LOOK_SESSION });
