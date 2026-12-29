@@ -1,6 +1,6 @@
 // WR-13: a tab closed in the middle of a sentence, as editor_labak. What was typed goes in a request that
 // outlives the page. What did not land is said at the next visit, once, and what is not known is said to be so.
-import type { BrowserContext, Page } from '@playwright/test';
+import type { APIResponse, BrowserContext, Page, Route } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { LEFT_KEY_PREFIX, LEFT_WAIT_MS } from '../src/editor/left-unsaved';
 import { createNews } from './support/editor';
@@ -176,53 +176,14 @@ test('a reload in the middle of a sentence: the words are there, saved or offere
   await expect(page.getByRole('alert').filter({ hasText: t.editor.conflict })).toHaveCount(0);
 });
 
-const PUT_AWAY = 'the copy is put away';
-
-/**
- * Reloads with `words` typed and not saved, and the new page read from the server just before they land, which
- * the database answers in either order when they come milliseconds apart. `heard`: the page that is left still hears
- * that they are saved, and puts the tab's copy of them away; otherwise it is gone before the answer.
- */
-async function reloadJustBeforeTheSaveLands(page: Page, words: string, heard: boolean): Promise<void> {
-  let pageRead!: () => void;
-  const read = new Promise<void>((resolve) => (pageRead = resolve));
-  let saveLanded!: () => void;
-  const landed = new Promise<void>((resolve) => (saveLanded = resolve));
-  await page.route('**/save-draft', async (route) => {
-    await read;
-    const response = await route.fetch();
-    if (!heard) return saveLanded(); // never answered
-    const answered = page.waitForResponse((one) => one.url().endsWith('/save-draft'));
-    await route.fulfill({ response });
-    await (await answered).finished();
-    // The page has put its copy away: from here on the tab says nothing of the words themselves.
-    await putAway;
-    saveLanded();
-  });
+/** The next load of this page answers with the page as `body` gives it; later ones come from the server. */
+async function nextLoad(page: Page, body: (route: Route) => Promise<{ response: APIResponse; body: Buffer }>): Promise<void> {
   let first = true;
   await page.route(page.url(), async (route) => {
     if (!first || route.request().resourceType() !== 'document') return route.fallback();
     first = false;
-    const response = await route.fetch();
-    const body = await response.body();
-    pageRead();
-    await landed;
-    await route.fulfill({ response, body });
+    await route.fulfill(await body(route));
   });
-  page.on('dialog', (dialog) => void dialog.accept());
-  // A page that is being left answers no questions, so it says itself when the copy is gone.
-  await page.evaluate((said) => {
-    const removeItem = Storage.prototype.removeItem;
-    Storage.prototype.removeItem = function (key) {
-      removeItem.call(this, key);
-      if (key.startsWith('litljomi-cms:unsaved:')) console.debug(said);
-    };
-  }, PUT_AWAY);
-  await page.getByLabel(TITLE).fill(words);
-  const putAway = page.waitForEvent('console', { predicate: (message) => message.text() === PUT_AWAY, timeout: heard ? 10_000 : 0 });
-  putAway.catch(() => undefined); // in the other case nothing waits for it
-  await page.reload();
-  await untilHydrated(page);
 }
 
 const inTheDraft = async (context: BrowserContext, url: string): Promise<string> => {
@@ -236,7 +197,14 @@ test('a page read just before the last words landed is read again: it shows them
   await openNews(page);
   await page.getByLabel(TITLE).fill('Upphaf');
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-  await reloadJustBeforeTheSaveLands(page, 'Upphaf og síðustu orðin', true);
+  // Read before the last words are saved, and served after this page has heard that they are.
+  const response = await page.request.get(page.url());
+  const body = await response.body();
+  await page.getByLabel(TITLE).fill('Upphaf og síðustu orðin');
+  await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await expect.poll(() => inTheDraft(context, page.url())).toBe('Upphaf og síðustu orðin');
+  await nextLoad(page, async () => ({ response, body }));
+  await page.reload();
   await expect(page.getByLabel(TITLE)).toHaveValue('Upphaf og síðustu orðin');
   await untilHydrated(page);
   await page.getByLabel(TITLE).fill('Upphaf og síðustu orðin, og fleiri');
@@ -249,7 +217,26 @@ test('last words that landed with nobody to hear it are offered, and saving them
   await openNews(page);
   await page.getByLabel(TITLE).fill('Upphaf');
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-  await reloadJustBeforeTheSaveLands(page, 'Upphaf og síðustu orðin', false);
+  // The page is read, then the save that was sent as the old one was left lands, and is never answered.
+  let pageRead!: () => void;
+  const read = new Promise<void>((resolve) => (pageRead = resolve));
+  let saveLanded!: () => void;
+  const landed = new Promise<void>((resolve) => (saveLanded = resolve));
+  await page.route('**/save-draft', async (route) => {
+    await read;
+    await route.fetch();
+    saveLanded();
+  });
+  await nextLoad(page, async (route) => {
+    const response = await route.fetch();
+    const body = await response.body();
+    pageRead();
+    await landed;
+    return { response, body };
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.getByLabel(TITLE).fill('Upphaf og síðustu orðin');
+  await page.reload();
   await expect(page.getByLabel(TITLE)).toHaveValue('Upphaf og síðustu orðin');
   await page.getByRole('button', { name: t.editor.restoredCopySave }).click();
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);

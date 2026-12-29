@@ -256,6 +256,8 @@ export function EntryForm({
       shown.current = false;
     };
   }, []);
+  // Signed out: an answer that comes after it leaves nothing in the tab.
+  const signedOut = useRef(false);
   // What every save of this form does with its answer, whichever way it was sent. `id`: the entry's, or a
   // new one's slot, whose answer says which entry it is now.
   const answered = useCallback(
@@ -270,7 +272,7 @@ export function EntryForm({
           }
           // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
           if (result.ok) {
-            noteSavedVersion(result.entryId ?? id, result.version);
+            (signedOut.current ? noteVersion : noteSavedVersion)(result.entryId ?? id, result.version);
             nameSaved(values);
             gapsSaved(result.version, result.gaps, values);
             if (over) void readReplaced(id, version);
@@ -321,7 +323,14 @@ export function EntryForm({
   useEffect(() => {
     if (entryId !== null) noteVersion(entryId, autosave.version);
   }, [entryId, autosave.version]);
-  useEffect(() => onSignOut(close), [close]);
+  useEffect(
+    () =>
+      onSignOut(() => {
+        signedOut.current = true;
+        close();
+      }),
+    [close],
+  );
   const discardCopy = useCallback(() => {
     discardRestored();
     replaceValues(initialData);

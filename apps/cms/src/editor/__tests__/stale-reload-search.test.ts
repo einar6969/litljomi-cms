@@ -9,6 +9,10 @@
 //      on in an offered copy and reloaded again before choosing (the copy no longer says what was sent).
 //   3. What was typed is in the draft, or on the screen.
 //
+// Every save but the one sent as the page is left is answered at once, so the orders in which another is on its way
+// then are not tried: the copy then holds more than was sent, and rule 2 does not hold (§5.5, "What is left").
+// The page's own part, that an older one is read again, is imitated here; reload-form.test.tsx has the real one.
+//
 // Each word typed is a word of its own, added to what the form shows. The sequences are the same each run. For
 // more of them, after a change to how a form opens, saves or is left: RELOAD_SEARCH=100000.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
