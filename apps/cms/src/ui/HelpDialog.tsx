@@ -4,8 +4,8 @@ import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { linkButtonClasses } from './Button';
 import { Dialog } from './Dialog';
-import { HelpRequestForm } from './HelpRequest';
 import { Icon } from './Icon';
+import { HelpRequestForm } from './HelpRequest';
 import { useShell } from './Shell';
 
 /**
