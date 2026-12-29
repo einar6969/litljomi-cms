@@ -253,7 +253,11 @@ const SCREENS: Record<string, Screen> = {
     path: ({ dirty }) => `/project/${dirty}`,
     open: async (page) => {
       await openCompared(page, PICTURES);
-      await page.getByTestId('history-panel').getByTestId('field-fetch').first().scrollIntoViewIfNeeded();
+      // Near the top: on a phone the restore's foot covers the lower half, where the button would count as in view.
+      await page.getByTestId('history-panel').getByTestId('field-fetch').first().evaluate((el: HTMLElement) => {
+        el.style.scrollMarginTop = '120px';
+        el.scrollIntoView({ block: 'start' });
+      });
     },
   },
   // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
