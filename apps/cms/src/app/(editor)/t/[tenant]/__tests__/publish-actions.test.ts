@@ -200,6 +200,15 @@ describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
     expect('ask' in answer && answer.places.map((place) => place.key)).toEqual([shownFirst.key, defined.key]);
   });
 
+  // The app's draft validator limits an item's key to 64 characters; a draft saved past the app need not.
+  it('names only the field where an item on the way has a longer key than the app writes, so the answer stays small', async () => {
+    const found = types.flatMap((of) => of.fields.filter((f) => f.kind === 'list' && f.of !== undefined && f.of.kind in HOLDS).map((list) => ({ of, list })))[0]!;
+    open(found.of, { [found.list.key]: [{ _key: 'k'.repeat(10_000), value: HOLDS[found.list.of!.kind] }] });
+    const answer = await requestPublishAction(ENTRY, 7);
+    expect('ask' in answer && answer.places).toEqual([{ key: found.list.key, name: found.list.label, itemKeys: [], controlId: `field-${found.list.key}`, count: 1 }]);
+    expect(JSON.stringify(answer).length).toBeLessThan(1_000);
+  });
+
   it('names the first 20 places and counts the rest', async () => {
     const found = types.flatMap((of) => of.fields.filter((f) => f.kind === 'list' && f.of !== undefined && f.of.kind in HOLDS).map((list) => ({ of, list })))[0]!;
     const items = Array.from({ length: 30 }, (_, n) => ({ _key: `k${n}`, value: HOLDS[found.list.of!.kind] }));

@@ -42,6 +42,9 @@ export type PublishActionResult = RequestResult | PublishAsk;
 /** The most places a question names: enough to see what it is about, and an answer that stays small. */
 const MAX_ASKED_PLACES = 20;
 
+/** The longest item key the app writes (the list field's draft validator). A place names its items' keys, so a longer one, saved past the app, is not repeated in the answer. */
+const MAX_ITEM_KEY_LENGTH = 64;
+
 type RpcAnswer = { data: unknown; error: ApiError | null; status?: number };
 type Client = Awaited<ReturnType<typeof createEditorClient>>;
 
@@ -126,8 +129,8 @@ async function askFirst(client: Client, context: EntryContext, version: number):
   for (const finding of findings.slice(0, MAX_ASKED_PLACES)) {
     const steps = anchor(finding.path, data);
     const place = steps === null ? null : locate(fields, steps, data);
-    // Every finding is in a field the descriptors gave it; one that cannot be placed is still asked about, by its field.
-    if (place === null || place === 'gone') {
+    // Every finding is in a field the descriptors gave it; one that cannot be placed, or whose item's key is too long to repeat, is still asked about, by its field.
+    if (place === null || place === 'gone' || place.itemKeys.some((key) => key.length > MAX_ITEM_KEY_LENGTH)) {
       const field = fields.find((f) => f.key === finding.path[0]);
       if (field) places.push({ key: field.key, name: field.label, itemKeys: [], controlId: `field-${field.key}`, count: finding.count });
     } else places.push({ key: place.key, name: place.name, itemKeys: place.itemKeys, controlId: place.controlId, count: finding.count });
