@@ -10,6 +10,8 @@ import { cleanLine } from '../upload';
 const NAMESPACE = 'http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/';
 /** A larger XMP packet than any real picture carries is not read. */
 const MAX_XMP_BYTES = 1024 * 1024;
+/** A text longer than this is never cleaned: composing a long run of combining marks takes quadratic time. Twice what the CMS keeps, for a text whose accents are characters of their own. */
+const MAX_RAW_LENGTH = 2 * MAX_ALT_LENGTH;
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
 
@@ -52,7 +54,9 @@ export function altTextOfXmp(xmp: string): string | null {
     const language = /xml:lang\s{0,8}=\s{0,8}["']([\w-]{1,35})["']/.exec(item.inner.slice(0, Math.min(tag, 200)))?.[1] ?? 'x-default';
     const inner = item.inner.slice(tag + 1);
     // Markup inside the text is not a text.
-    const text = inner.includes('<') ? '' : cleanLine(decode(inner));
+    const raw = inner.includes('<') ? '' : decode(inner).trim();
+    // An overlong one stays as it is: it still counts as the language's text, and is left out below.
+    const text = raw.length > MAX_RAW_LENGTH ? raw : cleanLine(raw);
     if (text !== '') texts.push({ language: language.toLowerCase(), text });
   }
   const chosen = texts.find((t) => t.language === 'is' || t.language.startsWith('is-')) ?? texts.find((t) => t.language === 'x-default') ?? texts[0];

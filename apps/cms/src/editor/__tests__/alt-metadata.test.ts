@@ -44,6 +44,18 @@ describe('altTextOfXmp', () => {
     altTextOfXmp(xmp(alt(li('&'.repeat(1_000_000)))));
     expect(performance.now() - started).toBeLessThan(1000);
   });
+  it('never composes a long run of combining marks, which takes quadratic time', () => {
+    const marks = '\u0301'.repeat(50_000) + '\u0316'.repeat(50_000);
+    const most = '\u0301'.repeat(MAX_ALT_LENGTH) + '\u0316'.repeat(MAX_ALT_LENGTH);
+    const started = performance.now();
+    expect(altTextOfXmp(xmp(alt(li(`a${marks}`))))).toBeNull();
+    expect(altTextOfXmp(xmp(alt(li(most).repeat(50))))).toBeNull();
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+  it('takes no other language in place of an overlong text, and composes a decomposed one', () => {
+    expect(altTextOfXmp(xmp(alt(li('Bread') + li('a'.repeat(5 * MAX_ALT_LENGTH), 'is'))))).toBeNull();
+    expect(altTextOfXmp(xmp(alt(li('o\u0308'.repeat(MAX_ALT_LENGTH)))))).toBe('ö'.repeat(MAX_ALT_LENGTH));
+  });
 });
 
 describe('altTextOfImage', () => {
