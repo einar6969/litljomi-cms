@@ -1,5 +1,5 @@
 import { Editor, generateJSON } from '@tiptap/core';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { richTextDocSchema } from '../doc-schema.ts';
 import { addressHref, isAllowedUri, richTextExtensions } from '../tiptap.ts';
 
@@ -64,6 +64,11 @@ describe('addressHref: what a typed or pasted text is the address of', () => {
     ['x.is/verk/a', 'https://x.is/verk/a'],
     ['a@b.is', 'mailto:a@b.is'],
     ['mailto:a@b.is', 'mailto:a@b.is'],
+    // A host with letters beyond a to z, or an ending in capitals, when it is written as an address.
+    ['www.þjóðskrá.is', 'https://www.xn--jskr-8na0gua0g.is/'],
+    ['https://þjóðskrá.is/a', 'https://xn--jskr-8na0gua0g.is/a'],
+    ['WWW.X.IS', 'https://www.x.is/'],
+    ['Visir.is', 'https://visir.is/'],
   ])('%s is %s', (typed, href) => {
     expect(addressHref(typed)).toBe(href);
   });
@@ -82,6 +87,13 @@ describe('addressHref: what a typed or pasted text is the address of', () => {
     'www.x.is og',
     '/verk/x',
     '',
+    // A sentence's full stop with no space after it: „það.Er“ would be a host, „Það er satt.Is…“ too.
+    'það.Er',
+    'satt.Is',
+    'x.IS',
+    'þjóðskrá.is',
+    'jón@þjóð.is',
+    'a@b.Is',
   ])('%j is no address', (typed) => {
     expect(addressHref(typed)).toBeNull();
   });
@@ -154,15 +166,88 @@ describe('condition 1: the normalised href is what is checked, and parsing and r
     editor.destroy();
   });
 
-  it('nothing is linked until the address is ended, and undo takes the link and the space together', () => {
+  it('nothing is linked until the address is ended', () => {
     const editor = editorWith('<p></p>');
     type(editor, 'www.x.is');
     expect(runs(editor)).toEqual([['www.x.is', null]]);
     type(editor, ' ');
     expect(runs(editor)).toEqual([['www.x.is', { href: 'https://www.x.is/' }], [' ', null]]);
-    editor.commands.undo();
-    expect(JSON.stringify(editor.getJSON())).not.toContain('"link"');
     editor.destroy();
+  });
+
+  it.each(['það.Er ', 'Þetta er satt.Is það ', 'þjóðskrá.is ', 'a@b.Is '])('a full stop with no space after it makes no link: %j', (typed) => {
+    const editor = editorWith('<p></p>');
+    type(editor, typed);
+    expect(runs(editor)).toEqual([[typed, null]]);
+    editor.destroy();
+  });
+
+  describe('undo and redo', () => {
+    afterEach(() => vi.useRealTimers());
+    /** Typing that pauses between its parts, so each part is a step of its own for undo (the history joins what is typed within half a second). */
+    function typeInSteps(editor: Editor, ...parts: string[]): void {
+      for (const part of parts) {
+        type(editor, part);
+        vi.advanceTimersByTime(2_000);
+      }
+    }
+
+    it('undo takes the link and the space that made it together, and leaves the address as it was typed; redo brings both back', () => {
+      vi.useFakeTimers();
+      const editor = editorWith('<p></p>');
+      typeInSteps(editor, 'Sjá ', 'www.x.is', ' ');
+      const linked = [['Sjá ', null], ['www.x.is', { href: 'https://www.x.is/' }], [' ', null]];
+      expect(runs(editor)).toEqual(linked);
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['Sjá www.x.is', null]]);
+      editor.commands.redo();
+      expect(runs(editor)).toEqual(linked);
+      // And back again: the address is there, and no link.
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['Sjá www.x.is', null]]);
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['Sjá ', null]]);
+      editor.destroy();
+    });
+
+    it('typed in one go, one undo takes the address with its link, as it takes any words just typed', () => {
+      const editor = editorWith('<p>Sjá</p>');
+      editor.commands.setTextSelection(4);
+      type(editor, ' www.x.is ');
+      expect(runs(editor)).toEqual([['Sjá ', null], ['www.x.is', { href: 'https://www.x.is/' }], [' ', null]]);
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['Sjá', null]]);
+      editor.destroy();
+    });
+
+    it('an ended address that undo or redo brings back unlinked stays unlinked', () => {
+      vi.useFakeTimers();
+      // The address is ended by a space and has no link (taken off, or loaded so).
+      const editor = editorWith('<p>www.x.is og meira</p>');
+      vi.advanceTimersByTime(2_000);
+      // Deleted with the space after it, then brought back: the change ends in a space after an address.
+      editor.commands.deleteRange({ from: 1, to: 10 });
+      expect(runs(editor)).toEqual([['og meira', null]]);
+      vi.advanceTimersByTime(2_000);
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['www.x.is og meira', null]]);
+      editor.commands.redo();
+      expect(runs(editor)).toEqual([['og meira', null]]);
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['www.x.is og meira', null]]);
+      editor.destroy();
+    });
+
+    it('a link that undo brings back is the link it was, whatever it led to', () => {
+      vi.useFakeTimers();
+      const editor = editorWith(doc(text('x.is', entry), text(' og meira')));
+      vi.advanceTimersByTime(2_000);
+      editor.commands.deleteRange({ from: 1, to: 6 });
+      vi.advanceTimersByTime(2_000);
+      editor.commands.undo();
+      expect(runs(editor)).toEqual([['x.is', entry], [' og meira', null]]);
+      editor.destroy();
+    });
   });
 
   it('a link taken off a typed address stays off while the rest of the line is edited', () => {
@@ -267,6 +352,49 @@ describe('condition 3: an address pasted over a selection goes through setLink, 
     editor.commands.setTextSelection({ from: 1, to: 5 });
     editor.view.pasteText('x.is');
     expect(runs(editor)).toEqual([['lesa', { href: 'https://x.is/' }], [' meira', attrs]]);
+    editor.destroy();
+  });
+
+  it('a copied link pasted over selected words links them to the address it had, not to its words', () => {
+    for (const before of [undefined, entry, file, { href: 'https://old.example/' }]) {
+      const editor = editorWith(doc(text('Lestu '), text('greinina', before), text(' hér')));
+      editor.commands.setTextSelection({ from: 7, to: 15 });
+      paste(editor, { html: '<a href="https://visir.is/g/2026123/grein">visir.is</a>', plain: 'visir.is' });
+      expect(runs(editor)).toEqual([['Lestu ', null], ['greinina', { href: 'https://visir.is/g/2026123/grein' }], [' hér', null]]);
+      editor.destroy();
+    }
+  });
+
+  it('copied words that are an address and had no link of their own link the selection to that address', () => {
+    const editor = editorWith('<p>orð hér</p>');
+    editor.commands.setTextSelection({ from: 1, to: 4 });
+    paste(editor, { html: '<meta charset="utf-8"><span>www.x.is</span>', plain: 'www.x.is' });
+    expect(runs(editor)).toEqual([['orð', { href: 'https://www.x.is/' }], [' hér', null]]);
+    editor.destroy();
+  });
+
+  it('a copied link on only a part of its words is an ordinary paste: the words come in with the link they had', () => {
+    const editor = editorWith('<p>orð hér</p>');
+    editor.commands.setTextSelection({ from: 1, to: 4 });
+    paste(editor, { html: 'x<a href="https://a.is/b">.i</a>s', plain: 'x.is' });
+    expect(runs(editor)).toEqual([['x', null], ['.i', { href: 'https://a.is/b' }], ['s hér', null]]);
+    editor.destroy();
+  });
+
+  it('a copied link whose address the link rule refuses comes in as words, as it does with nothing selected', () => {
+    const editor = editorWith('<p>orð hér</p>');
+    editor.commands.setTextSelection({ from: 1, to: 4 });
+    paste(editor, { html: '<a href="ftp://x.is/a">orðið</a>', plain: 'orðið' });
+    expect(runs(editor)).toEqual([['orðið hér', null]]);
+    editor.destroy();
+  });
+
+  it('plain text pasted over words inside a link does not take that link for its own: the pasted address is the target', () => {
+    // ProseMirror gives pasted plain text the marks at the selection's start; that is no link of the clipboard's.
+    const editor = editorWith(doc(text('lesa meira hér', { href: 'https://old.example/' })));
+    editor.commands.setTextSelection({ from: 6, to: 11 });
+    paste(editor, { plain: 'www.x.is' });
+    expect(runs(editor)).toEqual([['lesa ', { href: 'https://old.example/' }], ['meira', { href: 'https://www.x.is/' }], [' hér', { href: 'https://old.example/' }]]);
     editor.destroy();
   });
 

@@ -3,7 +3,7 @@ import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import { OrderedList } from '@tiptap/extension-list';
 import { isHistoryTransaction } from '@tiptap/pm/history';
-import type { MarkType, Node as ProseMirrorNode } from '@tiptap/pm/model';
+import type { MarkType, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
 import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 import { find } from 'linkifyjs';
@@ -57,14 +57,23 @@ const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 const SLASHED_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
 const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
 
+const WWW = /^www\./i;
+const NOT_ASCII = /[^\u0000-\u007f]/;
+const STARTS_WITH_CAPITAL = /^\p{Lu}/u;
+
 /**
- * Whether an address is one to link unasked, as Tiptap's own `shouldAutoLink` decides: one written
- * with its scheme always; without it, only a host with a dot in it that is not an IP number.
+ * Whether an address is one to link unasked. As Tiptap's own `shouldAutoLink` decides: one written
+ * with its scheme always; without it, only a host with a dot in it that is not an IP number. And
+ * stricter than it, for a sentence whose full stop has no space after it („það.Er“, „satt.Is“:
+ * `.er` and `.is` are top-level domains): without a scheme or `www.`, a host that has letters beyond
+ * a to z, or whose last label starts with a capital, is words and not an address.
  */
 function worthLinking(value: string): boolean {
   if (SLASHED_SCHEME.test(value) || (SCHEME.test(value) && !value.includes('@'))) return true;
   const host = (value.includes('@') ? value.split('@').pop()! : value).split(/[/?#:]/)[0]!;
-  return host.includes('.') && !IPV4.test(host);
+  if (!host.includes('.') || IPV4.test(host)) return false;
+  if (WWW.test(value)) return true;
+  return !NOT_ASCII.test(host) && !STARTS_WITH_CAPITAL.test(host.split('.').pop()!);
 }
 
 /** The addresses in a text, each with the href the one rule stores for it; one that rule refuses is no address. */
@@ -151,24 +160,45 @@ function typedLinks(type: MarkType): Plugin {
 }
 
 /**
- * One address pasted over selected words links them, through `setLink`, so the link has that one
- * target whatever the words linked to before. Everything else is left to the paste itself: a paste
- * of anything but one address, a selection that is an image or holds no words, and a selection
- * that is itself an address, which the pasted one replaces (linked instead, its words would say
- * one address and lead to another).
+ * The link the words of a pasted slice carry: its href as stored when every word is under one and
+ * the same address link, `null` when none of them has a link, and `false` for anything else (a link
+ * on some of the words, several links, an address the link rule refuses).
  */
-function pasteOverSelection(editor: Editor): Plugin {
+function linkOfSlice(slice: Slice, type: MarkType): string | null | false {
+  const hrefs = new Set<unknown>();
+  slice.content.descendants((node) => {
+    if (node.isText) hrefs.add(type.isInSet(node.marks)?.attrs.href ?? null);
+  });
+  if (hrefs.size !== 1) return false;
+  const [href] = hrefs;
+  if (href === null) return null;
+  return typeof href === 'string' ? (canonicalHref(href) ?? false) : false;
+}
+
+/**
+ * One address pasted over selected words links them, through `setLink`, so the link has that one
+ * target whatever the words linked to before. A copied link whose words are an address (the
+ * clipboard holds HTML, and its `<a>` reads `visir.is`) links them to where it led, never to an
+ * address made of its words. Plain text has no link of its own: ProseMirror gives it the marks at
+ * the selection's start, which are not looked at. Everything else is left to the paste itself: a
+ * paste of anything but one address, a copied link on only some of its words, a selection that is
+ * an image or holds no words, and a selection that is itself an address, which the pasted one
+ * replaces (linked instead, its words would say one address and lead to another).
+ */
+function pasteOverSelection(editor: Editor, type: MarkType): Plugin {
   return new Plugin({
     key: new PluginKey('hubPasteLink'),
     props: {
-      handlePaste: (view, _event, slice) => {
+      handlePaste: (view, event, slice) => {
         const { selection, doc } = view.state;
         if (selection.empty || selection instanceof NodeSelection) return false;
-        const href = addressHref(slice.content.textBetween(0, slice.content.size, '\n').trim());
-        if (href === null) return false;
+        const written = addressHref(slice.content.textBetween(0, slice.content.size, '\n').trim());
+        if (written === null) return false;
+        const copied = (event as Partial<ClipboardEvent>).clipboardData?.getData('text/html') ? linkOfSlice(slice, type) : null;
+        if (copied === false) return false;
         const selected = doc.textBetween(selection.from, selection.to, ' ').trim();
         if (selected === '' || addressHref(selected) !== null) return false;
-        return editor.commands.setLink({ href });
+        return editor.commands.setLink({ href: copied ?? written });
       },
     },
   });
@@ -221,7 +251,7 @@ const HubLink = Link.extend({
     ];
   },
   addProseMirrorPlugins() {
-    return [...(this.parent?.() ?? []), typedLinks(this.type), pasteOverSelection(this.editor)];
+    return [...(this.parent?.() ?? []), typedLinks(this.type), pasteOverSelection(this.editor, this.type)];
   },
 });
 
