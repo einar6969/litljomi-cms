@@ -426,7 +426,8 @@ export function usePublication({
           // The server asked instead of requesting (WR-17), so nothing changed, here or on the site:
           // what was known of the site is known still. The hold on later edits ends below, as after
           // any send that made no request, and the question is the editor's to answer.
-          setCommittedRow(known);
+          // A read that answered while the question was out knows more, and its row is kept.
+          setCommittedRow((now) => (now === undefined ? known : now));
           questionId.current += 1;
           setQuestion({ id: questionId.current, version: result.version, places: result.places, more: result.more, returnFocus: askedFrom });
           return false;
