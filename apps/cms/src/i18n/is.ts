@@ -278,6 +278,8 @@ export const is = {
       openSite: 'opna á vef',
       preview: 'forskoða, skoða',
       copyLink: 'afrita slóð, tengill, deila',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10.
+      copyEntry: 'afrita, tvöfalda, eintak',
       history: 'saga, fyrri útgáfur, endurheimta',
       trash: 'eyða, henda, fjarlægja',
     },
@@ -388,8 +390,9 @@ export const is = {
   },
   entries: {
     new: 'Ný færsla',
-    creating: 'Bý til…',
-    createFailed: 'Ekki tókst að búa til færsluna. Reyndu aftur.',
+    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-12: under the title of a new entry, which
+    // isn't made before something is written in it.
+    notMade: 'Færslan verður til þegar þú byrjar að skrifa.',
     empty: 'Engar færslur ennþá.',
     untitled: 'Án titils',
     title: 'Titill',
@@ -400,6 +403,11 @@ export const is = {
     // A row's quiet action (RowActions): copies the entry's address on the site. Einar, 2026-11-16 (the Motion Lab's wording).
     copyLink: 'Afrita slóð',
     linkCopied: 'Slóð afrituð',
+    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10: in „Meira“ and ⌘K. `copying` and
+    // `copyFailed` are said under the bar.
+    copy: 'Afrita færslu',
+    copying: 'Bý til afrit…',
+    copyFailed: 'Ekki tókst að afrita færsluna. Reyndu aftur.',
     // Phase C copy batch (DRAFT until Einar approves it): the entry's bar.
     bar: {
       history: 'Birting og fyrri útgáfur',
@@ -520,7 +528,8 @@ export const is = {
       reloadTheirs: 'Hlaða nýju útgáfunni',
       reloadTheirsHint: 'Breytingarnar þínar hverfa og nýja útgáfan birtist í forminu.',
       keepMine: 'Halda minni útgáfu',
-      keepMineHint: 'Þín útgáfa er vistuð ofan á nýju útgáfuna og kemur í stað hennar í reitunum sem eru ólíkir.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: the second sentence.
+      keepMineHint: 'Þín útgáfa er vistuð ofan á nýju útgáfuna og kemur í stað hennar í reitunum sem eru ólíkir. Hin útgáfan er áfram til undir „Fyrri útgáfur“ í sjö daga.',
       empty: '(tómt)',
       yes: 'Já',
       no: 'Nei',
@@ -537,6 +546,27 @@ export const is = {
     restoredCopyDiscard: 'Henda þeim og opna vistuðu útgáfuna',
     retry: 'Reyna aftur',
     error: 'Ekki tókst að vista. Breytingarnar þínar eru enn á skjánum.',
+    // Phase V, increment 6 (DRAFT until Einar approves the batch): the type of the entry was changed by an
+    // update while the form was open, so what is on the screen can't be saved from it (`outdated`).
+    outdatedForm: {
+      title: 'Formið er af eldri gerð',
+      body: 'Vefstjórnin var uppfærð á meðan síðan var opin og ekki er hægt að vista héðan. Síðustu breytingarnar þínar eru enn á skjánum. Afritaðu það sem þú vilt halda og hladdu síðan síðunni aftur.',
+    },
+    // The same batch (DRAFT), WR-10: a copied entry's own page. The card over the form names what is left to
+    // look over; the note stands under each field, with its button. {field}: the field's name, for a screen reader.
+    copied: {
+      title: 'Úr afritinu: {n} atriði til að yfirfara',
+      body: 'Þessi færsla er afrit. Breyttu því sem á ekki lengur við og staðfestu hitt.',
+      note: 'Kom með úr afritinu. Á þetta enn við?',
+      noteText: 'Textinn kom með úr afritinu. Lestu hann yfir: nöfn, verð og dagsetningar geta leynst í honum.',
+      confirm: 'Á enn við',
+      confirmed: 'Staðfest: {field}',
+      failed: 'Ekki tókst að staðfesta. Reyndu aftur.',
+    },
+    // The same batch (DRAFT), WR-13: said once, at the next visit after a page was closed with something
+    // unsaved: that it did not land, or, where that isn't known, that it isn't (editor/left-unsaved.ts).
+    leftUnsaved: 'Síðustu breytingarnar þínar hér náðu ekki að vistast þegar þú lokaðir síðunni {when}.',
+    leftUnsavedUnsure: 'Óvíst er hvort síðustu breytingarnar þínar hér náðu að vistast þegar þú lokaðir síðunni {when}. Lestu textann yfir.',
     unsupportedField: 'Þennan reit er ekki hægt að breyta hér ennþá. Gildi hans helst óbreytt.',
     entryLink: 'Tengill á aðra færslu. Honum er ekki breytt hér og hann helst óbreyttur.',
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's
@@ -738,6 +768,10 @@ export const is = {
       notChecked: 'Birt, ekki staðfest á vef',
       notOnSite: 'Ekki á vefnum núna',
       lastConfirmed: 'Síðast staðfest á vefnum {when}',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), TM-09: when a version was on the site, only
+      // where the evidence is recorded (`onSiteLines`).
+      onSiteFrom: 'Á vefnum frá {from}',
+      onSiteFromTo: 'Á vefnum frá {from} til {to}',
       retryingDetail: 'Vefurinn hefur ekki staðfest hana.',
       uncertainDetail: 'Óvíst er hvor útgáfan sést á vefnum.',
       withdrawalDetail: 'Færslan gæti enn sést á vefnum.',
@@ -762,7 +796,8 @@ export const is = {
       loadFailed: 'Ekki tókst að sækja útgáfuna.',
       // What a restore takes from the draft.
       lost: 'Hverfur úr uppkastinu',
-      lostDetail: 'Þessar óbirtu breytingar hverfa úr uppkastinu. Ekki er hægt að afturkalla.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: the second sentence.
+      lostDetail: 'Þessar óbirtu breytingar hverfa úr uppkastinu. Uppkastið eins og það er núna geymist í sjö daga undir „Fyrri útgáfur“.',
       lastSaved: '{name} vistaði síðast, {when}.',
       addedOne: '{n} mynd bættist við',
       addedMany: '{n} myndir bættust við',
@@ -831,6 +866,25 @@ export const is = {
       failed: 'Ekki tókst að endurheimta.',
       retry: 'Reyna aftur',
       failedDetail: 'Vefurinn er óbreyttur.',
+      // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-16: a draft that something else
+      // replaced, kept for seven days. Its rows above the versions, the comparison it opens in, and the
+      // lines the form says once afterwards (`taken`, and `kept` only when the list has that very draft).
+      replaced: {
+        title: 'Uppköst sem var skipt út',
+        row: 'Uppkastið frá {when}',
+        until: 'Geymt til {when}',
+        byRestore: 'Vék fyrir útgáfu sem var endurheimt',
+        byConflict: 'Vék þegar önnur útgáfa var valin',
+        byTakeBack: 'Vék þegar annað uppkast var tekið aftur',
+        take: 'Taka uppkastið aftur',
+        taking: 'Tek uppkastið aftur…',
+        safe: 'Það sem er í uppkastinu núna tapast ekki: það geymist í sjö daga eða er þegar til sem birt útgáfa.',
+        same: 'Uppkastið er eins og þetta. Ekkert er að taka aftur.',
+        gone: 'Þetta uppkast er ekki lengur geymt.',
+        failed: 'Ekki tókst að taka uppkastið aftur.',
+        taken: 'Uppkastið frá {when} er komið aftur. Vefurinn breytist ekki fyrr en þú birtir.',
+        kept: 'Uppkastið sem vék er geymt í sjö daga undir „Fyrri útgáfur“.',
+      },
     },
     // Phase II.1, approved by Einar on 2026-12-18: the alt text of one use of an image, in the picker
     // and in the image field (ui/AltField).
@@ -1082,7 +1136,7 @@ export const is = {
     },
     // The same batch, WR-17: „XX“ typed where a fact is missing. The spot is marked while writing
     // (`note`, `noteIn` under a field that cannot mark it in the text), and publishing with one left asks
-    // first, in a dialog (editor/publish/PlaceholderQuestion.tsx). It asks and never refuses: „XX“ can be
+    // first, in a dialog (editor/publish/AskFirst.tsx). It asks and never refuses: „XX“ can be
     // a Roman numeral.
     placeholder: {
       note: 'Hér stendur „XX“. Spurt verður áður en birt er.',
@@ -1097,6 +1151,15 @@ export const is = {
       goMany: 'Fara í fyrsta reitinn',
       open: 'Opna færsluna',
       confirm: 'Birta samt',
+    },
+    // Phase V, increment 6 (DRAFT until Einar approves the batch), WR-10: the same question about a copied entry
+    // with something not yet looked over; `askBoth` heads it when „XX“ is asked about too.
+    askBoth: 'Birta færsluna svona?',
+    copied: {
+      title: 'Birta án þess að yfirfara afritið?',
+      bodyOne: 'Þessi reitur er óbreyttur úr afritinu og hefur ekki verið staðfestur:',
+      bodyMany: 'Þessir reitir eru óbreyttir úr afritinu og hafa ekki verið staðfestir:',
+      confirm: 'Staðfesta allt og birta',
     },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
     // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“

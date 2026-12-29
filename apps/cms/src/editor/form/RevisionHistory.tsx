@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { formatDayHeading, formatTime } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
@@ -13,9 +13,11 @@ import type { HistoryCursor, HistoryItem, HistoryPage } from '../history';
 import { isSingular } from '../overview';
 import { siteTime, versionTime } from '../publish/controls';
 import type { PublicationStatusRow } from '../publish/status';
+import type { ReplacedDraft } from '../replaced';
 import type { FieldDescriptor } from './descriptors';
-import { foldHistory, lastConfirmed, newestState, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
+import { foldHistory, lastConfirmed, newestState, onSiteLines, repeatsLine, repeatTime, whatHappened, type HeldHistory, type HistoryRow, type NewestState } from './history-rows';
 import { loadPublishers } from './publisher-loader';
+import { ReplacedComparison, type ReplacedComparisonProps } from './ReplacedComparison';
 import { VersionComparison, type VersionComparisonProps } from './VersionComparison';
 
 /**
@@ -52,9 +54,15 @@ type Props = HistoryFrame &
     loadOlder: (before: HistoryCursor) => Promise<HistoryPage>;
     onOlder: (before: HistoryCursor, page: HistoryPage) => void;
     readPublishers?: typeof loadPublishers;
+    /** The drafts that something else replaced and that are still kept, the latest first (§5.5). */
+    replaced?: readonly ReplacedDraft[];
+    /** Reads them again, as the panel opens: a colleague may have replaced one since the page was read. */
+    onReadReplaced?: () => void;
+    onTaken?: ReplacedComparisonProps['onTaken'];
   };
 
 const h = t.editor.history;
+const NONE: readonly ReplacedDraft[] = [];
 
 /**
  * „Fyrri útgáfur“ (decision 111; spec §5.5): the entry's versions and withdrawals, newest first, by what
@@ -62,19 +70,23 @@ const h = t.editor.history;
  * EditorBar and IntroFrame open. A version opens in the same panel, as a comparison
  * (`VersionComparison`), which is where a restore starts; the way back leads to its row.
  *
+ * Above them stand the drafts that something else replaced (§5.5), also for an entry never published. Each
+ * opens in the same way, beside the draft as it is now, which is where it is taken back.
+ *
  * It is mounted as the panel opens, and only then asks who the others are, a page at a time; when the
  * form has the names, or there is nobody to name, it asks nothing. Until then the line keeps its height,
  * empty; a read that fails says „Annar ritstjóri“, and the next opening asks again.
  */
 export function RevisionHistory({
   sub, onClosed, returnFocus, tenantSlug, entryId, fields, settle, unsaved, blocked, publishing, onRestored, onFetchField,
-  userId, history, request, siteRow, version, people, onPeople, loadOlder, onOlder, readPublishers = loadPublishers,
+  userId, history, request, siteRow, version, people, onPeople, loadOlder, onOlder, readPublishers = loadPublishers, replaced = NONE, onReadReplaced, onTaken,
 }: Props) {
   const now = new Date();
   const items = history.pages.flatMap((page) => page.items);
   const rows = foldHistory(items);
   const state = newestState(rows, request, siteRow);
   const confirmedBefore = lastConfirmed(rows, state);
+  const onSite = onSiteLines(rows, state, now);
 
   const { draft } = history;
   const [unread, setUnread] = useState(false);
@@ -112,8 +124,13 @@ export function RevisionHistory({
   // The version opened, in the list's place: the list stays, hidden, with what was opened in it.
   const [openedId, setOpenedId] = useState<string | null>(null);
   const opened = rows.find((row) => row.item.id === openedId && isVersion(row.item)) ?? null;
+  // A replaced draft opened: held itself, so that one that expires meanwhile stays to say so.
+  const [openedDraft, setOpenedDraft] = useState<ReplacedDraft | null>(null);
+  const kept = replaced.filter((r) => new Date(r.expires_at) > now);
+  const readReplaced = useEffectEvent(() => onReadReplaced?.());
+  useEffect(() => readReplaced(), []);
   const cameFrom = useRef<string | null>(null);
-  const isOpen = opened !== null;
+  const isOpen = opened !== null || openedDraft !== null;
   useLayoutEffect(() => {
     if (isOpen) list.current?.closest('.dlg-body')?.scrollTo?.({ top: 0 });
     else if (cameFrom.current !== null) {
@@ -124,6 +141,14 @@ export function RevisionHistory({
   const open = (id: string) => {
     cameFrom.current = id;
     setOpenedId(id);
+  };
+  const openDraft = (draft: ReplacedDraft) => {
+    cameFrom.current = draft.id;
+    setOpenedDraft(draft);
+  };
+  const back = () => {
+    setOpenedId(null);
+    setOpenedDraft(null);
   };
 
   // „Sýna eldri“: the focus goes to the first row that came, and how many came is said.
@@ -151,7 +176,7 @@ export function RevisionHistory({
     came.current = null;
     if (n > 0) setAdded((isSingular(n) ? t.home.olderAddedOne : t.home.olderAddedMany).replace('{n}', String(n)));
     // Not from under an editor who opened a version meanwhile.
-    if (openedId === null) focusRow(first.item.id);
+    if (openedId === null && openedDraft === null) focusRow(first.item.id);
     // Only a page added changes what this looks for.
   }, [history.pages]);
 
@@ -168,10 +193,10 @@ export function RevisionHistory({
 
   return (
     <Dialog
-      title={opened ? h.versionOf.replace('{when}', versionTime(opened.item.at, now)) : h.title}
-      sub={opened ? who(opened.item) : sub}
+      title={opened ? h.versionOf.replace('{when}', versionTime(opened.item.at, now)) : openedDraft ? draftName(openedDraft, now) : h.title}
+      sub={opened ? who(opened.item) : openedDraft ? (replacedBy(openedDraft) ?? sub) : sub}
       shape="panel"
-      back={opened ? { label: h.title, onBack: () => setOpenedId(null), titled: true } : undefined}
+      back={isOpen ? { label: h.title, onBack: back, titled: true } : undefined}
       onClosed={onClosed}
       returnFocus={returnFocus}
       testId="history-panel"
@@ -179,6 +204,16 @@ export function RevisionHistory({
       {(_close, lock) => (
         <>
           <section ref={list} aria-label={h.title} className="hist" hidden={isOpen}>
+            {kept.length > 0 ? (
+              <div className="hist-day" data-testid="replaced-drafts">
+                <h3>{h.replaced.title}</h3>
+                <ul>
+                  {kept.map((draft) => (
+                    <ReplacedRow key={draft.id} draft={draft} now={now} onOpen={openDraft} />
+                  ))}
+                </ul>
+              </div>
+            ) : null}
             {rows.length === 0 ? (
               <p className="text-sm text-muted">{h.empty}</p>
             ) : (
@@ -194,6 +229,7 @@ export function RevisionHistory({
                         who={who}
                         state={row === rows[0] ? state : null}
                         confirmed={row === rows[1] ? confirmedBefore : null}
+                        onSite={onSite.get(row.item.id) ?? null}
                         now={now}
                         onOpen={open}
                       />
@@ -225,6 +261,7 @@ export function RevisionHistory({
           {opened && isVersion(opened.item) ? (
             <>
               {opened === rows[0] && state ? <StatePill state={state} /> : null}
+              {onSite.has(opened.item.id) ? <p className="vc-note" data-testid="version-on-site">{onSite.get(opened.item.id)}</p> : null}
               <VersionComparison
                 key={opened.item.id}
                 tenantSlug={tenantSlug}
@@ -245,10 +282,52 @@ export function RevisionHistory({
                 onFetchField={onFetchField}
               />
             </>
+          ) : openedDraft ? (
+            <ReplacedComparison
+              key={openedDraft.id}
+              tenantSlug={tenantSlug}
+              entryId={entryId}
+              copy={openedDraft}
+              fields={fields}
+              settle={settle}
+              unsaved={unsaved}
+              blocked={blocked}
+              publishing={publishing}
+              onBusyChange={lock}
+              onTaken={onTaken}
+            />
           ) : null}
         </>
       )}
     </Dialog>
+  );
+}
+
+/** „Uppkastið frá 27. des. kl. 13:58“: by when it was last saved. */
+const draftName = (draft: ReplacedDraft, now: Date): string => h.replaced.row.replace('{when}', versionTime(draft.saved_at, now));
+
+/** What replaced it, for what an editor does; null for anything else. */
+const replacedBy = ({ reason }: ReplacedDraft): string | null =>
+  reason === 'restore' ? h.replaced.byRestore : reason === 'conflict' ? h.replaced.byConflict : reason === 'take_back' ? h.replaced.byTakeBack : null;
+
+/** A replaced draft's row: one button, with why it was replaced and how long it is kept. */
+function ReplacedRow({ draft, now, onOpen }: { draft: ReplacedDraft; now: Date; onOpen: (draft: ReplacedDraft) => void }) {
+  const by = replacedBy(draft);
+  return (
+    <li className="rev" data-draft="" data-testid="replaced-draft">
+      <button type="button" className="rev-open" data-row={draft.id} onClick={() => onOpen(draft)}>
+        <span className="rev-says">
+          <span className="rev-what">
+            <span>
+              <span>{draftName(draft, now)}</span>
+            </span>
+          </span>
+          {by ? <span className="rev-note">{by}</span> : null}
+          <span className="rev-note">{h.replaced.until.replace('{when}', versionTime(draft.expires_at, now))}</span>
+        </span>
+        <Icon name="chevronRight" />
+      </button>
+    </li>
   );
 }
 
@@ -269,6 +348,8 @@ type RowProps = {
   state: NewestState | null;
   /** The row under an unproven newest one: when it was last confirmed. */
   confirmed: string | null;
+  /** When it was on the site, where that is known. */
+  onSite: string | null;
   now: Date;
   onOpen: (id: string) => void;
 };
@@ -278,7 +359,7 @@ type RowProps = {
  * button, named by its time and described by what the row says; its repeats open in place under it. A
  * withdrawal has nothing to open.
  */
-function Row({ row, fields, who, state, confirmed, now, onOpen }: RowProps) {
+function Row({ row, fields, who, state, confirmed, onSite, now, onOpen }: RowProps) {
   const { item, repeats } = row;
   const id = useId();
   const note = state?.detail ? <span className="rev-note">{state.detail}</span> : null;
@@ -300,6 +381,7 @@ function Row({ row, fields, who, state, confirmed, now, onOpen }: RowProps) {
       {item.action === 'unpublish' ? note : null}
       {state ? <StatePill state={state} /> : null}
       {item.action === 'publish' ? note : null}
+      {onSite ? <span className="rev-note" data-testid="on-site">{onSite}</span> : null}
       {confirmed ? (
         <span className="rev-note rev-confirmed">
           <Icon name="check" />

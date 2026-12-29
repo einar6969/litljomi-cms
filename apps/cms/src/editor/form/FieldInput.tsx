@@ -2,6 +2,7 @@
 
 import { t } from '@/i18n/is';
 import { Notice } from '@/ui/Notice';
+import { CopiedNote } from './Copied';
 import type { FieldDescriptor } from './descriptors';
 import { useFieldGuide, useSiblings } from './FieldGuide';
 import { fieldRegistry } from './field-registry';
@@ -23,7 +24,8 @@ type Props = {
  * One field through the registry: the form's top-level fields, a list's items and a group's nested
  * fields all render here (M2-15). A kind with no component is shown as a notice, and its value is
  * left as it is. What guides the editor at the field is computed here, once, for every kind
- * (`useFieldGuide`): each component places `help` and `notices` in its frame.
+ * (`useFieldGuide`): each component places `help` and `notices` in its frame. In a copied entry the line that
+ * asks whether the value still applies stands under it (`CopiedNote`).
  */
 export function FieldInput({ field, id, label = field.label, value, onChange, siblings }: Props) {
   const guide = useFieldGuide(id, field, value, useSiblings(siblings));
@@ -37,34 +39,37 @@ export function FieldInput({ field, id, label = field.label, value, onChange, si
     );
   }
   return (
-    <Component
-      id={id}
-      label={label}
-      required={field.required}
-      help={guide.help}
-      notices={guide.notices}
-      max={field.max}
-      multiline={field.multiline}
-      min={field.min}
-      integer={field.integer}
-      options={field.options}
-      to={field.to}
-      of={field.of}
-      fields={field.fields}
-      still={field.still}
-      images={field.images}
-      documents={field.documents}
-      links={field.links}
-      view={field.view}
-      firstLabel={field.firstLabel}
-      words={field.words}
-      empty={field.empty}
-      minWidth={field.minWidth}
-      minHeight={field.minHeight}
-      frames={field.frames}
-      slot={field.slot}
-      value={value}
-      onChange={onChange}
-    />
+    <>
+      <Component
+        id={id}
+        label={label}
+        required={field.required}
+        help={guide.help}
+        notices={guide.notices}
+        max={field.max}
+        multiline={field.multiline}
+        min={field.min}
+        integer={field.integer}
+        options={field.options}
+        to={field.to}
+        of={field.of}
+        fields={field.fields}
+        still={field.still}
+        images={field.images}
+        documents={field.documents}
+        links={field.links}
+        view={field.view}
+        firstLabel={field.firstLabel}
+        words={field.words}
+        empty={field.empty}
+        minWidth={field.minWidth}
+        minHeight={field.minHeight}
+        frames={field.frames}
+        slot={field.slot}
+        value={value}
+        onChange={onChange}
+      />
+      <CopiedNote id={id} />
+    </>
   );
 }

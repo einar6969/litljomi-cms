@@ -48,7 +48,7 @@ afterEach(async () => {
 async function render(initialStatus: PublicationStatusRow) {
   await act(async () =>
     root.render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}
@@ -124,7 +124,7 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
     slogans: [{ _key: 'k', value: 'a'.repeat(9) }],
   };
   const renderLimited = (initialStatus: PublicationStatusRow | null) =>
-    act(async () => root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIMITED} titleKey="title" initialData={DATA} initialVersion={1} initialStatus={initialStatus} />));
+    act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIMITED} titleKey="title" initialData={DATA} initialVersion={1} initialStatus={initialStatus} />));
   const refusal = (...paths: (string | number)[][]) => refused({ code: 'invalid_data', issues: paths.map((path) => ({ code: 'too_big', path })) });
   const amber = (key: string) => [...container.querySelectorAll(`[data-field="${key}"] .fnote`)].map((n) => n.textContent);
   const red = (key: string) => container.querySelector(`[data-testid="refusal-${key}"]`)?.textContent ?? null;
@@ -159,7 +159,7 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
 
   it('takes the strip with it when it was the last thing refused, and the readiness line speaks again', async () => {
     await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIMITED} titleKey="title" initialData={DATA} initialVersion={1} initialGaps={[{ code: 'too_big', path: ['title'] }, { code: 'too_big', path: ['lead'] }]} initialStatus={refusal(['lead'])} />),
+      root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIMITED} titleKey="title" initialData={DATA} initialVersion={1} initialGaps={[{ code: 'too_big', path: ['title'] }, { code: 'too_big', path: ['lead'] }]} initialStatus={refusal(['lead'])} />),
     );
     const strip = () => container.querySelector('[data-testid="publish-refusal"]');
     const readiness = () => container.querySelector('[data-testid="readiness"]');
@@ -204,7 +204,7 @@ describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
   it('is what a rich text is described by too', async () => {
     const fields = [LIMITED[0]!, { key: 'body', kind: 'richText', label: 'Texti', required: true }];
     await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={fields} titleKey="title" initialData={{ title: 'a' }} initialVersion={1} initialStatus={refused({ code: 'invalid_data', issues: [{ code: 'invalid_type', path: ['body'] }] })} />),
+      root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={fields} titleKey="title" initialData={{ title: 'a' }} initialVersion={1} initialStatus={refused({ code: 'invalid_data', issues: [{ code: 'invalid_type', path: ['body'] }] })} />),
     );
     await act(async () => vi.advanceTimersByTime(50));
     const text = document.getElementById('field-body')!;

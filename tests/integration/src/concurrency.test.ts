@@ -290,6 +290,39 @@ describe('exactness under concurrency (consideration 1)', () => {
 // order version is raised in the move's own transaction, and the snapshot is one statement, so a
 // move is in a release with its version or it is in neither. The database knows no content types
 // (§4.1 rule 1), so labak's `news` entries are moved here as any type's are.
+describe('an entry is made once for each key (20261230110000)', () => {
+  const make = (c: pg.Client, key: string, title: string) =>
+    one<{ entry_id: string; version: number; created: boolean }>(c, `select api.create_entry_with_draft($1, 'news', $2, $3, 1, $4, null, null)`, [TENANT.labak, key, { title }, title]);
+  const madeWith = (key: string) => ownerQuery<{ id: string; title: string }>('select e.id, d.title from cms.entries e join cms.drafts d on d.entry_id = e.id where e.creation_key = $1', [key]);
+
+  it('two requests of one form at once: the second waits, answers the first one\'s entry and writes nothing', async () => {
+    const key = randomUUID();
+    const a = await pgAs('editor_labak');
+    const b = await pgAs('editor_labak');
+    const first = await make(a, key, 'Fyrri');
+    const pending = make(b, key, 'Seinni');
+    await expectBlocked(b);
+    await a.query('commit');
+    expect(await pending).toEqual({ entry_id: first.entry_id, version: 1, created: false });
+    await b.query('commit');
+    expect(first.created).toBe(true);
+    expect(await madeWith(key)).toEqual([{ id: first.entry_id, title: 'Fyrri' }]);
+  });
+
+  it('the first of them undone: the second makes the entry', async () => {
+    const key = randomUUID();
+    const a = await pgAs('editor_labak');
+    const b = await pgAs('editor_labak');
+    await make(a, key, 'Fyrri');
+    const pending = make(b, key, 'Seinni');
+    await expectBlocked(b);
+    await a.query('rollback');
+    expect((await pending).created).toBe(true);
+    await b.query('commit');
+    expect(await madeWith(key)).toMatchObject([{ title: 'Seinni' }]);
+  });
+});
+
 describe('order versions under concurrency (decision 107)', () => {
   type Snapshot = { entries: Array<{ entry_id: string; order_rank: number }>; order_versions: Record<string, number> };
   const orderVersion = async () =>

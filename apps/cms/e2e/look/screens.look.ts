@@ -66,6 +66,14 @@ const openSearch = async (page: Page, query = '') => {
   return palette;
 };
 
+/** „Afrita færslu“ in „Meira“, and the copy's page with what is left to look over. */
+const copyEntry = async (page: Page) => {
+  const from = page.url();
+  await chooseFromMenu(page, t.entries.copy);
+  await page.waitForURL((url) => url.href !== from);
+  await expect(page.getByTestId('copied')).toBeVisible();
+};
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
@@ -336,6 +344,16 @@ const SCREENS: Record<string, Screen> = {
       });
     },
   },
+  // WR-16: the drafts that something else replaced, above the versions, and one of them beside the draft.
+  'history-replaced': { path: ({ replaced }) => `/project/${replaced}`, open: openHistory },
+  'replaced-draft': {
+    path: ({ replaced }) => `/project/${replaced}`,
+    open: async (page) => {
+      const panel = await openHistory(page);
+      await panel.getByTestId('replaced-draft').first().getByRole('button').click();
+      await expect(panel.getByTestId('replaced-comparison')).toHaveAttribute('aria-busy', 'false');
+    },
+  },
   // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
   // draft, so it is the last of this project's pictures; a full run makes the project anew.
   'field-fetched': {
@@ -353,9 +371,21 @@ const SCREENS: Record<string, Screen> = {
       await page.getByTestId('undo-line').first().scrollIntoViewIfNeeded();
     },
   },
+  // WR-12: a new entry before anything is written in it.
+  'entry-new': { path: '/project/_new', open: (page) => expect(page.getByTestId('not-made')).toBeVisible() },
+  // WR-10: „Meira“ with „Afrita færslu“, and the copy with what is left to look over. The lines under the
+  // fields and what „Birta“ asks first are on the demo tenant, whose event has dates (DEMO_SCREENS).
+  'entry-copy-menu': {
+    path: project,
+    open: async (page) => {
+      await page.getByRole('button', { name: t.entries.bar.more }).click();
+      await expect(page.getByRole('menuitem', { name: t.entries.copy })).toBeVisible();
+    },
+  },
+  copied: { path: project, serial: true, open: copyEntry },
   // WR-17: „XX“ typed into the title, its notice under the field, and the question „Birta“ asks first. Last,
   // since it leaves „XX“ in this draft's title; a full run makes the draft anew.
-  'placeholder-question': {
+  'ask-placeholder': {
     path: ({ draft }) => `/project/${draft}`,
     serial: true,
     open: async (page) => {
@@ -363,7 +393,7 @@ const SCREENS: Record<string, Screen> = {
       if (!(await title.inputValue()).includes(' XX')) await title.fill(`${await title.inputValue()} XX`);
       await expect(page.locator('.fnote[data-notice="placeholder"]').first()).toBeVisible();
       await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
-      await expect(page.getByTestId('placeholder-question')).toBeVisible();
+      await expect(page.getByTestId('ask-first')).toBeVisible();
     },
   },
 };
@@ -399,6 +429,36 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
     open: async (page) => {
       await expect(page.locator('#field-endDate-notice')).toBeVisible();
       await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  // WR-10: a copied event: what is left, the line under each date, and what „Birta“ asks first, alone and with
+  // „XX“. Each makes a copy, which stays an unpublished draft.
+  'copied-event': { path: ({ help }) => `/event/${help}`, serial: true, open: copyEntry },
+  'copied-notes': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  'ask-copied': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('ask-first')).toContainText(t.publish.copied.title);
+    },
+  },
+  'ask-both': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await page.locator('#field-location').fill('Harpa, salur XX');
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('ask-first')).toContainText(t.publish.askBoth);
     },
   },
   // WR-03: a video's title, the demo tenant's one text with a limit (200): near it, and past it.

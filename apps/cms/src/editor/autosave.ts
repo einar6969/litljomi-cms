@@ -1,14 +1,41 @@
 import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { randomId } from '@/lib/random-id';
 import type { loadDraftAction, SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
+import { changeOf, type ExitCreate, type ExitSave } from './exit-save';
+import { digestOf, sameValue } from './form/conflict';
+import { isEmpty } from './form/version-refs';
+import { decideLeft, type LeftSaid, type LeftStore } from './left-unsaved';
 import type { UnsavedStore } from './unsaved';
 
-export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored';
+/** `outdated`: the type has changed since the form was opened (a deploy), so nothing can be saved from it any more. */
+export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored' | 'outdated';
 
-/** One save of the entry's draft: `saveDraftAction` with the form's user bound to it. */
-export type SaveDraft = (entryId: string, expectedVersion: number, data: unknown) => Promise<SaveDraftResult>;
+/**
+ * One save of the entry's draft: `saveDraftAction` with the form's user bound to it. `over`: the editor
+ * chose „Halda minni útgáfu“ over the version named, so the draft it replaces is kept (§5.5).
+ */
+export type SaveDraft = (entryId: string, expectedVersion: number, data: unknown, over?: true) => Promise<SaveDraftResult>;
+
+/** The first save of a form that has no entry yet (WR-12): `createDraftAction`, which makes the entry once for each key. */
+export type CreateDraft = (key: string, data: unknown) => Promise<SaveDraftResult>;
+
+/** A form that has no entry until something is written in it. */
+export type NewEntry = {
+  /** Where the tab keeps the copy of what is not saved yet (`newSlot`), in place of an entry's id. */
+  slot: string;
+  /** The form's own random key: however often the create is sent, it makes one entry. */
+  key: string;
+  create: CreateDraft;
+  /** The same in a request that outlives the page; null when it can't be sent so. */
+  exit?: ExitCreate;
+  /** The entry is there. Not called for a form that is no longer on the screen. */
+  onMade?: (entryId: string) => void;
+};
 
 export type AutosaveOptions = {
-  entryId: string;
+  /** Null: there is no entry yet, and `fresh` says how the first save makes it. */
+  entryId: string | null;
+  fresh?: NewEntry;
   initialVersion: number;
   save: SaveDraft;
   debounceMs?: number;
@@ -28,8 +55,21 @@ export type AutosaveOptions = {
    * meets M2-11's conflict flow instead of being overwritten, or `discardRestored()`.
    */
   store?: UnsavedStore;
+  /** The type's version the form was rendered with: the tab's copy says it, and a copy of another is not restored. */
+  schemaVersion?: number;
   /** Shows a restored copy's data in the form. */
   onRestore?: (data: Record<string, unknown>) => void;
+  /** The document the draft holds at `initialVersion`: what `exit` says the changes from. */
+  initialData?: Record<string, unknown>;
+  /**
+   * The save of a tab that is hidden or closed (WR-13): only what changed, in a request that outlives the
+   * page. It answers null when it can't carry it, and `save` is used, as it is without one.
+   */
+  exit?: ExitSave;
+  /** Where the browser notes that the page was left with something unsaved (left-unsaved.ts), said at the next visit. */
+  left?: LeftStore;
+  /** At the next visit: what was typed last did not land when a page was left, or it is not known whether it did. Said once. */
+  onLeftUnsaved?: (said: LeftSaid[]) => void;
 };
 
 /** The newer version a conflict met, while the state is `conflict` and `loadLatest` is given. */
@@ -38,7 +78,8 @@ export type TheirVersion =
   | { status: 'failed' }
   | { status: 'ready'; version: number; data: Record<string, unknown> };
 
-export type AutosaveSnapshot = { version: number; state: AutosaveState; theirs?: TheirVersion };
+/** `madeId`: the entry this form made (`fresh`). */
+export type AutosaveSnapshot = { version: number; state: AutosaveState; theirs?: TheirVersion; madeId?: string };
 
 export const DEFAULT_DEBOUNCE_MS = 1500;
 
@@ -48,8 +89,13 @@ export const DEFAULT_DEBOUNCE_MS = 1500;
  */
 export const PUBLISH_HOLD_MS = 30_000;
 
+const isDocument = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/** Nothing was written in it: no value, or only empty ones and a yes/no that says no. No entry is made of it. */
+const holdsNothing = (data: unknown): boolean => isDocument(data) && Object.values(data).every((value) => isEmpty(value) || value === false);
+
 /** What `prepareToPublish()` answers: the saved version to publish, or that nothing may be sent. */
-export type PublishPreparation = { ok: true; version: number; release: () => void } | { ok: false };
+export type PublishPreparation = { ok: true; version: number; entryId: string; release: () => void } | { ok: false };
 
 /** While signed out, how often the form checks whether the editor has signed in again (M2-17). */
 export const RESUME_POLL_MS = 5000;
@@ -74,10 +120,26 @@ export const RESUME_POLL_MS = 5000;
  * the editor saw when they pressed Publish, and their later edits become the next draft.
  *
  * Leaving (WR-13): `flushNow()` sends what waits for the debounce at once, when the tab is hidden or
- * about to be left; `unsettled()` says whether anything typed is not yet saved, which is when the
- * browser is asked to warn before the tab closes. `saveNow()` is the editor's own ⌘S (WR-14). None of
- * them starts a second save beside one in flight, sends edits held for a publish request, or decides
- * a conflict or a restored copy.
+ * about to be left, and `leave()` when it is; both in a request that outlives the page (`exit`), which is a
+ * save like any other here: one at a time, at the version the last one returned, its answer taken when the
+ * page lives on. `unsettled()` says whether anything typed is not yet saved, which is when the browser is
+ * asked to warn before the tab closes. `saveNow()` is the editor's own ⌘S (WR-14). None of them starts a
+ * second save beside one in flight, or decides a conflict or a restored copy. Edits held for a publish
+ * request are sent by `leave()` alone, as `dispose()` sends them. What is then not known to be saved is noted
+ * (`left`, `note`), also when the form is left inside the CMS (`dispose()`), and the note goes when that save
+ * lands. The note is this form's: no other form of the entry takes it away by saving. `start()` decides the
+ * notes there are at the next visit, and says what is known (`sayLeft`).
+ *
+ * A save whose answer never came may have landed (a phone that put the page to sleep, a network that
+ * dropped). The retry is then refused at the old version, and it is no conflict: when the newer draft is the
+ * next version and holds exactly what that save sent, it is this form's own (`landedUnseen`).
+ *
+ * A form with no entry yet (`fresh`, WR-12; spec §5.5): the first save makes the entry, with what was
+ * written, and from its answer on this is any other form. While nothing is written nothing is sent, and what
+ * was written and taken away again before the first save makes nothing. One save at a time holds for the create
+ * too, and its key goes with every try, also from the tab's copy, so a create whose answer was lost is not a
+ * second entry: the server answers the first with nothing written (`made`), and this save goes into it, at
+ * version 1 by the version rule. So a try that was held up on the way never puts its older text over a later one.
  */
 export class AutosaveController {
   private snapshot: AutosaveSnapshot;
@@ -91,6 +153,18 @@ export class AutosaveController {
   private restoreChecked = false;
   private resuming = false;
   private closed = false;
+  /**
+   * „Halda minni útgáfu“ was chosen and no save has landed since: what is saved next goes over somebody
+   * else's version, and says so. It survives a failed save, a lost session and a reload (the tab's copy
+   * carries it); only a save that lands or giving up what is pending ends it.
+   */
+  private over = false;
+  /** The document the draft holds at the snapshot's version, as far as this form knows; null: not known. */
+  private stored: Record<string, unknown> | null;
+  /** The seq of the data the save in flight sends. */
+  private sending = 0;
+  /** The last save that threw instead of answering: it may have landed. */
+  private unanswered: { version: number; data: unknown; seq: number } | null = null;
   /** The seq of the data the last successful save sent. */
   private savedSeq = 0;
   /** The save in flight, to wait for. */
@@ -101,9 +175,26 @@ export class AutosaveController {
   /** Who waits for that hold to end (`settle`). */
   private holdWaiters: (() => void)[] = [];
   private readonly listeners = new Set<() => void>();
+  /** Which form a note of what was left is of. */
+  private readonly form: string = randomId();
+  /** When the page or the form was left, until it comes back. */
+  private leftAt: string | null = null;
+  /** The last save that was sent and may have landed, for the note: one that threw, or was answered with a failure. */
+  private unsure: { version: number; seq: number } | null = null;
+  /** This form has noted that something was left. */
+  private noted = false;
+  /** A create was answered with a failure, which may have come after the entry was made (a gateway's, say). */
+  private createFailed = false;
+  /** The entry, once there is one. */
+  private id: string | null;
+  /** The key the create carries: the form's own, or the one a restored copy was first sent with. */
+  private key: string;
 
   constructor(private readonly o: AutosaveOptions) {
+    this.id = o.entryId;
+    this.key = o.fresh?.key ?? '';
     this.snapshot = { version: o.initialVersion, state: 'idle' };
+    this.stored = o.initialData ?? null;
   }
 
   readonly subscribe = (listener: () => void): (() => void) => {
@@ -116,12 +207,14 @@ export class AutosaveController {
   /** Records the latest complete data and saves it once the edits pause. */
   schedule(data: unknown): void {
     if (this.closed) return;
+    if (this.takenBack(data)) return;
     const first = this.pending === null;
     this.pending = { data };
     this.seq += 1;
     this.persist();
     // A restored copy is saved only when the editor chooses to (saveRestored): edits are kept until then.
-    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
+    // Nor can anything be saved from an outdated form: they stay on the screen, to be copied.
+    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
     if (this.snapshot.state === 'saved') this.set({ state: 'idle' });
     // Something waits now though the snapshot is the same: who watches `unsettled()` is told.
     else if (first) this.notify();
@@ -131,11 +224,31 @@ export class AutosaveController {
   }
 
   /**
+   * With no entry yet, everything written was taken away again: nothing waits, and none is made. Not once a
+   * create was sent that may have made one (on its way, its answer lost or a failure): then this is an edit of it.
+   */
+  private takenBack(data: unknown): boolean {
+    const s = this.snapshot.state;
+    if (this.id !== null || this.inFlight || this.unanswered !== null || this.createFailed || s === 'restored' || s === 'outdated' || !holdsNothing(data)) return false;
+    this.clearTimer();
+    this.pending = null;
+    this.seq += 1;
+    this.persist();
+    this.set({ state: 'idle' });
+    return true;
+  }
+
+  /** What the tab's copy is kept under. */
+  private place(): string {
+    return this.id ?? this.o.fresh?.slot ?? '';
+  }
+
+  /**
    * Saves the pending data now (after a lost session or an error). After a conflict it saves
    * nothing: it reads the newer version again if that failed.
    */
   retry(): void {
-    if (this.closed || this.snapshot.state === 'restored') return;
+    if (this.closed || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
     if (this.snapshot.state === 'conflict') {
       if (this.snapshot.theirs?.status === 'failed') void this.loadTheirs();
       return;
@@ -167,6 +280,46 @@ export class AutosaveController {
    * next edit or „Reyna aftur“.
    */
   flushNow(): void {
+    this.flushWaiting(true);
+  }
+
+  /**
+   * The page goes (`pagehide`), for good or into the browser's back cache: as `flushNow()`, and edits held
+   * for a publish request go too, as they do when the form is left inside the CMS (§5.5). What is then
+   * unsaved or on its way is noted for the next visit.
+   */
+  leave(): void {
+    if (this.closed || this.disposed) return;
+    if (this.holdTimer !== null && this.pending !== null && !this.inFlight) void this.flush(true, undefined, true);
+    else this.flushNow();
+    this.leftAt = new Date().toISOString();
+    this.note();
+  }
+
+  /** The page came back from the browser's back cache: it holds what was unsaved, and will note it again if it goes. */
+  returned(): void {
+    this.leftAt = null;
+    this.noted = false;
+    if (this.id !== null) this.o.left?.clear(this.id, this.form);
+  }
+
+  /**
+   * Once the page or the form was left: notes what is typed and not known to be saved, and which save that
+   * holds all of it was sent and may have landed, if one was. Again as that changes, while the page lives: until a
+   * form opened since has decided the note and taken it away. An entry not made yet has no page to say it on;
+   * one that is made after the form was left has, for what was typed after.
+   */
+  private note(): void {
+    const { left } = this.o;
+    const { id, form, leftAt: at } = this;
+    if (at === null || id === null || this.pending === null || this.closed || !left) return;
+    if (this.noted && !left.read(id).some((note) => note.form === form)) return;
+    this.noted = true;
+    const version = this.inFlight && this.sending === this.seq ? this.snapshot.version : this.unsure?.seq === this.seq ? this.unsure.version : null;
+    left.write(id, { form, version, at, digest: digestOf(this.pending.data) });
+  }
+
+  private flushWaiting(exit: boolean): void {
     // No timer: nothing waits for the debounce (and held edits never have one).
     if (this.closed || this.disposed || this.timer === null || this.holdTimer !== null) return;
     if (this.inFlight) {
@@ -174,7 +327,7 @@ export class AutosaveController {
       return;
     }
     this.clearTimer();
-    void this.flush();
+    void this.flush(false, undefined, exit);
   }
 
   /**
@@ -184,15 +337,17 @@ export class AutosaveController {
    */
   saveNow(): void {
     const s = this.snapshot.state;
-    if (this.closed || s === 'conflict' || s === 'restored') return;
+    if (this.closed || s === 'conflict' || s === 'restored' || s === 'outdated') return;
     if ((s === 'error' || s === 'signed_out') && this.pending !== null && !this.inFlight) this.retry();
-    else this.flushNow();
+    else this.flushWaiting(false);
   }
 
   /** "Keep mine" (M2-11): a versioned save of the pending data on top of the newer version. */
   keepMine(): void {
     const theirs = this.snapshot.theirs;
     if (this.snapshot.state !== 'conflict' || theirs?.status !== 'ready') return;
+    this.over = true;
+    this.stored = theirs.data;
     this.set({ version: theirs.version, state: 'idle', theirs: undefined });
     this.persist();
     this.clearTimer();
@@ -208,6 +363,8 @@ export class AutosaveController {
     if (this.snapshot.state !== 'conflict' || theirs?.status !== 'ready') return null;
     this.clearTimer();
     this.pending = null;
+    this.over = false;
+    this.stored = theirs.data;
     this.seq += 1;
     this.persist();
     this.set({ version: theirs.version, state: 'idle', theirs: undefined });
@@ -240,14 +397,54 @@ export class AutosaveController {
    */
   start(): void {
     this.disposed = false;
+    if (this.leftAt !== null) this.returned();
     if (this.restoreChecked || this.closed) return;
     this.restoreChecked = true;
-    const copy = this.o.store?.read(this.o.entryId);
-    if (!copy) return;
+    const copy = this.o.store?.read(this.place()) ?? null;
+    // Made in a form of another version of the type: it can be neither shown in this one nor saved.
+    const unfit = copy !== null && copy.schemaVersion !== undefined && this.o.schemaVersion !== undefined && copy.schemaVersion !== this.o.schemaVersion;
+    this.sayLeft(copy?.data ?? null, unfit);
+    if (copy === null) return;
+    if (unfit) {
+      this.o.store?.clear(this.place());
+      return;
+    }
+    // The draft holds exactly this: the save sent as the page was left landed, and there is nothing to restore.
+    if (this.o.initialData !== undefined && sameValue(copy.data, this.o.initialData)) {
+      this.o.store?.clear(this.place());
+      return;
+    }
     this.pending = { data: copy.data };
+    this.over = copy.over === true;
+    // The create may have been sent with this key before the page was read again.
+    if (this.id === null && copy.creationKey !== undefined) this.key = copy.creationKey;
+    if (copy.version !== this.o.initialVersion) this.stored = null;
     this.seq += 1;
     this.set({ version: copy.version, state: 'restored' });
     this.o.onRestore?.(copy.data);
+  }
+
+  /**
+   * What the notes on this entry come to now that its draft is read: said once, or not at all, or kept for the
+   * next visit while a save may still be landing. `copy`: what this tab still holds, which speaks for the note
+   * of the same text: the form offers it, or, when it is `unfit` to be shown here, this is the time to say it.
+   */
+  private sayLeft(copy: Record<string, unknown> | null, unfit: boolean): void {
+    const { id } = this;
+    const { left, initialData, initialVersion } = this.o;
+    const said: LeftSaid[] = [];
+    const notes = id === null || !left ? [] : left.read(id);
+    const held = notes.length === 0 || initialData === undefined ? null : digestOf(initialData);
+    const own = copy === null ? null : digestOf(copy);
+    for (const note of notes) {
+      const ofCopy = note.digest === own;
+      const verdict = ofCopy && !unfit ? 'landed' : decideLeft(note, { version: initialVersion, digest: held }, ofCopy ? Infinity : Date.now());
+      if (verdict === 'wait') continue;
+      left!.clear(id!, note.form);
+      if (verdict !== 'landed') said.push({ at: note.at, lost: verdict === 'lost' });
+    }
+    if (unfit && !notes.some((note) => note.digest === own)) said.push({ at: new Date().toISOString(), lost: true });
+    if (said.length > 0) this.o.onLeftUnsaved?.(said.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
   }
 
   /** The editor chose to save a restored copy (with any edits since): saved at its version now. */
@@ -265,6 +462,9 @@ export class AutosaveController {
   discardRestored(): void {
     if (this.closed || this.snapshot.state !== 'restored') return;
     this.pending = null;
+    this.over = false;
+    this.key = this.o.fresh?.key ?? '';
+    this.stored = this.o.initialData ?? null;
     this.seq += 1;
     this.set({ version: this.o.initialVersion, state: 'idle' });
     this.persist();
@@ -297,7 +497,8 @@ export class AutosaveController {
     this.pending = null;
     this.seq += 1;
     this.rerun = false;
-    this.o.store?.clear(this.o.entryId);
+    this.o.store?.clear(this.place());
+    if (this.id !== null) this.o.left?.clear(this.id, this.form);
     return true;
   }
 
@@ -337,7 +538,8 @@ export class AutosaveController {
           if (this.savedSeq === before) break;
           continue;
         }
-        return { ok: true, version: this.snapshot.version, release: () => this.releaseHold(id) };
+        if (this.id === null) break; // nothing is written, so there is nothing to publish
+        return { ok: true, version: this.snapshot.version, entryId: this.id, release: () => this.releaseHold(id) };
       }
     } catch (error) {
       this.releaseHold(id);
@@ -371,7 +573,7 @@ export class AutosaveController {
     return this.pending === null;
   }
 
-  /** Called when the form unmounts: edits still waiting for the debounce, or held, are sent once, now. */
+  /** Called when the form unmounts: edits still waiting for the debounce, or held, are sent once, now, and what is not saved is noted until it is. */
   dispose(): void {
     const waiting = this.timer !== null || (this.holdTimer !== null && this.pending !== null);
     this.clearTimer();
@@ -379,11 +581,13 @@ export class AutosaveController {
     this.holdId += 1; // a prepare still waiting refuses
     if (waiting) void this.flush(true);
     this.disposed = true;
+    this.leftAt = new Date().toISOString();
+    this.note();
   }
 
   private blockedState(): boolean {
     const s = this.snapshot.state;
-    return s === 'conflict' || s === 'signed_out' || s === 'restored';
+    return s === 'conflict' || s === 'signed_out' || s === 'restored' || s === 'outdated';
   }
 
   private releaseHold(id: number): void {
@@ -416,15 +620,15 @@ export class AutosaveController {
     for (const listener of [...this.listeners]) listener();
   }
 
-  /** `only`: save this document, made at `seq`, instead of the latest pending one (prepareToPublish). */
-  private flush(force = false, only?: { data: unknown; seq: number }): Promise<void> {
+  /** `only`: save this document, made at `seq`, instead of the latest pending one (prepareToPublish). `exit`: in a request that outlives the page. */
+  private flush(force = false, only?: { data: unknown; seq: number }, exit = false): Promise<void> {
     this.timer = null;
     if (this.holdTimer !== null && !force) return Promise.resolve(); // held for a publish
     if (this.inFlight) {
       if (this.pending !== null) this.rerun = true;
       return this.running ?? Promise.resolve();
     }
-    const run = this.save(force, only);
+    const run = this.save(force, only, exit);
     this.running = run;
     return run.finally(() => {
       if (this.running === run) this.running = null;
@@ -432,12 +636,15 @@ export class AutosaveController {
   }
 
   /** `force`: also after unmount, for the edits `dispose` sends once (directly or after a save in flight). */
-  private async save(force = false, only?: { data: unknown; seq: number }): Promise<void> {
-    if (this.closed || (this.disposed && !force) || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
+  private async save(force = false, only?: { data: unknown; seq: number }, exit = false): Promise<void> {
+    if (this.closed || (this.disposed && !force) || this.pending === null) return;
+    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
     // A later pending document stays pending (`clean` is false): it is held, then saved.
     const { data } = only ?? this.pending;
     const sent = only?.seq ?? this.seq;
+    const { version } = this.snapshot;
     this.inFlight = true;
+    this.sending = sent;
     this.set({ state: 'saving' });
     let next: Partial<AutosaveSnapshot>;
     let persistAfter = false;
@@ -445,21 +652,43 @@ export class AutosaveController {
       // One save is a server action that reads the session, the entry and its tenant before the
       // RPC, all with the editor's own session (Task 23 security design). Do not "optimise" it into
       // a save that trusts a tenant or type the browser sends.
-      const result = await this.o.save(this.o.entryId, this.snapshot.version, data);
+      let result = await ((exit ? this.sendExit(version, data) : null) ?? this.send(version, data));
+      if (this.id === null && result.entryId !== undefined) this.made(result.entryId);
+      if (!result.ok && result.code === 'made' && !this.closed) {
+        // Made by an earlier try: what it holds is not known, so all of this is saved, not what changed.
+        this.stored = null;
+        result = await this.send(version, data);
+      }
       if (result.ok) {
         const clean = sent === this.seq;
         if (clean) this.pending = null;
-        this.savedSeq = sent;
+        this.landed(sent, data);
         next = { version: result.version, state: clean ? 'saved' : 'idle' };
         persistAfter = true;
       } else if (result.code === 'version_conflict') {
-        next = { state: 'conflict' };
+        const own = await this.landedUnseen(version);
+        if (this.closed) return;
+        if (own) {
+          // It was this form's own save: go on from it, with what has been typed since.
+          const clean = this.pending !== null && sameValue(this.pending.data, own.data);
+          if (clean) this.pending = null;
+          else this.rerun = true;
+          this.landed(clean ? this.seq : own.seq, own.data);
+          next = { version: own.version, state: clean ? 'saved' : 'idle' };
+          persistAfter = true;
+        } else next = { state: 'conflict' };
+      } else if (result.code === 'outdated') {
+        next = { state: 'outdated' };
       } else if (result.code === 'auth') {
         next = { state: 'signed_out' };
       } else {
+        if (this.id === null) this.createFailed = true;
+        if (result.code === 'error') this.unsure = { version, seq: sent };
         next = { state: 'error' };
       }
     } catch {
+      this.unanswered = { version, data, seq: sent };
+      this.unsure = { version, seq: sent };
       next = { state: (await this.sessionLost()) ? 'signed_out' : 'error' };
     }
     this.inFlight = false;
@@ -475,16 +704,69 @@ export class AutosaveController {
         void this.flush(this.disposed); // held edits wait for release; after unmount, sent once
       }
     }
+    this.note(); // the form was left meanwhile, and what is known of its last save has changed
+  }
+
+  private send(version: number, data: unknown): Promise<SaveDraftResult> {
+    const { id } = this;
+    if (id === null) return this.o.fresh ? this.o.fresh.create(this.key, data) : Promise.resolve({ ok: false, code: 'error' });
+    return this.over ? this.o.save(id, version, data, true) : this.o.save(id, version, data);
+  }
+
+  /** The entry is there, whether this answer saved into it or was refused: from here on it is any entry's form. */
+  private made(entryId: string): void {
+    if (this.closed) return;
+    this.o.store?.clear(this.place());
+    this.id = entryId;
+    this.snapshot = { ...this.snapshot, madeId: entryId };
+    this.persist();
+    if (!this.disposed) this.o.fresh?.onMade?.(entryId);
+  }
+
+  /** A save has landed: the draft holds `data`, and nothing goes over somebody else's version any more. */
+  private landed(seq: number, data: unknown): void {
+    this.over = false;
+    this.savedSeq = seq;
+    this.unanswered = null;
+    this.unsure = null;
+    this.stored = isDocument(data) ? data : null;
+    if (this.pending === null && this.id !== null) this.o.left?.clear(this.id, this.form);
+  }
+
+  /** The save in a request that outlives the page; null when there is none, or it can't carry this one. */
+  private sendExit(version: number, data: unknown): ReturnType<ExitSave> {
+    if (!isDocument(data)) return null;
+    const { id } = this;
+    if (id === null) return this.o.fresh?.exit?.(this.key, data) ?? null;
+    if (!this.o.exit || this.stored === null) return null;
+    const change = changeOf(this.stored, data);
+    return this.over ? this.o.exit(id, version, change, true) : this.o.exit(id, version, change);
+  }
+
+  /**
+   * After a refusal at `version`: the newer draft, when it is what an unanswered save of this form at that
+   * same version sent. Compared whole, so a colleague's save is never taken for one's own.
+   */
+  private async landedUnseen(version: number): Promise<{ version: number; data: Record<string, unknown>; seq: number } | null> {
+    const lost = this.unanswered;
+    if (lost === null || lost.version !== version || !this.o.loadLatest || this.id === null) return null;
+    try {
+      const now = await this.o.loadLatest(this.id);
+      return now.ok && now.version === version + 1 && sameValue(now.data, lost.data) ? { version: now.version, data: now.data, seq: lost.seq } : null;
+    } catch {
+      return null;
+    }
   }
 
   private async loadTheirs(): Promise<void> {
     const load = this.o.loadLatest;
-    if (!load) return;
+    const { id } = this;
+    if (!load || id === null) return;
     const mine = ++this.loadSeq;
     this.set({ theirs: { status: 'loading' } });
     let theirs: TheirVersion;
     try {
-      const result = await load(this.o.entryId);
+      const result = await load(id);
       theirs = result.ok ? { status: 'ready', version: result.version, data: result.data } : { status: 'failed' };
     } catch {
       theirs = { status: 'failed' };
@@ -499,9 +781,9 @@ export class AutosaveController {
     if (!store || this.closed) return;
     const data = this.pending?.data;
     if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
-      store.write(this.o.entryId, { version: this.snapshot.version, data: data as Record<string, unknown> });
+      store.write(this.place(), { version: this.snapshot.version, data: data as Record<string, unknown>, ...(this.over ? { over: true as const } : {}), ...(this.id === null ? { creationKey: this.key } : {}), ...(this.o.schemaVersion === undefined ? {} : { schemaVersion: this.o.schemaVersion }) });
     } else {
-      store.clear(this.o.entryId);
+      store.clear(this.place());
     }
   }
 
@@ -534,6 +816,8 @@ export type AutosaveActions = {
   pendingData: () => unknown;
   prepareToPublish: () => Promise<PublishPreparation>;
   settle: () => Promise<boolean>;
+  /** The version the last save answered, read when it is asked, where a render's snapshot may be older. */
+  savedVersion: () => number;
   /** ⌘S (WR-14): what waits is sent now, or tried again after a failure. */
   saveNow: () => void;
   /** The entry was moved to the trash: what waits is dropped, and leaving asks nothing. */
@@ -570,15 +854,20 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
   // debounce is sent then, not 1.5 s later. `pagehide` too: Safari does not always say a page is hidden
   // as it is left.
   useEffect(() => {
-    const flush = () => controller.flushNow();
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') flush();
+      if (document.visibilityState === 'hidden') controller.flushNow();
+    };
+    const onHide = () => controller.leave();
+    const onShow = (event: PageTransitionEvent) => {
+      if (event.persisted) controller.returned();
     };
     document.addEventListener('visibilitychange', onVisibility);
-    window.addEventListener('pagehide', flush);
+    window.addEventListener('pagehide', onHide);
+    window.addEventListener('pageshow', onShow);
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('pagehide', onHide);
+      window.removeEventListener('pageshow', onShow);
     };
   }, [controller]);
   // The browser asks before the tab is closed or reloaded, only while something typed is not yet
@@ -620,6 +909,7 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
       pendingData: () => controller.pendingData(),
       prepareToPublish: () => controller.prepareToPublish(),
       settle: () => controller.settle(),
+      savedVersion: () => controller.getSnapshot().version,
       saveNow: () => controller.saveNow(),
       abandon: () => controller.abandon(),
     }),

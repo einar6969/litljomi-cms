@@ -14,20 +14,24 @@ export type FileState = { state: 'live'; url: string | null } | { state: 'trashe
 
 export type EntryState = { state: 'live'; title: string | null } | { state: 'trashed'; title: string | null; purgeAfter: string } | { state: 'gone' };
 
-/** One version of an entry beside the newest published one and the draft, each as a save would store it now. */
-export type Compared = {
+/** Something earlier beside the draft, each as a save would store it now. */
+export type ComparedWithDraft = {
   /** What the restore is bound to: the draft version read here, and the type's schema version. */
   draftVersion: number;
   schemaVersion: number;
   /** The version is of an older schema, and some of its fields are no more: they don't come along. */
   dropsFields: boolean;
   version: Data;
-  /** The newest published version; `published`: the entry's publish pointer names it (false: withdrawn). */
-  newest: { revisionId: string; published: boolean; data: Data };
   draft: Data;
-  /** By id: every file and entry the three name. */
+  /** By id: every file and entry they name. */
   files: Record<string, FileState>;
   entries: Record<string, EntryState>;
+};
+
+/** One version of an entry beside the newest published one and the draft. */
+export type Compared = ComparedWithDraft & {
+  /** The newest published version; `published`: the entry's publish pointer names it (false: withdrawn). */
+  newest: { revisionId: string; published: boolean; data: Data };
 };
 
 const isObject = (value: unknown): value is Data => typeof value === 'object' && value !== null && !Array.isArray(value);

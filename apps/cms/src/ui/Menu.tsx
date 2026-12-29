@@ -1,6 +1,7 @@
 'use client';
 
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
+import Link from 'next/link';
 import { useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from './Icon';
 
@@ -91,6 +92,17 @@ export function MenuLink({ href, icon, label, children }: { href: string; icon?:
         {children}
         <Icon name="arrowUpRight" />
       </a>
+    </DropdownMenu.Item>
+  );
+}
+
+/** An item that goes to another page of the CMS, here. A link to the browser too: it can be opened in a tab of its own. Nothing is fetched before it is chosen. */
+export function MenuGoto({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <DropdownMenu.Item asChild>
+      <Link className="menu-item" href={href} prefetch={false}>
+        {children}
+      </Link>
     </DropdownMenu.Item>
   );
 }

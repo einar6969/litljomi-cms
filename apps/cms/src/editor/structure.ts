@@ -81,6 +81,9 @@ export function editingHref(structure: StructureNode[], tenantSlug: string, type
   return `/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(list?.type ?? type)}`;
 }
 
+/** The module's words for making an entry of a type („Ný frétt“), or „Ný færsla“. */
+export const createLabel = ({ structure }: { structure: StructureNode[] }, type: string): string => lists(structure).find((i) => i.type === type)?.create ?? t.entries.new;
+
 /** What the structure calls a content type ("Fréttir"), which is the plural the type's label is not. */
 export function structureLabel(structure: StructureNode[], type: string): string | undefined {
   for (const section of navSections(structure)) {

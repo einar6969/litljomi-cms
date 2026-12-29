@@ -15,9 +15,12 @@ vi.mock('next/navigation', () => ({
 }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('@/editor/form/EntryForm', () => ({
-  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; back: { href: string } }) => (
-    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
+  EntryForm: (p: { tenant: { autoReleases?: boolean; sendAgain?: boolean }; entryId: string; userId: string; restored: string | null; taken: string | null; replaced: { id: string }[]; trashable: boolean; history: { items: { id: string }[] } | null; initialStatus: unknown; back: { href: string } }) => (
+    <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-taken={String(p.taken)} data-replaced={p.replaced.map((r) => r.id).join(',')} data-trashable={String(p.trashable)} data-history={p.history?.items.map((i) => i.id).join(',')} data-status={JSON.stringify(p.initialStatus)} data-back={p.back.href} data-auto-releases={String(p.tenant.autoReleases)} data-send-again={String(p.tenant.sendAgain)} />
   ),
+}));
+vi.mock('@/editor/form/NewEntryForm', () => ({
+  NewEntryForm: (p: { pageId: string; another: string; type: string; schemaVersion: number; uses?: unknown; back: { href: string }; history: { items: unknown[] } }) => <div data-new={p.type} data-page={p.pageId} data-another={p.another} data-version={p.schemaVersion} data-uses={String(p.uses)} data-back={p.back.href} data-history={p.history.items.length} />,
 }));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
 vi.mock('@/editor/form/TrashedEntry', () => ({ TrashedEntry: ({ entryId }: { entryId: string }) => <div data-trashed={entryId} /> }));
@@ -51,6 +54,8 @@ const state = vi.hoisted(() => ({
   trashedRow: null as { id: string } | null,
   history: null as unknown,
   historyError: null as { code: string } | null,
+  replaced: [] as unknown[],
+  replacedError: null as { code: string } | null,
   status: null as unknown,
   /** api.feature_enabled for `shared_releases`: its answer, or a failure. */
   feature: { data: false, error: null } as { data: unknown; error: { code: string } | null } | 'throw',
@@ -92,6 +97,8 @@ vi.mock('@/lib/supabase/server', () => ({
         order: () => chain,
         limit: (n: number) => {
           filters.push(['limit', n]);
+          if (table === 'copy_check_list') return Promise.resolve({ data: [], error: null }) as never;
+          if (table === 'replaced_draft_list') return Promise.resolve({ data: state.replacedError ? null : state.replaced, error: state.replacedError }) as never;
           // entry_list by type and slug with no tenant named: the early lookup, answered at once.
           if (table === 'entry_list' && !filters.some((f) => f[0] === 'eq' && f[1] === 'tenant_id')) {
             state.log.push('early-slug');
@@ -150,6 +157,43 @@ beforeEach(() => {
   });
 });
 
+describe('the page of a new entry (WR-12)', () => {
+  it('is the type\u2019s form with an id of its own each time, for the signed-in editor, and nothing is looked for or made', async () => {
+    const [one, two] = [(await render('_new', { n: 'a1' }))!, (await render('_new', { n: 'a1' }))!];
+    expect(one).toContain('data-new="news"');
+    expect(one).toMatch(/data-page="[0-9a-f-]{36}" data-another="a1" data-version="2" data-uses="undefined" data-back="\/t\/acme\/news" data-history="0"/);
+    expect(/data-page="(.*?)"/.exec(one)![1]).not.toBe(/data-page="(.*?)"/.exec(two)![1]);
+    // It shows no entry, and says so to who asks which one it shows.
+    expect(one).not.toContain('data-entry');
+    expect(state.log.filter((l) => !['getUser', 'tenant', 'from:tenant_sites'].includes(l) && !l.startsWith('rpc:feature_enabled'))).toEqual([]);
+    expect((await generateMetadata({ params: params('_new') })).title).toBe('Ný færsla | Vefstjórn');
+  });
+
+  it('asked for without a query of its own it goes to one, another each time: no two new forms share an address', async () => {
+    const to = async (query: Record<string, string> = {}) => /^REDIRECT (\/t\/acme\/news\/_new\?n=[0-9a-f]{24})$/.exec(await render('_new', query).then(() => '', (error: Error) => error.message))?.[1];
+    const [one, two] = [await to(), await to()];
+    expect(one).toBeDefined();
+    expect(two).toBeDefined();
+    expect(one).not.toBe(two);
+    for (const n of ['', 'a b', 'x'.repeat(65)]) expect(await to({ n }), n).toBeDefined();
+  });
+
+  it('is not there for a single page, for a type or a tenant that is not, or without a session', async () => {
+    state.user = null;
+    await expect(render('_new')).rejects.toThrow('REDIRECT');
+    state.user = { id: USER };
+    await expect(render('_new', {}, 'other')).rejects.toThrow('NOT_FOUND');
+    state.singleton = true;
+    await expect(render('_new')).rejects.toThrow('NOT_FOUND');
+    expect(await generateMetadata({ params: params('_new') })).toEqual({ title: 'Síðan fannst ekki | Vefstjórn' });
+    state.tenant = null;
+    await expect(render('_new')).rejects.toThrow('NOT_FOUND');
+    state.tenant = { ...TENANT, status: 'suspended' };
+    state.singleton = false;
+    expect(await render('_new')).toBeNull();
+  });
+});
+
 describe('the entry page', () => {
   it("shows the entry's form to the signed-in editor, with the way back to its row in the list", async () => {
     const html = await render();
@@ -204,8 +248,8 @@ describe('the entry page', () => {
     expect([...new Set(state.log)].sort()).toEqual(['getUser', `rpc:entry_detail_by_id:${ENTRY_ID}`, 'tenant']);
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
-    // Then the history, the publishing state, the switches and the entries that refer to this one, and nothing else.
-    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:tenant_sites']);
+    // Then the history, the publishing state, the replaced drafts, the switches and the entries that refer to this one, and nothing else.
+    expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:copy_check_list', 'from:publication_status', 'from:replaced_draft_list', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
       `rpc:entry_detail_by_id:${ENTRY_ID}`,
       `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,
@@ -294,6 +338,17 @@ describe('the entry page', () => {
     expect(await render()).toContain('succeeded');
   });
 
+  it('WR-16: gives the form the replaced drafts, and after one was taken back says when it was last saved; an unknown one says nothing', async () => {
+    state.replaced = [{ id: 'copy-1', draft_version: 3, reason: 'conflict', saved_at: '2026-12-27T13:58:00Z' }];
+    expect(await render(ENTRY_ID, { taken: 'copy-1' })).toContain('data-taken="2026-12-27T13:58:00Z" data-replaced="copy-1"');
+    for (const taken of ['copy-9', 'null', '']) expect(await render(ENTRY_ID, { taken })).toContain('data-taken="null"');
+    // They cannot be read: the form opens all the same.
+    state.replacedError = { code: '57014' };
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    expect(await render(ENTRY_ID, { taken: 'copy-1' })).toContain('data-taken="null" data-replaced=""');
+    log.mockRestore();
+  });
+
   it('after a restore says when the version was published; anything but one of the entry’s versions says nothing', async () => {
     expect(await render(ENTRY_ID, { restored: 'rev-1' })).toContain('data-restored="2026-12-21T16:31:00Z"');
     for (const restored of ['1', 'rev-9', 'q1', 'null', '']) expect(await render(ENTRY_ID, { restored })).toContain('data-restored="null"');
@@ -372,6 +427,8 @@ describe('what the entry page answers', () => {
     state.historyError = { code: '57014' };
     await expect(render()).rejects.toThrow('entry_history: 57014');
     state.historyError = null;
+  state.replaced = [];
+  state.replacedError = null;
     state.tenantError = true;
     await expect(render()).rejects.toThrow('my_tenants: 57014');
   });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { randomUUID } from 'node:crypto';
 import { imageFieldPath, introducedBy, isSingleton, workspaceOf, type ContentType, type ImageFrame, type ModuleManifest, type StructureIntro } from '@litljomi/cms-schema';
 import Link from 'next/link';
 import { unstable_rethrow } from 'next/navigation';
@@ -7,12 +8,15 @@ import { entryRowId, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
 import { titleInHeading } from '@/editor/form/title-in-heading';
 import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
+import { NewEntryForm } from '@/editor/form/NewEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
 import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
 import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
+import type { HistoryPage } from '@/editor/history';
+import { readReplaced } from '@/editor/replaced';
 import { readHistory } from '@/editor/revisions';
 import { structureLabel } from '@/editor/structure';
 import { withStatuses, WORKSPACE_COLUMNS, type Workspace, type WorkspaceRow } from '@/editor/workspace';
@@ -26,6 +30,7 @@ import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
 import { PageHeader } from '@/ui/PageHeader';
 import { TopBar } from '@/ui/TopBar';
+import { readOpenChecks } from './copy-checks';
 import { readEntryRow, readPublicationStatus, type EntryDetail } from './entry-detail';
 import { readEntryUses } from './entry-uses';
 import { featureEnabled } from './feature-switch';
@@ -97,6 +102,8 @@ type EditorProps = {
   loaded: LoadedEntry;
   /** What the address says was restored (`RESTORED_PARAM`), as it stands there: a version's id after a restore. */
   restored: unknown;
+  /** The same for a replaced draft that was taken back (`TAKEN_PARAM`): the copy's id. */
+  taken?: unknown;
 };
 
 /**
@@ -106,14 +113,24 @@ type EditorProps = {
  * „Reyna aftur“ may send again (the switch `send_again`, the same way). `askUses`: the entries that
  * refer to this one too (ST-06); an introduction doesn't show them, so it doesn't ask.
  */
-async function readForm({ tenant, type, client, userId, loaded, restored }: EditorProps, askUses = true) {
+async function readForm({ tenant, type, client, userId, loaded, restored, taken }: EditorProps, askUses = true) {
   const { id: entryId, entry } = loaded;
-  const [history, initialStatus, siteBase, autoReleases, sendAgain, uses] = await Promise.all([
+  const [history, initialStatus, siteBase, autoReleases, sendAgain, replaced, copyChecks, uses] = await Promise.all([
     readHistory(client, tenant.id, entryId),
     readPublicationStatus(client, tenant.id, entryId),
     readSiteBase(client, tenant.id),
     featureEnabled(client, 'shared_releases', tenant.id),
     featureEnabled(client, 'send_again', tenant.id),
+    // A read that fails takes nothing from the form: the history asks again as it opens.
+    readReplaced(client, tenant.id, entryId).catch((error: unknown) => {
+      console.error('[editor] the replaced drafts could not be read:', error instanceof Error ? error.message : 'unknown error');
+      return [];
+    }),
+    // A copy's places to look over (WR-10): a read that fails says nothing of them here, and the publish asks.
+    readOpenChecks(client, { tenantId: tenant.id, tenantSlug: tenant.slug, entryId, type }, storedData(entry)).catch((error: unknown) => {
+      console.error('[editor] the checks of a copied entry could not be read:', error instanceof Error ? error.message : 'unknown error');
+      return [];
+    }),
     askUses ? readEntryUses(client, tenant.slug, entryId) : undefined,
   ]);
   const published = entry.status === 'published' || entry.status === 'changed';
@@ -123,6 +140,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     entryId,
     // With the types a link in a text may lead to: those with a page of their own on the site.
     fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug)),
+    // The type's version now: a save from this form names it, so one left open across a change of the type is refused.
+    schemaVersion: type.version,
     titleKey: type.preview.title,
     initialData: storedData(entry),
     initialVersion: entry.draft_version,
@@ -135,6 +154,10 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     history,
     // Only one of the entry's own versions, by its own time: anything else in the address says nothing.
     restored: (typeof restored === 'string' && history?.items.find((item) => item.revision_id === restored)?.at) || null,
+    replaced,
+    copyChecks,
+    // Only one of the entry's own that is still kept, by its own time.
+    taken: (typeof taken === 'string' && replaced.find((copy) => copy.id === taken)?.saved_at) || null,
     initialStatus,
     uses,
     // „Opna á vef“ where the entry has no address of its own.
@@ -152,7 +175,7 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
  * compact frame. Nothing is created by looking: without an entry it offers to start one. A read that
  * fails leaves the list as it is, with a way to the introduction's own page.
  */
-export async function introEditor({ tenant, type, client, userId, intro, restored }: Omit<EditorProps, 'loaded'> & { intro: StructureIntro }): Promise<ReactElement> {
+export async function introEditor({ tenant, type, client, userId, intro, restored, taken }: Omit<EditorProps, 'loaded'> & { intro: StructureIntro }): Promise<ReactElement> {
   const href = `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`;
   try {
     const id = await liveSingletonId(client, tenant.id, type.name);
@@ -160,7 +183,7 @@ export async function introEditor({ tenant, type, client, userId, intro, restore
     // Only an entry marked a singleton is the page (as at its own address): else the action answers.
     if (!loaded || loaded.entry.status === 'archived' || loaded.entry.singleton !== true) return <StartIntro tenantSlug={tenant.slug} type={type.name} label={intro.label} />;
     if (loaded.entry.schema_version < type.version) return <IntroNotOpen label={intro.label} href={href} />;
-    const form = await readForm({ tenant, type, client, userId, loaded, restored }, false);
+    const form = await readForm({ tenant, type, client, userId, loaded, restored, taken }, false);
     return <CurrentEntryForm key={loaded.id} {...form} fixedHeading={intro.label} inline={{ publish: intro.publish }} />;
   } catch (error) {
     unstable_rethrow(error);
@@ -184,10 +207,55 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
 }
 
 /**
+ * The page of a new entry (WR-12; spec §5.5): the type's form with nothing in it, for a type that has a list.
+ * Reading the page makes nothing. Its first save makes the entry with this page's own id as the key.
+ * `another`: the address's own query (`anotherNewHref`), which tells one new entry from the next.
+ */
+export async function newEntryEditor({ tenant, type, client, userId, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'> & { another: string }): Promise<ReactElement> {
+  const manifest = getModule(tenant.slug)!;
+  const [siteHome, autoReleases, sendAgain, shortcuts] = await Promise.all([
+    readSiteBase(client, tenant.id),
+    featureEnabled(client, 'shared_releases', tenant.id),
+    featureEnabled(client, 'send_again', tenant.id),
+    readShortcuts(client, tenant, manifest, type),
+  ]);
+  const fields = describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug));
+  const inHeading = titleInHeading(fields, type.preview.title, false);
+  const pageId = randomUUID();
+  return (
+    <main className="page page-ed page-entry">
+      <NewEntryForm
+        // Another new entry is another form; the same page read again is not.
+        key={another}
+        another={another}
+        pageId={pageId}
+        type={type.name}
+        tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain }}
+        userId={userId}
+        fields={fields}
+        schemaVersion={type.version}
+        titleKey={type.preview.title}
+        initialStatus={null}
+        history={NO_HISTORY}
+        trashable
+        siteHome={siteHome}
+        back={{ href: `/t/${encodeURIComponent(tenant.slug)}/${encodeURIComponent(type.name)}`, label: structureLabel(manifest.structure, type.name) ?? type.label, name: t.entries.back }}
+        fixedHeading={inHeading ? undefined : type.label}
+        sections={formSections(type, inHeading ? type.preview.title : '')}
+        columns={type.columns}
+        shortcuts={shortcuts}
+      />
+    </main>
+  );
+}
+
+const NO_HISTORY: HistoryPage = { items: [], next: null, site: null, draft: null };
+
+/**
  * One entry's page: the top bar and its form, or for an entry in the trash or a draft of an older
  * version, what is shown instead. Nothing here depends on the address it is shown at.
  */
-export async function entryEditor({ tenant, type, client, userId, loaded, restored }: EditorProps): Promise<ReactElement> {
+export async function entryEditor({ tenant, type, client, userId, loaded, restored, taken }: EditorProps): Promise<ReactElement> {
   const { id: entryId, entry } = loaded;
   // H2: an entry in the trash (an old link) shows no form and no publishing, only „Endurheimta".
   const trashed = entry.status === 'archived';
@@ -198,7 +266,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
   const [form, workspace, shortcuts] = outdated || trashed
     ? [null, null, []]
     : await Promise.all([
-        readForm({ tenant, type, client, userId, loaded, restored }),
+        readForm({ tenant, type, client, userId, loaded, restored, taken }),
         readWorkspace(client, tenant, manifest, type.name),
         readShortcuts(client, tenant, manifest, type),
       ]);

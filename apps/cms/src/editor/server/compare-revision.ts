@@ -47,15 +47,7 @@ export async function compareRevision(client: SupabaseClient, entryId: string, r
     return { ok: false, code: 'error' };
   }
 
-  const sides = [version.data, published.data, draft.data];
-  const refs = refsOf(sides);
-  // Only a field that differs somewhere is shown, so only its pictures are signed.
-  const shown = Object.keys(type.fields).filter((key) => differs(version.data[key], published.data[key]) || differs(version.data[key], draft.data[key]));
-  const pictures = new Set(refsOf(sides.map((side) => shown.map((key) => side[key]))).images.map((i) => i.id));
-  const [files, entries] = await Promise.all([
-    readFiles(client, context.tenantId, unique([...refs.images.map((i) => i.id), ...refs.documents]), pictures),
-    readEntries(client, context.tenantId, unique(refs.entries)),
-  ]);
+  const { files, entries } = await readNamed(client, context, version.data, [published.data, draft.data]);
   return {
     ok: true,
     draftVersion: draftRead.data.draft_version,
@@ -69,10 +61,26 @@ export async function compareRevision(client: SupabaseClient, entryId: string, r
   };
 }
 
+/**
+ * What became of the files and entries that something earlier and the documents beside it name. Only a
+ * field in which it differs from one of them is shown, so only such a field's pictures are signed.
+ */
+export async function readNamed(client: SupabaseClient, { tenantId, type }: EntryContext, version: Data, beside: readonly Data[]): Promise<Pick<Compared, 'files' | 'entries'>> {
+  const sides = [version, ...beside];
+  const refs = refsOf(sides);
+  const shown = Object.keys(type.fields).filter((key) => beside.some((other) => differs(version[key], other[key])));
+  const pictures = new Set(refsOf(sides.map((side) => shown.map((key) => side[key]))).images.map((i) => i.id));
+  const [files, entries] = await Promise.all([
+    readFiles(client, tenantId, unique([...refs.images.map((i) => i.id), ...refs.documents]), pictures),
+    readEntries(client, tenantId, unique(refs.entries)),
+  ]);
+  return { files, entries };
+}
+
 const unique = (ids: readonly string[]): string[] => [...new Set(ids)];
 
 /** Whether something the version holds has no place in the type now. A value a transform moved to another field comes along. */
-function drops(stored: unknown, saved: Data, fields: Record<string, unknown>): boolean {
+export function drops(stored: unknown, saved: Data, fields: Record<string, unknown>): boolean {
   if (typeof stored !== 'object' || stored === null) return false;
   return Object.entries(stored).some(([key, value]) => !Object.hasOwn(fields, key) && !isEmpty(value) && !Object.values(saved).some((kept) => sameValue(kept, value)));
 }

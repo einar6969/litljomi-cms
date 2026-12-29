@@ -2,12 +2,13 @@
 
 import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
-import { syncSlug } from '@/editor/server/auto-slug';
 import { compareRevision, type CompareRevisionResult } from '@/editor/server/compare-revision';
-import { authOrError, failureAmong, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
+import { copyEntry, type CopyEntryResult } from '@/editor/server/copy-entry';
+import { authOrError, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
-import { gapsOf, type Gap } from '@/editor/publish/gaps';
+import { compareReplaced, takeBackDraft, type CompareReplacedResult, type TakeBackDraftResult } from '@/editor/server/replaced-drafts';
 import { restoreRevision, type RestoreRevisionResult } from '@/editor/server/restore-revision';
+import { createDraftIn, entryTypeOf, saveDraft, type SaveDraftResult } from '@/editor/server/save-draft';
 import { openSingleton, type OpenSingletonResult } from '@/editor/server/singleton';
 import { updateDraftSchema, type UpdateDraftSchemaResult } from '@/editor/server/update-draft-schema';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -22,41 +23,70 @@ const entryId = z.uuid();
 const draftVersion = z.number().int().min(1).max(2_147_483_647);
 const MAX_NAME_LENGTH = 100;
 
-export type SaveDraftResult =
-  /**
-   * `gaps`: what the publish validator has against the draft as it was just saved (WR-05, `gapsOf`);
-   * null or absent when that is not known. It says nothing of what else publishing checks.
-   */
-  | { ok: true; version: number; gaps?: Gap[] | null }
-  | { ok: false; code: 'version_conflict' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[] };
-
 export type LoadDraftResult =
   | { ok: true; version: number; data: Record<string, unknown> }
   | { ok: false; code: 'auth' | 'invalid' | 'error' };
 
-export type { CompareRevisionResult, RestoreRevisionResult, UpdateDraftSchemaResult };
+export type { CompareReplacedResult, CompareRevisionResult, CopyEntryResult, RestoreRevisionResult, SaveDraftResult, TakeBackDraftResult, UpdateDraftSchemaResult };
 
 /**
- * Creates an entry and its empty draft in a tenant the editor is a member of. The tenant comes
- * only from `api.my_tenants` and the type must be in that tenant's module and not a singleton (a
- * singleton is opened with `openSingletonAction`). Throws on any failure; the form shows one
- * generic message.
+ * The first save of a form that has no entry yet (WR-12): makes the entry with what was written, once for each
+ * `key` (`createDraftIn`). The tenant comes only from `api.my_tenants`, the type must be in its module and not a
+ * single page, and the session must be the user's the form was opened for, as for every save.
  */
-export async function createEntryAction(tenantSlug: string, type: string): Promise<{ entryId: string }> {
-  if (typeof tenantSlug !== 'string' || typeof type !== 'string' || type.length > MAX_NAME_LENGTH) throw new Error('create_entry: invalid arguments');
-  const client = await createEditorClient();
-  const tenant = await resolveTenant(client, tenantSlug);
-  const contentType = tenant && isActive(tenant) ? getType(tenant.slug, type) : undefined;
-  if (!tenant || !contentType) throw new Error('create_entry: unknown tenant or type');
-  if (isSingleton(getModule(tenant.slug)!, contentType.name)) throw new Error('create_entry: singleton type');
-  const { data, error } = await client.rpc('create_entry', {
-    p_tenant_id: tenant.id,
-    p_type: contentType.name,
-    p_slug: null,
-    p_schema_version: contentType.version,
-  });
-  if (error || typeof data !== 'string') throw new Error(`create_entry: ${error?.code ?? 'no id'}`);
-  return { entryId: data };
+export async function createDraftAction(tenantSlug: string, type: string, key: string, data: unknown, expectedUserId: string, schemaVersion: number): Promise<SaveDraftResult> {
+  const args = z
+    .object({ tenantSlug: z.string(), type: z.string().max(MAX_NAME_LENGTH), key: z.uuid(), expectedUserId: z.uuid(), schemaVersion: draftVersion })
+    .safeParse({ tenantSlug, type, key, expectedUserId, schemaVersion });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if ((await sessionUserId(client)) !== args.data.expectedUserId) return { ok: false, code: 'auth' };
+    const tenant = await resolveTenant(client, args.data.tenantSlug);
+    const contentType = entryTypeOf(tenant, args.data.type);
+    if (!tenant || !contentType) return { ok: false, code: 'error' };
+    return await createDraftIn(client, tenant.id, contentType, { key: args.data.key, data, schemaVersion: args.data.schemaVersion });
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * „Afrita færslu“ (WR-10): a new, unpublished entry with the text of another's saved draft (`copyEntry`). The
+ * browser sends the entry and a random key of its own, never data: the server reads the draft with the
+ * editor's session. The same key again leads to the same copy.
+ */
+export async function copyEntryAction(id: string, key: string): Promise<CopyEntryResult> {
+  const args = z.object({ id: entryId, key: z.uuid() }).safeParse({ id, key });
+  if (!args.success) return { ok: false, code: 'error' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await copyEntry(client, args.data.id, args.data.key);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/** The most places one confirmation names, and the longest: what a copy records (editor/form/copy-checks.ts). */
+const copiedPlaces = z.array(z.string().min(1).max(1000)).min(1).max(200);
+
+/**
+ * „Á enn við“ (WR-10): the places named of a copied entry are looked over (`api.confirm_copied`, under RLS).
+ * The draft is not touched. The entry's tenant must be active, as for every other write of an editor's; the database
+ * does not ask that itself (§4.6). `ok` only when the database has answered that it is done.
+ */
+export async function confirmCopiedAction(id: string, places: string[]): Promise<{ ok: boolean }> {
+  const args = z.object({ id: entryId, places: copiedPlaces }).safeParse({ id, places });
+  if (!args.success) return { ok: false };
+  try {
+    const client = await createEditorClient();
+    if (!(await loadEntryContext(client, args.data.id))) return { ok: false };
+    const { error } = await client.rpc('confirm_copied', { p_entry_id: args.data.id, p_places: args.data.places });
+    return { ok: !error };
+  } catch {
+    return { ok: false };
+  }
 }
 
 /**
@@ -78,48 +108,28 @@ export async function openSingletonAction(tenantSlug: string, type: string): Pro
 }
 
 /**
- * Autosave (§5.5). The data is checked with the type's lenient draft validator, which also strips
- * keys the type does not define (§5.3); `title` and `sort_at` come from the same type. The caller's
- * version is passed through, so a stale save is `version_conflict`. A field kind the form cannot
- * edit yet is saved unchanged because the form sends it back as it received it. `expectedUserId`
- * is the user the form was opened for; a session of any other user is answered `auth`. A saved
- * draft also brings the entry's slug in step with its title: nobody sets a slug by hand.
- *
- * The answer to a save that was made also says what the publish validator has against the document
- * that was saved (WR-05): the parsed draft, the very object given to `save_draft`, checked under this
- * same session by the validator the worker and the preview run. It informs the form's readiness line
- * and decides nothing: publishing is exactly as strict as before, and `gapsOf` never throws, so it
- * cannot turn a save that was made into one answered as failed.
+ * Autosave (§5.5): one save of a form's whole document, as `saveDraft` does it (editor/server/save-draft.ts,
+ * which the exit endpoint shares). `options.over`: „Halda minni útgáfu“. `options.schemaVersion`: the type's
+ * version the form was rendered with; a form of code before that was sent names none, and is saved as it was.
  */
-export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string): Promise<SaveDraftResult> {
-  const args = z.object({ id: entryId, expectedVersion: draftVersion, expectedUserId: z.uuid() }).safeParse({ id, expectedVersion, expectedUserId });
+export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string, options: { over?: boolean; schemaVersion?: number } = {}): Promise<SaveDraftResult> {
+  const args = z
+    .object({
+      id: entryId,
+      expectedVersion: draftVersion,
+      expectedUserId: z.uuid(),
+      options: z.object({ over: z.boolean().optional(), schemaVersion: draftVersion.optional() }),
+    })
+    .safeParse({ id, expectedVersion, expectedUserId, options });
   if (!args.success) return { ok: false, code: 'invalid' };
+  const { over, schemaVersion } = args.data.options;
   try {
-    const client = await createEditorClient();
-    // The edits belong to the user the form was opened for: another account's session (signed in
-    // in another tab since) is answered like no session, so it never saves them.
-    if ((await sessionUserId(client)) !== args.data.expectedUserId) return { ok: false, code: 'auth' };
-    const context = await loadEntryContext(client, args.data.id);
-    if (!context) return { ok: false, code: 'error' };
-    const parsed = context.type.draftValidator().safeParse(data);
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((i) => ({ path: i.path.map((p) => (typeof p === 'number' ? p : String(p))), message: i.message }));
-      return { ok: false, code: 'invalid', issues };
-    }
-    const { title, sortAt, detail } = context.type.queryColumns(parsed.data);
-    const result = await client.rpc('save_draft', {
-      p_entry_id: context.entryId,
-      p_expected_version: args.data.expectedVersion,
-      p_data: parsed.data,
-      p_schema_version: context.type.version,
-      p_title: title,
-      p_sort_at: sortAt,
-      p_preview_detail: detail,
+    return await saveDraft(await createEditorClient(), {
+      entry: { id: args.data.id, expectedVersion: args.data.expectedVersion, over },
+      data,
+      expectedUserId: args.data.expectedUserId,
+      schemaVersion,
     });
-    if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
-    if (typeof result.data !== 'number') return { ok: false, code: 'error' };
-    await syncSlug(client, context.entryId, context.slug, title);
-    return { ok: true, version: result.data, gaps: gapsOf(context.type, parsed.data) };
   } catch {
     return { ok: false, code: 'error' };
   }
@@ -203,6 +213,42 @@ export async function restoreRevisionAction(id: string, revisionId: string, expe
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { ok: false, code: 'auth' };
     return await restoreRevision(client, args.data.id, args.data.revisionId, args.data.expectedVersion, args.data.expectedSchemaVersion);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * What taking a replaced draft back would do (§5.5): the copy beside the draft, each as a save would store
+ * it now (`compareReplaced`). Read with the editor's session; it saves nothing. The browser sends only the
+ * entry and the copy's id.
+ */
+export async function compareReplacedAction(id: string, replacedId: string): Promise<CompareReplacedResult> {
+  const args = z.object({ id: entryId, replacedId: z.uuid() }).safeParse({ id, replacedId });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await compareReplaced(client, args.data.id, args.data.replacedId);
+  } catch {
+    return { ok: false, code: 'error' };
+  }
+}
+
+/**
+ * Takes a replaced draft back into the draft (§5.5; `takeBackDraft`). The browser sends only the entry,
+ * the copy and the two versions its comparison was made at, never data: a draft or a schema that changed
+ * since is `version_conflict`.
+ */
+export async function takeBackDraftAction(id: string, replacedId: string, expectedVersion: number, expectedSchemaVersion: number): Promise<TakeBackDraftResult> {
+  const args = z
+    .object({ id: entryId, replacedId: z.uuid(), expectedVersion: draftVersion, expectedSchemaVersion: draftVersion })
+    .safeParse({ id, replacedId, expectedVersion, expectedSchemaVersion });
+  if (!args.success) return { ok: false, code: 'invalid' };
+  try {
+    const client = await createEditorClient();
+    if (!(await hasSession(client))) return { ok: false, code: 'auth' };
+    return await takeBackDraft(client, args.data.id, args.data.replacedId, args.data.expectedVersion, args.data.expectedSchemaVersion);
   } catch {
     return { ok: false, code: 'error' };
   }

@@ -170,4 +170,42 @@ describe('lock order of an entry: move, restore, trash, slug, purge and save (mi
     // The save wrote a newer version before the commit read the draft, so the publish ends superseded.
     expect(await answers([commit, slug, autosave])).toEqual([{ ok: 'superseded' }, { ok: '' }, { ok: e.version + 1 }]);
   });
+
+  // Migration 20261230111000: the copy of a replaced draft is one more insert under the entry's key.
+  it('a publish commit holding the entry, then a save over the draft it publishes: the save waits, and copies nothing that was published', async () => {
+    const e = await entry();
+    const requestId = await withTx('editor_labak', (c) => one<string>(c, 'select api.request_publish($1, $2)', [e.id, e.version]));
+    await withTx('service', (w) => w.query('select api.worker_claim_request($1)', [requestId]));
+
+    const worker = await pgAs('service');
+    expect(await one(worker, `select api.worker_commit_publish($1, $2, 1, 'T', null)`, [requestId, e.version])).toBe('committed');
+    const saver = await pgAs('editor_labak');
+    const over = start(saver, `select api.save_draft_over($1, $2, $3, 1, 'T', null, null)`, [e.id, e.version, { title: 'Yfir' }]);
+    await expectBlocked(saver);
+    await worker.query('commit');
+
+    expect(await answers([over])).toEqual([{ ok: e.version + 1 }]);
+    expect(await ownerQuery('select 1 from cms.replaced_drafts where entry_id = $1', [e.id])).toEqual([]);
+  });
+
+  it('a restore that copies a draft and a publish commit of that draft queued behind it: neither deadlocks, the draft is kept and the publish superseded', async () => {
+    const e = await entry({ title: 'Eitt' });
+    const first = await withTx('editor_labak', (c) => one<string>(c, 'select api.request_publish($1, $2)', [e.id, e.version]));
+    await withTx('service', (w) => w.query('select api.worker_claim_request($1)', [first]));
+    await withTx('service', (w) => w.query(`select api.worker_commit_publish($1, $2, 1, 'Eitt', null)`, [first, e.version]));
+    const version = await save(e.id, e.version, { title: 'Óbirt' });
+    const second = await withTx('editor_labak', (c) => one<string>(c, 'select api.request_publish($1, $2)', [e.id, version]));
+    await withTx('service', (w) => w.query('select api.worker_claim_request($1)', [second]));
+    const [revision] = await ownerQuery<{ id: string }>('select id from cms.revisions where entry_id = $1', [e.id]);
+
+    const restorer = await pgAs('editor_labak');
+    expect(await one(restorer, `select api.restore_draft($1, $2, $3, $4, 1, 'Eitt', null, null)`, [e.id, revision!.id, version, { title: 'Eitt' }])).toBe(version + 1);
+    const worker = await pgAs('service');
+    const commit = start(worker, `select api.worker_commit_publish($1, $2, 1, 'T', null)`, [second, version]);
+    await expectBlocked(worker);
+    await restorer.query('commit');
+
+    expect(await answers([commit])).toEqual([{ ok: 'superseded' }]);
+    expect(await ownerQuery('select draft_version, reason, data from cms.replaced_drafts where entry_id = $1', [e.id])).toEqual([{ draft_version: version, reason: 'restore', data: { title: 'Óbirt' } }]);
+  });
 });

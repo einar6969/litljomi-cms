@@ -28,7 +28,8 @@ async function requestPreviewToken(entryId: string): Promise<PreviewTokenAnswer>
 }
 
 type Props = {
-  entryId: string;
+  /** Null: a new entry that isn't made yet, which has nothing to preview. */
+  entryId: string | null;
   /** True while the form cannot preview what is on the screen (a save conflict, a lost session). */
   disabled?: boolean;
   /** True while an edit is not saved yet: the preview shows the saved draft, so it waits. */
@@ -95,6 +96,7 @@ export function usePreview({ entryId, unsaved, fieldLabels = {}, version, reques
 
   const open = async () => {
     setNotice(null);
+    if (entryId === null) return;
     if (unsaved()) {
       setNotice(t.preview.unsaved);
       return;

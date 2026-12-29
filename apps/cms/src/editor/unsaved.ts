@@ -1,3 +1,5 @@
+import { clearLeftUnsaved } from './left-unsaved';
+
 /**
  * The tab's copy of an entry's unsaved changes (M2-17, spec §4.4: "a failed save keeps local state
  * until re-authentication"). It lives in `sessionStorage`, so it belongs to this tab only and ends
@@ -12,8 +14,20 @@
  * still holds the values on the screen, so nothing here may throw.
  */
 
-/** The changes, and the draft version they were made on: the version the save will expect. */
-export type UnsavedCopy = { version: number; data: Record<string, unknown> };
+/**
+ * The changes, and the draft version they were made on: the version the save will expect. `over`: the
+ * editor chose „Halda minni útgáfu“ over that version and it is not saved yet, so the save that sends
+ * them must still say so (`saveDraftAction`), also after a reload: the version they go over is somebody
+ * else's, and is copied only when the save says it.
+ *
+ * `schemaVersion`: the type's version the form had. After a deploy that changed the type the page has
+ * another, and a copy of the old shape must not be saved as one of the new. Absent from an older copy.
+ *
+ * `creationKey`: the copy is of a form whose entry isn't made yet (WR-12), kept under that form's own slot
+ * (`newSlot`) in place of an entry's id. The create that carried this key may have landed with its answer
+ * lost, so the next try carries the same one.
+ */
+export type UnsavedCopy = { version: number; data: Record<string, unknown>; over?: true; schemaVersion?: number; creationKey?: string };
 
 export type UnsavedStore = {
   read: (entryId: string) => UnsavedCopy | null;
@@ -38,14 +52,16 @@ function tabStorage(): Storage | null {
   }
 }
 
+const isVersion = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 1;
+
 function parse(raw: string | null): UnsavedCopy | null {
   if (raw === null) return null;
   try {
     const value: unknown = JSON.parse(raw);
     if (!isObject(value) || !isObject(value.data)) return null;
-    const { version } = value;
-    if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) return null;
-    return { version, data: value.data };
+    const { version, schemaVersion, creationKey } = value;
+    if (!isVersion(version) || (schemaVersion !== undefined && !isVersion(schemaVersion))) return null;
+    return { version, data: value.data, ...(value.over === true ? { over: true as const } : {}), ...(schemaVersion === undefined ? {} : { schemaVersion }), ...(typeof creationKey === 'string' ? { creationKey } : {}) };
   } catch {
     return null;
   }
@@ -111,6 +127,7 @@ let channel: BroadcastChannel | null = null;
 
 function notifySignedOut(): void {
   clearUnsavedCopies();
+  clearLeftUnsaved();
   for (const listener of [...signOutListeners]) {
     try {
       listener();

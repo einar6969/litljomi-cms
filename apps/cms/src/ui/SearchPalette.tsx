@@ -5,8 +5,8 @@ import { Fragment, useEffect, useId, useMemo, useRef, useState, type KeyboardEve
 import { EntryThumb } from '@/editor/EntryThumb';
 import { findActions, runEntryAction, useOpenEntry, type EntryActionId } from '@/editor/entry-actions';
 import { aroundMatch, type SearchAnswer, type SearchHit } from '@/editor/search';
+import { anotherNewHref } from '@/editor/new-entry';
 import type { NewEntryType } from '@/editor/structure';
-import { useCreateEntry } from '@/editor/use-create-entry';
 import { t } from '@/i18n/is';
 import { Dialog } from './Dialog';
 import { Icon, type IconName } from './Icon';
@@ -14,7 +14,7 @@ import { Icon, type IconName } from './Icon';
 /** A place in the editor the palette can go to without searching: a content type, the library, the trash. */
 export type SearchPlace = { label: string; href: string; icon: IconName };
 
-/** What choosing a row does: goes to an address, starts an action of the open entry, or makes an entry of a type. */
+/** What choosing a row does: goes to an address, starts an action of the open entry, or opens the form of a new one. */
 type Chosen = { href: string } | { action: EntryActionId } | { create: string };
 /** A row of the list. `key` is its own while the palette is open, so the marked row stays the marked one as others arrive. */
 type Option = { key: string; does: Chosen; body: ReactNode };
@@ -66,7 +66,8 @@ function Snippet({ text, query }: { text: string; query: string }) {
  * nothing read; from two characters the tenant's entries, by title and text, and its files are searched
  * through the `search` route, 200 ms after the last keystroke, the request before aborted. No search is
  * kept: each asks afresh. What is typed also finds the types a new entry can be made of (`creates`), last
- * in the list and never marked by themselves, so that a quick Enter after a search makes nothing. An
+ * in the list and never marked by themselves, so that a quick Enter after a search doesn't land in an empty
+ * form; choosing one opens the form of a new entry, which is made once something is written in it. An
  * action starts once the palette has closed, so what it opens takes the focus and keeps it. A combobox
  * over one listbox: the arrows move, Enter opens, Escape closes.
  */
@@ -119,10 +120,6 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
     };
   }, [base, query]);
 
-  const { state: creating, create, clear } = useCreateEntry(tenantSlug);
-  // A failure is about what was chosen, not about what is typed next.
-  useEffect(clear, [clear, query]);
-
   const found = result && result !== 'error' ? result : NOTHING;
   const actions = useMemo(() => findActions(query, openEntry), [query, openEntry]);
   const shownPlaces = useMemo(() => (query === '' ? places : places.filter((place) => fold(place.label).includes(fold(query)))), [places, query]);
@@ -142,7 +139,7 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
       </>
     ),
   });
-  // What Enter may take unasked, and after it what only a choice does: making an entry.
+  // What Enter may take unasked, and after it what only a choice does: opening the form of a new entry.
   const reachable: Group[] = [
     { heading: t.search.recent, options: query === '' ? recent.map(entry) : [] },
     { heading: t.search.actions, options: actions.found.map(({ id, label, icon }) => ({ key: `action:${id}`, does: { action: id }, body: named(icon, label) })) },
@@ -171,7 +168,7 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
   const groups = [...reachable, chosen].filter((group) => group.options.length > 0);
   const options = groups.flatMap((group) => group.options);
   const first = reachable.flatMap((group) => group.options)[0];
-  // The option Enter takes. None where the only ones would make an entry: that is chosen, never met.
+  // The option Enter takes. None where the only ones are new entries: those are chosen, never met.
   const active = options.find((option) => option.key === moved) ?? first;
   const idOf = (option: Option) => `${listId}-${options.indexOf(option)}`;
 
@@ -181,12 +178,14 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
     onClosed();
     if (toRun.current) runEntryAction(toRun.current);
   };
-  const go = async ({ does }: Option, close: () => void) => {
-    if (creating === 'creating') return;
+  // A second press while the palette closes would open the page twice.
+  const chose = useRef<string | null>(null);
+  const go = ({ key, does }: Option, close: () => void) => {
+    if (chose.current === key) return;
+    chose.current = key;
     if ('href' in does) router.push(does.href);
     else if ('action' in does) toRun.current = does.action;
-    // A failure is said here, with the search still open.
-    else if (!(await create(does.create))) return;
+    else router.push(anotherNewHref(tenantSlug, does.create));
     close();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>, close: () => void) => {
@@ -200,14 +199,12 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
       document.getElementById(idOf(next))?.scrollIntoView?.({ block: 'nearest' });
     } else if (event.key === 'Enter') {
       event.preventDefault();
-      if (active) void go(active, close);
+      if (active) go(active, close);
     }
   };
 
   let status: string | null = null;
   if (query.length > 0 && query.length < MIN) status = t.search.minChars;
-  else if (creating === 'creating') status = t.entries.creating;
-  else if (creating === 'failed') status = t.entries.createFailed;
   else if (loading) status = t.search.loading;
   else if (result === 'error') status = t.search.failed;
   // Not beside an action or a place that was found: then something was.
@@ -245,7 +242,7 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
                   {group.heading}
                 </li>
                 {group.options.map((option) => (
-                  <li key={option.key} id={idOf(option)} role="option" aria-selected={active === option} className="search-opt" onMouseMove={() => setMoved(option.key)} onClick={() => void go(option, close)}>
+                  <li key={option.key} id={idOf(option)} role="option" aria-selected={active === option} className="search-opt" onMouseMove={() => setMoved(option.key)} onClick={() => go(option, close)}>
                     {option.body}
                   </li>
                 ))}

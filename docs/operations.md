@@ -1558,6 +1558,9 @@ begin
   from published p where not exists (select 1 from cms.drafts d where d.entry_id = p.entry_id);
   update cms.drafts d set data = p.data, schema_version = p.schema_version, title = p.title, sort_at = p.sort_at
   from published p where d.entry_id = p.entry_id and d.data is distinct from p.data;
+  -- What that replaced is not kept either: the database has just copied it, as it copies every replaced draft for
+  -- seven days (architecture.md, §5.5), and the backup may bring older copies of the same entries.
+  delete from cms.replaced_drafts c using published p where c.entry_id = p.entry_id;
   -- One published and taken off again since: there, but empty. Its text was never in the ledger.
   insert into cms.drafts (entry_id, tenant_id, schema_version, updated_by)
   select e.id, e.tenant_id, x.schema_version, v_operator
@@ -1663,6 +1666,7 @@ select (select count(*) from cms.entries d full join e on e.id = d.id where d.pu
 - `release_changes` isn't either: the rows since the backup are lost, and with no `inputs` those releases read as ones from before the record.
 - `release_expiries` isn't in the ledger either: it is the evidence of a dry run, and decides nothing. Its rows since the backup are lost, so the evidence for activation 3b starts over after a restore, as 2b's does.
 - **Retention by expiry is off from the hold** (`hold.sql` writes down which tenants had it and takes it out; `held.sql` counts `retention_on`, which must be 0). Its claim covers suspended tenants too, and in path B it would delete the files of a tenant still held two hours after its `withhold.sql`. **It stays off whatever happens to the restore,** and comes back only in step 9.7. While it is off, `housekeeping_off` has no effect either, so housekeeping releases come back for that time.
+- `replaced_drafts` isn't in the ledger either: the copies made since the backup are lost, and the backup's come back, except those of the entries published since, which `put-back.sql` deletes. The sweep deletes each once its seven days are over, counted from when it was made.
 - `activity` isn't in the ledger: the rows since the backup are lost, and the put-back's own changes to files and entries write rows with no person named.
 - **The expiry alert after path A:** `put-back.sql` takes away the delivery of each tenant's last release, so a site whose only confirmation since an earlier outage was that one counts as still in that outage: if it goes down again before it confirms a newer release, with retention on, its first expiry email isn't sent. Retention is off until step 9.7, and each tenant's own release in step 9 gives its sites a new confirmation, so it can only happen to a site that never confirmed that release. The alert is in the log and on the release's mark either way.
 - `invitation_sends` (the hardening of 2026-12-21) isn't either: the emails sent since the backup aren't counted, so for up to a day a tenant may send up to 10 more invitation emails than the limit allows. Accepted.
@@ -2344,6 +2348,29 @@ rm -rf .next && pnpm exec next build && pnpm exec next start -p '<site-port>' -H
 5. **Publish the migrated entries,** so their published revisions are stored at the new version and the editor's status settles. A few at a time: twelve within a few minutes failed one release on the snapshot's statement timeout ([history.md](history.md), 2026-11-23). The failed release's requests went out in the next one by themselves.
 6. **Check the site** shows the new values and none of the old. A site whose own types name the old value (generated types, Site 4) needs them regenerated and deployed too.
 7. **An export written before the change** can no longer be imported as it is (section 2, step 9b).
+
+**If the transform was wrong** and dropped something from drafts: the database kept each draft as it was before its schema version changed, for seven days (architecture §5.5), unless its content was already published. Editors aren't shown these copies. First correct it forward: another version of the type, whose transforms from the old version keep what was dropped, by the steps above up to the deploy. Then see what there is, reading only, in the SQL editor:
+
+```sql
+select t.slug as tenant, e.type, d.title, r.id as copy, r.schema_version as was, d.schema_version as now, r.replaced_at, r.expires_at,
+       d.version = r.draft_version + 1 as untouched_since
+from cms.replaced_drafts r
+join cms.entries e on e.tenant_id = r.tenant_id and e.id = r.entry_id
+join cms.drafts d on d.tenant_id = r.tenant_id and d.entry_id = r.entry_id
+join cms.tenants t on t.id = r.tenant_id
+where r.reason = 'schema' order by r.expires_at;
+```
+
+Putting copies back is a change to production's content: **HOSTED, and only on Einar's word for the exact statement and the exact copies.** It touches only drafts nobody has saved since, and what it replaces is copied in its turn:
+
+```sql
+update cms.drafts d set data = r.data, schema_version = r.schema_version
+from cms.replaced_drafts r
+where r.id in ('<copy>') and r.reason = 'schema'
+  and d.tenant_id = r.tenant_id and d.entry_id = r.entry_id and d.version = r.draft_version + 1;
+```
+
+The draft is then an outdated one: step 4 above brings it to the current version, through the corrected transforms. A draft that was saved since (`untouched_since` is false) is left alone: read the copy and tell the client what it held.
 
 ## 11. Site analytics: giving a tenant „Tölfræði“
 

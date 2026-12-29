@@ -29,10 +29,11 @@ const label = (s: string, title: string) => s.replace('{title}', title);
 async function createPartner(page: Page, name: string): Promise<void> {
   await page.goto('/t/demo/partner');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Partners');
-  await page.getByRole('button', { name: 'New partner' }).click();
-  await page.waitForURL(PARTNER_URL);
+  await page.getByRole('link', { name: 'New partner' }).click();
+  await page.waitForURL(/\/_new\?n=/);
   await page.getByLabel('Name').fill(name);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await page.waitForURL(PARTNER_URL);
 }
 
 const rows = (page: Page): Locator => page.locator('table.entry-table tbody tr');

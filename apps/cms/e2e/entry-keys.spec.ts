@@ -24,6 +24,8 @@ const AT_ONCE_MS = 1_000;
 
 /** The next server action the page sends: while an editor only types, that is the autosave. */
 const nextSave = (page: Page, within: number) => page.waitForRequest((r) => r.method() === 'POST' && r.headers()['next-action'] !== undefined, { timeout: within });
+/** The save of a tab that is hidden or about to close (WR-13): a request of its own, which outlives the page. */
+const exitSave = (page: Page, within: number) => page.waitForRequest((r) => r.method() === 'POST' && new URL(r.url()).pathname === '/t/labak/save-draft', { timeout: within });
 
 test('⌘S saves what was typed at once, and „Vistað“ stands out for a moment', async ({ page }) => {
   await createNews(page);
@@ -123,7 +125,7 @@ test('what was typed is saved when the tab is hidden, without waiting for the pa
   await createNews(page);
   await page.getByLabel(TITLE).click();
   await page.keyboard.type('Lokið fartölvunni');
-  const sent = nextSave(page, AT_ONCE_MS);
+  const sent = exitSave(page, AT_ONCE_MS);
   // What a browser says when a laptop closes or another tab is chosen. A headless browser never hides
   // its page, so it is said for it.
   await page.evaluate(() => {
@@ -151,7 +153,7 @@ test('the browser asks before the tab closes only while a save waits, and the sa
   await page.getByLabel(TITLE).click();
   await page.keyboard.type('Síðasta setningin');
 
-  const sent = nextSave(page, AT_ONCE_MS);
+  const sent = exitSave(page, AT_ONCE_MS);
   await page.close({ runBeforeUnload: true });
   await sent;
   await expect.poll(() => asked).toEqual(['beforeunload']);

@@ -8,6 +8,9 @@ import type { AutosaveState } from '../autosave';
 /** How long „Vistað“ stands out after the editor asked for a save (⌘S, WR-14). */
 export const CONFIRM_MS = 2000;
 
+/** A save did not land, and the notice above the form says why. */
+const notLanded = (state: AutosaveState): boolean => state === 'error' || state === 'signed_out' || state === 'conflict' || state === 'outdated';
+
 /**
  * Whether the entry is saved, in a quiet word beside the publication's state: „Vistar…“ from the first
  * keystroke until the save has landed, „Vistað“ with a check when nothing waits, and „Ekki vistað“ in
@@ -24,11 +27,14 @@ export const CONFIRM_MS = 2000;
  * hears it also where the word already stood, and marked `data-asked`, which the stylesheet shows in
  * the text's own colour for that moment (a colour only: nothing moves). A save that did not land
  * answers the ask with nothing: the line and the notice say that instead.
+ *
+ * `nothing`: a new entry with nothing written in it (WR-12). There is nothing to be saved, so the line is
+ * there, for what comes, and says nothing, an ask included.
  */
-export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; pending: boolean; asked?: number }) {
-  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+export function SaveLine({ state, pending, asked = 0, nothing = false }: { state: AutosaveState; pending: boolean; asked?: number; nothing?: boolean }) {
+  const bad = notLanded(state);
   const rest = state === 'idle' && !pending;
-  const saved = rest || state === 'saved';
+  const saved = !nothing && (rest || state === 'saved');
   // The ask last answered, and the one whose „Vistað“ was last written (it never goes back, so the
   // word is written anew once per ask and not again when its moment ends).
   const answered = useRef(asked);
@@ -36,6 +42,10 @@ export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; 
   const [lit, setLit] = useState(false);
   useEffect(() => {
     if (asked === answered.current) return;
+    if (nothing) {
+      answered.current = asked;
+      return;
+    }
     // Not saved and nothing on its way: the ask is over, and nothing is confirmed.
     if (bad || state === 'restored') {
       answered.current = asked;
@@ -46,7 +56,7 @@ export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; 
     answered.current = asked;
     setSaid(asked);
     setLit(true);
-  }, [asked, saved, bad, state]);
+  }, [asked, saved, bad, state, nothing]);
   useEffect(() => {
     if (!lit) return;
     const over = setTimeout(() => setLit(false), CONFIRM_MS);
@@ -57,6 +67,7 @@ export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; 
   const confirming = lit && saved;
   const text = state === 'saving' ? t.editor.saving : state === 'saved' || confirming ? t.editor.saved : bad ? t.editor.notSaved : '';
   const word = saved ? t.editor.saved : state === 'restored' ? t.editor.notSaved : t.editor.saving;
+  if (nothing) return <p role="status" className="save" />;
   return (
     <p
       role={bad ? undefined : 'status'}
@@ -76,9 +87,10 @@ export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; 
  * column and in the „Birting“ panel): seen only, never announced and never text, so the page keeps one
  * status (SaveLine) and nothing finds its word twice.
  */
-export function SaveWord({ state, pending }: { state: AutosaveState; pending: boolean }) {
-  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+export function SaveWord({ state, pending, nothing = false }: { state: AutosaveState; pending: boolean; nothing?: boolean }) {
+  const bad = notLanded(state);
   const saved = (state === 'idle' && !pending) || state === 'saved';
+  if (nothing) return null;
   const word = saved ? t.editor.saved : bad || state === 'restored' ? t.editor.notSaved : t.editor.saving;
   return (
     <span aria-hidden="true" className={bad ? 'save save-bad' : 'save'} data-word={word}>

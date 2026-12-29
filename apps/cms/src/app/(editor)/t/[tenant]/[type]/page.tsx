@@ -13,6 +13,7 @@ import type { SortHeadings } from '@/editor/EntryTable';
 import { SubmitOnChange } from '@/editor/media/SubmitOnChange';
 import { chosenView, VIEW_COOKIE } from '@/editor/entry-view';
 import { ReturnMark } from '@/editor/ReturnMark';
+import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
 import { entryPill, formatOverviewTime, usableSiteUrl } from '@/editor/overview';
 import { ListWorkspaceTabs } from '@/editor/ListWorkspaceTabs';
@@ -139,7 +140,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
       // Gone, or in the trash, between the two reads: as when there is none. And only an entry marked
       // a singleton is the type's page: for a lone ordinary entry the action answers, as it always has.
       if (loaded && loaded.entry.status !== 'archived' && loaded.entry.singleton === true) {
-        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM] });
+        return entryEditor({ tenant, type, client, userId, loaded, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] });
       }
     }
     return (
@@ -158,7 +159,7 @@ export default async function EntryListPage({ params, searchParams }: Props) {
   const intro = item?.intro;
   const introType = intro && getType(tenant.slug, intro.type);
   const introRead =
-    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM] })) : null;
+    intro && introType ? requireUserId(client).then((userId) => introEditor({ tenant, type: introType, client, userId, intro, restored: query[RESTORED_PARAM], taken: query[TAKEN_PARAM] })) : null;
   introRead?.catch(() => undefined);
   const list = client
     .from('entry_list')

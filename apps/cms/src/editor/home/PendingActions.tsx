@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { t } from '@/i18n/is';
-import { PlaceholderQuestion } from '@/editor/publish/PlaceholderQuestion';
+import { AskFirst } from '@/editor/publish/AskFirst';
 import { usePreview } from '@/editor/publish/PreviewButton';
 import { usePublication } from '@/editor/publish/use-publication';
 
@@ -66,7 +66,7 @@ export function PendingActions({
       {preview.notice || pub.notice ? <span className="home-act-note">{preview.notice ?? pub.notice}</span> : null}
       {/* WR-17: the server looks over the saved draft, so the question is asked here too, where there is no form;
           its other choice opens the entry at the first place. */}
-      <PlaceholderQuestion publication={pub} href={href} />
+      <AskFirst publication={pub} href={href} />
     </div>
   );
 }

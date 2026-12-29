@@ -63,7 +63,7 @@ afterEach(async () => {
 type Options = { data?: Record<string, unknown>; gaps?: Gap[] | null; status?: PublicationStatusRow };
 async function render({ data = { title: 'Vor', programme: PROGRAMME }, gaps = [INTRO, HEADING], status }: Options = {}) {
   await act(async () =>
-    root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={data} initialVersion={3} initialGaps={gaps} initialStatus={status ?? null} />),
+    root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={data} initialVersion={3} initialGaps={gaps} initialStatus={status ?? null} />),
   );
 }
 

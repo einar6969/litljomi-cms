@@ -1212,6 +1212,28 @@
     font-weight: 500;
   }
 
+  /* The two parts of one question: „XX“, and what came with a copy (WR-10). */
+  .dlg-parts {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* WR-10: under a field whose value came with a copied entry, the question whether it still applies. */
+  .copied-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 8px;
+    color: var(--ink-muted);
+    font: 400 13px/18px var(--body);
+  }
+
+  .copied-note .err {
+    flex-basis: 100%;
+  }
+
   /* WR-15: the undo line beside a field, as a list's heading says it (`.lv-removed`): what was removed
      or set, muted, and „Afturkalla“ as a link. */
   .undo-line {

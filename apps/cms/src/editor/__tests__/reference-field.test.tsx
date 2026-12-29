@@ -298,7 +298,7 @@ describe('EntryForm with a reference field', () => {
     const fields = describeFields(getType('demo', 'event')!);
     expect(fields.find((f) => f.key === 'related')).toMatchObject({ kind: 'reference', to: ['event'] });
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}

@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
 import type { AutosaveState } from '../autosave';
-import { SaveLine } from '../form/SaveLine';
+import { SaveLine, SaveWord } from '../form/SaveLine';
 
 const line = (state: AutosaveState, pending = false) => {
   const html = renderToStaticMarkup(<SaveLine state={state} pending={pending} />);
@@ -26,6 +26,10 @@ describe('the save line', () => {
   });
   it.each(['error', 'signed_out', 'conflict'] as const)('says not saved after %s, in red, and leaves the alert to the notice', (state) => {
     expect(line(state, true)).toEqual({ status: false, text: notSaved, seen: notSaved, icon: true, rest: false, bad: true });
+  });
+  it('says nothing for a new entry with nothing written in it: no word, no check, but the status that later speaks', () => {
+    expect(renderToStaticMarkup(<SaveLine state="idle" pending={false} nothing asked={2} />)).toBe('<p role="status" class="save"></p>');
+    expect(renderToStaticMarkup(<SaveWord state="idle" pending={false} nothing />)).toBe('');
   });
   it('says not saved, unannounced, while the tab’s copy waits for a choice', () => {
     expect(line('restored', true)).toEqual({ status: true, text: '', seen: notSaved, icon: false, rest: false, bad: false });

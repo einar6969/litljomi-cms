@@ -16,6 +16,8 @@ const ACTIONS = {
   preview: { label: t.preview.open, icon: 'eye' },
   openSite: { label: t.publish.controls.open, icon: 'arrowUpRight' },
   copyLink: { label: t.entries.copyLink, icon: 'copy' },
+  // After the address: „afrita“ finds both, and a quick Enter should rather copy an address than make an entry.
+  copyEntry: { label: t.entries.copy, icon: 'layers' },
   history: { label: t.editor.history.title, icon: 'clock' },
   unpublish: { label: t.publish.unpublishMenu, icon: 'eyeOff' },
   trash: { label: t.trash.entry.menu, icon: 'trash' },
