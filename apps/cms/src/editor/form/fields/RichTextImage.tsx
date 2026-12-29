@@ -46,13 +46,15 @@ type ViewOptions = { previews: ImagePreviews };
 
 /**
  * An image in the text of a field whose `images` option is on: the file's thumbnail through a signed
- * URL (`imagePreviews`), with this use's alt text. Clicking it, or reaching it with the arrow
- * keys, selects it; the toolbar then shows its alt text, replace and remove (RichTextField).
+ * URL (`imagePreviews`), with this use's alt text, and its caption under it when it has one (MD-06),
+ * as a site shows it. Clicking it, or reaching it with the arrow keys, selects it; the toolbar then
+ * shows its alt text, its caption, replace and remove (RichTextField), where the caption is written.
  */
 function RichTextImageView({ node, selected, extension }: ReactNodeViewProps) {
   const { previews } = extension.options as ViewOptions;
   const ref = (node.attrs.asset as { _ref?: unknown } | undefined)?._ref;
   const alt = typeof node.attrs.alt === 'string' ? node.attrs.alt : '';
+  const caption = typeof node.attrs.caption === 'string' ? node.attrs.caption.trim() : '';
   const [preview, setPreview] = useState<ImagePreview | null | undefined>(undefined);
   const [resigns, setResigns] = useState(0);
   useEffect(() => {
@@ -74,6 +76,7 @@ function RichTextImageView({ node, selected, extension }: ReactNodeViewProps) {
       ) : (
         <div className="thumb">{preview === null ? <span className="help">{t.editor.image.previewError}</span> : null}</div>
       )}
+      {caption === '' ? null : <div className="rt-cap">{caption}</div>}
     </NodeViewWrapper>
   );
 }

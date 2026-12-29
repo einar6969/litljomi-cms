@@ -526,7 +526,7 @@ ProseMirror JSON, made with Tiptap (MIT packages only, no paid extensions).
 
 **Guarantee.** The format holds paragraphs, headings (levels 2 and 3), bold, italic, links (§5.2, an entry, or a PDF of the library), bulleted and numbered lists, quotes, hard breaks and images. Any other node is rejected, which also cleans text pasted from Word. The build resolves references, so a site's renderer maps nodes to components and never renders raw HTML.
 
-Inserting images in the editor is opted into per field (`richText({ images: true })`). The option governs the editor only; the format is the same either way.
+Inserting images in the editor is opted into per field (`richText({ images: true })`). The option governs the editor only; the format is the same either way. An image's caption, like its alt text, is the use's own: the editor starts it from the file's caption when the picture is chosen, and a later change to the file's does not reach it (§7.1).
 
 **Links to documents** (decision 90). A field opts in with `richText({ documents: true })`. Unlike `images`, it is enforced: on publish a field without it refuses a link to a file. A module takes PDFs only when one of its fields has the option (`supportsDocuments`): its library is „Myndir og skjöl“, with filters for images and PDFs, and the CMS server refuses a PDF upload, and the picker for documents, everywhere else. Before the commit the worker refuses a link to anything but a PDF, and an image use of anything but an image. The site receives a plain link to the public copy's address, so neither the SDK nor a site's renderer changes.
 

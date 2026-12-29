@@ -51,6 +51,39 @@ describe('describeValue', () => {
     expect(describeValue({ entry: { _ref: ENTRY, _kind: 'entry' } })).toBe(`${r.entry} 5e6f7a8b`);
   });
 
+  // MD-06: an image in a text is a line of its own, as an image field is described, with its caption
+  // named under it, so that a change of either is seen where the two versions are compared.
+  describe('an image in a text', () => {
+    const para = (text: string) => ({ type: 'paragraph', content: [{ type: 'text', text }] });
+    const image = (alt: string, caption?: string) => ({ type: 'image', attrs: { asset: { _ref: ASSET, _kind: 'asset' }, alt, ...(caption === undefined ? {} : { caption }) } });
+    const body = (...content: object[]) => ({ type: 'doc', content });
+    const text = [{ key: 'body', kind: 'richText', label: 'Meginmál', required: false }];
+
+    it('is described where it stands, by its file and alt text, with its caption named', () => {
+      expect(describeValue(body(para('Fyrir'), image('Brauð', 'Nýbakað brauð'), para('Eftir')))).toBe(`Fyrir\n\n${r.image} 1a2b3c4d: Brauð\n${t.editor.caption.label}: Nýbakað brauð\n\nEftir`);
+      expect(describeValue(body(image('', undefined)))).toBe(`${r.image} 1a2b3c4d`);
+      // Inside a list and a quote too.
+      const nested = body({ type: 'bulletList', content: [{ type: 'listItem', content: [para('a'), image('', 'Í lista')] }] }, { type: 'blockquote', content: [image('', 'Í tilvitnun')] });
+      expect(describeValue(nested)).toContain(`${t.editor.caption.label}: Í lista`);
+      expect(describeValue(nested)).toContain(`${t.editor.caption.label}: Í tilvitnun`);
+    });
+
+    it('a caption that was set, changed or taken away shows as a difference with the caption in it', () => {
+      const [none, first, second] = [body(para('Texti'), image('Brauð')), body(para('Texti'), image('Brauð', 'Fyrri')), body(para('Texti'), image('Brauð', 'Seinni'))];
+      for (const [mine, theirs] of [[first, none], [none, first], [first, second]] as const) {
+        const [changed] = changedFields(text, { body: mine }, { body: theirs });
+        expect(changed!.mine).not.toBe(changed!.theirs);
+        expect(`${changed!.mine}${changed!.theirs}`).toContain(`${t.editor.caption.label}: `);
+      }
+      expect(changedFields(text, { body: first }, { body: first })).toEqual([]);
+    });
+
+    it('an alt text or a picture that differs shows too', () => {
+      const [changed] = changedFields(text, { body: body(image('Brauð')) }, { body: body(image('Kaka')) });
+      expect([changed!.mine, changed!.theirs]).toEqual([`${r.image} 1a2b3c4d: Brauð`, `${r.image} 1a2b3c4d: Kaka`]);
+    });
+  });
+
   // A10 (probe §14, 8): a list is shown by its items' values, one numbered line each, never by the
   // items' keys.
   it('describes a list field by its items\' values, one numbered line each, without the item keys', () => {

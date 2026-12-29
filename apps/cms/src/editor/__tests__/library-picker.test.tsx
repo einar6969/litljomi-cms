@@ -142,6 +142,29 @@ describe('LibraryPicker', () => {
     expect(onPick).toHaveBeenCalledWith([{ id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur mynd' }]);
   });
 
+  // MD-06: an image put into a text starts from the file's own caption.
+  it("hands over an image's own caption where it has one, and none where it has none", async () => {
+    mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1, { caption: 'Bakað í morgun' }), file(2, { caption: null }), file(3, { caption: '' })], hasMore: false });
+    const { onPick } = await open('many');
+    for (const n of [1, 2, 3]) await act(async () => options()[n - 1]!.click());
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([
+      { id: id(1), defaultAlt: null, alt: '', caption: 'Bakað í morgun' },
+      { id: id(2), defaultAlt: 'Önnur mynd', alt: 'Önnur mynd' },
+      { id: id(3), defaultAlt: null, alt: '' },
+    ]);
+  });
+
+  it('a document is handed over by its file name, with no caption', async () => {
+    mocks.pickerFilesAction.mockResolvedValue({ ok: true, files: [file(1, { caption: 'Texti skjals' })], hasMore: false });
+    const onPick = vi.fn();
+    await render(<LibraryPicker mode="one" kind="document" fieldLabel="Texti" onPick={onPick} onClose={vi.fn()} />);
+    await until(() => expect(options()).toHaveLength(1));
+    await act(async () => options()[0]!.click());
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([{ id: id(1), defaultAlt: null, filename: 'mynd-1.jpg' }]);
+  });
+
   it('is one tab stop worked with the keyboard: arrows move, Space selects, Enter confirms', async () => {
     const { onPick } = await open('many');
     expect(options().map((o) => o.tabIndex)).toEqual([0, -1, -1]);

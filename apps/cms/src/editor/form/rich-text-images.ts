@@ -1,13 +1,13 @@
 // Images inside a rich-text field whose `images` option is on (LABAK stage 3, E5 option a): the
 // document changes the toolbar's image control makes, with no I/O. An image node is the v1 format's
 // (§5.4, `packages/rich-text`): `asset` (a `{ _ref, _kind: 'asset' }` reference), `alt` (this use's
-// alt text) and an optional `caption`, which these changes keep as stored and never set.
+// alt text) and an optional `caption`, this use's too (MD-06): absent when the image has none.
 import { NodeSelection, type Selection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import type { PickedFile } from '@/editor/media/picker-selection';
 
-/** The image node a selection holds: where it is, its file, this use's alt text. */
-export type SelectedImage = { pos: number; ref: string; alt: string };
+/** The image node a selection holds: where it is, its file, and this use's alt text and caption ('' for none). */
+export type SelectedImage = { pos: number; ref: string; alt: string; caption: string };
 
 type AssetRef = { _ref: string; _kind: 'asset' };
 
@@ -24,7 +24,7 @@ const imageOf = (node: NodeLike | null | undefined, pos: number): SelectedImage 
   if (!node || node.type.name !== 'image') return null;
   const asset = node.attrs.asset as Partial<AssetRef> | undefined;
   if (typeof asset?._ref !== 'string') return null;
-  return { pos, ref: asset._ref, alt: typeof node.attrs.alt === 'string' ? node.attrs.alt : '' };
+  return { pos, ref: asset._ref, alt: typeof node.attrs.alt === 'string' ? node.attrs.alt : '', caption: typeof node.attrs.caption === 'string' ? node.attrs.caption : '' };
 };
 
 function imageOfSelection(selection: Selection): SelectedImage | null {
@@ -45,11 +45,14 @@ const imagePositions = (doc: Editor['state']['doc']): number[] => {
   return out;
 };
 
+/** A caption as the document stores it: absent when it is empty or only spaces. */
+const storedCaption = (caption: string | null | undefined): string | undefined => (caption == null || caption.trim() === '' ? undefined : caption);
+
 /**
  * Inserts the chosen file as an image at the cursor, with the alt text the picker gave it (else the
- * file's default), and selects
- * it, so its alt text and the replace and remove controls show. A text selection is replaced by
- * it; when an image is selected, the new one goes after it.
+ * file's default) and the file's own caption, where it has one, as this use's to change, and selects
+ * it, so its alt text, its caption and the replace and remove controls show. A text selection is
+ * replaced by it; when an image is selected, the new one goes after it.
  */
 export function insertImage(editor: Editor, file: PickedFile): boolean {
   return editor
@@ -57,7 +60,7 @@ export function insertImage(editor: Editor, file: PickedFile): boolean {
     .command(({ tr, state, commands }) => {
       const type = state.schema.nodes.image;
       if (!type) return false;
-      const node = type.create({ asset: assetOf(file), alt: file.alt ?? file.defaultAlt ?? '' });
+      const node = type.create({ asset: assetOf(file), alt: file.alt ?? file.defaultAlt ?? '', caption: storedCaption(file.caption) });
       const before = imagePositions(tr.doc);
       if (imageOfSelection(tr.selection)) tr.insert(tr.selection.to, node);
       else tr.replaceSelectionWith(node, false);
@@ -69,14 +72,18 @@ export function insertImage(editor: Editor, file: PickedFile): boolean {
     .run();
 }
 
-/** Changes the image at `pos` to another file with the given alt text; its caption is kept. */
+/**
+ * Changes the image at `pos` to another file with the given alt text. A caption this use has is kept,
+ * as it stands under the picture for the editor to see; one it lacks starts from the new file's own.
+ */
 export function replaceImage(editor: Editor, pos: number, file: PickedFile, alt: string): boolean {
   return editor
     .chain()
     .command(({ tr, commands }) => {
       const node = tr.doc.nodeAt(pos);
       if (!node || node.type.name !== 'image') return false;
-      tr.setNodeMarkup(pos, undefined, { ...node.attrs, asset: assetOf(file), alt });
+      const caption = storedCaption(node.attrs.caption as string | undefined) ?? storedCaption(file.caption);
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, asset: assetOf(file), alt, caption });
       return commands.setNodeSelection(pos);
     })
     .run();
@@ -90,6 +97,19 @@ export function setImageAlt(editor: Editor, pos: number, alt: string): boolean {
       const node = tr.doc.nodeAt(pos);
       if (!node || node.type.name !== 'image') return false;
       tr.setNodeMarkup(pos, undefined, { ...node.attrs, alt });
+      return true;
+    })
+    .run();
+}
+
+/** Sets this use's caption of the image at `pos`, or takes it away (empty, or only spaces); the image stays selected. */
+export function setImageCaption(editor: Editor, pos: number, caption: string): boolean {
+  return editor
+    .chain()
+    .command(({ tr }) => {
+      const node = tr.doc.nodeAt(pos);
+      if (!node || node.type.name !== 'image') return false;
+      tr.setNodeMarkup(pos, undefined, { ...node.attrs, caption: storedCaption(caption) });
       return true;
     })
     .run();

@@ -767,6 +767,11 @@ export const is = {
       here: 'Gildir aðeins hér.',
       fromLibrary: 'Úr safninu. Breyting gildir aðeins hér.',
     },
+    // Phase V, increment 2 (DRAFT, MD-06): what a caption is called where two versions of a text are
+    // compared („Myndatexti, Mynd 2“), as `alt.label` is for an alt text.
+    caption: {
+      label: 'Myndatexti',
+    },
     image: {
       // Media library L6, DRAFT: changes the approved "Velja mynd", so the two buttons read apart.
       choose: 'Hlaða upp mynd',
@@ -780,6 +785,8 @@ export const is = {
       uploadError: 'Ekki tókst að hlaða myndinni upp. Reyndu aftur.',
       previewError: 'Ekki tókst að sýna myndina.',
       alt: 'Alt-texti (lýsing myndarinnar hér)',
+      // Phase V, increment 2 (DRAFT, MD-06): the caption of one image in a text, in its controls.
+      caption: 'Myndatexti (undir myndinni hér)',
       // Phase C copy batch: an image used without alt text (the badge).
       altMissing: 'Alt-texta vantar',
       saveDefaultAlt: 'Nota sem sjálfgefinn alt-texta myndarinnar',

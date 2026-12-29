@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
 import type { FieldDescriptor } from '../form/descriptors';
-import { differencesOf, imageChanges, lostLines, markChanges, missingLines, valueText } from '../form/version-differences';
+import { differencesOf, imageChanges, imagesDiffer, lostLines, markChanges, missingLines, valueText } from '../form/version-differences';
 import { refsOf, type Compared, type Data } from '../form/version-refs';
 
 const h = t.editor.history;
@@ -65,6 +65,23 @@ describe('images', () => {
     expect(imageChanges([{ id: 'a', alt: 'x' }], [{ id: 'a', alt: 'y' }]).altered).toHaveLength(1);
   });
 
+  // MD-06: a caption is compared as an alt text is, on the image both versions have.
+  it('finds a caption that was set, changed or taken away on the same image, and none where it is the same', () => {
+    const use = (caption?: string) => [{ id: 'a', alt: 'x', ...(caption === undefined ? {} : { caption }) }];
+    for (const [a, b] of [[use('Nýr'), use()], [use(), use('Gamall')], [use('Nýr'), use('Gamall')]] as const) {
+      const changes = imageChanges(a, b);
+      expect(changes.captioned).toEqual([{ index: 0, a: a[0], b: b[0] }]);
+      expect(changes.altered).toEqual([]);
+      expect(imagesDiffer(changes)).toBe(true);
+    }
+    for (const same of [imageChanges(use('Eins'), use('Eins')), imageChanges(use(), use()), imageChanges(use(''), use())]) {
+      expect(same.captioned).toEqual([]);
+      expect(imagesDiffer(same)).toBe(false);
+    }
+    // A caption on an image the other side lacks is the image's, not a change of caption.
+    expect(imageChanges([{ id: 'a', alt: '', caption: 'x' }], [{ id: 'b', alt: '' }]).captioned).toEqual([]);
+  });
+
   it('says what was done to the draft since it was published', () => {
     expect(lostLines(items(img('c'), img('b'), img('a')), items(img('a'), img('b'), img('d'), img('e')))).toEqual(['1 mynd bættist við', '2 myndir fóru út', h.orderChanged]);
     expect(lostLines(items('x', 'y'), items('y', 'x'))).toEqual([h.orderChanged]);
@@ -89,6 +106,13 @@ describe('refsOf', () => {
       documents: ['pdf'],
       entries: ['e1', 'e2'],
     });
+  });
+
+  // MD-06: an image in a text keeps its caption beside its reference, as it keeps its alt text.
+  it("reads the caption of an image in a text, and none where the image has none", () => {
+    const image = (ref: string, attrs: object) => ({ type: 'image', attrs: { asset: { _ref: ref, _kind: 'asset' }, ...attrs } });
+    const doc = { type: 'doc', content: [image('i1', { alt: 'Hús', caption: 'Húsið við sjóinn' }), image('i2', { alt: '' }), image('i3', { alt: '', caption: '' })] };
+    expect(refsOf({ doc, cover: img('i4', 'Forsíða') }).images).toEqual([{ id: 'i1', alt: 'Hús', caption: 'Húsið við sjóinn' }, { id: 'i2', alt: '' }, { id: 'i3', alt: '' }, { id: 'i4', alt: 'Forsíða' }]);
   });
 });
 

@@ -38,8 +38,8 @@ export const isEmpty = (value: unknown): boolean => value === undefined || value
 /** Whether two values of a field differ: two empty ones never do. */
 export const differs = (a: unknown, b: unknown): boolean => !(isEmpty(a) && isEmpty(b)) && !sameValue(a, b);
 
-/** One use of an image, with the alt text it has there. */
-export type ImageUse = { id: string; alt: string };
+/** One use of an image, with the alt text it has there, and its caption where it has one (an image in a text, MD-06). */
+export type ImageUse = { id: string; alt: string; caption?: string };
 
 export type Refs = { images: ImageUse[]; documents: string[]; entries: string[] };
 
@@ -50,22 +50,25 @@ export type Refs = { images: ImageUse[]; documents: string[]; entries: string[] 
  */
 export function refsOf(value: unknown): Refs {
   const refs: Refs = { images: [], documents: [], entries: [] };
-  const walk = (v: unknown, alt: unknown, linked: boolean): void => {
+  const walk = (v: unknown, beside: { alt?: unknown; caption?: unknown }, linked: boolean): void => {
     if (Array.isArray(v)) {
-      for (const item of v) walk(item, undefined, linked);
+      for (const item of v) walk(item, {}, linked);
       return;
     }
     if (!isObject(v)) return;
     if (typeof v._ref === 'string') {
       if (v._kind === 'entry') refs.entries.push(v._ref);
       else if (v._kind === 'asset' && linked) refs.documents.push(v._ref);
-      else if (v._kind === 'asset') refs.images.push({ id: v._ref, alt: typeof v.alt === 'string' ? v.alt : typeof alt === 'string' ? alt : '' });
+      else if (v._kind === 'asset') {
+        const alt = typeof v.alt === 'string' ? v.alt : typeof beside.alt === 'string' ? beside.alt : '';
+        refs.images.push({ id: v._ref, alt, ...(typeof beside.caption === 'string' && beside.caption !== '' ? { caption: beside.caption } : {}) });
+      }
       return;
     }
-    // An image in a text keeps its alt beside the reference (`attrs: { asset, alt }`); a link in one
-    // names its file in its own `attrs`.
-    for (const child of Object.values(v)) walk(child, v.alt, linked || (v.type === 'link' && child === v.attrs));
+    // An image in a text keeps its alt and its caption beside the reference (`attrs: { asset, alt,
+    // caption }`); a link in one names its file in its own `attrs`.
+    for (const child of Object.values(v)) walk(child, { alt: v.alt, caption: v.caption }, linked || (v.type === 'link' && child === v.attrs));
   };
-  walk(value, undefined, false);
+  walk(value, {}, false);
   return refs;
 }

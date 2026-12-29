@@ -69,6 +69,9 @@ export type ListedFile = {
 
 const LIST_COLUMNS = 'id, filename, mime, kind, width, height, bytes, created_at, default_alt, thumb_path';
 
+/** A file as the picker lists it: with its own caption, which an image put into a text starts from (MD-06). */
+export type PickerListedFile = ListedFile & { caption: string | null };
+
 /**
  * The files the state lists, every page up to its own (`libraryRange`), and whether there are more.
  * `thumbUrls` holds a signed URL for each listed thumbnail that could be signed; a file without one
@@ -101,12 +104,12 @@ export async function loadPickerFiles(
   page: number,
   kind: 'image' | 'document' = 'image',
   filter: PickerFilter | null = null,
-): Promise<{ files: ListedFile[]; hasMore: boolean; thumbUrls: Map<string, string> }> {
+): Promise<{ files: PickerListedFile[]; hasMore: boolean; thumbUrls: Map<string, string> }> {
   const { from, to } = libraryRange(page);
-  const query = applyLibraryFilter(client.from('asset_list').select(LIST_COLUMNS).eq('tenant_id', tenantId).eq('kind', kind), { q, filter });
+  const query = applyLibraryFilter(client.from('asset_list').select(`${LIST_COLUMNS}, caption`).eq('tenant_id', tenantId).eq('kind', kind), { q, filter });
   const { data, error } = await orderLibrary(query, 'newest').range(from, to);
   if (error) throw new Error(`asset_list: ${error.code}`);
-  const rows = (data ?? []) as ListedFile[];
+  const rows = (data ?? []) as PickerListedFile[];
   const files = rows.slice(0, page * LIBRARY_PAGE_SIZE);
   return { files, hasMore: rows.length > files.length, thumbUrls: await signThumbnails(client, files) };
 }

@@ -41,7 +41,7 @@ const img = (ref: string, alt: string, caption?: string) => ({
   type: 'image',
   attrs: { asset: { _ref: ref, _kind: 'asset' }, alt, ...(caption === undefined ? {} : { caption }) },
 });
-const pickerFile = (id: string, defaultAlt: string | null) => ({ id, filename: `${id.slice(-2)}.jpg`, defaultAlt, width: 10, height: 10, bytes: 10, thumbUrl: null });
+const pickerFile = (id: string, defaultAlt: string | null, caption: string | null = null) => ({ id, filename: `${id.slice(-2)}.jpg`, defaultAlt, caption, width: 10, height: 10, bytes: 10, thumbUrl: null });
 
 let container: HTMLDivElement;
 let root: Root;
@@ -153,6 +153,85 @@ describe('RichTextField with the images option', () => {
     expect(panel.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Rúgbrauð');
     expect(panel.querySelector('label')!.textContent).toContain(t.editor.image.alt);
     expect([...panel.querySelectorAll('button')].map((b) => b.textContent)).toEqual([t.editor.image.replace, t.editor.image.remove]);
+    // The file has no caption of its own: neither has this use.
+    expect(panel.querySelector<HTMLInputElement>('#field-x-image-caption')!.value).toBe('');
+    expect(container.querySelector('.rt-cap')).toBeNull();
+  });
+
+  // MD-06: the caption the format carries, for one use of an image.
+  describe('captions', () => {
+    const caption = () => container.querySelector<HTMLInputElement>('#field-x-image-caption')!;
+    const mount = async (content: unknown[]) => {
+      const onChange = vi.fn();
+      await render(<RichTextField {...field} images value={{ type: 'doc', content }} onChange={onChange} />);
+      await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+      return onChange;
+    };
+
+    it("a selected image's controls have its caption beside its alt text, named, and it stands under the image in the text", async () => {
+      await mount([para('a'), img(A, 'Brauð', 'Bakað í morgun'), para('b')]);
+      expect(container.querySelector('.rt-img .rt-cap')!.textContent).toBe('Bakað í morgun');
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      expect(caption().value).toBe('Bakað í morgun');
+      expect(caption().closest('label')!.textContent).toBe(t.editor.image.caption);
+      expect(caption().maxLength).toBe(1000);
+      expect([...container.querySelectorAll('[data-testid="field-x-image"] label')].map((label) => label.textContent)).toEqual([t.editor.image.alt, t.editor.image.caption]);
+    });
+
+    it('sets a caption on an image that had none, leaving its alt text, and shows it under the image', async () => {
+      const onChange = await mount([para('a'), img(A, 'Brauð'), para('b')]);
+      expect(container.querySelector('.rt-cap')).toBeNull();
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      await type(caption(), 'Rúgbrauð úr ofninum');
+      expect(saved(onChange)[1]).toEqual(img(A, 'Brauð', 'Rúgbrauð úr ofninum'));
+      expect(caption().value).toBe('Rúgbrauð úr ofninum');
+      await until(() => expect(container.querySelector('.rt-img .rt-cap')?.textContent).toBe('Rúgbrauð úr ofninum'));
+      // The image is still the one selected, with its controls.
+      expect(container.querySelector<HTMLInputElement>('#field-x-image-alt')!.value).toBe('Brauð');
+    });
+
+    it('changes a caption, and takes it away when it is emptied: the saved image then has none', async () => {
+      const onChange = await mount([para('a'), img(A, 'Brauð', 'Gamall'), para('b')]);
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      await type(caption(), 'Nýr');
+      expect(saved(onChange)[1]).toEqual(img(A, 'Brauð', 'Nýr'));
+      await type(caption(), '');
+      expect(saved(onChange)[1]).toEqual(img(A, 'Brauð'));
+      expect(JSON.stringify(onChange.mock.lastCall?.[0])).not.toContain('caption');
+      await until(() => expect(container.querySelector('.rt-cap')).toBeNull());
+    });
+
+    it("an image chosen from the library starts from the file's own caption, which is this use's to change", async () => {
+      actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(A, 'Rúgbrauð', 'Úr safninu')] });
+      const onChange = await mount([para('Fyrir eftir')]);
+      await act(async () => void editorOf().commands.setTextSelection(7));
+      await choose(button(r.image)!);
+      expect(saved(onChange)).toEqual([para('Fyrir '), img(A, 'Rúgbrauð', 'Úr safninu'), para('eftir')]);
+      expect(caption().value).toBe('Úr safninu');
+      await type(caption(), 'Mín orð');
+      expect(saved(onChange)[1]).toEqual(img(A, 'Rúgbrauð', 'Mín orð'));
+      // Nothing is written to the file.
+      expect(actions.updateAssetAction).not.toHaveBeenCalled();
+    });
+
+    it("a replaced image keeps the caption this use has; without one it takes the new file's", async () => {
+      actions.pickerFilesAction.mockResolvedValue({ ok: true, hasMore: false, files: [pickerFile(B, 'Kaka', 'Kaka úr safninu')] });
+      const onChange = await mount([para('a'), img(A, 'Minn texti', 'Mín orð'), img(A, 'Minn texti'), para('b')]);
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      await choose(button(t.editor.image.replace)!);
+      await until(() => expect(saved(onChange)[1]).toEqual(img(B, 'Minn texti', 'Mín orð')));
+      await act(async () => void editorOf().commands.setNodeSelection(4));
+      await choose(button(t.editor.image.replace)!);
+      await until(() => expect(saved(onChange)[2]).toEqual(img(B, 'Minn texti', 'Kaka úr safninu')));
+    });
+
+    it('a field without the images option has no caption control', async () => {
+      await render(<RichTextField {...field} value={{ type: 'doc', content: [para('a'), img(A, 'Brauð', 'Texti'), para('b')] }} onChange={vi.fn()} />);
+      await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+      await act(async () => void editorOf().commands.setNodeSelection(3));
+      expect(container.querySelector('#field-x-image-caption')).toBeNull();
+      expect(container.querySelector('.rt-cap')).toBeNull();
+    });
   });
 
   it("edits this use's alt text, and keeps the caption as stored", async () => {

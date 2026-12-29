@@ -4,7 +4,7 @@ import { richTextDocSchema } from '@litljomi/rich-text';
 import { richTextExtensions } from '@litljomi/rich-text/editor';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { MAX_ALT_LENGTH } from '@/editor/media/asset-metadata';
+import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH } from '@/editor/media/asset-metadata';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { startingAlt, type PickedFile } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
@@ -17,7 +17,7 @@ import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
 import { useOptionalEditorTenant } from '../tenant-context';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
-import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, type SelectedImage } from '../rich-text-images';
+import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
 import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImage';
 
 /**
@@ -31,8 +31,9 @@ import { imagePreviews, withImageView, type ImagePreviews } from './RichTextImag
  *
  * A field whose `images` option is on (LABAK stage 3) also inserts images from the library: the
  * toolbar's image button opens the library's picker and puts the chosen file at the cursor with its
- * default alt text. The text shows each image's thumbnail; a selected image's alt text for this use,
- * replace (the same picker) and remove are in the toolbar, and Backspace or Delete removes it too.
+ * default alt text and its own caption. The text shows each image's thumbnail, with its caption under
+ * it; a selected image's alt text and caption for this use, replace (the same picker) and remove are
+ * in the toolbar, and Backspace or Delete removes it too.
  * Without the option the field is exactly what it was before the option existed.
  *
  * A field whose `documents` option is on (LB-32) also links to a PDF of the library: „Tengja við
@@ -352,6 +353,10 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
             {t.editor.image.alt}
             <input type="text" id={`${id}-image-alt`} maxLength={MAX_ALT_LENGTH} value={image.alt} onChange={(e) => setImageAlt(editor, image.pos, e.target.value)} />
           </label>
+          <label>
+            {t.editor.image.caption}
+            <input type="text" id={`${id}-image-caption`} maxLength={MAX_CAPTION_LENGTH} value={image.caption} onChange={(e) => setImageCaption(editor, image.pos, e.target.value)} />
+          </label>
           <Button size="sm" aria-haspopup="dialog" onClick={() => replace(image)}>
             {t.editor.image.replace}
           </Button>
@@ -394,4 +399,4 @@ function Toolbar({ editor, id, label, previews, documents }: ToolbarProps) {
 }
 
 const sameImage = (a: SelectedImage | null, b: SelectedImage | null): boolean =>
-  a === b || (a !== null && b !== null && a.pos === b.pos && a.ref === b.ref && a.alt === b.alt);
+  a === b || (a !== null && b !== null && a.pos === b.pos && a.ref === b.ref && a.alt === b.alt && a.caption === b.caption);
