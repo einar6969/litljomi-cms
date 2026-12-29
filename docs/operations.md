@@ -2396,17 +2396,29 @@ Taking one back deletes its row for all and any row for a tenant: `delete from c
 
 **Before either is turned on, check that the CMS can send:** the `vefstjorn` project has `CMS_ALERT_SMTP_HOST`, `CMS_ALERT_SMTP_USER`, `CMS_ALERT_SMTP_PASSWORD`, `CMS_ALERT_EMAIL_FROM`, `CMS_ALERT_EMAIL_TO`, `CMS_NOTIFY_EMAIL_FROM` and `CMS_PUBLIC_URL` ([environment.md](environment.md), sections 6 and 9; names only, Vercel doesn't show the values). Without the SMTP settings or the CMS's own address nothing is claimed and nothing sent, the sweep says so in the log, and the form says that the request could not be sent. The switch then does no harm, and no good.
 
-The one statement for each, in the SQL editor, `demo` first:
+**And Einar has checked SendGrid's sending limit,** which these mails share with password resets, invitations and alerts ([environment.md](environment.md), section 6).
+
+One statement in the SQL editor turns on one switch, so each stands in a block of its own. `demo` first, `publish_mail`:
 
 ```sql
 insert into cms.feature_switches (feature, tenant_id) select 'publish_mail', id from cms.tenants where slug = 'demo';
+```
+
+`demo`, `help_request`:
+
+```sql
 insert into cms.feature_switches (feature, tenant_id) select 'help_request', id from cms.tenants where slug = 'demo';
 ```
 
-and for every tenant:
+For every tenant, `publish_mail`:
 
 ```sql
 insert into cms.feature_switches (feature) values ('publish_mail');
+```
+
+For every tenant, `help_request`:
+
+```sql
 insert into cms.feature_switches (feature) values ('help_request');
 ```
 

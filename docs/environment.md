@@ -256,9 +256,9 @@ Links carry `clicktracking="off"`, enforced by a test, so SendGrid doesn't route
 |---|---|
 | `rls_enabled_no_policy` (info), `cms.invitations`, `cms.invitation_sends` and `cms.revoked_editors` | Meant so: only `service_role` reaches them, and with no policy nobody else could, even if granted (decision 94) |
 | `rls_enabled_no_policy` (info), `cms.release_expiries` | Meant so, in the same way: the worker's own record of when each release fell due for deletion, which only `service_role` reaches (decision 107; accepted by Einar, 2026-12-28) |
+| `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
 
 **Proposed, and not accepted until Einar says so:** `rls_enabled_no_policy` (info), `cms.editor_mails`. The record of mail to editors (decision 113.3; migration `20261229120000_editor_mail`) is meant so in the same way: only `service_role` reaches it, through its functions, and with no policy nobody else could, even if granted. The notice appears on the hosted advisor once that migration is pushed; until his word adds it to the table above, it is a finding to put to him.
-| `auth_otp_long_expiry` (warning) | An invitation lasts 24 hours (Einar, 2026-11-17; section 2) |
 
 Any other is a finding: fix it, or put it to Einar. Accepting one is his, and adds a row here.
 
@@ -274,6 +274,8 @@ Auth's SMTP settings, entered by Einar: host `smtp.sendgrid.net`, port `587`, us
 | `status@vefstjorn.is`, name "Litljómi CMS" | Internal mail the CMS sends: the alerts, the notice of each new editor (decision 94), and a request for help on its way to Litljómi, which carries the editor's own address as Reply-To | `CMS_ALERT_EMAIL_FROM` |
 | `ops@vefstjorn.is` | Receives the internal mail, and Healthchecks.io's | `CMS_ALERT_EMAIL_TO`; the check's email at Healthchecks.io |
 | `einsi@vefstjorn.is` | People writing to Litljómi: the Help dialog's address, which also receives the requests sent from the dialog's form (`privileged/mail/editor-mail.ts` reads it from the same place). Sent from iCloud | `is.ts` |
+
+**One quota for all of it.** Auth's mail (the invitations and password resets that let people in), the alerts and the CMS's own mail to editors go through the same SendGrid account and count against the same sending limit: if it ran out, nobody could be invited or reset a password until it was renewed. Requests for help are bounded by the database (20 a day per tenant, each with its receipt). **Mails about unconfirmed publishes have no limit per account or tenant,** only five in a sweep: a site that is down while many entries are published gives one mail for each entry, and a second when it is confirmed. The plan's limit is not recorded here. **Einar checks it in SendGrid before `publish_mail` or `help_request` is turned on** ([operations.md](operations.md), section 12), and it is then written here.
 
 **Switched on 2026-12-28.** A changed Vercel variable takes effect only with a new production deployment or a redeploy; Auth's sender needs none. Without `CMS_NOTIFY_EMAIL_FROM`, editors' invitations go from the alerts' sender. **SendGrid's open and click tracking are off** for the whole account (Einar, 2026-12-28), so they are off for every application that sends through it and doesn't set its own. An Auth mail sent after the change held no tracking image; it has no link SendGrid could rewrite, so click tracking was not tested by mail.
 
