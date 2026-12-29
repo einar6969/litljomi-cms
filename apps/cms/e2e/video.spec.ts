@@ -93,7 +93,7 @@ test('a video in a list in a group: address recognised, title and still, autosav
   await test.step('publishing delivers the provider and id, and copies the still to media-public', async () => {
     const publicPath = `/storage/v1/object/public/media-public/demo/${assetId}/${filename}`;
     expect((await supabaseGet(publicPath)).ok).toBe(false);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect.poll(() => deliveredVideos(entryId), RELEASED).not.toBeNull();
     const [delivered] = (await deliveredVideos(entryId)) as Array<{ _key: string; value: Record<string, unknown> }>;
     // The local stack serves media over http on its own loopback address, which the projection

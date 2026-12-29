@@ -1,8 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PublishPreparation } from '@/editor/autosave';
-import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type AskedPlace, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { usePolled } from '../media/use-polled';
@@ -54,9 +54,9 @@ export type PublicationOptions = {
    * Without it the request carries `version`.
    */
   prepare?: () => Promise<PublishPreparation>;
-  unpublish?: typeof requestUnpublishAction;
+  unpublish?: (entryId: string) => Promise<PublishActionResult>;
   /** „Reyna aftur“ at the site line: what is published, sent again (decision 107.4). */
-  redeliver?: typeof requestRedeliverAction;
+  redeliver?: (entryId: string, publishedVersion: number) => Promise<PublishActionResult>;
   /** The entry's tenant, for the status read: with it the view reads that tenant's deliveries only. */
   tenantId?: string;
   loadStatus?: (entryId: string, tenantId?: string) => Promise<PublicationStatusRow | null>;
@@ -123,7 +123,14 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
   return Object.fromEntries(((data ?? []) as { id: string; title: string | null }[]).map((row) => [row.id, row.title]));
 }
 
-const requestNotice = (result: Exclude<PublishActionResult, { requestId: string }>['error']): string => {
+/**
+ * What the editor is asked before a publish goes on (WR-17): the saved draft at `version` holds a
+ * placeholder in each of `places`, and in `more` places beyond them. `id` tells one asking from the next; `returnFocus` is the control
+ * the publish was asked from.
+ */
+export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; more: number; returnFocus: RefObject<HTMLElement | null> };
+
+const requestNotice = (result: Extract<PublishActionResult, { error: unknown }>['error']): string => {
   switch (result) {
     case 'version_conflict':
       return t.publish.superseded;
@@ -177,8 +184,20 @@ export type Publication = {
   siteRow: PublicationStatusRow | null;
   /** The draft version that is published now, as this page knows it; null when none is. */
   publishedVersion: number | null;
-  /** Saves what is pending (`prepare`), then asks to publish the version saved. */
-  publishNow: () => Promise<void>;
+  /**
+   * Saves what is pending (`prepare`), then asks to publish the version saved. When the server asks
+   * first (`question`), nothing was requested: the answer is the editor's.
+   */
+  publishNow: (from?: HTMLElement) => Promise<void>;
+  /**
+   * The server asked before publishing (WR-17), for every control that publishes this entry: the bar,
+   * „Birting“, an introduction's frame, the start page. Null when nothing is asked.
+   */
+  question: PublishQuestion | null;
+  /** The editor chose to publish what was asked about: the same publish, naming the version as confirmed. */
+  confirmQuestion: () => void;
+  /** The question was closed without publishing; `id` is the asking that was closed, so a later one stays. */
+  dismissQuestion: (id: number) => void;
   /** Asks to take the entry off the site. */
   unpublishNow: () => Promise<void>;
   /** Asks for what is published to be delivered again and proven, at the published version this page knows. */
@@ -235,6 +254,12 @@ export function usePublication({
   const [sending, setSending] = useState<RequestAction | null>(null);
   const [awaitingAction, setAwaitingAction] = useState<RequestAction | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // WR-17: what the server asked before publishing, until the editor answers.
+  const [question, setQuestion] = useState<PublishQuestion | null>(null);
+  const questionId = useRef(0);
+  const askedFrom = useRef<HTMLElement | null>(null);
+  // What is known of the site as it was shown before a send, for an answer that sent nothing (below).
+  const siteRef = useRef<PublicationStatusRow | null | undefined>(undefined);
   // The request this page just made: until the view shows it, the state is "Í birtingu…".
   const [awaiting, setAwaiting] = useState<string | null>(null);
   const [pollRun, setPollRun] = useState(0);
@@ -390,12 +415,23 @@ export function usePublication({
   const send = useCallback(
     async (call: () => Promise<PublishActionResult>, sentVersion: number | null, release: (() => void) | null = null, action: RequestAction = 'publish'): Promise<boolean> => {
       // Truth first: from here what the site last showed may change, so it is no longer claimed.
+      const known = siteRef.current;
       setCommittedRow(undefined);
       setBusy(true);
       setSending(action);
       setNotice(null);
       try {
         const result = await call();
+        if ('ask' in result) {
+          // The server asked instead of requesting (WR-17), so nothing changed, here or on the site:
+          // what was known of the site is known still. The hold on later edits ends below, as after
+          // any send that made no request, and the question is the editor's to answer.
+          // A read that answered while the question was out knows more, and its row is kept.
+          setCommittedRow((now) => (now === undefined ? known : now));
+          questionId.current += 1;
+          setQuestion({ id: questionId.current, version: result.version, places: result.places, more: result.more, returnFocus: askedFrom });
+          return false;
+        }
         if ('requestId' in result) {
           releaseHold();
           releaseRef.current = release;
@@ -421,12 +457,19 @@ export function usePublication({
     },
     [releaseHold],
   );
-  const publishNow = useCallback(async () => {
+  /**
+   * `confirmed`: the draft version whose question the editor answered with „Birta samt“. It goes with the
+   * request as it is; the server skips its question only for that very version, so if a save since made
+   * another, the editor is asked about that one.
+   */
+  const publishDraft = useCallback(async (confirmed?: number) => {
     if (sendingRef.current) return;
     sendingRef.current = true;
+    // Without a confirmation the request is the very call it has always been.
+    const request = (draftVersion: number) => (confirmed === undefined ? publish(entryId, draftVersion) : publish(entryId, draftVersion, confirmed));
     try {
       if (!prepare) {
-        await send(() => publish(entryId, version), version);
+        await send(() => request(version), version);
         return;
       }
       setBusy(true);
@@ -447,11 +490,25 @@ export function usePublication({
         return;
       }
       const saved = prepared.version;
-      await send(() => publish(entryId, saved), saved, prepared.release);
+      await send(() => request(saved), saved, prepared.release);
     } finally {
       sendingRef.current = false;
     }
   }, [prepare, send, publish, entryId, version]);
+  const publishNow = useCallback(async (from?: HTMLElement) => {
+    // Where the publish was asked from: a question that closes gives the focus back to it. The button
+    // says which it is: Safari does not focus a button that is clicked, so the focus would not tell.
+    askedFrom.current = from ?? (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement ? document.activeElement : null);
+    setQuestion(null);
+    await publishDraft();
+  }, [publishDraft]);
+  const confirmQuestion = useCallback(() => {
+    const asked = question;
+    if (asked === null) return;
+    setQuestion(null);
+    void publishDraft(asked.version);
+  }, [question, publishDraft]);
+  const dismissQuestion = useCallback((id: number) => setQuestion((asked) => (asked?.id === id ? null : asked)), []);
 
   const answering = row && answers(row, awaiting) ? row : null;
   // The newest request ended before its commit: the committed one behind it is what the site shows, so it
@@ -464,6 +521,7 @@ export function usePublication({
     pace: (known) => (ended !== '' && (known === undefined || (known !== null && !isFinal(displayState(known)))) ? 'soon' : false),
     key: ended,
   });
+  siteRef.current = site;
   // The worker has decided this page's request (committed or not): later edits may be saved again.
   const decided = answering !== null && answering.status !== 'pending' && answering.status !== 'validating';
   useEffect(() => {
@@ -559,6 +617,9 @@ export function usePublication({
     loaded,
     siteRow: site ?? null,
     publishNow,
+    question,
+    confirmQuestion,
+    dismissQuestion,
     unpublishNow,
     redeliverNow,
   };

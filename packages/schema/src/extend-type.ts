@@ -3,7 +3,7 @@ import type { FieldOptionOverrides } from './field-kind.ts';
 
 export interface ExtendOptions {
   label?: string;
-  /** A field's label and required flag; a rich-text field's `images` and `documents` too. */
+  /** A field's label, required flag, `help` and `helpWhen`; a rich-text field's `images` and `documents` too. */
   fieldOverrides?: Partial<Record<string, FieldOptionOverrides>>;
   extraFields?: Record<string, AnyFieldKind>;
   /** The editor's sections for the new type (`TypeDefinition.sections`); without it, the base's. */
@@ -40,5 +40,6 @@ export function extendType<F extends Record<string, AnyFieldKind>>(base: Content
     orderBy: base.orderBy,
     transforms: base.transforms,
     ...(o.sections ?? base.sections ? { sections: o.sections ?? base.sections } : {}),
+    ...(base.rules ? { rules: base.rules } : {}),
   });
 }

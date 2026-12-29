@@ -45,7 +45,7 @@ test('the confirmed site line offers „Afrita slóð“ and „Deila“, and �
   // A draft, and a publication on its way: nothing to copy or share before the site's proof.
   await expect(copy).toHaveCount(0);
   await expect(share).toHaveCount(0);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   await expect(line.locator('.pub-mark')).toHaveText(c.confirmed);
 
@@ -116,7 +116,7 @@ test('where the browser cannot share, only „Afrita slóð“ is offered', asyn
   });
   await ensureDemoSite(page);
   await newDemoEvent(page, `Ódeilt ${randomBytes(3).toString('hex')}`);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   const line = page.getByTestId('pub-site').first();
   await expect(line.getByRole('button', { name: t.entries.copyLink })).toBeVisible();

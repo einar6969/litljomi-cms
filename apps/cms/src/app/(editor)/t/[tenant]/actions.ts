@@ -6,6 +6,7 @@ import { syncSlug } from '@/editor/server/auto-slug';
 import { compareRevision, type CompareRevisionResult } from '@/editor/server/compare-revision';
 import { authOrError, failureAmong, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
+import { gapsOf, type Gap } from '@/editor/publish/gaps';
 import { restoreRevision, type RestoreRevisionResult } from '@/editor/server/restore-revision';
 import { openSingleton, type OpenSingletonResult } from '@/editor/server/singleton';
 import { updateDraftSchema, type UpdateDraftSchemaResult } from '@/editor/server/update-draft-schema';
@@ -22,7 +23,11 @@ const draftVersion = z.number().int().min(1).max(2_147_483_647);
 const MAX_NAME_LENGTH = 100;
 
 export type SaveDraftResult =
-  | { ok: true; version: number }
+  /**
+   * `gaps`: what the publish validator has against the draft as it was just saved (WR-05, `gapsOf`);
+   * null or absent when that is not known. It says nothing of what else publishing checks.
+   */
+  | { ok: true; version: number; gaps?: Gap[] | null }
   | { ok: false; code: 'version_conflict' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[] };
 
 export type LoadDraftResult =
@@ -79,6 +84,12 @@ export async function openSingletonAction(tenantSlug: string, type: string): Pro
  * edit yet is saved unchanged because the form sends it back as it received it. `expectedUserId`
  * is the user the form was opened for; a session of any other user is answered `auth`. A saved
  * draft also brings the entry's slug in step with its title: nobody sets a slug by hand.
+ *
+ * The answer to a save that was made also says what the publish validator has against the document
+ * that was saved (WR-05): the parsed draft, the very object given to `save_draft`, checked under this
+ * same session by the validator the worker and the preview run. It informs the form's readiness line
+ * and decides nothing: publishing is exactly as strict as before, and `gapsOf` never throws, so it
+ * cannot turn a save that was made into one answered as failed.
  */
 export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string): Promise<SaveDraftResult> {
   const args = z.object({ id: entryId, expectedVersion: draftVersion, expectedUserId: z.uuid() }).safeParse({ id, expectedVersion, expectedUserId });
@@ -108,7 +119,7 @@ export async function saveDraftAction(id: string, expectedVersion: number, data:
     if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
     if (typeof result.data !== 'number') return { ok: false, code: 'error' };
     await syncSlug(client, context.entryId, context.slug, title);
-    return { ok: true, version: result.data };
+    return { ok: true, version: result.data, gaps: gapsOf(context.type, parsed.data) };
   } catch {
     return { ok: false, code: 'error' };
   }

@@ -1,4 +1,4 @@
-import type { AnyFieldKind, ContentType, ImageFrame, ImageSlot, ListView, ListWords } from '@litljomi/cms-schema';
+import type { AnyFieldKind, ContentType, FieldRule, HelpWhen, ImageFrame, ImageSlot, ListView, ListWords, TextFormat, TextTarget } from '@litljomi/cms-schema';
 
 /** One choice of a `select` field, as the form shows and stores it. */
 export type SelectChoice = { value: string; label: string };
@@ -14,8 +14,19 @@ export type FieldDescriptor = {
   required: boolean;
   /** Help text the module gives the field (`FieldKind.help`); present only when it has one. */
   help?: string;
-  /** A text field's longest length, a number field's largest value, or a list's most items. */
+  /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`); present only when it has any. */
+  helpWhen?: HelpWhen[];
+  /** A text field's longest length on publish (a draft keeps more), a number field's largest value, or a list's most items. */
   max?: number;
+  /** A text field: what it holds, where a value that looks wrong gets a notice (WR-06). */
+  format?: TextFormat;
+  /** A text field: a length to aim for (WR-03). */
+  target?: TextTarget;
+  /**
+   * The rules across fields that are said at this field (`TypeDefinition.rules`, a group's `rules`),
+   * each with the other field's label, for the notice (WR-06). Present only when there are any.
+   */
+  rules?: { kind: FieldRule['kind']; other: string; otherLabel: string }[];
   multiline?: boolean;
   /** A number field's smallest value, or a list's fewest items on publish. */
   min?: number;
@@ -43,7 +54,13 @@ export type FieldDescriptor = {
   /** How a list shows its items: the module's `view`, else the one made for its kind of item (`defaultView`); absent for boxes. */
   view?: ListView;
   firstLabel?: string;
+  /** What a list of cards, or a single reference, says of the entries chosen, in the module's words. */
   words?: ListWords;
+  /** What a list says while it holds nothing, in the module's words. */
+  empty?: string;
+  /** The smallest picture that looks right in an image field's place, in pixels of the file (MD-13). */
+  minWidth?: number;
+  minHeight?: number;
   /** The shapes the site cuts an image to, the main one first; present only when the field has them. */
   frames?: readonly ImageFrame[];
   /** An image's fixed place on the site, shown as a card; present only when the field has one. */
@@ -76,13 +93,13 @@ function defaultView(of: unknown, hasPicture: HasPicture): ListView | undefined 
 }
 
 /** The descriptor of one field, nested fields included (a list's item field, a group's fields). */
-function describeField(key: string, field: AnyFieldKind, types: Types): FieldDescriptor {
+function describeField(key: string, field: AnyFieldKind, types: Types, around: Around = NOTHING_AROUND): FieldDescriptor {
   const { hasPicture, linkable } = types;
   // Kind-specific options: `max` on text, number and list fields, `multiline` on text, `min` on
   // number and list, `integer` on number, `options` on select, `to` on reference, `of` on list,
   // `fields` on group, `still` on video, `images` and `documents` on rich text. Each is passed only
   // when the field has it. `links` is not the field's own: every rich text of the tenant gets it.
-  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, view: named, firstLabel, words, frames, slot } = field as {
+  const { max, multiline, min, integer, options, to, of, fields, still, images, documents, view: named, firstLabel, words, frames, slot, format, target, minWidth, minHeight, empty, rules: own } = field as {
     max?: unknown;
     multiline?: unknown;
     min?: unknown;
@@ -99,7 +116,14 @@ function describeField(key: string, field: AnyFieldKind, types: Types): FieldDes
     words?: ListWords;
     frames?: readonly ImageFrame[];
     slot?: ImageSlot;
+    format?: TextFormat;
+    target?: TextTarget;
+    minWidth?: unknown;
+    minHeight?: unknown;
+    empty?: unknown;
+    rules?: readonly FieldRule[];
   };
+  const rules = around.rules.filter((rule) => rule.field === key).map((rule) => ({ kind: rule.kind, other: rule.other, otherLabel: around.labels[rule.other] ?? rule.other }));
   const view = field.kind === 'list' ? (named ?? defaultView(of, hasPicture)) : undefined;
   return {
     key,
@@ -108,6 +132,11 @@ function describeField(key: string, field: AnyFieldKind, types: Types): FieldDes
     required: field.required,
     // Only when given: a field without help is described exactly as before it existed.
     ...(typeof field.help === 'string' && field.help !== '' ? { help: field.help } : {}),
+    // Plain copies, as for the choices below.
+    ...(field.helpWhen && field.helpWhen.length > 0 ? { helpWhen: field.helpWhen.map(({ field: sibling, equals, help }) => ({ field: sibling, equals, help })) } : {}),
+    ...(field.kind === 'text' && format ? { format } : {}),
+    ...(field.kind === 'text' && target ? { target: { ...target } } : {}),
+    ...(rules.length > 0 ? { rules } : {}),
     ...(typeof max === 'number' ? { max } : {}),
     ...(typeof multiline === 'boolean' ? { multiline } : {}),
     ...(typeof min === 'number' ? { min } : {}),
@@ -118,7 +147,7 @@ function describeField(key: string, field: AnyFieldKind, types: Types): FieldDes
     // On publish a list refuses an empty item whatever its item field's own flag, so each item is
     // marked required.
     ...(field.kind === 'list' && isKind(of) ? { of: { ...describeField(key, of, types), required: true } } : {}),
-    ...(field.kind === 'group' && typeof fields === 'object' && fields !== null ? { fields: describeFieldSet(fields as Record<string, AnyFieldKind>, types) } : {}),
+    ...(field.kind === 'group' && typeof fields === 'object' && fields !== null ? { fields: describeFieldSet(fields as Record<string, AnyFieldKind>, types, own) } : {}),
     ...(field.kind === 'video' ? { still: still === 'required' ? ('required' as const) : ('optional' as const) } : {}),
     // Only when on: a rich-text field without the option is described exactly as before it existed.
     ...(field.kind === 'richText' && images === true ? { images: true as const } : {}),
@@ -126,14 +155,23 @@ function describeField(key: string, field: AnyFieldKind, types: Types): FieldDes
     ...(field.kind === 'richText' && linkable.length > 0 ? { links: [...linkable] } : {}),
     ...(view ? { view } : {}),
     ...(field.kind === 'list' && firstLabel ? { firstLabel } : {}),
-    ...(field.kind === 'list' && words ? { words: { ...words } } : {}),
+    ...((field.kind === 'list' || field.kind === 'reference') && words ? { words: { ...words } } : {}),
+    ...(field.kind === 'list' && typeof empty === 'string' && empty !== '' ? { empty } : {}),
+    ...(field.kind === 'image' && typeof minWidth === 'number' ? { minWidth } : {}),
+    ...(field.kind === 'image' && typeof minHeight === 'number' ? { minHeight } : {}),
     ...(field.kind === 'image' && frames ? { frames: frames.map(({ label, width, height }) => ({ label, width, height })) } : {}),
     ...(field.kind === 'image' && slot ? { slot: { ...slot } } : {}),
   };
 }
 
-function describeFieldSet(fields: Record<string, AnyFieldKind>, types: Types): FieldDescriptor[] {
-  return Object.entries<AnyFieldKind>(fields).map(([key, field]) => describeField(key, field, types));
+/** What a field is told of the set it is in: the rules across its fields, and each field's label. */
+type Around = { rules: readonly FieldRule[]; labels: Record<string, string> };
+const NOTHING_AROUND: Around = { rules: [], labels: {} };
+
+/** A set of fields (a type's, a group's) with the rules across them: each rule goes to the field it is said at. */
+function describeFieldSet(fields: Record<string, AnyFieldKind>, types: Types, rules: readonly FieldRule[] = []): FieldDescriptor[] {
+  const around: Around = { rules, labels: Object.fromEntries(Object.entries<AnyFieldKind>(fields).map(([key, field]) => [key, field.label])) };
+  return Object.entries<AnyFieldKind>(fields).map(([key, field]) => describeField(key, field, types, around));
 }
 
 /**
@@ -142,7 +180,7 @@ function describeFieldSet(fields: Record<string, AnyFieldKind>, types: Types): F
  * (`linkableTypes`); without any, no rich text offers such a link.
  */
 export function describeFields(type: ContentType, hasPicture: HasPicture = () => false, linkable: readonly string[] = []): FieldDescriptor[] {
-  return describeFieldSet(type.fields, { hasPicture, linkable });
+  return describeFieldSet(type.fields, { hasPicture, linkable }, type.rules);
 }
 
 /** One part of the entry form: its heading (null: none) and the keys of its fields, in order. */

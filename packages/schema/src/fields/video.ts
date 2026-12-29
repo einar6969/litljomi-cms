@@ -1,13 +1,13 @@
 import { z } from 'zod';
 import { canonicalHttpsUrl } from '@litljomi/rich-text';
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 import { FieldProjectionError, type PublicAsset } from '../projection.ts';
 import { image, imageValueSchema, type ImageValue } from './image.ts';
 
 /** Whether a video field's still image must be set before publishing. */
 export type StillOption = 'required' | 'optional';
 
-export interface VideoOptions {
+export interface VideoOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
   /** Default `'optional'`. */
@@ -124,6 +124,7 @@ export function video(o: VideoOptions): VideoField {
     kind: 'video',
     label: o.label,
     required,
+    ...displayOf('video', o),
     still: stillOption,
     draftSchema: () => draftOf(draftBase),
     publishSchema: () => publishOf(publishBase, required),

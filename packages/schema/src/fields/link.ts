@@ -1,10 +1,10 @@
 import { canonicalHref } from '@litljomi/rich-text';
 import { z } from 'zod';
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 import { refSchema, type Ref } from '../ref.ts';
 import { resolveEntry, type EntrySummary } from '../projection.ts';
 
-export interface LinkOptions {
+export interface LinkOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
   entryTypes?: string[];
@@ -36,6 +36,7 @@ export function link(o: LinkOptions): LinkField {
     kind: 'link',
     label: o.label,
     required,
+    ...displayOf('link', o),
     entryTypes: o.entryTypes,
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),

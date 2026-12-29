@@ -148,13 +148,26 @@ describe('saveDraftAction', () => {
 
   it('validates, strips unknown keys, computes the query columns and saves at the type\'s version', async () => {
     const data = { [title]: 'Brauð ársins 2025', notAField: 'x', __proto__x: 1 };
-    await expect(saveDraftAction(ENTRY, 3, data)).resolves.toEqual({ ok: true, version: 4 });
+    const { gapsOf } = await import('@/editor/publish/gaps');
+    // The answer also carries what the publish validator has against the document that was saved (WR-05).
+    await expect(saveDraftAction(ENTRY, 3, data)).resolves.toEqual({ ok: true, version: 4, gaps: gapsOf(TYPE, { [title]: 'Brauð ársins 2025' }) });
     const [call] = state.calls;
     expect(call!.name).toBe('save_draft');
     const args = call!.args as Record<string, unknown>;
     expect(args).toMatchObject({ p_entry_id: ENTRY, p_expected_version: 3, p_schema_version: TYPE.version });
     expect(args.p_data).toEqual({ [title]: 'Brauð ársins 2025' });
     expect(args.p_title).toBe(TYPE.queryColumns({ [title]: 'Brauð ársins 2025' }).title);
+  });
+
+  it('WR-05: the gaps are of the parsed draft that was saved, by code and path only, and a save that fails carries none', async () => {
+    const result = await saveDraftAction(ENTRY, 3, { notAField: 'x' });
+    if (!result.ok) throw new Error('expected a save');
+    const required = Object.entries(TYPE.fields).filter(([, f]) => (f as { required: boolean }).required).map(([key]) => key);
+    // An empty draft lacks every required field, and nothing is said of a key the type does not define.
+    expect(result.gaps?.map((gap) => gap.path[0]).sort()).toEqual([...required].sort());
+    expect(result.gaps?.every((gap) => Object.keys(gap).sort().join() === 'code,path')).toBe(true);
+    state.rpc.save_draft = { error: { code: 'P0001', message: 'version_conflict' } };
+    await expect(saveDraftAction(ENTRY, 3, {})).resolves.toEqual({ ok: false, code: 'version_conflict' });
   });
 
   it('answers invalid, with paths and messages but no values, and does not call save_draft', async () => {

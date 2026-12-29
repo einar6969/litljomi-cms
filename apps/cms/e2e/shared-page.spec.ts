@@ -76,7 +76,7 @@ test('a singleton shown on a shared page: publish and withdrawal confirmed there
   const published = `Kynning ${tag}`;
   await page.getByLabel(INTRO).fill(published);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   const shown = await sitePage('/events');
   expect(shown.status).toBe(200);
@@ -119,7 +119,7 @@ test('a singleton with no site integration: published but not confirmed, in word
 
   await page.getByLabel(SITE_NAME).fill(`Demó ${randomBytes(3).toString('hex')}`);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.liveNothingChecked, CONFIRMED);
   await expect(page.getByTestId('pub-site')).toContainText(t.publish.liveNothingCheckedDetail);
   await expect(await newest(page)).toHaveText(t.editor.history.notChecked);

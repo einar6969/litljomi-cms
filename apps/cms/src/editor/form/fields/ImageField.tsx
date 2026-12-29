@@ -16,15 +16,18 @@ import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { prepareUpload, uploadOriginal } from '../../upload';
 import type { FieldProps } from '../field-registry';
 import { ImageCard } from '../lists/ImageCard';
+import { removedLine, useRemoved } from '../undo';
+import { RemovedLine } from '../UndoLine';
 import { useEditorTenant } from '../tenant-context';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { AltField } from '@/ui/AltField';
-import { fieldHelpId } from '@/ui/Field';
+import { describedByOf, fieldHelpId, FieldNotices } from '@/ui/Field';
+import { tooSmall } from '../guide';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice as NoticeBox, type NoticeTone } from '@/ui/Notice';
 
-type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null };
+type Preview = { url: string; defaultAlt: string | null; focalX: number | null; focalY: number | null; width: number | null; height: number | null };
 
 type Notice = 'uploading' | 'type' | 'size' | 'uploadError' | 'previewError' | 'auth' | 'defaultAltSaved' | 'updateError';
 
@@ -81,6 +84,10 @@ const imageOf = (value: unknown): ImageValue | null => {
  * Replacing an image, by upload or from the library, keeps the alt text this use already has.
  *
  * An image with a fixed place on the site (`slot`) is a card that opens these controls in a panel.
+ *
+ * A field that names the smallest picture its place takes (`minWidth`, `minHeight`) says so when the
+ * file is smaller (MD-13): a notice under the image, from the size the preview's read brings. It
+ * informs and never blocks, and says nothing of a file whose size is not known.
  */
 export function ImageField(props: FieldProps) {
   return props.slot ? <ImageCard {...props} slot={props.slot} /> : <ImageControls {...props} />;
@@ -95,7 +102,7 @@ type ControlsProps = FieldProps & {
   actions?: ReactNode;
 };
 
-export function ImageControls({ id, label, required, help, value, onChange, frames, panel = false, removeLabel, actions }: ControlsProps) {
+export function ImageControls({ id, label, required, help, notices: given = [], value, onChange, frames, minWidth, minHeight, panel = false, removeLabel, actions }: ControlsProps) {
   const tenant = useEditorTenant();
   const image = imageOf(value);
   const ref = image?._ref ?? null;
@@ -110,6 +117,17 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
   alt.current = image?.alt ?? '';
   const libraryButton = useRef<HTMLButtonElement>(null);
   const root = useRef<HTMLFieldSetElement>(null);
+  // WR-15: „Fjarlægja“ here can be taken back, until the field next changes. In a panel the removal is
+  // its owner's to take back (a gallery's list, a card with a fixed place), since the panel closes.
+  const removal = useRemoved(value, onChange);
+  // The button that removed, and the one that took it back, go as they are pressed: the focus stays in
+  // the field, on the way to the library, which is there with an image and without.
+  const refocus = useRef(false);
+  useEffect(() => {
+    if (!refocus.current) return;
+    refocus.current = false;
+    libraryButton.current?.focus();
+  }, [ref]);
   // The focal point belongs to the file: after its save, the line says where the change is (stage 6).
   const fileLine = useFileLine(tenant.id, ref, tenant.autoReleases === true);
 
@@ -134,7 +152,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
       .then((result) => {
         if (!live) return;
         if (result.ok) {
-          setPreview({ url: result.url, defaultAlt: result.defaultAlt, focalX: result.focalX, focalY: result.focalY });
+          setPreview({ url: result.url, defaultAlt: result.defaultAlt, focalX: result.focalX, focalY: result.focalY, width: result.width ?? null, height: result.height ?? null });
           setNotice((n) => (n === 'previewError' ? null : n));
         } else setNotice(noticeFor(result.code, 'previewError'));
       })
@@ -297,6 +315,10 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
       />
     </label>
   );
+  // The picture against its place (MD-13), once its size is known; with what the form itself found.
+  const small = image && preview && preview.width !== null && preview.height !== null ? tooSmall({ minWidth, minHeight }, { width: preview.width, height: preview.height }) : null;
+  const notices = small ? [...given, small] : given;
+  const guide = <FieldNotices id={id} notices={notices} />;
   const detailsHref = (of: ImageValue) => `/t/${encodeURIComponent(tenant.slug)}/assets/${of._ref}`;
   const focal = (of: ImageValue) =>
     preview ? (
@@ -318,6 +340,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
       <AltField
         id={`${id}-alt`}
         name={`${id}-alt`}
+        about={`${id}:${of._ref}`}
         value={of.alt}
         fromLibrary={preview !== null && of.alt === (preview.defaultAlt ?? '')}
         maxLength={MAX_ALT_LENGTH}
@@ -366,7 +389,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
     </NoticeBox>
   ) : null;
   return (
-    <fieldset ref={root} className={panel ? 'fld imgp-set' : 'fld'} aria-describedby={help ? fieldHelpId(id) : undefined}>
+    <fieldset ref={root} className={panel ? 'fld imgp-set' : 'fld'} aria-describedby={describedByOf(id, { help, notices })}>
       <legend className={panel ? 'sr-only' : 'lab mb-1.5'}>{label}</legend>
       {/* The module's help text (FieldKind.help), in Field's help slot and style, under the label. */}
       {help ? (
@@ -380,6 +403,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
           {focal(image)}
           {altField(image)}
           {crops}
+          {guide}
           <div className="imgp-more">
             {actions}
             <a href={detailsHref(image)} target="_blank" rel="noopener" aria-label={t.editor.image.details}>
@@ -405,7 +429,14 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
             <div className="acts">
               {picker}
               {fromLibrary}
-              <Button variant="danger" size="sm" onClick={() => onChange(undefined)}>
+              <Button
+                variant="danger"
+                size="sm"
+                onClick={() => {
+                  refocus.current = true;
+                  removal.remove(removedLine(label));
+                }}
+              >
                 {removeLabel ?? t.editor.image.remove}
               </Button>
               {actions}
@@ -426,9 +457,11 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
           </div>
         </div>
       )}
+      {image && panel ? null : guide}
       {image && panel ? null : said}
       {/* Always in the page, empty until a save, so that its first words are announced. */}
       {image && !panel ? <SavedLine line={fileLine.line} testId={`${id}-line`} inForm /> : null}
+      {panel ? null : <RemovedLine removed={removal.removed} announcement={removal.announcement} onUndone={() => (refocus.current = true)} />}
       {picking ? (
         <LibraryPicker
           mode="one"

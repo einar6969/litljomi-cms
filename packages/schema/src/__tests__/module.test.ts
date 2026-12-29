@@ -15,11 +15,17 @@ describe('newsType', () => {
     const paths = r.success ? [] : r.error.issues.map((i) => i.path[0]).sort();
     expect(paths).toEqual(['date', 'image', 'title']);
   });
-  it('limits title to 200 and excerpt to 400 characters', () => {
+  // WR-03: the limit binds publishing; a draft keeps what is over it, up to the bound of its own.
+  it('limits title to 200 and excerpt to 400 characters on publish, and a draft keeps more', () => {
     const draft = newsType.draftValidator();
-    expect(draft.safeParse({ title: 'x'.repeat(201) }).success).toBe(false);
-    expect(draft.safeParse({ title: 'x'.repeat(200) }).success).toBe(true);
-    expect(draft.safeParse({ excerpt: 'x'.repeat(401) }).success).toBe(false);
+    const published = (data: Record<string, unknown>) => newsType.publishValidator().safeParse({ title: 'T', date: '2027-01-01', image: { _ref: '00000000-0000-4000-8000-000000000001', _kind: 'asset', alt: '' }, ...data });
+    expect(published({ title: 'x'.repeat(201) }).success).toBe(false);
+    expect(published({ title: 'x'.repeat(200) }).success).toBe(true);
+    expect(published({ excerpt: 'x'.repeat(401) }).success).toBe(false);
+    expect(draft.safeParse({ title: 'x'.repeat(201) }).success).toBe(true);
+    expect(draft.safeParse({ title: 'x'.repeat(2001) }).success).toBe(false);
+    expect(draft.safeParse({ excerpt: 'x'.repeat(401) }).success).toBe(true);
+    expect(draft.safeParse({ excerpt: 'x'.repeat(4001) }).success).toBe(false);
     expect(draft.safeParse({ excerpt: 'a\nb' }).success).toBe(true);
   });
   it('uses neutral English labels', () => {

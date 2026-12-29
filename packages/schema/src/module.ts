@@ -110,6 +110,8 @@ export interface StructureItem {
   views?: readonly EntryView[];
   /** On a list: the button that makes an entry, whole („Nýtt verk“), so that the core declines no name. */
   create?: string;
+  /** On a list: what the editor says while it holds no entry, whole („Engin verk ennþá.“). Without it, „Engar færslur ennþá.“ */
+  empty?: string;
   /** On a list: the type's icon, where the editor offers to make one. */
   icon?: EntryIcon;
   /** On a list: `false` leaves it out of the start page's „Ný færsla“. The list's own button and the search still offer it. */
@@ -274,8 +276,9 @@ function checkStructure(m: ModuleManifest): void {
     if (seen.has(item.type)) throw new Error(`structure: type "${item.type}" is listed twice`);
     seen.add(item.type);
     if (blank(item.label)) throw new Error(`structure: type "${item.type}" has no label`);
-    if (item.singleton && (item.views ?? item.create ?? item.icon ?? item.createOnHome) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, create, icon or createOnHome`);
+    if (item.singleton && (item.views ?? item.create ?? item.icon ?? item.createOnHome ?? item.empty) !== undefined) throw new Error(`structure: type "${item.type}" is a single page, so it has no views, create, icon, createOnHome or empty`);
     if (item.create !== undefined && blank(item.create)) throw new Error(`structure: type "${item.type}" has an empty create`);
+    if (item.empty !== undefined && blank(item.empty)) throw new Error(`structure: type "${item.type}" has a blank empty`);
     if (item.icon !== undefined && !ENTRY_ICONS.includes(item.icon)) throw new Error(`structure: type "${item.type}" has an unknown icon "${item.icon}"`);
     if (item.views !== undefined && (item.views.length === 0 || new Set(item.views).size !== item.views.length || item.views.some((view) => !ENTRY_VIEWS.includes(view))))
       throw new Error(`structure: type "${item.type}"'s views must be one or more of ${ENTRY_VIEWS.join(', ')}, each once`);

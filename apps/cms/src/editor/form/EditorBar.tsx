@@ -47,7 +47,7 @@ export function stepsOf(label: string | null, done: boolean): Steps | null {
  * Its text is the state's label, as `displayState` gives it (data-testid "publish-state"); it is
  * announced politely, never as the page's status (the save line is that).
  */
-export function PublicationState({ publication, pill }: { publication: Publication; pill?: PillButton }) {
+export function PublicationState({ publication, pill, instead }: { publication: Publication; pill?: PillButton; instead?: Controls['pill'] }) {
   const { state, label, check } = publication;
   // "Birt á vef" seen to happen on this page: the steps stay, all done, for a moment.
   const [done, setDone] = useState(false);
@@ -119,6 +119,11 @@ export function PublicationState({ publication, pill }: { publication: Publicati
             {label}
           </span>
         </>
+      ) : instead ? (
+        // In place of the last request's state, where that is no longer true of the form (IntroFrame).
+        <StatusBadge tone={instead.tone} data-testid="publish-state" data-tone={instead.tone}>
+          {instead.label}
+        </StatusBadge>
       ) : (
         <StatusBadge tone={state?.tone ?? 'neutral'} check={check === 'draw' && shownDone ? 'still' : check} data-testid="publish-state" data-tone={tone} data-short={short} title={label}>
           {label}
@@ -234,6 +239,11 @@ type BarProps = {
   siteLink: string | null;
   /** An entry of a list: from 1280 px the controls have a column of their own, with the two lines in view (entry.css). */
   column?: boolean;
+  /**
+   * The readiness line (WR-05) for the „Birting“ panel, given what closes the panel before a link goes to
+   * its field; and its sentence for the phone's foot, which opens the panel. Absent when there is none.
+   */
+  readiness?: { line: (leave: () => void) => ReactNode; words: string } | null;
 };
 
 /** From here an entry's controls have their column (docs/design-system.md, "Breakpoints"). */
@@ -251,7 +261,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -270,6 +280,15 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   };
   const menuWrap = useRef<HTMLSpanElement>(null);
   const preview_ = usePreview(preview);
+  // WR-17: a publish pressed in „Birting“ that asks first. The question takes the panel's place, so its
+  // other choice can lead into the form, which the panel would keep inert; and since the button that
+  // was pressed goes with the panel, the question gives the focus back to what opened the panel.
+  const { question } = publication;
+  useEffect(() => {
+    if (question === null || open !== 'publication') return;
+    if (returnTo.current) question.returnFocus.current = returnTo.current;
+    setOpen(null);
+  }, [question, open]);
 
   // The title joins the bar once the heading has left the screen.
   const [scrolled, setScrolled] = useState(false);
@@ -338,7 +357,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     return (
       <>
         {previewButton}
-        <Button variant="primary" disabled={blocked || publication.publishing} onClick={() => void publishNow()}>
+        <Button variant="primary" disabled={blocked || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
       </>
@@ -493,6 +512,14 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   {note.text}
                 </p>
               ) : null}
+              {/* What the draft still lacks, in words; the panel it opens has the way to each (WR-05). */}
+              {readiness ? (
+                <p className="bar-note bar-ready">
+                  <button type="button" className="lnk" aria-haspopup="dialog" onClick={openPublication(summaryButton)}>
+                    {readiness.words}
+                  </button>
+                </p>
+              ) : null}
               <span className="bar-acts">
                 {site.retry ? <span className="bar-retry">{retry}</span> : null}
                 {action('bar-open-btn')}
@@ -515,9 +542,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       {scope?.others}
       {open === 'publication' ? (
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
-          {() => (
+          {(close) => (
             <div className="pub-sheet" ref={sheet}>
               <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} />
+              {readiness?.line(close)}
               <div ref={sheetActs} className="pub-sheet-acts">
                 {action()}
               </div>

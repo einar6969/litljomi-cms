@@ -1,5 +1,5 @@
 export { refSchema, type Ref, type RefKind } from './ref.ts';
-export type { FieldKind, FieldOptionOverrides } from './field-kind.ts';
+export type { FieldDisplayOptions, FieldKind, FieldOptionOverrides, FieldRule, HelpWhen } from './field-kind.ts';
 export {
   FieldProjectionError,
   ProjectionError,
@@ -25,7 +25,7 @@ export {
   type Versioned,
 } from './upcast.ts';
 export { extendType, type ExtendOptions } from './extend-type.ts';
-export { text, type TextOptions, type TextField } from './fields/text.ts';
+export { draftLimit, text, type TextFormat, type TextOptions, type TextField, type TextTarget } from './fields/text.ts';
 export { date, type DateOptions } from './fields/date.ts';
 export { datetime, type DateTimeOptions } from './fields/datetime.ts';
 export { number, type NumberOptions, type NumberField } from './fields/number.ts';

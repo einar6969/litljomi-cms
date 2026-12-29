@@ -5,10 +5,12 @@ import { unstable_rethrow } from 'next/navigation';
 import { cache, type ReactElement } from 'react';
 import { entryRowId, isEntryId } from '@/editor/entry-url';
 import { describeFields, formSections } from '@/editor/form/descriptors';
+import { titleInHeading } from '@/editor/form/title-in-heading';
 import { CurrentEntryForm } from '@/editor/form/CurrentEntryForm';
 import type { FormShortcut } from '@/editor/form/ImageShortcut';
 import { imageAnchor } from '@/editor/form/lists/image-anchor';
 import { OutdatedDraft } from '@/editor/form/OutdatedDraft';
+import { gapsOf } from '@/editor/publish/gaps';
 import { IntroNotOpen, StartIntro } from '@/editor/form/StartIntro';
 import { TrashedEntry } from '@/editor/form/TrashedEntry';
 import { readHistory } from '@/editor/revisions';
@@ -121,6 +123,9 @@ async function readForm({ tenant, type, client, userId, loaded, restored }: Edit
     titleKey: type.preview.title,
     initialData: storedData(entry),
     initialVersion: entry.draft_version,
+    // What the publish validator has against the draft as this page read it (WR-05): the readiness
+    // line's first word, before any save of the form has answered. Null when it is not known.
+    initialGaps: gapsOf(type, storedData(entry)),
     published,
     publishedVersion: entry.published_draft_version ?? null,
     sameAsPublished: entry.status === 'published' && entry.draft_version !== entry.published_draft_version,
@@ -215,10 +220,7 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
     </Link>
   );
   if (form) {
-    // The title is the page's heading, edited in place, when it is one line of text; a single page
-    // keeps its name as its heading, and its title field stays in the form.
-    const titleField = form.fields.find((f) => f.key === type.preview.title);
-    const titleInHeading = !singleton && titleField?.kind === 'text' && !titleField.multiline;
+    const inHeading = titleInHeading(form.fields, type.preview.title, singleton);
     return (
       <>
         {singleton ? <TopBar title={tenant.name} /> : null}
@@ -231,8 +233,8 @@ export async function entryEditor({ tenant, type, client, userId, loaded, restor
             trashable={!singleton}
             back={{ href: backTo, label: list ? list.label : singleton ? tenant.name : listLabel, name: backName, home: singleton && !list }}
             frame={singleton ? 'page' : 'entry'}
-            fixedHeading={titleInHeading ? undefined : singleton ? listLabel : type.label}
-            sections={formSections(type, titleInHeading ? type.preview.title : '')}
+            fixedHeading={inHeading ? undefined : singleton ? listLabel : type.label}
+            sections={formSections(type, inHeading ? type.preview.title : '')}
             columns={type.columns}
             workspace={workspace && { ...workspace, current: type.name }}
             shortcuts={shortcuts}

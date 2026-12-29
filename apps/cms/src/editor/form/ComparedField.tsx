@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { t } from '@/i18n/is';
+import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import type { FieldDescriptor } from './descriptors';
 import { captionOf, imageChanges, imagesDiffer, imagesLine, isPictures, lostLines, markChanges, valueText, type ImageChanges } from './version-differences';
@@ -14,11 +15,36 @@ const r = t.editor.resolve;
 type Files = Compared['files'];
 
 /**
+ * TM-13: what „Sækja bara þennan reit“ is for one field. `ready`: it can be pressed. `off`: not now
+ * (edits are being saved, the comparison is read again, a restore runs). `done`: it was pressed, and the
+ * field is in the form. `gone`: the field refers to something deleted, and is not offered.
+ */
+export type FieldFetch = { state: 'ready'; run: () => void } | { state: 'off' | 'done' | 'gone' };
+
+/**
+ * The button that puts one field of the version into the form, under that field. Off or done, it
+ * keeps its place and the focus and does nothing. In place of it, for a field that refers to something
+ * deleted, the sentence that says why there is none.
+ */
+export function FetchField({ label, fetch }: { label: string; fetch: FieldFetch | null }) {
+  if (fetch === null) return null;
+  if (fetch.state === 'gone') return <p className="vc-note" data-testid="field-fetch-gone">{h.fetchGone}</p>;
+  const done = fetch.state === 'done';
+  const words = done ? h.fetched : h.fetchField;
+  return (
+    <Button variant="quiet" size="sm" className="vc-fetch" data-testid="field-fetch" aria-label={`${words}: ${label}`} aria-disabled={fetch.state !== 'ready' || undefined} onClick={fetch.state === 'ready' ? fetch.run : undefined}>
+      <Icon name={done ? 'check' : 'restore'} />
+      {words}
+    </Button>
+  );
+}
+
+/**
  * One field that differs: the version's value over the other side's, with what differs marked in both.
  * `other`: what the other side is called. `onSite`: it is the version proven to be on the site, so the
  * count of a list's pictures, and what is marked in it, may speak of „á vefnum“.
  */
-export function ComparedField({ field, a, b, other, onSite, compared }: { field: FieldDescriptor; a: unknown; b: unknown; other: string; onSite: boolean; compared: Compared }) {
+export function ComparedField({ field, a, b, other, onSite, compared, fetch = null }: { field: FieldDescriptor; a: unknown; b: unknown; other: string; onSite: boolean; compared: Compared; fetch?: FieldFetch | null }) {
   const refs = refsOf(a);
   const theirs = refsOf(b).images;
   const changes = imageChanges(refs.images, theirs);
@@ -37,6 +63,7 @@ export function ComparedField({ field, a, b, other, onSite, compared }: { field:
       {marks.format ? <p className="vc-note">{h.formatDiffers}</p> : null}
       {documentIs('trashed') ? <p className="vc-note">{h.fileTrashed}</p> : null}
       {documentIs('gone') ? <p className="vc-note">{h.fileGone}</p> : null}
+      <FetchField label={field.label} fetch={fetch} />
     </section>
   );
 }
@@ -196,7 +223,7 @@ function Marked({ parts, old = false }: { parts: Segment[]; old?: boolean }) {
 }
 
 /** What a restore takes from one field of the draft: what was done to its pictures and its order, and its text as it is now, the unpublished words marked. */
-export function LostField({ field, compared }: { field: FieldDescriptor; compared: Compared }) {
+export function LostField({ field, compared, fetch = null }: { field: FieldDescriptor; compared: Compared; fetch?: FieldFetch | null }) {
   const draft = compared.draft[field.key];
   const newest = compared.newest.data[field.key];
   const [text, was] = [valueText(field, draft, compared.entries), valueText(field, newest, compared.entries)];
@@ -223,6 +250,7 @@ export function LostField({ field, compared }: { field: FieldDescriptor; compare
             {([mine]) => <Marked parts={mine!} />}
           </LongText>
         )}
+        <FetchField label={field.label} fetch={fetch} />
       </dd>
     </div>
   );

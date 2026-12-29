@@ -3,6 +3,7 @@
 // arrange-workspace) with no site, so a publish ends at „Enginn vefur tengdur“. One test, since each
 // part builds on the content of the one before it.
 import { randomBytes } from 'node:crypto';
+import { getModule } from '../src/modules/registry';
 import type { Page, Route } from '@playwright/test';
 import { t } from '../src/i18n/is';
 import { arrangeWorkspace } from './support/console-admin';
@@ -23,6 +24,19 @@ const state = (page: Page) => intro(page).getByTestId('publish-state');
 const publish = (page: Page) => intro(page).getByRole('button', { name: 'Birta inngang' });
 const saved = (page: Page) => expect(intro(page).getByRole('status')).toHaveText(t.editor.saved, SAVED);
 const side = (page: Page) => page.locator('aside.side');
+/** The module's own words for a list with nothing in it (`empty` on its item in the navigation). */
+function emptyWords(type: string): string {
+  const find = (nodes: readonly unknown[]): string | undefined => {
+    for (const node of nodes as readonly { type?: string; empty?: string; items?: readonly unknown[] }[]) {
+      const found = node.type === type ? node.empty : node.items && find(node.items);
+      if (found) return found;
+    }
+    return undefined;
+  };
+  const words = find(getModule('tort')?.structure ?? []);
+  if (!words) throw new Error(`no words for an empty list of ${type}`);
+  return words;
+}
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
 /** Creates an entry of the type from its list, named, and goes back to the list. */
@@ -53,7 +67,7 @@ test('an introduction above its list, and two lists in one place', async ({ page
     await tabs.getByRole('link', { name: 'Aðrir starfsmenn' }).click();
     await page.waitForURL('**/t/tort/staff');
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aðrir starfsmenn');
-    await expect(page.getByText(t.entries.empty)).toBeVisible();
+    await expect(page.getByText(emptyWords('staff'))).toBeVisible();
     await expect(side(page).getByRole('link', { name: 'Starfsfólk' })).toHaveAttribute('aria-current', 'page');
     await page.goBack();
     await page.getByRole('link', { name: `Lögmaður ${run}` }).click();

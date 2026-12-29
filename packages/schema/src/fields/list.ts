@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { definedOnly, publishOf, type FieldKind, type FieldOptionOverrides } from '../field-kind.ts';
+import { definedOnly, displayOf, publishOf, type FieldDisplayOptions, type FieldKind, type FieldOptionOverrides } from '../field-kind.ts';
 import { FieldProjectionError } from '../projection.ts';
 
-export interface ListOptions {
+export interface ListOptions extends FieldDisplayOptions {
   label: string;
   /** A required list needs at least one item on publish. */
   required?: boolean;
@@ -27,6 +27,11 @@ export interface ListOptions {
    * („Velja verk“). Without them it speaks of „færsla“.
    */
   words?: ListWords;
+  /**
+   * What the editor says while the list holds nothing, whole, in the module's words („Engin slagorð
+   * enn.“). Without it: „Engin atriði enn.“ For the lists that say so: lines, and items in boxes.
+   */
+  empty?: string;
 }
 
 /** Whole phrases, so that no name is ever declined by the core. */
@@ -53,6 +58,7 @@ export type ListField<T = unknown, P = unknown> = Omit<FieldKind<ListItem<T>[], 
   view?: ListView;
   firstLabel?: string;
   words?: ListWords;
+  empty?: string;
   withOptions(o: FieldOptionOverrides): ListField<T, P>;
 };
 
@@ -79,6 +85,9 @@ function assertView(of: FieldKind<any, any>, o: ListOptions): void {
   if (o.firstLabel !== undefined && o.view !== 'lines') throw new Error("list: firstLabel is only for view 'lines'");
   if (o.words !== undefined && o.view !== 'cards') throw new Error("list: words are only for view 'cards'");
   if (o.words !== undefined && Object.values(o.words).some((word) => typeof word !== 'string' || word.trim() === '')) throw new Error('list: a word is blank');
+  if (o.empty !== undefined && (typeof o.empty !== 'string' || o.empty.trim() === '')) throw new Error('list: empty is blank; leave it out instead');
+  // An item has no fields beside it: a line that depends on one belongs on a field of a group.
+  if (of.helpWhen !== undefined) throw new Error('list: an item field cannot have helpWhen (an item has no sibling fields); put it on a field of a group');
   if (o.view === undefined) return;
   if (!Object.hasOwn(VIEW_KIND, o.view)) throw new Error(`list: unknown view "${String(o.view)}"`);
   if (of.kind !== VIEW_KIND[o.view]) throw new Error(`list: view "${o.view}" is for a list of ${VIEW_KIND[o.view]} fields, not ${of.kind}`);
@@ -123,12 +132,14 @@ export function list<T, P>(of: FieldKind<T, P>, o: ListOptions): ListField<T, P>
     kind: 'list',
     label: o.label,
     required,
+    ...displayOf('list', o),
     of,
     min: o.min,
     max: o.max,
     ...(o.view ? { view: o.view } : {}),
     ...(o.firstLabel ? { firstLabel: o.firstLabel } : {}),
     ...(o.words ? { words: o.words } : {}),
+    ...(o.empty ? { empty: o.empty } : {}),
     draftSchema: () => draftBase.nullish() as unknown as z.ZodType<ListItem<T>[] | null | undefined>,
     publishSchema: () => publishOf(publishArray as unknown as z.ZodType<ListItem<T>[]>, required),
     project: (v, ctx) =>

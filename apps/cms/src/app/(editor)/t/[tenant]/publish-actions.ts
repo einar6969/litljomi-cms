@@ -2,9 +2,16 @@
 
 import { after } from 'next/server';
 import { z } from 'zod';
-import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError } from '@/editor/server/entry-context';
+import { isSingleton } from '@litljomi/cms-schema';
+import { describeFields, formSections } from '@/editor/form/descriptors';
+import { titleInHeading } from '@/editor/form/title-in-heading';
+import { findingsOf } from '@/editor/publish/checks';
+import { anchor, byReadingOrder, locate, type Place } from '@/editor/publish/places';
+import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError, type EntryContext } from '@/editor/server/entry-context';
+import { readEntryDetail } from '@/editor/server/entry-detail';
 import { entrySiteLink, readSiteBase } from '@/editor/server/site-link';
 import { createEditorClient } from '@/lib/supabase/server';
+import { getModule } from '@/modules/registry';
 import { triggerWorker } from '@/lib/worker-trigger';
 
 // Publish and unpublish (spec §6.1; plan Task 25, decisions 9 and 37.8). Every export here is an
@@ -19,9 +26,29 @@ const draftVersion = z.number().int().min(1).max(2_147_483_647);
 const requestId = z.uuid();
 
 export type PublishError = 'invalid' | 'auth' | 'version_conflict' | 'tenant_inactive' | 'not_published' | 'error';
-export type PublishActionResult = { requestId: string } | { error: PublishError };
+/** One place the editor is asked about: its top-level field, its name („Dagskrá 2: Titill“), and the way to it in the form. */
+export type AskedPlace = { key: string; name: string; itemKeys: string[]; controlId: string; count: number };
+/**
+ * „Ask first“ (WR-17): nothing was requested. The saved draft at `version` holds a placeholder in each
+ * of `places`, the first of them in the form's order of reading (`MAX_ASKED_PLACES` at most; `more`
+ * counts the rest); a request that names this version as confirmed publishes it.
+ */
+export type PublishAsk = { ask: 'placeholder'; version: number; places: AskedPlace[]; more: number };
+/** What a withdrawal and a send again answer: a request made, or why none was. */
+export type RequestResult = { requestId: string } | { error: PublishError };
+/** What a publish answers: the same, or the question that was asked first. */
+export type PublishActionResult = RequestResult | PublishAsk;
+
+/** The most places a question names: enough to see what it is about, and an answer that stays small. */
+const MAX_ASKED_PLACES = 20;
+
+/** The longest item key the app writes (the list field's draft validator). A place names its items' keys, so a longer one, saved past the app, is not repeated in the answer. */
+const MAX_ITEM_KEY_LENGTH = 64;
 
 type RpcAnswer = { data: unknown; error: ApiError | null; status?: number };
+type Client = Awaited<ReturnType<typeof createEditorClient>>;
+
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** A failed request call: the codes the panel has its own text for, else the generic error. */
 function errorOf(error: ApiError, status: number | undefined): PublishError {
@@ -35,16 +62,20 @@ function errorOf(error: ApiError, status: number | undefined): PublishError {
  * trigger with `after()` (decision 9). A trigger that fails is logged; the per-minute sweep picks
  * the request up (§6.1).
  */
-async function request(
+async function request<Stopped = never>(
   id: string,
-  call: (client: Awaited<ReturnType<typeof createEditorClient>>, entry: string) => PromiseLike<RpcAnswer>,
+  call: (client: Client, entry: string) => PromiseLike<RpcAnswer>,
   failure: (error: ApiError, status: number | undefined) => PublishError = errorOf,
-): Promise<PublishActionResult> {
+  first?: (client: Client, context: EntryContext) => Promise<Stopped | { error: PublishError } | null>,
+): Promise<RequestResult | Stopped> {
   try {
     const client = await createEditorClient();
     if (!(await hasSession(client))) return { error: 'auth' };
     const context = await loadEntryContext(client, id);
     if (!context) return { error: 'error' };
+    // What is asked or refused before anything is requested: then no request is made at all.
+    const stopped = await first?.(client, context);
+    if (stopped) return stopped;
     const result = await call(client, context.entryId);
     if (result.error) return { error: failure(result.error, result.status) };
     const created = requestId.safeParse(result.data);
@@ -64,15 +95,70 @@ async function request(
 }
 
 /**
+ * The one ask-first step (WR-17; the first of `editor/publish/checks.ts`): the saved draft at the
+ * version to be published, read with the editor's own session, is looked over, and when it has findings
+ * the editor is asked instead of a request being made. Null: nothing to ask, go on.
+ *
+ * - **It is advisory.** It refuses nothing and the database knows nothing of it: a caller that names the
+ *   version as confirmed, or calls `api.request_publish` itself, publishes as before.
+ * - **What is checked is what would be published.** A draft's data never changes within a version, the
+ *   request is bound to this version, and the worker commits only a draft still at it (§6.2). A draft at
+ *   another version is not looked at: the request answers that itself, as it always has.
+ * - **A draft that cannot be read is not published unasked:** the request is answered as not sent.
+ * - A draft of an older schema is left to the worker, which refuses it as outdated.
+ */
+async function askFirst(client: Client, context: EntryContext, version: number): Promise<PublishAsk | { error: PublishError } | null> {
+  const read = await readEntryDetail(client, context.entryId, context.tenantId);
+  if (read.error) return { error: authOrError({ error: read.error, status: read.status }) };
+  const draft = read.data;
+  if (!draft || draft.draft_version !== version || draft.schema_version !== context.type.version) return null;
+  const data = isObject(draft.data) ? draft.data : {};
+  const fields = describeFields(context.type);
+  const findings = findingsOf(data, fields);
+  // The form's order of reading, as the entry's page draws it: the title first where it is the heading,
+  // then the sections' fields. Within a field the findings are in that order already, and the sort keeps
+  // it. Only the places that are named are then located.
+  const titleKey = context.type.preview.title;
+  const module_ = getModule(context.tenantSlug);
+  const inHeading = titleInHeading(fields, titleKey, module_ !== undefined && isSingleton(module_, context.type.name));
+  const order = [...(inHeading ? [titleKey] : []), ...formSections(context.type, inHeading ? titleKey : '').flatMap((part) => part.keys)];
+  const compare = byReadingOrder((key) => order.indexOf(key));
+  const top = (finding: (typeof findings)[number]): Pick<Place, 'key' | 'order'> => ({ key: String(finding.path[0]), order: [] });
+  findings.sort((a, b) => compare(top(a), top(b)));
+  const places: AskedPlace[] = [];
+  for (const finding of findings.slice(0, MAX_ASKED_PLACES)) {
+    const steps = anchor(finding.path, data);
+    const place = steps === null ? null : locate(fields, steps, data);
+    // Every finding is in a field the descriptors gave it; one that cannot be placed, or whose item's key is too long to repeat, is still asked about, by its field.
+    if (place === null || place === 'gone' || place.itemKeys.some((key) => key.length > MAX_ITEM_KEY_LENGTH)) {
+      const field = fields.find((f) => f.key === finding.path[0]);
+      if (field) places.push({ key: field.key, name: field.label, itemKeys: [], controlId: `field-${field.key}`, count: finding.count });
+    } else places.push({ key: place.key, name: place.name, itemKeys: place.itemKeys, controlId: place.controlId, count: finding.count });
+  }
+  return places.length > 0 ? { ask: 'placeholder', version, places, more: Math.max(0, findings.length - MAX_ASKED_PLACES) } : null;
+}
+
+/**
  * Requests publication of the draft version the editor last saw (`expectedDraftVersion`, the
  * autosave's version). A draft that moved on is `version_conflict` here or `superseded` at the
  * worker (review focus 3).
+ *
+ * Before the request, the saved draft is looked over for what an editor is asked about first
+ * (`askFirst`); with findings the answer is `ask`, and nothing is requested. `confirmedVersion` is the
+ * draft version the editor was asked about and chose to publish: only when it is this very version is
+ * the question skipped, so a draft saved since is asked about afresh.
  */
-export async function requestPublishAction(entryIdArg: string, expectedDraftVersion: number): Promise<PublishActionResult> {
-  const args = z.object({ id: entryId, version: draftVersion }).safeParse({ id: entryIdArg, version: expectedDraftVersion });
+export async function requestPublishAction(entryIdArg: string, expectedDraftVersion: number, confirmedVersion?: number): Promise<PublishActionResult> {
+  const args = z
+    .object({ id: entryId, version: draftVersion, confirmed: draftVersion.optional() })
+    .safeParse({ id: entryIdArg, version: expectedDraftVersion, confirmed: confirmedVersion });
   if (!args.success) return { error: 'invalid' };
-  return request(args.data.id, (client, entry) =>
-    client.rpc('request_publish', { p_entry_id: entry, p_expected_draft_version: args.data.version }),
+  const { version, confirmed } = args.data;
+  return request(
+    args.data.id,
+    (client, entry) => client.rpc('request_publish', { p_entry_id: entry, p_expected_draft_version: version }),
+    errorOf,
+    confirmed === version ? undefined : (client, context) => askFirst(client, context, version),
   );
 }
 
@@ -80,7 +166,7 @@ export async function requestPublishAction(entryIdArg: string, expectedDraftVers
  * Requests withdrawal of the entry from the tenant's sites (§6.2: never refused because of
  * references). An entry that is not published, with no publish in flight, is `not_published` (M5-01).
  */
-export async function requestUnpublishAction(entryIdArg: string): Promise<PublishActionResult> {
+export async function requestUnpublishAction(entryIdArg: string): Promise<RequestResult> {
   const args = entryId.safeParse(entryIdArg);
   if (!args.success) return { error: 'invalid' };
   return request(args.data, (client, entry) => client.rpc('request_unpublish', { p_entry_id: entry }));
@@ -95,7 +181,7 @@ export async function requestUnpublishAction(entryIdArg: string): Promise<Publis
  * an entry that is not published. Every refusal but a lost session and an inactive tenant reads as the
  * request not sent ('error'): the controls say „Ekki tókst að senda beiðnina“ and change nothing.
  */
-export async function requestRedeliverAction(entryIdArg: string, publishedVersion: number): Promise<PublishActionResult> {
+export async function requestRedeliverAction(entryIdArg: string, publishedVersion: number): Promise<RequestResult> {
   const args = z.object({ id: entryId, version: draftVersion }).safeParse({ id: entryIdArg, version: publishedVersion });
   if (!args.success) return { error: 'invalid' };
   return request(

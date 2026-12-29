@@ -242,7 +242,8 @@ export default async function EntryListPage({ params, searchParams }: Props) {
         {rows.length === 0 && !filtered ? (
           <div className="card empty">
             <Cloud />
-            <p>{t.entries.empty}</p>
+            {/* The module's own words for its empty list, where it has them (SI-07). */}
+            <p>{item?.empty ?? t.entries.empty}</p>
             {create}
           </div>
         ) : (

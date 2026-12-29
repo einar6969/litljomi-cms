@@ -18,9 +18,11 @@ describe('defineType', () => {
     expect(t.publishValidator().safeParse({ title: 'abc' }).success).toBe(true);
   });
 
-  it('still checks types and limits on draft', () => {
+  // WR-03: a draft keeps a text over its publication limit, up to the wider bound of its own.
+  it('still checks types on draft, and a bound of its own on length', () => {
     expect(t.draftValidator().safeParse({ title: 5 }).success).toBe(false);
-    expect(t.draftValidator().safeParse({ title: 'abcdef' }).success).toBe(false);
+    expect(t.draftValidator().safeParse({ title: 'abcdef' }).success).toBe(true);
+    expect(t.draftValidator().safeParse({ title: 'a'.repeat(2001) }).success).toBe(false);
     expect(t.draftValidator().safeParse({ title: null }).success).toBe(true);
   });
 

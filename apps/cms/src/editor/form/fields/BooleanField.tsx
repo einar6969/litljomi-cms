@@ -1,7 +1,7 @@
 'use client';
 
 import { t } from '@/i18n/is';
-import { describedByOf, FieldGroup, fieldErrorId, fieldHelpId } from '@/ui/Field';
+import { describedByOf, FieldGroup, FieldNotices, fieldErrorId, fieldHelpId } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
 
 type Choice = { key: string; label: string; value: boolean | undefined };
@@ -16,7 +16,7 @@ export function BooleanField(props: FieldProps) {
   return props.required ? <YesNo {...props} /> : <Switch {...props} />;
 }
 
-function Switch({ id, label, help, value, onChange }: FieldProps) {
+function Switch({ id, label, help, notices, value, onChange }: FieldProps) {
   // A stored value that is not a boolean is off, and named in an error until the switch is used.
   const error = value !== undefined && value !== null && typeof value !== 'boolean' ? t.editor.invalidStored : null;
   const on = value === true;
@@ -42,12 +42,13 @@ function Switch({ id, label, help, value, onChange }: FieldProps) {
           className="switch"
           aria-checked={on}
           aria-labelledby={labelId}
-          aria-describedby={describedByOf(id, { help, error })}
+          aria-describedby={describedByOf(id, { help, notices, error })}
           onClick={() => onChange(!on)}
         >
           <span aria-hidden="true" />
         </button>
       </div>
+      {notices ? <FieldNotices id={id} notices={notices} /> : null}
       {error ? (
         <span id={fieldErrorId(id)} role="alert" className="err">
           {error}
@@ -57,7 +58,7 @@ function Switch({ id, label, help, value, onChange }: FieldProps) {
   );
 }
 
-function YesNo({ id, label, required, value, onChange }: FieldProps) {
+function YesNo({ id, label, required, help, notices, value, onChange }: FieldProps) {
   const current = typeof value === 'boolean' ? value : undefined;
   // A stored value that is not a boolean selects no choice and is named in an error.
   const error = value !== undefined && value !== null && typeof value !== 'boolean' ? t.editor.invalidStored : null;
@@ -66,7 +67,7 @@ function YesNo({ id, label, required, value, onChange }: FieldProps) {
     { key: 'no', label: t.editor.boolean.no, value: false },
   ];
   return (
-    <FieldGroup id={id} label={label} required={required} error={error} describedBy={describedByOf(id, { error })}>
+    <FieldGroup id={id} label={label} required={required} help={help} notices={notices} error={error} describedBy={describedByOf(id, { help, notices, error })}>
       <div className="seg">
         {choices.map((choice) => (
           <label key={choice.key}>

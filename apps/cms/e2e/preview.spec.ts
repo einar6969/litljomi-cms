@@ -36,7 +36,7 @@ test('Forskoða shows the draft on the demo site in draft mode; visitors keep th
   const published = `Birtur viðburður ${tag}`;
   const draft = `Uppkast viðburðar ${tag}`;
   const { entryId, slug } = await newDemoEvent(page, published);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
 
   // A draft change, saved but not published.

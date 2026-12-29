@@ -54,7 +54,7 @@ test.describe('A10: editor fixes from the probe', () => {
     test.setTimeout(10 * 60_000);
     await ensureDemoSite(page);
     await newDemoEvent(page, `Breytingar ${run()}`);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
 
     // Opening the published entry: the page reads the status on the server and the panel opens with
@@ -81,7 +81,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await expect(state(page)).toHaveText(t.publish.changed, CONFIRMED);
 
     // Published again, it is live; then taken down so later specs do not see it.
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
     await unpublishFromBar(page);
     await expect(state(page)).toHaveText(t.publish.removed, CONFIRMED);
@@ -96,7 +96,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await newDemoEvent(page, `Vísar í óbirt ${run()}`);
     await pickReference(page, page, RELATED, target);
     await saved(page);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toHaveText(`${t.publish.invalid} ${RELATED}`, CONFIRMED);
     // R16: the strip names the field with a link to it, and the field says what is wrong.
     const strip = page.getByTestId('publish-refusal');
@@ -116,7 +116,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await videos.getByRole('textbox', { name: t.editor.video.title, exact: true }).fill('Myndband');
     await saved(page);
     // And no start date, which the type requires.
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     const strip = page.getByTestId('publish-refusal');
     await expect(strip).toContainText(t.publish.refusal.countMany.replace('{n}', '2'), CONFIRMED);
     await expect(strip.getByRole('link')).toHaveText(['Start date', 'Program']);
@@ -130,7 +130,7 @@ test.describe('A10: editor fixes from the probe', () => {
     await page.getByLabel('Start date').fill('2026-12-01');
     await videos.getByRole('button', { name: t.editor.list.remove.replace('{item}', 'Video 1') }).click();
     await saved(page);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(strip).toHaveCount(0, CONFIRMED);
     // Taken down, so later specs do not see it.
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
@@ -188,7 +188,7 @@ test.describe('A10: editor fixes from the probe', () => {
       await page.getByLabel('Introduction').fill('x');
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       await expect(page.getByRole('status')).toBeInViewport();
-      await expect(page.getByRole('button', { name: t.publish.publish })).toBeInViewport();
+      await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toBeInViewport();
     });
   }
 
@@ -197,6 +197,6 @@ test.describe('A10: editor fixes from the probe', () => {
     await page.setViewportSize({ width: 1023, height: 700 });
     await createEvent(page);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight / 2));
-    await expect(page.getByRole('button', { name: t.publish.publish })).toBeInViewport();
+    await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toBeInViewport();
   });
 });

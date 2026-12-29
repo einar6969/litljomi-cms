@@ -114,6 +114,9 @@ describe('the start page’s actions for a waiting entry', () => {
     loaded: true,
     siteRow: null,
     publishNow: vi.fn(async () => {}),
+    question: null,
+    confirmQuestion: vi.fn(),
+    dismissQuestion: vi.fn(),
     redeliverNow: vi.fn(async () => {}),
     unpublishNow: vi.fn(async () => {}),
     ...patch,
@@ -149,6 +152,26 @@ describe('the start page’s actions for a waiting entry', () => {
     await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/x" version={5} publishedVersion={5} />));
     expect(container.querySelector('[role="status"]')?.textContent).toBe(t.publish.notConfirmedRetrying);
     expect(container.querySelectorAll('button')).toHaveLength(0);
+    vi.doUnmock('@/editor/publish/use-publication');
+  });
+
+  it('WR-17: ask there too when a publish asks first, and the other choice opens the entry at the first place', async () => {
+    vi.resetModules();
+    const confirmQuestion = vi.fn();
+    const asked = publication({
+      changed: true,
+      confirmQuestion,
+      question: { id: 1, version: 5, more: 0, returnFocus: { current: null }, places: [{ key: 'body', name: 'Meginmál', itemKeys: [], controlId: 'field-body', count: 2 }] },
+    });
+    vi.doMock('@/editor/publish/use-publication', () => ({ usePublication: () => asked }));
+    const { PendingActions } = await import('../home/PendingActions');
+    await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/t/x/news/abc" version={5} publishedVersion={4} />));
+    const dialog = document.querySelector<HTMLElement>('[data-testid="placeholder-question"]')!;
+    expect(dialog.textContent).toContain('Meginmál');
+    const open = [...dialog.querySelectorAll('a')].find((a) => a.textContent === t.publish.placeholder.open)!;
+    expect(open.getAttribute('href')).toBe('/t/x/news/abc#field-body');
+    await act(async () => [...dialog.querySelectorAll('button')].find((b) => b.textContent === t.publish.placeholder.confirm)!.click());
+    expect(confirmQuestion).toHaveBeenCalledOnce();
     vi.doUnmock('@/editor/publish/use-publication');
   });
 

@@ -65,7 +65,7 @@ test.describe('entries', () => {
     await ensureDemoSite(page);
     const title = `Rusl ${run()}`;
     const { entryId, slug } = await newDemoEvent(page, title);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(publishState(page)).toHaveText(t.publish.live, CONFIRMED);
 
     // „Eyða" asks first, and says a published entry is taken off the site.
@@ -91,7 +91,7 @@ test.describe('entries', () => {
     // An old link (its slug) opens a page that says it is in the trash, with no form.
     await page.goto(`/t/demo/event/${slug}`);
     await expect(page.getByTestId('trashed-entry')).toContainText(d.entry.inTrash);
-    await expect(page.getByRole('button', { name: t.publish.publish })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toHaveCount(0);
     await expect(page.getByLabel('Title')).toHaveCount(0);
     await shots(page, 'trashed-entry');
 

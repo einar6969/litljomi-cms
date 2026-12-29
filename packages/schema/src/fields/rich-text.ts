@@ -1,8 +1,8 @@
 import { fileLinkRefs, projectRichText, richTextDocSchema, type ProjectedRichTextDoc, type RichTextDoc } from '@litljomi/rich-text';
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 import { resolveAsset, resolveEntry, resolveFile } from '../projection.ts';
 
-export interface RichTextOptions {
+export interface RichTextOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
   /**
@@ -31,6 +31,7 @@ export function richText(o: RichTextOptions): RichTextField {
     kind: 'richText',
     label: o.label,
     required,
+    ...displayOf('richText', o),
     // Only when on, so a field without the option is exactly what it was before the option existed.
     ...(o.images === true ? { images: true as const } : {}),
     ...(o.documents === true ? { documents: true as const } : {}),

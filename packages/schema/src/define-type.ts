@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import type { FieldKind } from './field-kind.ts';
-import { assertFields, fieldShapes } from './field-set.ts';
+import type { FieldKind, FieldRule } from './field-kind.ts';
+import { assertFields, assertGuidance, fieldShapes } from './field-set.ts';
 import { assertVersioning, upcast, type Transform } from './upcast.ts';
 
 export type AnyFieldKind = FieldKind<any, any>;
@@ -43,6 +43,12 @@ export interface TypeDefinition<F extends Record<string, AnyFieldKind>> {
    * editor only; `defineModule` checks that each leads to an image field of a singleton.
    */
   shortcuts?: readonly TypeShortcut[];
+  /**
+   * Rules across the type's own fields, as data: an end date not before its start, say. The editor
+   * says one as a notice under the field it names; none refuses a save or a publication. For the
+   * editor only, as `sections` is; every key must be a field of the type (`assertGuidance`).
+   */
+  rules?: readonly FieldRule[];
 }
 
 /** A link from one form to an image field of another singleton (`TypeDefinition.shortcuts`). */
@@ -111,6 +117,7 @@ export function defineType<F extends Record<string, AnyFieldKind>>(d: TypeDefini
     throw new Error(`defineType: type "${d.name}" is ordered manually and has a field named "${MANUAL_ORDER}"`);
   }
   assertSections(d.name, d.fields, d.sections);
+  assertGuidance(`defineType: type "${d.name}"`, d.fields, d.rules);
   for (const { after, label } of d.shortcuts ?? []) {
     if (!Object.hasOwn(d.fields, after)) throw new Error(`defineType: type "${d.name}" has a shortcut after "${after}", which is not a field`);
     if (typeof label !== 'string' || label.trim() === '') throw new Error(`defineType: type "${d.name}" has a shortcut without a label`);

@@ -49,6 +49,7 @@ const REQUEST = '00000000-0000-4000-8000-0000000000d1';
 const TENANT_ID = '00000000-0000-4000-8000-0000000000f1';
 // Module and type names come from the registry, not from this test (no slug literals in core).
 const registry = await import('@/modules/registry');
+const { describeFields, formSections } = await import('@/editor/form/descriptors');
 const module_ = registry.modules[0]!;
 const SLUG = module_.tenant;
 const TYPE = module_.types[0]!;
@@ -79,7 +80,11 @@ describe('requestPublishAction', () => {
       { table: 'entry_list', filters: [['id', ENTRY]] },
       { table: 'my_tenants', filters: [['id', TENANT_ID]] },
     ]);
-    expect(state.calls).toEqual([{ name: 'request_publish', args: { p_entry_id: ENTRY, p_expected_draft_version: 7 } }]);
+    // The saved draft is read first, with the same session, for what an editor is asked about (WR-17).
+    expect(state.calls).toEqual([
+      { name: 'entry_detail_by_id', args: { p_entry_id: ENTRY } },
+      { name: 'request_publish', args: { p_entry_id: ENTRY, p_expected_draft_version: 7 } },
+    ]);
     // Only the request ID goes to the worker, and only after the response (decision 9).
     expect(state.triggered).toEqual([]);
     expect(state.after).toHaveLength(1);
@@ -148,6 +153,130 @@ describe('requestPublishAction', () => {
   it('a database error reading the entry is the generic error', async () => {
     state.tables.entry_list = { error: { code: 'XX000', message: 'boom' } };
     await expect(requestPublishAction(ENTRY, 3)).resolves.toEqual({ error: 'error' });
+  });
+});
+
+describe('requestPublishAction asks first about a placeholder (WR-17)', () => {
+  const TEXT = Object.entries(TYPE.fields).find(([, f]) => (f as { kind: string }).kind === 'text')!;
+  const [KEY, FIELD] = TEXT as [string, { label: string }];
+  const draft = (data: Record<string, unknown>, version = 7, schema = TYPE.version) => ({
+    data: { tenant_id: TENANT_ID, type: TYPE.name, slug: null, data, schema_version: schema, draft_version: version, published_draft_version: null, first_published_at: null, status: 'draft' },
+  });
+  const requested = () => state.calls.filter((call) => call.name === 'request_publish');
+
+  it('asks instead of requesting when the saved draft holds XX, and says where', async () => {
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XX' });
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({
+      ask: 'placeholder',
+      version: 7,
+      places: [{ key: KEY, name: FIELD.label, itemKeys: [], controlId: `field-${KEY}`, count: 1 }],
+      more: 0,
+    });
+    // Nothing was requested, and the worker was not told of anything.
+    expect(requested()).toEqual([]);
+    expect(state.after).toEqual([]);
+  });
+
+  // Every type of every registered module, with its form as the entry's page draws it.
+  const types = registry.modules.flatMap((module) => module.types.map((type) => ({ module, type, fields: describeFields(type) })));
+  const open = ({ module, type }: (typeof types)[number], data: Record<string, unknown>) => {
+    state.tables.entry_list = { data: { id: ENTRY, tenant_id: TENANT_ID, type: type.name } };
+    state.tables.my_tenants = { data: { id: TENANT_ID, slug: module.tenant, status: 'active' } };
+    state.rpc.entry_detail_by_id = { data: { ...draft(data).data, type: type.name, schema_version: type.version } };
+  };
+  const HOLDS: Record<string, unknown> = { text: 'XX', image: { alt: 'XX' }, richText: { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'XX' }] }] } };
+
+  it("names the places in the form's order of reading, not the type's definition order", async () => {
+    // Two fields that the type's sections show the other way round than it defines them.
+    const found = types.flatMap((of) => {
+      const form = formSections(of.type, of.type.preview.title).flatMap((part) => part.keys);
+      const able = of.fields.filter((f) => f.kind in HOLDS && form.includes(f.key));
+      const pair = able.flatMap((a, i) => able.slice(i + 1).map((b) => [a, b] as const)).find(([a, b]) => form.indexOf(a.key) > form.indexOf(b.key));
+      return pair ? [{ of, pair }] : [];
+    })[0]!;
+    const [defined, shownFirst] = found.pair;
+    open(found.of, { [defined.key]: HOLDS[defined.kind], [shownFirst.key]: HOLDS[shownFirst.kind] });
+    const answer = await requestPublishAction(ENTRY, 7);
+    expect('ask' in answer && answer.places.map((place) => place.key)).toEqual([shownFirst.key, defined.key]);
+  });
+
+  // The app's draft validator limits an item's key to 64 characters; a draft saved past the app need not.
+  it('names only the field where an item on the way has a longer key than the app writes, so the answer stays small', async () => {
+    const found = types.flatMap((of) => of.fields.filter((f) => f.kind === 'list' && f.of !== undefined && f.of.kind in HOLDS).map((list) => ({ of, list })))[0]!;
+    open(found.of, { [found.list.key]: [{ _key: 'k'.repeat(10_000), value: HOLDS[found.list.of!.kind] }] });
+    const answer = await requestPublishAction(ENTRY, 7);
+    expect('ask' in answer && answer.places).toEqual([{ key: found.list.key, name: found.list.label, itemKeys: [], controlId: `field-${found.list.key}`, count: 1 }]);
+    expect(JSON.stringify(answer).length).toBeLessThan(1_000);
+  });
+
+  it('names the first 20 places and counts the rest', async () => {
+    const found = types.flatMap((of) => of.fields.filter((f) => f.kind === 'list' && f.of !== undefined && f.of.kind in HOLDS).map((list) => ({ of, list })))[0]!;
+    const items = Array.from({ length: 30 }, (_, n) => ({ _key: `k${n}`, value: HOLDS[found.list.of!.kind] }));
+    open(found.of, { [found.list.key]: items });
+    const answer = await requestPublishAction(ENTRY, 7);
+    if (!('ask' in answer)) throw new Error('not asked');
+    expect(answer.places).toHaveLength(20);
+    expect([answer.places[0]!.itemKeys, answer.places[19]!.itemKeys]).toEqual([['k0'], ['k19']]);
+    expect(answer.more).toBe(10);
+  });
+
+  it('publishes exactly as before once the editor has confirmed this very version', async () => {
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XX' });
+    await expect(requestPublishAction(ENTRY, 7, 7)).resolves.toEqual({ requestId: REQUEST });
+    // The same request as an unasked publish makes, and no read of the draft at all.
+    expect(state.calls).toEqual([{ name: 'request_publish', args: { p_entry_id: ENTRY, p_expected_draft_version: 7 } }]);
+    await runAfter();
+    expect(state.triggered).toEqual([REQUEST]);
+  });
+
+  it('a confirmation of another version is none: a draft saved since is asked about afresh', async () => {
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XX' }, 8);
+    await expect(requestPublishAction(ENTRY, 8, 7)).resolves.toMatchObject({ ask: 'placeholder', version: 8 });
+    expect(requested()).toEqual([]);
+  });
+
+  it('asks nothing of a draft without one, and never of an address', async () => {
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'Opnar XXI. öld, sjá https://x.is/XX' });
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ requestId: REQUEST });
+    expect(requested()).toHaveLength(1);
+  });
+
+  it('does not judge a draft at another version or of an older schema: the request and the worker answer those', async () => {
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'XX' }, 9);
+    state.rpc.request_publish = { error: { code: 'P0001', message: 'version_conflict' } };
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ error: 'version_conflict' });
+    state.rpc.request_publish = { data: REQUEST };
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'XX' }, 7, TYPE.version - 1);
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ requestId: REQUEST });
+  });
+
+  it("holds the draft to the entry's tenant: another tenant's row is read as none", async () => {
+    state.rpc.entry_detail_by_id = { data: { ...draft({ [KEY]: 'XX' }).data, tenant_id: '00000000-0000-4000-8000-0000000000f2' } };
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ requestId: REQUEST });
+  });
+
+  it('never publishes unasked a draft it could not read: the request is not sent', async () => {
+    state.rpc.entry_detail_by_id = { error: { code: '57014', message: 'canceling statement due to statement timeout' } };
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ error: 'error' });
+    state.rpc.entry_detail_by_id = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
+    await expect(requestPublishAction(ENTRY, 7)).resolves.toEqual({ error: 'auth' });
+    expect(requested()).toEqual([]);
+    expect(state.after).toEqual([]);
+  });
+
+  it('rejects a malformed confirmation before any database call', async () => {
+    for (const confirmed of [0, 1.5, '7', {}, 2 ** 31]) {
+      await expect(requestPublishAction(ENTRY, 7, confirmed as number)).resolves.toEqual({ error: 'invalid' });
+    }
+    expect(state.queries).toEqual([]);
+    expect(state.calls).toEqual([]);
+  });
+
+  it('a withdrawal and a send again ask nothing', async () => {
+    state.rpc.entry_detail_by_id = draft({ [KEY]: 'XX' });
+    await expect(requestUnpublishAction(ENTRY)).resolves.toEqual({ requestId: REQUEST });
+    await expect(requestRedeliverAction(ENTRY, 7)).resolves.toEqual({ requestId: REQUEST });
+    expect(state.calls.map((call) => call.name)).toEqual(['request_unpublish', 'request_redeliver']);
   });
 });
 

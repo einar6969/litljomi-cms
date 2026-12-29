@@ -63,7 +63,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await expect(state(page)).toHaveText(t.publish.none);
   await expect(site(page)).toContainText(c.notOnSite);
   await expect(draft(page)).toContainText(c.neverPublished);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(ON_THE_WAY);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   // Confirmed and nothing to publish: „Staðfest“, „Engar óbirtar breytingar“, and „Opna á vef“ in
@@ -94,7 +94,7 @@ test('publish, edit and republish, then unpublish a demo event, each confirmed o
   await expect(draft(page)).toContainText(t.publish.changed);
   await expect(site(page).locator('.pub-mark')).toHaveText(c.confirmed);
   await expect(openOnSite(page)).toHaveCount(0);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).not.toHaveText(t.publish.live);
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   const secondHash = await currentHash(entryId);
@@ -147,7 +147,7 @@ test("a phone's foot: one line about the site and the action, and „Birting“ 
   test.setTimeout(5 * 60_000);
   await ensureDemoSite(page);
   await newDemoEvent(page, `Viðburður ${randomBytes(3).toString('hex')}`);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   await page.setViewportSize({ width: 375, height: 812 });
 
@@ -204,7 +204,7 @@ test("„Reyna aftur“ only where the system gave up on a delivery: hidden with
   await ensureDemoSite(page);
   await newDemoEvent(page, `Viðburður ${randomBytes(3).toString('hex')}`);
   const asked = Date.now();
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   // The site gave up on it: the status the page reads says what 24 hours of failed checks leave
   // (retries exhausted, the site not confirmed). Only the browser's read is changed; nothing on the stack.

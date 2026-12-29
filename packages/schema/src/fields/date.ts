@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 
-export interface DateOptions {
+export interface DateOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
 }
@@ -23,6 +23,7 @@ export function date(o: DateOptions): FieldKind<string, string> {
     kind: 'date',
     label: o.label,
     required,
+    ...displayOf('date', o),
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),
     project: (v) => v ?? null,
