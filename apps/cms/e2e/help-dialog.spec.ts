@@ -177,9 +177,11 @@ test.describe('with the switch on', () => {
     await form(page).getByRole('button', { name: r.send }).click();
     await expect(form(page).getByRole('button', { name: r.sending })).toBeDisabled();
     await expect(box(page)).not.toBeEditable();
-    // Twice: Chromium lets a second Escape through a page that refused the first.
-    await page.keyboard.press('Escape');
-    await page.keyboard.press('Escape');
+    // The button that was pressed is disabled now, so the focus has left it for the page, where the dialog's
+    // own key handler hears nothing; and Chromium lets a second Escape through a page that refused the first.
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    for (let n = 0; n < 3; n++) await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeVisible();
     await page.mouse.click(2, 2);
     await expect(dialog(page).getByRole('button', { name: t.app.helpDialog.close })).toBeDisabled();
     await dialog(page).getByTestId('help-guide').click({ force: true });

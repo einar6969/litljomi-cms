@@ -206,6 +206,31 @@ describe('while a request is on its way', () => {
     expect(dialog()).toBeNull();
   });
 
+  // The pressed button is disabled while it sends, so the focus falls to the page and Escape is not the
+  // dialog's to hear: the browser would close it by itself, whatever the page's own lock says.
+  it('Escape pressed outside it is stopped too, and only then', async () => {
+    await sending();
+    const press = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(press()).toBe(true);
+    await act(async () => done({ ok: false, code: 'send_failed' }));
+    expect(press()).toBe(false);
+  });
+
+  it('a browser that closes it all the same finds it opened again', async () => {
+    await sending();
+    await act(async () => {
+      dialog().removeAttribute('open');
+      dialog().dispatchEvent(new Event('close'));
+    });
+    expect(dialog().hasAttribute('open')).toBe(true);
+    await act(async () => done({ ok: false, code: 'send_failed' }));
+    expect(dialog().textContent).toContain(r.failed);
+  });
+
   it('the link to the help page is held back too, and leads there again once the answer has come', async () => {
     await sending();
     const native = vi.fn();
