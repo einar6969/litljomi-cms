@@ -1,4 +1,5 @@
 import { clearLeftUnsaved } from './left-unsaved';
+import { clearSavedVersions } from './seen-versions';
 
 /**
  * The tab's copy of an entry's unsaved changes (M2-17, spec §4.4: "a failed save keeps local state
@@ -128,6 +129,7 @@ let channel: BroadcastChannel | null = null;
 function notifySignedOut(): void {
   clearUnsavedCopies();
   clearLeftUnsaved();
+  clearSavedVersions();
   for (const listener of [...signOutListeners]) {
     try {
       listener();

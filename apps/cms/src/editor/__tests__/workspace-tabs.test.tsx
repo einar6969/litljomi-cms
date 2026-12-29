@@ -16,7 +16,7 @@ vi.mock('@/editor/form/EntryForm', () => ({ EntryForm }));
 const { OthersWait, useWorkspacePages, WorkspaceTabs } = await import('../form/WorkspaceTabs');
 const { FormLink, LeavingProvider } = await import('../form/leaving');
 const { CurrentEntryForm } = await import('../form/CurrentEntryForm');
-const { noteSave, noteVersion } = await import('../seen-versions');
+const { clearSavedVersions, noteSave, noteSavedVersion, noteVersion, SAVED_KEY_PREFIX } = await import('../seen-versions');
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const USER = '00000000-0000-4000-8000-0000000000b1';
@@ -256,6 +256,23 @@ describe('CurrentEntryForm', () => {
     await act(async () => void vi.advanceTimersByTime(6000));
     expect(container.querySelector('button')!.textContent).toBe(t.editor.reload);
     vi.useRealTimers();
+  });
+  it('reads a page again that a reload brought from before the save the page before it heard of, and only once', async () => {
+    // What that page left in the tab; its memory went with it.
+    sessionStorage.setItem(`${SAVED_KEY_PREFIX}reloaded`, '6');
+    await form('reloaded', 5);
+    expect(text()).toBe(t.singleton.opening);
+    expect(router.refresh).toHaveBeenCalledOnce();
+    await form('reloaded', 6);
+    expect(text()).toBe('form 6');
+    // Taken as it was read: a server that really holds an older draft is not asked for ever.
+    expect(sessionStorage.getItem(`${SAVED_KEY_PREFIX}reloaded`)).toBeNull();
+  });
+  it('keeps the version of an answered save in the tab until sign-out', () => {
+    noteSavedVersion('kept', 7);
+    expect(sessionStorage.getItem(`${SAVED_KEY_PREFIX}kept`)).toBe('7');
+    clearSavedVersions();
+    expect(sessionStorage.getItem(`${SAVED_KEY_PREFIX}kept`)).toBeNull();
   });
   it('stays open while its own saves move the version on', async () => {
     await form('open', 3);
