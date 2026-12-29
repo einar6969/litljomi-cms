@@ -1340,6 +1340,24 @@ export const is = {
     notConfigured: 'Tölfræðin er ekki tengd enn.',
     failed: 'Ekki tókst að sækja tölfræðina. Reyndu aftur eftir smástund.',
   },
+  // Phase V, increment 4 (SV-02), DRAFT for Einar's batch: the help page (`/t/<tenant>/help`) and the
+  // ways to it. The page's heading is `app.help`; its own text, which is long, is in i18n/help.ts.
+  help: {
+    // The page: the label over its list of anchors, then the headings of its parts. `here` stands
+    // over a module's note beside a task, `site` over its notes that belong to no task.
+    index: 'Á þessari síðu',
+    tasks: 'Leiðbeiningar',
+    here: 'Á þessum vef',
+    site: 'Um þennan vef',
+    contact: 'Hafa samband',
+    included: 'Hvað er innifalið',
+    // The quiet link from a screen to the task it concerns (ui/HelpLink; in an entry, an item of
+    // „Meira“), and its name where it opens in a new tab, beside the work in hand.
+    link: 'Leiðbeiningar',
+    linkNewTab: 'Leiðbeiningar (opnast í nýjum flipa)',
+    // The help dialog's link to the page.
+    guide: 'Leiðbeiningar um vefstjórnina',
+  },
   notFound: {
     title: 'Síðan fannst ekki',
     back: 'Á forsíðu',

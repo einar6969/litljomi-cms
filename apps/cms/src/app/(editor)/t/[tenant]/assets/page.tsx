@@ -20,6 +20,7 @@ import { t } from '@/i18n/is';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
+import { HelpLink } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
@@ -132,6 +133,8 @@ export default async function LibraryPage({ params, searchParams }: Props) {
               {filesLine(summary.files)}
               {summary.unused > 0 ? ` · ${unusedLine(summary.unused)}` : null} · {formatBytes(summary.bytes)}
               <span className="lib-drop-hint"> · {t.library.dropHint}</span>
+              {' · '}
+              <HelpLink topic="library" />
             </p>
           )}
         </PageHeader>

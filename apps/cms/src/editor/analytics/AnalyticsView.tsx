@@ -4,6 +4,7 @@ import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from
 import { StatusTabs } from '@/editor/StatusTabs';
 import { t } from '@/i18n/is';
 import { CONTACT_EVENTS, DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Source } from '@/lib/analytics/range';
+import { HelpLink } from '@/ui/HelpLink';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
@@ -165,7 +166,9 @@ export function AnalyticsView({ tenantSlug, initialRange, result, requestedAt }:
   return (
     <>
       <PageHeader title={t.analytics.title} actions={<StatusTabs label={t.analytics.ranges} tabs={tabs} joined />}>
-        <p className="lede">{t.analytics.lede}</p>
+        <p className="lede">
+          {t.analytics.lede} <HelpLink topic="analytics" />
+        </p>
       </PageHeader>
       {/* `data-tip-bounds`: the totals' (i) tooltips keep inside the figures' column. `data-first`: nothing read yet, so the placeholders' shimmer waits (stats.css). */}
       <div

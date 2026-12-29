@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { linkButtonClasses } from './Button';
 import { Dialog } from './Dialog';
+import { HelpPageLink } from './HelpLink';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
 
@@ -76,6 +77,7 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
     <Dialog title={d.title} icon={{ name: 'lifeBuoy' }} describedBy={bodyId} returnFocus={returnFocus} onClosed={onClose} className="help-dialog" testId="help-dialog">
       {() => (
         <div className="help-dialog-body">
+          <HelpPageLink />
           <p id={bodyId}>{d.body}</p>
           <div className="help-dialog-address">
             <code ref={address}>{email}</code>

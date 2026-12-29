@@ -8,6 +8,7 @@ import { t } from '@/i18n/is';
 import { formatDayMonth } from '@/lib/icelandic-date';
 import { Button } from '@/ui/Button';
 import { Field, describedByOf } from '@/ui/Field';
+import { HelpLink } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { Menu, MenuItem } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
@@ -189,6 +190,11 @@ export function SiteCard({ tenant, name, mark, url, you, list }: SiteCardProps) 
       {status('header')}
       {list === null ? <Notice tone="error">{t.editors.loadFailed}</Notice> : <People list={list} you={you} disabled={!hydrated || busy} onResend={resend} onCancel={cancel} />}
       {status('lists')}
+      {list === null ? null : (
+        <p className="acct-guide">
+          <HelpLink topic="editors" />
+        </p>
+      )}
     </section>
   );
 }

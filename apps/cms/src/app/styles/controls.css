@@ -1227,6 +1227,16 @@
     background: var(--hover);
   }
 
+  /* An item that is a link to another page (ui/Menu `MenuLink`): the arrow of a new tab at its end. */
+  .menu-link {
+    text-decoration: none;
+  }
+
+  .menu-link > .ic:last-child {
+    margin-left: auto;
+    color: var(--ink-muted);
+  }
+
   /* An icon on a quiet square, before the words of what can be made or gone to. */
   .icon-tile {
     flex: none;

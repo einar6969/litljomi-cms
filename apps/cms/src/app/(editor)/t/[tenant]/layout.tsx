@@ -9,6 +9,7 @@ import { t } from '@/i18n/is';
 import { currentUser } from '@/lib/auth/session';
 import { accountHref, currentTenant, isActive } from '@/lib/tenant';
 import { getAnalyticsWebsiteId, getModule } from '@/modules/registry';
+import { HelpPageProvider } from '@/ui/HelpLink';
 import { Notice } from '@/ui/Notice';
 import { Shell } from '@/ui/Shell';
 import { Sidebar } from '@/ui/Sidebar';
@@ -45,21 +46,25 @@ export default async function TenantLayout({ children, params }: Props) {
     </Suspense>
   ) : null;
   const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, analytics }} siteLink={siteLink} sections={sections} creates={creates} account={account} signOut={signOut} />;
+  // The help page (SV-02) is one of the tenant's pages, so a suspended tenant has none to link to.
+  const help = active ? `/t/${encodeURIComponent(tenant.slug)}/help` : null;
   return (
-    <Shell sidebar={sidebar}>
-      {active ? (
-        children
-      ) : (
-        <>
-          <TopBar title={tenant.name} />
-          <main className="page">
-            <Notice as="div" tone="warning">
-              <h1 className="text-xl">{t.tenant.inactive}</h1>
-              <p>{t.tenant.inactiveBody}</p>
-            </Notice>
-          </main>
-        </>
-      )}
-    </Shell>
+    <HelpPageProvider href={help}>
+      <Shell sidebar={sidebar}>
+        {active ? (
+          children
+        ) : (
+          <>
+            <TopBar title={tenant.name} />
+            <main className="page">
+              <Notice as="div" tone="warning">
+                <h1 className="text-xl">{t.tenant.inactive}</h1>
+                <p>{t.tenant.inactiveBody}</p>
+              </Notice>
+            </main>
+          </>
+        )}
+      </Shell>
+    </HelpPageProvider>
   );
 }
