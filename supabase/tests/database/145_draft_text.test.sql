@@ -11,7 +11,7 @@
 --   6. Isolation: another tenant's member, a non-member, a revoked editor, a platform admin at aal2, anon.
 begin;
 \ir _helpers.sql
-select plan(82);
+select plan(85);
 
 select tests.seed();
 
@@ -97,11 +97,15 @@ select is(private.extract_text(jsonb_build_object('a', '10' || chr(160) || 'kr. 
 select is(private.extract_text(jsonb_build_object('body', jsonb_build_object('type', 'doc', 'content',
     (select jsonb_agg(tests.para('lína ' || g) order by g) from generate_series(1, 6000) g)))),
   (select string_agg('lína ' || g, E'\n' order by g) from generate_series(1, 6000) g), 'the order of a document of 6,000 paragraphs holds');
--- Every string of a document is in the text or is one of those left out: against the recursive path.
+-- Every string of a document is in the text or is one of those left out: against the recursive path. A
+-- string that stands in an array by itself is one: a list's items are objects, so no field stores it.
 select is_empty($$
-  select x from jsonb_path_query(jsonb_build_object('t', 'aa', 'l', '[{"_key": "k", "value": ["bb", {"deep": "cc"}]}]'::jsonb), 'strict $.** ? (@.type() == "string")') as x
-  where x #>> '{}' not in ('k') and strpos(private.extract_text(jsonb_build_object('t', 'aa', 'l', '[{"_key": "k", "value": [{"x": "bb"}, {"deep": "cc"}]}]'::jsonb)), x #>> '{}') = 0 $$,
+  with d (doc) as (values ('{"t": "aa", "l": [{"_key": "kk", "value": [{"x": "bb"}, {"deep": "cc"}, "dd"]}]}'::jsonb))
+  select x from d, jsonb_path_query(d.doc, 'strict $.** ? (@.type() == "string")') as x
+  where x #>> '{}' not in ('kk', 'dd') and strpos(private.extract_text(d.doc), x #>> '{}') = 0 $$,
   'nothing else is left out');
+select is(private.extract_text('{"t": "aa", "l": [{"_key": "kk", "value": [{"x": "bb"}, {"deep": "cc"}, "dd"]}]}'), E'bb\ncc\naa',
+  'and those are: an item''s key, and a string that is an item of an array by itself');
 
 -- ---------------------------------------------------------------------------
 -- 3. The triggers.
@@ -237,6 +241,13 @@ select is(char_length(tests.line('samfellt')), 160, 'a line without a space is c
 select ok(tests.line('samfellt') like '…%samfellt%…', '… with the match in it');
 select is(tests.line('byrjun'), 'byrjun' || repeat(' orð', 38) || '…', 'from the line''s start, only its end is cut');
 select ok(tests.line('endir') like '…%orð endir', 'to its end, only its start');
+-- At the limit: 60 characters before the match are shown whole, 61 are cut.
+select tests.act_as_owner();
+select tests.entry_with('c932', 'labak', 'Mörk', jsonb_build_object('a', repeat('ab ', 20) || 'sextíu'), 'line');
+select tests.entry_with('c933', 'labak', 'Mörk', jsonb_build_object('a', repeat('cd ', 20) || 'ystrax'), 'line');
+select tests.act_as(tests.persona('editor_labak'));
+select is(tests.line('sextíu'), repeat('ab ', 20) || 'sextíu', '60 characters before the match: the line is whole');
+select is(tests.line('strax'), '…' || repeat('cd ', 19) || 'ystrax', '61: it is cut, at the start of the text too');
 select ok(char_length(tests.line(repeat('orð ', 45) || 'orð')) <= 160, 'a question longer than the line is cut too');
 select tests.act_as_owner();
 select tests.entry_with('c931', 'labak', 'Brot', jsonb_build_object('a', repeat('İ', 90) || ' punktur'), 'line');

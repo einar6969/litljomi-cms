@@ -13,9 +13,10 @@
 --   4. api.search_entries: the one way to search it. SECURITY INVOKER, the caller's own membership
 --      asked for first; at most 20 entries, each with at most one short line around the match.
 --
--- **What is text.** Every string value in the document but: rich text's node and mark types; `_ref`,
--- `_kind` and `_key`; a string directly under `href` or `url`; and a value that is exactly an ISO date
--- or date-time. `defineType` and `group` refuse a text, select or date field named type, href or url
+-- **What is text.** Every string that is the value of a key, but: rich text's node and mark types;
+-- `_ref`, `_kind` and `_key`; a string directly under `href` or `url`; and a value that is exactly an ISO
+-- date or date-time. A string that stands in an array by itself is not text: no field stores one, since a
+-- list's items are objects with their value under a key. `defineType` and `group` refuse a text, select or date field named type, href or url
 -- (packages/schema, field-set.ts), so no field is left out by its name. A select's stored value is in
 -- the text as it is stored: its label is the module's, which the database doesn't know.
 --
@@ -272,13 +273,14 @@ begin
       v_folded := pg_catalog.lower(v_row.body);
       v_body := case when pg_catalog.char_length(v_folded) = pg_catalog.char_length(v_row.body) then v_row.body else v_folded end;
       v_at := pg_catalog.strpos(v_folded, v_query);
-      -- Before the match, back to the start of its line or to a space within the limit.
+      -- Before the match, back to the start of its line or to a space within the limit. One character
+      -- more is read, to know whether the line goes on.
       v_from := greatest(v_at - c_before - 1, 1);
       v_head := pg_catalog.substr(v_body, v_from, v_at - v_from);
       v_cut_head := false;
       if pg_catalog.strpos(v_head, E'\n') > 0 then
         v_head := pg_catalog.split_part(v_head, E'\n', -1);
-      elsif v_from > 1 then
+      elsif pg_catalog.char_length(v_head) > c_before then
         v_cut_head := true;
         v_space := pg_catalog.strpos(v_head, ' ');
         v_head := case when v_space > 0 then pg_catalog.substr(v_head, v_space + 1) else pg_catalog.right(v_head, c_before) end;
