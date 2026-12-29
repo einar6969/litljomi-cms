@@ -2,7 +2,7 @@
 
 Every known opportunity to improve Litljómi CMS for the people who use it: 103 records in eight domains, from two discovery reviews made on 28 December 2026. This is the single reference for evaluating and choosing product work. It is not a roadmap, and **nothing in it authorizes work.**
 
-**Einar set the dispositions** on 28 and 29 December 2026. A record still marked Open is undecided; the only ones are in the CK domain. Pursue in part names what is chosen and what becomes of the rest. Set aside means kept for one of three initiatives of their own, neither deferred nor rejected: Editorial Intelligence & Assistance (all of CK), Content Lifecycle & Freshness (part of TM, and ST-09), and Data Resilience, Portability & Business Continuity (SV-07). Pursue means the opportunity belongs in the product; it does not start the work (decision 113). The choice is Einar's, recorded in the last column of each table: Pursue, Explore further, Set aside, Studio practice, Defer or Reject. A decision that follows from a record is written in [decisions.md](decisions.md) as any other, and the record's disposition is changed in the same change. The section "Independent assessment" is advice from the review and decides nothing.
+**Einar set the dispositions** on 28 and 29 December 2026. A record still marked Open is undecided; the only ones are in the CK domain. Pursue in part names what is chosen and what becomes of the rest. Set aside means kept for one of three initiatives of their own, neither deferred nor rejected: Editorial Intelligence & Assistance (all of CK, the texts in ST-02, and NR-10), Content Lifecycle & Freshness (part of TM, and ST-09), and Data Resilience, Portability & Business Continuity (SV-07, SI-03, and the written note in SI-16). Pursue means the opportunity belongs in the product; it does not start the work (decision 113). The choice is Einar's, recorded in the last column of each table: Pursue, Explore further, Set aside, Studio practice, Defer or Reject. A decision that follows from a record is written in [decisions.md](decisions.md) as any other, and the record's disposition is changed in the same change. The section "Independent assessment" is advice from the review and decides nothing.
 
 What binds is unchanged by this document: the Guarantees in [architecture.md](architecture.md), Einar's decisions in [decisions.md](decisions.md), and the rules in `CLAUDE.md`. Where a record touches one, its row says so, and the ruling comes before the work. What is true of the product now is in [status.md](status.md); this page says what it could become.
 
@@ -189,7 +189,7 @@ Twelve records about the people around an entry: reviewers without accounts, col
 
 Eleven records about help, communication and the relationship. Several may belong outside the CMS, as a practice of the studio.
 
-**The mail principle** (Einar, 2026-12-29): the CMS mails someone only about the outcome of something they started themselves, when they would otherwise miss it. No summaries, no news of what colleagues did, no settings for it. Approved under it: a failed scheduled publication or withdrawal (TM-01, TM-02), a publish still unconfirmed after an hour and its resolution (SV-04), a reviewer’s answer (PP-01), and a request received (SV-01). Any other mail is a new decision; decision 94’s ruling against a general notification system stands.
+**The mail principle** (Einar, 2026-12-29): the CMS mails someone only about the outcome of something they started themselves, when they would otherwise miss it. No summaries, no news of what colleagues did, no settings for it. Approved under it: a failed scheduled publication or withdrawal (TM-01, TM-02), a publish still unconfirmed after an hour and its resolution (SV-04), a reviewer’s answer (PP-01), and a request received (SV-01). It is about notifications: mail for signing in, invitations (94) and alerts to the operator are as they were. Any other mail is a new decision; decision 94’s ruling against a general notification system stands.
 
 | ID | Opportunity | Need and benefit | Evidence and sources | Value · Effort | Bears on it | Disposition |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -346,7 +346,7 @@ The records fall into six groups by weight. The grouping follows two tests: does
 | View | Records | Why |
 | --- | --- | --- |
 | Evidence first | SV-11, SV-10 | Most High ratings in this inventory rest on reasoning. These two are cheap and re-rank everything else |
-| Small, verified, and needing no ruling | WR-01, WR-03, WR-04, WR-05 (the readiness line), WR-08, WR-10, WR-12, WR-13, WR-17, NV-01, NV-02, ST-02 (the buttons), SV-01 (the context), TM-13, MD-06, MD-07, and OB-01 to OB-05 | Each is days of work and most are verified deficiencies. None was found to touch a Guarantee or an earlier decision. Each still needs Einar’s disposition, and its wording his approval |
+| Small, verified, and needing no ruling | WR-01, WR-03, WR-04, WR-05 (the readiness line), WR-08, WR-10, WR-12, WR-13, WR-17, NV-01, NV-02, ST-02 (the buttons), SV-01 (the context), TM-13, MD-06, MD-07, and OB-01 to OB-05 | Each is days of work and most are verified deficiencies. None was found to touch a Guarantee or an earlier decision. The wording of each needs Einar’s approval |
 | The strongest new capabilities | MD-01, TM-03 with TM-04, CK-01 with CK-02, ST-01, CK-06, NV-06, MD-09, PP-05, PP-08, TM-08, MD-10, ST-03, TM-05, CK-03 | They open the dimensions the product lacks: truth over time, the sub-editor’s checks, material coming in, people, continuity |
 | Valuable, and waiting on a ruling of Einar’s | TM-01, TM-02, PP-01, PP-03, CK-12 and with it CK-10 and CK-13, SV-04, SV-05, SV-07, NV-04, PP-06, PP-12, SV-03, WR-16, CK-09, MD-12, TM-06, TM-09, PP-10, MD-02 with MD-03, ST-05 | Each touches a Guarantee, an earlier decision, money, or mail to clients. The ruling comes before any estimate is worth making |
 | Test cheaply before believing | CK-07, MD-04, ST-08, ST-09, ST-06, ST-07 | Each rests on a hypothesis that an hour of checking would settle |
@@ -381,7 +381,7 @@ Every numbered finding in both reports is represented: 124 inside a record and o
 | **Opportunity records** | **103** |
 | Small observations kept (OB) | 7 |
 | Design rules kept (RL) | 7 |
-| Advice against, kept as open (NR) | 11 |
+| Advice against (NR) | 11 |
 | Secondary ideas from the research streams (SI) | 16 |
 | Open questions kept | 9 |
 
