@@ -222,7 +222,7 @@ const SCREENS: Record<string, Screen> = {
   // WR-05: the readiness line of a draft without pictures, opened to its gaps: in the column at 1440,
   // and at 375 in „Birting“, which the foot's line opens.
   'entry-readiness': {
-    path: ({ draft }) => `/project/${draft}`,
+    path: ({ bare }) => `/project/${bare}`,
     open: async (page) => {
       const foot = page.locator('.bar-ready').getByRole('button');
       if (await foot.isVisible()) await foot.click();
@@ -262,7 +262,8 @@ const SCREENS: Record<string, Screen> = {
     path: ({ refused }) => `/project/${refused}`,
     serial: true,
     open: async (page) => {
-      await openCompared(page, TEXT);
+      // Each width fetches from a version of its own: what one has fetched, the other is not offered.
+      await openCompared(page, (page.viewportSize()?.width ?? 0) < 1024 ? PICTURES : TEXT);
       const panel = page.getByTestId('history-panel');
       await panel.getByTestId('field-fetch').first().click();
       await expect(panel.getByTestId('version-comparison')).toHaveAttribute('aria-busy', 'false');
