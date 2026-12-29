@@ -24,7 +24,7 @@ import { refOf, useReferenceOptions, type ReferenceValue } from './use-reference
  * once for all the form's fields that ask together, and nothing is claimed of a reference before they
  * are there: one they then don't hold is said to be gone, and stays until the editor decides.
  */
-export function ReferenceCards({ id, label, required, value, onChange, of, min, max, words: given }: FieldProps) {
+export function ReferenceCards({ id, label, required, value, onChange, of, min, max, words: given, help, notices }: FieldProps) {
   const tenant = useEditorTenant();
   const words = given ?? t.editor.cards.words;
   const list = useListItems<ReferenceValue>({ value, onChange, max, label: of?.label ?? label });
@@ -63,7 +63,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
   };
 
   return (
-    <ListFrame id={id} label={label} required={required} min={min} max={max} list={list} focusItem={(key) => focusItem(key, '.pic')}>
+    <ListFrame id={id} label={label} required={required} min={min} max={max} help={help} notices={notices} list={list} focusItem={(key) => focusItem(key, '.pic')}>
       <ol ref={root} className="pics pics-cards" data-places={max}>
         {list.items.map((item, index) => {
           const ref = refOf(item.value);

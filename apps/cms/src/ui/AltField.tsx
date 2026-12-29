@@ -1,6 +1,9 @@
+'use client';
+
 import { t } from '@/i18n/is';
 import { fieldHelpId } from './Field';
 import { Icon } from './Icon';
+import { LostText, useLostPaste } from './LostText';
 
 type Props = {
   id: string;
@@ -17,10 +20,13 @@ type Props = {
 /**
  * The alt text of one use of an image: the picker's details and the image field. Empty, its label's
  * line says „Vantar“ with the warning's icon, and no more: an image may be decoration. The line under
- * it says what the text reaches: this use alone, never the file's default in the library.
+ * it says what the text reaches: this use alone, never the file's default in the library. Its limit
+ * is hard, since the text may become the file's own, in a column with that limit: a paste that does
+ * not fit is cut with what was left out shown under it (WR-03).
  */
 export function AltField({ id, value, fromLibrary, maxLength, onChange, name, testId }: Props) {
   const a = t.editor.alt;
+  const paste = useLostPaste(maxLength);
   const missing = value.trim() === '';
   return (
     <div className="fld">
@@ -44,11 +50,13 @@ export function AltField({ id, value, fromLibrary, maxLength, onChange, name, te
         value={value}
         aria-describedby={missing ? `${id}-missing ${fieldHelpId(id)}` : fieldHelpId(id)}
         data-testid={testId}
+        onPaste={paste.taking(onChange)}
         onChange={(e) => onChange(e.target.value)}
       />
       <span id={fieldHelpId(id)} className="help">
         {fromLibrary && !missing ? a.fromLibrary : a.here}
       </span>
+      <LostText text={paste.lost} onDismiss={paste.forget} testId={testId ? `${testId}-lost` : `${id}-lost`} />
     </div>
   );
 }

@@ -8,6 +8,8 @@ import { Icon } from '@/ui/Icon';
 import type { FieldProps } from '../field-registry';
 import { FieldInput } from '../FieldInput';
 import type { FieldDescriptor } from '../descriptors';
+import { SiblingValues } from '../FieldGuide';
+import { NO_SIBLINGS } from '../guide';
 import { GalleryList } from '../lists/GalleryList';
 import { ListFrame, ListHeading } from '../lists/ListFrame';
 import { fill, useListItems } from '../lists/list-items';
@@ -73,7 +75,7 @@ export function ListField(props: FieldProps) {
  * help and error text when its item moves. Each item's controls derive their ids from the list's id
  * and the item's key. Items that are groups are closed to one line, their summary, until opened.
  */
-function BoxedList({ id, label, required, value, onChange, of, min, max }: FieldProps) {
+function BoxedList({ id, label, required, value, onChange, of, min, max, help, notices, empty }: FieldProps) {
   const l = t.editor.list;
   const list = useListItems<unknown>({ value, onChange, max, label: of?.label ?? label });
   const { items } = list;
@@ -159,6 +161,8 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
       required={required}
       min={min}
       max={max}
+      help={help}
+      notices={notices}
       list={list}
       focusItem={(key) => setFocus({ key, target: 'handle' })}
       actions={
@@ -169,7 +173,7 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
         ) : null
       }
     >
-      {items.length === 0 ? <p className="help">{l.empty}</p> : null}
+      {items.length === 0 ? <p className="help">{empty ?? l.empty}</p> : null}
       <ol ref={root} className="flex flex-col gap-2">
         {items.map((item, index) => {
           const name = list.nameOf(index);
@@ -258,7 +262,10 @@ function BoxedList({ id, label, required, value, onChange, of, min, max }: Field
                   // A list inside an item is not the one the refusal named, nor a heading of the page.
                   <RefusedItems.Provider value={NONE}>
                     <ListHeading.Provider value="span">
-                      <FieldInput field={of} id={`${id}-${item._key}`} label={name} value={item.value ?? undefined} onChange={(next) => list.replace(item._key, next ?? null)} />
+                      {/* An item has no fields beside it; a group inside it gives its own fields theirs. */}
+                      <SiblingValues.Provider value={NO_SIBLINGS}>
+                        <FieldInput field={of} id={`${id}-${item._key}`} label={name} value={item.value ?? undefined} onChange={(next) => list.replace(item._key, next ?? null)} />
+                      </SiblingValues.Provider>
                     </ListHeading.Provider>
                   </RefusedItems.Provider>
                 ) : null}

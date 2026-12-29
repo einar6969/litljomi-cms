@@ -636,6 +636,11 @@
     color: var(--ink);
   }
 
+  /* What stands under the title as under any field: help, its length near the limit, notices. */
+  .ed-title-under > :first-child:not(.sr-only) {
+    margin-top: 4px;
+  }
+
   textarea.ed-title:focus + .ed-title-pen {
     visibility: hidden;
   }

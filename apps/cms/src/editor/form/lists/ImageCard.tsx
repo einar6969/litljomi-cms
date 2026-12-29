@@ -2,14 +2,15 @@
 
 import type { ImageSlot } from '@litljomi/cms-schema';
 import { useEffect, useRef, useState } from 'react';
-import { AssetCrop } from '@/editor/media/asset-view';
+import { AssetCrop, usePictureSizes } from '@/editor/media/asset-view';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
 import { t } from '@/i18n/is';
 import { AltMissing } from '@/ui/AltMissing';
 import { Button } from '@/ui/Button';
-import { fieldHelpId } from '@/ui/Field';
+import { describedByOf, FieldUnder } from '@/ui/Field';
 import type { FieldProps } from '../field-registry';
+import { tooSmall } from '../guide';
 import { useEditorTenant } from '../tenant-context';
 import { imageAnchor } from './image-anchor';
 import { ImagePanel } from './ImagePanel';
@@ -25,9 +26,10 @@ const imageOf = (value: unknown): ImageValue | null => (typeof value === 'object
 /**
  * An image with a fixed place on the site (`slot`) as a card: the page it is on, the image in that
  * page's crop, and while the field is empty, what the site shows there instead. The card opens the
- * image's controls in a panel, or, while it is empty, the library.
+ * image's controls in a panel, or, while it is empty, the library. A picture smaller than its place
+ * is said to be so here, at the slot (MD-13), and again in its panel.
  */
-export function ImageCard({ id, label, help, value, onChange, frames, slot }: FieldProps & { slot: ImageSlot }) {
+export function ImageCard({ id, label, help, notices: given = [], value, onChange, frames, minWidth, minHeight, slot }: FieldProps & { slot: ImageSlot }) {
   const tenant = useEditorTenant();
   const image = imageOf(value);
   const [open, setOpen] = useState(false);
@@ -36,6 +38,11 @@ export function ImageCard({ id, label, help, value, onChange, frames, slot }: Fi
   const frame = frames?.[0];
   const ratio = frame ? frame.width / frame.height : DEFAULT_RATIO;
   const anchor = imageAnchor(id.replace(/^field-/, ''));
+  // Asked for only where the field names a smallest size.
+  const sized = image !== null && (minWidth !== undefined || minHeight !== undefined);
+  const sizes = usePictureSizes(tenant.slug, sized ? [image._ref] : []);
+  const small = image ? tooSmall({ minWidth, minHeight }, sizes.get(image._ref)) : null;
+  const notices = small ? [...given, small] : given;
 
   // Opened by a shortcut from another form: straight to this image.
   useEffect(() => {
@@ -49,7 +56,7 @@ export function ImageCard({ id, label, help, value, onChange, frames, slot }: Fi
 
   const edit = () => (image ? setOpen(true) : setPicking(true));
   return (
-    <div className="slot" id={anchor} role="group" aria-labelledby={`${id}-label`} aria-describedby={help ? fieldHelpId(id) : undefined}>
+    <div className="slot" id={anchor} role="group" aria-labelledby={`${id}-label`} aria-describedby={describedByOf(id, { help, notices })}>
       <div className="slot-head">
         <span className="help">{slot.page}</span>
         <h2 id={`${id}-label`}>{label}</h2>
@@ -60,11 +67,7 @@ export function ImageCard({ id, label, help, value, onChange, frames, slot }: Fi
         </AssetCrop>
       </button>
       {image && !image.alt?.trim() ? <AltMissing /> : null}
-      {help ? (
-        <span id={fieldHelpId(id)} className="help">
-          {help}
-        </span>
-      ) : null}
+      <FieldUnder id={id} help={help} notices={notices} />
       <div className="acts">
         <Button size="sm" aria-haspopup="dialog" aria-describedby={`${id}-label`} onClick={edit}>
           {image ? t.editor.gallery.edit : t.picker.confirmOne}
@@ -77,6 +80,8 @@ export function ImageCard({ id, label, help, value, onChange, frames, slot }: Fi
           sub={slot.page}
           value={image}
           frames={frames}
+          minWidth={minWidth}
+          minHeight={minHeight}
           returnFocus={card}
           removeLabel={slot.remove}
           onClosed={() => setOpen(false)}

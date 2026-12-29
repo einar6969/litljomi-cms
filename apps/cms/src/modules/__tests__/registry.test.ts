@@ -38,6 +38,8 @@ describe('module registry', () => {
     const fields = describeFields(getType('labak', 'news')!);
     expect(fields.find((f) => f.key === 'sourceLabel')).toEqual({
       key: 'sourceLabel', kind: 'text', label: 'Texti á heimildahnappi', required: false, max: 80, multiline: false,
+      // WR-04: help where an editor could hesitate (why no button shows).
+      help: 'Hnappurinn birtist aðeins ef hér er texti og heimildin er á öðrum vef.',
     });
   });
   it('returns undefined for a type the tenant does not have, or an unknown tenant', () => {

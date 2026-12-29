@@ -4,8 +4,9 @@ import { useMemo, useRef, useState } from 'react';
 import { AssetCrop } from '@/editor/media/asset-view';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
-import { describedByOf, fieldErrorId, fieldHelpId, RequiredMarker } from '@/ui/Field';
+import { describedByOf, fieldErrorId, FieldUnder, RequiredMarker } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
+import { withHelp } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 import { CARD_RATIO, EntryName, EntryPicker } from '../lists/EntryPicker';
 import { hasPictures, sharedTitles } from '../lists/reference-cards';
@@ -19,10 +20,11 @@ import { useEditorTenant } from '../tenant-context';
  * a hint: publishing refuses a reference to an unpublished entry (§6.2 step 5). A stored reference the
  * entries do not hold (deleted, or past the read's limit) says so and stays until the editor decides.
  * A failed read shows the error and a retry; nothing can be chosen until the entries are there.
+ * A module may give the field its own words (`words`, SI-07), as a list of cards has them.
  */
-export function ReferenceField({ id, label, required, value, onChange, to = [] }: FieldProps) {
+export function ReferenceField({ id, label, required, value, onChange, to = [], words: given, help: guide, notices }: FieldProps) {
   const tenant = useEditorTenant();
-  const words = t.editor.cards.words;
+  const words = given ?? t.editor.cards.words;
   const ref = refOf(value);
   const { loaded, failure, retry } = useReferenceOptions(to);
   const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
@@ -33,7 +35,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
   const chosen = ref === null ? undefined : loaded?.byId.get(ref);
   const lost = ref === null || loaded === null || chosen ? null : loaded.truncated ? t.editor.reference.notListed : t.editor.reference.missing;
   const waiting = loaded === null && failure === null;
-  const help = chosen?.status === 'draft' ? t.editor.reference.unpublished : null;
+  const help = withHelp(chosen?.status === 'draft' ? t.editor.reference.unpublished : null, guide);
   const error = failure === null ? null : failure === 'auth' ? t.editor.signedOut : t.editor.reference.loadError;
   const said = chosen ? (chosen.title ?? t.entries.untitled) : (lost ?? (waiting ? t.editor.reference.loading : null));
 
@@ -51,7 +53,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
           className="refc-main"
           aria-haspopup="dialog"
           aria-label={[`${label}: ${ref === null ? words.choose : (said ?? words.replace)}`, ...(ref === null || said === null ? [] : [words.replace])].join('. ')}
-          aria-describedby={describedByOf(id, { help, error })}
+          aria-describedby={describedByOf(id, { help, notices, error })}
           disabled={loaded === null}
           onClick={() => setPicking(true)}
         >
@@ -89,11 +91,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [] }
           </button>
         )}
       </div>
-      {help ? (
-        <span id={fieldHelpId(id)} className="help">
-          {help}
-        </span>
-      ) : null}
+      <FieldUnder id={id} help={help} notices={notices} />
       {error ? (
         <>
           <span id={fieldErrorId(id)} role="alert" className="err">

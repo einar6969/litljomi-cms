@@ -868,6 +868,43 @@ export const is = {
     slug: {
       label: 'Slóð',
     },
+    // Phase V, increment 3 (DRAFT until Einar approves the batch): what guides the editor under a field
+    // (editor/form/guide.ts). A notice informs and never refuses. A number that ends in 1, but not in
+    // 11, takes the `One` form.
+    guide: {
+      // WR-03: a text against its limit. `near` in the last fifth before the limit, in quiet text; the
+      // `over` lines once it is past it, as a notice. `overSaid` is what a screen reader hears once,
+      // when the text first goes over (the figure changes with every keystroke).
+      near: '{n} af {max}',
+      overOne: '{n} staf of langt (hámark {max}). Uppkastið vistast, en stytta þarf textann áður en birt er.',
+      overMany: '{n} stöfum of langt (hámark {max}). Uppkastið vistast, en stytta þarf textann áður en birt er.',
+      overSaid: 'Textinn er of langur til að birta.',
+      // A length to aim for (a module's `target`): quiet text over a thin bar, never a notice.
+      targetWords: 'Um {n} orð. Nú {count}.',
+      targetCharactersOne: 'Um {n} staf. Nú {count}.',
+      targetCharactersMany: 'Um {n} stafi. Nú {count}.',
+      // WR-06: a value that looks wrong for what the field holds, and a rule across two fields.
+      // `{other}` is the other field's label, as a name in quotes, so that the core declines none.
+      email: 'Þetta lítur ekki út eins og netfang. Athugaðu það.',
+      phone: 'Þetta lítur ekki út eins og símanúmer. Athugaðu það.',
+      notBeforeDate: 'Þessi dagsetning er á undan reitnum „{other}“.',
+      notBeforeTime: 'Þessi tími er á undan reitnum „{other}“.',
+      // MD-13: a picture smaller than its place on the site. In pixels of the file.
+      smallBoth: 'Myndin er of lítil fyrir þennan stað og gæti orðið óskýr á vefnum. Hún er {width} × {height} px en hér þarf minnst {minWidth} × {minHeight} px.',
+      smallWidth: 'Myndin er of lítil fyrir þennan stað og gæti orðið óskýr á vefnum. Hún er {width} px á breidd en hér þarf minnst {minWidth} px.',
+      smallHeight: 'Myndin er of lítil fyrir þennan stað og gæti orðið óskýr á vefnum. Hún er {height} px á hæð en hér þarf minnst {minHeight} px.',
+      // Beside a gallery's count, as „{n} án alt-texta“ is; and with a picture's name for a screen reader.
+      gallerySmallOne: '{n} of lítil',
+      gallerySmallMany: '{n} of litlar',
+      smallShort: 'Myndin er of lítil fyrir þennan stað',
+      // Where a hard limit stays (a draft's own bound, a file's alt text, caption or credit): what a
+      // paste had no room for is shown, so that it can be copied and is never cut silently.
+      cutOne: 'Textinn var of langur fyrir þennan reit. {n} stafur komst ekki fyrir:',
+      cutMany: 'Textinn var of langur fyrir þennan reit. {n} stafir komust ekki fyrir:',
+      cutCopy: 'Afrita það sem komst ekki fyrir',
+      cutCopied: 'Afritað',
+      cutDismiss: 'Loka',
+    },
   },
   // Publication (spec §7.4; plan Task 25, decision 37.8). The labels are the spec's; no text may
   // promise removal from CDN, browser or search-engine caches ("Withdrawal and failure visibility").
@@ -950,6 +987,10 @@ export const is = {
       listMinMany: 'Hér þurfa að vera að minnsta kosti {n} atriði til að geta birt.',
       tooMany: 'Of mörg atriði. Fjarlægðu einhver og birtu aftur.',
       tooLong: 'Textinn er of langur. Styttu hann og birtu aftur.',
+      // Phase V, increment 3 (DRAFT, WR-03): the same line with the excess, while the form still holds
+      // a text over the limit. `{n}` ending in 1, but not in 11, takes `One`.
+      tooLongByOne: 'Textinn er {n} staf of langur (hámark {max}). Styttu hann og birtu aftur.',
+      tooLongByMany: 'Textinn er {n} stöfum of langur (hámark {max}). Styttu hann og birtu aftur.',
       notAnOption: 'Veldu einn af kostunum.',
       videoTitle: 'Myndbandið þarf titil til að geta birt.',
       videoStill: 'Myndbandið þarf kyrrmynd til að geta birt.',

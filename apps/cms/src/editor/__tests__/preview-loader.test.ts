@@ -29,7 +29,7 @@ afterEach(async () => {
 
 describe('loadAssetPreview', () => {
   it('sends every file asked for in the same moment in one same-origin request, and answers each', async () => {
-    answer = (ids) => json(Object.fromEntries(ids.map((i) => [i, preview(Number(i.slice(-4)), i === id(2) ? { defaultAlt: 'Brauð', focalX: 0.2, focalY: 0.3 } : {})])));
+    answer = (ids) => json(Object.fromEntries(ids.map((i) => [i, preview(Number(i.slice(-4)), i === id(2) ? { defaultAlt: 'Brauð', focalX: 0.2, focalY: 0.3, width: 1600, height: 900 } : i === id(3) ? { width: 'wide', height: -1 } : {})])));
     const asked = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((n) => loadAssetPreview('acme', id(n)));
     expect(fetchMock).not.toHaveBeenCalled();
     await vi.runAllTimersAsync();
@@ -37,8 +37,13 @@ describe('loadAssetPreview', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(requests()).toEqual([`/t/acme/assets/previews?ids=${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(id).join(',')}`]);
     expect(fetchMock.mock.calls[0]![1]).toMatchObject({ method: 'GET', credentials: 'same-origin', cache: 'no-store', redirect: 'manual' });
+    // An answer without a size (a server of before) is a preview all the same, with no word on the size.
     expect(results[0]).toEqual({ ok: true, url: expect.stringContaining('https://signed/1?'), thumbnail: true, defaultAlt: null, focalX: null, focalY: null });
-    expect(results[1]).toMatchObject({ ok: true, defaultAlt: 'Brauð', focalX: 0.2, focalY: 0.3 });
+    // MD-13: the file's own size in pixels comes with its preview; what is no size is left out.
+    expect(results[1]).toMatchObject({ ok: true, defaultAlt: 'Brauð', focalX: 0.2, focalY: 0.3, width: 1600, height: 900 });
+    expect(results[2]!.ok).toBe(true);
+    expect(results[2]).not.toHaveProperty('width');
+    expect(results[2]).not.toHaveProperty('height');
     expect(results.every((r) => r.ok)).toBe(true);
   });
 

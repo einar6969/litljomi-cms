@@ -11,7 +11,6 @@ import { entryName, pageTitle } from '@/lib/page-title';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { Button, buttonClasses, linkButtonClasses } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
-import { OneLine } from '@/ui/OneLine';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
 import { SignOutForm } from '@/ui/SignOutForm';
@@ -39,6 +38,7 @@ import { LeavingProvider } from './leaving';
 import { NOBODY_YET, RevisionHistory, type HistoryFrame } from './RevisionHistory';
 import { TrashEntry } from './TrashEntry';
 import { SaveLine, SaveWord } from './SaveLine';
+import { TitleInput } from './TitleInput';
 import { EditorTenantProvider, type EditorTenant } from './tenant-context';
 import { OthersWait, useWorkspacePages, WorkspaceTabs } from './WorkspaceTabs';
 
@@ -295,8 +295,8 @@ export function EntryForm({
   const inOrder = useMemo(() => [...order.flatMap((key) => fieldsByKey.get(key) ?? []), ...fields.filter((f) => !order.includes(f.key))], [order, fieldsByKey, fields]);
   const { answering, titles } = publication;
   const named = useMemo(
-    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles)),
-    [answering, fields, order, fieldLabels, titles],
+    () => refusedFields(answering, fields, order, (ref) => referenceLine(ref, fieldLabels, titles), data),
+    [answering, fields, order, fieldLabels, titles, data],
   );
   // A list item is named by its position in the version refused. The first time the form shows a
   // refusal it takes the key (`_key`) of the item at that position, so the mark, the link and the
@@ -344,7 +344,7 @@ export function EntryForm({
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
-          <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} onChange={(value) => change(f.key, value)} />
+          <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
         </RefusedItems.Provider>
         {problems?.map((p, i) => (
           <p key={i} className="err refusal-line" data-testid={`refusal-${f.key}`}>
@@ -548,7 +548,7 @@ export function EntryForm({
               <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
                 {titleField ? (
                   <>
-                    <TitleInput key={generation} field={titleField} value={data[titleKey]} onChange={(value) => change(titleKey, value)} />
+                    <TitleInput key={generation} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
                     {refusedTitle?.map((p, i) => (
                       <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
                         <Icon name="alert" />
@@ -574,35 +574,6 @@ export function EntryForm({
 }
 
 const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
-
-/**
- * The title as the page's heading: the title field itself, in the headings' face. The line under it
- * and the pencil after it, which is its label, say that it is edited where it stands; „Án titils“ in
- * grey when it is empty.
- */
-function TitleInput({ field, value, onChange }: { field: FieldDescriptor; value: unknown; onChange: (value: unknown) => void }) {
-  const id = `field-${field.key}`;
-  const text = typeof value === 'string' ? value : '';
-  return (
-    <div className="ed-title-row">
-      <OneLine
-        id={id}
-        name={id}
-        className="ed-title"
-        value={text}
-        required={field.required}
-        maxLength={field.max}
-        placeholder={t.entries.untitled}
-        autoComplete="off"
-        onChange={(next) => onChange(next === '' ? undefined : next)}
-      />
-      <label htmlFor={id} className="ed-title-pen">
-        <span className="sr-only">{field.label}</span>
-        <Icon name="pencil" />
-      </label>
-    </div>
-  );
-}
 
 /**
  * R16: the strip under the bar for a refused publish that names its fields: how many need fixing,

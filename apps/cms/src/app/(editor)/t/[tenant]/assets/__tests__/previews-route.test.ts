@@ -77,7 +77,8 @@ beforeEach(() => {
   state.users = 0;
   state.user = { id: 'u1' };
   state.tenant = { data: { ...TENANT }, error: null };
-  state.list = { data: [row(1), row(2, { default_alt: 'Brauð', focal_x: 0.2, focal_y: 0.3, caption: 'Nýbakað' })], error: null };
+  // MD-13: the second file's own size in pixels, as the view holds it.
+  state.list = { data: [row(1), row(2, { default_alt: 'Brauð', focal_x: 0.2, focal_y: 0.3, caption: 'Nýbakað', width: 1600, height: 1200 })], error: null };
   state.queries = [];
   state.signs = [];
   state.unsignable = new Set();
@@ -93,14 +94,14 @@ describe('the previews route', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({
       [id(1)]: { url: sign(thumb(1)), thumbnail: true, defaultAlt: null, focalX: null, focalY: null, caption: null },
-      [id(2)]: { url: sign(thumb(2)), thumbnail: true, defaultAlt: 'Brauð', focalX: 0.2, focalY: 0.3, caption: 'Nýbakað' },
+      [id(2)]: { url: sign(thumb(2)), thumbnail: true, defaultAlt: 'Brauð', focalX: 0.2, focalY: 0.3, caption: 'Nýbakað', width: 1600, height: 1200 },
     });
     expect(state.users).toBe(1);
     expect(state.queries).toEqual([
       { table: 'my_tenants', calls: [['select', 'id, slug, name, status'], ['eq', 'slug', 'acme']] },
       {
         table: 'asset_list',
-        calls: [['select', 'id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y, caption'], ['eq', 'tenant_id', TENANT.id], ['in', 'id', [id(1), id(2)]]],
+        calls: [['select', 'id, tenant_id, original_path, thumb_path, default_alt, focal_x, focal_y, caption, width, height'], ['eq', 'tenant_id', TENANT.id], ['in', 'id', [id(1), id(2)]]],
       },
     ]);
     expect(state.signs).toEqual([['media-private', [thumb(1), thumb(2)], 600]]);

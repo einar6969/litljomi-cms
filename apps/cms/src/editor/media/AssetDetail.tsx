@@ -9,6 +9,7 @@ import { AltMissing } from '@/ui/AltMissing';
 import { Button } from '@/ui/Button';
 import { Field, fieldHelpId } from '@/ui/Field';
 import { Icon } from '@/ui/Icon';
+import { LostText, useLostPaste } from '@/ui/LostText';
 import { Notice as NoticeBox } from '@/ui/Notice';
 import { StatusBadge, type BadgeTone } from '@/ui/StatusBadge';
 import { MAX_ALT_LENGTH, MAX_CAPTION_LENGTH, MAX_CREDIT_LENGTH, type AssetDetails, type AssetDetailsChange } from './asset-metadata';
@@ -354,13 +355,18 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   };
 
   const live = usage.some((u) => u.live);
+  // Each text is a column with a limit of its own: a paste that does not fit is cut with what was
+  // left out shown under the field (WR-03), never silently.
+  const pastes = { alt: useLostPaste(MAX_ALT_LENGTH), caption: useLostPaste(MAX_CAPTION_LENGTH, false), credit: useLostPaste(MAX_CREDIT_LENGTH) };
   const field = (name: TextField) => ({
     id: `${ID}-${name}`,
     name,
     value: texts[name],
     'aria-describedby': fieldHelpId(`${ID}-${name}`),
+    onPaste: pastes[name].taking((next) => setTexts((s) => ({ ...s, [name]: next }))),
     onChange: (e: { target: { value: string } }) => setTexts((s) => ({ ...s, [name]: e.target.value })),
   });
+  const lost = (name: TextField) => <LostText text={pastes[name].lost} onDismiss={pastes[name].forget} testId={`${ID}-${name}-lost`} />;
 
   const facts = (
     <dl className="lib-facts mono">
@@ -432,14 +438,14 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
               void saveTexts();
             }}
           >
-            <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp} labelAside={undoButton('alt', t.library.detail.alt)}>
+            <Field label={t.library.detail.alt} htmlFor={`${ID}-alt`} help={t.library.detail.altHelp} after={lost('alt')} labelAside={undoButton('alt', t.library.detail.alt)}>
               <input type="text" maxLength={MAX_ALT_LENGTH} {...field('alt')} />
             </Field>
             {next.alt === '' ? <AltMissing /> : null}
-            <Field label={t.library.detail.caption} htmlFor={`${ID}-caption`} help={t.library.detail.captionHelp} labelAside={undoButton('caption', t.library.detail.caption)}>
+            <Field label={t.library.detail.caption} htmlFor={`${ID}-caption`} help={t.library.detail.captionHelp} after={lost('caption')} labelAside={undoButton('caption', t.library.detail.caption)}>
               <textarea rows={2} maxLength={MAX_CAPTION_LENGTH} {...field('caption')} />
             </Field>
-            <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp} labelAside={undoButton('credit', t.library.detail.credit)}>
+            <Field label={t.library.detail.credit} htmlFor={`${ID}-credit`} help={t.library.detail.creditHelp} after={lost('credit')} labelAside={undoButton('credit', t.library.detail.credit)}>
               <input type="text" maxLength={MAX_CREDIT_LENGTH} {...field('credit')} />
             </Field>
             <Button type="submit" variant="ink" disabled={busy || changedTexts.length === 0}>

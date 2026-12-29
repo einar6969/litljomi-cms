@@ -132,7 +132,8 @@ describe('the field registry', () => {
       label: 'Program',
       required: false,
       fields: [
-        { key: 'intro', kind: 'text', label: 'Introduction', required: false, multiline: true },
+        // WR-03: a length to aim for.
+        { key: 'intro', kind: 'text', label: 'Introduction', required: false, multiline: true, target: { words: 25 } },
         {
           key: 'highlights',
           kind: 'list',
@@ -144,8 +145,8 @@ describe('the field registry', () => {
         },
         // A11: the video kind inside a list inside a group.
         { key: 'videos', kind: 'list', label: 'Videos', required: false, max: 3, of: { key: 'videos', kind: 'video', label: 'Video', required: true, still: 'optional' } },
-        // Media library L6: a list of images, shown as a gallery though the module names no view.
-        { key: 'gallery', kind: 'list', label: 'Gallery', required: false, max: 12, view: 'gallery', of: { key: 'gallery', kind: 'image', label: 'Photo', required: true } },
+        // Media library L6: a list of images, shown as a gallery though the module names no view. MD-13: its photos' smallest width.
+        { key: 'gallery', kind: 'list', label: 'Gallery', required: false, max: 12, view: 'gallery', of: { key: 'gallery', kind: 'image', label: 'Photo', required: true, minWidth: 1600 } },
       ],
     });
     // Only plain data crosses to the client.

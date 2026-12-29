@@ -53,8 +53,27 @@ function walk(field: FieldDescriptor, rest: readonly (string | number)[]): { lea
   return { leaf: field, rest };
 }
 
+/** The video title's limit: `MAX_VIDEO_TITLE_LENGTH` of the kind (a deep import would pull the kind's parser in here). */
+const VIDEO_TITLE_MAX = 200;
+
+/**
+ * „Textinn er of langur“, with by how much while the form still holds a text over the limit (WR-03):
+ * the excess is counted from the form's own value now, never from the refusal, so it is never a
+ * figure the editor has already fixed. Not inside a list: an item may have moved since the refusal,
+ * and the list's own notice names each line that is over.
+ */
+function tooLong(issue: Issue, max: number | undefined, data: Record<string, unknown> | undefined): string {
+  if (max === undefined || data === undefined || issue.path.some((step) => typeof step === 'number')) return r().tooLong;
+  let value: unknown = data;
+  for (const step of issue.path) value = isObject(value) ? value[step as string] : undefined;
+  if (typeof value !== 'string' || value.length <= max) return r().tooLong;
+  const over = value.length - max;
+  const one = over % 10 === 1 && over % 100 !== 11;
+  return (one ? r().tooLongByOne : r().tooLongByMany).replace('{n}', String(over)).replace('{max}', String(max));
+}
+
 /** One line from an issue's code, its place and the field it is in. */
-function lineOf(field: FieldDescriptor, issue: Issue): string {
+function lineOf(field: FieldDescriptor, issue: Issue, data?: Record<string, unknown>): string {
   const rest = issue.path.slice(1);
   // An item a list holds but the editor left empty: `[key, i, 'value']`, its value missing.
   if (isEmptyItem(field, issue)) return r().emptyItem.replace('{n}', String((rest[0] as number) + 1));
@@ -70,7 +89,7 @@ function lineOf(field: FieldDescriptor, issue: Issue): string {
   if (leaf.kind === 'video') {
     const part = inLeaf[0];
     if (part === 'url') return t.editor.video.unknown;
-    if (part === 'title') return issue.code === 'too_big' ? r().tooLong : issue.code === 'too_small' || issue.code === 'invalid_type' ? r().videoTitle : r().generic;
+    if (part === 'title') return issue.code === 'too_big' ? tooLong(issue, VIDEO_TITLE_MAX, data) : issue.code === 'too_small' || issue.code === 'invalid_type' ? r().videoTitle : r().generic;
     if (part === 'still') return issue.code === 'invalid_type' ? r().videoStill : r().generic;
   }
   // A link's address is refused by its own rule (a custom issue under `href`); a union that fails
@@ -84,7 +103,7 @@ function lineOf(field: FieldDescriptor, issue: Issue): string {
     case 'too_small':
       return leaf.kind === 'text' ? r().required : r().generic;
     case 'too_big':
-      return leaf.kind === 'list' ? r().tooMany : leaf.kind === 'text' || leaf.kind === 'richText' ? r().tooLong : r().generic;
+      return leaf.kind === 'list' ? r().tooMany : leaf.kind === 'text' ? tooLong(issue, leaf.max, data) : leaf.kind === 'richText' ? r().tooLong : r().generic;
     case 'invalid_value':
       return r().notAnOption;
     default:
@@ -116,9 +135,10 @@ export type ReferenceLine = (ref: RefusedReference) => string | null;
  * The fields a refused publish names, once each (a field, or one list item), in the order the form
  * shows them (`order`, the fields' keys). Null when the refusal cannot be told as fields: it names
  * none the form has, or one of its problems is in no field the form has (then a count would leave
- * it out). Today's sentence stands then (an outdated draft, a missing file, no slug).
+ * it out). Today's sentence stands then (an outdated draft, a missing file, no slug). `data`: the
+ * form's values now, from which a text that is still too long says by how much.
  */
-export function refusedFields(row: PublicationStatusRow | null, fields: readonly FieldDescriptor[], order: readonly string[], referenceLine: ReferenceLine): RefusedField[] | null {
+export function refusedFields(row: PublicationStatusRow | null, fields: readonly FieldDescriptor[], order: readonly string[], referenceLine: ReferenceLine, data?: Record<string, unknown>): RefusedField[] | null {
   if (!row || row.status !== 'failed_validation' || !isObject(row.error)) return null;
   const error = row.error;
   if (error.code !== 'invalid_data' && error.code !== 'projection_failed' && error.code !== 'invalid_reference') return null;
@@ -147,7 +167,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
       continue;
     }
     const item = field.kind === 'list' && typeof issue.path[1] === 'number' ? issue.path[1] : undefined;
-    add(key, item, lineOf(field, issue), isEmptyItem(field, issue));
+    add(key, item, lineOf(field, issue, data), isEmptyItem(field, issue));
   }
   for (const ref of refusedReferences(error)) {
     const match = REF_FIELD.exec(ref.path);
