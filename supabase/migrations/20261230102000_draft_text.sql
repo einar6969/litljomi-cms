@@ -27,6 +27,10 @@
 -- `"content"`. A field of a group may be named `text` too: there the pair that makes a text node is
 -- missing, and the value is a line of its own.
 --
+-- **A letter has one form.** Text pasted from some PDFs and from macOS holds „ó“ as `o` and an accent
+-- after it. It looks the same and is another text, so „jóla“ would not be found in it. The text is kept,
+-- and the question asked, in Unicode's composed form (NFC); the document is not touched.
+--
 -- **Cost.** One left-to-right regular-expression scan of the JSON text, as private.extract_refs checks
 -- keys: every match starts at a string's opening quote and takes the whole string, so the scan never
 -- falls out of step and is linear in the document. Measured on a local stack, 2026-12-29: 1.2 ms for a
@@ -111,6 +115,12 @@ grant select, insert, update on cms.draft_text to authenticated, service_role;
 -- (private.extract_refs). What the text says is folded here once and in api.search_entries the same
 -- way: a non-breaking space is a space, and a soft hyphen is nothing. Runs of line breaks are closed
 -- with `\n{2,}`; a pattern that also takes the spaces around them is quadratic on a long run of spaces.
+--
+-- The whole is then composed (NFC), last, so that an accent parted from its letter by formatting or a soft
+-- hyphen joins it too. normalize() sorts the accents that follow one letter in time quadratic in their
+-- number, and can't be cancelled meanwhile: minutes, for a document of nothing else. Every accent is past
+-- U+02FF, so a text with 64 characters in a row from there on is kept as it is written; no text in Latin
+-- letters has them.
 create function private.extract_text(p_data jsonb)
 returns text
 language sql
@@ -118,27 +128,30 @@ immutable
 security invoker
 set search_path = ''
 as $$
-  select pg_catalog.btrim(pg_catalog.regexp_replace(pg_catalog.translate(coalesce(pg_catalog.string_agg(
-           case
-             when m.a[1] = 'type' then
-               case when m.a[2] in ('text', 'bold', 'italic', 'link') then ''
-                    when m.a[2] = 'hardBreak' then ' '
-                    else E'\n' end
-             when m.a[1] = 'text' and m.a[3] is not null then v.val
-             else E'\n' || v.val || E'\n'
-           end, ''), ''),
-           pg_catalog.chr(160) || pg_catalog.chr(173), ' '), E'\n{2,}', E'\n', 'g'), E' \n')
+  select case when w.body ~ '[^\u0001-\u02ff]{64}' then w.body else pg_catalog.normalize(w.body, 'NFC') end
   from (
-    select pg_catalog.regexp_matches(p_data::text, '"((?:[^"\\]|\\.)*)"(?:: "((?:[^"\\]|\\.)*)"(, "type": "text")?)?', 'g')
-  ) as m (a)
-  cross join lateral (
-    -- Only a string with an escape in it is read as JSON.
-    select case when pg_catalog.strpos(m.a[2], '\') > 0 then ('"' || m.a[2] || '"')::jsonb #>> '{}' else m.a[2] end
-  ) as v (val)
-  where m.a[2] is not null
-    and m.a[1] not in ('_ref', '_kind', '_key', 'href', 'url')
-    -- A date a field holds; the same words as a text node are part of a sentence.
-    and (m.a[3] is not null or m.a[2] !~ '^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$')
+    select pg_catalog.btrim(pg_catalog.regexp_replace(pg_catalog.translate(coalesce(pg_catalog.string_agg(
+             case
+               when m.a[1] = 'type' then
+                 case when m.a[2] in ('text', 'bold', 'italic', 'link') then ''
+                      when m.a[2] = 'hardBreak' then ' '
+                      else E'\n' end
+               when m.a[1] = 'text' and m.a[3] is not null then v.val
+               else E'\n' || v.val || E'\n'
+             end, ''), ''),
+             pg_catalog.chr(160) || pg_catalog.chr(173), ' '), E'\n{2,}', E'\n', 'g'), E' \n')
+    from (
+      select pg_catalog.regexp_matches(p_data::text, '"((?:[^"\\]|\\.)*)"(?:: "((?:[^"\\]|\\.)*)"(, "type": "text")?)?', 'g')
+    ) as m (a)
+    cross join lateral (
+      -- Only a string with an escape in it is read as JSON.
+      select case when pg_catalog.strpos(m.a[2], '\') > 0 then ('"' || m.a[2] || '"')::jsonb #>> '{}' else m.a[2] end
+    ) as v (val)
+    where m.a[2] is not null
+      and m.a[1] not in ('_ref', '_kind', '_key', 'href', 'url')
+      -- A date a field holds; the same words as a text node are part of a sentence.
+      and (m.a[3] is not null or m.a[2] !~ '^\d{4}-\d{2}-\d{2}(T[0-9:.]+(Z|[+-]\d{2}:?\d{2})?)?$')
+  ) as w (body)
 $$;
 
 -- As extract_refs (§4.5 "Reference-extraction grant"): the trigger runs as the invoking role and calls it.
@@ -215,7 +228,7 @@ as $$
 declare
   c_before constant int := 60;
   c_whole constant int := 160;
-  -- Folded as the text is; and one line, as every line of the text is.
+  -- Folded as the text is; and one line, as every line of the text is. Composed below, once its length is known.
   v_query text := pg_catalog.lower(pg_catalog.btrim(
     pg_catalog.translate(p_query, pg_catalog.chr(160) || E'\t\r\n' || pg_catalog.chr(173), '    '), ' '));
   v_row record;
@@ -237,6 +250,11 @@ begin
     return;
   end if;
   if v_query is null or pg_catalog.char_length(v_query) not between 2 and 200 then
+    return;
+  end if;
+  -- As the text is (private.extract_text). Two characters may have been one letter and its accent.
+  v_query := pg_catalog.normalize(v_query, 'NFC');
+  if pg_catalog.char_length(v_query) < 2 then
     return;
   end if;
 

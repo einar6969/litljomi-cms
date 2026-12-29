@@ -3,7 +3,8 @@ import type { ReferenceOption } from '@/editor/server/reference-options';
 /** Whether an entry's short fact (`preview.detail`, labels joined with „, “) names the facet, as a whole label. */
 export const hasFacet = (option: ReferenceOption, facet: string): boolean => `, ${option.detail ?? ''}, `.includes(`, ${facet}, `);
 
-const fold = (s: string): string => s.toLocaleLowerCase('is');
+/** Whatever the case, and whether an accent is part of its letter or stands after it. */
+const fold = (s: string): string => s.normalize('NFC').toLocaleLowerCase('is');
 
 /** The options whose title, fact or address hold every word of the query, within the facet when one is chosen. */
 export function matchOptions(options: readonly ReferenceOption[], query: string, facet: string): ReferenceOption[] {

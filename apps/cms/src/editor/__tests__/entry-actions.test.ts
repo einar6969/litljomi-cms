@@ -41,6 +41,9 @@ describe('aroundMatch', () => {
     expect(aroundMatch('Við Bökum laufabrauð', 'bökum LAUFA')).toEqual(['Við ', 'Bökum laufa', 'brauð']);
     expect(aroundMatch('10 kr. af', '\u00a010\u00a0k\u00adr. ')).toEqual(['', '10 kr.', ' af']);
   });
+  it('marks a match asked for with its accents apart', () => {
+    expect(aroundMatch('Við seljum jólakökur', 'JÓLA'.normalize('NFD'))).toEqual(['Við seljum ', 'jóla', 'kökur']);
+  });
   it('marks nothing it cannot place', () => {
     expect(aroundMatch('Hönnun', 'honnun')).toBeNull();
     expect(aroundMatch('İİ punktur', 'punktur')).toBeNull();
