@@ -4,6 +4,7 @@
 // stop a save or a publication: what is refused is the publish validator's to say (§6.1).
 import { t } from '@/i18n/is';
 import type { FieldNotice } from '@/ui/Field';
+import { placeholdersInField } from '../publish/checks';
 import type { FieldDescriptor } from './descriptors';
 import { looksLikeEmail, looksLikePhone } from './formats';
 
@@ -81,6 +82,28 @@ export function tooSmall(field: Pick<FieldDescriptor, 'minWidth' | 'minHeight'>,
   return { code: 'tooSmall', text: fill(line, values), said: g.smallShort + '.' };
 }
 
+const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * WR-17 where a field cannot mark „XX“ in its text: the notice while one stands there, or null. It says
+ * that publishing will ask, and refuses nothing. A text, an image (its alt text) and a video (its title,
+ * its still's alt text) say that it stands in them. A list whose items have no field of their own each
+ * (lines, a gallery) says in which, by the names the list gives them („Lína 2“). A rich text has none: it
+ * marks each „XX“ where it stands (`placeholder-marks.ts`). A group, and a list of boxes, leave it to
+ * their fields.
+ */
+export function placeholderNotice(field: FieldDescriptor, value: unknown): FieldNotice | null {
+  const p = t.publish.placeholder;
+  const { of } = field;
+  if (field.kind === 'list' && (field.view === 'lines' || field.view === 'gallery') && of) {
+    if (!Array.isArray(value)) return null;
+    const names = value.flatMap((item, index) => (placeholdersInField(of, isObject(item) ? item.value : undefined) > 0 ? [fill(t.editor.list.item, { label: of.label, n: index + 1 })] : []));
+    return names.length > 0 ? { code: 'placeholder', text: fill(p.noteIn, { places: names.join(', ') }) } : null;
+  }
+  if (field.kind !== 'text' && field.kind !== 'image' && field.kind !== 'video') return null;
+  return placeholdersInField(field, value) > 0 ? { code: 'placeholder', text: p.note } : null;
+}
+
 /** A date or a date with a time as one instant, for comparing two of a kind; null for anything else. */
 function instantOf(value: unknown): number | null {
   if (typeof value !== 'string' || value === '') return null;
@@ -97,7 +120,7 @@ export type Facts = {
 /**
  * A field's notices, from its descriptor, its value and the values beside it: a text over its limit,
  * a value that looks wrong for its format, a date before the one it should follow, a picture too
- * small for its place. Each informs; none refuses. A notice marked `patient` is about something
+ * small for its place, „XX“ left in it. Each informs; none refuses. A notice marked `patient` is about something
  * half-typed values always fail (a format), so the form shows it only once the typing has paused.
  */
 export function fieldNotices(field: FieldDescriptor, value: unknown, siblings: Siblings = NO_SIBLINGS, facts: Facts = {}): (FieldNotice & { patient?: true })[] {
@@ -124,5 +147,7 @@ export function fieldNotices(field: FieldDescriptor, value: unknown, siblings: S
     const small = tooSmall(field, facts.picture);
     if (small) notices.push(small);
   }
+  const placeholder = placeholderNotice(field, value);
+  if (placeholder) notices.push(placeholder);
   return notices;
 }

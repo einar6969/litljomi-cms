@@ -17,7 +17,7 @@ const { RichTextField } = await import('../form/fields/RichTextField');
 const { FieldInput } = await import('../form/FieldInput');
 const { EditorTenantProvider } = await import('../form/tenant-context');
 const { PLACEHOLDER_CLASS, PLACEHOLDER_IMAGE_CLASS, placeholderRanges } = await import('../form/placeholder-marks');
-const { placeholderNote } = await import('../form/PlaceholderNote');
+const { fieldNotices } = await import('../form/guide');
 const { placeholdersInRichText } = await import('../publish/checks');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -106,12 +106,17 @@ describe('„XX“ in a text', () => {
 
 describe('„XX“ in a field that cannot mark it', () => {
   const TEXT: FieldDescriptor = { key: 'title', kind: 'text', label: 'Titill', required: true };
-  const note = () => container.querySelector('[data-testid="placeholder-note"]')?.textContent ?? null;
+  const note = () => container.querySelector('.fnote[data-notice="placeholder"]')?.textContent ?? null;
+  /** What the field's notices say of „XX“. */
+  const placeholderNote = (field: FieldDescriptor, value: unknown) => fieldNotices(field, value).find((n) => n.code === 'placeholder')?.text ?? null;
 
-  it('gets one quiet line under it, only while one stands there', async () => {
+  it('gets one notice under it, only while one stands there', async () => {
     const show = (value: unknown) => render(<FieldInput field={TEXT} id="field-title" value={value} onChange={vi.fn()} />);
     await show('Opnar XX');
     expect(note()).toBe(p.note);
+    // The one notice of every field: what the control is described by, and announced politely.
+    expect(container.querySelector('#field-title')!.getAttribute('aria-describedby')).toBe('field-title-notice');
+    expect(container.querySelector('[data-notice-live]')!.textContent).toBe(p.note);
     await show('Opnar XXI');
     expect(note()).toBeNull();
     await show(undefined);
@@ -139,6 +144,15 @@ describe('„XX“ in a field that cannot mark it', () => {
     const value = [{ _key: 'a', value: 'XX' }, { _key: 'b', value: 'Fyrsta' }, { _key: 'c', value: 'kl. XX' }];
     expect(placeholderNote(lines, value)).toBe(p.noteIn.replace('{places}', 'Lína 1, Lína 3'));
     expect(placeholderNote(lines, [{ _key: 'b', value: 'Fyrsta' }])).toBeNull();
+  });
+
+  it('says so in the frame of a list of lines and of a gallery, once', async () => {
+    const lines: FieldDescriptor = { key: 'lines', kind: 'list', label: 'Línur', required: false, view: 'lines', of: { key: 'lines', kind: 'text', label: 'Lína', required: true } };
+    await render(<FieldInput field={lines} id="field-lines" value={[{ _key: 'a', value: 'Fyrsta' }, { _key: 'b', value: 'kl. XX' }]} onChange={vi.fn()} />);
+    expect([...container.querySelectorAll('#field-lines .fnote')].map((n) => n.textContent)).toEqual([p.noteIn.replace('{places}', 'Lína 2')]);
+    const gallery: FieldDescriptor = { key: 'pics', kind: 'list', label: 'Myndir', required: false, view: 'gallery', of: { key: 'pics', kind: 'image', label: 'Mynd', required: true } };
+    await render(<FieldInput field={gallery} id="field-pics" value={[{ _key: 'a', value: { _ref: A, _kind: 'asset', alt: 'XX' } }]} onChange={vi.fn()} />);
+    expect([...container.querySelectorAll('#field-pics .fnote')].map((n) => n.textContent)).toEqual([p.noteIn.replace('{places}', 'Mynd 1')]);
   });
 
   it('leaves a rich text to its marks, and a group or a list of boxes to their own fields', () => {

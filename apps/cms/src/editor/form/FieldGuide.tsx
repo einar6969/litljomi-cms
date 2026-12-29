@@ -12,6 +12,14 @@ import { fieldNotices, helpLines, lengthMarks, NO_SIBLINGS, type Siblings } from
  */
 export const SiblingValues = createContext<Siblings>(NO_SIBLINGS);
 
+/**
+ * The id of the control whose excess a refused publish says now („Textinn er 12 stöfum of langur …“),
+ * in the field it wraps (EntryForm); null when it says none. The control's own notice about the same
+ * excess then steps aside, so it is not read twice in two colours. The refusal counts from the form's
+ * value as it is now, so it needs no notice beside it while the text is shortened either.
+ */
+export const RefusedExcess = createContext<string | null>(null);
+
 /** How long the typing has paused before a notice about a half-typed value (a format) is shown. */
 const PAUSE_MS = 700;
 
@@ -31,15 +39,17 @@ function usePaused(value: unknown): boolean {
  * help to place in the field's frame (the module's lines that apply now, then a text's length
  * against its limit or target; undefined when there is none) and its notices. The one place the form
  * computes them: `FieldInput` for every field through the registry, and the title, which is drawn
- * apart. A notice about a half-typed value waits for the typing to pause.
+ * apart. A notice about a half-typed value waits for the typing to pause, and the one about a text over
+ * its limit steps aside where a refusal says it (`RefusedExcess`). `id`: the control's.
  */
-export function useFieldGuide(field: FieldDescriptor, value: unknown, siblings: Siblings): { help: ReactNode; notices: readonly FieldNotice[] } {
+export function useFieldGuide(id: string, field: FieldDescriptor, value: unknown, siblings: Siblings): { help: ReactNode; notices: readonly FieldNotice[] } {
   // Only a field that can have such a notice waits for a pause; the others have nothing to time.
   const paused = usePaused(field.format === undefined ? null : value);
+  const refused = useContext(RefusedExcess) === id;
   const lines = helpLines(field, siblings);
   const marks = field.kind === 'text' ? lengthMarks(field, value) : { count: null, target: null };
   const all = useMemo(() => fieldNotices(field, value, siblings), [field, value, siblings]);
-  const notices = useMemo(() => all.filter((notice) => paused || !notice.patient).map(({ code, text, said }) => ({ code, text, ...(said ? { said } : {}) })), [all, paused]);
+  const notices = useMemo(() => all.filter((notice) => (paused || !notice.patient) && !(refused && notice.code === 'tooLong')).map(({ code, text, said }) => ({ code, text, ...(said ? { said } : {}) })), [all, paused, refused]);
   const help =
     lines.length === 0 && marks.count === null && marks.target === null ? undefined : (
       <>

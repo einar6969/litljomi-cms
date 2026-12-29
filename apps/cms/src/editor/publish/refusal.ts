@@ -20,6 +20,12 @@ export type RefusedField = {
   name: string;
   /** What to fix, under the field. */
   line: string;
+  /**
+   * The id of the control whose text the line says the excess of (`tooLong`), when that is the field's
+   * own or a video's title: its notice about the same excess steps aside (`form/FieldGuide`). Not for a
+   * text inside a group: the line stands under the group, and the notice says which text it is.
+   */
+  excess?: string;
 };
 
 export type Issue = { code: string; path: readonly (string | number)[] };
@@ -53,6 +59,9 @@ function walk(field: FieldDescriptor, rest: readonly (string | number)[]): { lea
   return { leaf: field, rest };
 }
 
+/** What an issue asks of the editor: its line, whether something is missing there, and whether the line says how much a text is over. */
+export type Problem = { line: string; missing: boolean; excess?: true };
+
 /** The video title's limit: `MAX_VIDEO_TITLE_LENGTH` of the kind (a deep import would pull the kind's parser in here). */
 const VIDEO_TITLE_MAX = 200;
 
@@ -62,11 +71,17 @@ const VIDEO_TITLE_MAX = 200;
  * figure the editor has already fixed. Not inside a list: an item may have moved since the refusal,
  * and the list's own notice names each line that is over.
  */
-function tooLong(issue: Issue, max: number | undefined, data: Record<string, unknown> | undefined): string {
-  if (max === undefined || data === undefined || issue.path.some((step) => typeof step === 'number')) return r().tooLong;
+function tooLong(issue: Issue, max: number | undefined, data: Record<string, unknown> | undefined): Problem {
+  const excess = excessOf(issue, max, data);
+  return excess === null ? { line: r().tooLong, missing: false } : { line: excess, missing: false, excess: true };
+}
+
+/** The line with the excess, or null when it cannot be said. */
+function excessOf(issue: Issue, max: number | undefined, data: Record<string, unknown> | undefined): string | null {
+  if (max === undefined || data === undefined || issue.path.some((step) => typeof step === 'number')) return null;
   let value: unknown = data;
   for (const step of issue.path) value = isObject(value) ? value[step as string] : undefined;
-  if (typeof value !== 'string' || value.length <= max) return r().tooLong;
+  if (typeof value !== 'string' || value.length <= max) return null;
   const over = value.length - max;
   const one = over % 10 === 1 && over % 100 !== 11;
   return (one ? r().tooLongByOne : r().tooLongByMany).replace('{n}', String(over)).replace('{max}', String(max));
@@ -78,7 +93,7 @@ function tooLong(issue: Issue, max: number | undefined, data: Record<string, unk
  * the readiness line counts apart from what is there but must be changed (WR-05, `readiness.ts`).
  * `data`: the form's values now, for by how much a text is too long.
  */
-export function problemOf(field: FieldDescriptor, issue: Issue, data?: Record<string, unknown>): { line: string; missing: boolean } {
+export function problemOf(field: FieldDescriptor, issue: Issue, data?: Record<string, unknown>): Problem {
   const missing = (line: string) => ({ line, missing: true });
   const wrong = (line: string) => ({ line, missing: false });
   const rest = issue.path.slice(1);
@@ -96,7 +111,7 @@ export function problemOf(field: FieldDescriptor, issue: Issue, data?: Record<st
   if (leaf.kind === 'video') {
     const part = inLeaf[0];
     if (part === 'url') return wrong(t.editor.video.unknown);
-    if (part === 'title') return issue.code === 'too_big' ? wrong(tooLong(issue, VIDEO_TITLE_MAX, data)) : issue.code === 'too_small' || issue.code === 'invalid_type' ? missing(r().videoTitle) : wrong(r().generic);
+    if (part === 'title') return issue.code === 'too_big' ? tooLong(issue, VIDEO_TITLE_MAX, data) : issue.code === 'too_small' || issue.code === 'invalid_type' ? missing(r().videoTitle) : wrong(r().generic);
     if (part === 'still') return issue.code === 'invalid_type' ? missing(r().videoStill) : wrong(r().generic);
   }
   // A link's address is refused by its own rule (a custom issue under `href`); a union that fails
@@ -110,16 +125,14 @@ export function problemOf(field: FieldDescriptor, issue: Issue, data?: Record<st
     case 'too_small':
       return leaf.kind === 'text' ? missing(r().required) : wrong(r().generic);
     case 'too_big':
-      return wrong(leaf.kind === 'list' ? r().tooMany : leaf.kind === 'text' ? tooLong(issue, leaf.max, data) : leaf.kind === 'richText' ? r().tooLong : r().generic);
+      if (leaf.kind === 'text') return tooLong(issue, leaf.max, data);
+      return wrong(leaf.kind === 'list' ? r().tooMany : leaf.kind === 'richText' ? r().tooLong : r().generic);
     case 'invalid_value':
       return wrong(r().notAnOption);
     default:
       return wrong(r().generic);
   }
 }
-
-/** One line from an issue's code, its place and the field it is in. */
-const lineOf = (field: FieldDescriptor, issue: Issue, data?: Record<string, unknown>): string => problemOf(field, issue, data).line;
 
 /** An item a list holds but the editor left empty: `[key, i, 'value']`, its value missing. */
 export function isEmptyItem(field: FieldDescriptor, issue: Issue): boolean {
@@ -155,7 +168,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
   const byKey = new Map(fields.map((f) => [f.key, f]));
   const found = new Map<string, RefusedField>();
   let unplaced = false;
-  const add = (key: string, item: number | undefined, line: string, numbered = false) => {
+  const add = (key: string, item: number | undefined, line: string, numbered = false, excess?: string) => {
     const field = byKey.get(key);
     if (!field) {
       unplaced = true;
@@ -165,7 +178,7 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
     const id = item === undefined ? key : `${key}:${item}`;
     if (found.has(id)) return;
     const name = item === undefined ? field.label : t.editor.list.item.replace('{label}', field.label).replace('{n}', String(item + 1));
-    found.set(id, { key, ...(item === undefined ? {} : { item }), name, line, ...(numbered ? { numbered: true as const } : {}) });
+    found.set(id, { key, ...(item === undefined ? {} : { item }), name, line, ...(numbered ? { numbered: true as const } : {}), ...(excess === undefined ? {} : { excess }) });
   };
   const issues = issuesOf(error);
   if (Array.isArray(error.issues) && issues.length < error.issues.length) unplaced = true;
@@ -177,7 +190,8 @@ export function refusedFields(row: PublicationStatusRow | null, fields: readonly
       continue;
     }
     const item = field.kind === 'list' && typeof issue.path[1] === 'number' ? issue.path[1] : undefined;
-    add(key, item, lineOf(field, issue, data), isEmptyItem(field, issue));
+    const problem = problemOf(field, issue, data);
+    add(key, item, problem.line, isEmptyItem(field, issue), problem.excess && field.kind !== 'group' ? `field-${issue.path.join('-')}` : undefined);
   }
   for (const ref of refusedReferences(error)) {
     const match = REF_FIELD.exec(ref.path);

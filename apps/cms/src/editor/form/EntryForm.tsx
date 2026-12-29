@@ -36,7 +36,7 @@ import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
 import { goToField } from './go-to-field';
 import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
-import { PlaceholderNote } from './PlaceholderNote';
+import { RefusedExcess } from './FieldGuide';
 import { FormKeys } from './FormKeys';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
@@ -376,7 +376,9 @@ export function EntryForm({
         style={f.slot ? ({ '--share': Math.sqrt(f.frames?.[0] ? f.frames[0].width / f.frames[0].height : 1200 / 630) } as CSSProperties) : undefined}
         data-field={f.key} data-kind={f.kind} data-refused={problems ? '' : undefined} data-wide={part?.columns && isWide(f) ? '' : undefined} data-named={part?.label === f.label ? '' : undefined}>
         <RefusedItems.Provider value={problems ? new Set(problems.flatMap((p) => (p.itemKey === undefined ? [] : [p.itemKey]))) : NONE}>
-          <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
+          <RefusedExcess.Provider value={excessOf(problems)}>
+            <FieldInput field={f} id={`field-${f.key}`} value={data[f.key]} siblings={data} onChange={(value) => change(f.key, value)} />
+          </RefusedExcess.Provider>
         </RefusedItems.Provider>
         {problems?.map((p, i) => (
           <p key={i} className="err refusal-line" data-testid={`refusal-${f.key}`}>
@@ -601,14 +603,15 @@ export function EntryForm({
               <div ref={heading} className="ed-head" data-field={titleField?.key} data-refused={refusedTitle ? '' : undefined}>
                 {titleField ? (
                   <>
-                    <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
+                    <RefusedExcess.Provider value={excessOf(refusedTitle)}>
+                      <TitleInput key={`${generation}:${outside.mark(titleKey)}`} field={titleField} value={data[titleKey]} siblings={data} onChange={(value) => change(titleKey, value)} />
+                    </RefusedExcess.Provider>
                     {refusedTitle?.map((p, i) => (
                       <p key={i} className="err refusal-line" data-testid={`refusal-${titleField.key}`}>
                         <Icon name="alert" />
                         {p.line}
                       </p>
                     ))}
-                    <PlaceholderNote field={titleField} value={data[titleKey]} />
                     {setBack(titleField.key)}
                   </>
                 ) : (
@@ -627,6 +630,9 @@ export function EntryForm({
     </EditorTenantProvider>
   );
 }
+
+/** The control whose excess a refusal's lines say, if one of them does. */
+const excessOf = (problems: readonly RefusedField[] | undefined): string | null => problems?.find((p) => p.excess !== undefined)?.excess ?? null;
 
 const isListNamed = (field: FieldDescriptor | undefined, name: string | null): boolean => field?.kind === 'list' && field.label === name;
 

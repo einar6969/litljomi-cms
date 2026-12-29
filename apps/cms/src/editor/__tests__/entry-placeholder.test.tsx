@@ -73,11 +73,11 @@ const inDialog = (name: string) => [...dialog()!.querySelectorAll<HTMLButtonElem
 describe('„XX“ and publishing, in the form (WR-17)', () => {
   it('says it under the title and under a nested text, while it is written, and under no field without one', async () => {
     await render();
-    const notes = [...container.querySelectorAll('[data-testid="placeholder-note"]')];
+    const notes = [...container.querySelectorAll('.fnote[data-notice="placeholder"]')];
     expect(notes.map((n) => n.textContent)).toEqual([p.note, p.note]);
-    expect(container.querySelector('[data-field="title"] [data-testid="placeholder-note"]')).not.toBeNull();
-    expect(container.querySelector('[data-item-key="b"] [data-testid="placeholder-note"]')).not.toBeNull();
-    expect(container.querySelector('[data-field="intro"] [data-testid="placeholder-note"]')).toBeNull();
+    expect(container.querySelector('[data-field="title"] .fnote[data-notice="placeholder"]')).not.toBeNull();
+    expect(container.querySelector('[data-item-key="b"] .fnote[data-notice="placeholder"]')).not.toBeNull();
+    expect(container.querySelector('[data-field="intro"] .fnote[data-notice="placeholder"]')).toBeNull();
     // It asks at publishing and holds nothing back until then.
     expect(publishButtons().every((b) => !b.disabled)).toBe(true);
   });

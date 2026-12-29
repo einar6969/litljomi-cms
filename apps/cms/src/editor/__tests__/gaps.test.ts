@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
 import { describeFields } from '../form/descriptors';
 import { gapsOf, MAX_GAPS } from '../publish/gaps';
-import { readinessOf, savedGaps } from '../publish/readiness';
+import { readinessLine, readinessOf, savedGaps } from '../publish/readiness';
+import { refusedFields } from '../publish/refusal';
+import type { PublicationStatusRow } from '../publish/status';
 
 const TYPE = defineType({
   name: 'event',
@@ -62,5 +64,55 @@ describe('gapsOf (WR-05)', () => {
     const broken = { ...TYPE, publishValidator: () => { throw new Error('boom'); } };
     expect(() => gapsOf(broken as typeof TYPE, {})).not.toThrow();
     expect(gapsOf(broken as typeof TYPE, {})).toBeNull();
+  });
+});
+
+describe('a draft that holds a text over its publication limit (WR-03, WR-05)', () => {
+  const LIMITED = defineType({
+    name: 'limited',
+    label: 'Með hámarki',
+    version: 1,
+    fields: {
+      title: text({ label: 'Titill', required: true, max: 10 }),
+      lead: text({ label: 'Inngangur', required: true }),
+      slogans: list(text({ label: 'Slagorð', max: 5 }), { label: 'Slagorð' }),
+      film: video({ label: 'Myndband' }),
+      facts: group({ label: 'Staðreyndir', fields: { client: text({ label: 'Verkkaupi', max: 5 }), place: text({ label: 'Staður', max: 5 }) } }),
+    },
+    preview: { title: 'title' },
+    orderBy: 'title',
+  });
+  const fields = describeFields(LIMITED);
+  const order = fields.map((f) => f.key);
+  const long = { title: 'a'.repeat(22), lead: 'Texti', slogans: [{ _key: 'a', value: 'stutt' }, { _key: 'b', value: 'a'.repeat(9) }], film: { url: 'https://vimeo.com/1', title: 'a'.repeat(231), still: null } };
+  const ready = (data: Record<string, unknown>) => readinessOf(savedGaps(2, gapsOf(LIMITED, data), data), fields, order, data)!;
+  // What the worker records of the same draft, as the form reads it.
+  const refused = (data: Record<string, unknown>) =>
+    refusedFields({ status: 'failed_validation', error: { code: 'invalid_data', issues: gapsOf(LIMITED, data) } } as unknown as PublicationStatusRow, fields, order, () => null, data)!;
+
+  it('is a valid draft, and each such text is one thing to fix, never one that is missing', () => {
+    expect(LIMITED.draftValidator().safeParse(long).success).toBe(true);
+    const line = ready(long);
+    expect(line.allMissing).toBe(false);
+    expect(readinessLine(line)).toBe(t.publish.readiness.toFix.replace('{n}', '3'));
+    expect(line.gaps.map((gap) => [gap.name, gap.controlId])).toEqual([
+      ['Titill', 'field-title'],
+      ['Slagorð 2', 'field-slogans-b'],
+      [`Myndband: ${t.editor.video.title}`, 'field-film-title'],
+    ]);
+  });
+
+  it('counts what a refused publish would name, also beside something missing', () => {
+    expect(refused(long).map((f) => f.name)).toEqual(['Titill', 'Slagorð 2', 'Myndband']);
+    expect(ready(long).gaps).toHaveLength(refused(long).length);
+    const both = { ...long, lead: undefined };
+    expect(readinessLine(ready(both))).toBe(t.publish.readiness.toFix.replace('{n}', '4'));
+    expect(refused(both)).toHaveLength(4);
+  });
+
+  it('names each text of a group, where the refusal names the group once', () => {
+    const data = { title: 'Vor', lead: 'Texti', facts: { client: 'a'.repeat(6), place: 'a'.repeat(7) } };
+    expect(ready(data).gaps.map((gap) => gap.name)).toEqual(['Staðreyndir: Verkkaupi', 'Staðreyndir: Staður']);
+    expect(refused(data).map((f) => f.name)).toEqual(['Staðreyndir']);
   });
 });

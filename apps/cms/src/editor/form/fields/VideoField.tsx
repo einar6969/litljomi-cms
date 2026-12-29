@@ -4,10 +4,11 @@
 // the package's barrel loads node:crypto, which a browser cannot.
 import { draftLimit } from '@litljomi/cms-schema/src/fields/text.ts';
 import { MAX_VIDEO_TITLE_LENGTH, normaliseVideoUrl, parseVideoUrl, type VideoValue } from '@litljomi/cms-schema/src/fields/video.ts';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n/is';
 import { describedByOf, Field, FieldGroup } from '@/ui/Field';
 import { LostText, useLostPaste } from '@/ui/LostText';
+import { RefusedExcess } from '../FieldGuide';
 import type { FieldProps } from '../field-registry';
 import { isNearLimit, overLimit } from '../guide';
 import { ImageField } from './ImageField';
@@ -96,11 +97,12 @@ export function VideoField({ id, label, required, value, onChange, still: stillO
   const needed = required || !isEmpty(current);
   const groupError = storedInvalid ? t.editor.invalidStored : null;
   // The title's limit binds publishing, as a text's does (WR-03): the input takes more, up to a
-  // bound of its own, and says how much is over.
+  // bound of its own, and says how much is over, unless a refusal under the field says it.
   const titleId = `${id}-title`;
   const titlePaste = useLostPaste(TITLE_BOUND);
   const titleOver = overLimit(current.title.length, MAX_VIDEO_TITLE_LENGTH);
-  const titleNotices = titleOver ? [titleOver] : [];
+  const titleRefused = useContext(RefusedExcess) === titleId;
+  const titleNotices = titleOver && !titleRefused ? [titleOver] : [];
   const titleHelp = isNearLimit(current.title.length, MAX_VIDEO_TITLE_LENGTH) ? (
     <span className="help-line help-count num" data-count="">
       {t.editor.guide.near.replace('{n}', String(current.title.length)).replace('{max}', String(MAX_VIDEO_TITLE_LENGTH))}

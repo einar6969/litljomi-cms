@@ -106,3 +106,62 @@ describe('a refused publish in the form (R16)', () => {
     expect(container.querySelector('[data-refused]')).toBeNull();
   });
 });
+
+describe('a text over its limit, noticed and refused (WR-03, R16)', () => {
+  const g = t.editor.guide;
+  const LIMITED = [
+    { key: 'title', kind: 'text', label: 'Titill', required: true, max: 10 },
+    { key: 'lead', kind: 'text', label: 'Inngangur', required: false, max: 10 },
+    { key: 'film', kind: 'video', label: 'Myndband', required: false, still: 'optional' as const },
+    { key: 'facts', kind: 'group', label: 'Staðreyndir', required: false, fields: [{ key: 'client', kind: 'text', label: 'Verkkaupi', required: false, max: 5 }] },
+    { key: 'slogans', kind: 'list', label: 'Slagorð', required: false, view: 'lines' as const, of: { key: 'slogans', kind: 'text', label: 'Slagorð', required: true, max: 5 } },
+  ];
+  const DATA = {
+    title: 'a'.repeat(12),
+    lead: 'a'.repeat(13),
+    film: { url: 'https://vimeo.com/1', title: 'a'.repeat(205), still: null },
+    facts: { client: 'a'.repeat(7) },
+    slogans: [{ _key: 'k', value: 'a'.repeat(9) }],
+  };
+  const renderLimited = (initialStatus: PublicationStatusRow | null) =>
+    act(async () => root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIMITED} titleKey="title" initialData={DATA} initialVersion={1} initialStatus={initialStatus} />));
+  const refusal = (...paths: (string | number)[][]) => refused({ code: 'invalid_data', issues: paths.map((path) => ({ code: 'too_big', path })) });
+  const amber = (key: string) => [...container.querySelectorAll(`[data-field="${key}"] .fnote`)].map((n) => n.textContent);
+  const red = (key: string) => container.querySelector(`[data-testid="refusal-${key}"]`)?.textContent ?? null;
+  const over = (n: number, max: number) => g.overMany.replace('{n}', String(n)).replace('{max}', String(max));
+  const tooLong = (n: number, max: number) => r.tooLongByMany.replace('{n}', String(n)).replace('{max}', String(max));
+  async function type(id: string, value: string) {
+    const input = document.getElementById(id) as HTMLInputElement;
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), 'value')!.set!.call(input, value);
+    await act(async () => input.dispatchEvent(new Event('input', { bubbles: true })));
+  }
+
+  it('has its notice until a refusal names the excess, and then only the refusal says it', async () => {
+    await renderLimited(null);
+    expect([amber('title'), amber('lead'), amber('film')]).toEqual([[over(2, 10)], [over(3, 10)], [over(5, 200)]]);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await renderLimited(refusal(['title'], ['lead'], ['film', 'title']));
+    expect([red('title'), red('lead'), red('film')]).toEqual([tooLong(2, 10), tooLong(3, 10), tooLong(5, 200)]);
+    expect([amber('title'), amber('lead'), amber('film')]).toEqual([[], [], []]);
+  });
+
+  it('is never said twice while the text is shortened: the refusal counts what is left, and then neither gives a figure', async () => {
+    await renderLimited(refusal(['lead']));
+    await type('field-lead', 'a'.repeat(12));
+    expect([red('lead'), amber('lead')]).toEqual([tooLong(2, 10), []]);
+    await type('field-lead', 'a'.repeat(10));
+    expect([red('lead'), amber('lead')]).toEqual([r.tooLong, []]);
+  });
+
+  it('keeps the notice where the refusal does not say which text or by how much, and in a field it names for something else or not at all', async () => {
+    await renderLimited(refused({ code: 'invalid_data', issues: [{ code: 'custom', path: ['lead'] }, { code: 'too_big', path: ['facts', 'client'] }, { code: 'too_big', path: ['slogans', 0, 'value'] }] }));
+    expect(red('lead')).toBe(r.generic);
+    expect(amber('lead')).toEqual([over(3, 10)]);
+    expect(amber('title')).toEqual([over(2, 10)]);
+    // The refusal names the group and the list; the notice is what says where in them.
+    expect(amber('facts')).toEqual([over(2, 5)]);
+    expect(red('slogans')).toBe(r.tooLong);
+    expect(amber('slogans')).toEqual([`Slagorð 1: ${over(4, 5)}`]);
+  });
+});

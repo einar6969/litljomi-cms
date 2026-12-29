@@ -21,7 +21,7 @@ import type { Siblings } from './guide';
 export function TitleInput({ field, value, siblings, onChange }: { field: FieldDescriptor; value: unknown; siblings: Siblings; onChange: (value: unknown) => void }) {
   const id = `field-${field.key}`;
   const text = typeof value === 'string' ? value : '';
-  const { help, notices } = useFieldGuide(field, value, siblings);
+  const { help, notices } = useFieldGuide(id, field, value, siblings);
   const bound = field.max === undefined ? undefined : draftLimit(field.max);
   const change = (next: string) => onChange(next === '' ? undefined : next);
   const paste = useLostPaste(bound);

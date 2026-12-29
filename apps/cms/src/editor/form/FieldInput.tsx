@@ -6,7 +6,6 @@ import type { FieldDescriptor } from './descriptors';
 import { useFieldGuide, useSiblings } from './FieldGuide';
 import { fieldRegistry } from './field-registry';
 import type { Siblings } from './guide';
-import { PlaceholderNote } from './PlaceholderNote';
 
 type Props = {
   field: FieldDescriptor;
@@ -27,7 +26,7 @@ type Props = {
  * (`useFieldGuide`): each component places `help` and `notices` in its frame.
  */
 export function FieldInput({ field, id, label = field.label, value, onChange, siblings }: Props) {
-  const guide = useFieldGuide(field, value, useSiblings(siblings));
+  const guide = useFieldGuide(id, field, value, useSiblings(siblings));
   const Component = fieldRegistry[field.kind];
   if (!Component) {
     return (
@@ -37,7 +36,7 @@ export function FieldInput({ field, id, label = field.label, value, onChange, si
       </div>
     );
   }
-  const input = (
+  return (
     <Component
       id={id}
       label={label}
@@ -67,12 +66,5 @@ export function FieldInput({ field, id, label = field.label, value, onChange, si
       value={value}
       onChange={onChange}
     />
-  );
-  // WR-17: „XX“ in a field that cannot mark it in its text gets one quiet line under it.
-  return (
-    <>
-      {input}
-      <PlaceholderNote field={field} value={value} />
-    </>
   );
 }
