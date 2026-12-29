@@ -23,8 +23,8 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | What | State | Waits on |
 |---|---|---|
 | **SV-10, the friction record** | Not built: no table, no function, no client call. It was placed in increment 4 and lands as a small change of its own | Einar's ruling on §4.5 and §4.6 (the second row of "Five changes") |
-| **`publish_mail` and `help_request`** | Built and deployed, **both off** (no row in `cms.feature_switches`). Turning one on is [operations.md](../operations.md), section 12 | Einar's word for each, after three things he named: SendGrid's sending limit, where a request's words are held and processed, and a mail seen to arrive |
-| **A mail actually delivered** | Never seen: every run used a stand-in for the mail service. So is the form in „Hjálp“ on the hosted project | The switches, on `demo` first |
+| **`publish_mail` and `help_request`** | Built and deployed, **both off** (no row in `cms.feature_switches`). Turning one on is [operations.md](../operations.md), section 12 | Einar's word for each. In order: SendGrid's sending limit and where a request's words are held and processed, both his; then the switch on `demo`; then a mail seen to arrive there; then any other tenant |
+| **A mail actually delivered** | Never seen: every run used a stand-in for the mail service. Nor has the form in „Hjálp“ been tried on the hosted project. Neither can be, with its switch off | The switches, on `demo` first |
 | **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
 | **A picture's smallest size and a rule between dates** (increment 3) | The notices are built; only `demo`'s fields name any | A client's layout, read per client |
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
@@ -106,7 +106,7 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 
 ### 0. Evidence
 
-Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 thumbnails load; Markdown-style typing converts, and a browser test holds it). **Left, both Einar's:** SV-11, one watched session at DLD, and what it shows should be allowed to reorder increments 3 to 8; and MD-04's phone test (outside the 58, but an hour), which also tells MD-09 whether a phone photo's credit and caption survive.
+Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 thumbnails load; Markdown-style typing converts, and a browser test holds it). **Left, both Einar's:** SV-11, one watched session at DLD, and what it shows should be allowed to reorder increments 5 to 8; and MD-04's phone test (outside the 58, but an hour), which also tells MD-09 whether a phone photo's credit and caption survive.
 
 ### 1. Small things
 
@@ -221,7 +221,7 @@ The programme is paused; nothing here is due before Einar resumes it. What he ma
 
 1. **The ruling on the friction record** (the second row below), which is all that holds SV-10.
 2. **The ruling on §4.5 for NV-04** (the first row below), which increment 5 opens with.
-3. **The two switches:** SendGrid's limit, where a help request's words are held, and a mail seen to arrive, then `demo` first.
+3. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 4. **SV-11:** arrange the session at DLD.
 5. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
@@ -239,12 +239,10 @@ The programme is paused; nothing here is due before Einar resumes it. What he ma
 
 ### With each increment
 
-Kept until each increment opens, at Einar's word; nothing in this table is settled. The right-hand column is a proposal to start from. Four rows of the first draft are gone, answered by his refinements above: ST-05's sums, MD-01's publishing, WR-16's reach and WR-03's cut.
+Kept until each increment opens, at Einar's word; nothing in this table is settled. The questions of increments 1 to 4 are gone: each was answered when its increment was approved (its pull request and its row in [history.md](../history.md)). The right-hand column is a proposal to start from. Four rows of the first draft are gone, answered by his refinements above: ST-05's sums, MD-01's publishing, WR-16's reach and WR-03's cut.
 
 | # | Question | Recommendation |
 |---|---|---|
-| 2 | WR-02: link only to types with a page of their own? | Yes; single pages later, if asked for |
-| 3 | WR-06: does a rule across fields notify or refuse? | Notify, as formats do; nothing already published is blocked |
 | 5 | ST-06: entries that refer to this one, or also the pages that show it? | References first; pages need each module to declare them |
 | 6 | WR-16: how many days a safety copy is kept | Seven |
 | 6 | WR-10: copy the draft or the published version? | The draft |
@@ -254,7 +252,6 @@ Kept until each increment opens, at Einar's word; nothing in this table is settl
 | 9 | The scheduler has lost access by the due time: who is told? | Colleagues on the start page and the operator; no mail to a former member |
 | 9 | How late may a publication still go out after an outage? | 24 hours, then it fails loudly; a withdrawal always goes |
 | 9 | „Taka af vef“ before a waiting publication | It cancels the publication too, and says so |
-| 9 | SV-04's second mail | Only when the site confirms |
 | 10 | An entry with no title has no address to preview at | A temporary address, in preview only |
 | 10 | The placeholder's wording | „[Vantar: Titill]“, since core never declines a label |
 | 10 | May a preview open another page the module declares? | Yes; it also closes the „Stakar myndir“ defect |
