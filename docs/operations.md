@@ -2398,6 +2398,8 @@ Taking one back deletes its row for all and any row for a tenant: `delete from c
 
 **And Einar has checked SendGrid's sending limit,** which these mails share with password resets, invitations and alerts ([environment.md](environment.md), section 6).
 
+**For `help_request`, Einar has also confirmed where a request's words are held:** they go through the mail service and stay in the studio's mailbox, outside the places and agreements that [architecture.md](architecture.md), §8.3, names for the Hub's data.
+
 One statement in the SQL editor turns on one switch, so each stands in a block of its own. `demo` first, `publish_mail`:
 
 ```sql
