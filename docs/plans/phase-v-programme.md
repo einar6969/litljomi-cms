@@ -212,8 +212,8 @@ The existing rules, applied by risk; nothing added.
 
 1. **Whether increment 7 starts,** and any later one.
 2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
-4. **SV-11:** arrange the session at DLD.
-5. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
+3. **SV-11:** arrange the session at DLD.
+4. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
 ### Five changes beyond what decision 113 named
 
