@@ -72,6 +72,12 @@ export const RESUME_POLL_MS = 5000;
  * returned `release()` (the publish request was decided) or PUBLISH_HOLD_MS. A save during the
  * commit would make the worker supersede the request (§6.2), so the version published is the one
  * the editor saw when they pressed Publish, and their later edits become the next draft.
+ *
+ * Leaving (WR-13): `flushNow()` sends what waits for the debounce at once, when the tab is hidden or
+ * about to be left; `unsettled()` says whether anything typed is not yet saved, which is when the
+ * browser is asked to warn before the tab closes. `saveNow()` is the editor's own ⌘S (WR-14). None of
+ * them starts a second save beside one in flight, sends edits held for a publish request, or decides
+ * a conflict or a restored copy.
  */
 export class AutosaveController {
   private snapshot: AutosaveSnapshot;
@@ -110,12 +116,15 @@ export class AutosaveController {
   /** Records the latest complete data and saves it once the edits pause. */
   schedule(data: unknown): void {
     if (this.closed) return;
+    const first = this.pending === null;
     this.pending = { data };
     this.seq += 1;
     this.persist();
     // A restored copy is saved only when the editor chooses to (saveRestored): edits are kept until then.
     if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
     if (this.snapshot.state === 'saved') this.set({ state: 'idle' });
+    // Something waits now though the snapshot is the same: who watches `unsettled()` is told.
+    else if (first) this.notify();
     this.clearTimer();
     if (this.holdTimer !== null) return; // held for a publish: saved on release
     this.timer = setTimeout(() => void this.flush(), this.o.debounceMs ?? DEFAULT_DEBOUNCE_MS);
@@ -138,6 +147,46 @@ export class AutosaveController {
   /** The data waiting to be saved, or null when everything is saved. */
   pendingData(): unknown {
     return this.pending?.data ?? null;
+  }
+
+  /**
+   * Whether anything typed is not yet saved: data waiting (for the debounce, a publish request, a
+   * retry or the editor's choice), or a save in flight. False after sign-out, which drops it for good.
+   * Every change of it reaches `subscribe`'s listeners.
+   */
+  unsettled(): boolean {
+    return !this.closed && (this.pending !== null || this.inFlight);
+  }
+
+  /**
+   * The tab is hidden or about to be left (WR-13): what waits for the debounce is sent now. While a
+   * save is in flight no second one starts: the edit goes as soon as that save answers, with the
+   * version it returned, and if it fails the debounce tries as it would have. Nothing else is sent:
+   * not edits held for a publish request (§5.5), which go on release, not after a conflict or for a
+   * restored copy, which wait for the editor, and not a save that already failed, which waits for the
+   * next edit or „Reyna aftur“.
+   */
+  flushNow(): void {
+    // No timer: nothing waits for the debounce (and held edits never have one).
+    if (this.closed || this.disposed || this.timer === null || this.holdTimer !== null) return;
+    if (this.inFlight) {
+      this.rerun = true;
+      return;
+    }
+    this.clearTimer();
+    void this.flush();
+  }
+
+  /**
+   * The editor asks for a save (⌘S, WR-14): what waits is sent now, and after an error or a lost
+   * session what is kept is tried again. In a conflict or with a restored copy it does nothing: the
+   * notice asks for a choice that a key must not make.
+   */
+  saveNow(): void {
+    const s = this.snapshot.state;
+    if (this.closed || s === 'conflict' || s === 'restored') return;
+    if ((s === 'error' || s === 'signed_out') && this.pending !== null && !this.inFlight) this.retry();
+    else this.flushNow();
   }
 
   /** "Keep mine" (M2-11): a versioned save of the pending data on top of the newer version. */
@@ -226,7 +275,21 @@ export class AutosaveController {
    * nothing. A save already in flight may still reach the server, but its answer writes no copy.
    */
   close(): void {
-    if (this.closed) return;
+    if (this.drop()) this.set({ state: 'signed_out', theirs: undefined });
+  }
+
+  /**
+   * The entry went away under the form (it was moved to the trash) and the page is leaving for its
+   * list: what waits is dropped with the tab's copy, nothing more is saved or stored, and leaving asks
+   * nothing (`unsettled()`). The state stays as it is; nothing says „signed out“.
+   */
+  abandon(): void {
+    if (this.drop()) this.notify();
+  }
+
+  /** Drops the pending data and the tab's copy for good; false when that was done already. */
+  private drop(): boolean {
+    if (this.closed) return false;
     this.closed = true;
     this.clearTimer();
     this.clearHoldTimer();
@@ -235,7 +298,7 @@ export class AutosaveController {
     this.seq += 1;
     this.rerun = false;
     this.o.store?.clear(this.o.entryId);
-    this.set({ state: 'signed_out', theirs: undefined });
+    return true;
   }
 
   /**
@@ -346,6 +409,10 @@ export class AutosaveController {
 
   private set(next: Partial<AutosaveSnapshot>): void {
     this.snapshot = { ...this.snapshot, ...next };
+    this.notify();
+  }
+
+  private notify(): void {
     for (const listener of [...this.listeners]) listener();
   }
 
@@ -453,7 +520,8 @@ export class AutosaveController {
  * itself once the session is back); `saveRestored()` and `discardRestored()` answer a restored
  * copy; `close()` is sign-out; `keepMine()` and `takeTheirs()` resolve a
  * conflict. The version is the draft version the next
- * save will expect.
+ * save will expect. The hook also sends what waits when the tab is hidden, and has the browser ask
+ * before the tab is closed while something is unsaved (WR-13).
  */
 export type AutosaveActions = {
   schedule: (data: unknown) => void;
@@ -466,6 +534,10 @@ export type AutosaveActions = {
   pendingData: () => unknown;
   prepareToPublish: () => Promise<PublishPreparation>;
   settle: () => Promise<boolean>;
+  /** ⌘S (WR-14): what waits is sent now, or tried again after a failure. */
+  saveNow: () => void;
+  /** The entry was moved to the trash: what waits is dropped, and leaving asks nothing. */
+  abandon: () => void;
 };
 
 export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActions {
@@ -494,6 +566,47 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
       clearInterval(timer);
     };
   }, [controller, signedOut]);
+  // WR-13: closing a laptop, switching tabs or closing the tab hides the page; what waits for the
+  // debounce is sent then, not 1.5 s later. `pagehide` too: Safari does not always say a page is hidden
+  // as it is left.
+  useEffect(() => {
+    const flush = () => controller.flushNow();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', flush);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [controller]);
+  // The browser asks before the tab is closed or reloaded, only while something typed is not yet
+  // saved; the save is sent as it asks, so it has often landed before the editor answers. The listener
+  // is there only meanwhile: a page that always listens is kept out of some browsers' back cache.
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!controller.unsettled()) return;
+      controller.flushNow();
+      event.preventDefault();
+      // What older browsers ask by.
+      event.returnValue = '';
+    };
+    let listening = false;
+    const sync = () => {
+      const wanted = controller.unsettled();
+      if (wanted === listening) return;
+      listening = wanted;
+      if (wanted) window.addEventListener('beforeunload', warn);
+      else window.removeEventListener('beforeunload', warn);
+    };
+    const stop = controller.subscribe(sync);
+    sync();
+    return () => {
+      stop();
+      if (listening) window.removeEventListener('beforeunload', warn);
+    };
+  }, [controller]);
   // Stable for the controller's lifetime, so a caller's useCallback([schedule]) stays stable too.
   const actions = useMemo<AutosaveActions>(
     () => ({
@@ -507,6 +620,8 @@ export function useAutosave(o: AutosaveOptions): AutosaveSnapshot & AutosaveActi
       pendingData: () => controller.pendingData(),
       prepareToPublish: () => controller.prepareToPublish(),
       settle: () => controller.settle(),
+      saveNow: () => controller.saveNow(),
+      abandon: () => controller.abandon(),
     }),
     [controller],
   );

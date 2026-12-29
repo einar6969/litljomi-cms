@@ -18,7 +18,7 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
-import { publishControls, versionTime } from '../publish/controls';
+import { publishControls, restoredLine } from '../publish/controls';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
@@ -32,6 +32,7 @@ import { holdHistory, withFirst, withOlder } from './history-rows';
 import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
 import { NONE, OPEN_ITEM_EVENT, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
+import { FormKeys } from './FormKeys';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
 import { LeavingProvider } from './leaving';
@@ -179,7 +180,7 @@ export function EntryForm({
   );
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
   const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, onRestore: replaceValues });
-  const { schedule, takeTheirs, pendingData, close, discardRestored, settle } = autosave;
+  const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, abandon } = autosave;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
   // Every version this form has come to hold, for the pages the browser may bring back (seen-versions.ts).
@@ -189,6 +190,12 @@ export function EntryForm({
     discardRestored();
     replaceValues(initialData);
   }, [discardRestored, replaceValues, initialData]);
+  // ⌘S (WR-14): what waits is sent now, and the save line answers each ask once what was typed is saved.
+  const [saveAsked, setSaveAsked] = useState(0);
+  const askSave = useCallback(() => {
+    saveNow();
+    setSaveAsked((n) => n + 1);
+  }, [saveNow]);
   const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored';
   const reloadTheirs = useCallback(() => {
     const theirs = takeTheirs();
@@ -399,7 +406,7 @@ export function EntryForm({
   // What the entry's bar holds, whichever frame the form is in.
   const actions = {
     publication,
-    save: <SaveLine state={autosave.state} pending={pending} />,
+    save: <SaveLine state={autosave.state} pending={pending} asked={saveAsked} />,
     blocked,
     // Preview shows the saved draft (spec §7.5, M3-12).
     preview: { entryId, fieldLabels, version: autosave.version, unsaved: () => autosave.state === 'saving' || autosave.pendingData() !== null },
@@ -431,7 +438,10 @@ export function EntryForm({
     <>
       {restored ? (
         <Notice tone="success" role="status">
-          <span suppressHydrationWarning>{t.editor.history.restored.replace('{when}', versionTime(restored, new Date()))}</span>
+          {/* What the draft's line says beside it: something to publish, or nothing (OB-01). */}
+          <span suppressHydrationWarning>
+            {restoredLine(restored, { published: publication.published, changed: publication.changed || pending || autosave.state === 'saving' }, new Date())}
+          </span>
         </Notice>
       ) : null}
       {autosave.state === 'conflict' ? (
@@ -457,6 +467,8 @@ export function EntryForm({
           // A refusal that names the field is said at the field, the only one there is: no strip of links.
           notes={<PublicationNotes publication={publication} refusal={refused ? <></> : null} />}
         >
+          {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
+          <FormKeys onSave={askSave} help={false} />
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
@@ -490,6 +502,7 @@ export function EntryForm({
     <EditorTenantProvider value={tenant}>
       <LeavingProvider value={leaving}>
         {browserTitle}
+        <FormKeys onSave={askSave} />
         {header}
         <EditorBar
           {...actions}
@@ -500,13 +513,15 @@ export function EntryForm({
           saveWord={<SaveWord state={autosave.state} pending={pending} />}
           siteUrl={siteAddress}
           siteLink={siteAddress ?? siteHome}
+          column={frame === 'entry'}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
           // commit) steps aside from the strip where the lines are in view (the column, entry.css), and
           // what the phone's foot says itself below 1024 px (responsive.css).
           notes={<PublicationNotes publication={publication} lined={controls.lined} noted={controls.noted} refusal={refused ? <RefusalStrip fields={refused} /> : null} />}
-          // Once in the trash, the entry's unsaved copy in this tab is dropped (not `close()`, which would show "signed out").
+          // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
+          // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={() => store.clear(entryId)} /> : null
+            trashable ? (close, lock) => <TrashEntry entryId={entryId} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
           }
           scope={
             workspace && here

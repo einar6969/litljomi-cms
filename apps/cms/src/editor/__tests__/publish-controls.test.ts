@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
-import { publishControls, siteTime, versionTime, type ControlsInput } from '../publish/controls';
+import { publishControls, restoredLine, siteTime, versionTime, type ControlsInput } from '../publish/controls';
 import { displayState, IN_PROGRESS, type PublicationStatusRow } from '../publish/status';
 
 // Stage 6, B.2 (Einar, 2026-12-28): what the two lines, the one action and the pill say for every
@@ -64,6 +64,69 @@ function of(r: PublicationStatusRow | null, patch: Partial<ControlsInput> = {}) 
     ...patch,
   });
 }
+
+// OB-01: after a restore the page says what to do next, and nothing of the site.
+describe('restoredLine', () => {
+  const h = t.editor.history;
+  const AT = '2026-12-21T16:31:00Z';
+
+  it('asks for a publish when the restored draft differs from what is published', () => {
+    expect(restoredLine(AT, { published: true, changed: true }, NOW)).toBe(h.restored.replace('{when}', '21. des. kl. 16:31'));
+  });
+
+  it('asks for a publish when nothing is published (never, or taken off the site)', () => {
+    expect(restoredLine(AT, { published: false, changed: false }, NOW)).toBe(h.restored.replace('{when}', '21. des. kl. 16:31'));
+    expect(restoredLine(AT, { published: false, changed: true }, NOW)).toBe(h.restored.replace('{when}', '21. des. kl. 16:31'));
+  });
+
+  it('says there is nothing to publish when the restored draft is what is published', () => {
+    const line = restoredLine(AT, { published: true, changed: false }, NOW);
+    expect(line).toBe(h.restoredSame.replace('{when}', '21. des. kl. 16:31'));
+    expect(line).not.toBe(restoredLine(AT, { published: true, changed: true }, NOW));
+  });
+
+  it('claims nothing of the site in that sentence: whether the site has it is the publication status\'s to say (§7.4)', () => {
+    expect(h.restoredSame).not.toMatch(/vefnum|á vef\b|vefinn|staðfest/i);
+  });
+});
+
+// ST-02: the entry's address is offered for copying and sharing at the site line only once the site
+// has confirmed the publication (§7.4): never on the way, retried, given up on, left out or unknown.
+describe('offering the address at the site line', () => {
+  it('only a publication the site confirmed, with or without changes waiting', () => {
+    expect(of(row()).site.share).toBe(true);
+    expect(of(row(), { changed: true }).site.share).toBe(true);
+  });
+
+  it('a request that ended before its commit keeps what the last committed one proved', () => {
+    const failed = row({ status: 'failed', release_number: null, release_status: null });
+    expect(of(failed, { changed: true, siteRow: row() }).site.share).toBe(true);
+    expect(of(failed, { changed: true, siteRow: null }).site.share).toBe(false);
+    expect(of(failed, { changed: true, siteRow: exhausted }).site.share).toBe(false);
+  });
+
+  it.each([
+    ['on its way', row({ sites_notified: 0, sites_live_ok: 0 })],
+    ['waiting for the site', row({ sites_live_ok: 0 })],
+    ['retried', retrying],
+    ['given up on', exhausted],
+    ['left out', omitted],
+    ['nothing checked', row({ nothing_checked: true })],
+    ['no site', row({ site_count: 0, sites_notified: 0, sites_live_ok: 0 })],
+    ['a later change not yet proven', row({ content_proof: 'pending' })],
+    ['a later change whose proof ran out', row({ content_proof: 'unconfirmed' })],
+    ['not yet committed', row({ status: 'pending', release_number: null, release_status: null })],
+  ])('not while %s', (_name, r) => {
+    expect(of(r).site.share).toBe(false);
+  });
+
+  it('not for an entry taken off the site, never published, or before anything is known', () => {
+    expect(of(row({ action: 'unpublish' }), { published: false }).site.share).toBe(false);
+    expect(of(null, { published: false, everPublished: false }).site.share).toBe(false);
+    expect(of(null).site.share).toBe(false);
+    expect(of(null, { loaded: false }).site.share).toBe(false);
+  });
+});
 
 describe('versionTime', () => {
   it('is always the date, also today and yesterday, with the year when it is not this one', () => {
@@ -134,16 +197,42 @@ describe('publishControls: the twelve states of B7Stond', () => {
 
   it('retries exhausted after the commit: „Ekki staðfest“, its sentence, and „Reyna aftur“ at the site line', () => {
     const x = of(exhausted);
-    expect(x.site).toMatchObject({ mark: { label: c.notConfirmed, tone: 'error' }, detail: { text: c.exhaustedDetail, tone: 'error' }, retry: true });
+    expect(x.site).toMatchObject({ mark: { label: c.notConfirmed, tone: 'error' }, detail: { text: c.exhaustedRetryDetail, tone: 'error' }, retry: true });
     expect(x.draft.value).toBe(c.noChanges);
     expect(x.action).toBe('open');
     expect(x.pill).toEqual({ label: c.pill.notConfirmed, tone: 'error' });
-    expect(x.note).toEqual({ text: c.exhaustedDetail, tone: 'error' });
+    expect(x.note).toEqual({ text: c.exhaustedRetryDetail, tone: 'error' });
+    // The phone's line says it, so the strip steps aside there too.
+    expect(x.noted).toBe(true);
   });
 
   it('a build that failed for 24 hours reads the same', () => {
     const x = of(row({ release_status: 'failed', release_number: null, retries_exhausted: true, sites_notified: 0, sites_live_ok: 0 }));
-    expect(x.site).toMatchObject({ mark: { label: c.notConfirmed }, detail: { text: c.exhaustedDetail }, retry: true });
+    expect(x.site).toMatchObject({ mark: { label: c.notConfirmed }, detail: { text: c.exhaustedRetryDetail }, retry: true });
+  });
+
+  // OB-05: the sentence appears only once the system has given up, so it says that nothing more
+  // happens by itself, and names „Reyna aftur“ only where that button stands.
+  it('the sentence points to „Reyna aftur“ only where the button is: not with the switch off, changes waiting, a withdrawal or nothing checked', () => {
+    expect(c.exhaustedRetryDetail).toContain(`„${c.retry}“`);
+    expect(c.exhaustedDetail).not.toContain(c.retry);
+    const without = [
+      of(exhausted, { sendAgain: false }),
+      of(exhausted, { changed: true }),
+      of(row({ action: 'unpublish', sites_live_ok: 0, sites_not_confirmed: 1, retries_exhausted: true }), { published: false }),
+      of(row({ sites_live_ok: 0, sites_not_confirmed: 1, retries_exhausted: true, nothing_checked: true })),
+    ];
+    for (const x of without) {
+      expect(x.site.retry).toBe(false);
+      expect(x.site.detail).toEqual({ text: c.exhaustedDetail, tone: 'error' });
+    }
+  });
+
+  it('every sentence of a delivery the system gave up on says that it does not try again by itself, and promises no time', () => {
+    for (const text of [c.exhaustedDetail, c.exhaustedRetryDetail, c.leftOutDetail, t.publish.deliveryFailedDetail]) {
+      expect(text).toContain('reynir ekki aftur sjálfkrafa');
+      expect(text).not.toMatch(/innan|fljótlega|bráðum|klukkustund|mínút/);
+    }
   });
 
   it('unpublished changes with an unresolved delivery: the problem at the site, „Birta“, the line that it resolves it, no „Reyna aftur“', () => {

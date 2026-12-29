@@ -121,6 +121,123 @@ describe('the form and the publishing controls', () => {
   });
 });
 
+// WR-14: ⌘S in the form saves what was typed at once, and the save line answers it.
+describe('⌘S in the form', () => {
+  const save = () => container.querySelector<HTMLElement>('.bar-status .save')!;
+  async function pressSave(on: Element = document.body): Promise<boolean> {
+    const event = new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true });
+    await act(async () => void on.dispatchEvent(event));
+    return event.defaultPrevented;
+  }
+
+  it('sends what was typed without waiting for the pause, and „Vistað“ stands out once it has landed', async () => {
+    let finish: (result: { ok: true; version: number }) => void = () => {};
+    actions.saveDraftAction.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await type('Nýr inngangur');
+    expect(actions.saveDraftAction).not.toHaveBeenCalled();
+    expect(await pressSave(container.querySelector('#field-excerpt')!)).toBe(true);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 1, { title: 'Frétt', excerpt: 'Nýr inngangur' }, USER);
+    expect(save().textContent).toBe(t.editor.saving);
+    expect(save().hasAttribute('data-asked')).toBe(false);
+    await act(async () => finish({ ok: true, version: 2 }));
+    await pause(0);
+    expect(save().textContent).toBe(t.editor.saved);
+    expect(save().hasAttribute('data-asked')).toBe(true);
+    // The pause that would have sent it sends nothing more.
+    await pause();
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(1);
+    await pause(2_000);
+    expect(save().hasAttribute('data-asked')).toBe(false);
+  });
+
+  it('with nothing to save, sends nothing and says „Vistað“', async () => {
+    expect(save().textContent).toBe('');
+    expect(await pressSave()).toBe(true);
+    expect(actions.saveDraftAction).not.toHaveBeenCalled();
+    expect(save().textContent).toBe(t.editor.saved);
+    expect(save().getAttribute('role')).toBe('status');
+    expect(save().hasAttribute('data-asked')).toBe(true);
+  });
+
+  it('after a save that failed, tries again, and says „Vistað“ only if that lands', async () => {
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'error' }).mockResolvedValueOnce({ ok: false, code: 'error' }).mockResolvedValueOnce({ ok: true, version: 2 });
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await type('Nýr inngangur');
+    await pause();
+    expect(save().textContent).toBe(t.editor.notSaved);
+    await pressSave();
+    await pause(0);
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(2);
+    expect(save().textContent).toBe(t.editor.notSaved);
+    expect(save().hasAttribute('data-asked')).toBe(false);
+    await pressSave();
+    await pause(0);
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(3);
+    expect(save().textContent).toBe(t.editor.saved);
+    expect(save().hasAttribute('data-asked')).toBe(true);
+  });
+
+  it('never publishes: ⌘Enter is no key of the form', async () => {
+    const { requestPublishAction } = await import('@/app/(editor)/t/[tenant]/publish-actions');
+    actions.saveDraftAction.mockResolvedValue({ ok: true, version: 2 });
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await type('Nýr inngangur');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true });
+    await act(async () => void container.querySelector('#field-excerpt')!.dispatchEvent(event));
+    await pause();
+    expect(event.defaultPrevented).toBe(false);
+    expect(requestPublishAction).not.toHaveBeenCalled();
+    expect(birta()).toHaveLength(1);
+  });
+});
+
+// OB-01: the line after a restore agrees with the draft's line beside it.
+describe('the line after a restore', () => {
+  const h = t.editor.history;
+  const AT = '2026-12-21T16:31:00Z';
+  /** A sentence of the copy without the version's time before it. */
+  const said = (words: string) => words.slice(words.indexOf('{when}') + '{when}'.length).trim();
+  /** The line's text: the one status that says the version is in the draft (both sentences open so). */
+  const notice = () => [...container.querySelectorAll('[role="status"]')].map((el) => el.textContent ?? '').find((text) => text.includes(said(h.restored).split('.')[0]!)) ?? null;
+  const open_ = async (props: { initialVersion: number; sameAsPublished?: boolean; published?: boolean }) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} restored={AT} {...props} />,
+      ),
+    );
+    await pause(0);
+  };
+
+  it('restoring the version that is published: nothing to publish, as the draft\'s line says', async () => {
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'published' };
+    await open_({ initialVersion: 2, sameAsPublished: true });
+    expect(draft()).toBe(t.publish.controls.noChanges);
+    expect(notice()).toContain(said(h.restoredSame));
+    expect(notice()).not.toContain(said(h.restored));
+    expect(birta()).toHaveLength(0);
+  });
+
+  it('restoring an older version: publish to put it on the site', async () => {
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await open_({ initialVersion: 2 });
+    expect(draft()).toBe(t.publish.changed);
+    expect(notice()).toContain(said(h.restored));
+    expect(birta()).toHaveLength(1);
+  });
+
+  it('once an edit is typed on top of it, there is something to publish again', async () => {
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'published' };
+    await open_({ initialVersion: 2, sameAsPublished: true });
+    actions.saveDraftAction.mockReturnValue(new Promise(() => {}));
+    await type('Nýr inngangur');
+    expect(draft()).toBe(t.publish.changed);
+    expect(notice()).toContain(said(h.restored));
+  });
+});
+
 describe("the entry's address on the site after its first publish", () => {
   it('is read once the page sees the publish committed, and tried once more when the read fails', async () => {
     await act(async () => root.unmount());

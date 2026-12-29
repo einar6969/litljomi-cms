@@ -299,8 +299,9 @@ describe('SelectField', () => {
 describe('DateTimeField', () => {
   const kind = datetime({ label: '' }).draftSchema();
 
-  it('shows a stored datetime in the browser time zone and saves an edit with that zone\'s offset', async () => {
-    process.env.TZ = 'Atlantic/Reykjavik';
+  // WR-07: the site's clock, Reykjavík's (UTC+0), whatever zone the computer is in.
+  it.each(['Atlantic/Reykjavik', 'Europe/Berlin', 'America/New_York', 'Asia/Tokyo'])('with the computer in %s, shows a stored datetime in Icelandic time and saves an edit as Icelandic time', async (tz) => {
+    process.env.TZ = tz;
     const onChange = vi.fn();
     await render(<DateTimeField {...field} value="2026-11-14T21:00+01:00" onChange={onChange} />);
     const input = $<HTMLInputElement>('input#field-x')!;
@@ -312,11 +313,12 @@ describe('DateTimeField', () => {
     expect(kind.safeParse(onChange.mock.calls[0]![0]).success).toBe(true);
   });
 
-  it('names the browser time zone in its help text', async () => {
-    process.env.TZ = 'Atlantic/Reykjavik';
+  it('says in its help text that the time is Icelandic, and names no zone of the computer', async () => {
+    process.env.TZ = 'Europe/Berlin';
     await render(<DateTimeField {...field} value={undefined} onChange={vi.fn()} />);
     const help = $(`#${fieldHelpId('field-x')}`)!;
-    expect(help.textContent).toBe(t.editor.datetime.help.replace('{zone}', Intl.DateTimeFormat().resolvedOptions().timeZone));
+    expect(help.textContent).toBe(t.editor.datetime.help);
+    expect(help.textContent).not.toContain('Berlin');
     expect($('input')?.getAttribute('aria-describedby')).toBe(help.id);
   });
 
@@ -340,23 +342,70 @@ describe('DateTimeField', () => {
     expect(input.tabIndex).toBe(0);
   });
 
-  it('renders empty and disabled on the server, whose time zone is not the browser\'s', () => {
-    const html = renderToStaticMarkup(<DateTimeField {...field} value="2026-11-14T20:00Z" onChange={() => {}} />);
-    expect(html).toMatch(/<input type="datetime-local"[^>]* disabled=""[^>]* value=""/);
+  it('renders the same value on the server as in the browser, wherever each is, and no distance there', () => {
+    for (const tz of ['UTC', 'Europe/Berlin', 'America/Los_Angeles']) {
+      process.env.TZ = tz;
+      const html = renderToStaticMarkup(<DateTimeField {...field} value="2026-11-14T20:00Z" onChange={() => {}} />);
+      expect(html).toMatch(/<input type="datetime-local"[^>]* value="2026-11-14T20:00"/);
+      expect(html).not.toContain('disabled');
+      // How far away the day is depends on the day it is read: the browser writes it, once it has hydrated.
+      expect(html).not.toContain('data-far');
+      expect(html).toContain(t.editor.datetime.help);
+    }
+  });
+
+  // WR-08: the weekday and how far away the day is, counted in Reykjavík.
+  it('says the weekday and how far away the day is, in the help the input is described by', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T12:00:00Z') });
+    await render(<DateTimeField {...field} value="2027-01-04T19:30+00:00" onChange={vi.fn()} />);
+    const far = $('[data-far]')!;
+    expect(far.textContent).toBe('mánudagur, eftir 6 daga');
+    const help = $(`#${fieldHelpId('field-x')}`)!;
+    expect(help.contains(far)).toBe(true);
+    expect(help.textContent).toContain(t.editor.datetime.help);
+    expect($('input')?.getAttribute('aria-describedby')).toBe(help.id);
+  });
+
+  it('counts the day in Reykjavík, not where the computer is nor by the offset stored', async () => {
+    process.env.TZ = 'Asia/Tokyo';
+    // 23:30 on the 29th in Reykjavík: already the 30th in Tokyo.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T23:30:00Z') });
+    // Half past midnight on the 30th in Berlin is 23:30 on the 29th in Reykjavík: today.
+    await render(<DateTimeField {...field} value="2026-12-30T00:30+01:00" onChange={vi.fn()} />);
+    expect($('[data-far]')!.textContent).toBe('þriðjudagur, í dag');
+  });
+
+  it('says no distance for an empty field or a value it cannot read', async () => {
+    await render(<DateTimeField {...field} value={undefined} onChange={vi.fn()} />);
+    expect($('[data-far]')).toBeNull();
+    await render(<DateTimeField {...field} value="á morgun" onChange={vi.fn()} />);
+    expect($('[data-far]')).toBeNull();
   });
 
   it.each([
     ['Atlantic/Reykjavik', '2026-07-01T12:00', '2026-07-01T12:00+00:00'],
-    ['Europe/Berlin', '2026-01-10T08:15', '2026-01-10T08:15+01:00'],
-    ['Europe/Berlin', '2026-07-10T08:15', '2026-07-10T08:15+02:00'],
-    // Inside the spring-forward gap the browser moves the time on; time and offset still agree.
-    ['Europe/Berlin', '2026-03-29T02:30', '2026-03-29T03:30+02:00'],
-    ['America/St_Johns', '2026-01-10T08:15', '2026-01-10T08:15-03:30'],
-  ])('in %s, %s is stored as %s, a valid datetime that reads back the same', (tz, local, stored) => {
+    ['Europe/Berlin', '2026-01-10T08:15', '2026-01-10T08:15+00:00'],
+    ['Europe/Berlin', '2026-07-10T08:15', '2026-07-10T08:15+00:00'],
+    // An hour Berlin's clocks skip in spring is an hour like any other in Reykjavík.
+    ['Europe/Berlin', '2026-03-29T02:30', '2026-03-29T02:30+00:00'],
+    ['America/St_Johns', '2026-01-10T08:15', '2026-01-10T08:15+00:00'],
+    ['Asia/Tokyo', '2026-12-31T23:59', '2026-12-31T23:59+00:00'],
+    // Reykjavík kept other clocks before 1968; the form reads every year as UTC+0, so a value reads back as typed.
+    ['Atlantic/Reykjavik', '1950-06-17T14:00', '1950-06-17T14:00+00:00'],
+    ['Atlantic/Reykjavik', '0099-01-01T00:00', '0099-01-01T00:00+00:00'],
+  ])('with the computer in %s, %s is stored as %s, a valid datetime that reads back the same', (tz, local, stored) => {
     process.env.TZ = tz;
     expect(fromLocalInput(local)).toBe(stored);
     expect(kind.safeParse(stored).success).toBe(true);
-    expect(toLocalInput(stored)).toBe(stored.slice(0, 16));
+    expect(toLocalInput(stored)).toBe(local);
+  });
+
+  it('shows a value stored with another offset at the same instant in Icelandic time', () => {
+    process.env.TZ = 'Europe/Berlin';
+    expect(toLocalInput('2026-07-10T08:15+02:00')).toBe('2026-07-10T06:15');
+    expect(toLocalInput('2026-01-10T08:15-03:30')).toBe('2026-01-10T11:45');
+    expect(toLocalInput('2026-12-31T23:30:15.250-01:00')).toBe('2027-01-01T00:30');
+    expect(toLocalInput('2026-07-10T08:15Z')).toBe('2026-07-10T08:15');
   });
 
   it('reads nothing from an empty or malformed input', () => {

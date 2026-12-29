@@ -73,8 +73,10 @@ export type Controls = {
    * `value`: what visitors see, or '' when that is not known (a version left out, a withdrawal not yet
    * confirmed). `summary`: the phone's line after „Vefurinn:“ ('' for none). `retry`: „Reyna aftur“
    * at the site line, a send again; it stays while its own request is sent, inert (`publishing`).
+   * `share`: the site has confirmed the publication („Staðfest“), so the entry's address there may be
+   * offered for copying and sharing (ST-02); never before that proof.
    */
-  site: { value: string; summary: string; muted: boolean; mark: Mark | null; detail: Detail | null; retry: boolean };
+  site: { value: string; summary: string; muted: boolean; mark: Mark | null; detail: Detail | null; retry: boolean; share: boolean };
   draft: { value: string; dot: boolean; mark: Mark | null; detail: Detail | null };
   /** The one action: publish the draft, publish again after a failure before the commit, the site, or wait. */
   action: 'publish' | 'retry' | 'open' | 'publishing';
@@ -118,6 +120,17 @@ export function versionTime(iso: string, now: Date): string {
   return t.publish.controls.at.replace('{day}', (sameYear ? formatDayMonth : formatDate)(date)).replace('{time}', formatTime(date));
 }
 
+/**
+ * What the page says once after a restore (OB-01): the version is in the draft, and what to do next.
+ * „Birtu til að setja hana á vefinn“ unless the draft is now what is published with nothing typed since,
+ * where there is nothing to publish and the draft's line beside it says „Engar óbirtar breytingar“.
+ * Neither sentence says what the site shows: that is the site line's, by its proof (§7.4, decision 111.3).
+ */
+export function restoredLine(restoredAt: string, draft: { published: boolean; changed: boolean }, now: Date): string {
+  const h = t.editor.history;
+  return (draft.published && !draft.changed ? h.restoredSame : h.restored).replace('{when}', versionTime(restoredAt, now));
+}
+
 /** The site's state from a request that reached its commit, or is on its way to it. */
 function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
   const p = t.publish;
@@ -136,7 +149,8 @@ function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kin
       return { kind: 'removed', detail: null };
     case p.deliveryFailed:
       // §7.1: left out of the release because of its content; else 24 hours of failed builds,
-      // notifications or live checks (M3-02, M3-03), and the administrator was alerted.
+      // notifications or live checks (M3-02, M3-03), and the administrator was alerted. Either way the
+      // system tries no more by itself, and the sentence says so (OB-05).
       if (!unpublish && row?.omitted) return { kind: 'leftOut', detail: { text: c.leftOutDetail, tone: 'error' } };
       return { kind: 'notConfirmed', detail: { text: c.exhaustedDetail, tone: 'error' } };
     case p.notConfirmed:
@@ -234,7 +248,8 @@ export function publishControls(input: ControlsInput): Controls {
     : published && changed && unresolved
       ? { text: c.publishResolves, tone: 'muted' }
       : null;
-  const siteDetail = site?.detail ?? null;
+  // Where „Reyna aftur“ stands at the line, the sentence that the system gave up names it (OB-05).
+  const siteDetail: Detail | null = retry && site?.detail?.text === c.exhaustedDetail ? { text: c.exhaustedRetryDetail, tone: 'error' } : (site?.detail ?? null);
 
   const action: Controls['action'] = publishing && !redelivering ? 'publishing' : failedPublish ? 'retry' : changed || !published ? 'publish' : 'open';
   const ownFailure = !beforeCommit && (kind === 'notConfirmed' || kind === 'leftOut');
@@ -247,6 +262,7 @@ export function publishControls(input: ControlsInput): Controls {
       mark: kind && kind !== 'removed' ? MARKS[kind] : unknown && loaded ? { label: c.notConfirmed, tone: 'neutral' } : null,
       detail: siteDetail,
       retry,
+      share: kind === 'confirmed' && published,
     },
     draft: { value: draftValue, dot: published && changed, mark: draftMark, detail: draftDetail },
     action,
