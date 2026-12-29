@@ -116,10 +116,12 @@ describe('which lines of a task are said', () => {
 
   // A withdrawal is asked for, delivered and proven like a publication (§7.4), and a deletion for good is
   // refused while a public copy may remain (`still_public`): the page promises neither at once.
-  it('promises no instant withdrawal and no instant deletion for good, and says the trash\'s own sentence', () => {
+  it('promises no instant withdrawal and no instant deletion for good, and quotes neither of the two refusals', () => {
     const lines = task(buildHelp(news, ON), 'trash').lines;
     expect(lines.join(' ')).toContain('Birt færsla verður líka tekin af vef.');
-    expect(lines.join(' ')).toContain(is.trash.page.stillPublic);
+    // Which of the two the editor reads depends on how far the withdrawal has come.
+    for (const refusal of [is.trash.page.stillPublic, is.trash.page.inFlight]) expect(lines.join(' ')).not.toContain(refusal);
+    expect(lines.join(' ')).toContain('getur þurft að bíða og reyna aftur síðar');
     for (const line of lines) expect(line).not.toMatch(/strax|um leið/);
   });
 

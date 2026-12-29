@@ -169,7 +169,7 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Þar er það geymt í 30 daga og eyðist síðan sjálfkrafa.',
       'Birt færsla verður líka tekin af vef. Það getur tekið stund og færslan getur sést þar þangað til vefurinn hefur tekið við breytingunni.',
       'Í „{trash.title}“ færðu færslu eða skrá til baka með „{trash.restore}“. Endurheimt færsla er óbirt þar til þú birtir hana aftur.',
-      '„{trash.purge}“ eyðir fyrir fullt og allt og það er ekki hægt að afturkalla. Ef stutt er síðan efnið var á vefnum getur þurft að bíða, og þá stendur: {trash.page.stillPublic}',
+      '„{trash.purge}“ eyðir fyrir fullt og allt og það er ekki hægt að afturkalla. Ef stutt er síðan efnið var á vefnum getur þurft að bíða og reyna aftur síðar.',
       { when: 'singletons', text: 'Stökum síðum, sem aðeins er til eitt eintak af, er ekki hægt að eyða.' },
     ],
   },
