@@ -58,6 +58,8 @@ test('„Halda minni útgáfu“ keeps the other version: it is listed, taken ba
   const said = page.getByRole('status').filter({ hasText: r.taken.slice(r.taken.indexOf('{when}') + '{when}'.length).trim() });
   await expect(said).toContainText(r.kept, SAVED);
   await expect(page.getByLabel(TITLE)).toHaveValue('Annar flipi');
+  // Taking it back loads the page anew, and what is read above comes with it: a press before React is lost.
+  await untilHydrated(page);
   await openHistory(page);
   await expect(row).toHaveCount(2);
   await expect(row.first()).toContainText(r.byTakeBack);
