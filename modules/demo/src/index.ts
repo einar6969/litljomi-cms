@@ -88,8 +88,7 @@ const siteInfoType = defineType({
   label: 'Site info',
   fields: {
     title: text({ label: 'Site name', required: true }),
-    // WR-06: a format, so that its notice can be seen. Client modules name theirs where a field holds one.
-    tagline: text({ label: 'Tagline', format: 'email' }),
+    tagline: text({ label: 'Tagline' }),
   },
   preview: { title: 'title' },
   orderBy: 'title',
