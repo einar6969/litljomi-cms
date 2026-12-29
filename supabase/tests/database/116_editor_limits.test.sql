@@ -49,8 +49,8 @@ select is_empty($$ select v.relname::text
      join pg_catalog.pg_depend d on d.classid = 'pg_catalog.pg_rewrite'::regclass and d.objid = r.oid
      join pg_catalog.pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
      where n.nspname = 'api' and d.refclassid = 'pg_catalog.pg_class'::regclass
-       and d.refobjid in ('cms.drafts'::regclass, 'cms.revisions'::regclass) and a.attname = 'data' $$,
-  'no api view reads drafts.data or revisions.data');
+       and d.refobjid in ('cms.drafts'::regclass, 'cms.revisions'::regclass, 'cms.replaced_drafts'::regclass) and a.attname = 'data' $$,
+  'no api view reads the data of drafts, revisions or replaced drafts');
 select is_empty($$ select c.relname::text
      from pg_catalog.pg_attribute a
      join pg_catalog.pg_class c on c.oid = a.attrelid

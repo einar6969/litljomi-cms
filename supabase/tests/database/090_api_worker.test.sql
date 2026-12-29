@@ -153,6 +153,8 @@ select set_eq($$ select p.proname::text, pg_catalog.pg_get_function_result(p.oid
             -- The editor invitations (126_editor_invitations).
             ('admin_grant_editor', 'void'), ('admin_revoke_editor', 'boolean'),
             ('worker_purge_expired', 'TABLE(kind text, id uuid, tenant_id uuid, result text)'),
+            -- Replaced drafts (147).
+            ('worker_delete_expired_replaced_drafts', 'integer'),
             -- R13 (121_worker_unreleased_commits).
             ('worker_has_unreleased_commits', 'boolean'),
             -- The switches (128_feature_switches) and the release record (128_release_record).

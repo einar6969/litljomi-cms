@@ -86,11 +86,13 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Stage 7's reads (20261228120000_history_reads, 141) added entry_history and tenant_activity.
 -- Editor mail (20261229120000_editor_mail, 142) added four editor_mail_* functions, service_role only like
 -- invitation_*.
+-- The replaced drafts (20261230111000_replaced_drafts, 147) added save_draft_over, take_back_draft and
+-- replaced_draft_by_id for editors, worker_delete_expired_replaced_drafts and the view replaced_draft_list.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 115, 'api holds 115 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 72,
-  '72 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
+select is((select count(*)::int from tests.api_functions()), 119, 'api holds 119 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 73,
+  '73 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 19, 'api holds 19 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values
