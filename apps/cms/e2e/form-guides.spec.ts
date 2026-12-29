@@ -198,6 +198,16 @@ test.describe('WR-05: the readiness line', () => {
     await line.getByRole('link', { name: START }).click();
     await expect(page.getByLabel(START)).toBeFocused();
 
+    // Its other place, under the bar, only where the bar is over the form: not beside the column, not on a phone.
+    const under = page.getByTestId('readiness-under');
+    for (const width of [375, 1440]) {
+      await page.setViewportSize({ width, height: 800 });
+      await expect(under).toBeHidden();
+    }
+    await page.setViewportSize({ width: 1100, height: 800 });
+    await expect(under).toBeVisible();
+    await expect(page.locator('.bar-notes [data-testid="readiness"]')).toBeHidden();
+
     await page.getByLabel(START).fill('2027-05-01');
     await saved(page);
     // Nothing against the draft: no line, and no word that it is ready.
