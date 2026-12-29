@@ -32,9 +32,21 @@ vi.mock('@/lib/tenant', () => ({
 }));
 const SITE = '4ab8d9d1-4991-455d-bfa2-41afcc5a6219';
 const OTHER = '00000000-0000-4000-8000-00000000beef';
+const MODULE = vi.hoisted(() => ({ site: {} }));
 vi.mock('@/modules/registry', () => ({
   getAnalyticsWebsiteId: (slug: string) => (slug === 'acme' || slug === 'paused' || slug === 'outsider' ? SITE : undefined),
-  getModule: () => undefined,
+  getModule: (slug: string) => (slug === 'acme' ? MODULE : undefined),
+}));
+// The editor's client, and the match of a period's pages to published entries (ST-05), which the
+// route makes too: here it is seen to be asked, with what; what it does is in top-pages.test.ts.
+const client = vi.hoisted(() => ({ editor: true }));
+vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => client) }));
+const titles = vi.hoisted(() => ({ calls: [] as unknown[][], answer: null as unknown }));
+vi.mock('@/editor/server/top-pages', () => ({
+  withPageTitles: vi.fn(async (...args: unknown[]) => {
+    titles.calls.push(args);
+    return titles.answer ?? args[2];
+  }),
 }));
 
 const { default: AnalyticsPage } = await import('../analytics/page');
@@ -65,6 +77,8 @@ beforeEach(() => {
     ['plain', tenant('plain')],
     ['paused', tenant('paused', 'suspended')],
   ]);
+  titles.calls = [];
+  titles.answer = null;
   fetchMock.mockReset();
   fetchMock.mockImplementation(async (input: string) => umami(new URL(input)));
   vi.stubGlobal('fetch', fetchMock);
@@ -102,6 +116,20 @@ describe('the analytics page', () => {
       expect(url.href).not.toContain(OTHER);
       for (const key of ['path', 'referrer', 'websiteId', 'website', 'dagar']) expect(url.searchParams.has(key)).toBe(false);
     }
+  });
+
+  it("hands the period's pages to the match with published entries, for this tenant and its module, and the view what comes back", async () => {
+    const titled = { status: 'ok', data: { range: 7, pages: [{ name: '/frettir/a', visitors: 3, title: 'Frétt' }] } };
+    titles.answer = titled;
+    const element = await page('acme', { dagar: '7' });
+    // Umami is asked before anything waits, and the frame does not wait for the match.
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+    expect(await (find(element, AnalyticsView)[0]!.props.result as Promise<unknown>)).toBe(titled);
+    expect(titles.calls).toHaveLength(1);
+    expect(titles.calls[0]!.slice(0, 2)).toEqual([client, { tenantId: 'id-acme', module: MODULE }]);
+    expect(titles.calls[0]![2]).toMatchObject({ status: 'ok', data: { range: 7, pages: [], referrers: [] } });
+    // The match asks Umami nothing: five requests a period, as before.
+    expect(fetchMock).toHaveBeenCalledTimes(5);
   });
 
   it('keys the view by the tenant, so another tenant starts with nothing held', async () => {

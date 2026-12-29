@@ -171,7 +171,7 @@ export function HomeView({ tenantSlug, tenantId, tenantName, givenName, structur
           </ul>
           {showingWaiting ? (
             <Link href={base} className="home-more">
-              {t.entries.filter.clear}
+              {t.overview.showFewer}
             </Link>
           ) : waitingTotal > waitingRows.length ? (
             <Link href={`${base}?breytingar=1`} className="home-more">

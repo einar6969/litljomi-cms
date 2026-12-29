@@ -3,6 +3,8 @@ import {
   applyLibraryFilter,
   LIBRARY_PAGE_SIZE,
   libraryHref,
+  mayHideNewest,
+  newestHref,
   libraryRange,
   MAX_LIBRARY_PAGE,
   orderLibrary,
@@ -125,3 +127,25 @@ describe('libraryHref', () => {
   });
 });
 
+describe('mayHideNewest and newestHref', () => {
+  const base = '/t/demo/assets';
+
+  it('is false for newest first with nothing narrowed, whatever the view, the page and the open file', () => {
+    expect(mayHideNewest(DEFAULT)).toBe(false);
+    const elsewhere: LibraryState = { ...DEFAULT, view: 'list', page: 4, file: FILE };
+    expect(mayHideNewest(elsewhere)).toBe(false);
+  });
+
+  it('is true for a search, a filter, or any other sort', () => {
+    expect(mayHideNewest({ ...DEFAULT, q: 'brauð' })).toBe(true);
+    expect(mayHideNewest({ ...DEFAULT, filter: 'unused' })).toBe(true);
+    for (const sort of ['oldest', 'name', 'largest'] as const) expect(mayHideNewest({ ...DEFAULT, sort })).toBe(true);
+  });
+
+  it('leads to newest first with nothing narrowed and no file open, in the view in use', () => {
+    const state: LibraryState = { q: 'a', filter: 'missing-alt', sort: 'name', view: 'list', page: 3, file: FILE };
+    expect(newestHref(base, state)).toBe(`${base}?view=list`);
+    expect(newestHref(base, DEFAULT)).toBe(base);
+    expect(mayHideNewest(parseLibraryState({ view: 'list' }))).toBe(false);
+  });
+});

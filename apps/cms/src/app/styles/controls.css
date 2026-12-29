@@ -401,6 +401,12 @@
     background: var(--muted);
   }
 
+  /* Pressed, the box holds the focus, and a pasted picture lands in it (MD-08): its edge says so. */
+  .drop:focus {
+    outline: none;
+    border-color: var(--ink);
+  }
+
   .imgf {
     display: grid;
     grid-template-columns: 208px minmax(0, 1fr);

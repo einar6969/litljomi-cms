@@ -86,7 +86,8 @@ describe('loadAnalytics', () => {
       [
         `${BASE}/api/websites/${ID}/metrics?${query({ type: 'event', limit: '100' })}`,
         `${BASE}/api/websites/${ID}/metrics?${query({ type: 'path', limit: '10' })}`,
-        `${BASE}/api/websites/${ID}/metrics?${query({ type: 'referrer', limit: '10' })}`,
+        // Asked for widely, so a service's small hosts are gathered before the list is cut to ten: one request still.
+        `${BASE}/api/websites/${ID}/metrics?${query({ type: 'referrer', limit: '100' })}`,
         `${BASE}/api/websites/${ID}/pageviews?${query({ unit: 'day' })}`,
         `${BASE}/api/websites/${ID}/stats?${query({})}`,
       ].sort(),
@@ -143,6 +144,8 @@ describe('loadAnalytics', () => {
     ]);
     // A row without a name is no site.
     expect(data.referrers).toEqual([{ name: 'google.com', visitors: 30 }]);
+    // A service's one host is named by the service, with the host's own figure.
+    expect(data.sources).toEqual([{ service: 'google', hosts: [{ name: 'google.com', visitors: 30 }], visitors: 30 }]);
     // The three contact actions, in a fixed order, and no other event.
     expect(CONTACT_EVENTS).toEqual(['form-submit', 'tel-click', 'mailto-click']);
     expect(data.contacts).toEqual([
@@ -150,6 +153,45 @@ describe('loadAnalytics', () => {
       { event: 'tel-click', count: 4 },
       { event: 'mailto-click', count: 0 },
     ]);
+  });
+
+  // ST-05 (Einar, 2026-12-29): Umami's figure for a referring host is its distinct visitors, so a service's
+  // hosts are gathered under it with each host's own figure, and nothing is added up.
+  it('gathers the hosts of one service, each with the figure Umami gave it and no total, and cuts to ten after gathering', async () => {
+    const hosts: [string, number][] = [['facebook.com', 120], ['mbl.is', 80], ...Array.from({ length: 10 }, (_, i): [string, number] => [`vefur-${i}.is`, 70 - i]), ['m.facebook.com', 45], ['com.facebook.katana', 4]];
+    answer = (url) => (url.searchParams.get('type') === 'referrer' ? json(hosts.map(([x, y]) => ({ x, y }))) : umami(url));
+    const result = await loadAnalytics(ID, 30, NOW);
+    if (result.status !== 'ok') throw new Error(result.status);
+    const { sources: referrers } = result.data;
+    // The hosts as they were listed before the gathering: the ten largest, each its own row.
+    expect(result.data.referrers).toEqual(hosts.slice(0, 10).map(([name, visitors]) => ({ name, visitors })));
+    expect(referrers).toHaveLength(10);
+    expect(referrers[0]).toEqual({
+      service: 'facebook',
+      hosts: [
+        { name: 'facebook.com', visitors: 120 },
+        { name: 'm.facebook.com', visitors: 45 },
+        { name: 'com.facebook.katana', visitors: 4 },
+      ],
+      visitors: null,
+    });
+    expect(referrers[1]).toEqual({ service: null, hosts: [{ name: 'mbl.is', visitors: 80 }], visitors: 80 });
+    // No number in the list is one Umami did not give.
+    const given = new Set(hosts.map(([, y]) => y));
+    for (const source of referrers) for (const figure of [source.visitors, ...source.hosts.map((h) => h.visitors)]) if (figure !== null) expect(given.has(figure)).toBe(true);
+    expect(calls.filter(({ url }) => url.pathname.endsWith('/metrics') && url.searchParams.get('type') === 'referrer')).toHaveLength(1);
+    expect(calls).toHaveLength(5);
+  });
+
+  it("gives a service's one host no service figure when Umami answered with as many rows as were asked for", async () => {
+    const full = [{ x: 'google.com', y: 500 }, ...Array.from({ length: 99 }, (_, i) => ({ x: `vefur-${i}.is`, y: 200 - i }))];
+    answer = (url) => (url.searchParams.get('type') === 'referrer' ? json(full) : umami(url));
+    const result = await loadAnalytics(ID, 90, NOW);
+    if (result.status !== 'ok') throw new Error(result.status);
+    // Another host of the service may be among the rows Umami did not give: the figure stays the host's.
+    expect(result.data.sources[0]).toEqual({ service: 'google', hosts: [{ name: 'google.com', visitors: 500 }], visitors: null });
+    expect(result.data.sources[1]).toEqual({ service: null, hosts: [{ name: 'vefur-0.is', visitors: 200 }], visitors: 200 });
+    expect(result.data.referrers).toHaveLength(10);
   });
 
   // The rehearsal of the upgrade (2026-12-17): with `timezone`, v3.2.0 writes a day as
@@ -222,7 +264,7 @@ describe('one result per period', () => {
   it('gives the whole of a period at once: totals, days, pages, referring sites and contact actions', async () => {
     const result = await loadAnalytics(ID, 7, NOW);
     if (result.status !== 'ok') throw new Error(result.status);
-    expect(Object.keys(result.data).sort()).toEqual(['contacts', 'days', 'pages', 'previous', 'range', 'referrers', 'totals']);
+    expect(Object.keys(result.data).sort()).toEqual(['contacts', 'days', 'pages', 'previous', 'range', 'referrers', 'sources', 'totals']);
     expect(calls).toHaveLength(5);
   });
 

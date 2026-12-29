@@ -382,6 +382,11 @@
     width: 164px;
   }
 
+  /* With the menu of „Færa efst“ and „Færa í sæti…“ after them (NV-01): a fourth control of 44 px. */
+  .tbl.jumps .w-order {
+    width: 210px;
+  }
+
   /* In a narrow list the fixed columns give the title its room. */
   @container entry-list (max-width: 939px) {
     .tbl .w-date {
@@ -678,6 +683,11 @@
     background: none;
     color: var(--border-strong);
     cursor: default;
+  }
+
+  /* The place a jump asks for (NV-01): a few digits, not a line of text. */
+  .order-place {
+    width: 112px;
   }
 
   .empty {

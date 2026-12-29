@@ -12,6 +12,7 @@ import type { ListRow } from './EntryCells';
 import { EntryPicture, type Pictures } from './EntryThumb';
 import { entryRowId } from './entry-url';
 import { initialsOf } from './initials';
+import { useOrderJump } from './OrderJump';
 import type { EntryMoves } from './use-entry-moves';
 
 const o = t.entries.order;
@@ -25,19 +26,22 @@ type Props = {
   icon: EntryIcon;
   /** For a type ordered by hand: the handle and the two buttons on each card. */
   moves: EntryMoves | null;
+  /** „Færa fremst“ and „Færa í sæti…“ are offered: the whole list in its own order, with nothing narrowing it. */
+  jumps?: boolean;
 };
 
 /**
  * A list as cards. The whole card opens its entry. For a type ordered by hand a card has a handle and
  * a button each way, always in view; a mouse may also drag the card itself (drag-order). What a move
- * does is `useEntryMoves`'s, as in the table.
+ * does is `useEntryMoves`'s, as in the table. Where the list is whole (`jumps`), a menu after the
+ * buttons moves the entry to the front or to a numbered place (`OrderJump.tsx`).
  */
-export function EntryTiles({ view, rows, pictures, icon, moves }: Props) {
+export function EntryTiles({ view, rows, pictures, icon, moves, jumps = false }: Props) {
   const shown = { view, rows, pictures, icon };
-  return moves ? <Ordered {...shown} moves={moves} /> : <Plain {...shown} />;
+  return moves ? <Ordered {...shown} moves={moves} jumps={jumps} /> : <Plain {...shown} />;
 }
 
-function Plain({ view, rows, pictures, icon }: Omit<Props, 'moves'>) {
+function Plain({ view, rows, pictures, icon }: Omit<Props, 'moves' | 'jumps'>) {
   return (
     <ul className={`tiles tiles-${view}`}>
       {rows.map((row) => (
@@ -49,15 +53,16 @@ function Plain({ view, rows, pictures, icon }: Omit<Props, 'moves'>) {
   );
 }
 
-function Ordered({ view, rows, pictures, icon, moves }: Props & { moves: EntryMoves }) {
+function Ordered({ view, rows, pictures, icon, moves, jumps = false }: Props & { moves: EntryMoves }) {
   const root = moves.root as RefObject<HTMLOListElement | null>;
+  const jump = useOrderJump(moves, rows, jumps, true);
   const drag = useDragOrder({ root, axis: 'auto', onMove: moves.shift });
   useSettle(root, rows.map((row) => row.id).join());
   // A drag begins only where its end could be saved.
   const guarded = moves.ready ? drag : { ...drag, start: () => undefined };
   return (
     <>
-      <ol ref={root} className={`tiles tiles-${view}`} aria-describedby="entry-order-help">
+      <ol ref={root} className={jump.offered ? `tiles tiles-${view} jumps` : `tiles tiles-${view}`} aria-describedby="entry-order-help">
         {rows.map((row, index) => {
           const name = row.title ?? t.entries.untitled;
           const way = (s: string) => s.replace('{title}', name);
@@ -76,12 +81,14 @@ function Ordered({ view, rows, pictures, icon, moves }: Props & { moves: EntryMo
                 <button type="button" className="icbtn" aria-label={way(o.moveBack)} disabled={moves.disabled || index === rows.length - 1} onClick={() => moves.step(index, 1)}>
                   <Icon name="chevronRight" />
                 </button>
+                {jump.menu(row, index)}
               </span>
             </li>
           );
         })}
       </ol>
       {drag.layer}
+      {jump.dialog}
     </>
   );
 }

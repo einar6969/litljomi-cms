@@ -45,6 +45,14 @@ const openCompared = async (page: Page, row: number, end = false) => {
   if (end) await panel.locator('.dlg-body').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 };
 
+/** Opens the order menu of the third row or card of a hand-ordered list (its controls wait for the page to be ready). */
+const openJump = async (page: Page) => {
+  const menu = page.locator('[data-order-more]').nth(2);
+  await expect(menu).toBeEnabled();
+  await menu.click();
+  await expect(page.getByRole('menuitem', { name: t.entries.order.toPlace, exact: true })).toBeVisible();
+};
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
   // „Virkni“ with a line opened to its entries, where one is about several (decision 111.5).
@@ -83,6 +91,24 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   list: { path: '/project' },
+  // NV-01: the menu of „Færa efst“ and „Færa í sæti…“ on a row of a hand-ordered list, the dialog that
+  // asks for the place, and the same menu on the image cards (at 375 px, on the picture's corner).
+  'list-jump': { path: '/project', open: (page) => openJump(page) },
+  'list-place': {
+    path: '/project',
+    open: async (page) => {
+      await openJump(page);
+      await page.getByRole('menuitem', { name: t.entries.order.toPlace, exact: true }).click();
+      await expect(page.getByTestId('order-place-dialog')).toBeVisible();
+    },
+  },
+  'list-cards-jump': {
+    path: '/project',
+    open: async (page) => {
+      await page.getByRole('button', { name: t.library.view.grid }).click();
+      await openJump(page);
+    },
+  },
   entry: { path: project },
   workspace: { path: '/home' },
   // Stage 6: two changes on their way and one not seen on the site in time carry badges (content.setup.ts).

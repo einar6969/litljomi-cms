@@ -222,6 +222,8 @@ export const is = {
     // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the start page's D1. „Sýna allar“ opens every waiting entry;
     // the nudge beside the content types appears only when images lack alt text.
     showAll: 'Sýna allar',
+    // Phase V, increment 1 (OB-02), DRAFT for Einar's batch: the way back from the full waiting list.
+    showFewer: 'Sýna færri',
     altMissingOne: '{n} mynd vantar alt-texta.',
     altMissingMany: '{n} myndir vantar alt-texta.',
   },
@@ -420,6 +422,20 @@ export const is = {
       // FOR EINAR'S APPROVAL (stage 6 fixes): `notSeen` without its last clause, for an order whose proof ran
       // out, where nothing tries again and „Kerfið reynir aftur.“ would not be true.
       notSeenFinal: 'Nýja röðin hefur ekki enn sést á vefnum.',
+      // Phase V, increment 1 (NV-01), DRAFT for Einar's batch: „Færa efst“ and „Færa í sæti…“. `more` names
+      // the menu on a row or card; `toFront` is `toTop` on cards, whose buttons say „framar“ and „aftar“.
+      // The dialog: its heading, the field with the line under it, what a wrong number answers, its button.
+      more: 'Fleiri leiðir til að færa „{title}“',
+      toTop: 'Færa efst',
+      toFront: 'Færa fremst',
+      toPlace: 'Færa í sæti…',
+      placeTitle: 'Færa í sæti',
+      placeLabel: 'Sæti',
+      placeHelp: 'Tala frá 1 til {total}. Færslan er nú í sæti {n}.',
+      placeInvalid: 'Sláðu inn tölu frá 1 til {total}.',
+      placeSame: 'Færslan er þegar í sæti {n}.',
+      placeMove: 'Færa',
+      placeMoving: 'Færi…',
     },
   },
   editor: {
@@ -1019,7 +1035,8 @@ export const is = {
     // Phase C, workstream 2 copy batch (DRAFT): the search field's placeholder; its label is the line above.
     searchShort: 'Leita',
     // Phase C WS2 (DRAFT): the end of the summary line under the heading, where files can be dropped.
-    dropHint: 'dragðu skrár hingað',
+    // Phase V, increment 1 (MD-08), DRAFT for Einar's batch: was „dragðu skrár hingað“.
+    dropHint: 'dragðu skrár hingað eða límdu mynd',
     sort: {
       // The sort menu's name, read by screen readers only. Not in the plan's list.
       label: 'Röðun',
@@ -1201,6 +1218,9 @@ export const is = {
     failedOne: 'Ekki tókst að hlaða upp {f} skrá.',
     failedMany: 'Ekki tókst að hlaða upp {f} skrám.',
     tooMany: 'Mest er hægt að hlaða upp {max} skrám í einu. Þeim sem voru umfram var sleppt.',
+    // Phase V, increment 1 (OB-03), DRAFT for Einar's batch: after the sentence that says how many arrived,
+    // where the search, the filter or the sort in use may hide the new files. Leads to the library, newest first.
+    showNewest: 'Sýna nýjustu skrárnar',
   },
   // Media library L6: the library picker in forms, DRAFT. `{n}` is filled in by the code; which of
   // a pair of words applies is decided in editor/media/picker-selection.ts.
@@ -1271,6 +1291,45 @@ export const is = {
     referrers: 'Hvaðan gestir koma',
     referrer: 'Vefur',
     noReferrers: 'Engir gestir komu af öðrum vefjum á tímabilinu.',
+    // Phase V, increment 1 (ST-05), DRAFT for Einar's batch. A service that sends visitors from several
+    // hosts (its website, its mobile site, its app) is one row under its plain name, with each host and
+    // its own figure beneath, and no total: Umami's figure for a host is its distinct visitors, so two
+    // hosts' figures can count one visitor twice (lib/analytics/sources.ts). The (i) beside the heading,
+    // shown only when such a row is on the page: its button's name, and what it says.
+    groupedAbout: 'Af hverju er engin samtala?',
+    groupedExplain: 'Sumar þjónustur senda gesti eftir fleiri en einni leið, til dæmis frá vef og úr appi. Hver leið er sýnd með sinni tölu undir heiti þjónustunnar. Sami gestur getur komið eftir fleiri en einni leið og því eru tölurnar ekki lagðar saman.',
+    // The services' plain names, by the key of lib/analytics/sources.ts: proper names, as each service writes its own.
+    sources: {
+      google: 'Google',
+      gmail: 'Gmail',
+      gemini: 'Gemini',
+      youtube: 'YouTube',
+      bing: 'Bing',
+      duckduckgo: 'DuckDuckGo',
+      yahoo: 'Yahoo',
+      ecosia: 'Ecosia',
+      brave: 'Brave',
+      yandex: 'Yandex',
+      baidu: 'Baidu',
+      facebook: 'Facebook',
+      messenger: 'Messenger',
+      instagram: 'Instagram',
+      threads: 'Threads',
+      whatsapp: 'WhatsApp',
+      linkedin: 'LinkedIn',
+      x: 'X (Twitter)',
+      pinterest: 'Pinterest',
+      reddit: 'Reddit',
+      tiktok: 'TikTok',
+      snapchat: 'Snapchat',
+      telegram: 'Telegram',
+      bluesky: 'Bluesky',
+      chatgpt: 'ChatGPT',
+      perplexity: 'Perplexity',
+      claude: 'Claude',
+      copilot: 'Microsoft Copilot',
+      outlook: 'Outlook',
+    },
     contacts: 'Haft samband',
     contactEvents: {
       'form-submit': 'Fyrirspurn send',

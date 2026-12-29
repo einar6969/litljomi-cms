@@ -20,6 +20,20 @@
     flex: 1 0 100%;
   }
 
+  /* After an upload, under the sentence that says how many arrived: the way to the newest files,
+     where the search, the filter or the sort in use may hide them. */
+  .lib-newest .lnk {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .lib-newest .lnk {
+      min-height: 44px;
+    }
+  }
+
   .lib-up-list {
     display: flex;
     flex-direction: column;

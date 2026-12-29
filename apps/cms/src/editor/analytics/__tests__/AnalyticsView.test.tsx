@@ -4,6 +4,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { t } from '@/i18n/is';
 import { umamiDateRange, windowDates, type AnalyticsResult, type RangeDays } from '@/lib/analytics/range';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -53,6 +54,7 @@ const figures = (range: RangeDays, visitors = range * 101): AnalyticsResult => {
       days: windowDates(startAt, endAt).map((date) => ({ date, visitors: 1, pageviews: 2 })),
       pages: [{ name: '/', visitors: 3 }],
       referrers: [{ name: 'google.com', visitors: 2 }],
+      sources: [{ service: 'google', hosts: [{ name: 'google.com', visitors: 2 }], visitors: 2 }],
       contacts: [
         { event: 'form-submit', count: 0 },
         { event: 'tel-click', count: 0 },
@@ -167,6 +169,100 @@ describe('AnalyticsView', () => {
     expect(text()).toContain('3.030');
     expect(container.querySelector('.ph')).toBeNull();
     expect(container.querySelector('.chart-svg')).not.toBeNull();
+  });
+
+  // ST-05: the lists in plain words, and no figure that gathering a service's hosts would make.
+  describe('the lists in plain words', () => {
+    const lists = (period: Partial<Extract<AnalyticsResult, { status: 'ok' }>['data']>): AnalyticsResult => {
+      const base = figures(30);
+      if (base.status !== 'ok') throw new Error(base.status);
+      return { status: 'ok', data: { ...base.data, ...period } };
+    };
+    /** A list's rows as read: the name, its tooltip, and the figure in its cell (null where the row has no cell for one). */
+    const rowsOf = (id: string) =>
+      [...container.querySelectorAll(`[aria-labelledby="${id}-h"] tbody tr`)].map((tr) => ({
+        name: tr.querySelector('.stats-name')!.textContent,
+        tip: tr.querySelector('th')!.getAttribute('title'),
+        figure: tr.querySelector('td')?.textContent ?? null,
+        mono: tr.querySelector('.stats-name')!.classList.contains('mono'),
+      }));
+
+    it("shows a page by its published entry's title, with its address in the tooltip, and an address that is no entry's as it is", async () => {
+      const answer = await open(30);
+      await answer(
+        lists({
+          pages: [
+            { name: '/', visitors: 90 },
+            { name: '/verk/2024/hus', visitors: 40, title: 'Hús við sjóinn' },
+            { name: '/verk/2024/hus/', visitors: 6, title: 'Hús við sjóinn' },
+            { name: '/um-okkur', visitors: 3 },
+          ],
+        }),
+      );
+      expect(rowsOf('stats-pages')).toEqual([
+        { name: 'Forsíða vefsins', tip: '/', figure: '90', mono: false },
+        { name: 'Hús við sjóinn', tip: '/verk/2024/hus', figure: '40', mono: false },
+        // Another address of the same entry is its own row, with its own figure.
+        { name: 'Hús við sjóinn', tip: '/verk/2024/hus/', figure: '6', mono: false },
+        { name: '/um-okkur', tip: '/um-okkur', figure: '3', mono: true },
+      ]);
+    });
+
+    it("gathers a service's hosts under its plain name, each with Umami's own figure, and gives the service no total", async () => {
+      const answer = await open(30);
+      await answer(
+        lists({
+          sources: [
+            { service: 'facebook', hosts: [{ name: 'facebook.com', visitors: 120 }, { name: 'm.facebook.com', visitors: 45 }, { name: 'com.facebook.katana', visitors: 4 }], visitors: null },
+            { service: null, hosts: [{ name: 'mbl.is', visitors: 80 }], visitors: 80 },
+            { service: 'google', hosts: [{ name: 'google.com', visitors: 30 }], visitors: 30 },
+          ],
+        }),
+      );
+      expect(rowsOf('stats-referrers')).toEqual([
+        { name: 'Facebook', tip: null, figure: null, mono: false },
+        { name: 'Facebook: facebook.com', tip: 'facebook.com', figure: '120', mono: true },
+        { name: 'Facebook: m.facebook.com', tip: 'm.facebook.com', figure: '45', mono: true },
+        { name: 'Facebook: com.facebook.katana', tip: 'com.facebook.katana', figure: '4', mono: true },
+        { name: 'mbl.is', tip: 'mbl.is', figure: '80', mono: true },
+        { name: 'Google', tip: 'google.com', figure: '30', mono: false },
+      ]);
+      const section = container.querySelector('[aria-labelledby="stats-referrers-h"]')!;
+      // The service's row has no number and no bar, and the sum of its hosts is nowhere: not as a figure, and not with „um“.
+      const group = section.querySelector('tr.stats-group')!;
+      expect(group.querySelector('td')).toBeNull();
+      expect(group.querySelector('.stats-bar')).toBeNull();
+      expect(group.textContent).toBe('Facebook');
+      const table = section.querySelector('table')!;
+      expect(table.textContent).not.toMatch(/169|\bum\b|u\.þ\.b\.|~|≈/);
+      // The bars are shares of the list's largest figure, a host's own.
+      const bars = [...section.querySelectorAll<HTMLElement>('.stats-bar > span')].map((bar) => bar.style.width);
+      expect(bars[0]).toBe('100%');
+      expect(bars[3]).toBe(`${(80 / 120) * 100}%`);
+      // Why there is no total is said beside the heading.
+      const about = section.querySelector<HTMLButtonElement>(`button[aria-label="${t.analytics.groupedAbout}"]`)!;
+      expect(about).not.toBeNull();
+      expect(document.getElementById(about.getAttribute('aria-describedby')!)!.textContent).toBe(t.analytics.groupedExplain);
+    });
+
+    it('shows each host as its own row, as before, for figures from a server that has not gathered them', async () => {
+      const answer = await open(30);
+      const old = lists({ referrers: [{ name: 'facebook.com', visitors: 120 }, { name: 'm.facebook.com', visitors: 45 }] });
+      if (old.status !== 'ok') throw new Error(old.status);
+      delete (old.data as { sources?: unknown }).sources;
+      await answer(old);
+      expect(rowsOf('stats-referrers')).toEqual([
+        { name: 'facebook.com', tip: 'facebook.com', figure: '120', mono: true },
+        { name: 'm.facebook.com', tip: 'm.facebook.com', figure: '45', mono: true },
+      ]);
+    });
+
+    it('explains nothing where no service stands over several hosts', async () => {
+      const answer = await open(30);
+      await answer(figures(30));
+      expect(rowsOf('stats-referrers')).toEqual([{ name: 'Google', tip: 'google.com', figure: '2', mono: false }]);
+      expect(container.querySelector(`button[aria-label="${t.analytics.groupedAbout}"]`)).toBeNull();
+    });
   });
 
   it('keeps the period in view, its tab, dates and address, while an unread one is read, and shows the new one whole when it comes', async () => {

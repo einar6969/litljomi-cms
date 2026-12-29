@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: mocks.registerAssetAction }));
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
+vi.mock('next/link', () => ({ default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
 vi.mock('../upload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../upload')>()), uploadWithProgress: mocks.uploadWithProgress }));
 
 const { LibraryUpload, UploadTrigger, UPLOAD_INPUT_ID } = await import('../media/LibraryUpload');
@@ -37,7 +38,16 @@ afterEach(async () => {
 const render = async (element: ReactElement) => act(async () => root.render(element));
 const $ = <T extends Element = HTMLElement>(selector: string) => container.querySelector<T>(selector);
 const button = (name: string) => [...container.querySelectorAll('button')].find((b) => b.textContent === name);
-const upload = <LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets" showButton />;
+const upload = <LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets" narrowed={false} showButton />;
+const link = (name: string) => [...container.querySelectorAll('a')].find((a) => a.textContent === name);
+
+/** A paste as the browser sends it outside text: to the body, with the clipboard's files. */
+async function paste(files: File[], target: EventTarget = document.body) {
+  const event = new Event('paste', { bubbles: true, cancelable: true });
+  Object.defineProperty(event, 'clipboardData', { value: { files } });
+  await act(async () => target.dispatchEvent(event));
+  return event;
+}
 
 /** Chooses the files in the hidden input, as the file chooser would. */
 async function choose(files: File[]) {
@@ -58,7 +68,7 @@ describe('LibraryUpload', () => {
     expect(clicked).toHaveBeenCalledTimes(1);
   });
 
-  it('shows a row per file with its state, names a refused file in an alert, and reloads newest first when files arrived', async () => {
+  it('shows a row per file with its state, names a refused file in an alert, and reads the view in use again when files arrived', async () => {
     let answer: (value: string) => void = () => {};
     mocks.uploadWithProgress.mockImplementation((_c: unknown, _p: string, _f: File, progress: (f: number) => void) => {
       progress(0.25);
@@ -80,7 +90,11 @@ describe('LibraryUpload', () => {
     await act(async () => answer('ok'));
     expect(mocks.registerAssetAction).toHaveBeenCalledWith('acme', expect.any(String), mocks.uploadWithProgress.mock.calls[0]![1], 'rugbraud.jpg');
     expect($('[data-testid="upload-summary"]')?.textContent).toBe('1 skrá er komin í safnið. Ekki tókst að hlaða upp 1 skrá.');
-    expect(mocks.push).toHaveBeenCalledWith('/t/acme/assets');
+    // The view the editor had stays: the same address is read again, and nothing navigates.
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.push).not.toHaveBeenCalled();
+    // Newest first with nothing narrowed already shows them: no way elsewhere is offered.
+    expect(link(t.upload.showNewest)).toBeUndefined();
     expect(rows()).toHaveLength(1);
     // A file refused for its type gets no retry, only its removal.
     expect(button(t.editor.retry)).toBeUndefined();
@@ -106,10 +120,10 @@ describe('LibraryUpload', () => {
     await render(upload);
     await choose([new File([new Uint8Array(4)], 'a.jpg', { type: 'image/jpeg' })]);
     expect(container.textContent).toContain(t.upload.failed);
-    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
     await act(async () => button(t.editor.retry)!.click());
     expect(mocks.uploadWithProgress.mock.calls[1]![1]).not.toBe(mocks.uploadWithProgress.mock.calls[0]![1]);
-    expect(mocks.push).toHaveBeenCalledTimes(1);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 
   it('takes files dropped anywhere on the page', async () => {
@@ -123,10 +137,69 @@ describe('LibraryUpload', () => {
     expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1);
   });
 
+  it('says how many arrived and offers the newest files where a search, a filter or a sort may hide them', async () => {
+    mocks.uploadWithProgress.mockResolvedValue('ok');
+    mocks.registerAssetAction.mockResolvedValue({ ok: true, assetId: 'x' });
+    await render(<LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets?view=list" narrowed showButton />);
+    expect(link(t.upload.showNewest)).toBeUndefined();
+    await choose([new File([new Uint8Array(4)], 'a.jpg', { type: 'image/jpeg' }), new File([new Uint8Array(4)], 'b.jpg', { type: 'image/jpeg' })]);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect($('[data-testid="upload-summary"]')?.textContent).toBe('2 skrár eru komnar í safnið.');
+    expect(link(t.upload.showNewest)?.getAttribute('href')).toBe('/t/acme/assets?view=list');
+    // Once the editor is there (the page says the view is no longer narrowed), the way is not offered again.
+    await render(<LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets?view=list" narrowed={false} showButton />);
+    expect(link(t.upload.showNewest)).toBeUndefined();
+    expect($('[data-testid="upload-summary"]')?.textContent).toBe('2 skrár eru komnar í safnið.');
+  });
+
+  it('offers nothing when no file arrived', async () => {
+    mocks.uploadWithProgress.mockResolvedValue('error');
+    await render(<LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets" narrowed showButton />);
+    await choose([new File([new Uint8Array(4)], 'a.jpg', { type: 'image/jpeg' })]);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+    expect(link(t.upload.showNewest)).toBeUndefined();
+  });
+
+  it('takes a picture pasted on the page, through the same checks and queue', async () => {
+    mocks.uploadWithProgress.mockResolvedValue('ok');
+    mocks.registerAssetAction.mockResolvedValue({ ok: true, assetId: 'x' });
+    await render(upload);
+    const event = await paste([new File([new Uint8Array(4)], 'image.png', { type: 'image/png' }), new File([new Uint8Array(4)], 'skjal.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })]);
+    expect(event.defaultPrevented).toBe(true);
+    expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1);
+    // The name the upload gives any file of that name.
+    expect(mocks.registerAssetAction).toHaveBeenCalledWith('acme', expect.any(String), expect.any(String), 'image.png');
+    expect($('[data-testid="upload-queue"] [role="alert"]')?.textContent).toBe(t.editor.image.type);
+    expect($('[data-testid="upload-summary"]')?.textContent).toBe('1 skrá er komin í safnið. Ekki tókst að hlaða upp 1 skrá.');
+  });
+
+  it('leaves a paste to the text field it was aimed at, to a dialog, and when it holds no file', async () => {
+    await render(
+      <>
+        {upload}
+        <input type="search" aria-label="Leita" />
+        <dialog open>
+          <button type="button">Hætta við</button>
+        </dialog>
+      </>,
+    );
+    const picture = () => [new File([new Uint8Array(4)], 'image.png', { type: 'image/png' })];
+    const search = $<HTMLInputElement>('input[type="search"]')!;
+    search.focus();
+    expect((await paste(picture(), search)).defaultPrevented).toBe(false);
+    $<HTMLButtonElement>('dialog button')!.focus();
+    expect((await paste(picture())).defaultPrevented).toBe(false);
+    (document.activeElement as HTMLElement).blur();
+    expect((await paste([])).defaultPrevented).toBe(false);
+    expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
+    expect($('[data-testid="upload-queue"]')).toBeNull();
+  });
+
   it('leaves the button to the empty library, whose own button opens the same chooser', async () => {
     await render(
       <>
-        <LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets" showButton={false} />
+        <LibraryUpload tenantId={TENANT} tenantSlug="acme" newestHref="/t/acme/assets" narrowed={false} showButton={false} />
         <UploadTrigger />
       </>,
     );
