@@ -90,8 +90,8 @@ jobs:
 
   # The database suites, on three stacks at once: they share one database and one Auth server, so on
   # one stack they can only run one after another (decision 115). `worker` and `cms` are each other's
-  # complement by SLOW: a test file is in one of them whatever it is called, and a name in SLOW that
-  # no longer exists only moves work to `cms`. Every part must pass; `database` below says so.
+  # complement by SLOW: a test file is in one of them whatever it is called. A part that finds no
+  # test to run fails. Every part must pass; `database` below says so.
   database-parts:
     name: database (${{ matrix.part }})
     needs: changes
@@ -100,7 +100,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [policies, worker, cms]
+        include:
+          - part: policies
+            suites: pnpm db:test && pnpm --filter @litljomi/integration-tests test
+          - part: worker
+            suites: pnpm --filter cms test:integration --passWithNoTests=false $SLOW
+          - part: cms
+            suites: pnpm --filter cms test:integration --passWithNoTests=false $(printf -- '--exclude **/%s.integration.test.ts ' $SLOW)
     env:
       # M3-01: the Supabase CLI's own registry setting (2.121.0, internal/utils/docker.go
       # GetRegistry). With it set, every image is pulled from ghcr.io only, with no
@@ -123,14 +129,7 @@ jobs:
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       # Without the services no test uses (UNUSED_SERVICES in tools/stack/supabase.ts).
       - run: pnpm db:start
-      - if: matrix.part == 'policies'
-        run: pnpm db:test
-      - if: matrix.part == 'policies'
-        run: pnpm --filter @litljomi/integration-tests test
-      - if: matrix.part == 'worker'
-        run: pnpm --filter cms test:integration $SLOW
-      - if: matrix.part == 'cms'
-        run: pnpm --filter cms test:integration $(printf -- '--exclude **/%s.integration.test.ts ' $SLOW)
+      - run: ${{ matrix.suites }}
 
   # One name for the whole of it, which the check before a deploy reads (docs/operations.md, section 8).
   # `always()`: without it a part that failed would leave this job skipped, and skipped means that the

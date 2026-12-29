@@ -38,7 +38,7 @@ Don't read the long documents whole. Open the section your task names.
   | Looks only | You | [The presentation lane](#the-presentation-lane) |
   | One change, or several in one area | You, with no builders | One review; one full browser run; CI |
   | The security boundary or a migration | You, or one builder | Security and architecture reviews; one rehearsal; one full browser run; CI |
-  | Several independent parts | Two or three builders at most, each in its own worktree | Each part: its review and its specs. The integration branch: a review of how the parts meet, one rehearsal, one full browser run, CI |
+  | Several independent parts | Two or three builders at most, each in its own worktree | Each part: its review, a security review where it is at the boundary, and its specs. The integration branch: a review of how the parts meet, one rehearsal, one full browser run, CI |
 
   Start the next part when one is committed, and have each reviewed at once, so that fixes are made while the next is built. `cms-implementer` runs on Sonnet; pass `model: opus` for a part at the security boundary or one whose design isn't settled.
 - Improve the platform rather than working around it, and build for every client: nothing shaped for one of them goes in core.
