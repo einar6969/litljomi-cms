@@ -70,7 +70,7 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 |---|---|---|---|---|---|---|
 | 0 | Evidence | — | SV-11 and MD-04's phone test are left; OB-06 and OB-07 are closed | S | Einar's time | — |
 | 1 | Small things | Refinement | **Released 2026-12-29.** OB-01 to OB-05, WR-07, WR-08, WR-13 (first half), WR-14, NV-01, MD-08, ST-02, ST-05, PP-12 | M | — | A |
-| 2 | Links in text | Refinement | WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
+| 2 | Links in text | Refinement | **Released 2026-12-29.** WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
 | 3 | The form that guides | Refinement | WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
 | 4 | Mail and the studio's desk | Extension | SV-01, SV-02, SV-04; SV-10 once its ruling is given | M–L | First migrations; two Guarantees | B |
 | 5 | Finding | Extension | NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
@@ -91,7 +91,7 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 2. Links in text
 
-One link panel (F4). Linking by paste and typing is written against the four conditions found: check the normalized address, links not inclusive, an own paste handler through `setLink`, and `https` by default. ⌘K opens the panel only with words selected or the caret in a link, and the sidebar yields. The entry picker offers only types that have a page of their own; a link to any other type would publish and vanish. Captions on images in a text, and the comparison views taught to see them. One `rich-text` version; no site needs redeploying.
+**Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". Left open: the focus after a picture in a text is replaced in Safari's engine ([status.md](../status.md), open issues).
 
 ### 3. The form that guides
 

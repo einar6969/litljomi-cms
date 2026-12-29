@@ -181,8 +181,11 @@ function linkOfSlice(slice: Slice, type: MarkType): string | null | false {
   return typeof href === 'string' ? (canonicalHref(href) ?? false) : false;
 }
 
-/** The keys held at the last key press: Shift, and which key it was (its `keyCode`, as ProseMirror keeps it). */
-type PasteKeys = { shift: boolean; last: number };
+/**
+ * The keys as ProseMirror keeps them: whether Shift was held at the last press of a key or of the
+ * pointer, and which key was last (its `keyCode`). And whether what came in last was dropped.
+ */
+type PasteKeys = { shift: boolean; last: number; dropped: boolean };
 
 /**
  * Whether a paste now is one „as plain text“ (⇧⌘V), by ProseMirror's own test (Shift held, and not
@@ -205,7 +208,9 @@ function pasteOverSelection(editor: Editor, type: MarkType, keys: PasteKeys): Pl
   return new Plugin({
     key: new PluginKey('hubPasteLink'),
     props: {
-      // The keys held at a paste, read as ProseMirror reads them for the same question.
+      // The keys held at a paste, read as ProseMirror reads them for the same question. A press of
+      // the pointer says again whether Shift is held: its release may have happened outside the text
+      // (⇧Tab away). A drop is never „as plain text“.
       handleDOMEvents: {
         keydown: (_view, event) => {
           keys.shift = event.keyCode === 16 || event.shiftKey;
@@ -214,6 +219,18 @@ function pasteOverSelection(editor: Editor, type: MarkType, keys: PasteKeys): Pl
         },
         keyup: (_view, event) => {
           if (event.keyCode === 16) keys.shift = false;
+          return false;
+        },
+        mousedown: (_view, event) => {
+          keys.shift = event.shiftKey;
+          return false;
+        },
+        paste: () => {
+          keys.dropped = false;
+          return false;
+        },
+        drop: () => {
+          keys.dropped = true;
           return false;
         },
       },
@@ -242,7 +259,7 @@ const HubLink = Link.extend<LinkOptions, { keys: PasteKeys }>({
     return false;
   },
   addStorage() {
-    return { keys: { shift: false, last: 0 } };
+    return { keys: { shift: false, last: 0, dropped: false } };
   },
   addAttributes() {
     return {
@@ -276,7 +293,7 @@ const HubLink = Link.extend<LinkOptions, { keys: PasteKeys }>({
         handler: ({ state, range, match, pasteEvent, dropEvent }) => {
           const href = (match.data as { href?: unknown } | undefined)?.href;
           if (typeof href !== 'string') return;
-          const ownLinks = !pastedAsPlainText(keys) && [pasteEvent?.clipboardData, dropEvent?.dataTransfer].some((data) => Boolean(data?.getData('text/html')));
+          const ownLinks = (keys.dropped || !pastedAsPlainText(keys)) && [pasteEvent?.clipboardData, dropEvent?.dataTransfer].some((data) => Boolean(data?.getData('text/html')));
           if (ownLinks && hasLink(state.doc, range.from, range.to, type)) return;
           state.tr.addMark(range.from, range.to, type.create({ href })).removeStoredMark(type);
         },

@@ -75,8 +75,11 @@ export function typedHref(text: string): string | null {
   return canonicalHref(typed) ?? addressHref(typed, { deliberate: true });
 }
 
-/** How many frames the text's selection is watched after it takes the focus back (`focusText`). */
-const SETTLE_FRAMES = 4;
+/**
+ * How long the text's selection is watched after it takes the focus back (`focusText`), in
+ * milliseconds. A time and not a number of frames: a display may draw twice as many in it.
+ */
+const SETTLE_MS = 70;
 
 /**
  * Gives the text the focus back with the selection it has, after a control or a picker that worked on
@@ -87,24 +90,27 @@ const SETTLE_FRAMES = 4;
  * as it did (a picker closing, the link control going away) it does so a moment after the editor has
  * put its own selection back. The editor then takes that caret for a move by the person, and what is
  * typed next lands at the top of the text (seen in WebKit, 2026-12-29: every time after an entry was
- * linked with nothing selected). So for a few frames after the focus, a caret that has jumped to the
- * very start of an unchanged text is put back where the selection was. Nothing else is touched: a
+ * linked with nothing selected). So for a moment after the focus, a caret that has jumped to the
+ * start of an unchanged text (the document's start, or its first place in words, which in a text that
+ * begins with an image is further in) is put back where the selection was. Nothing else is touched: a
  * text that changed, or a selection anywhere else, is the person's own.
  */
 export function focusText(editor: Editor, focus: () => void = () => void editor.commands.focus()): void {
   if (editor.isDestroyed) return;
   const { doc, selection } = editor.state;
   focus();
-  let frames = SETTLE_FRAMES;
+  const starts = [Selection.atStart(doc), Selection.findFrom(doc.resolve(0), 1, true)];
+  const until = performance.now() + SETTLE_MS;
   const settle = () => {
     if (editor.isDestroyed || editor.state.doc !== doc) return;
     const now = editor.state.selection;
-    if (!now.eq(selection) && now.empty && now.from === Selection.atStart(doc).from && editor.view.hasFocus()) {
+    // Position 0 is a caret only before a leading image (a gap cursor), as a caret at the very start is read there.
+    const atStart = (now.empty && now.from === 0) || starts.some((start) => start !== null && now.eq(start));
+    if (!now.eq(selection) && atStart && editor.view.hasFocus()) {
       editor.view.dispatch(editor.state.tr.setSelection(selection));
       return;
     }
-    frames -= 1;
-    if (frames > 0) requestAnimationFrame(settle);
+    if (performance.now() < until) requestAnimationFrame(settle);
   };
   requestAnimationFrame(settle);
 }

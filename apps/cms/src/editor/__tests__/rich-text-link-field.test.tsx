@@ -754,6 +754,76 @@ describe('the text takes the focus back with its selection', () => {
     expect(at()).toEqual([1, 1]);
   });
 
+  it('the watch lasts a time, not a number of frames: a display with more of them a second is watched as long', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    let now = 1000;
+    const queued: FrameRequestCallback[] = [];
+    const clock = vi.spyOn(performance, 'now').mockImplementation(() => now);
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => queued.push(callback));
+    /** One frame of a 120 Hz display. */
+    const frame = () => {
+      now += 8;
+      for (const callback of queued.splice(0)) callback(now);
+    };
+    try {
+      await act(async () => {
+        focusText(editorOf(), () => editorOf().view.focus());
+        for (let i = 0; i < 7; i += 1) frame();
+        editorOf().view.dispatch(editorOf().state.tr.setSelection(TextSelection.create(editorOf().state.doc, 1)));
+        frame();
+      });
+      expect(at()).toEqual([5, 11]);
+      // And it ends.
+      await act(async () => {
+        focusText(editorOf(), () => editorOf().view.focus());
+        for (let i = 0; i < 20; i += 1) frame();
+      });
+      expect(queued).toEqual([]);
+    } finally {
+      clock.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  // A text that begins with an image: the document starts at the image, the words one paragraph in.
+  it.each([
+    ['the first place in the words', () => void editorOf().commands.setTextSelection(2)],
+    ['the image the text begins with', () => void editorOf().commands.setNodeSelection(0)],
+    ['the gap before that image, as a caret at the very start is read', () => editorOf().view.dispatch(editorOf().state.tr.setSelection(new GapCursor(editorOf().state.doc.resolve(0))))],
+  ])('in a text that begins with an image, a jump to %s is a jump to the start', async (_name, jump) => {
+    const image = { type: 'image', attrs: { asset: { _ref: IMAGE, _kind: 'asset' }, alt: '' } };
+    await mount({ type: 'doc', content: [image, { type: 'paragraph', content: [text('Sjá verkin okkar')] }] }, { images: true });
+    await select(6, 12);
+    await act(async () => focusText(editorOf(), () => (editorOf().view.focus(), void setTimeout(jump, 5))));
+    await frames();
+    expect(at()).toEqual([6, 12]);
+  });
+
+  it('a text that another field took the focus from is not touched, and does not take the focus back', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    const other = document.createElement('input');
+    container.append(other);
+    await act(async () => focusText(editorOf(), () => (editorOf().view.focus(), other.focus(), void jumpTo(1))));
+    await frames();
+    expect(at()).toEqual([1, 1]);
+    expect(document.activeElement).toBe(other);
+    other.remove();
+  });
+
+  it('closing the link control gives the text its selection back the same way', async () => {
+    await mount(doc(text('Sjá verkin okkar')));
+    await select(5, 11);
+    await openByButton();
+    await until(() => expect(document.activeElement).toBe(address()));
+    prose().addEventListener('focus', () => void jumpTo(1), { once: true });
+    await press('Escape', {}, address()!);
+    await frames();
+    expect(panel()).toBeNull();
+    expect(at()).toEqual([5, 11]);
+  });
+
   it('a text that changed meanwhile is left as it is', async () => {
     await mount(doc(text('Sjá verkin okkar')));
     await select(5, 11);
@@ -771,7 +841,7 @@ describe('the text takes the focus back with its selection', () => {
     expect(editorOf().getText()).toBe('XSjá verkin okkar');
   });
 
-  it('a caret that jumps only after the frames it is watched for is the person\'s', async () => {
+  it('a caret that jumps only after the time it is watched for is the person\'s', async () => {
     await mount(doc(text('Sjá verkin okkar')));
     await select(5, 11);
     await act(async () => focusText(editorOf(), () => editorOf().view.focus()));
