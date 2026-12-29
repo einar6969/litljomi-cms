@@ -150,6 +150,25 @@ describe('UsesLine', () => {
     expect(region!.textContent).toBe('1 færsla vísar í þessa.');
   });
 
+  it('keeps its room from the start when the page knows of references, and gives it up only when there are none', async () => {
+    const region = () => container.querySelector('[aria-live="polite"]')!;
+    const cases = [
+      { known: true, rows: rowsOf(2), before: true, after: true, text: '2 færslur vísa í þessa.' },
+      { known: true, rows: [], before: true, after: false, text: '' },
+      { known: true, rows: null, before: true, after: true, text: '' },
+      { known: false, rows: rowsOf(2), before: false, after: false, text: '2 færslur vísa í þessa.' },
+    ];
+    for (const [i, { known, rows, before, after, text }] of cases.entries()) {
+      let come: (value: unknown) => void = () => undefined;
+      rpc.mockReturnValueOnce(new Promise((resolve) => (come = resolve)));
+      await show(<UsesLine key={i} entryId={ME} known={known} />);
+      // The old number is never said.
+      expect([region().textContent, region().hasAttribute('data-room')], `${i} before`).toEqual(['', before]);
+      await act(async () => come({ data: rows, error: null }));
+      expect([region().textContent, region().hasAttribute('data-room')], `${i} after`).toEqual([text, after]);
+    }
+  });
+
   it('says nothing for none, nor when the read fails, answers something else or throws', async () => {
     const answers = [
       () => answer([]),

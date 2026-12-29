@@ -15,6 +15,8 @@ type Props = {
   onSite?: boolean;
   /** The page shows the entries that refer to this one (ST-06), so the question says how many do. */
   askUses?: boolean;
+  /** And there were some as the page was read: the line's room is kept from the start. */
+  usesKnown?: boolean;
   /** „Hætta við“: closes the question. */
   cancel: () => void;
   /** Told while the request is on its way, so the dialog stays open for its answer. */
@@ -37,7 +39,7 @@ const goTo = (path: string) => window.location.assign(path);
  * vef" does). The entry goes to the trash, where it can be restored for 30 days, and the editor to
  * the entry's list. „Hætta við“ takes the focus first. A failure is said here, and the question stays.
  */
-export function TrashEntry({ entryId, disabled = false, onSite = false, askUses = false, cancel, onBusyChange, trash = trashEntryAction, beforeLeave, onTrashed = goTo }: Props) {
+export function TrashEntry({ entryId, disabled = false, onSite = false, askUses = false, usesKnown = false, cancel, onBusyChange, trash = trashEntryAction, beforeLeave, onTrashed = goTo }: Props) {
   const d = t.trash;
   const questionId = useId();
   const [state, setState] = useState<State>('confirm');
@@ -64,7 +66,7 @@ export function TrashEntry({ entryId, disabled = false, onSite = false, askUses 
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{onSite ? d.entry.confirmPublished : d.entry.confirm}</p>
-      {askUses ? <UsesLine entryId={entryId} /> : null}
+      {askUses ? <UsesLine entryId={entryId} known={usesKnown} /> : null}
       {state === 'failed' || state === 'signed_out' ? (
         <Notice tone="error" role="alert">
           {state === 'signed_out' ? t.editor.signedOut : d.entry.failed}

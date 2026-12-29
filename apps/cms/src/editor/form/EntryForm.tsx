@@ -310,6 +310,8 @@ export function EntryForm({
   const entryId = givenId ?? autosave.madeId ?? null;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
+  // The card under the form has references, so the questions that count them again keep the line's room.
+  const usesKnown = (uses?.length ?? 0) > 0;
   // A new entry with nothing written in it: there is nothing to save, nothing saved and nothing to publish.
   const untouched = entryId === null && !pending;
   // Every version this form has come to hold, for the pages the browser may bring back (seen-versions.ts).
@@ -619,7 +621,7 @@ export function EntryForm({
         onReadReplaced={() => void readReplaced(entryId)}
       />
     ),
-    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} usesOf={uses === undefined ? null : entryId} blocked={blocked} close={close} />,
+    unpublishQuestion: (close: () => void) => <UnpublishQuestion publication={publication} usesOf={uses === undefined ? null : entryId} usesKnown={usesKnown} blocked={blocked} close={close} />,
     notes: (
       <>
         <PublicationNotes publication={publication} refusal={refusalStrip} />
@@ -753,7 +755,7 @@ export function EntryForm({
           // Once in the trash, what the form still held is dropped with the tab's copy, so leaving for the list
           // saves nothing and asks nothing (not `close()`, which would show "signed out").
           trashQuestion={
-            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
+            trashable && entryId !== null ? (close, lock) => <TrashEntry entryId={entryId} askUses={uses !== undefined} usesKnown={usesKnown} disabled={blocked} onSite={onSite} cancel={close} onBusyChange={lock} beforeLeave={abandon} /> : null
           }
           scope={
             workspace && here
@@ -887,8 +889,9 @@ function PublicationNotes({ publication, refusal, lined = false, noted = false }
 /**
  * „Taka af vef“'s question, in its dialog (Einar, 2026-11-16: it asks first). „Hætta við“ takes the focus.
  * `usesOf`: the entry whose references it counts (ST-06), or null where the page doesn't show them.
+ * `usesKnown`: the page's card has some.
  */
-function UnpublishQuestion({ publication, usesOf, blocked, close }: { publication: Publication; usesOf: string | null; blocked: boolean; close: () => void }) {
+function UnpublishQuestion({ publication, usesOf, usesKnown, blocked, close }: { publication: Publication; usesOf: string | null; usesKnown: boolean; blocked: boolean; close: () => void }) {
   const questionId = useId();
   // As the inline question did: it closes once the entry is no longer published.
   const { published } = publication;
@@ -898,7 +901,7 @@ function UnpublishQuestion({ publication, usesOf, blocked, close }: { publicatio
   return (
     <div className="dlg-ask" role="group" aria-labelledby={questionId}>
       <p id={questionId}>{t.publish.unpublishConfirm}</p>
-      {usesOf === null ? null : <UsesLine entryId={usesOf} />}
+      {usesOf === null ? null : <UsesLine entryId={usesOf} known={usesKnown} />}
       <div className="dlg-acts">
         <Button onClick={close} data-autofocus="">
           {t.publish.cancel}

@@ -62,22 +62,26 @@ export function EntryUses({ uses }: { uses: readonly EntryUse[] | null }) {
 /**
  * The line „Taka af vef“ and „Eyða færslu“ add to their question when other entries refer to this one:
  * how many do now, read as the question opens, since a colleague may have changed that since the page was
- * read. Nothing until the answer comes, when none do, or when it can't be read.
+ * read. Nothing until the answer comes, when none do, or when it can't be read. `known`: the page's own card
+ * has references, so the line's room is kept from the start, without the card's number, and the buttons don't
+ * move as the answer comes. The room goes only when the answer is that there are none.
  */
-export function UsesLine({ entryId }: { entryId: string }) {
+export function UsesLine({ entryId, known = false }: { entryId: string; known?: boolean }) {
   const u = t.entries.uses;
-  const [n, setN] = useState(0);
+  // Null: not answered, or not read.
+  const [n, setN] = useState<number | null>(null);
   useEffect(() => {
     let live = true;
-    void loadUsesCount(entryId).then((count) => live && setN(count ?? 0));
+    void loadUsesCount(entryId).then((count) => live && setN(count));
     return () => {
       live = false;
     };
   }, [entryId]);
-  // There from the start, so that what comes into it is read out; empty, it takes no room in the question.
+  const room = known && n !== 0;
+  // There from the start, so that what comes into it is read out; empty, it takes no room in the question unless some is kept.
   return (
-    <p aria-live="polite" className="empty:-mt-4">
-      {n === 0 ? null : (n % 10 === 1 && n % 100 !== 11 ? u.askOne : u.askMany).replace('{n}', String(n))}
+    <p aria-live="polite" data-room={room ? '' : undefined} className={room ? 'min-h-[1lh]' : 'empty:-mt-4'}>
+      {n === null || n === 0 ? null : (n % 10 === 1 && n % 100 !== 11 ? u.askOne : u.askMany).replace('{n}', String(n))}
     </p>
   );
 }
