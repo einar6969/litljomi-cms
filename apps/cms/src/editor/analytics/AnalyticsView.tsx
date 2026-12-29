@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useReducer, useState, type ReactNode } from 'react';
 import { StatusTabs } from '@/editor/StatusTabs';
 import { t } from '@/i18n/is';
-import { CONTACT_EVENTS, DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Ranked } from '@/lib/analytics/range';
+import { CONTACT_EVENTS, DAY_MS, parseRange, RANGE_DAYS, umamiDateRange, windowDates, type AnalyticsData, type AnalyticsResult, type Day, type RangeDays, type Source } from '@/lib/analytics/range';
 import { InfoTip } from '@/ui/InfoTip';
 import { Notice } from '@/ui/Notice';
 import { PageHeader } from '@/ui/PageHeader';
@@ -12,6 +12,7 @@ import { ChartKey, ChartPlaceholder, DailyChart } from './DailyChart';
 import { fetchRange } from './fetch-range';
 import { reloadPage } from './reload';
 import { changeLine, changePercent, chipClass, formatCount, periodLine } from './format';
+import { pageLines, sourceLines, type Line } from './lines';
 import { valueScale } from './scale';
 import { createAnalyticsStore, type AnalyticsStore } from './store';
 
@@ -25,7 +26,7 @@ type Props = {
   requestedAt: number;
 };
 
-/** How many rows a list holds at most (umami.ts asks for 10): the placeholder's rows before anything is held. */
+/** How many rows a list holds at most (umami.ts cuts each to 10): the placeholder's rows before anything is held. */
 const TOP = 10;
 
 /**
@@ -228,6 +229,11 @@ const Wait = ({ className }: { className: string }) => <span className={`ph ${cl
 function Board({ data, range, dates, held }: { data: AnalyticsData | null; range: RangeDays; dates: string[]; held: AnalyticsData | null }) {
   const quiet = data !== null && data.totals.pageviews === 0 && data.totals.visitors === 0;
   const sizer = held ? formatCount(valueScale(Math.max(0, ...held.days.map((d) => Math.max(d.pageviews, d.visitors)))).top) : '00';
+  // The lists in plain words (ST-05): a page by its entry's title, a referring site by its service's name.
+  const pages = data ? pageLines(data.pages) : null;
+  const sources = data ? sourceLines(sourcesOf(data)) : null;
+  // A service's name over several hosts has no figure of its own: the (i) beside the heading says why.
+  const grouped = sources?.some((line) => line.level === 'group') ?? false;
   return (
     <>
       {/* The overview: the period's three totals over its days, one panel; an (i) beside each total's name says what it counts. */}
@@ -272,14 +278,15 @@ function Board({ data, range, dates, held }: { data: AnalyticsData | null; range
         </section>
       </div>
       <div className="stats-grid">
-        <RankedList id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={data?.pages ?? null} wait={held?.pages.length || TOP} empty={t.analytics.noPages} />
+        <RankedList id="stats-pages" title={t.analytics.pages} column={t.analytics.page} rows={pages} wait={held?.pages.length || TOP} empty={t.analytics.noPages} />
         <div className="stats-side">
           <RankedList
             id="stats-referrers"
             title={t.analytics.referrers}
+            about={grouped ? <InfoTip label={t.analytics.groupedAbout}>{t.analytics.groupedExplain}</InfoTip> : null}
             column={t.analytics.referrer}
-            rows={data?.referrers ?? null}
-            wait={held?.referrers.length || TOP}
+            rows={sources}
+            wait={(held ? sourceLines(sourcesOf(held)).length : 0) || TOP}
             empty={t.analytics.noReferrers}
           />
           <section className="card stats-card" aria-labelledby="stats-contacts-h">
@@ -303,6 +310,13 @@ function Board({ data, range, dates, held }: { data: AnalyticsData | null; range
     </>
   );
 }
+
+/**
+ * A period's referring sites as the list draws them. Figures answered by a server from before the
+ * hosts were gathered (a deploy under an open page) have none: each host is then its own row, as it was.
+ */
+const sourcesOf = (data: AnalyticsData): Source[] =>
+  Array.isArray(data.sources) ? data.sources : (data.referrers ?? []).map((host) => ({ service: null, hosts: [host], visitors: host.visitors }));
 
 type Shown = {
   key: string;
@@ -375,18 +389,24 @@ function Change({ value, previous }: { value: number; previous: number }) {
 const NAME_WIDTHS = [72, 54, 63, 45, 58, 38, 50, 66, 42, 56];
 
 /**
- * Pages or referring sites, by visitors, as Umami ranks them: under each name a thin bar gives its
- * share of the first row's visitors, so the list reads at a glance; paths and hosts in mono, cut to
- * one line with the whole of it in a tooltip. `rows` null: on their way, so `wait` placeholder rows
- * of the rows' own height under the real column headings.
+ * Pages or referring sites, by visitors, as Umami ranks them (lines.ts says what each row is called):
+ * under each name a thin bar gives its share of the list's largest figure, so the list reads at a
+ * glance; titles and services' names as text, paths and hosts in mono, each cut to one line with the
+ * address or host behind it in a tooltip. A service with several hosts is its name alone, with no
+ * figure and no bar, over its hosts, each with the figure Umami gave it: nothing is added up
+ * (lib/analytics/sources.ts). `about`: an (i) beside the heading. `rows` null: on their way, so
+ * `wait` placeholder rows of the rows' own height under the real column headings.
  */
-function RankedList({ id, title, column, rows, wait, empty }: { id: string; title: string; column: string; rows: Ranked[] | null; wait: number; empty: string }) {
-  const first = Math.max(1, rows?.[0]?.visitors ?? 0);
+function RankedList({ id, title, about, column, rows, wait, empty }: { id: string; title: string; about?: ReactNode; column: string; rows: Line[] | null; wait: number; empty: string }) {
+  const first = Math.max(1, ...(rows ?? []).map((row) => row.visitors ?? 0));
   return (
     <section className="card stats-card" aria-labelledby={`${id}-h`}>
-      <h2 id={`${id}-h`} className="stats-h">
-        {title}
-      </h2>
+      <div className="stats-h-row">
+        <h2 id={`${id}-h`} className="stats-h">
+          {title}
+        </h2>
+        {about}
+      </div>
       {rows !== null && rows.length === 0 ? (
         <p className="stats-empty">
           <span className="stats-in">{empty}</span>
@@ -422,21 +442,33 @@ function RankedList({ id, title, column, rows, wait, empty }: { id: string; titl
             </tbody>
           ) : (
             <tbody>
-              {rows.map(({ name, visitors }) => (
-                <tr key={name} className="stats-in">
-                  <th scope="row" title={name}>
-                    <span className="stats-name mono">{name}</span>
-                    <span className="stats-bar" aria-hidden="true">
-                      <span
-                        style={{
-                          width: `${Math.max(1, (visitors / first) * 100)}%`,
-                        }}
-                      />
-                    </span>
-                  </th>
-                  <td className="num">{formatCount(visitors)}</td>
-                </tr>
-              ))}
+              {rows.map(({ key, name, mono, tip, visitors, level, of }) =>
+                visitors === null ? (
+                  // A service's name over its hosts: no figure of its own, so no bar and no number.
+                  <tr key={key} className="stats-in stats-group">
+                    <th colSpan={2}>
+                      <span className="stats-name">{name}</span>
+                    </th>
+                  </tr>
+                ) : (
+                  <tr key={key} className={level === 'host' ? 'stats-in stats-host' : 'stats-in'}>
+                    <th scope="row" title={tip}>
+                      <span className={mono ? 'stats-name mono' : 'stats-name'}>
+                        {of ? <span className="sr-only">{of}: </span> : null}
+                        {name}
+                      </span>
+                      <span className="stats-bar" aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${Math.max(1, (visitors / first) * 100)}%`,
+                          }}
+                        />
+                      </span>
+                    </th>
+                    <td className="num">{formatCount(visitors)}</td>
+                  </tr>
+                ),
+              )}
             </tbody>
           )}
         </table>

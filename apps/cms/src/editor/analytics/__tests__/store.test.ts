@@ -10,6 +10,7 @@ const data = (range: RangeDays, visitors: number = range): AnalyticsData => ({
   days: [],
   pages: [],
   referrers: [],
+  sources: [],
   contacts: [],
 });
 const ok = (range: RangeDays, visitors?: number): AnalyticsResult => ({ status: 'ok', data: data(range, visitors) });
