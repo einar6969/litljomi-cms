@@ -7,6 +7,7 @@ import { Dialog } from '@/ui/Dialog';
 import { Icon } from '@/ui/Icon';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
+import type { Controls } from '../publish/controls';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import { PublicationState } from './EditorBar';
@@ -19,6 +20,11 @@ type Props = {
   name: string;
   publish: string;
   publication: Publication;
+  /**
+   * The short state to show in place of the last request's, once all a refusal named is put right
+   * (`refusalSettled`): the entry's bar says nothing of that refusal by then, and nor does this.
+   */
+  settled?: Controls['pill'];
   save: ReactNode;
   blocked: boolean;
   /**
@@ -42,7 +48,7 @@ type Props = {
  * something to publish (`toPublish`), in room that is already there, and the rest is behind „Meira“.
  * „Birta …“ and „Taka af vef…“ wait only while a request is being sent or not yet committed.
  */
-export function IntroFrame({ id, name, publish, publication, save, blocked, toPublish, preview, history, unpublishQuestion, notes, entryId, children }: Props) {
+export function IntroFrame({ id, name, publish, publication, settled, save, blocked, toPublish, preview, history, unpublishQuestion, notes, entryId, children }: Props) {
   const [open, setOpen] = useState<'history' | 'unpublish' | null>(null);
   const menuWrap = useRef<HTMLSpanElement>(null);
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
@@ -61,7 +67,7 @@ export function IntroFrame({ id, name, publish, publication, save, blocked, toPu
         {name}
       </h2>
       <span className="bar-status">
-        <PublicationState publication={publication} />
+        <PublicationState publication={publication} instead={settled} />
         {save}
       </span>
       {preview_.notice || notes ? (

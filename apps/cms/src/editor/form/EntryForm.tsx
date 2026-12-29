@@ -512,6 +512,7 @@ export function EntryForm({
       <EditorTenantProvider value={tenant}>
         <IntroFrame
           {...actions}
+          settled={refusalSettled ? controls.pill : undefined}
           id={`intro-${entryId}`}
           entryId={entryId}
           name={fixedHeading ?? title}

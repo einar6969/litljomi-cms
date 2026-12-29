@@ -136,6 +136,20 @@ describe('an introduction in its frame', () => {
     expect(button('Birta inngang')).toBeDefined();
   });
 
+  it('stops saying in red that it cannot be published once the text it was refused for fits', async () => {
+    const refused = { ...LIVE, status: 'failed_validation', release_number: null, release_status: null, error: { code: 'invalid_data', issues: [{ code: 'too_big', path: ['text'] }] } } as unknown as PublicationStatusRow;
+    await render({ fields: [{ key: 'text', kind: 'text', label: 'Inngangur', required: true, multiline: true, max: 10 }], initialData: { text: 'a'.repeat(12) }, initialStatus: refused });
+    const pill = () => container.querySelector('[data-testid="publish-state"]')!;
+    expect(pill().getAttribute('data-tone')).toBe('error');
+    expect(pill().textContent).toContain(t.publish.invalid.replace(/:\s*$/, ''));
+    await type('a'.repeat(10));
+    expect(pill().getAttribute('data-tone')).not.toBe('error');
+    expect(pill().textContent).not.toContain(t.publish.invalid.replace(/:\s*$/, ''));
+    // Over it again: the refusal is true again.
+    await type('a'.repeat(11));
+    expect(pill().getAttribute('data-tone')).toBe('error');
+  });
+
   it('publishes by itself, and gives the focus to its menu when the actions go', async () => {
     requestPublishAction.mockImplementation(async () => {
       rows.published = 2;
