@@ -121,6 +121,77 @@ describe('the form and the publishing controls', () => {
   });
 });
 
+// WR-14: ⌘S in the form saves what was typed at once, and the save line answers it.
+describe('⌘S in the form', () => {
+  const save = () => container.querySelector<HTMLElement>('.bar-status .save')!;
+  async function pressSave(on: Element = document.body): Promise<boolean> {
+    const event = new KeyboardEvent('keydown', { key: 's', metaKey: true, bubbles: true, cancelable: true });
+    await act(async () => void on.dispatchEvent(event));
+    return event.defaultPrevented;
+  }
+
+  it('sends what was typed without waiting for the pause, and „Vistað“ stands out once it has landed', async () => {
+    let finish: (result: { ok: true; version: number }) => void = () => {};
+    actions.saveDraftAction.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await type('Nýr inngangur');
+    expect(actions.saveDraftAction).not.toHaveBeenCalled();
+    expect(await pressSave(container.querySelector('#field-excerpt')!)).toBe(true);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 1, { title: 'Frétt', excerpt: 'Nýr inngangur' }, USER);
+    expect(save().textContent).toBe(t.editor.saving);
+    expect(save().hasAttribute('data-asked')).toBe(false);
+    await act(async () => finish({ ok: true, version: 2 }));
+    await pause(0);
+    expect(save().textContent).toBe(t.editor.saved);
+    expect(save().hasAttribute('data-asked')).toBe(true);
+    // The pause that would have sent it sends nothing more.
+    await pause();
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(1);
+    await pause(2_000);
+    expect(save().hasAttribute('data-asked')).toBe(false);
+  });
+
+  it('with nothing to save, sends nothing and says „Vistað“', async () => {
+    expect(save().textContent).toBe('');
+    expect(await pressSave()).toBe(true);
+    expect(actions.saveDraftAction).not.toHaveBeenCalled();
+    expect(save().textContent).toBe(t.editor.saved);
+    expect(save().getAttribute('role')).toBe('status');
+    expect(save().hasAttribute('data-asked')).toBe(true);
+  });
+
+  it('after a save that failed, tries again, and says „Vistað“ only if that lands', async () => {
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'error' }).mockResolvedValueOnce({ ok: false, code: 'error' }).mockResolvedValueOnce({ ok: true, version: 2 });
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await type('Nýr inngangur');
+    await pause();
+    expect(save().textContent).toBe(t.editor.notSaved);
+    await pressSave();
+    await pause(0);
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(2);
+    expect(save().textContent).toBe(t.editor.notSaved);
+    expect(save().hasAttribute('data-asked')).toBe(false);
+    await pressSave();
+    await pause(0);
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(3);
+    expect(save().textContent).toBe(t.editor.saved);
+    expect(save().hasAttribute('data-asked')).toBe(true);
+  });
+
+  it('never publishes: ⌘Enter is no key of the form', async () => {
+    const { requestPublishAction } = await import('@/app/(editor)/t/[tenant]/publish-actions');
+    actions.saveDraftAction.mockResolvedValue({ ok: true, version: 2 });
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await type('Nýr inngangur');
+    const event = new KeyboardEvent('keydown', { key: 'Enter', metaKey: true, bubbles: true, cancelable: true });
+    await act(async () => void container.querySelector('#field-excerpt')!.dispatchEvent(event));
+    await pause();
+    expect(event.defaultPrevented).toBe(false);
+    expect(requestPublishAction).not.toHaveBeenCalled();
+    expect(birta()).toHaveLength(1);
+  });
+});
+
 describe("the entry's address on the site after its first publish", () => {
   it('is read once the page sees the publish committed, and tried once more when the read fails', async () => {
     await act(async () => root.unmount());

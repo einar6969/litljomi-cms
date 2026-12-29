@@ -1089,6 +1089,52 @@
     gap: 16px;
   }
 
+  /* „?“ in an entry: the keys there are (editor/form/FormKeys), a name with its keys on each line. */
+  .keys {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .keys section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .keys dl {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+
+  .keys-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 32px;
+    border-top: 1px solid var(--border);
+  }
+
+  .keys-row dt {
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .keys-row dd {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .keys-combo {
+    display: inline-flex;
+    gap: 3px;
+  }
+
   .dlg-acts {
     display: flex;
     flex-wrap: wrap;

@@ -502,6 +502,24 @@ export const is = {
         year: { accusative: { one: 'ár', many: 'ár' }, dative: { one: 'ári', many: 'árum' } },
       },
     },
+    // The same batch (DRAFT), WR-14: „?“ in an entry opens the list of keys (editor/form/FormKeys.tsx). The
+    // rich text's rows use `richText`'s own words. `space` is the space bar's name on its key.
+    keys: {
+      title: 'Flýtilyklar',
+      general: 'Almennt',
+      search: 'Leita',
+      listSearch: 'Leita í lista',
+      save: 'Vista strax',
+      show: 'Sýna flýtilykla',
+      text: 'Í texta',
+      undo: 'Afturkalla',
+      redo: 'Endurgera',
+      typed: 'Í texta, slegið inn í byrjun línu',
+      space: 'bil',
+      lists: 'Í listum',
+      moveItem: 'Færa atriði, á handfanginu',
+      moveLine: 'Færa línu',
+    },
     // M2-15: the list input. `{label}`, `{n}`, `{total}`, `{min}` and `{max}` are filled in by the field.
     list: {
       item: '{label} {n}',

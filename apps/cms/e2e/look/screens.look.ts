@@ -168,6 +168,15 @@ const SCREENS: Record<string, Screen> = {
   'entry-draft': { path: ({ draft }) => `/project/${draft}` },
   'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
   unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
+  // „?“ in an entry: the list of keys (Phase V, WR-14).
+  'entry-keys': {
+    path: ({ draft }) => `/project/${draft}`,
+    open: async (page) => {
+      await page.getByRole('button', { name: t.entries.bar.history }).focus();
+      await page.keyboard.press('?');
+      await expect(page.getByTestId('keys-dialog')).toBeVisible();
+    },
+  },
 };
 
 test.use({ storageState: LOOK_SESSION });
