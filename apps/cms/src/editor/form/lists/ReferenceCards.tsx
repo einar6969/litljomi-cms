@@ -35,7 +35,8 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
   const refused = useRefusedItems();
 
   const { loaded, failure, retry, keep } = useReferenceOptions(of?.to ?? [], list.items.map((item) => refOf(item.value)));
-  const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
+  // Judged with the entries held from past the first page.
+  const shared = useMemo(() => sharedTitles([...(loaded?.byId.values() ?? [])]), [loaded]);
 
   /**
    * The place being filled: an item's key, or null for a new one. `opening` tells one opening of the

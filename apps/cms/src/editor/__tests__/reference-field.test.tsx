@@ -15,6 +15,8 @@ const { ReferenceField } = await import('../form/fields/ReferenceField');
 const { EditorTenantProvider } = await import('../form/tenant-context');
 const { EntryForm } = await import('../form/EntryForm');
 const { describeFields } = await import('../form/descriptors');
+const { ReferenceCards } = await import('../form/lists/ReferenceCards');
+const { MAX_QUERY_LENGTH } = await import('../entry-list-filter');
 const { getType } = await import('@/modules/registry');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -154,6 +156,12 @@ describe('ReferenceField', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
+  it('takes no longer search than the server answers', async () => {
+    await show(undefined);
+    await click(main());
+    expect(dialog()!.querySelector('input')!.maxLength).toBe(MAX_QUERY_LENGTH);
+  });
+
   describe('with more entries than the field has read', () => {
     const PAST = { ...OPTIONS[0]!, id: GONE, title: 'Aftarlega', detail: null };
     const answers = (over: (ask: Record<string, unknown>) => unknown) =>
@@ -263,6 +271,111 @@ describe('ReferenceField', () => {
       expect(asks()).toEqual([{ q: '', facet: '', page: 2 }]);
       expect(document.activeElement).toBe(choices()[2]);
       expect([...dialog()!.querySelectorAll('button')].some((b) => b.textContent === t.library.more)).toBe(false);
+    });
+
+    const has = (name: string) => [...dialog()!.querySelectorAll('button')].some((b) => b.textContent === name);
+
+    it('leaves the focus in the search when the typing goes on before the next page has come', async () => {
+      answers((ask) => (ask.page === 2 ? new Promise(() => {}) : found(...OPTIONS, PAST)));
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      await act(async () => dialog()!.querySelector('input')!.focus());
+      await typed('aftar');
+      await searched();
+      expect(choices()).toHaveLength(3);
+      expect(document.activeElement).toBe(dialog()!.querySelector('input'));
+    });
+
+    it('leaves the focus on the categories when one is chosen before the next page has come', async () => {
+      loadReferenceOptions.mockImplementation(async (_slug: string, _types: string[], ask?: { page?: number }) =>
+        ask?.page === 2 ? new Promise(() => {}) : ask ? found(...OPTIONS, PAST) : { ok: true, options: OPTIONS, truncated: true, facets: ['Harpa'] },
+      );
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      const select = dialog()!.querySelector('select')!;
+      await act(async () => {
+        select.focus();
+        select.value = 'Harpa';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await searched();
+      // The category is part of the question the server is asked.
+      expect(asks().at(-1)).toEqual({ q: '', facet: 'Harpa', page: 1 });
+      expect(choices()).toHaveLength(3);
+      expect(document.activeElement).toBe(select);
+    });
+
+    it('does not say that there is none while there are more to show', async () => {
+      answers((ask) => ({ ...found(), truncated: ask.page === 1 }));
+      await show(undefined);
+      await click(main());
+      await typed('ekkert');
+      await searched();
+      expect(has(t.library.more)).toBe(true);
+      expect(none()).toBe(false);
+      await pressed(t.library.more);
+      await searched();
+      expect(has(t.library.more)).toBe(false);
+      expect(none()).toBe(true);
+    });
+
+    it('keeps what is shown when a later page fails, and goes on from there once it comes', async () => {
+      answers(() => ({ ok: false, code: 'error' }));
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      await searched();
+      expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(t.editor.reference.loadError);
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled]);
+      expect(has(t.library.more)).toBe(false);
+      answers(() => found(...OPTIONS, PAST));
+      await pressed(t.editor.retry);
+      await searched();
+      expect(asks().map((ask) => ask.page)).toEqual([2, 2]);
+      expect(document.activeElement).toBe(choices()[2]);
+    });
+
+    it('says on the last page that only a search reaches the rest', async () => {
+      answers((ask) => ({ ...found(...OPTIONS, PAST), truncated: true, page: ask.page }));
+      await show(undefined);
+      await click(main());
+      const capped = t.entries.capped.replace('{n}', '1000');
+      for (let page = 2; page <= 5; page += 1) {
+        expect(dialog()!.textContent).not.toContain(capped);
+        await pressed(t.library.more);
+        await searched();
+      }
+      expect(asks().map((ask) => ask.page)).toEqual([2, 3, 4, 5]);
+      expect(dialog()!.textContent).toContain(capped);
+      expect(has(t.library.more)).toBe(false);
+    });
+
+    // An entry past the first page is judged with the ones that were read, not left out of the count.
+    const TWIN = { ...PAST, title: 'Tónleikar', slug: 'tonleikar-2', media: GONE };
+
+    it('shows the address and the picture of one from past the first page', async () => {
+      answers(() => found(TWIN));
+      await show(to(GONE));
+      expect(main().textContent).toContain('/tonleikar-2');
+      expect($('.refc-picture .crop')).not.toBeNull();
+    });
+
+    it('shows its address on a card of a list too', async () => {
+      answers(() => found(TWIN));
+      await render(<ReferenceCards {...field} of={{ kind: 'reference', label: 'Viðburður', to: ['event'] } as never} value={[{ _key: 'k1', value: to(GONE) }]} onChange={() => {}} />);
+      await until(() => expect($('.entry-name')?.textContent).toContain('/tonleikar-2'));
+    });
+
+    it('shows the pictures of what a search found', async () => {
+      answers(() => found(TWIN));
+      await show(undefined);
+      await click(main());
+      expect(dialog()!.querySelector('.entry-grid .crop')).toBeNull();
+      await typed('tónl');
+      await searched();
+      expect(dialog()!.querySelectorAll('.entry-grid .crop')).toHaveLength(1);
     });
   });
 
