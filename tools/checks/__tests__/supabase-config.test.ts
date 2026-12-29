@@ -31,8 +31,8 @@ describe('supabase/config.toml security settings', () => {
     ['auth.email.enable_confirmations', true, 'confirmations required (decision 19)'],
     ['auth.email.double_confirm_changes', true, 'both addresses confirm an email change (decision 19)'],
     ['auth.email.secure_password_change', true, 'a password change needs a recent sign-in (decision 21, spec §4.4)'],
-    ['auth.minimum_password_length', 6, "no password rules beyond Auth's minimum (spec §4.4, decision 72)"],
-    ['auth.password_requirements', '', 'no character requirements (spec §4.4, decision 72)'],
+    ['auth.minimum_password_length', 10, 'a longer minimum for new passwords (spec §4.4, decision 113.8)'],
+    ['auth.password_requirements', '', 'no character requirements (spec §4.4, decisions 72 and 113.8)'],
     ['auth.email.otp_expiry', 86400, 'an emailed link is valid 24 hours, so an invitation survives until it is read (Einar, 2026-11-17; hosted: Email OTP Expiration)'],
     [
       'auth.email.otp_length',
@@ -51,10 +51,20 @@ describe('supabase/config.toml security settings', () => {
     expect(setting(path), `${path}: ${reason}`).toBe(expected);
   });
 
-  // The leaked-password check stays off (spec §4.4, decision 72). The local Auth has no setting for
-  // it in config.toml and leaves it off; any [auth] key that names it is a change to review.
+  // The check against known leaked passwords is a setting of the hosted project (spec §4.4,
+  // decision 113.8). The local Auth has no setting for it in config.toml and leaves it off, so it
+  // can't be tried here; any [auth] key that names it is a change to review.
   it('has no setting that turns on the leaked-password check', () => {
     expect(readFileSync(configPath, 'utf8')).not.toMatch(/^\s*[a-z_]*(hibp|leaked|pwned)[a-z_]*\s*=/im);
+  });
+
+  // Auth enforces the minimum; the CMS only says it, under the field and when Auth refuses a
+  // shorter password. The number the editor reads is the one the local Auth is set to.
+  it('the minimum password length is the one the editor is told', () => {
+    const copy = readFileSync(join(repoRoot, 'apps', 'cms', 'src', 'i18n', 'is.ts'), 'utf8');
+    const told = /^export const PASSWORD_MIN_LENGTH = (\d+);$/m.exec(copy);
+    expect(told, 'apps/cms/src/i18n/is.ts: PASSWORD_MIN_LENGTH').not.toBeNull();
+    expect(setting('auth.minimum_password_length')).toBe(Number(told![1]));
   });
 
   // The hook the URI names is the one the migrations create, and the one it replaced is dropped, so

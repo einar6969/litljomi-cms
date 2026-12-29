@@ -1,4 +1,13 @@
 // The editor's interface text, in Icelandic for every tenant in v1 (spec §3.2). Later tasks add keys.
+
+/**
+ * The fewest characters in a new password (decision 113.8), as `password.help` and
+ * `password.tooShort` say it. Auth enforces it, not the CMS: this is the number in Auth's
+ * "Minimum password length" (docs/environment.md, section 2; locally `minimum_password_length` in
+ * supabase/config.toml, which a repository check holds to this). Change the three together.
+ */
+export const PASSWORD_MIN_LENGTH = 10;
+
 export const is = {
   app: {
     title: 'Litljómi vefstjórn',
@@ -48,16 +57,21 @@ export const is = {
     sent: 'Ef netfangið er skráð færðu póst með hlekk innan skamms. Ef enginn póstur berst skaltu athuga netfangið og reyna aftur.',
     back: 'Til baka í innskráningu',
   },
-  // The set-password page after an invitation or a reset link (PW-03). Auth's own minimum of 6 is
-  // the only rule (spec §4.4).
+  // The set-password page after an invitation or a reset link (PW-03). Auth's rules for a new
+  // password are the only ones (spec §4.4; decision 113.8): a minimum length, `PASSWORD_MIN_LENGTH`
+  // above, and not being among known leaked passwords. No rule about which characters.
   password: {
     title: 'Veldu lykilorð',
-    account: 'Þú ert skráð/ur inn sem',
+    account: 'Þú hefur skráð þig inn sem', // the address follows; reworded without „skráð/ur“ (OB-04)
     intro: 'Veldu lykilorð til að halda áfram. Framvegis skráir þú þig inn með netfanginu og lykilorðinu.',
     label: 'Nýtt lykilorð',
-    help: 'Að minnsta kosti 6 stafir.',
+    help: `Að minnsta kosti ${PASSWORD_MIN_LENGTH} stafir.`,
     submit: 'Vista lykilorð',
-    tooShort: 'Lykilorðið þarf að vera að minnsta kosti 6 stafir.',
+    tooShort: `Lykilorðið þarf að vera að minnsta kosti ${PASSWORD_MIN_LENGTH} stafir.`,
+    // Auth's check against known leaked passwords refused it (a hosted setting; outcome.ts).
+    leaked: 'Þetta lykilorð hefur fundist í þekktum gagnalekum. Veldu annað lykilorð.',
+    // Auth refused it as weak without a reason this page has a sentence for.
+    weak: 'Þetta lykilorð er ekki nógu öruggt. Veldu annað lykilorð.',
     same: 'Veldu annað lykilorð en það sem þú ert með núna.',
     // Auth's reauthentication refusal: the link's session is more than a day old.
     stale: 'Of langt er liðið frá því að hlekkurinn var opnaður. Biddu um nýjan með „Gleymt lykilorð?“.',
@@ -78,8 +92,9 @@ export const is = {
     submitInvite: 'Halda áfram',
   },
   // The account page (Einar, 2026-11-17): who is signed in, changing the password, and "Skrá út".
-  // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
-  // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17.
+  // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `leaked`, `weak`, `same`,
+  // `failed`, `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17;
+  // `changed` was reworded without „skráð/ur“ since (OB-04).
   account: {
     title: 'Aðgangur', // the sidebar entry, the page's heading and browser title
     site: 'Vefur', // the heading over an only site, outside a tenant; several have `tenants.title`
@@ -88,7 +103,7 @@ export const is = {
     currentPassword: 'Núverandi lykilorð', // the first field's label
     wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
     codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
-    changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // after a change
+    changed: 'Lykilorðinu hefur verið breytt. Búið er að skrá þig út á öðrum tækjum.', // after a change
     // „Gleymt lykilorð?“ (`login.forgotLink`) in the password form, approved by Einar on 2026-12-15:
     // the question, whose second button reuses `trash.cancel`, then what to do next. The same words
     // whatever Auth answers, so they never say that a mail was sent. `{email}` is the account's address.
@@ -157,12 +172,12 @@ export const is = {
     title: 'Ljúka innskráningu',
     intro: 'Smelltu á hnappinn til að skrá þig inn í Litljómi vefstjórn.',
     submit: 'Halda áfram',
-    signedIn: 'Þú ert þegar skráð/ur inn',
+    signedIn: 'Þú hefur þegar skráð þig inn',
     // M3-14: the question asked before a link replaces the visitor's session.
     signedInDetail: 'Áður en skipt er um aðgang sérðu hvaða aðgangi hlekkurinn tilheyrir.',
     replaceTitle: 'Skipta um aðgang?',
     replaceAccount: 'Þessi hlekkur skráir inn sem',
-    replaceDetail: 'Ef þú skiptir verður þú skráð/ur út af aðganginum sem er innskráður núna.',
+    replaceDetail: 'Ef þú skiptir skráist þú út af aðganginum sem er innskráður núna.',
     replace: 'Skipta um aðgang',
     keep: 'Hætta við',
     emailChangeTitle: 'Staðfestu breytingu á netfangi',

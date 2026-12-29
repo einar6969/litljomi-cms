@@ -108,6 +108,22 @@ describe('PW-01: a password and the emailed links sign in; the sign-in email sig
     expect(wrong.json.access_token).toBeUndefined();
   });
 
+  // Decision 113.8 is about new passwords: one chosen under the earlier minimum of 6 still signs
+  // in. Auth says beside the session that it now calls the password weak (`weak_password`), which
+  // the CMS's sign-in form doesn't read. Auth no longer sets such a password, by any of its
+  // endpoints, so the test writes the hash as Auth keeps one (bcrypt).
+  it('a password shorter than the minimum, chosen before it was raised, still signs in and refreshes', async () => {
+    const user = await newUser('short-password');
+    await ownerQuery(`update auth.users set encrypted_password = extensions.crypt($2, extensions.gen_salt('bf', 10)) where id = $1`, [user.id, 'abc123']);
+    const s = await passwordSignIn(user.email, 'abc123');
+    expect(s.status, brief(s)).toBe(200);
+    expect(claims(s.json.access_token).sub).toBe(user.id);
+    expect(methods(s.json.access_token)).toEqual(['password']);
+    expect(s.json.weak_password?.reasons).toEqual(['length']);
+    const r = await refresh(s.json.refresh_token);
+    expect(r.status, brief(r)).toBe(200);
+  });
+
   it.each([
     ['a plain request', false],
     // The CMS's server client is a PKCE client.

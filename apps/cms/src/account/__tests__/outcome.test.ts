@@ -14,7 +14,9 @@ describe('what a refused password change says, and where', () => {
   });
 
   it("says Auth's refusals of the new password under that field, in the set-password page's words", () => {
-    expect(newPasswordFailure({ status: 422, code: 'weak_password' })).toEqual({ field: 'new', message: t.password.tooShort });
+    expect(newPasswordFailure({ status: 422, code: 'weak_password', reasons: ['length'] })).toEqual({ field: 'new', message: t.password.tooShort });
+    expect(newPasswordFailure({ status: 422, code: 'weak_password', reasons: ['pwned'] })).toEqual({ field: 'new', message: t.password.leaked });
+    expect(newPasswordFailure({ status: 422, code: 'weak_password' })).toEqual({ field: 'new', message: t.password.weak });
     expect(newPasswordFailure({ status: 422, code: 'same_password' })).toEqual({ field: 'new', message: t.password.same });
   });
 

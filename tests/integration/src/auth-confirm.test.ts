@@ -254,17 +254,22 @@ describe('setting the password from the link\'s session (PW-03)', () => {
     expect((await passwordSignIn(invited.email, 'first password 9')).status).toBe(200);
   });
 
-  it('refuses a password shorter than 6 and the current password, as the page shows them', async () => {
+  it('refuses a password shorter than 10 and the current password, as the page shows them', async () => {
     const user = await newUser('pw-refused');
     const session = await recoverySession(user.email);
     const short = await setPassword(session.json.access_token, '12345');
     expect(short.status, brief(short)).toBe(422);
     expect(short.json.error_code).toBe('weak_password');
+    // What the page tells a short password from a leaked one by (app/auth/password/outcome.ts).
+    expect(short.json.weak_password?.reasons).toEqual(['length']);
+    const nine = await setPassword(session.json.access_token, 'aaaaaaaaa');
+    expect(nine.status, brief(nine)).toBe(422);
+    expect(nine.json.error_code).toBe('weak_password');
     const same = await setPassword(session.json.access_token, user.password!);
     expect(same.status, brief(same)).toBe(422);
     expect(same.json.error_code).toBe('same_password');
-    // Six characters of any kind are enough (no password rules, decision 72).
-    expect((await setPassword(session.json.access_token, 'aaaaaa')).status).toBe(200);
+    // Ten characters of any kind are enough: a longer minimum, no character rules (decision 113.8).
+    expect((await setPassword(session.json.access_token, 'aaaaaaaaaa')).status).toBe(200);
   });
 
   // Auth answers 401 insufficient_aal to a password from an aal1 session of an account with a
