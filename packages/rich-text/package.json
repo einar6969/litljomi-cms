@@ -1,7 +1,7 @@
 {
   "name": "@litljomi/rich-text",
   "private": true,
-  "version": "0.2.5",
+  "version": "0.2.6",
   "files": [
     "src",
     "!src/__tests__"
@@ -26,6 +26,7 @@
     "@tiptap/extension-list": "^3.32.2",
     "@tiptap/pm": "^3",
     "@tiptap/starter-kit": "^3",
+    "linkifyjs": "^4.3.3",
     "zod": "^4"
   },
   "devDependencies": {

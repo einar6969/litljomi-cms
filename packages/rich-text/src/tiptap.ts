@@ -1,9 +1,13 @@
-import type { Extensions } from '@tiptap/core';
+import { combineTransactionSteps, findChildrenInRange, getChangedRanges, getMarksBetween, PasteRule, type Editor, type Extensions } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
 import Link from '@tiptap/extension-link';
 import { OrderedList } from '@tiptap/extension-list';
+import { isHistoryTransaction } from '@tiptap/pm/history';
+import type { MarkType, Node as ProseMirrorNode } from '@tiptap/pm/model';
+import { NodeSelection, Plugin, PluginKey } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
-import { isSafeHref } from './safe-url.ts';
+import { find } from 'linkifyjs';
+import { canonicalHref, isSafeHref } from './safe-url.ts';
 
 // Editor configuration for the v1 node set. Anything the schema does not allow is switched off,
 // so pasted tables, colours, strike-through and the like are dropped by the parser (§5.4).
@@ -35,11 +39,150 @@ function oneTarget<T>(attrs: T): T {
   return attrs;
 }
 
+// Addresses that are typed or pasted (WR-01). Tiptap finds them with linkifyjs, and so does this,
+// but its own `autolink` and `linkOnPaste` stay off, since in the installed version (3.32.2) they
+// would break four things. Both ask `isAllowedUri` about the text as it was matched (`www.x.is`),
+// which the href rule refuses, and loosening that rule would loosen parsing and rendering with it.
+// Link's `inclusive()` returns its `autolink` option, so with it on, typing after any link would
+// extend it. `linkOnPaste`'s handler calls `setMark`, which merges attributes: an address pasted
+// over an entry or a file link would keep that target beside the href, which the schema refuses,
+// and the text would no longer save. And the paste rule's `find()` has no default protocol, so
+// `www.x.is` would become `http://www.x.is`. Here the address is read with `https` as its default,
+// and what is checked is the href a link would store (`canonicalHref`), the one rule for links.
+
+/** An address in a text: where it stands, and the href a link to it stores. */
+type FoundAddress = { start: number; end: number; value: string; href: string };
+
+const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
+const SLASHED_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//i;
+const IPV4 = /^\d{1,3}(\.\d{1,3}){3}$/;
+
+/**
+ * Whether an address is one to link unasked, as Tiptap's own `shouldAutoLink` decides: one written
+ * with its scheme always; without it, only a host with a dot in it that is not an IP number.
+ */
+function worthLinking(value: string): boolean {
+  if (SLASHED_SCHEME.test(value) || (SCHEME.test(value) && !value.includes('@'))) return true;
+  const host = (value.includes('@') ? value.split('@').pop()! : value).split(/[/?#:]/)[0]!;
+  return host.includes('.') && !IPV4.test(host);
+}
+
+/** The addresses in a text, each with the href the one rule stores for it; one that rule refuses is no address. */
+function addressesIn(text: string): FoundAddress[] {
+  if (text === '') return [];
+  return find(text, { defaultProtocol: 'https' }).flatMap((match) => {
+    if (!match.isLink || !worthLinking(match.value)) return [];
+    const href = canonicalHref(match.href);
+    return href === null ? [] : [{ start: match.start, end: match.end, value: match.value, href }];
+  });
+}
+
+/**
+ * The href a link to a typed or pasted address stores, when the whole text is one address: with
+ * `https://` where it has no scheme (`www.x.is`, `x.is`), `mailto:` for an email address, and in the
+ * canonical form of the one rule for links (`canonicalHref`). Null for anything else: several words,
+ * an address that rule refuses (credentials, another scheme), a host with no dot, an IP number, a
+ * path on the site.
+ */
+export function addressHref(text: string): string | null {
+  const [only, ...rest] = addressesIn(text);
+  return only !== undefined && rest.length === 0 && only.value === text ? only.href : null;
+}
+
+// What may stand against a typed address in its word: an opening bracket or quote before it, and
+// closing ones and a sentence's punctuation after it („x.is“, (x.is). Anything else, as the `1` of
+// `example.com1`, and the word is not an address.
+const BEFORE_ADDRESS = /^[([„“"'‚‘«»]*$/;
+const AFTER_ADDRESS = /^[)\]“”"'‘’«».,;:!?]*$/;
+
+/** The one address a typed word holds, by its place in the word; null when it holds none, or more than it. */
+function addressInWord(word: string): FoundAddress | null {
+  const [only, ...rest] = find(word, { defaultProtocol: 'https' }).filter((match) => match.isLink);
+  if (only === undefined || rest.length > 0) return null;
+  if (!BEFORE_ADDRESS.test(word.slice(0, only.start)) || !AFTER_ADDRESS.test(word.slice(only.end))) return null;
+  const [address] = addressesIn(only.value);
+  // The same address, read alone: its place is the one it has in the word.
+  return address === undefined || address.value !== only.value ? null : { ...address, start: only.start, end: only.end };
+}
+
+// As Tiptap's (from DOMPurify): what ends a typed word.
+const WHITESPACE = /[\u0000-\u0020\u00A0\u1680\u180E\u2000-\u2029\u205F\u3000]/;
+const WHITESPACE_AT_END = new RegExp(`${WHITESPACE.source}$`);
+
+const hasLink = (doc: ProseMirrorNode, from: number, to: number, type: MarkType): boolean =>
+  getMarksBetween(from, to, doc).some((item) => item.mark.type === type);
+
+/**
+ * A typed address becomes a link once a space or Enter ends it: Tiptap's autolink plugin, with the
+ * href checked as stored. It looks only at the word before the whitespace just typed, and never at a
+ * word that has a link on any part of it, so an entry or a file link is not touched. Not after an undo
+ * or redo, which bring back what was; not after a paste or a drop, whose addresses the paste rule
+ * links; not after a command that set or removed a link (`preventAutolink`, Tiptap's own mark).
+ */
+function typedLinks(type: MarkType): Plugin {
+  return new Plugin({
+    key: new PluginKey('hubTypedLink'),
+    appendTransaction: (transactions, oldState, newState) => {
+      if (!transactions.some((transaction) => transaction.docChanged) || oldState.doc.eq(newState.doc)) return;
+      const skipped = (transaction: (typeof transactions)[number]): boolean =>
+        Boolean(transaction.getMeta('preventAutolink')) || isHistoryTransaction(transaction) || ['paste', 'drop'].includes(transaction.getMeta('uiEvent') as string);
+      if (transactions.some(skipped)) return;
+      const { tr, doc } = newState;
+      const transform = combineTransactionSteps(oldState.doc, [...transactions]);
+      for (const { newRange } of getChangedRanges(transform)) {
+        const blocks = findChildrenInRange(doc, newRange, (node) => node.isTextblock);
+        const block = blocks[0];
+        if (!block) continue;
+        // Enter splits a block in two: the first one's last word was ended. Otherwise the change must end in whitespace.
+        const split = blocks.length > 1;
+        if (!split && !WHITESPACE_AT_END.test(doc.textBetween(newRange.from, newRange.to, ' ', ' '))) continue;
+        const before = doc.textBetween(block.pos, split ? block.pos + block.node.nodeSize : newRange.to, undefined, ' ');
+        const word = before.split(WHITESPACE).filter(Boolean).at(-1);
+        const found = word === undefined ? null : addressInWord(word);
+        if (!word || !found) continue;
+        const from = block.pos + before.lastIndexOf(word) + found.start + 1;
+        const to = from + (found.end - found.start);
+        if (hasLink(doc, from, to, type)) continue;
+        tr.addMark(from, to, type.create({ href: found.href }));
+      }
+      return tr.steps.length > 0 ? tr : undefined;
+    },
+  });
+}
+
+/**
+ * One address pasted over selected words links them, through `setLink`, so the link has that one
+ * target whatever the words linked to before. Everything else is left to the paste itself: a paste
+ * of anything but one address, a selection that is an image or holds no words, and a selection
+ * that is itself an address, which the pasted one replaces (linked instead, its words would say
+ * one address and lead to another).
+ */
+function pasteOverSelection(editor: Editor): Plugin {
+  return new Plugin({
+    key: new PluginKey('hubPasteLink'),
+    props: {
+      handlePaste: (view, _event, slice) => {
+        const { selection, doc } = view.state;
+        if (selection.empty || selection instanceof NodeSelection) return false;
+        const href = addressHref(slice.content.textBetween(0, slice.content.size, '\n').trim());
+        if (href === null) return false;
+        const selected = doc.textBetween(selection.from, selection.to, ' ').trim();
+        if (selected === '' || addressHref(selected) !== null) return false;
+        return editor.commands.setLink({ href });
+      },
+    },
+  });
+}
+
 // `entry` and `asset` (a file of the library) are set by the editor's link dialog, never parsed
 // from pasted HTML. `setLink` and
 // `toggleLink` refuse a new link with neither target: the schema would reject it on save
 // (Task 14 security r2). `toggleLink` without one still removes an existing link.
 const HubLink = Link.extend({
+  // Never inclusive, whatever `autolink` is: what is typed after a link is not part of it.
+  inclusive() {
+    return false;
+  },
   addAttributes() {
     return {
       href: { default: undefined },
@@ -56,6 +199,29 @@ const HubLink = Link.extend({
       setLink: (attrs) => (props) => hasTarget(attrs) && setLink(oneTarget(attrs))(props),
       toggleLink: (attrs) => (props) => (hasTarget(attrs) || props.editor.isActive(this.name)) && toggleLink(oneTarget(attrs))(props),
     };
+  },
+  // The addresses in pasted or dropped text become links of themselves, in place of Tiptap's rule.
+  // Words that came with a link of their own keep it: a copied `<a href="https://x.is/grein">x.is</a>`
+  // leads where it did. That is told by the clipboard holding HTML; plain text has no links of its
+  // own, so a link on it is the one it was pasted into (ProseMirror gives pasted plain text the
+  // caret's marks), and the address takes its place there: its words never lead somewhere else.
+  addPasteRules() {
+    const type = this.type;
+    return [
+      new PasteRule({
+        find: (text) => addressesIn(text).map(({ start, value, href }) => ({ index: start, text: value, data: { href } })),
+        handler: ({ state, range, match, pasteEvent, dropEvent }) => {
+          const href = (match.data as { href?: unknown } | undefined)?.href;
+          if (typeof href !== 'string') return;
+          const ownLinks = [pasteEvent?.clipboardData, dropEvent?.dataTransfer].some((data) => Boolean(data?.getData('text/html')));
+          if (ownLinks && hasLink(state.doc, range.from, range.to, type)) return;
+          state.tr.addMark(range.from, range.to, type.create({ href })).removeStoredMark(type);
+        },
+      }),
+    ];
+  },
+  addProseMirrorPlugins() {
+    return [...(this.parent?.() ?? []), typedLinks(this.type), pasteOverSelection(this.editor)];
   },
 });
 
@@ -113,6 +279,7 @@ export function richTextExtensions(): Extensions {
     }),
     HubLink.configure({
       openOnClick: false,
+      // Both stay off: `HubLink` links typed and pasted addresses itself (see `addressHref`).
       autolink: false,
       linkOnPaste: false,
       defaultProtocol: 'https',
