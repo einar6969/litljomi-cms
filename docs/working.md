@@ -10,7 +10,8 @@ Don't read the long documents whole. Open the section your task names.
 |---|---|
 | Editor pages | `apps/cms/src/app/(editor)/t/[tenant]/` |
 | Editor components, form fields | `apps/cms/src/editor/`, `apps/cms/src/editor/form/fields/` |
-| Every word an editor sees | `apps/cms/src/i18n/is.ts`; a module's labels in `modules/<client>/src/index.ts` |
+| Every word an editor sees | `apps/cms/src/i18n/is.ts`, and the help page's own text in `apps/cms/src/i18n/help.ts`; a module's labels, and its notes for the help page (`help`), in `modules/<client>/src/index.ts` |
+| The help page, „Hjálp“ ([architecture.md](architecture.md), §10.1) | `apps/cms/src/editor/help/` (what a tenant is shown), `apps/cms/src/app/(editor)/t/[tenant]/help/` (the page), `apps/cms/src/ui/HelpLink.tsx` (the links to it) |
 | The emails Auth sends | `supabase/templates/` (the hosted project holds pasted copies) |
 | The mails the CMS sends itself | `apps/cms/src/privileged/mail/` (the one look, `shell.ts`; mail to editors, [architecture.md](architecture.md) §4.4), `privileged/editors/mail.ts` (the invitation), `privileged/worker/alert-email.ts` (alerts, and the SMTP) |
 | The worker and everything holding the secret key | `apps/cms/src/privileged/` |

@@ -5,9 +5,10 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { t } from '@/i18n/is';
 import { Button, buttonClasses } from '@/ui/Button';
 import { Dialog } from '@/ui/Dialog';
+import { useHelpHref } from '@/ui/HelpLink';
 import { Icon } from '@/ui/Icon';
 import { LinkPending } from '@/ui/LinkPending';
-import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
+import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { useMedia } from '@/ui/use-media';
@@ -310,7 +311,11 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   const share = controls.site.share && siteUrl !== null && addressSure ? <SiteShare url={siteUrl} title={title} /> : null;
   const linesInView = useMedia(COLUMN) && column;
   const canCopy = published && siteUrl !== null && !(share !== null && linesInView);
-  const hasMenu = canCopy || published || trashQuestion !== null;
+  // The way from the publishing controls to their task on the help page (SV-02), last in Meira: null
+  // where the tenant has no help page to lead to.
+  const helpHref = useHelpHref('publishing');
+  const acts = canCopy || published || trashQuestion !== null;
+  const hasMenu = acts || helpHref !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
   // dialog then takes it; closing the dialog gives it back to the trigger.
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
@@ -467,6 +472,12 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                     <MenuItem icon="trash" danger disabled={blocked} onSelect={ask('trash')}>
                       {t.trash.entry.menu}
                     </MenuItem>
+                  ) : null}
+                  {acts && helpHref ? <MenuSeparator /> : null}
+                  {helpHref ? (
+                    <MenuLink href={helpHref} icon="help" label={t.help.linkNewTab}>
+                      {t.help.link}
+                    </MenuLink>
                   ) : null}
                 </Menu>
               </span>

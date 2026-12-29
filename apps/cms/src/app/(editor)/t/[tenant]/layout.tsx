@@ -11,6 +11,7 @@ import { currentUser } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { accountHref, currentTenant, isActive } from '@/lib/tenant';
 import { getAnalyticsWebsiteId, getModule } from '@/modules/registry';
+import { HelpPageProvider } from '@/ui/HelpLink';
 import { HelpRequests } from '@/ui/HelpRequest';
 import { Notice } from '@/ui/Notice';
 import { Shell } from '@/ui/Shell';
@@ -53,23 +54,27 @@ export default async function TenantLayout({ children, params }: Props) {
   // error reads as off: the dialog is then as it was, the address alone.
   const helpOffered = active ? createEditorClient().then((client) => featureEnabled(client, 'help_request', tenant.id), () => false) : false;
   const sidebar = <Sidebar tenant={{ slug: tenant.slug, name: tenant.name, documents, analytics }} siteLink={siteLink} sections={sections} creates={creates} account={account} signOut={signOut} />;
+  // The help page (SV-02) is one of the tenant's pages, so a suspended tenant has none to link to.
+  const help = active ? `/t/${encodeURIComponent(tenant.slug)}/help` : null;
   return (
     <HelpRequests offered={helpOffered} send={requestHelpAction.bind(null, tenant.slug)}>
-    <Shell sidebar={sidebar}>
-      {active ? (
-        children
-      ) : (
-        <>
-          <TopBar title={tenant.name} />
-          <main className="page">
-            <Notice as="div" tone="warning">
-              <h1 className="text-xl">{t.tenant.inactive}</h1>
-              <p>{t.tenant.inactiveBody}</p>
-            </Notice>
-          </main>
-        </>
-      )}
-    </Shell>
+      <HelpPageProvider href={help}>
+        <Shell sidebar={sidebar}>
+          {active ? (
+            children
+          ) : (
+            <>
+              <TopBar title={tenant.name} />
+              <main className="page">
+                <Notice as="div" tone="warning">
+                  <h1 className="text-xl">{t.tenant.inactive}</h1>
+                  <p>{t.tenant.inactiveBody}</p>
+                </Notice>
+              </main>
+            </>
+          )}
+        </Shell>
+      </HelpPageProvider>
     </HelpRequests>
   );
 }

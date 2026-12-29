@@ -509,4 +509,19 @@ describe('labak news checks on the paginated /frettir', () => {
   });
 });
 
+// SV-02: the help page's notes say in words what the constants above say in numbers. A constant that
+// changes fails here, so that the note is changed with it.
+describe('the help page\'s notes', () => {
+  const notes = labak.help!.notes;
+  it('say what the home page and the news pages list, as the module computes it', () => {
+    expect([HOME_CAKE_COUNT, HOME_MEMBER_COUNT, HOME_LATEST_COUNT, NEWS_PAGE_SIZE]).toEqual([1, 6, 6, 12]);
+    expect(notes.find((n) => n.topic === 'ordering')!.text).toBe('Forsíða vefsins sýnir efstu kökuna í „Kaka ársins“ og sex efstu félagsmennina í „Félagsmenn“.');
+    expect(notes.find((n) => n.title === 'Fréttir')!.text).toContain('Forsíðan sýnir sex nýjustu fréttirnar og fréttasíðan tólf á hverri síðu.');
+  });
+  it('are a handful, each beside a task or under a heading of its own', () => {
+    expect(notes.length).toBeLessThanOrEqual(5);
+    for (const note of notes) expect(note.topic ?? note.title).toBeTruthy();
+  });
+});
+
 const positionIn = (list: SiteEntry[], e: SiteEntry) => list.findIndex((x) => x.id === e.id);

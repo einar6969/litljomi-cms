@@ -208,6 +208,31 @@ const SCREENS: Record<string, Screen> = {
   'entry-draft': { path: ({ draft }) => `/project/${draft}` },
   'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
   unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
+  // SV-02: the help page (its top, down to 2400 px), a task as a screen's link lands on it, and the
+  // page's foot: whom to contact and what is included.
+  help: { path: '/help' },
+  'help-task': { path: '/help#ordering', open: (page) => expect(page.locator('#ordering')).toBeInViewport() },
+  'help-foot': { path: '/help', open: (page) => page.locator('#included').scrollIntoViewIfNeeded() },
+  // „Hjálp“ in the sidebar: the dialog, with its link to the page.
+  'help-dialog': {
+    path: '',
+    open: async (page) => {
+      const help = page.locator('aside').getByRole('button', { name: t.app.help });
+      if (!(await help.isVisible())) await page.getByRole('button', { name: t.app.menu, exact: true }).first().click();
+      await help.click();
+      await expect(page.getByTestId('help-dialog')).toBeVisible();
+    },
+  },
+  // The quiet links to it: last in an entry's „Meira“, under a hand-ordered list's own line, and under a tenant's editors.
+  'entry-more': {
+    path: project,
+    open: async (page) => {
+      await page.getByRole('button', { name: t.entries.bar.more }).click();
+      await expect(page.getByRole('menuitem', { name: t.help.linkNewTab })).toBeVisible();
+    },
+  },
+  'list-help': { path: '/project', open: (page) => page.locator('.order-help').scrollIntoViewIfNeeded() },
+  'account-help': { path: '/account', open: (page) => page.locator('.acct-guide').scrollIntoViewIfNeeded() },
   // „?“ in an entry: the list of keys (Phase V, WR-14).
   'entry-keys': {
     path: ({ draft }) => `/project/${draft}`,

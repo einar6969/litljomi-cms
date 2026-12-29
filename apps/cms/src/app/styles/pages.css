@@ -625,4 +625,258 @@
     color: var(--ink-muted);
   }
 
+  /* ---- help (SV-02) ---- */
+  /* The quiet way from a screen to its task on the help page (ui/HelpLink): a word in the line it
+     stands in, in that line's own colour, underlined as the start page's help link is. */
+  .help-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    color: inherit;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+
+  .help-link:hover {
+    color: var(--ink);
+    text-decoration-color: var(--ink);
+  }
+
+  .help-link .ic {
+    width: 14px;
+    height: 14px;
+  }
+
+  /* In the help dialog, over its text. */
+  .help-guide {
+    font-size: 14px;
+    line-height: 20px;
+    color: var(--ink);
+  }
+
+  /* Under the versions, and under a tenant's editors. */
+  .hist-guide,
+  .acct-guide {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink-muted);
+  }
+
+  .acct-guide {
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+
+  /* A finger's target of 44 px, with the line it stands in as tall as it was. */
+  @media (pointer: coarse), (max-width: 767px) {
+    .help-link {
+      margin-block: -12px;
+      padding-block: 12px;
+    }
+  }
+
+  /* The page: one readable column of white surfaces on the ground. Its own width decides the columns. */
+  .page-help {
+    max-width: 1040px;
+    container: help / inline-size;
+  }
+
+  .help-index,
+  .help-tasks,
+  .help-part {
+    padding: 20px;
+  }
+
+  .help-index h2 {
+    margin-bottom: 10px;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  .help-index ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .help-index a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: var(--subtle);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 18px;
+    text-decoration: none;
+  }
+
+  .help-index a:hover {
+    background: var(--muted);
+  }
+
+  .help-h {
+    font: 500 20px/26px var(--brand);
+    letter-spacing: -0.025em;
+  }
+
+  .help-tasks > .help-h {
+    padding-bottom: 14px;
+  }
+
+  /* A task: its heading, and its lines under it or, where there is room, beside it. The anchor a
+     screen's link names stops clear of the bar over the page. */
+  .help-task {
+    display: grid;
+    gap: 8px;
+    margin: 0 -8px;
+    padding: 16px 8px;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+    scroll-margin-top: 84px;
+  }
+
+  /* The task an address names (editor/help/HelpTarget): a quiet ground, so the eye finds where the
+     link landed. */
+  .help-task[data-help-target] {
+    border-top-color: transparent;
+    border-radius: 12px;
+    background: var(--subtle);
+  }
+
+  .help-task[data-help-target] + .help-task {
+    border-top-color: transparent;
+  }
+
+  .help-task h3 {
+    font: 600 15px/22px var(--body);
+  }
+
+  .help-task-b {
+    display: grid;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .help-lines {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    max-width: 680px;
+    font-size: 14px;
+    line-height: 22px;
+  }
+
+  .help-lines li {
+    position: relative;
+    padding-left: 16px;
+    overflow-wrap: anywhere;
+  }
+
+  .help-lines li::before {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 9px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--border-strong);
+  }
+
+  /* The module's own words on a task. */
+  .help-here {
+    display: grid;
+    gap: 4px;
+    max-width: 680px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--subtle);
+  }
+
+  .help-task[data-help-target] .help-here {
+    background: var(--surface);
+  }
+
+  .help-here h4 {
+    color: var(--ink-muted);
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  .help-note,
+  .help-part p {
+    max-width: 680px;
+    font-size: 14px;
+    line-height: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  .help-note strong {
+    font-weight: 600;
+  }
+
+  .help-part {
+    display: grid;
+    align-content: start;
+    gap: 10px;
+    scroll-margin-top: 84px;
+  }
+
+  .help-parts {
+    display: grid;
+    gap: 20px;
+  }
+
+  .help-mail {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--ink);
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 3px;
+  }
+
+  .help-mail:hover {
+    text-decoration-color: var(--ink);
+  }
+
+  @container help (min-width: 760px) {
+    .help-index,
+    .help-tasks,
+    .help-part {
+      padding: 28px;
+    }
+
+    .help-task {
+      grid-template-columns: 220px minmax(0, 1fr);
+      gap: 24px;
+    }
+
+    .help-parts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (pointer: coarse), (max-width: 767px) {
+    .help-index a {
+      min-height: 44px;
+    }
+
+    .help-mail {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
+  }
+
 }
