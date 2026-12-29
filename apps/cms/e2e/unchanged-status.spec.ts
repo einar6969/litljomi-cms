@@ -62,7 +62,7 @@ test('an edit undone after publishing reads „Birt á vef" again, without publi
   await expect(gallery.locator('[data-item-key]')).toHaveCount(1);
   await saved(page);
 
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
 
   await test.step('the report: "e" typed in the alt text and deleted', async () => {

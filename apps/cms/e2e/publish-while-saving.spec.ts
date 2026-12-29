@@ -17,7 +17,7 @@ test.use({ storageState: sessionState('editor_demo') });
 const SAVED = { timeout: 10_000 };
 const CONFIRMED = { timeout: 150_000 };
 const state = (page: Page) => page.getByTestId('publish-state');
-const publishButton = (page: Page) => page.getByRole('button', { name: t.publish.publish });
+const publishButton = (page: Page) => page.getByRole('button', { name: t.publish.publish, exact: true });
 const suffix = () => randomBytes(3).toString('hex');
 
 /** Counts the server action POSTs to the current page from now on. */

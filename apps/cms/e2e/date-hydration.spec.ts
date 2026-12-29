@@ -48,7 +48,7 @@ test('a full load of an entry page with a history, of the start page and of the 
   // An entry with one published revision. The publish commits the revision when the worker has built
   // it, so the page is loaded afresh until the history lists it.
   await newDemoEvent(page, `Dagsetning ${Date.now()}`);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   // Phase C: the history is in its panel, behind the bar's clock.
   const revisions = page.getByTestId('history-panel').getByRole('region', { name: h.title }).getByTestId('revision');
   await expect(async () => {

@@ -42,7 +42,7 @@ test('titles name the page; a published entry opens at its slug and at its id', 
 
   // Published: the list links it at its slug.
   await page.goto(`/t/demo/event/${entryId}`);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
   await page.goto(`/t/demo/event?q=${encodeURIComponent(title)}`);
   await expect(page.getByRole('link', { name: title })).toHaveAttribute('href', `/t/demo/event/${slug}`);

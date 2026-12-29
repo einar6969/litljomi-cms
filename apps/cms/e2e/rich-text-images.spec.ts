@@ -162,7 +162,7 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
   });
 
   await test.step("publish: the revision's references, the public copy, the bundle and the demo site", async () => {
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
     expect(await usage(first.editor, second.assetId)).toEqual([{ in_draft: true, in_published: true }]);
 
@@ -254,7 +254,7 @@ test('clicking into a published body that ends with an image, without typing, sa
 
   await page.reload();
   await expect(body.locator('.rt-img img')).toBeVisible(SAVED);
-  await page.getByRole('button', { name: t.publish.publish }).click();
+  await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
   await expect(page.getByTestId('publish-state')).toHaveText(t.publish.live, CONFIRMED);
   const published = await detail();
   expect(published.status).toBe('published');

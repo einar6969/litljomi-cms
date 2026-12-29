@@ -343,7 +343,7 @@ test.describe('labak: shell, list and news form', () => {
     await page.goto(form);
 
     // Publish in a tenant with no active site: nothing can confirm it, so it ends at "Enginn vefur tengdur".
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toHaveText(t.publish.noSite, CONFIRMED);
     await expect(state(page)).toHaveAttribute('data-tone', 'warning');
     // Stage 6: the site line says it is not confirmed, in the warning's colour (--warn), never an error's.
@@ -415,7 +415,7 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
       // fallback, not continue: the context's loopback guard (support/test.ts) still applies.
       await route.fallback().catch(() => undefined);
     });
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toHaveText(t.publish.inProgress);
     await shoot(page, 'form-in-progress');
     await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -427,7 +427,7 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
     // A second publication, so there is an older one to restore.
     await page.getByLabel('Location').fill('Reykjavík');
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     const revisions = page.getByTestId('revision');
     await expect
       .poll(async () => {
@@ -457,7 +457,7 @@ test.describe('demo: groups, singleton, every field, publishing', () => {
   test('a publish error', async ({ page }) => {
     test.setTimeout(10 * 60_000);
     await createEvent(page);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toContainText(t.publish.invalid, CONFIRMED);
     await shoot(page, 'form-publish-error');
   });
@@ -616,7 +616,7 @@ test.describe('the tenant overview', () => {
     const title = `Yfirlit opnunarhátíðar vorsins með tónlist og veitingum fyrir alla fjölskylduna ${Date.now()}`;
     await newDemoEvent(page, title);
     const editor = await editorHeadersOf(await statusRead);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect(state(page)).toHaveText(t.publish.live, CONFIRMED);
     // Published, then edited: a change that waits.
     await page.getByLabel('Location').fill('Reykjavík');

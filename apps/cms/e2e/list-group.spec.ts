@@ -156,7 +156,7 @@ test('a list of images takes twelve files from the library at once, in the order
 
   await test.step('publish: the bundle carries the twelve in the new order', async () => {
     const keys = (await draftGallery(editor, entryId)).map((item) => item._key);
-    await page.getByRole('button', { name: t.publish.publish }).click();
+    await page.getByRole('button', { name: t.publish.publish, exact: true }).click();
     await expect.poll(() => deliveredGallery(entryId), RELEASED).not.toBeNull();
     // Local media is served over http, which the projection does not deliver (probe section 14,
     // item 13), so each value is null here; the keys show the order.
