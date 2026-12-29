@@ -180,10 +180,14 @@ describe("view: 'cards'", () => {
     expect(stored).toEqual([ref('a', '9')]);
   });
 
-  it('does not call a reference gone when the list of entries was cut short', async () => {
-    answer({ truncated: true });
-    await render(field, [ref('a', '9')]);
-    expect(cards()).toEqual([t.editor.reference.notListed]);
+  it('asks by id for the entries it holds from past the first page, in one request', async () => {
+    const past = { ...options[0]!, id: ref('a', '9').value._ref, title: 'Aftarlega' };
+    loadReferenceOptions.mockImplementation(async (_slug: string, _types: string[], ask?: { ids: string[] }) =>
+      ask ? { ok: true, options: [past], truncated: false, facets: [] } : { ok: true, options, truncated: true, facets: [] },
+    );
+    await render(field, [ref('a', '9'), ref('b', '1'), ref('c', '8')]);
+    expect(loadReferenceOptions.mock.calls.filter(([, , ask]) => ask)).toEqual([['acme', ['project'], { ids: [ref('a', '9').value._ref, ref('c', '8').value._ref] }]]);
+    expect(cards()).toEqual(['Aftarlega', 'Torgið', t.editor.cards.missing]);
   });
 
   it('keeps the references and offers to try again when the entries cannot be read', async () => {

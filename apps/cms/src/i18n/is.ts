@@ -875,8 +875,6 @@ export const is = {
       // H2 (DRAFT): the archive is gone; a deleted entry is in the trash or deleted for good.
       missing: 'Valin færsla finnst ekki (henni hefur verið eytt)',
       loadError: 'Ekki tókst að sækja færslurnar.',
-      truncated: 'Aðeins fyrstu 200 færslurnar eru sýndar.',
-      notListed: 'Valin færsla (ekki meðal þeirra sem sýndar eru)',
       unpublished: 'Þessi færsla er ekki birt. Birta þarf hana áður en hægt er að birta færsluna sem vísar í hana.',
     },
     richText: {

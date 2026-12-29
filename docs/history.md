@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-30 | Any entry can be found when linking to one | **Any tenant with more than 200 entries of a type:** the picker's search now finds all of them, and „Sýna fleiri“ shows the next 200; an entry already chosen shows its name wherever it stands in the list. Every tenant: the picker lists titles in Icelandic order |
 | 2026-12-30 | A list in the order you choose | **Every tenant, every list of entries:** pressing a column's heading puts the list in its order, and pressing it again turns it; on cards, on a phone and in a narrow window a menu does the same. Letters are in Icelandic order (á after a; þ, æ and ö last). A list ordered by hand has no handles while it is shown in another order, and says how to see the site's order again |
 | 2026-12-30 | More than 200 entries in a list | **Any tenant with a list that long:** „Sýna fleiri“ under the rows shows the next 200, up to 1,000. Before, the rest could only be found by searching |
 | 2026-12-30 | „Færslur sem vísa hingað“ | **Every tenant, an entry and a single page:** under the form, the entries that refer to this one, each with its type and whether its published version or its draft does. The questions of „Taka af vef“ and „Eyða færslu“ say how many there are |

@@ -154,13 +154,116 @@ describe('ReferenceField', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('does not call it missing when the entries were cut short, and the picker says they were', async () => {
-    loadReferenceOptions.mockResolvedValue({ ok: true, options: OPTIONS, truncated: true, facets: [] });
-    await show(to(GONE));
-    expect($('.entry-gone')).toBeNull();
-    expect(main().textContent).toContain(t.editor.reference.notListed);
-    await click(main());
-    expect(dialog()!.textContent).toContain(t.editor.reference.truncated);
+  describe('with more entries than the field has read', () => {
+    const PAST = { ...OPTIONS[0]!, id: GONE, title: 'Aftarlega', detail: null };
+    const answers = (over: (ask: Record<string, unknown>) => unknown) =>
+      loadReferenceOptions.mockImplementation(async (_slug: string, _types: string[], ask?: Record<string, unknown>) => (ask ? over(ask) : { ok: true, options: OPTIONS, truncated: true, facets: [] }));
+    const found = (...options: unknown[]) => ({ ok: true, options, truncated: false, facets: [] });
+    const asks = () => loadReferenceOptions.mock.calls.flatMap(([, , ask]) => (ask ? [ask] : []));
+    const typed = (text: string) =>
+      act(async () => {
+        const input = dialog()!.querySelector('input')!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    const pressed = (name: string) => click([...dialog()!.querySelectorAll('button')].find((b) => b.textContent === name)!);
+    const titles = () => choices().map((o) => o.querySelector('.entry-title')!.textContent);
+    /** Past the pause after the last key, and its answer. */
+    const searched = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 230))));
+    const none = () => !dialog()!.querySelector<HTMLElement>('[role="note"]')!.hidden;
+
+    it('names the one it holds, asked for by its id', async () => {
+      answers(() => found(PAST));
+      await show(to(GONE));
+      expect(asks()).toEqual([{ ids: [GONE] }]);
+      expect(main().textContent).toContain('Aftarlega');
+    });
+
+    it('says it is gone only when that answer has come, and nothing when it fails', async () => {
+      answers(() => found());
+      await show(to(GONE));
+      expect($('.entry-gone')?.textContent).toBe(t.editor.reference.missing);
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      answers(() => ({ ok: false, code: 'error' }));
+      await show(to(GONE));
+      expect($('.entry-gone')).toBeNull();
+      expect($('[role="alert"]')?.textContent).toBe(t.editor.reference.loadError);
+      answers(() => found(PAST));
+      await click([...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.retry)!);
+      expect($('[role="alert"]')).toBeNull();
+      expect(main().textContent).toContain('Aftarlega');
+    });
+
+    it('searches them all on the server, once the typing pauses, and what is chosen there is known to the field', async () => {
+      answers(() => found(PAST));
+      const onChange = await show(undefined);
+      await click(main());
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled]);
+      await typed('aft');
+      await typed('  aftar  lega ');
+      // Nothing is said to be missing while the answer is on its way.
+      expect(none()).toBe(false);
+      expect(dialog()!.querySelector('[role="status"]')?.textContent).toBe(t.editor.reference.loading);
+      await searched();
+      expect(titles()).toEqual(['Aftarlega']);
+      expect(asks()).toEqual([{ q: 'aftar lega', facet: '', page: 1 }]);
+      await click(choices()[0]!);
+      await pressed(words.choose);
+      expect(onChange).toHaveBeenLastCalledWith(to(GONE));
+      expect(main().textContent).toContain('Aftarlega');
+      // Known from the picker: not asked for again.
+      expect(asks()).toHaveLength(1);
+    });
+
+    it('drops an answer to an earlier question', async () => {
+      const waiting = new Map<string, (r: unknown) => void>();
+      answers((ask) => new Promise((resolve) => waiting.set(String(ask.q), resolve)));
+      await show(undefined);
+      await click(main());
+      await typed('a');
+      await until(() => expect(waiting.has('a')).toBe(true));
+      await typed('ab');
+      await until(() => expect(waiting.has('ab')).toBe(true));
+      await act(async () => waiting.get('ab')!(found(PAST)));
+      await act(async () => waiting.get('a')!(found(OPTIONS[0])));
+      expect(titles()).toEqual(['Aftarlega']);
+      // The first page again, unasked, when the search is cleared.
+      await typed('');
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled]);
+    });
+
+    it('says when nothing is found, and that a search failed, with a way to try again', async () => {
+      answers(() => found());
+      await show(undefined);
+      await click(main());
+      await typed('ekkert');
+      await searched();
+      expect(none()).toBe(true);
+      answers(() => ({ ok: false, code: 'error' }));
+      await typed('bilun');
+      await searched();
+      expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(t.editor.reference.loadError);
+      expect(none()).toBe(false);
+      expect(choices()).toEqual([]);
+      answers(() => found(PAST));
+      await pressed(t.editor.retry);
+      await searched();
+      expect(titles()).toEqual(['Aftarlega']);
+      expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('„Sýna fleiri“ brings the next page with the ones before it, and goes on from the first new one', async () => {
+      answers((ask) => ({ ...found(...OPTIONS, PAST), truncated: ask.page === 5 }));
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      await searched();
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled, 'Aftarlega']);
+      expect(asks()).toEqual([{ q: '', facet: '', page: 2 }]);
+      expect(document.activeElement).toBe(choices()[2]);
+      expect([...dialog()!.querySelectorAll('button')].some((b) => b.textContent === t.library.more)).toBe(false);
+    });
   });
 
   it('shows a failed load as an alert with a retry that loads again, and keeps what is stored', async () => {
