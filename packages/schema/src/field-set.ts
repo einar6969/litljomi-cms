@@ -9,6 +9,14 @@ import type { FieldRule } from './field-kind.ts';
 const FIELD_KEY = /^[A-Za-z][A-Za-z0-9_]{0,63}$/;
 /** Names that would reach the prototype chain of the validator shapes and projected records. */
 const RESERVED_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+/**
+ * Names whose plain string the search in entries' text leaves out (`private.extract_text`, §4.3): a
+ * rich-text node's `type`, a link's `href` and a video's `url`. A field that stores a plain string
+ * under one of them would never be found, so it is refused. A kind that stores an object there (a
+ * link named `url`) is fine: only the string directly under the name is left out.
+ */
+const UNSEARCHED_KEYS = new Set(['type', 'href', 'url']);
+const STRING_KINDS = new Set(['text', 'select', 'date', 'datetime']);
 
 function assertFieldKey(where: string, key: string): void {
   if (RESERVED_KEYS.has(key) || !FIELD_KEY.test(key) || key in Object.prototype) {
@@ -26,7 +34,12 @@ export function assertFields(where: string, fields: Record<string, AnyFieldKind>
   if (proto !== Object.prototype && proto !== null) {
     throw new Error(`${where}: fields must be a plain object (its prototype is not Object.prototype or null; a literal "__proto__" key sets it)`);
   }
-  for (const key of Object.keys(fields)) assertFieldKey(where, key);
+  for (const [key, field] of Object.entries(fields)) {
+    assertFieldKey(where, key);
+    if (UNSEARCHED_KEYS.has(key) && STRING_KINDS.has(field.kind)) {
+      throw new Error(`${where}: field "${key}" cannot be a ${field.kind} field: the search in entries' text leaves out a string stored under that name; choose another`);
+    }
+  }
 }
 
 /**

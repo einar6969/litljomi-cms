@@ -490,6 +490,8 @@ A type is defined once, in TypeScript, with `defineType`. From that one definiti
 
 **Adding a field needs no database migration.** Older documents lack the field, so it is optional or has a default.
 
+**Three field names are reserved:** a `text`, `select`, `date` or `datetime` field, also inside a group, can't be named `type`, `href` or `url`. A plain string under those names is a rich-text node's type, a link or a video's address, which the search in entries' text leaves out (`draft_text`, §4.3), so such a field would never be found. `defineType` and `group` refuse it. A field that stores an object there, such as a link named `url`, is fine.
+
 **Sections.** A type may group its fields under headings for the editor's form (`sections`). They are the editor's alone: not in the content, the schema snapshot or the delivery, so they change with no version bump. Fields no section names follow the last one, without a heading.
 
 **How the editor shows a field** is as little a part of the content. A list goes by what it holds, with nothing said in the module: images are a `gallery`, one-line texts are `lines`, references are `cards` when every type they may lead to has a list picture (`preview.media`), and any other list shows each item in a box (`editor/form/descriptors.ts`). A module names the `view` itself where words go with it (`firstLabel`, `words`). The rest is the module's choice: an image's `frames` (the shapes the site cuts it to) and `slot` (its fixed place on the site, and what stands there while it is empty), a type's `columns`, and its `shortcuts` to an image of another single page. `frames` repeat what the site's own layout does, so a change there is a change in the module.
