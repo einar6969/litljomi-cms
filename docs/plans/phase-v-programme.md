@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 are authorized** as the first scope; 5 to 11 each start at his word. **Increments 1 to 4 were released on 2026-12-29, and the programme is paused there at Einar's word** ("This is our planned halfway break. Do not begin Increment 5 or any subsequent increment, including preparatory work."). Where it resumes is the next section.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 were authorized** as the first scope, and 5 and 6 with the friction record after a pause the same day (decision 114); **increments 1 to 6 were released on 2026-12-29.** 7 to 11 each start at his word ("Do not begin increment 7 until explicitly authorized."). Where it resumes is the next section.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -40,7 +40,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 - **Twelve shared foundations** carry most of the work. The three that save most: one set of field options with one field frame and notice (seven records), one function for editor mail (four mails and the help request), and one SDK version for everything the sites need (one deploy per client, not four).
 - **No general content index is needed.** References are already stored and indexed (`cms.draft_refs`, `cms.revision_refs`); search in text needs one small sibling table.
 - **One order, and a second lane where it pays.** About fifteen records change `EntryForm.tsx`, so the editor's surface is a sequence by necessity; the platform work beneath it can run beside it when that is faster, and need not.
-- **Six premises in the inventory do not hold in the code,** and five changes go beyond what decision 113 named. Both lists are below. Of increments 0 to 4, only the friction record waits on one of them.
+- **Six premises in the inventory do not hold in the code,** and five changes go beyond what decision 113 named. Both lists are below.
 
 ## Einar's refinements, 2026-12-29
 
@@ -107,7 +107,7 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 
 ### 0. Evidence
 
-Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 thumbnails load; Markdown-style typing converts, and a browser test holds it). **Left, both Einar's:** SV-11, one watched session at DLD, and what it shows should be allowed to reorder increments 5 to 8; and MD-04's phone test (outside the 58, but an hour), which also tells MD-09 whether a phone photo's credit and caption survive.
+Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 thumbnails load; Markdown-style typing converts, and a browser test holds it). **Left, both Einar's:** SV-11, one watched session at DLD, and what it shows should be allowed to reorder increments 7 and 8; and MD-04's phone test (outside the 58, but an hour), which also tells MD-09 whether a phone photo's credit and caption survive.
 
 ### 1. Small things
 
@@ -249,7 +249,7 @@ Kept until each increment opens, at Einar's word; nothing in this table is settl
 
 Scheduling (9) and preview (10) each get a short technical design here in `docs/plans/` when their turn comes, opened by their probes. They are the two places where an error would misstate what is on a client's site. Everything else is built from this page and the records.
 
-What SV-11 and the friction counts show may reorder increments 5 to 8; that is put to Einar when it happens.
+What SV-11 and the friction counts show may reorder increments 7 and 8; that is put to Einar when it happens.
 
 ## Traceability
 
