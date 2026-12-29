@@ -582,6 +582,13 @@
     letter-spacing: -0.035em;
   }
 
+  /* The history of a new entry, which has none until it is made. */
+  .bar-icon:disabled,
+  .pub-sheet-hist:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
   /* A new entry says that it isn't there yet (WR-12). Its line keeps its room once something is written. */
   .ed-not-made {
     margin-top: 6px;

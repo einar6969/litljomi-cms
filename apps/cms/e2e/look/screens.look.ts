@@ -373,8 +373,8 @@ const SCREENS: Record<string, Screen> = {
   },
   // WR-12: a new entry before anything is written in it.
   'entry-new': { path: '/project/_new', open: (page) => expect(page.getByTestId('not-made')).toBeVisible() },
-  // WR-10: „Meira“ with „Afrita færslu“; the copy with what is left to look over, and the line under a field;
-  // and what „Birta“ asks first there. Each makes a copy, which stays an unpublished draft.
+  // WR-10: „Meira“ with „Afrita færslu“, and the copy with what is left to look over. The lines under the
+  // fields and what „Birta“ asks first are on the demo tenant, whose event has dates (DEMO_SCREENS).
   'entry-copy-menu': {
     path: project,
     open: async (page) => {
@@ -383,37 +383,6 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   copied: { path: project, serial: true, open: copyEntry },
-  'copied-note': {
-    path: project,
-    serial: true,
-    open: async (page) => {
-      await copyEntry(page);
-      await page.getByTestId('copied-note').last().evaluate((el: HTMLElement) => {
-        el.style.scrollMarginBottom = '180px';
-        el.scrollIntoView({ block: 'end' });
-      });
-    },
-  },
-  'ask-copied': {
-    path: project,
-    serial: true,
-    open: async (page) => {
-      await copyEntry(page);
-      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
-      await expect(page.getByTestId('ask-first')).toContainText(t.publish.copied.title);
-    },
-  },
-  'ask-both': {
-    path: project,
-    serial: true,
-    open: async (page) => {
-      await copyEntry(page);
-      const title = page.locator('#field-title');
-      await title.fill(`${await title.inputValue()} XX`);
-      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
-      await expect(page.getByTestId('ask-first')).toContainText(t.publish.askBoth);
-    },
-  },
   // WR-17: „XX“ typed into the title, its notice under the field, and the question „Birta“ asks first. Last,
   // since it leaves „XX“ in this draft's title; a full run makes the draft anew.
   'ask-placeholder': {
@@ -460,6 +429,36 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
     open: async (page) => {
       await expect(page.locator('#field-endDate-notice')).toBeVisible();
       await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  // WR-10: a copied event: what is left, the line under each date, and what „Birta“ asks first, alone and with
+  // „XX“. Each makes a copy, which stays an unpublished draft.
+  'copied-event': { path: ({ help }) => `/event/${help}`, serial: true, open: copyEntry },
+  'copied-notes': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  'ask-copied': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('ask-first')).toContainText(t.publish.copied.title);
+    },
+  },
+  'ask-both': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await page.locator('#field-location').fill('Harpa, salur XX');
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('ask-first')).toContainText(t.publish.askBoth);
     },
   },
   // WR-03: a video's title, the demo tenant's one text with a limit (200): near it, and past it.
