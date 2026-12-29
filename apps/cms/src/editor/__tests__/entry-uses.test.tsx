@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
-vi.mock('@/modules/registry', () => ({ getType: (_tenant: string, type: string) => (type === 'news' ? { label: 'Frétt' } : null) }));
+vi.mock('@/modules/registry', () => ({
+  getType: (_tenant: string, type: string) => (type === 'news' ? { label: 'Frétt' } : type === 'home' ? { label: 'Forsíða' } : null),
+  getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, { type: 'home', label: 'Forsíða', singleton: true }] }),
+}));
 
 const { readEntryUses } = await import('../server/entry-uses');
 const { EntryUses, UsesLine } = await import('../form/EntryUses');
@@ -51,6 +54,13 @@ describe('readEntryUses', () => {
       [null, 'gone', false, true],
     ]);
     expect(rows![0]!.href).toBe(`/t/acme/news/${id(3)}`);
+  });
+
+  it('names a single page without a title by its own name', async () => {
+    const rows = await read([{ entry_id: id(5), type: 'home', title: null, where: 'draft' }]);
+    expect(rows?.map((r) => [r.title, r.typeLabel])).toEqual([['Forsíða', 'Forsíða']]);
+    await show(<EntryUses uses={rows} />);
+    expect(container.querySelector('li')!.textContent).toBe(`Forsíða${u.draft}`);
   });
 
   it('leaves out the entry itself', async () => {

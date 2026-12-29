@@ -135,9 +135,9 @@ export default function SearchPalette({ tenantSlug, places, creates = [], onClos
       <>
         {hit.pictured ? <EntryThumb tenantSlug={tenantSlug} assetId={hit.thumb} /> : <span className="row-thumb search-thumb-none" aria-hidden="true" />}
         <span className="search-t">
-          <span className="search-title">{hit.title?.trim() || t.entries.untitled}</span>
+          <span className="search-title">{hit.title || t.entries.untitled}</span>
           {hit.snippet ? <Snippet text={hit.snippet} query={query} /> : null}
-          <span className="search-meta">{[hit.typeLabel, t.entries.statuses[hit.status as keyof typeof t.entries.statuses] ?? null].filter(Boolean).join(' · ')}</span>
+          <span className="search-meta">{[hit.typeLabel === hit.title ? null : hit.typeLabel, t.entries.statuses[hit.status as keyof typeof t.entries.statuses] ?? null].filter(Boolean).join(' · ')}</span>
         </span>
       </>
     ),

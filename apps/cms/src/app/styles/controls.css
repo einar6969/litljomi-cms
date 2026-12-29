@@ -1175,6 +1175,10 @@
     padding: 10px 20px 14px;
   }
 
+  .search-status p + p {
+    margin-top: 6px;
+  }
+
   @media (max-width: 767px) {
     .dlg-search {
       margin-top: 16px;

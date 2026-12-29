@@ -1,8 +1,8 @@
 import 'server-only';
-import { previewMediaPath, type ContentType, type StructureNode } from '@litljomi/cms-schema';
+import { isSingleton, previewMediaPath, type ContentType, type StructureNode } from '@litljomi/cms-schema';
 import { titlePattern } from '@/editor/entry-list-filter';
 import { editingHref, structureLabel } from '@/editor/structure';
-import { FILE_LIMIT, SEARCH_LIMIT, type FileHit, type SearchHit } from '@/editor/search';
+import { FILE_LIMIT, RECENT_LIMIT, SEARCH_LIMIT, type FileHit, type SearchHit } from '@/editor/search';
 import type { SupabaseClient } from '@/lib/supabase/types';
 
 // What the palette reads (the `search` route), all with the editor's own session, so RLS decides the
@@ -34,7 +34,7 @@ async function hitsOf(client: SupabaseClient, { tenantId, tenantSlug, structure,
     id: row.id,
     type: row.type,
     typeLabel: structureLabel(structure, row.type) ?? null,
-    title: row.title,
+    title: row.title?.trim() || ((isSingleton({ structure }, row.type) && structureLabel(structure, row.type)) || null),
     status: row.status,
     href: editingHref(structure, tenantSlug, row.type, row),
     thumb: thumbs.get(row.id) ?? null,
@@ -90,7 +90,7 @@ export async function recentEntries(client: SupabaseClient, scope: SearchScope, 
     .in('type', [...scope.types.keys()])
     .order('updated_at', { ascending: false })
     .order('id', { ascending: true })
-    .limit(SEARCH_LIMIT)
+    .limit(RECENT_LIMIT)
     .abortSignal(scope.signal);
   if (error) throw new Error(`entry_list: ${error.code}`);
   return hitsOf(client, scope, (data ?? []) as Row[]);

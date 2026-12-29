@@ -70,6 +70,20 @@
     width: 260px;
   }
 
+  /* On cards the menu is always there: the search gives it room, so the bar stays one row beside the
+     sidebar at 1440 px, and where it can't, the views stay at its right. */
+  @container list-bar (min-width: 940px) and (max-width: 1120px) {
+    [data-view]:not([data-view='table']) .list-search,
+    .list-tools:has(.list-sort) .list-search {
+      flex-basis: 200px;
+      width: 200px;
+    }
+  }
+
+  .list-bar > .views {
+    margin-left: auto;
+  }
+
   /* Tabs (StatusTabs): pills, the one in force white on the ground. The row scrolls sideways where it
      has no room, with space for a ring round a pill at its edge. */
   .tabs {

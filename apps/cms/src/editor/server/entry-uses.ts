@@ -1,7 +1,8 @@
 import 'server-only';
+import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { getType } from '@/modules/registry';
+import { getModule, getType } from '@/modules/registry';
 import { entryHref } from '../entry-url';
 
 /** An entry that refers to this one, as the editor shows it: which of its two versions does, and a way there. */
@@ -24,12 +25,15 @@ export async function readEntryUses(client: SupabaseClient, tenantSlug: string, 
       return null;
     }
     const uses = new Map<string, EntryUse>();
+    const manifest = getModule(tenantSlug);
+    const single = (type: string) => manifest !== undefined && isSingleton(manifest, type);
     for (const row of parsed.data) {
       if (row.entry_id === entryId) continue;
       const use = uses.get(row.entry_id) ?? {
         entryId: row.entry_id,
         href: entryHref(tenantSlug, row.type, { id: row.entry_id }),
-        title: row.title?.trim() || null,
+        // A single page has no title: it goes by its name.
+        title: row.title?.trim() || (single(row.type) ? (getType(tenantSlug, row.type)?.label ?? null) : null),
         typeLabel: getType(tenantSlug, row.type)?.label ?? row.type,
         published: false,
         draft: false,

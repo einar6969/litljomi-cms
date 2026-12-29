@@ -1,6 +1,6 @@
 /**
- * One entry universal search finds (the `search` route): its title, its type's name, its status and its
- * editor address. `snippet`: the line of its text that holds what was asked for, where the title doesn't.
+ * One entry universal search finds (the `search` route): its title (a single page without one goes by its
+ * name in the navigation), its type's name, its status and its editor address. `snippet`: the line of its text that holds what was asked for, where the title doesn't.
  */
 export type SearchHit = { id: string; type: string; typeLabel: string | null; title: string | null; status: string; href: string; thumb: string | null; pictured: boolean; snippet: string | null };
 
@@ -13,6 +13,8 @@ export type SearchAnswer = { hits: SearchHit[]; more: boolean; files: FileHit[];
 /** How many entries one search answers with, and how many files. */
 export const SEARCH_LIMIT = 8;
 export const FILE_LIMIT = 5;
+/** How many of the last entries are listed with nothing typed: few enough that the places are seen under them. */
+export const RECENT_LIMIT = 5;
 
 const lower = (text: string) => text.toLocaleLowerCase('is');
 

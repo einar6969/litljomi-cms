@@ -35,7 +35,7 @@ export function EntryUses({ uses }: { uses: readonly EntryUse[] | null }) {
               <Link href={use.href} className={use.title ? 't' : 't text-muted'}>
                 {use.title ?? t.entries.untitled}
               </Link>
-              <span className="help">{use.typeLabel}</span>
+              {use.typeLabel === use.title ? null : <span className="help">{use.typeLabel}</span>}
             </span>
             <span className="help">{[...(use.published ? [u.published] : []), ...(use.draft ? [u.draft] : [])].join(' · ')}</span>
           </li>

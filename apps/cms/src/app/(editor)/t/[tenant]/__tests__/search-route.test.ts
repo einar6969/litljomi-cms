@@ -191,6 +191,12 @@ describe('the search route', () => {
     ]);
   });
 
+  it('names a single page without a title by its name in the navigation', async () => {
+    state.found = { data: [found(1, { type: 'about', title: null }), found(2, { type: 'about', title: 'Sagan' }), found(3, { title: ' ' })] };
+    const { hits } = (await (await get('sagan')).json()) as { hits: { title: string | null }[] };
+    expect(hits.map((h) => h.title)).toEqual(['Um okkur', 'Sagan', null]);
+  });
+
   it('shows eight entries and five files, and says that there are more', async () => {
     state.found = { data: Array.from({ length: 9 }, (_, i) => found(i + 1)) };
     state.files = { data: Array.from({ length: 6 }, (_, i) => ({ id: ID(20 + i), filename: `f${i}.jpg`, kind: 'image' })) };
@@ -222,7 +228,7 @@ describe('the search route', () => {
     expect(await response.json()).toEqual({ error: 'error' });
   });
 
-  it('answers the entries this editor saved last, by the verified session alone, eight, outside the trash', async () => {
+  it('answers the entries this editor saved last, by the verified session alone, five, outside the trash', async () => {
     const response = await ask('?recent=1');
     expect(response.headers.get('cache-control')).toBe('private, no-store');
     expect(await response.json()).toEqual({
@@ -240,7 +246,7 @@ describe('the search route', () => {
         ['in', 'type', ['news', 'about', 'notice']],
         ['order', 'updated_at', { ascending: false }],
         ['order', 'id', { ascending: true }],
-        ['limit', 8],
+        ['limit', 5],
         ['abortSignal'],
       ],
     });
