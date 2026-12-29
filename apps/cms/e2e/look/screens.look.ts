@@ -272,7 +272,7 @@ const SCREENS: Record<string, Screen> = {
       await page.getByTestId('undo-line').first().scrollIntoViewIfNeeded();
     },
   },
-  // WR-17: „XX“ typed into the title, its line under the field, and the question „Birta“ asks first. Last,
+  // WR-17: „XX“ typed into the title, its notice under the field, and the question „Birta“ asks first. Last,
   // since it leaves „XX“ in this draft's title; a full run makes the draft anew.
   'placeholder-question': {
     path: ({ draft }) => `/project/${draft}`,
@@ -280,7 +280,7 @@ const SCREENS: Record<string, Screen> = {
     open: async (page) => {
       const title = page.locator('#field-title');
       if (!(await title.inputValue()).includes(' XX')) await title.fill(`${await title.inputValue()} XX`);
-      await expect(page.getByTestId('placeholder-note').first()).toBeVisible();
+      await expect(page.locator('.fnote[data-notice="placeholder"]').first()).toBeVisible();
       await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
       await expect(page.getByTestId('placeholder-question')).toBeVisible();
     },
