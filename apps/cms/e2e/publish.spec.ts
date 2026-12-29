@@ -228,6 +228,8 @@ test("„Reyna aftur“ only where the system gave up on a delivery: hidden with
     await expect(state(page)).toHaveText(t.publish.deliveryFailed, CONFIRMED);
     const again = site(page).getByRole('button', { name: c.retry });
     await expect(again).toBeVisible();
+    // OB-05: where the button stands, the sentence that the system gave up names it.
+    await expect(site(page)).toContainText(c.exhaustedRetryDetail);
     // The database takes a send again five seconds after the entry's newest request at the earliest
     // (20261221110000_send_again_dating.sql): that publish was asked at `asked`.
     const wait = asked + 6_000 - Date.now();

@@ -192,6 +192,52 @@ describe('⌘S in the form', () => {
   });
 });
 
+// OB-01: the line after a restore agrees with the draft's line beside it.
+describe('the line after a restore', () => {
+  const h = t.editor.history;
+  const AT = '2026-12-21T16:31:00Z';
+  /** A sentence of the copy without the version's time before it. */
+  const said = (words: string) => words.slice(words.indexOf('{when}') + '{when}'.length).trim();
+  /** The line's text: the one status that says the version is in the draft (both sentences open so). */
+  const notice = () => [...container.querySelectorAll('[role="status"]')].map((el) => el.textContent ?? '').find((text) => text.includes(said(h.restored).split('.')[0]!)) ?? null;
+  const open_ = async (props: { initialVersion: number; sameAsPublished?: boolean; published?: boolean }) => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await act(async () =>
+      root.render(
+        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} restored={AT} {...props} />,
+      ),
+    );
+    await pause(0);
+  };
+
+  it('restoring the version that is published: nothing to publish, as the draft\'s line says', async () => {
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'published' };
+    await open_({ initialVersion: 2, sameAsPublished: true });
+    expect(draft()).toBe(t.publish.controls.noChanges);
+    expect(notice()).toContain(said(h.restoredSame));
+    expect(notice()).not.toContain(said(h.restored));
+    expect(birta()).toHaveLength(0);
+  });
+
+  it('restoring an older version: publish to put it on the site', async () => {
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'changed' };
+    await open_({ initialVersion: 2 });
+    expect(draft()).toBe(t.publish.changed);
+    expect(notice()).toContain(said(h.restored));
+    expect(birta()).toHaveLength(1);
+  });
+
+  it('once an edit is typed on top of it, there is something to publish again', async () => {
+    db.detail = { draft_version: 2, published_draft_version: 1, status: 'published' };
+    await open_({ initialVersion: 2, sameAsPublished: true });
+    actions.saveDraftAction.mockReturnValue(new Promise(() => {}));
+    await type('Nýr inngangur');
+    expect(draft()).toBe(t.publish.changed);
+    expect(notice()).toContain(said(h.restored));
+  });
+});
+
 describe("the entry's address on the site after its first publish", () => {
   it('is read once the page sees the publish committed, and tried once more when the read fails', async () => {
     await act(async () => root.unmount());

@@ -18,7 +18,7 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
-import { publishControls, versionTime } from '../publish/controls';
+import { publishControls, restoredLine } from '../publish/controls';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
@@ -438,7 +438,10 @@ export function EntryForm({
     <>
       {restored ? (
         <Notice tone="success" role="status">
-          <span suppressHydrationWarning>{t.editor.history.restored.replace('{when}', versionTime(restored, new Date()))}</span>
+          {/* What the draft's line says beside it: something to publish, or nothing (OB-01). */}
+          <span suppressHydrationWarning>
+            {restoredLine(restored, { published: publication.published, changed: publication.changed || pending || autosave.state === 'saving' }, new Date())}
+          </span>
         </Notice>
       ) : null}
       {autosave.state === 'conflict' ? (
@@ -510,6 +513,7 @@ export function EntryForm({
           saveWord={<SaveWord state={autosave.state} pending={pending} />}
           siteUrl={siteAddress}
           siteLink={siteAddress ?? siteHome}
+          column={frame === 'entry'}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its
           // commit) steps aside from the strip where the lines are in view (the column, entry.css), and
           // what the phone's foot says itself below 1024 px (responsive.css).

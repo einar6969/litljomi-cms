@@ -681,6 +681,10 @@ export const is = {
       siteUnchanged: 'Vefurinn breytist ekki fyrr en þú birtir.',
       restoring: 'Endurheimtir…',
       restored: 'Útgáfan frá {when} er komin í uppkastið. Birtu til að setja hana á vefinn.',
+      // Phase V, increment 1 (DRAFT until Einar approves the batch), OB-01: the same line when the restored
+      // draft is what is published, so there is nothing to publish. It says nothing of the site: whether the
+      // site has it is the publication status's to say (§7.4).
+      restoredSame: 'Útgáfan frá {when} er komin í uppkastið. Uppkastið er nú eins og birta útgáfan og ekkert þarf að birta.',
       nothingToRestore: 'Uppkastið er eins og þessi útgáfa. Ekkert er að endurheimta.',
       sameAsDraft: 'Uppkastið er eins og þessi útgáfa.',
       // What the version refers to that is not there.
@@ -856,7 +860,10 @@ export const is = {
     rejected: 'Ekki heimilt að birta',
     failed: 'Birting mistókst. Reyndu aftur síðar.',
     deliveryFailed: 'Birting á vef mistókst',
-    deliveryFailedDetail: 'Kerfisstjóra hefur verið gert viðvart.',
+    // Phase V, increment 1 (DRAFT until Einar approves the batch), OB-05: said only once the system has
+    // given up (24 hours of retries, privileged/worker/deliver.ts) or left the entry out of a release, so it
+    // says that nothing more is tried by itself. No time is promised for the administrator's answer.
+    deliveryFailedDetail: 'Kerfið reynir ekki aftur sjálfkrafa. Kerfisstjóra hefur verið gert viðvart.',
     notConfirmed: 'Ekki staðfest á vef',
     notConfirmedDetail: 'Færslan var send á vefinn en ekki tókst að staðfesta að hún birtist þar.',
     // Thread E: the same, for an unpublish (the entry must be gone, not shown).
@@ -902,7 +909,7 @@ export const is = {
       videoStill: 'Myndbandið þarf kyrrmynd til að geta birt.',
       invalidLink: 'Slóðin er ekki gild. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /.',
       generic: 'Athugaðu þennan reit og birtu aftur.',
-      // After „Kerfisstjóra hefur verið gert viðvart.“ when the delivery failed.
+      // After `deliveryFailedDetail` when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',
     },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
@@ -923,13 +930,19 @@ export const is = {
       notConfirmed: 'Ekki staðfest',
       leftOut: 'Komst ekki',
       retryingDetail: 'Vefurinn hefur ekki staðfest hana. Kerfið reynir aftur sjálfkrafa.',
-      exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs. Kerfisstjóra var gert viðvart.',
+      // OB-05 (DRAFT, the same batch): `exhaustedDetail` and `leftOutDetail` reworded, and
+      // `exhaustedRetryDetail` for where „Reyna aftur“ stands at the line.
+      exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs og reynir ekki aftur sjálfkrafa. Kerfisstjóra var gert viðvart.',
+      exhaustedRetryDetail: 'Kerfið reyndi í sólarhring án árangurs og reynir ekki aftur sjálfkrafa. Veldu „Reyna aftur“ til að senda útgáfuna aftur. Kerfisstjóra var gert viðvart.',
       publishResolves: 'Birting sendir nýju útgáfuna á vefinn.',
       nothingChanged: 'Ekkert breyttist, hvorki uppkastið né vefurinn.',
-      leftOutDetail: 'Nýja útgáfan komst ekki á vefinn vegna efnis hennar. Kerfisstjóra var gert viðvart.',
+      leftOutDetail: 'Nýja útgáfan komst ekki á vefinn vegna efnis hennar og kerfið reynir ekki aftur sjálfkrafa. Kerfisstjóra var gert viðvart.',
       failed: 'Birting mistókst',
       retry: 'Reyna aftur',
       open: 'Opna á vef',
+      // Phase V, increment 1 (DRAFT until Einar approves the batch), ST-02: beside „Afrita slóð“
+      // (`entries.copyLink`) at the site line once the site has confirmed: the browser's own share sheet.
+      share: 'Deila',
       fieldsOne: '{n} reitur',
       fieldsMany: '{n} reitir',
       // The pill in the bar below 1280 px and on a single page: the site's state wins when it is not

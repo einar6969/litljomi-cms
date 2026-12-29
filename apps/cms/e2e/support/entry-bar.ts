@@ -21,6 +21,9 @@ export async function openVersion(page: Page, row: Locator): Promise<Locator> {
 /** What the page says after a restore, without the version's time. */
 export const RESTORED = t.editor.history.restored.slice(t.editor.history.restored.indexOf('{when}') + '{when}'.length).trim();
 
+/** The same, when the restored draft is what is published and there is nothing to publish (OB-01). */
+export const RESTORED_SAME = t.editor.history.restoredSame.slice(t.editor.history.restoredSame.indexOf('{when}') + '{when}'.length).trim();
+
 /** Closes the history panel, if it is open, and waits until it is gone: it has a status line of its own. */
 export async function closeHistory(page: Page): Promise<void> {
   const panel = page.getByTestId('history-panel');

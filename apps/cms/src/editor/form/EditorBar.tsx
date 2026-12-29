@@ -10,10 +10,12 @@ import { LinkPending } from '@/ui/LinkPending';
 import { Menu, MenuItem, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
+import { useMedia } from '@/ui/use-media';
 import type { Controls, Mark } from '../publish/controls';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
 import type { HistoryFrame } from './RevisionHistory';
+import { SiteShare } from './SiteShare';
 
 /** How long „Birt á vef“'s three steps stay, all done, once this page saw the entry go live. */
 const DONE_MS = 2000;
@@ -144,10 +146,11 @@ function LineMark({ mark, flag = false }: { mark: Mark; flag?: boolean }) {
 
 /**
  * The two lines of the publishing controls (B.2): „Vefurinn“, what visitors see and its proof, and
- * „Uppkast“, what is saved here; under the site line „Reyna aftur“ where a send again can help. In the
- * column from 1280 px and in the „Birting“ panel.
+ * „Uppkast“, what is saved here; under the site line „Reyna aftur“ where a send again can help, or,
+ * once the site has confirmed, the entry's address to copy and share (`share`, ST-02). In the column
+ * from 1280 px and in the „Birting“ panel.
  */
-export function PublishLines({ controls, saveWord, retry }: { controls: Controls; saveWord: ReactNode; retry: ReactNode }) {
+export function PublishLines({ controls, saveWord, retry, share = null }: { controls: Controls; saveWord: ReactNode; retry: ReactNode; share?: ReactNode }) {
   const { site, draft } = controls;
   return (
     <div className="pub-lines">
@@ -166,6 +169,7 @@ export function PublishLines({ controls, saveWord, retry }: { controls: Controls
           </p>
         ) : null}
         {site.retry ? <div className="pub-act">{retry}</div> : null}
+        {share ? <div className="pub-act">{share}</div> : null}
       </div>
       <div className="pub-line" data-testid="pub-draft">
         <span className="pub-lab">
@@ -226,7 +230,12 @@ type BarProps = {
   saveWord: ReactNode;
   /** Where „Opna á vef“ goes: the entry's address on the site, else the site; null without a site. */
   siteLink: string | null;
+  /** An entry of a list: from 1280 px the controls have a column of their own, with the two lines in view (entry.css). */
+  column?: boolean;
 };
+
+/** From here an entry's controls have their column (docs/design-system.md, "Breakpoints"). */
+const COLUMN = '(min-width: 1280px)';
 
 type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
 
@@ -240,7 +249,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -292,7 +301,13 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       setMenuOpen(false);
     }
   };
-  const canCopy = published && siteUrl !== null;
+  // ST-02: once the site has confirmed the publication, an entry with a page of its own offers its
+  // address at the site line, to copy and to share. Meira's own „Afrita slóð“ then steps aside where
+  // that line is in view beside it (the column), so the same action is never offered twice in one
+  // place; where the lines are behind the pill, and until the site confirms, Meira keeps it.
+  const share = controls.site.share && siteUrl !== null ? <SiteShare url={siteUrl} title={title} /> : null;
+  const linesInView = useMedia(COLUMN) && column;
+  const canCopy = published && siteUrl !== null && !(share !== null && linesInView);
   const hasMenu = canCopy || published || trashQuestion !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
   // dialog then takes it; closing the dialog gives it back to the trigger.
@@ -410,7 +425,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               <PublicationState publication={publication} pill={{ ...controls.pill, onOpen: openPublication(pillButton), expanded: open === 'publication', ref: pillButton }} />
               {save}
             </span>
-            <PublishLines controls={controls} saveWord={saveWord} retry={retry} />
+            <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} />
             <button
               ref={historyButton}
               type="button"
@@ -500,7 +515,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
           {() => (
             <div className="pub-sheet" ref={sheet}>
-              <PublishLines controls={controls} saveWord={saveWord} retry={retry} />
+              <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} />
               <div ref={sheetActs} className="pub-sheet-acts">
                 {action()}
               </div>
