@@ -138,14 +138,22 @@ describe('the search palette', () => {
     expect(options()).toEqual([`Jól 1Fréttir · ${t.entries.statuses.published}`, `${t.entries.untitled}Fréttir · ${t.entries.statuses.published}`]);
     expect(status()).toBe('');
 
-    // A request on its way is aborted by the next query.
+    // A request on its way is aborted by the next query, and an answer that comes all the same is dropped.
     let hold!: () => void;
-    reply = () => new Promise((resolve) => (hold = () => resolve(Response.json({ hits: [] }))));
+    reply = () => new Promise((resolve) => (hold = () => resolve(Response.json({ hits: [hit(3, 'Of seint')] }))));
     await type('jóla');
     await wait(200);
+    const late = requests.at(-1)!;
+    reply = async () => Response.json({ hits: [hit(4, 'Jólakaka')] });
     await type('jólak');
-    expect(requests.at(-2)!.signal.aborted).toBe(true);
+    expect(late.signal.aborted).toBe(true);
+    await wait(200);
+    const newest = [`JólakakaFréttir · ${t.entries.statuses.published}`];
+    expect(options()).toEqual(newest);
     hold();
+    await wait(0);
+    expect(options()).toEqual(newest);
+    expect(status()).toBe('');
   });
 
   it('asks again for a query typed again: nothing is kept', async () => {
@@ -306,6 +314,16 @@ describe('the search palette', () => {
       await press('Enter');
       expect(ran.mock.calls).toEqual([['unpublish', 1]]);
       expect(push).not.toHaveBeenCalled();
+    });
+
+    it('starts nothing when what was chosen can no longer be done once the palette has closed', async () => {
+      const held = actions();
+      await open(held);
+      await type('fela');
+      onClosed.mockImplementationOnce(() => void (held.unpublish.available = false));
+      await press('Enter');
+      expect(onClosed).toHaveBeenCalledOnce();
+      expect(ran).not.toHaveBeenCalled();
     });
 
     it('starts nothing when the palette is closed without choosing it', async () => {
