@@ -204,13 +204,14 @@ describe('the entry page', () => {
     expect([...new Set(state.log)].sort()).toEqual(['getUser', `rpc:entry_detail_by_id:${ENTRY_ID}`, 'tenant']);
     release();
     expect(await page).toContain(`data-form="${ENTRY_ID}"`);
-    // Then the history, the publishing state and the switch for automatic releases, and nothing else.
+    // Then the history, the publishing state, the switches and the entries that refer to this one, and nothing else.
     expect(state.log.filter((l) => l.startsWith('from:')).sort()).toEqual(['from:publication_status', 'from:tenant_sites']);
     expect(state.log.filter((l) => l.startsWith('rpc:'))).toEqual([
       `rpc:entry_detail_by_id:${ENTRY_ID}`,
       `rpc:entry_history:${TENANT.id},${ENTRY_ID},,,100`,
       `rpc:feature_enabled:shared_releases,${TENANT.id}`,
       `rpc:feature_enabled:send_again,${TENANT.id}`,
+      `rpc:entry_uses:${ENTRY_ID}`,
     ]);
   });
 

@@ -224,13 +224,14 @@ describe('a singleton type (M2-09; spec §10.1)', () => {
     ]);
   });
 
-  it('only reads: the functions it calls are the reads of that entry, its history and the switches for automatic releases and sending again, and Auth is asked once', async () => {
+  it('only reads: the functions it calls are the reads of that entry, its history, the switches for automatic releases and sending again and the entries that refer to it, and Auth is asked once', async () => {
     await render();
     expect(rows.rpcs).toEqual([
       { name: 'entry_detail_by_id', args: { p_entry_id: ENTRY_ID } },
       { name: 'entry_history', args: { p_tenant_id: TENANT.id, p_entry_id: ENTRY_ID, p_before_at: null, p_before_id: null, p_limit: 100 } },
       { name: 'feature_enabled', args: { p_feature: 'shared_releases', p_tenant_id: TENANT.id } },
       { name: 'feature_enabled', args: { p_feature: 'send_again', p_tenant_id: TENANT.id } },
+      { name: 'entry_uses', args: { p_entry_id: ENTRY_ID } },
     ]);
     expect(rows.getUser).toBe(1);
   });

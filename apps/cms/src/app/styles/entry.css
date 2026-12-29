@@ -678,6 +678,39 @@
     min-width: 0;
   }
 
+  /* „Færslur sem vísa hingað“ (ST-06): one row per entry, as a file's „Notkun“ in the library. */
+  .uses li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 16px;
+    min-height: 52px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .uses li:first-child {
+    border-top: 0;
+  }
+
+  .uses li > span:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .uses a.t {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .uses-failed {
+    padding: 0 26px;
+  }
+
   /* A name already said by the section's heading: kept for a screen reader. */
   [data-named] > .fld > .lab,
   [data-named] > .fld > fieldset > legend,

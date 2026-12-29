@@ -414,6 +414,18 @@ export const is = {
     waiting: '{n} með óbirtum breytingum',
     draftOne: '{n} uppkast',
     draftMany: '{n} uppköst',
+    // Phase V, increment 5 (ST-06), DRAFT for Einar's batch: the card under an entry's form with the entries
+    // that refer to it. It says which version refers, never that the site shows it. `askOne` and `askMany` are
+    // the line „Taka af vef“ and „Eyða færslu“ add to their questions.
+    uses: {
+      title: 'Færslur sem vísa hingað',
+      published: 'Í birtri útgáfu',
+      draft: 'Í uppkasti',
+      all: 'Sýna allar ({n})',
+      failed: 'Ekki tókst að athuga hvaða færslur vísa hingað.',
+      askOne: '{n} færsla vísar í þessa.',
+      askMany: '{n} færslur vísa í þessa.',
+    },
     // The switch between a list's views, for a screen reader (the same approval); the views' own names are the library's.
     views: 'Útlit lista',
     // A12: the list of a manually ordered type, in the order the site shows it. DRAFT, for Einar's batch.
