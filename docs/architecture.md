@@ -477,7 +477,7 @@ A site's preview address must be `https:`, or `http:` only to a loopback host.
 | Kind | Counted | Reasons |
 |---|---|---|
 | `publish_refused` | By the publish action when it answers a refusal; and, for what the worker refuses after that, by the page that asked, when it reads the outcome (a page closed before then counts nothing). A service that failed refused nothing and isn't counted: the action's generic error, and a request that ended `failed` | `version_conflict`, `superseded`, `trashed`, `missing_value`, `too_long`, `invalid_value` (the validator's first problem, by its kind), `invalid_reference`, `slug_required`, `asset_missing`, `asset_mismatch`, `projection_failed`, `other` |
-| `upload_rejected` | By the browser's check before upload, files refused together once per reason; and by the registration | `type_heic` (a photo in HEIC or HEIF, told by the browser's check alone, which passes on this one word), `type` (every other wrong type, a locked PDF too), `size`, `other` |
+| `upload_rejected` | By the browser's check before upload, files refused together once per reason; and by the registration, when it or the database refuses the file. A service that failed refused nothing and isn't counted | `type_heic` (a photo in HEIC or HEIF, told by the browser's check alone, which passes on this one word), `type` (every other wrong type, a locked PDF too), `size`, `other` |
 | `search_empty` | By the search route, when a typed question finds no entry and no file | `none` |
 | `page_error` | By the error page (`app/error.tsx`, the one error boundary) | `page` |
 
