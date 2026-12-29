@@ -19,7 +19,7 @@ import {
 const personFields = () => ({
   name: text({ label: 'Nafn', required: true, max: 120 }),
   jobTitle: text({ label: 'Starfsheiti', required: true, max: 120 }),
-  email: text({ label: 'Netfang', max: 200 }),
+  email: text({ label: 'Netfang', max: 200, format: 'email' }),
   portrait: image({ label: 'Andlitsmynd', required: true }),
 });
 
@@ -64,7 +64,7 @@ const practiceAreaType = defineType({
   label: 'Starfssvið',
   fields: {
     // The site sizes the name to fill the page's width: a longer one is too small to read on a phone.
-    name: text({ label: 'Heiti', required: true, max: 40 }),
+    name: text({ label: 'Heiti', required: true, max: 40, help: 'Hafðu heitið stutt. Vefurinn stækkar það í fulla breidd síðunnar, svo langt heiti verður smátt í síma.' }),
     summary: text({ label: 'Stutt lýsing (á forsíðu og efst á síðunni Starfssvið)', required: true, multiline: true, max: 600 }),
     body: richText({ label: 'Nánari texti (aðeins á síðunni Starfssvið)' }),
   },
@@ -138,8 +138,15 @@ const contactType = defineType({
   version: 1,
   label: 'Tengiliðaupplýsingar',
   fields: {
-    phone: text({ label: 'Sími', required: true, max: 40 }),
-    email: text({ label: 'Netfang sem birtist á vefnum', required: true, max: 200 }),
+    phone: text({ label: 'Sími', required: true, max: 40, format: 'phone' }),
+    // Where enquiries are sent is a server setting on the site, never in the CMS (README).
+    email: text({
+      label: 'Netfang sem birtist á vefnum',
+      required: true,
+      max: 200,
+      format: 'email',
+      help: 'Aðeins netfangið sem gestir sjá. Það ræður ekki hvert fyrirspurnir úr forminu á vefnum eru sendar.',
+    }),
     address: group({
       label: 'Heimilisfang',
       required: true,
@@ -207,11 +214,11 @@ export default defineModule({
         {
           workspace: 'Starfsfólk',
           items: [
-            { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', icon: 'scale' },
-            { type: 'staff', label: 'Aðrir starfsmenn', create: 'Nýr starfsmaður', icon: 'user' },
+            { type: 'lawyer', label: 'Lögmenn', create: 'Nýr lögmaður', empty: 'Engir lögmenn ennþá.', icon: 'scale' },
+            { type: 'staff', label: 'Aðrir starfsmenn', create: 'Nýr starfsmaður', empty: 'Engir aðrir starfsmenn ennþá.', icon: 'user' },
           ],
         },
-        { type: 'practice-area', label: 'Starfssvið', create: 'Nýtt starfssvið', icon: 'briefcase', intro: { type: 'practice-page', label: 'Inngangur að starfssviðum', publish: 'Birta inngang' } },
+        { type: 'practice-area', label: 'Starfssvið', create: 'Nýtt starfssvið', empty: 'Engin starfssvið ennþá.', icon: 'briefcase', intro: { type: 'practice-page', label: 'Inngangur að starfssviðum', publish: 'Birta inngang' } },
       ],
     },
     {

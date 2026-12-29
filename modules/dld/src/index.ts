@@ -93,7 +93,8 @@ const newsType = defineType({
   label: 'Frétt',
   fields: {
     title: text({ label: 'Titill', required: true, max: 200 }),
-    date: date({ label: 'Dagsetning', required: true }),
+    // The site shows a Christmas card by its year alone (its `news-date.ts`), and its image whole.
+    date: date({ label: 'Dagsetning', required: true, helpWhen: [{ field: 'kind', equals: 'jolakvedja', help: 'Á jólakveðju sýnir vefurinn aðeins ártalið.' }] }),
     kind: select({
       label: 'Tegund færslu',
       required: true,
@@ -103,11 +104,15 @@ const newsType = defineType({
       ],
     }),
     lead: text({ label: 'Inngangur', max: 300 }),
-    image: image({ label: 'Aðalmynd' }),
+    image: image({
+      label: 'Aðalmynd',
+      help: 'Má vera tóm. Þá notar vefurinn kyrrmynd úr myndbandi fréttarinnar, ef hún er til, á spjöldum og þegar fréttinni er deilt.',
+      helpWhen: [{ field: 'kind', equals: 'jolakvedja', help: 'Á jólakveðju er myndin sýnd í heild, óskorin.' }],
+    }),
     heroVideo: video({ label: 'Myndband efst', still: 'optional' }),
     gallery: list(image({ label: 'Mynd' }), { label: 'Fleiri myndir', max: 20 }),
     body: richText({ label: 'Texti', documents: true }),
-    relatedProject: reference({ label: 'Tengt verk', to: ['project'] }),
+    relatedProject: reference({ label: 'Tengt verk', to: ['project'], words: PROJECT_WORDS }),
     videos: list(video({ label: 'Myndband', still: 'required' }), { label: 'Myndbönd', max: 6 }),
   },
   preview: { title: 'title', media: 'image' },
@@ -127,7 +132,7 @@ const personType = defineType({
     name: text({ label: 'Nafn', required: true, max: 120 }),
     jobTitle: text({ label: 'Starfsheiti', required: true, max: 120 }),
     role: text({ label: 'Hlutverk hjá DLD', max: 200 }),
-    email: text({ label: 'Netfang', max: 200 }),
+    email: text({ label: 'Netfang', max: 200, format: 'email' }),
     portrait: image({ label: 'Andlitsmynd', required: true }),
     bio: list(
       group({
@@ -165,7 +170,14 @@ const homeType = defineType({
     slides: list(image({ label: 'Mynd', frames: HERO_FRAMES }), { label: 'Myndir efst á forsíðu', min: 1, max: 8, view: 'gallery' }),
     featured: list(reference({ label: 'Verk', to: ['project'] }), { label: 'Verk á forsíðu', max: 6, view: 'cards', words: PROJECT_WORDS }),
     // The site's h1 is the first slogan; the others take turns in its place.
-    slogans: list(text({ label: 'Slagorð', max: 120 }), { label: 'Slagorð á forsíðu', max: 12, view: 'lines', firstLabel: 'Aðalfyrirsögn' }),
+    slogans: list(text({ label: 'Slagorð', max: 120 }), {
+      label: 'Slagorð á forsíðu',
+      max: 12,
+      view: 'lines',
+      firstLabel: 'Aðalfyrirsögn',
+      help: 'Slagorðin skiptast á efst á forsíðunni, eitt með hverri mynd. Það fyrsta er aðalfyrirsögn síðunnar.',
+      empty: 'Engin slagorð enn.',
+    }),
   },
   // Each list by itself, under its own name.
   sections: [
@@ -246,8 +258,8 @@ const contactType = defineType({
   version: 1,
   label: 'Upplýsingar',
   fields: {
-    email: text({ label: 'Netfang', required: true, max: 200 }),
-    phone: text({ label: 'Sími', max: 40 }),
+    email: text({ label: 'Netfang', required: true, max: 200, format: 'email' }),
+    phone: text({ label: 'Sími', max: 40, format: 'phone' }),
     address: group({
       label: 'Heimilisfang',
       fields: {
@@ -316,9 +328,9 @@ export default defineModule({
     {
       group: 'Efni',
       items: [
-        { type: 'project', label: 'Verk', create: 'Nýtt verk', icon: 'layers', views: ['table', 'grid'] },
-        { type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper', views: ['table', 'grid'] },
-        { type: 'person', label: 'Starfsfólk', create: 'Nýr starfsmaður', icon: 'user', views: ['cards'], createOnHome: false },
+        { type: 'project', label: 'Verk', create: 'Nýtt verk', empty: 'Engin verk ennþá.', icon: 'layers', views: ['table', 'grid'] },
+        { type: 'news', label: 'Fréttir', create: 'Ný frétt', empty: 'Engar fréttir ennþá.', icon: 'newspaper', views: ['table', 'grid'] },
+        { type: 'person', label: 'Starfsfólk', create: 'Nýr starfsmaður', empty: 'Ekkert starfsfólk ennþá.', icon: 'user', views: ['cards'], createOnHome: false },
       ],
     },
     {

@@ -61,7 +61,9 @@ describe('labak module', () => {
     expect(news.publishValidator().safeParse({ ...fixture, sourceLabel: 'x'.repeat(80) }).success).toBe(true);
     expect(news.publishValidator().safeParse({ ...fixture, sourceLabel: 'x'.repeat(81) }).success).toBe(false);
     expect(news.publishValidator().safeParse({ ...fixture, sourceLabel: 'Lesa\nmeira' }).success).toBe(false);
-    expect(news.draftValidator().safeParse({ sourceLabel: 'x'.repeat(81) }).success).toBe(false);
+    // WR-03: the limit binds publishing; a draft keeps a longer text, up to the bound of its own.
+    expect(news.draftValidator().safeParse({ sourceLabel: 'x'.repeat(81) }).success).toBe(true);
+    expect(news.draftValidator().safeParse({ sourceLabel: 'x'.repeat(2001) }).success).toBe(false);
   });
   it('projects sourceLabel into the delivery bundle as a string or null', () => {
     expect(news.fields.sourceLabel!.tsType()).toBe('string | null');
@@ -129,14 +131,14 @@ describe('labak menu and types', () => {
       {
         group: 'Efni',
         items: [
-          { type: 'news', label: 'Fréttir', create: 'Ný frétt', icon: 'newspaper' },
-          { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', icon: 'cake' },
+          { type: 'news', label: 'Fréttir', create: 'Ný frétt', empty: 'Engar fréttir ennþá.', icon: 'newspaper' },
+          { type: 'cake', label: 'Kaka ársins', create: 'Ný kaka ársins', empty: 'Engin kaka ársins ennþá.', icon: 'cake' },
         ],
       },
       {
         group: 'Sambandið',
         items: [
-          { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', icon: 'users' },
+          { type: 'member', label: 'Félagsmenn', create: 'Nýr félagsmaður', empty: 'Engir félagsmenn ennþá.', icon: 'users' },
           { type: 'board', label: 'Stjórn', singleton: true },
           { type: 'contact', label: 'Tengiliðaupplýsingar', singleton: true },
         ],
