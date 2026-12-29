@@ -12,19 +12,19 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 
 ## Where it stands, and where it resumes
 
-**Resumed on 2026-12-29 (decision 114).** Production runs the release of increment 4 (`git log -1 origin/production`).
+**Increments 1 to 6 are released; nothing of increment 7 or later is begun, prepared or branched.** Einar resumed the programme on 2026-12-29 for increments 5 and 6 and the friction record (decision 114), released them the same day, and said: "Do not begin increment 7 until explicitly authorized." Production runs that release (`git log -1 origin/production`).
 
-**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides) and 4 (mail and the studio's desk); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
-
-**Built, integrated and reviewed, not released:** increment 5 (Finding: ST-06, NV-02, NV-03, NV-04, NV-05), increment 6 (Copy, safety and history: WR-10, WR-12, WR-13's second half, WR-16, TM-09) and the friction record (SV-10). They were built side by side and land as one change with seven migrations (`20261230100000` to `20261230120000`), on Einar's rulings in decision 114. The release is his to approve.
+**Released:** increments 1 (small things), 2 (links in text), 3 (the form that guides), 4 (mail and the studio's desk), and 5 and 6 with the friction record (finding; copy, safety and history); each has its row under "Shipped initiatives" in [history.md](../history.md) and its verification row there.
 
 **Increments 7 to 11 are not authorized:** each starts at his word.
 
-**Left open by increments 0 to 4,** none of it begun:
+**Left open by increments 0 to 6,** none of it begun:
 
 | What | State | Waits on |
 |---|---|---|
-| **SV-10, the friction record** | Built with increments 5 and 6 after the ruling (decision 114): one table that names no tenant, one function for editors' sessions, the CLI's `friction` command | The release of increments 5 and 6 |
+| **The friction record's figures** (SV-10) | Released and counting since 2026-12-29; not read yet | Einar runs `friction` ([operations.md](../operations.md), section 13) |
+| **Letters stored in decomposed form are not found by the search** (increment 5) | Recorded in [status.md](../status.md), open issues; a fix was built and withdrawn | A fix of its own, for titles, texts and files together |
+| **`confirmOnCopy` on clients' fields** (increment 6) | Only `demo` marks any; a client's prices or names kept as plain text are not asked about in a copy | A client's model, read per client |
 | **`publish_mail` and `help_request`** | Built and deployed, **both off** (no row in `cms.feature_switches`). Turning one on is [operations.md](../operations.md), section 12 | Einar's word for each. In order: SendGrid's sending limit and where a request's words are held and processed, both his; then the switch on `demo`; then a mail seen to arrive there; then any other tenant |
 | **A mail actually delivered** | Never seen: every run used a stand-in for the mail service. Nor has the form in „Hjálp“ been tried on the hosted project. Neither can be, with its switch off | The switches, on `demo` first |
 | **SV-11 and MD-04's phone test** (increment 0) | Not done | Einar's time: the session at DLD, and three photos from an iPhone |
@@ -32,7 +32,7 @@ How the approved opportunities in [opportunities.md](../opportunities.md) are bu
 | **A click on „Birta“ before the page is ready is lost** | An existing defect, found while explaining a browser spec in increment 4, on production before it too. Recorded in [status.md](../status.md), open issues; not changed | A fix of its own, at Einar's word |
 | **Safari's engine and a replaced picture in a text** (increment 2) | Recorded in [status.md](../status.md), open issues | A try in real Safari before LABAK's editors are invited |
 
-**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all four increments ([status.md](../status.md), "To verify when the occasion comes").
+**Not tried anywhere but Playwright's engines:** real Safari and Firefox, a real phone, a screen reader, for all six increments ([status.md](../status.md), "To verify when the occasion comes").
 
 ## In short
 
@@ -97,8 +97,8 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 | 2 | Links in text | Refinement | **Released 2026-12-29.** WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
 | 3 | The form that guides | Refinement | **Released 2026-12-29.** WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
 | 4 | Mail and the studio's desk | Extension | **Released 2026-12-29,** its two switches off. SV-01, SV-02, SV-04. SV-10 was built afterwards, with increments 5 and 6 | M–L | First migrations; two Guarantees | B |
-| 5 | Finding | Extension | **Built, not released.** NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
-| 6 | Copy, safety and history | Extension | **Built, not released.** With SV-10. WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
+| 5 | Finding | Extension | **Released 2026-12-29.** NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
+| 6 | Copy, safety and history | Extension | **Released 2026-12-29,** with SV-10. WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
 | 7 | Images and files | Extension | MD-01, MD-02, MD-05, MD-07, MD-09, MD-12 (editor's half), SI-09; MD-03 prepared | XL | Batch publishing | A |
 | 8 | People and the start page | Extension | PP-04, PP-05, PP-06, PP-07, PP-10, NV-07, TM-03, TM-04 | L | Four tables; a design round | A |
 | 9 | Scheduling | New | TM-01, TM-02, TM-10 | XL | The draft lock; a read-only form | B |
@@ -129,22 +129,11 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 5. Finding
 
-**Built, integrated with increment 6 and the friction record, and reviewed; not released** ("Where it stands" above). As built: „Færslur sem vísa hingað“ lists references only; the search text is one stored column, matched in lower case by substring, through one function that checks membership first; ⌘K's „Birta“ opens the publishing panel and never publishes. Letters stored in decomposed form are not found ([status.md](../status.md), open issues).
-
-- **ST-06** is a thin read over what the trash already computes.
-- **NV-02 and NV-05:** sorting on the server, since Icelandic order needs a collation the database must be shown to have; paging as the library does it; the picker's search moved to the server.
-- **NV-03:** recent entries from "last saved by me" (no new storage), files from the library's existing search text, and a registry of actions with synonyms. An action applies to the open entry and opens its existing confirmation.
-- **NV-04:** `cms.draft_text`, filled by a trigger as the references are; plain substring matching; the snippet cut in the database. No trigram index, no `tsvector`.
-
-Three migrations on one integration branch. **Probe first:** the text walker's cost on every autosave, on a 1 MB nested document and 3,000 seeded entries.
+**Released and closed, 2026-12-29,** with increment 6 and the friction record: [history.md](../history.md), "Shipped initiatives". What it left open is in "Where it stands" above and in [status.md](../status.md).
 
 ### 6. Copy, safety and history
 
-**Built, integrated with increment 5 and the friction record, and reviewed; not released** ("Where it stands" above). As built: a new entry's form opens at an address of its own and the entry is made at the first thing written; a copy is always an unpublished draft and asks before it is published with something not looked over; each replaced draft is kept seven days as a row of its own; what was left unsaved is said at the next visit as surely as a fresh read of the draft shows.
-
-Creation deferred to the first keystroke (WR-12), which „Afrita færslu“ then builds on. The copy lists its dates and numbers by field kind, fields the module marks, and one "check this text" for each rich text, since names and prices inside prose cannot be found by kind; what is unconfirmed is stored beside the entry, not in its content. **The safety copy covers every path that destroys a saved draft (WR-16),** not the restore alone. When the increment opens, every writer of `cms.drafts` is listed and each is judged by one question: can it replace content that an editor saved and has no other way back to? Known candidates: a restore (`api.restore_draft`), the conflict flow when one editor's version overwrites what a colleague saved, a draft brought to a new schema version by a transform that drops content, and the server-side rewrite that „Skipta um skrá“ makes (increment 7). The copy is taken in the database, in the same transaction as the write, so that no path can forget it; it is aged out on read. Whether one copy per entry is still enough with several paths writing it is decided then. „Á vefnum frá…“ from the confirmations already recorded: many versions will honestly show nothing. The close-time save through a small endpoint, with the autosave rework.
-
-Two or three migrations; security review; the session boundary for the new endpoint.
+**Released and closed, 2026-12-29,** with increment 5 and the friction record: [history.md](../history.md), "Shipped initiatives". The rule its reviews arrived at for what was left unsaved is in [architecture.md](../architecture.md) §5.5, and Einar's ruling that the silent first-save failure is not reopened in decision 114's addendum.
 
 ### 7. Images and files
 
@@ -221,9 +210,8 @@ The existing rules, applied by risk; nothing added.
 
 ### Now
 
-1. **The release of increments 5 and 6 and the friction record:** how they look, their copy, the wording of the amended Guarantees, and the approval to deploy.
-2. **Whether increment 7 starts,** and any later one.
-3. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
+1. **Whether increment 7 starts,** and any later one.
+2. **The two switches:** SendGrid's limit and where a help request's words are held; then a switch on `demo`, a mail seen to arrive there, and only then another tenant.
 4. **SV-11:** arrange the session at DLD.
 5. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
 
