@@ -71,7 +71,7 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 | 0 | Evidence | — | SV-11 and MD-04's phone test are left; OB-06 and OB-07 are closed | S | Einar's time | — |
 | 1 | Small things | Refinement | **Released 2026-12-29.** OB-01 to OB-05, WR-07, WR-08, WR-13 (first half), WR-14, NV-01, MD-08, ST-02, ST-05, PP-12 | M | — | A |
 | 2 | Links in text | Refinement | **Released 2026-12-29.** WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
-| 3 | The form that guides | Refinement | WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
+| 3 | The form that guides | Refinement | **Released 2026-12-29.** WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
 | 4 | Mail and the studio's desk | Extension | SV-01, SV-02, SV-04; SV-10 once its ruling is given | M–L | First migrations; two Guarantees | B |
 | 5 | Finding | Extension | NV-02, NV-03, NV-04, NV-05, ST-06 | L | Search across rows; security review | B |
 | 6 | Copy, safety and history | Extension | WR-10, WR-12, WR-13 (second half), WR-16, TM-09 | L | Autosave and creation reworked | A |
@@ -95,13 +95,7 @@ Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 
 
 ### 3. The form that guides
 
-Two steps on one branch, since both live in the form.
-
-- **Options, help and notices (F1):** a help line under any field and help that depends on a sibling's value, written with the client-shaped words (SI-07); the counter and soft target; format notices and rules across fields; the too-small-picture notice.
-- **Pasted text is kept wherever that is practical (WR-03).** Today a length limit binds the draft as well as the publication (`packages/schema/src/fields/text.ts`), which is why the input cuts. The direction: the limit moves to publishing, as "must not be empty" already is. A draft then keeps text that is too long, up to a generous bound of its own; the field marks how much is over, and the readiness line names it. Where a hard limit must stay (a value kept in a column with a limit of its own, such as a file's alt text), the editor is shown what did not fit and can copy it. Whether loosening the draft's limit needs anything of stored content or of `check:schema` is the first thing checked.
-- **Readiness and safety (F2, F3):** „3 atriði vantar til að birta“ from the publish validator, returned with each save; `XX` marked and asked about before publishing; undo beside what was removed; one field restored from a past version.
-
-No migration; the schema changes are additive and change no snapshot. Moving the validator's issue mapping out of `privileged/` touches the boundary's lint rule and gets a review. The largest cost is copy: help written "only where an editor could plausibly hesitate", per client, approved in one batch.
+**Released and closed, 2026-12-29:** [history.md](../history.md), "Shipped initiatives". Left for later, each when a client's fields call for it: a picture's smallest size and a rule between dates in a client's module (the notices are built; only `demo` names any). Einar's choices recorded on #280: notices never refuse; only „XX“ standing alone is asked about; a postal address has no check; clearing a date or a choice has no undo.
 
 ### 4. Mail and the studio's desk
 
