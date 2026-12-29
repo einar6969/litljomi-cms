@@ -1,6 +1,6 @@
 # Phase V: the implementation programme
 
-**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 are authorized** as the first scope; 5 to 11 each start at his word.
+**Status: approved by Einar, 2026-12-29,** in its structure and sequencing. **Increments 0 to 4 are authorized** as the first scope; 5 to 11 each start at his word. **Increment 1 was released on 2026-12-29;** increment 2 is in review.
 
 His words on the scope: "I approve increments 0–4 as the initial implementation scope, subject to the relevant unresolved rulings and our established design, review and deployment approval requirements." So nothing here replaces a ruling that is still open (the five below), his look at visual work, his approval of copy, a review the boundary calls for, or his authorization of a deploy. And: "Keep the smaller implementation decisions until their respective increments arise, rather than resolving everything upfront."
 
@@ -68,8 +68,8 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 
 | # | Increment | Kind | Records | Size | Driver | Lane |
 |---|---|---|---|---|---|---|
-| 0 | Evidence | — | SV-11, OB-06, OB-07, and MD-04's phone test | S | Einar's time | — |
-| 1 | Small things | Refinement | OB-01 to OB-05, WR-07, WR-08, WR-13 (first half), WR-14, NV-01, MD-08, ST-02, ST-05, PP-12 | M | One copy batch, one look | A |
+| 0 | Evidence | — | SV-11 and MD-04's phone test are left; OB-06 and OB-07 are closed | S | Einar's time | — |
+| 1 | Small things | Refinement | **Released 2026-12-29.** OB-01 to OB-05, WR-07, WR-08, WR-13 (first half), WR-14, NV-01, MD-08, ST-02, ST-05, PP-12 | M | — | A |
 | 2 | Links in text | Refinement | WR-01, WR-02, MD-06 | M | The four safety conditions of linking | A |
 | 3 | The form that guides | Refinement | WR-03, WR-04, WR-05 (in the form), WR-06, WR-15, WR-17, TM-13, MD-13, SI-07 | L | Fifteen field renderers; the help texts | A |
 | 4 | Mail and the studio's desk | Extension | SV-01, SV-02, SV-04; SV-10 once its ruling is given | M–L | First migrations; two Guarantees | B |
@@ -83,16 +83,13 @@ Sizes are relative: **S** a couple of days, **M** up to a week, **L** one to thr
 
 ### 0. Evidence
 
-Starts now and blocks nothing. SV-11, one watched session at DLD, is Einar's to arrange, and what it shows should be allowed to reorder increments 3 to 8. OB-06 is one look at DLD's list in an ordinary browser. OB-07 is typing `## ` in a real browser, and a test: the input rules are on, so it is probably not a defect. MD-04's phone test (outside the 58, but an hour) also tells MD-09 whether a phone photo's credit and caption survive.
+Blocks nothing. **Done, 2026-12-29:** OB-06 and OB-07 are not defects (DLD's 58 thumbnails load; Markdown-style typing converts, and a browser test holds it). **Left, both Einar's:** SV-11, one watched session at DLD, and what it shows should be allowed to reorder increments 3 to 8; and MD-04's phone test (outside the 58, but an hour), which also tells MD-09 whether a phone photo's credit and caption survive.
 
 ### 1. Small things
 
-No migration, no Guarantee, no package change. The five fixes, dates in the site's zone (a constant: Reykjavik) with how far away each is, a save when the tab hides and a warning while one is pending, ⌘S and „?“, „Færa efst“ and „Færa í sæti…“, paste a picture, the copy and share buttons, and „Tölfræði“ by title with sources grouped.
+**Released 2026-12-29** (production `b71e9c04`, no migration): what it holds is in the editor changelog, and what was checked in [history.md](../history.md), "What was verified, and where". The password rules are in force on the hosted project since the same day (decision 113.8; [environment.md](../environment.md), section 2).
 
-- **ST-05 shows no figure that grouping made wrong.** Umami gives a visitor count per referring host, and one visitor can arrive by two hosts of one service, so a sum can overstate. A group therefore carries a figure only when it is exact: one that Umami counted for the group as a whole, or one that adds up without counting anyone twice. Where neither can be had within the five requests a period costs (decision 101), the hosts are gathered under one plain name with each host's own figure beneath it, and the group has no total. Which of these applies is settled by reading what Umami's figure counts, before the view is built.
-
-- OB-05's premise needs correcting in the wording: the sentence appears only after retries are exhausted, so the honest text says nothing more happens by itself.
-- **PP-12 is its own pull request** with a security review: the code first (the leaked-password message; `weak_password` read by its reason), then Einar changes Auth's setting. The leaked check is a hosted setting and cannot be tried locally.
+**Left of it:** the part of the sign-in verification that needs a person to set and type passwords (environment.md section 4, S5 to S7, S9a, S9c and S10), run by Einar or closed on his word; and the second half of WR-13, which is in increment 6.
 
 ### 2. Links in text
 
@@ -208,8 +205,8 @@ The existing rules, applied by risk; nothing added.
 ### Now
 
 1. **SV-11:** arrange the session at DLD.
-2. **OB-06:** one look at DLD's list in an ordinary browser.
-3. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
+2. **MD-04's phone test,** when convenient: a photo from an iPhone's picker, one from Files, one sent to a Mac first.
+3. **The sign-in checks that need a person** (S5 to S7 and S10 of environment.md section 4), or his word that the partial run is enough.
 4. **The ruling on the friction record** (the second row below), which is all that holds SV-10.
 
 ### Five changes beyond what decision 113 named
@@ -230,7 +227,6 @@ Kept until each increment opens, at Einar's word; nothing in this table is settl
 
 | # | Question | Recommendation |
 |---|---|---|
-| 1 | PP-12: the minimum length | 10 characters |
 | 2 | WR-02: link only to types with a page of their own? | Yes; single pages later, if asked for |
 | 3 | WR-06: does a rule across fields notify or refuse? | Notify, as formats do; nothing already published is blocked |
 | 5 | ST-06: entries that refer to this one, or also the pages that show it? | References first; pages need each module to declare them |
