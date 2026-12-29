@@ -93,6 +93,17 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByText(t.search.creates)).toBeVisible();
     },
   },
+  // „Hjálp“ with the request form (SV-01, the switch `help_request` on): opened from the start page's own
+  // line, which is there at both widths, with a few words written and nothing sent.
+  'help-request': {
+    path: '',
+    open: async (page) => {
+      await page.getByRole('button', { name: t.home.helpLink }).click();
+      const form = page.getByTestId('help-request');
+      await form.getByLabel(t.app.helpDialog.request.label).fill('Myndin á forsíðunni birtist ekki eftir að ég birti hana.');
+      await expect(form.getByRole('button', { name: t.app.helpDialog.request.send })).toBeEnabled();
+    },
+  },
   list: { path: '/project' },
   // NV-01: the menu of „Færa efst“ and „Færa í sæti…“ on a row of a hand-ordered list, the dialog that
   // asks for the place, and the same menu on the image cards (at 375 px, on the picture's corner).

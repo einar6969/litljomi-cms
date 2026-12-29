@@ -20,7 +20,8 @@ import { closeAll, ownerQuery, withTx } from '../src/sql.ts';
 // overview's longest message in design.spec.ts; send-again <on|off>, the switch `send_again` for the demo
 // tenant alone on the local stack, for „Reyna aftur“ in publish.spec.ts (stage 6);
 // set-switch <slug>:<feature>:<on|off>, a tenant's row of
-// stage 6's switches (stage6.spec.ts); look-stage6 <on|off> and age-file-change <asset>, the pictures of
+// stage 6's switches (stage6.spec.ts) or of the „Hjálp“ dialog's form (help-dialog.spec.ts);
+// clear-help-requests <slug>, the tenant's record of requests for help, so that a rerun starts within the limits; look-stage6 <on|off> and age-file-change <asset>, the pictures of
 // stage 6 (e2e/look): the workspace tenant's site and switches, and a change to a file five minutes old;
 // look-history <json>, the pictures of stage 7 (e2e/look): a history and a diary with every kind of line.
 
@@ -158,15 +159,25 @@ const steps: Record<string, (arg?: string) => Promise<unknown>> = {
     return { email };
   },
 
-  // A tenant's row of one of stage 6's switches. Only these two, and never a row for all tenants.
+  // A tenant's row of one of stage 6's switches, or of the form in the „Hjálp“ dialog (SV-01). Only these
+  // three, and never a row for all tenants.
   async 'set-switch'(arg = '') {
     const [slug, feature, state] = arg.split(':');
-    if (!slug || (feature !== 'shared_releases' && feature !== 'asset_undo') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo>:<on|off>');
+    if (!slug || (feature !== 'shared_releases' && feature !== 'asset_undo' && feature !== 'help_request') || (state !== 'on' && state !== 'off')) throw new Error('set-switch needs <slug>:<shared_releases|asset_undo|help_request>:<on|off>');
     const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
     if (!tenant) throw new Error(`no tenant ${slug}`);
     await ownerQuery('delete from cms.feature_switches where tenant_id = $1 and feature = $2', [tenant.id, feature]);
     if (state === 'on') await ownerQuery('insert into cms.feature_switches (feature, tenant_id) values ($1, $2)', [feature, tenant.id]);
     return { [feature]: state === 'on' };
+  },
+
+  // The record of a tenant's requests for help and their receipts (cms.editor_mails), on the local stack:
+  // the limits count it for an hour and a day, so a spec that sends requests clears it first.
+  async 'clear-help-requests'(slug = '') {
+    const [tenant] = await ownerQuery<{ id: string }>('select id from cms.tenants where slug = $1', [slug]);
+    if (!tenant) throw new Error(`no tenant ${slug}`);
+    const removed = await ownerQuery(`delete from cms.editor_mails where tenant_id = $1 and kind in ('help_request', 'help_receipt') returning id`, [tenant.id]);
+    return { cleared: removed.length };
   },
 
   // The pictures of stage 6: the workspace tenant (dld) with an active site, so that what its published

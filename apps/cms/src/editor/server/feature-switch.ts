@@ -3,9 +3,10 @@ import type { SupabaseClient } from '@/lib/supabase/types';
 
 /**
  * The switches the editor asks about: names in `cms.feature_switches`
- * (supabase/migrations/20261220100000_feature_switches.sql; decision 107, point 10).
+ * (supabase/migrations/20261220100000_feature_switches.sql; decision 107, point 10), and
+ * `help_request`, the form in the „Hjálp“ dialog (20261229120000_editor_mail.sql; decision 113, point 3).
  */
-export type Feature = 'shared_releases' | 'send_again' | 'asset_undo';
+export type Feature = 'shared_releases' | 'send_again' | 'asset_undo' | 'help_request';
 
 /**
  * Whether a feature is on for the tenant, asked with the editor's own session through

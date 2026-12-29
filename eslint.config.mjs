@@ -63,6 +63,12 @@ const PEOPLE_ONLY_MESSAGE = 'The start page and its activity route may import on
 const privilegedExceptPeoplePaths = [
   { regex: `(^#?|${SEP})privileged($|\\\\|/(?!editors/people-route(\\.ts)?$))`, message: PEOPLE_ONLY_MESSAGE },
 ];
+// A request for help (SV-01; decision 113.3): the „Hjálp“ dialog's server action imports one entry,
+// `privileged/mail/help-route`, which mails Litljómi for the signed-in editor.
+const HELP_ONLY_MESSAGE = 'The help actions may import only privileged/mail/help-route from privileged/.';
+const privilegedExceptHelpPaths = [
+  { regex: `(^#?|${SEP})privileged($|\\\\|/(?!mail/help-route(\\.ts)?$))`, message: HELP_ONLY_MESSAGE },
+];
 // Alias forms covered: `@/`, `~/`, `#` (subpath imports), relative and bare specifiers.
 // The registry is exempt only when `registry` (optionally with an extension) is the last segment,
 // so `registry.x/../labak`, `registry/..` or any `..` after `modules/` is still forbidden.
@@ -209,6 +215,7 @@ const privilegedExceptTrash = boundary(privilegedExceptTrashPaths);
 const privilegedExceptEditors = boundary(privilegedExceptEditorsPaths);
 const privilegedExceptPublishers = boundary(privilegedExceptPublishersPaths);
 const privilegedExceptPeople = boundary(privilegedExceptPeoplePaths);
+const privilegedExceptHelp = boundary(privilegedExceptHelpPaths);
 const modules = boundary(modulePaths);
 const apps = boundary(appPaths);
 const editor = boundary(editorPaths);
@@ -318,6 +325,11 @@ export default tseslint.config(
   {
     files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/page.tsx', 'apps/cms/src/app/(editor)/t/\\[tenant\\]/account/activity/route.ts'],
     rules: rulesOf(secret, privilegedExceptPeople, modules, supabase, integrationTests),
+  },
+  // SV-01: the „Hjálp“ dialog's server action may import its entry from privileged/ (the request's mail).
+  {
+    files: ['apps/cms/src/app/(editor)/t/\\[tenant\\]/help-actions.ts'],
+    rules: rulesOf(secret, privilegedExceptHelp, modules, supabase, integrationTests),
   },
   // Decision 95: the route that names a history's publishers.
   {

@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import sharp from 'sharp';
 import { t } from '../../src/i18n/is';
-import { ageFileChange, arrangeWorkspace, lookHistory, lookStage6 } from '../support/console-admin';
+import { ageFileChange, arrangeWorkspace, lookHistory, lookStage6, setSwitch } from '../support/console-admin';
 import { apiRows, editorHeadersOf } from '../support/editor-api';
 import { requireLoopback, SUPABASE_URL } from '../support/local';
 import { PERSONA_PASSWORD } from '../support/personas';
@@ -80,6 +80,8 @@ test('content', async ({ page }) => {
   // done, so no release is built towards it; and three changes no release has read: two on their way,
   // one not seen on the site five minutes after it was made. The teardown turns them off.
   await lookStage6(true);
+  // The form in „Hjálp“ (SV-01), for its picture; nothing is sent.
+  await setSwitch('dld', 'help_request', true);
   const caption = (i: number, text: string) =>
     rpc('save_asset_details', { p_asset_id: assets[i]!.id, p_focal_x: null, p_focal_y: null, p_default_alt: i % 2 ? null : 'Hæðir og himinn', p_caption: text, p_credit: 'Dagný Land Design' });
   await caption(0, 'Torgið við höfnina, horft til norðurs');

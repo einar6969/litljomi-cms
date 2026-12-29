@@ -634,6 +634,32 @@ describe("the start page's names exception", () => {
   });
 });
 
+// SV-01 (decision 113.3): the „Hjálp“ dialog's server action may import privileged/mail/help-route alone:
+// not the mail functions themselves, which take the secret-key client, nor any other entry.
+describe('the request for help exception', () => {
+  const ENTRY = `import { x } from '@/privileged/mail/help-route'`;
+  const PATH = 'apps/cms/src/app/(editor)/t/[tenant]/help-actions.ts';
+  it('lets the action import the entry, and nothing else privileged', async () => {
+    expect(await ruleIds(PATH, ENTRY)).toEqual([]);
+    for (const other of ['admin-client', 'mail/help', 'mail/editor-mail', 'mail/due', 'editors/editors-route', 'editors/editors', 'trash/purge-route', 'mail/help-route/../../admin-client']) {
+      expect(await ruleIds(PATH, `import { x } from '@/privileged/${other}'`), other).toEqual([IMPORT]);
+    }
+    expect(await ruleIds(PATH, `import('@/privileged/admin-client')`)).toEqual([RESTRICTED_SYNTAX]);
+    expect(await ruleIds(PATH, `const k = process.env.SUPABASE_SECRET_KEY`)).toEqual([RESTRICTED_SYNTAX]);
+    expect(await ruleIds(PATH, `import { createClient } from '@supabase/supabase-js'`)).toEqual([IMPORT]);
+  });
+  it.each([
+    'apps/cms/src/ui/HelpRequest.tsx',
+    'apps/cms/src/ui/HelpDialog.tsx',
+    'apps/cms/src/app/(editor)/t/[tenant]/layout.tsx',
+    'apps/cms/src/app/(editor)/t/[tenant]/editor-actions.ts',
+    'apps/cms/src/app/(editor)/t/x/help-actions.ts',
+    'apps/cms/src/app/error.tsx',
+  ])('does not cover %s', async (path) => {
+    expect(await ruleIds(path, ENTRY)).toEqual([IMPORT]);
+  });
+});
+
 // Decision 35 (Task 19): triggerWorker lives outside privileged/, in lib/, so the editor's publish
 // action can call it. It needs no Supabase credentials, and lib/ (outside lib/supabase) gets no
 // exception: privileged/, the secret key and Supabase libraries stay forbidden there.

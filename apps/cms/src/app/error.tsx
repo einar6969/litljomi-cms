@@ -8,9 +8,11 @@ import { Wordmark } from '@/ui/Wordmark';
 /**
  * Shown in place of a page whose server or client code failed (M2-19): without it the editor
  * would see the framework's own English error page. The error itself is logged where it happened
- * and is not shown, since its message is for the platform, not the editor.
+ * and is not shown, since its message is for the platform, not the editor. Under the button, the address
+ * to write to when trying again does not help: the page has no tenant, so no form.
  */
 export default function ErrorPage({ reset }: { error: Error & { digest?: string }; reset: () => void }) {
+  const [before, after] = t.error.contact.split('{netfang}');
   return (
     <div className="msg">
       {/* A client component has no `metadata`: React puts the title in the document's head. */}
@@ -24,6 +26,11 @@ export default function ErrorPage({ reset }: { error: Error & { digest?: string 
         <Button variant="ink" onClick={() => reset()}>
           {t.error.retry}
         </Button>
+        <p className="text-muted">
+          {before}
+          <a href={`mailto:${t.app.helpEmail}`}>{t.app.helpEmail}</a>
+          {after}
+        </p>
       </main>
     </div>
   );

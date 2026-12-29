@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { linkButtonClasses } from './Button';
 import { Dialog } from './Dialog';
+import { HelpRequestForm } from './HelpRequest';
 import { Icon } from './Icon';
 import { useShell } from './Shell';
 
@@ -77,6 +78,8 @@ function HelpDialogBody({ trigger, onClose }: { trigger: RefObject<HTMLButtonEle
       {() => (
         <div className="help-dialog-body">
           <p id={bodyId}>{d.body}</p>
+          {/* Inside a tenant whose switch is on: a request sent from here (SV-01). Otherwise nothing. */}
+          <HelpRequestForm />
           <div className="help-dialog-address">
             <code ref={address}>{email}</code>
             <button type="button" className="icbtn" aria-label={d.copy} title={d.copy} onClick={() => void copy()}>

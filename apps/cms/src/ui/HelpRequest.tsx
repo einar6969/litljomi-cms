@@ -1,0 +1,104 @@
+'use client';
+
+import { createContext, Suspense, use, useContext, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react';
+import { t } from '@/i18n/is';
+import { HELP_TEXT_MAX, type HelpRequest, type HelpResult } from '@/lib/help-request';
+import { Button } from './Button';
+import { Field, fieldErrorId, fieldHelpId } from './Field';
+
+/**
+ * The request for help inside the „Hjálp“ dialog (SV-01; decision 113, point 3): a few words, sent to
+ * Litljómi with the page they were written on. It is offered only inside a tenant whose switch
+ * `help_request` is on: the tenant's layout asks once, with the editor's own session, and hands the answer
+ * down as a promise, so no page waits for it. Anywhere else, and until that answer is yes, the dialog is
+ * as it was: the address to copy or write to, which stays under the form as the other way.
+ */
+type Offer = {
+  /** Whether the form is offered: the layout's answer, still on its way or settled. Never rejects. */
+  offered: Promise<boolean> | boolean;
+  /** The tenant's server action, bound to the tenant by the layout. */
+  send: (request: HelpRequest) => Promise<HelpResult>;
+};
+
+const HelpRequestContext = createContext<Offer | null>(null);
+
+/** Around a tenant's pages (its layout): what `HelpRequestForm` reads wherever the dialog is opened from. */
+export function HelpRequests({ offered, send, children }: Offer & { children: ReactNode }) {
+  const offer = useMemo(() => ({ offered, send }), [offered, send]);
+  return <HelpRequestContext.Provider value={offer}>{children}</HelpRequestContext.Provider>;
+}
+
+/** The form, or nothing: outside a tenant, with the switch off, and while the answer is still on its way. */
+export function HelpRequestForm() {
+  const offer = useContext(HelpRequestContext);
+  if (offer === null) return null;
+  return (
+    <Suspense fallback={null}>
+      <Offered offer={offer} />
+    </Suspense>
+  );
+}
+
+function Offered({ offer }: { offer: Offer }) {
+  const on = typeof offer.offered === 'boolean' ? offer.offered : use(offer.offered);
+  return on ? <Form send={offer.send} /> : null;
+}
+
+type State = 'writing' | 'sending' | 'sent' | 'failed' | 'rate_limited';
+
+function Form({ send }: { send: Offer['send'] }) {
+  const r = t.app.helpDialog.request;
+  const id = useId();
+  const [text, setText] = useState('');
+  const [state, setState] = useState<State>('writing');
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (state === 'sending' || text.trim() === '') return;
+    setState('sending');
+    let result: HelpResult;
+    try {
+      result = await send({ text, path: window.location.pathname, width: window.innerWidth, height: window.innerHeight });
+    } catch {
+      result = { ok: false, code: 'error' };
+    }
+    if (result.ok) {
+      setText('');
+      setState('sent');
+    } else setState(result.code === 'rate_limited' ? 'rate_limited' : 'failed');
+  }
+
+  if (state === 'sent') {
+    return (
+      <p className="help-request-sent" role="status" data-testid="help-request-sent">
+        {r.sent}
+      </p>
+    );
+  }
+  // What went wrong is said in place, and the words stay in the box.
+  const error = state === 'failed' ? r.failed : state === 'rate_limited' ? r.rateLimited : undefined;
+  return (
+    <>
+      <form className="help-request" onSubmit={(event) => void submit(event)} data-testid="help-request">
+        <Field label={r.label} htmlFor={id} help={r.attached} error={error}>
+          <textarea
+            id={id}
+            rows={4}
+            maxLength={HELP_TEXT_MAX}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              if (state !== 'sending') setState('writing');
+            }}
+            aria-describedby={error === undefined ? fieldHelpId(id) : `${fieldHelpId(id)} ${fieldErrorId(id)}`}
+            aria-invalid={error === undefined ? undefined : true}
+          />
+        </Field>
+        <Button type="submit" variant="ink" disabled={state === 'sending' || text.trim() === ''}>
+          {state === 'sending' ? r.sending : r.send}
+        </Button>
+      </form>
+      <p className="help-request-or">{r.or}</p>
+    </>
+  );
+}

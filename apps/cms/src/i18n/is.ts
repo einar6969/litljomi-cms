@@ -23,6 +23,19 @@ export const is = {
       copy: 'Afrita netfang',
       copied: 'Netfang afritað', // DRAFT, not given by Einar
       close: 'Loka', // DRAFT, not given by Einar
+      // Phase V, increment 4 (DRAFT until Einar approves the batch), SV-01: the request sent from the
+      // dialog, shown only where the switch `help_request` is on. `attached` says what goes with it;
+      // `or` stands over the address, which stays as the other way.
+      request: {
+        label: 'Lýstu því sem þig vantar aðstoð við',
+        attached: 'Slóð síðunnar sem þú ert á, vafrinn og stærð gluggans fylgja með.',
+        send: 'Senda beiðni',
+        sending: 'Sendi…',
+        sent: 'Beiðnin er komin til Litljóma. Svarið berst þér í tölvupósti.',
+        failed: 'Ekki tókst að senda beiðnina. Reyndu aftur eða sendu tölvupóst á netfangið hér að neðan.',
+        rateLimited: 'Of margar beiðnir í bili. Sendu tölvupóst á netfangið hér að neðan.',
+        or: 'Eða sendu tölvupóst:',
+      },
     },
     menu: 'Valmynd',
     closeMenu: 'Loka valmynd',
@@ -1349,6 +1362,9 @@ export const is = {
     title: 'Eitthvað fór úrskeiðis',
     body: 'Ekki tókst að sýna síðuna. Breytingar sem höfðu verið vistaðar eru óhultar. Reyndu aftur eftir augnablik.',
     retry: 'Reyna aftur',
+    // Phase V, increment 4 (DRAFT until Einar approves the batch): where to turn when it does not pass.
+    // `{netfang}` is `app.helpEmail`, as a link.
+    contact: 'Ef þetta lagast ekki geturðu sent tölvupóst á {netfang}.',
   },
 } as const;
 
