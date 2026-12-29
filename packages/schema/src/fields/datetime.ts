@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 
-export interface DateTimeOptions {
+export interface DateTimeOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
 }
@@ -32,6 +32,7 @@ export function datetime(o: DateTimeOptions): FieldKind<string, string> {
     kind: 'datetime',
     label: o.label,
     required,
+    ...displayOf('datetime', o),
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),
     project: (v) => v ?? null,

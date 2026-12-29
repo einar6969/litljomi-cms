@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { definedOnly, draftOf, publishOf, type FieldKind, type FieldOptionOverrides } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind, type FieldOptionOverrides } from '../field-kind.ts';
 
-export interface NumberOptions {
+export interface NumberOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
   /** Smallest allowed value, inclusive. */
@@ -39,6 +39,7 @@ export function number(o: NumberOptions): NumberField {
     kind: 'number',
     label: o.label,
     required,
+    ...displayOf('number', o),
     min: o.min,
     max: o.max,
     integer,

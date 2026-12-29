@@ -1,13 +1,11 @@
 import { z } from 'zod';
 import { canonicalUuid } from '@litljomi/rich-text';
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 import { resolveAsset, type PublicAsset } from '../projection.ts';
 
-export interface ImageOptions {
+export interface ImageOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
-  /** Help text the editor shows under the field's label (`FieldKind.help`). */
-  help?: string;
   /**
    * The shapes the site cuts the image to, the main one first: the editor shows the image in the
    * first one, and all of them beside its focal point. Only for a place where the site crops as the
@@ -21,6 +19,14 @@ export interface ImageOptions {
    * field is empty.
    */
   slot?: ImageSlot;
+  /**
+   * The smallest picture that looks right in this place, in pixels of the file itself: the widest
+   * (and tallest) the site ever draws it, on a dense screen too. A smaller file gets a notice at the
+   * field, which informs and never blocks. Measured on the site, as `frames` are: `frames` are shapes,
+   * not sizes. For the editor only, as they are.
+   */
+  minWidth?: number;
+  minHeight?: number;
 }
 
 /** One shape the site cuts an image to: its name in the editor („Tölva“), its width and its height. */
@@ -40,7 +46,7 @@ export interface ImageSlot {
   remove?: string;
 }
 
-export type ImageField = FieldKind<ImageValue, PublicAsset> & { frames?: readonly ImageFrame[]; slot?: ImageSlot };
+export type ImageField = FieldKind<ImageValue, PublicAsset> & { frames?: readonly ImageFrame[]; slot?: ImageSlot; minWidth?: number; minHeight?: number };
 
 /** `{ _ref, _kind: 'asset', alt }`: an asset reference with the alt text for this use (spec §4.3, §5.1). */
 export type ImageValue = { _ref: string; _kind: 'asset'; alt: string };
@@ -55,7 +61,10 @@ const base = imageValueSchema;
 
 const blank = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
 
-function assertDisplay({ frames, slot }: ImageOptions): void {
+function assertDisplay({ frames, slot, minWidth, minHeight }: ImageOptions): void {
+  for (const [name, v] of [['minWidth', minWidth], ['minHeight', minHeight]] as const) {
+    if (v !== undefined && !(Number.isSafeInteger(v) && v > 0)) throw new Error(`image: ${name} is a whole number of pixels above 0`);
+  }
   if (frames !== undefined) {
     if (frames.length === 0) throw new Error('image: `frames` is empty; leave it out instead');
     for (const f of frames) {
@@ -73,7 +82,9 @@ export function image(o: ImageOptions): ImageField {
     kind: 'image',
     label: o.label,
     required,
-    ...(o.help ? { help: o.help } : {}),
+    ...displayOf('image', o),
+    ...(o.minWidth ? { minWidth: o.minWidth } : {}),
+    ...(o.minHeight ? { minHeight: o.minHeight } : {}),
     ...(o.frames ? { frames: o.frames } : {}),
     ...(o.slot ? { slot: o.slot } : {}),
     draftSchema: () => draftOf(base),

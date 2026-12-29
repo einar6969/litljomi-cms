@@ -1,17 +1,23 @@
-import { definedOnly, draftOf, publishOf, type FieldKind } from '../field-kind.ts';
+import type { ListWords } from './list.ts';
+import { definedOnly, displayOf, draftOf, publishOf, type FieldDisplayOptions, type FieldKind } from '../field-kind.ts';
 import { refSchema, type Ref } from '../ref.ts';
 import { FieldProjectionError, resolveEntry, type EntrySummary } from '../projection.ts';
 
-export interface ReferenceOptions {
+export interface ReferenceOptions extends FieldDisplayOptions {
   label: string;
   required?: boolean;
   /** The content types the reference may point to (type names of the same module), at least one. */
   to: readonly string[];
+  /**
+   * What the editor says of the entry chosen, whole, in the module's words („Velja verk“), as a list
+   * of cards takes them. Without them it speaks of „færsla“. For the editor only.
+   */
+  words?: ListWords;
 }
 
 /** `{ _ref, _kind: 'entry' }`: the standard entry reference (spec §4.3). */
 export type ReferenceValue = Ref<'entry'>;
-export type ReferenceField = FieldKind<ReferenceValue, EntrySummary> & { to: readonly string[] };
+export type ReferenceField = FieldKind<ReferenceValue, EntrySummary> & { to: readonly string[]; words?: ListWords };
 
 // The same rule as type names in codegen.ts (lower-case kebab).
 const TYPE_NAME = /^[a-z][a-z0-9]*(-[a-z0-9]+)*$/;
@@ -39,12 +45,15 @@ function targetTypes(to: readonly string[]): readonly string[] {
 export function reference(o: ReferenceOptions): ReferenceField {
   const required = o.required ?? false;
   const to = targetTypes(o.to);
+  if (o.words !== undefined && Object.values(o.words).some((word) => typeof word !== 'string' || word.trim() === '')) throw new Error('reference: a word is blank');
   const base = refSchema('entry');
   return {
     kind: 'reference',
     label: o.label,
     required,
+    ...displayOf('reference', o),
     to,
+    ...(o.words ? { words: o.words } : {}),
     draftSchema: () => draftOf(base),
     publishSchema: () => publishOf(base, required),
     project: (v, ctx) => {
