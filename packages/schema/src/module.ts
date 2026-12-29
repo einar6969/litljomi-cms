@@ -447,7 +447,10 @@ function checkAnalytics(analytics: ModuleAnalytics | undefined): void {
 const PRIVATE_MATTERS: readonly [RegExp, string][] = [
   [/[^\s@]+@[^\s@]+\.[^\s@]+/, 'an email address'],
   [/(?:\d[ -]?){7,}/, 'a telephone or identity number'],
-  [/\d[\d.,]*\s?(?:kr\b|krón|ISK\b|EUR\b|USD\b|€|\$)/i, 'a price'],
+  // The amount first („15.000 kr.“, „15 þús. kr.“), or the currency first („kr. 15.000“, „ISK 5000“, „€50“).
+  // A word that only begins or ends as a currency does is none („3 krækiber“).
+  [/\d[\d.,]*\s?(?:þús(?:und)?\.?\s?)?(?:(?:kr|ISK|EUR|USD)(?!\p{L})|krón|€|\$)/iu, 'a price'],
+  [/(?:(?<!\p{L})(?:kr\.?|krónur|ISK|EUR|USD)|€|\$)\s?\d/iu, 'a price'],
 ];
 
 /**

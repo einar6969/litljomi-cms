@@ -138,7 +138,22 @@ describe('defineModule: help', () => {
     refused('Hver breyting kostar 15.000 kr.');
     refused('Verðið er 120 EUR á mánuði.');
     refused('Þjónustan kostar 90 € á mánuði.');
-    for (const fine of ['Deilimynd er helst 1200 × 630.', 'Forsíðan sýnir 6 nýjustu fréttirnar og fréttasíðan 12 á hverri síðu.', 'Heiti má mest vera 40 stafir.', 'Sjá https://example.is/frettir á vefnum.']) {
+    refused('Verðið er 15.000 kr.');
+    refused('Þjónustan kostar kr. 15.000 á mánuði.');
+    refused('Þjónustan kostar kr 15000.');
+    refused('Þjónustan kostar kr.15.000.');
+    refused('Verðið er ISK 5000.');
+    refused('Þjónustan kostar €50 á mánuði.');
+    refused('Þjónustan kostar $ 50.');
+    refused('Þjónustan kostar 15 þús. kr.');
+    refused('Þjónustan kostar 15 þúsund krónur.');
+    for (const fine of [
+      'Forsíðan sýnir sex nýjustu fréttirnar.',
+      'Listinn sýnir 12 á hverri síðu.',
+      'Mest 40 stafir.',
+      'Uppskriftin er með 3 krækiberjum og myndin sýnir 5 krakka.',
+      'Bakkr 5 er heiti á síðu.',
+      'Deilimynd er helst 1200 × 630.', 'Forsíðan sýnir 6 nýjustu fréttirnar og fréttasíðan 12 á hverri síðu.', 'Heiti má mest vera 40 stafir.', 'Sjá https://example.is/frettir á vefnum.']) {
       expect(() => defineModule(m({ notes: [{ text: fine }] })), fine).not.toThrow();
     }
   });
