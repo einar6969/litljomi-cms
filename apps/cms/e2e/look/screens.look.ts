@@ -310,6 +310,16 @@ const SCREENS: Record<string, Screen> = {
       });
     },
   },
+  // WR-16: the drafts that something else replaced, above the versions, and one of them beside the draft.
+  'history-replaced': { path: ({ replaced }) => `/project/${replaced}`, open: openHistory },
+  'replaced-draft': {
+    path: ({ replaced }) => `/project/${replaced}`,
+    open: async (page) => {
+      const panel = await openHistory(page);
+      await panel.getByTestId('replaced-draft').first().getByRole('button').click();
+      await expect(panel.getByTestId('replaced-comparison')).toHaveAttribute('aria-busy', 'false');
+    },
+  },
   // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
   // draft, so it is the last of this project's pictures; a full run makes the project anew.
   'field-fetched': {

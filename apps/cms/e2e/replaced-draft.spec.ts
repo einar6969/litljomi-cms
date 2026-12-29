@@ -3,7 +3,7 @@
 // no version holds.
 import { t } from '../src/i18n/is';
 import { createNews } from './support/editor';
-import { closeHistory, openHistory } from './support/entry-bar';
+import { closeHistory, openHistory, untilHydrated } from './support/entry-bar';
 import { sessionState } from './support/session';
 import { expect, test } from './support/test';
 
@@ -24,6 +24,8 @@ test('„Halda minni útgáfu“ keeps the other version: it is listed, taken ba
 
   const second = await context.newPage();
   await second.goto(page.url());
+  // Text put in before React has taken over the page is seen by nobody, and WebKit is quick to get here.
+  await untilHydrated(second);
   await second.getByLabel(TITLE).fill('Annar flipi');
   await expect(second.getByRole('status')).toHaveText(t.editor.saved, SAVED);
   await page.getByLabel(TITLE).fill('Mín útgáfa');
