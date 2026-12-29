@@ -1485,55 +1485,110 @@ describe('a request that outlives the page (WR-13)', () => {
   describe('the next visit', () => {
     const TYPED = { title: 'Síðustu orðin' };
     const mark = (over: Partial<LeftUnsaved> = {}): LeftUnsaved => ({ form: 'f1', version: 3, at: AT, digest: digestOf(TYPED), ...over });
-    const visit = (mark: LeftUnsaved[], extra: Partial<ConstructorParameters<typeof AutosaveController>[0]>, later = LEFT_WAIT_MS) => {
+    const visit = async (mark: LeftUnsaved[], extra: Partial<ConstructorParameters<typeof AutosaveController>[0]>, later = LEFT_WAIT_MS) => {
       const { store: left, all } = marks(...mark);
       const onLeftUnsaved = vi.fn();
       vi.setSystemTime(Date.parse(AT) + later);
-      controllerFor(saveAnswering(), { left, onLeftUnsaved, initialData: STORED, ...extra }).start();
+      const loadLatest = vi.fn(async () => ({ ok: true as const, version: extra.initialVersion ?? 3, data: extra.initialData ?? STORED }));
+      controllerFor(saveAnswering(), { left, onLeftUnsaved, initialData: STORED, loadLatest, ...extra }).start();
+      await pause(0);
+      reads = loadLatest.mock.calls.length;
       return { said: onLeftUnsaved.mock.calls.map(([said]) => said as LeftSaid[]), kept: all().length };
     };
+    /** How often the last visit read the draft. */
+    let reads = 0;
     const lost = { said: [[{ at: AT, lost: true }]], kept: 0 };
     const unsure = { said: [[{ at: AT, lost: false }]], kept: 0 };
     const nothing = { said: [], kept: 0 };
 
-    it('says nothing when the draft holds what was typed, whoever saved it, whatever the note says was sent', () => {
-      expect(visit([mark()], { initialVersion: 4, initialData: { title: 'Síðustu orðin' } })).toEqual(nothing);
-      expect(visit([mark()], { initialVersion: 9, initialData: TYPED }, 0)).toEqual(nothing);
-      expect(visit([mark({ version: null })], { initialVersion: 4, initialData: TYPED })).toEqual(nothing);
+    it('says nothing when the draft holds what was typed, whoever saved it, whatever the note says was sent', async () => {
+      expect(await visit([mark()], { initialVersion: 4, initialData: { title: 'Síðustu orðin' } })).toEqual(nothing);
+      expect(await visit([mark()], { initialVersion: 9, initialData: TYPED }, 0)).toEqual(nothing);
+      expect(await visit([mark({ version: null })], { initialVersion: 4, initialData: TYPED })).toEqual(nothing);
     });
 
-    it('waits while the save may still be landing, and is decided at the visit after', () => {
-      expect(visit([mark()], { initialVersion: 3 }, LEFT_WAIT_MS - 1)).toEqual({ said: [], kept: 1 });
-      expect(visit([mark({ version: null })], { initialVersion: 4 }, 0)).toEqual({ said: [], kept: 1 });
+    it('waits while the save may still be landing, and is decided at the visit after', async () => {
+      expect(await visit([mark()], { initialVersion: 3 }, LEFT_WAIT_MS - 1)).toEqual({ said: [], kept: 1 });
+      expect(await visit([mark({ version: null })], { initialVersion: 4 }, 0)).toEqual({ said: [], kept: 1 });
       // A clock that was set back holds nothing for ever.
-      expect(visit([mark()], { initialVersion: 3 }, -60_000)).toEqual(lost);
+      expect(await visit([mark()], { initialVersion: 3 }, -60_000)).toEqual(lost);
     });
 
-    it('says it is lost when nothing that held it was sent, or the draft is where it was', () => {
-      expect(visit([mark()], { initialVersion: 3 })).toEqual(lost);
-      expect(visit([mark({ version: null })], { initialVersion: 4 })).toEqual(lost);
+    it('says it is lost when nothing that held it was sent, or the draft is where it was', async () => {
+      expect(await visit([mark()], { initialVersion: 3 })).toEqual(lost);
+      expect(await visit([mark({ version: null })], { initialVersion: 4 })).toEqual(lost);
     });
 
-    it('says it is not known when the draft has moved on and holds something else', () => {
-      expect(visit([mark()], { initialVersion: 4 })).toEqual(unsure);
-      expect(visit([mark({ version: 5 })], { initialVersion: 9 })).toEqual(unsure);
+    it('says it is not known when the draft has moved on and holds something else', async () => {
+      expect(await visit([mark()], { initialVersion: 4 })).toEqual(unsure);
+      expect(await visit([mark({ version: 5 })], { initialVersion: 9 })).toEqual(unsure);
     });
 
-    it('decides each form\'s note by itself, and says them together', () => {
+    it('decides each form\'s note by itself, and says them together', async () => {
       const later = '2026-12-28T12:01:00.000Z';
-      expect(visit([mark({ form: 'f2', version: null, at: later }), mark(), mark({ form: 'f3', digest: digestOf(STORED) })], { initialVersion: 4 }, 120_000)).toEqual({ said: [[{ at: AT, lost: false }, { at: later, lost: true }]], kept: 0 });
+      expect(await visit([mark({ form: 'f2', version: null, at: later }), mark(), mark({ form: 'f3', digest: digestOf(STORED) })], { initialVersion: 4 }, 120_000)).toEqual({ said: [[{ at: AT, lost: false }, { at: later, lost: true }]], kept: 0 });
     });
 
-    it('says nothing of what this tab still has, and at once what it has and cannot show', () => {
+    it('says nothing of what this tab still has, and what it has and cannot show as any other', async () => {
       const store = { read: () => ({ version: 3, data: TYPED }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
-      expect(visit([mark({ version: null })], { store }, 0)).toEqual(nothing);
+      expect(await visit([mark({ version: null })], { store }, 0)).toEqual(nothing);
       // Another tab's is said beside the offer.
-      expect(visit([mark({ version: null }), mark({ form: 'f2', version: null, digest: 'x' })], { store })).toEqual(lost);
+      expect(await visit([mark({ version: null }), mark({ form: 'f2', version: null, digest: 'x' })], { store })).toEqual(lost);
       // Of another version of the type: it can't be shown.
       const older = { read: () => ({ version: 3, data: TYPED, schemaVersion: 1 }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
-      expect(visit([mark({ version: null })], { store: older, schemaVersion: 2 }, 0)).toEqual(lost);
-      expect(visit([mark()], { store: older, schemaVersion: 2, initialVersion: 4 }, 0)).toEqual(unsure);
-      expect(visit([], { store: older, schemaVersion: 2 }, 0)).toEqual({ said: [[{ at: AT, lost: true }]], kept: 0 });
+      expect(await visit([mark({ version: null })], { store: older, schemaVersion: 2 })).toEqual(lost);
+      expect(await visit([mark()], { store: older, schemaVersion: 2, initialVersion: 4 })).toEqual(unsure);
+      // The save may still be landing: the note is kept, though the copy is not.
+      expect(await visit([mark()], { store: older, schemaVersion: 2 }, 0)).toEqual({ said: [], kept: 1 });
+    });
+
+    it('a copy it cannot show, with no note of it: lost only when the draft is where it was, and nothing when it holds it', async () => {
+      const copyOf = (copy: UnsavedCopy) => ({ store: { read: () => ({ schemaVersion: 1, ...copy }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore, schemaVersion: 2 });
+      const older = copyOf({ version: 3, data: TYPED });
+      expect(await visit([], older, 0)).toEqual(lost);
+      expect(await visit([], { ...older, initialVersion: 4, initialData: TYPED }, 0)).toEqual(nothing);
+      expect(await visit([], { ...older, initialVersion: 4 }, 0)).toEqual(unsure);
+      // A new entry's first save may have made the entry before the deploy.
+      const fresh = { slot: 'new:t1:news', key: 'k2', create: vi.fn() };
+      expect(await visit([], { ...copyOf({ version: 1, data: TYPED, creationKey: 'k1' }), entryId: null, fresh, initialVersion: 1, initialData: {} }, 0)).toEqual(unsure);
+      expect(reads).toBe(0);
+    });
+
+    it('reads the draft once when there is a note to decide, and never when there is none', async () => {
+      await visit([mark(), mark({ form: 'f2', version: null })], {});
+      expect(reads).toBe(1);
+      expect(await visit([], {})).toEqual(nothing);
+      expect(reads).toBe(0);
+    });
+
+    it('a read that fails says nothing and keeps the note, and the visit after says it', async () => {
+      for (const loadLatest of [async () => ({ ok: false as const, code: 'error' as const }), () => Promise.reject(new Error('network'))]) {
+        const { store: left, all } = marks(mark());
+        const said = vi.fn();
+        vi.setSystemTime(Date.parse(AT) + LEFT_WAIT_MS);
+        controllerFor(saveAnswering(), { left, onLeftUnsaved: said, initialData: STORED, loadLatest }).start();
+        await pause(0);
+        expect([said.mock.calls.length, all().length]).toEqual([0, 1]);
+        controllerFor(saveAnswering(), { left, onLeftUnsaved: said, initialData: STORED, loadLatest: async () => ({ ok: true, version: 3, data: STORED }) }).start();
+        await pause(0);
+        expect([said.mock.calls, all().length]).toEqual([[[[{ at: AT, lost: true }]]], 0]);
+      }
+    });
+
+    it('left again before the read is answered, or a note that changed meanwhile: kept for the visit after', async () => {
+      for (const meanwhile of ['dispose', 'close', 'changed'] as const) {
+        const { store: left, all } = marks(mark());
+        const said = vi.fn();
+        let answer!: () => void;
+        vi.setSystemTime(Date.parse(AT) + LEFT_WAIT_MS);
+        const c = controllerFor(saveAnswering(), { left, onLeftUnsaved: said, initialData: STORED, loadLatest: () => new Promise((resolve) => (answer = () => resolve({ ok: true, version: 3, data: STORED }))) });
+        c.start();
+        if (meanwhile === 'changed') left.write(ENTRY, mark({ version: 4 }));
+        else c[meanwhile]();
+        answer();
+        await pause(0);
+        expect([said.mock.calls.length, all().length], meanwhile).toEqual([0, 1]);
+      }
     });
   });
 
@@ -1571,6 +1626,7 @@ describe('a request that outlives the page (WR-13)', () => {
     const reopened = async (after = LEFT_WAIT_MS) => {
       await pause(after);
       tab();
+      await pause(0);
       return said.map(({ lost }) => (lost ? 'lost' : 'unsure'));
     };
     const save = async (c: AutosaveController, title: string) => {
@@ -1667,6 +1723,111 @@ describe('a request that outlives the page (WR-13)', () => {
       answers.shift()!({ ok: false, code: 'version_conflict' });
       await pause(0);
       expect(notes()).toMatchObject([{ version: null }]);
+    });
+
+    /** A page Next.js brings back as it was read. */
+    const cached = async (version: number, data: Record<string, unknown>, extra: Partial<ConstructorParameters<typeof AutosaveController>[0]> = {}) => {
+      const c = controllerFor(async (_id, at, typed) => store(at, typed as Record<string, unknown>), {
+        initialVersion: version,
+        initialData: data,
+        left: leftStore(USER),
+        loadLatest: async () => ({ ok: true, ...draft }),
+        onLeftUnsaved: (all) => void said.push(...all),
+        ...extra,
+      });
+      c.start();
+      await pause(0);
+      return c;
+    };
+
+    it('a page brought back as it was before the exit save landed says nothing: the draft holds the text', async () => {
+      const a = tab((send) => (send(), gone()));
+      a.schedule({ title: 'Úr A' });
+      a.leave();
+      expect(draft).toEqual({ version: 6, data: { title: 'Úr A' } });
+      await pause(LEFT_WAIT_MS);
+      await cached(5, { title: 'Upphaf' });
+      expect([said, leftStore(USER).read(ENTRY)]).toEqual([[], []]);
+    });
+
+    it('nor does such a page call it lost once somebody has saved over it', async () => {
+      const a = tab((send) => (send(), gone()));
+      a.schedule({ title: 'Úr A' });
+      a.leave();
+      store(6, { title: 'Annað' });
+      await pause(LEFT_WAIT_MS);
+      await cached(5, { title: 'Upphaf' });
+      expect(said).toMatchObject([{ lost: false }]);
+    });
+
+    describe('a copy offered after a reload, and left with no choice made', () => {
+      const copies = new Map<string, UnsavedCopy>();
+      const kept: UnsavedStore = { read: (id) => copies.get(id) ?? null, write: (id, copy) => void copies.set(id, copy), clear: (id) => void copies.delete(id) };
+      /** Typed at version 5 and reloaded: the page was read at 5, and then the exit save landed, or never did. */
+      const offered = async (landed: boolean) => {
+        copies.clear();
+        const before = await cached(5, { title: 'Upphaf' }, { store: kept, exit: () => gone() });
+        before.schedule({ title: 'Mitt' });
+        before.leave();
+        const c = await cached(5, { title: 'Upphaf' }, { store: kept, exit: () => gone() });
+        if (landed) store(5, { title: 'Mitt' });
+        expect(c.getSnapshot()).toEqual({ version: 5, state: 'restored' });
+        return c;
+      };
+
+      it('it had landed and a colleague has saved since: that it is not known is said', async () => {
+        const c = await offered(true);
+        c.leave();
+        expect(leftStore(USER).read(ENTRY)).toMatchObject([{ version: 5 }]);
+        store(6, { title: 'Annað' });
+        expect(await reopened()).toEqual(['unsure']);
+      });
+
+      it('it had landed: nothing is said; it never did: it is lost', async () => {
+        (await offered(true)).leave();
+        expect(await reopened()).toEqual([]);
+        draft = { version: 5, data: { title: 'Upphaf' } };
+        (await offered(false)).leave();
+        expect(await reopened()).toEqual(['lost']);
+      });
+
+      it('chosen, refused as a conflict and left there: it may still be the save that landed', async () => {
+        const c = await offered(true);
+        store(6, { title: 'Annað' });
+        c.saveRestored();
+        await pause(0);
+        expect(c.getSnapshot().state).toBe('conflict');
+        c.leave();
+        expect(await reopened()).toEqual(['unsure']);
+      });
+
+      it('what is typed after it is new: no save was sent with it', async () => {
+        const c = await offered(true);
+        c.schedule({ title: 'Mitt, og meira' });
+        c.leave();
+        expect(leftStore(USER).read(ENTRY)).toMatchObject([{ version: null, digest: digestOf({ title: 'Mitt, og meira' }) }]);
+        expect(await reopened()).toEqual(['lost']);
+      });
+    });
+
+    it('a save with no answer that is sent again over a later version is noted at the first: it may have landed there', async () => {
+      const answers = [() => (store(5, { title: 'Mitt' }), store(6, { title: 'Annað' }), Promise.reject(new Error('network')))];
+      const c = await cached(5, { title: 'Upphaf' }, {});
+      const own = controllerFor(async (_id, at, typed) => answers.shift()?.() ?? (at === draft.version ? gone() : store(at, typed as Record<string, unknown>)), {
+        initialVersion: 5,
+        initialData: { title: 'Upphaf' },
+        left: leftStore(USER),
+        loadLatest: async () => ({ ok: true, ...draft }),
+      });
+      c.dispose();
+      own.schedule({ title: 'Mitt' });
+      await pause();
+      own.retry();
+      await pause(0);
+      expect(own.getSnapshot()).toMatchObject({ state: 'conflict', theirs: { status: 'ready', version: 7 } });
+      own.keepMine();
+      own.leave();
+      expect(await reopened()).toEqual(['unsure']);
     });
 
     it('a note decided by a form opened since is not written again by the one that was left', async () => {

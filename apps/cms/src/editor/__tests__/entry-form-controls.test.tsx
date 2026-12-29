@@ -11,6 +11,7 @@ import type { PublicationStatusRow } from '../publish/status';
 
 const actions = vi.hoisted(() => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 const db = vi.hoisted(() => ({ detail: { draft_version: 1, published_draft_version: 1, status: 'published' } as Record<string, unknown>, status: null as unknown }));
+const rpc = vi.hoisted(() => vi.fn());
 const requestUnpublishAction = vi.hoisted(() => vi.fn(async () => ({ requestId: '00000000-0000-4000-8000-0000000000d7' })));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => actions);
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: vi.fn(), updateAssetAction: vi.fn() }));
@@ -18,6 +19,7 @@ vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishActi
 vi.mock('@/lib/supabase/browser', () => ({
   createBrowserEditorClient: () => ({
     auth: { getUser: async () => ({ data: { user: { id: 'u' } }, error: null }) },
+    rpc,
     from: (table: string) => {
       const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: table === 'entry_detail' ? db.detail : (db.status ?? ROW), error: null }) };
       return chain;
@@ -275,6 +277,38 @@ describe("the entry's address on the site after its first publish", () => {
 });
 
 describe('„Taka af vef…“ while a delivery is retried', () => {
+  it('says how many entries refer to this one now, not when the page was read, each time it is asked (ST-06)', async () => {
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    const use = (n: number) => ({ entryId: `u${n}`, href: `/t/acme/news/u${n}`, title: `Frétt ${n}`, typeLabel: 'Frétt', published: true, draft: true });
+    await act(async () =>
+      root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} uses={[use(1), use(2), use(3)]} />),
+    );
+    await pause(0);
+    const dialog = () => document.body.querySelector('[data-testid="unpublish-dialog"]');
+    const ask = async () => {
+      const more = [...document.body.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === t.entries.bar.more || b.textContent === t.entries.bar.more)!;
+      await act(async () => void more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+      await pause(0);
+      await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes(t.publish.unpublishMenu))!.click());
+      await pause(0);
+    };
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValueOnce({ data: [{ entry_id: 'u1' }], error: null });
+    await ask();
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('entry_uses', { p_entry_id: ENTRY });
+    expect(dialog()!.textContent).toContain('1 færsla vísar í þessa.');
+    await act(async () => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === t.publish.cancel)!.click());
+    await pause(500);
+    expect(dialog()).toBeNull();
+    // Read again, and failing this time: nothing is said, least of all an old number.
+    rpc.mockResolvedValueOnce({ data: null, error: { code: '57014' } });
+    await ask();
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(dialog()!.textContent).toContain(t.publish.unpublishConfirm);
+    expect(dialog()!.textContent).not.toMatch(/í þessa|vísa hingað/);
+  });
+
   it('can be asked and confirmed: the database takes a withdrawal then', async () => {
     await act(async () => root.unmount());
     root = createRoot(container);

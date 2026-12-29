@@ -205,7 +205,7 @@ describe('registerAssetAction', () => {
     expect(state.calls).toEqual([]);
   });
 
-  it('counts a refused file by its reason alone, and a failed registration as other; not a file that is in, nor one that could not be read (SV-10)', async () => {
+  it('counts a refused file by its reason alone, and one the database refuses as other; not a file that is in, one that could not be read, nor a service that failed (SV-10)', async () => {
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
     state.object = { data: null, error: { message: 'gone' } };
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
@@ -219,6 +219,11 @@ describe('registerAssetAction', () => {
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
     state.rpc.register_asset = { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 };
     await registerAssetAction(SLUG, ASSET, PATH, FILE);
+    // A failed service refused nothing: a statement cancelled, and a database that was not reached.
+    state.rpc.register_asset = { error: { code: '57014', message: 'canceling statement due to statement timeout' }, status: 500 };
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
+    state.rpc.register_asset = { error: { code: '', message: 'TypeError: fetch failed' }, status: 0 };
+    await expect(registerAssetAction(SLUG, ASSET, PATH, FILE)).resolves.toEqual({ ok: false, code: 'error' });
     expect(counted).toEqual([['upload_rejected', 'type'], ['upload_rejected', 'size'], ['upload_rejected', 'other']]);
   });
 
