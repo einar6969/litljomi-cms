@@ -958,6 +958,17 @@ export const is = {
       // After `deliveryFailedDetail` when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',
     },
+    // Phase V, increment 3 (DRAFT until Einar approves the batch), WR-05: the readiness line near the
+    // publishing controls, from what the publish validator has against the draft as it was last saved
+    // (editor/publish/readiness.ts). `missing` when every gap is something left empty, `toFix` when some
+    // are there but must be changed. „Atriði“ and both verbs are the same for every number. It never says
+    // that the entry is ready: with nothing to say it is not there. `within`: a place inside a group or a
+    // list's item, „Dagskrá 2: Titill“.
+    readiness: {
+      missing: '{n} atriði vantar til að birta',
+      toFix: '{n} atriði þarf að laga til að birta',
+      within: '{outer}: {inner}',
+    },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
     // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“
     // what is saved here. `{when}` is `at`, or `today`/`yesterday` of the overview with the time

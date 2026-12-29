@@ -234,6 +234,11 @@ type BarProps = {
   siteLink: string | null;
   /** An entry of a list: from 1280 px the controls have a column of their own, with the two lines in view (entry.css). */
   column?: boolean;
+  /**
+   * The readiness line (WR-05) for the „Birting“ panel, given what closes the panel before a link goes to
+   * its field; and its sentence for the phone's foot, which opens the panel. Absent when there is none.
+   */
+  readiness?: { line: (leave: () => void) => ReactNode; words: string } | null;
 };
 
 /** From here an entry's controls have their column (docs/design-system.md, "Breakpoints"). */
@@ -251,7 +256,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -493,6 +498,14 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                   {note.text}
                 </p>
               ) : null}
+              {/* What the draft still lacks, in words; the panel it opens has the way to each (WR-05). */}
+              {readiness ? (
+                <p className="bar-note bar-ready">
+                  <button type="button" className="lnk" aria-haspopup="dialog" onClick={openPublication(summaryButton)}>
+                    {readiness.words}
+                  </button>
+                </p>
+              ) : null}
               <span className="bar-acts">
                 {site.retry ? <span className="bar-retry">{retry}</span> : null}
                 {action('bar-open-btn')}
@@ -515,9 +528,10 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
       {scope?.others}
       {open === 'publication' ? (
         <Dialog title={t.publish.heading} sub={scope?.name} shape="panel" onClosed={() => setOpen(null)} returnFocus={returnTo} className="dlg-pub" testId="publication-panel">
-          {() => (
+          {(close) => (
             <div className="pub-sheet" ref={sheet}>
               <PublishLines controls={controls} saveWord={saveWord} retry={retry} share={share} />
+              {readiness?.line(close)}
               <div ref={sheetActs} className="pub-sheet-acts">
                 {action()}
               </div>

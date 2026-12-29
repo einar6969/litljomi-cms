@@ -22,7 +22,7 @@ export type RefusedField = {
   line: string;
 };
 
-type Issue = { code: string; path: readonly (string | number)[] };
+export type Issue = { code: string; path: readonly (string | number)[] };
 
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -53,47 +53,56 @@ function walk(field: FieldDescriptor, rest: readonly (string | number)[]): { lea
   return { leaf: field, rest };
 }
 
-/** One line from an issue's code, its place and the field it is in. */
-function lineOf(field: FieldDescriptor, issue: Issue): string {
+/**
+ * What an issue asks of the editor, from its code, its place and the field it is in: one line, and
+ * whether something is missing there (a required field left empty, an empty item, too few items), which
+ * the readiness line counts apart from what is there but must be changed (WR-05, `readiness.ts`).
+ */
+export function problemOf(field: FieldDescriptor, issue: Issue): { line: string; missing: boolean } {
+  const missing = (line: string) => ({ line, missing: true });
+  const wrong = (line: string) => ({ line, missing: false });
   const rest = issue.path.slice(1);
   // An item a list holds but the editor left empty: `[key, i, 'value']`, its value missing.
-  if (isEmptyItem(field, issue)) return r().emptyItem.replace('{n}', String((rest[0] as number) + 1));
+  if (isEmptyItem(field, issue)) return missing(r().emptyItem.replace('{n}', String((rest[0] as number) + 1)));
   // The list itself: too few items (a refinement) or too many.
   if (field.kind === 'list' && rest.length === 0) {
-    if (issue.code === 'too_big') return r().tooMany;
+    if (issue.code === 'too_big') return wrong(r().tooMany);
     if (issue.code === 'custom' || issue.code === 'too_small' || issue.code === 'invalid_type') {
       const min = Math.max(field.min ?? 0, 1);
-      return min === 1 ? r().listMinOne : r().listMinMany.replace('{n}', String(min));
+      return missing(min === 1 ? r().listMinOne : r().listMinMany.replace('{n}', String(min)));
     }
   }
   const { leaf, rest: inLeaf } = walk(field, rest);
   if (leaf.kind === 'video') {
     const part = inLeaf[0];
-    if (part === 'url') return t.editor.video.unknown;
-    if (part === 'title') return issue.code === 'too_big' ? r().tooLong : issue.code === 'too_small' || issue.code === 'invalid_type' ? r().videoTitle : r().generic;
-    if (part === 'still') return issue.code === 'invalid_type' ? r().videoStill : r().generic;
+    if (part === 'url') return wrong(t.editor.video.unknown);
+    if (part === 'title') return issue.code === 'too_big' ? wrong(r().tooLong) : issue.code === 'too_small' || issue.code === 'invalid_type' ? missing(r().videoTitle) : wrong(r().generic);
+    if (part === 'still') return issue.code === 'invalid_type' ? missing(r().videoStill) : wrong(r().generic);
   }
   // A link's address is refused by its own rule (a custom issue under `href`); a union that fails
   // as a whole may be the address or a link to an entry, so it says nothing more than "check it".
-  if (leaf.kind === 'link') return issue.code === 'custom' || inLeaf.includes('href') ? r().invalidLink : issue.code === 'invalid_type' ? r().required : r().generic;
+  if (leaf.kind === 'link') return issue.code === 'custom' || inLeaf.includes('href') ? wrong(r().invalidLink) : issue.code === 'invalid_type' ? missing(r().required) : wrong(r().generic);
   // A select refuses a value it doesn't list with a refinement (`custom`).
-  if (leaf.kind === 'select' && (issue.code === 'custom' || issue.code === 'invalid_value')) return r().notAnOption;
+  if (leaf.kind === 'select' && (issue.code === 'custom' || issue.code === 'invalid_value')) return wrong(r().notAnOption);
   switch (issue.code) {
     case 'invalid_type':
-      return r().required;
+      return missing(r().required);
     case 'too_small':
-      return leaf.kind === 'text' ? r().required : r().generic;
+      return leaf.kind === 'text' ? missing(r().required) : wrong(r().generic);
     case 'too_big':
-      return leaf.kind === 'list' ? r().tooMany : leaf.kind === 'text' || leaf.kind === 'richText' ? r().tooLong : r().generic;
+      return wrong(leaf.kind === 'list' ? r().tooMany : leaf.kind === 'text' || leaf.kind === 'richText' ? r().tooLong : r().generic);
     case 'invalid_value':
-      return r().notAnOption;
+      return wrong(r().notAnOption);
     default:
-      return r().generic;
+      return wrong(r().generic);
   }
 }
 
+/** One line from an issue's code, its place and the field it is in. */
+const lineOf = (field: FieldDescriptor, issue: Issue): string => problemOf(field, issue).line;
+
 /** An item a list holds but the editor left empty: `[key, i, 'value']`, its value missing. */
-function isEmptyItem(field: FieldDescriptor, issue: Issue): boolean {
+export function isEmptyItem(field: FieldDescriptor, issue: Issue): boolean {
   const rest = issue.path.slice(1);
   return field.kind === 'list' && typeof rest[0] === 'number' && rest.length === 2 && rest[1] === 'value' && issue.code === 'invalid_type';
 }
