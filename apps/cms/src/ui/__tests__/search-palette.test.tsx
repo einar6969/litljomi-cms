@@ -200,7 +200,7 @@ describe('the search palette', () => {
       for (let i = 0; i < 2; i += 1) input().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
     });
     // The form of a new entry: nothing is made before something is written in it (WR-12).
-    expect(push).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/t\/acme\/news\/_new\?n=\d+$/));
+    expect(push).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/t\/acme\/news\/_new\?n=[0-9a-f]{24}$/));
   });
 
   it('makes nothing on a quick Enter, before the search has answered or when it finds nothing', async () => {
@@ -218,7 +218,7 @@ describe('the search palette', () => {
     await press('ArrowDown');
     expect(selected()).toBe('Ný frétt');
     await press('Enter');
-    expect(push).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/t\/acme\/news\/_new\?n=\d+$/));
+    expect(push).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/^\/t\/acme\/news\/_new\?n=[0-9a-f]{24}$/));
   });
 
   it('with nothing typed lists what the editor saved last, then the places, read once', async () => {

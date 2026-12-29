@@ -84,7 +84,7 @@ test('a new entry after a named one starts untitled in the tab', async ({ page }
   await page.getByRole('link', { name: t.entries.back }).click();
   await expect(page).not.toHaveTitle(/^Fyrri/);
   await page.getByRole('link', { name: 'New event' }).click();
-  await expect(page).toHaveURL(/\/t\/demo\/event\/_new$/);
+  await expect(page).toHaveURL(/\/t\/demo\/event\/_new\?n=/);
   await expect(page).toHaveTitle(titled('New event'));
 });
 

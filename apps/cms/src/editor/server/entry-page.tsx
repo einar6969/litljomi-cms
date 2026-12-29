@@ -211,7 +211,7 @@ export async function liveSingletonId(client: SupabaseClient, tenantId: string, 
  * Reading the page makes nothing. Its first save makes the entry with this page's own id as the key.
  * `another`: the address's own query (`anotherNewHref`), which tells one new entry from the next.
  */
-export async function newEntryEditor({ tenant, type, client, userId, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'> & { another: unknown }): Promise<ReactElement> {
+export async function newEntryEditor({ tenant, type, client, userId, another }: Pick<EditorProps, 'tenant' | 'type' | 'client' | 'userId'> & { another: string }): Promise<ReactElement> {
   const manifest = getModule(tenant.slug)!;
   const [siteHome, autoReleases, sendAgain, shortcuts] = await Promise.all([
     readSiteBase(client, tenant.id),
@@ -226,7 +226,8 @@ export async function newEntryEditor({ tenant, type, client, userId, another }: 
     <main className="page page-ed page-entry">
       <NewEntryForm
         // Another new entry is another form; the same page read again is not.
-        key={typeof another === 'string' ? another : ''}
+        key={another}
+        another={another}
         pageId={pageId}
         type={type.name}
         tenant={{ id: tenant.id, slug: tenant.slug, autoReleases, sendAgain }}

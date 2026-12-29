@@ -1,7 +1,7 @@
 import { isSingleton } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
-import { ANOTHER_PARAM, NEW_KEY } from '@/editor/new-entry';
+import { notFound, redirect } from 'next/navigation';
+import { ANOTHER_PARAM, anotherNewHref, isAnother, NEW_KEY } from '@/editor/new-entry';
 import { tenantMetadata } from '@/editor/page-title';
 import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
@@ -71,7 +71,12 @@ export default async function EntryPage({ params, searchParams }: Props) {
   // A new entry's form, for a type entries are made of: a single page has its one entry, at the type's address.
   if (fresh && isSingleton(getModule(tenant.slug)!, type.name)) notFound();
   const userId = await userRead;
-  if (fresh) return newEntryEditor({ tenant, type, client, userId, another: (await searchParams)?.[ANOTHER_PARAM] });
+  if (fresh) {
+    const another = (await searchParams)?.[ANOTHER_PARAM];
+    // Every new form has an address of its own, whichever way led here.
+    if (!isAnother(another)) redirect(anotherNewHref(tenant.slug, type.name));
+    return newEntryEditor({ tenant, type, client, userId, another });
+  }
   const loaded = await entryRead;
   if (!loaded) notFound();
   const query = await searchParams;

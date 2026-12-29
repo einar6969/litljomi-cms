@@ -11,21 +11,24 @@ import { OpeningForm } from './OpeningForm';
 type Props = Omit<ComponentProps<typeof EntryForm>, 'entryId' | 'fresh' | 'initialData' | 'initialVersion'> & {
   /** The page's own random id, made on the server as it was read: the key its entry is made with. */
   pageId: string;
+  /** The address's own query (`ANOTHER_PARAM`), which tells this new form from every other, and is the same after a reload. */
+  another: string;
   type: string;
 };
 
 /**
  * The form of an entry that isn't made yet (WR-12). The browser's Back and Forward bring the page back as the
  * server made it, empty: where its entry has been made since, the entry is opened in its place. A form left
- * just before may still be sending what was written in it: this one then waits for the answer, so that what
- * could not be saved is offered here (the tab's copy) and what was saved is not.
+ * just before may still be sending what was written in it: brought back, it waits for the answer, so that what
+ * could not be saved is offered here (the tab's copy) and what was saved is not. Only its own: another new
+ * entry's form has another slot.
  */
-export function NewEntryForm({ pageId: read, type, ...props }: Props) {
+export function NewEntryForm({ pageId: read, another, type, ...props }: Props) {
   // The id it was opened with, though Next.js should read the page again under it: that is no other form, and
   // what is typed in it stays. Another new entry is another page (`anotherNewHref`).
   const [pageId] = useState(read);
   const router = useRouter();
-  const slot = newSlot(props.tenant.id, type);
+  const slot = newSlot(props.tenant.id, type, another);
   const [open, setOpen] = useState(() => madeFrom(pageId) === undefined && saveOnItsWay(slot) === undefined);
   const [answered, setAnswered] = useState(0);
   // Which entry was made at this place in the history, though its page has been read again since.

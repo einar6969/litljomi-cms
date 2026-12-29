@@ -1,24 +1,33 @@
 // A new entry's form, before there is an entry (WR-12; spec §5.5): `/t/<tenant>/<type>/_new`. Opening it makes
 // nothing. The first save makes the entry, and the address becomes the entry's own under the open form.
 import { lastNavigation } from '@/lib/navigating';
+import { randomId } from '@/lib/random-id';
 
 /** The last part of its address. No slug has an underscore, so it is no entry's. */
 export const NEW_KEY = '_new';
 
 export const newEntryHref = (tenantSlug: string, type: string): string => `/t/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(type)}/${NEW_KEY}`;
 
-/** The query that tells one new entry's page from the next. */
-export const ANOTHER_PARAM = 'n';
-let asked = 0;
 /**
- * The same for a way there that may start from an entry just made in such a form (the search): under its own
- * address that page is still `_new` to Next.js, which would leave the form as it is and change the address
- * alone. A query of its own makes it another page. It goes with the address once the entry is made.
+ * The query that tells one new entry's page from the next: random, so that it is never one the tab has had
+ * before, also after a full page load. A page asked for without it is sent on to one of its own (the entry's
+ * page), so every new form has one, and a reload of its address is the same form. It goes with the address once
+ * the entry is made.
  */
-export const anotherNewHref = (tenantSlug: string, type: string): string => `${newEntryHref(tenantSlug, type)}?${ANOTHER_PARAM}=${(asked += 1)}`;
+export const ANOTHER_PARAM = 'n';
+export const isAnother = (value: unknown): value is string => typeof value === 'string' && /^[\w-]{1,64}$/.test(value);
+/**
+ * A new entry's address with its own query already. For a way there that may start from an entry just made in
+ * such a form (the search): under its own address that page is still `_new` to Next.js, which would leave the
+ * form as it is and change the address alone.
+ */
+export const anotherNewHref = (tenantSlug: string, type: string): string => `${newEntryHref(tenantSlug, type)}?${ANOTHER_PARAM}=${randomId()}`;
 
-/** Where the tab keeps what is written in one until it is saved (unsaved.ts), and what a save on its way is known by. */
-export const newSlot = (tenantId: string, type: string): string => `new:${tenantId}:${type}`;
+/**
+ * Where the tab keeps what is written in one until it is saved (unsaved.ts), and what a save on its way is known
+ * by. Each form's own (`another`): what is written in one new form is never offered in another, or saved by it.
+ */
+export const newSlot = (tenantId: string, type: string, another: string): string => `new:${tenantId}:${type}:${another}`;
 
 // The entries this browser tab has made, by the page each was written in. Next.js keeps the page as the server
 // made it, empty, and Back or Forward brings it back: it then leads to its entry, never to an empty form.

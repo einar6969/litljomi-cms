@@ -20,7 +20,7 @@ vi.mock('@/editor/form/EntryForm', () => ({
   ),
 }));
 vi.mock('@/editor/form/NewEntryForm', () => ({
-  NewEntryForm: (p: { pageId: string; type: string; schemaVersion: number; uses?: unknown; back: { href: string }; history: { items: unknown[] } }) => <div data-new={p.type} data-page={p.pageId} data-version={p.schemaVersion} data-uses={String(p.uses)} data-back={p.back.href} data-history={p.history.items.length} />,
+  NewEntryForm: (p: { pageId: string; another: string; type: string; schemaVersion: number; uses?: unknown; back: { href: string }; history: { items: unknown[] } }) => <div data-new={p.type} data-page={p.pageId} data-another={p.another} data-version={p.schemaVersion} data-uses={String(p.uses)} data-back={p.back.href} data-history={p.history.items.length} />,
 }));
 vi.mock('@/editor/form/OutdatedDraft', () => ({ OutdatedDraft: ({ entryId }: { entryId: string }) => <div data-outdated={entryId} /> }));
 vi.mock('@/editor/form/TrashedEntry', () => ({ TrashedEntry: ({ entryId }: { entryId: string }) => <div data-trashed={entryId} /> }));
@@ -159,14 +159,23 @@ beforeEach(() => {
 
 describe('the page of a new entry (WR-12)', () => {
   it('is the type\u2019s form with an id of its own each time, for the signed-in editor, and nothing is looked for or made', async () => {
-    const [one, two] = [(await render('_new'))!, (await render('_new'))!];
+    const [one, two] = [(await render('_new', { n: 'a1' }))!, (await render('_new', { n: 'a1' }))!];
     expect(one).toContain('data-new="news"');
-    expect(one).toMatch(/data-page="[0-9a-f-]{36}" data-version="2" data-uses="undefined" data-back="\/t\/acme\/news" data-history="0"/);
+    expect(one).toMatch(/data-page="[0-9a-f-]{36}" data-another="a1" data-version="2" data-uses="undefined" data-back="\/t\/acme\/news" data-history="0"/);
     expect(/data-page="(.*?)"/.exec(one)![1]).not.toBe(/data-page="(.*?)"/.exec(two)![1]);
     // It shows no entry, and says so to who asks which one it shows.
     expect(one).not.toContain('data-entry');
     expect(state.log.filter((l) => !['getUser', 'tenant', 'from:tenant_sites'].includes(l) && !l.startsWith('rpc:feature_enabled'))).toEqual([]);
     expect((await generateMetadata({ params: params('_new') })).title).toBe('Ný færsla | Vefstjórn');
+  });
+
+  it('asked for without a query of its own it goes to one, another each time: no two new forms share an address', async () => {
+    const to = async (query: Record<string, string> = {}) => /^REDIRECT (\/t\/acme\/news\/_new\?n=[0-9a-f]{24})$/.exec(await render('_new', query).then(() => '', (error: Error) => error.message))?.[1];
+    const [one, two] = [await to(), await to()];
+    expect(one).toBeDefined();
+    expect(two).toBeDefined();
+    expect(one).not.toBe(two);
+    for (const n of ['', 'a b', 'x'.repeat(65)]) expect(await to({ n }), n).toBeDefined();
   });
 
   it('is not there for a single page, for a type or a tenant that is not, or without a session', async () => {

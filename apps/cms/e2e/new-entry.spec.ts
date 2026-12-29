@@ -15,7 +15,8 @@ test.use({ storageState: sessionState('editor_labak') });
 
 const SAVED = { timeout: 10_000 };
 const LIST = '/t/labak/news';
-const NEW = `${CMS_URL}${LIST}/_new`;
+/** The address of a new entry's form: each has a query of its own. */
+const NEW = new RegExp(`^${CMS_URL}${LIST}/_new\\?n=[0-9a-f]{24}$`);
 const named = (what: string) => `${what} ${randomBytes(4).toString('hex')}`;
 const title = (page: Page) => page.getByLabel('Titill');
 const status = (page: Page) => page.getByRole('status');
@@ -25,6 +26,10 @@ const idOf = (page: Page) => NEWS_ENTRY_URL.exec(page.url())![1]!;
 /** Chooses „Ný frétt“ in the list. */
 async function openNew(page: Page): Promise<void> {
   await page.goto(LIST);
+  await chooseNew(page);
+}
+/** The same in the list as it is on the screen, with no page load. */
+async function chooseNew(page: Page): Promise<void> {
   await page.getByRole('link', { name: 'Ný frétt' }).click();
   await page.waitForURL(NEW);
   await expect(title(page)).toHaveValue('');
@@ -155,6 +160,78 @@ test('one new entry after another, from the search over the first: two entries, 
   await expect(title(page)).toHaveValue(one);
 });
 
+/** Chooses „Ný frétt“ in the search, over whatever page is open. */
+async function searchNew(page: Page): Promise<void> {
+  const from = page.url();
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByTestId('search-palette');
+  await palette.getByRole('combobox').fill('Ný frétt');
+  await palette.getByRole('option', { name: 'Ný frétt', exact: true }).click();
+  await page.waitForURL((url) => NEW.test(url.href) && url.href !== from);
+  await expect(palette).toHaveCount(0);
+}
+
+test('one after another from the search, without waiting for the first to be saved: nothing of the first is in the second, and there are two', async ({ page }) => {
+  const [one, two] = [named('Fyrri strax'), named('Seinni strax')];
+  await openNew(page);
+  await untilHydrated(page);
+  const api = session(page);
+  await title(page).fill(one);
+  await searchNew(page);
+  await expect(title(page)).toHaveValue('');
+  await expect(page.getByRole('alert').filter({ hasText: t.editor.restoredCopy })).toHaveCount(0);
+  await title(page).fill(two);
+  await page.waitForURL(NEWS_ENTRY_URL);
+  const second = idOf(page);
+  await expect(status(page)).toHaveText(t.editor.saved, SAVED);
+  const editor = await api;
+  expect(await withTitle(editor, two)).toEqual([second]);
+  const [first, ...more] = await withTitle(editor, one);
+  expect(more).toEqual([]);
+  expect(first).toBeDefined();
+  expect(first).not.toBe(second);
+});
+
+test('a new entry chosen in the search, the page loaded again, and another chosen: two entries', async ({ page }) => {
+  const [one, two] = [named('Eftir endurhleðslu'), named('Þar á eftir')];
+  await openNew(page);
+  await untilHydrated(page);
+  const api = session(page);
+  await searchNew(page);
+  await page.reload();
+  await untilHydrated(page);
+  await title(page).fill(one);
+  await page.waitForURL(NEWS_ENTRY_URL);
+  const first = idOf(page);
+  await searchNew(page);
+  await expect(title(page)).toHaveValue('');
+  await title(page).fill(two);
+  await page.waitForURL(NEWS_ENTRY_URL);
+  await expect(status(page)).toHaveText(t.editor.saved, SAVED);
+  const editor = await api;
+  expect(await withTitle(editor, one)).toEqual([first]);
+  expect(await withTitle(editor, two)).toEqual([idOf(page)]);
+});
+
+test('two in a row by the list, with no page load between: two entries, each with its own text', async ({ page }) => {
+  const [one, two] = [named('Fyrst úr lista'), named('Næst úr lista')];
+  await openNew(page);
+  const api = session(page);
+  for (const name of [one, two]) {
+    await title(page).fill(name);
+    await page.waitForURL(NEWS_ENTRY_URL);
+    await expect(status(page)).toHaveText(t.editor.saved, SAVED);
+    await page.getByRole('link', { name: t.entries.back }).click();
+    await page.waitForURL(/\/t\/labak\/news(#.*)?$/);
+    await expect(page.getByRole('link', { name })).toBeVisible();
+    if (name === one) await chooseNew(page);
+  }
+  const editor = await api;
+  const made = [await withTitle(editor, one), await withTitle(editor, two)];
+  expect(made.map((ids) => ids.length)).toEqual([1, 1]);
+  expect(made[0]![0]).not.toBe(made[1]![0]);
+});
+
 test('left before the save: it is made then, and the list it was left for has it', async ({ page }) => {
   const name = named('Skilin eftir');
   await openNew(page);
@@ -173,7 +250,7 @@ test('a link followed just as the entry is made is not lost', async ({ page }) =
   await openNew(page);
   await untilHydrated(page);
   // The create is answered while the list is on its way.
-  await page.route(`${NEW}`, async (route) => {
+  await page.route(NEW, async (route) => {
     if (route.request().method() === 'POST') await new Promise((resolve) => setTimeout(resolve, 600));
     await route.fallback();
   });
@@ -217,7 +294,7 @@ test('a create that fails says so and keeps what was written; tried again, there
   });
   await title(page).fill(name);
   await expect(page.getByRole('alert').filter({ hasText: t.editor.error })).toBeVisible(SAVED);
-  expect(page.url()).toBe(NEW);
+  expect(page.url()).toMatch(NEW);
   await expect(title(page)).toHaveValue(name);
   await page.unrouteAll({ behavior: 'ignoreErrors' });
   // The page read again has what was written, and offers it.

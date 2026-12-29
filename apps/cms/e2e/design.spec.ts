@@ -211,7 +211,7 @@ test.describe('labak: shell, list and news form', () => {
     // A new entry: nothing is made yet; then a save that fails, which is said where every failed save is.
     await page.goto('/t/labak/news');
     await page.getByRole('link', { name: 'Ný frétt' }).click();
-    await page.waitForURL('**/_new');
+    await page.waitForURL(/\/_new\?n=/);
     await expect(page.getByTestId('not-made')).toBeVisible();
     await shoot(page, 'form-new');
     await failActions(page);
@@ -558,7 +558,7 @@ test.describe('the ordered list', () => {
     for (const name of ['Alfa', 'Beta']) {
       await page.goto('/t/demo/partner');
       await page.getByRole('link', { name: 'New partner' }).click();
-      await page.waitForURL('**/_new');
+      await page.waitForURL(/\/_new\?n=/);
       await page.getByLabel('Name').fill(`${name} ${Date.now()}`);
       await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
     }

@@ -23,7 +23,7 @@ import { clearLeftUnsaved } from './left-unsaved';
  * `schemaVersion`: the type's version the form had. After a deploy that changed the type the page has
  * another, and a copy of the old shape must not be saved as one of the new. Absent from an older copy.
  *
- * `creationKey`: the copy is of a form whose entry isn't made yet (WR-12), kept under the type's slot
+ * `creationKey`: the copy is of a form whose entry isn't made yet (WR-12), kept under that form's own slot
  * (`newSlot`) in place of an entry's id. The create that carried this key may have landed with its answer
  * lost, so the next try carries the same one.
  */

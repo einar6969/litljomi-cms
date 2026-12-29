@@ -27,7 +27,7 @@ test.beforeAll(async ({ browser }) => {
   for (const name of [ONE, TWO]) {
     await page.goto(LIST);
     await page.getByRole('link', { name: 'New partner' }).click();
-    await page.waitForURL('**/_new');
+    await page.waitForURL(/\/_new\?n=/);
     await page.getByLabel('Name').fill(name);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
   }

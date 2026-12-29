@@ -20,7 +20,7 @@ const made = (n: number) => `00000000-0000-4000-8000-0000000000e${n}`;
 let container: HTMLDivElement;
 let root: Root;
 const render = (pageId: string) =>
-  act(async () => root.render(<NewEntryForm pageId={pageId} type="news" tenant={{ id: 't1', slug: 'acme' }} userId="u" fields={[]} schemaVersion={1} titleKey="title" />));
+  act(async () => root.render(<NewEntryForm another="n1" pageId={pageId} type="news" tenant={{ id: 't1', slug: 'acme' }} userId="u" fields={[]} schemaVersion={1} titleKey="title" />));
 const form = () => container.querySelector('[data-testid="form"]')?.textContent;
 /** The place in the browser's history that is open, where the browser says it (jsdom does not). */
 const at = (key: string) => Object.defineProperty(window, 'navigation', { configurable: true, value: { currentEntry: { key } } });
@@ -42,7 +42,7 @@ afterEach(async () => {
 describe('the page of a new entry', () => {
   it('is an empty form, and asks for no other page', async () => {
     await render('p1');
-    expect(form()).toBe('new:t1:news p1');
+    expect(form()).toBe('new:t1:news:n1 p1');
     expect([router.refresh, router.replace].map((f) => f.mock.calls.length)).toEqual([0, 0]);
   });
 
@@ -51,7 +51,7 @@ describe('the page of a new entry', () => {
     const shown = container.querySelector('[data-testid="form"]');
     await render('p1b');
     expect(container.querySelector('[data-testid="form"]')).toBe(shown);
-    expect(form()).toBe('new:t1:news p1');
+    expect(form()).toBe('new:t1:news:n1 p1');
   });
 
   it('brought back at the entry\u2019s own address reads the entry, once, and never shows the empty form', async () => {
@@ -83,7 +83,7 @@ describe('the page of a new entry', () => {
 
   it('waits for a save that is on its way: made, it leads there; not made, the form opens with what was kept', async () => {
     let answer!: () => void;
-    void noteSave('new:t1:news', new Promise<void>((resolve) => (answer = resolve)));
+    void noteSave('new:t1:news:n1', new Promise<void>((resolve) => (answer = resolve)));
     await render('p5');
     expect(form()).toBeUndefined();
     noteMade('p5', made(5));
@@ -91,11 +91,11 @@ describe('the page of a new entry', () => {
     expect(router.replace).toHaveBeenCalledExactlyOnceWith(`/t/acme/news/${made(5)}`);
     await act(async () => root.unmount());
     root = createRoot(container);
-    void noteSave('new:t1:news', new Promise<void>((resolve) => (answer = resolve)));
+    void noteSave('new:t1:news:n1', new Promise<void>((resolve) => (answer = resolve)));
     await render('p6');
     expect(form()).toBeUndefined();
     await act(async () => answer());
-    expect(form()).toBe('new:t1:news p6');
+    expect(form()).toBe('new:t1:news:n1 p6');
   });
 });
 

@@ -67,7 +67,7 @@ test('three pages in tabs: visual lists, safe changes of tab, and publishing one
     for (const [i, title] of titles.entries()) {
       await page.goto('/t/dld/project');
       await page.getByRole('link', { name: 'Nýtt verk' }).click();
-      await page.waitForURL('**/_new');
+      await page.waitForURL(/\/_new\?n=/);
       await page.getByLabel('Titill', { exact: true }).fill(title);
       await page.waitForURL(/\/t\/dld\/project\/[0-9a-f-]{36}$/);
       await page.getByRole('button', { name: t.editor.gallery.add }).click();
