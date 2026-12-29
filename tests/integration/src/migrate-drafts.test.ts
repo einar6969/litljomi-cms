@@ -114,6 +114,11 @@ describe('migrate-drafts (M2-13)', () => {
     expect(first.text).not.toContain(`Tilkynning 1 ${stamp}`);
     expect(first.out.at(-1)).toMatch(/^demo\/notice at schema version 2: \d+ migrated, 0 already current, 0 reported$/);
     expect(await revisionsSnapshot()).toEqual(revisions);
+    // Each is kept as it was, for the seven days a transform that dropped something can be noticed in (decision
+    // 113.7); the first one's content is published, so it is in the history already.
+    const kept = () => ownerQuery('select entry_id, reason, schema_version, data from cms.replaced_drafts where entry_id = any($1::uuid[]) order by array_position($1::uuid[], entry_id)', [ids]);
+    const copies = [2, 3].map((n) => ({ entry_id: ids[n - 1], reason: 'schema', schema_version: 1, data: { heading: `Tilkynning ${n} ${stamp}` } }));
+    expect(await kept()).toEqual(copies);
 
     const after = await Promise.all(ids.map(draftOf));
     const second = await migrate();
@@ -122,6 +127,7 @@ describe('migrate-drafts (M2-13)', () => {
     expect(second.out.at(-1)).toBe('demo/notice at schema version 2: 0 migrated, 0 already current, 0 reported');
     expect(await Promise.all(ids.map(draftOf))).toEqual(after);
     expect(await revisionsSnapshot()).toEqual(revisions);
+    expect(await kept()).toEqual(copies);
   });
 
   it('retries a draft changed meanwhile once, and reports one that keeps changing; neither is overwritten', async () => {

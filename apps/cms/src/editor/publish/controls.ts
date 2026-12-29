@@ -133,6 +133,9 @@ export function restoredLine(restoredAt: string, draft: { published: boolean; ch
   return (draft.published && !draft.changed ? h.restoredSame : h.restored).replace('{when}', versionTime(restoredAt, now));
 }
 
+/** The same for a replaced draft that was taken back (§5.5), named by when it was last saved. */
+export const takenLine = (savedAt: string, now: Date): string => t.editor.history.replaced.taken.replace('{when}', versionTime(savedAt, now));
+
 /** The site's state from a request that reached its commit, or is on its way to it. */
 function stateOf(request: DisplayState, row: PublicationStatusRow | null): { kind: SiteKind; detail: Detail | null } | null {
   const p = t.publish;

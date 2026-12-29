@@ -161,12 +161,12 @@ describe('the start page’s actions for a waiting entry', () => {
     const asked = publication({
       changed: true,
       confirmQuestion,
-      question: { id: 1, version: 5, more: 0, returnFocus: { current: null }, places: [{ key: 'body', name: 'Meginmál', itemKeys: [], controlId: 'field-body', count: 2 }] },
+      question: { id: 1, version: 5, returnFocus: { current: null }, copied: null, placeholder: { more: 0, places: [{ key: 'body', name: 'Meginmál', itemKeys: [], controlId: 'field-body', count: 2 }] } },
     });
     vi.doMock('@/editor/publish/use-publication', () => ({ usePublication: () => asked }));
     const { PendingActions } = await import('../home/PendingActions');
     await act(async () => root.render(<PendingActions tenantId="t" entryId={ENTRY} href="/t/x/news/abc" version={5} publishedVersion={4} />));
-    const dialog = document.querySelector<HTMLElement>('[data-testid="placeholder-question"]')!;
+    const dialog = document.querySelector<HTMLElement>('[data-testid="ask-first"]')!;
     expect(dialog.textContent).toContain('Meginmál');
     const open = [...dialog.querySelectorAll('a')].find((a) => a.textContent === t.publish.placeholder.open)!;
     expect(open.getAttribute('href')).toBe('/t/x/news/abc#field-body');

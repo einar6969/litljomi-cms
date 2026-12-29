@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react';
 import { t } from '@/i18n/is';
 import { Icon } from '@/ui/Icon';
@@ -8,6 +9,7 @@ import { entryRowId } from './entry-url';
 import { EntryCells, type ListRow } from './EntryCells';
 import type { Pictures } from './EntryThumb';
 import { useOrderJump, type OrderJump } from './OrderJump';
+import type { SortKey } from './entry-list-filter';
 import type { EntryMoves } from './use-entry-moves';
 
 type Drag = { id: string; over: { id: string; place: Place } | null };
@@ -18,6 +20,10 @@ const SCROLL_PX = 24;
 
 const o = t.entries.order;
 const named = (s: string, row: ListRow) => s.replace('{title}', row.title ?? t.entries.untitled);
+
+/** A column's heading as a way to put the list in its order: where it leads, and the order in force if it is this column's. */
+export type SortHeading = { href: string; sorted: 'ascending' | 'descending' | null };
+export type SortHeadings = Partial<Record<SortKey, SortHeading>>;
 
 type Props = {
   rows: ListRow[];
@@ -31,6 +37,8 @@ type Props = {
   moves: EntryMoves | null;
   /** „Færa efst“ and „Færa í sæti…“ are offered: the whole list in its own order, with nothing narrowing it. */
   jumps?: boolean;
+  /** The headings that sort (NV-02). Without them a heading is only its name. */
+  headings?: SortHeadings;
 };
 
 /**
@@ -40,7 +48,7 @@ type Props = {
  * Where the list is whole (`jumps`), a menu after them moves the entry to the top or to a numbered
  * place (`OrderJump.tsx`).
  */
-export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel, moves, jumps = false }: Props) {
+export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel, moves, jumps = false, headings = {} }: Props) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const jump = useOrderJump(moves, rows, jumps);
 
@@ -126,23 +134,15 @@ export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel
                 {o.column}
               </th>
             ) : null}
-            <th role="columnheader">{t.entries.title}</th>
+            <Heading name={t.entries.title} sort={headings.title} />
             {detailLabel ? (
-              <th role="columnheader" className="w-detail">
-                {detailLabel}
-              </th>
+              <Heading name={detailLabel} sort={headings.detail} className="w-detail" />
             ) : null}
             {dateLabel ? (
-              <th role="columnheader" className="w-date">
-                {dateLabel}
-              </th>
+              <Heading name={dateLabel} sort={headings.date} className="w-date" />
             ) : null}
-            <th role="columnheader" className="w-status">
-              {t.entries.status}
-            </th>
-            <th role="columnheader" className="w-time">
-              {t.entries.updated}
-            </th>
+            <Heading name={t.entries.status} sort={headings.status} className="w-status" />
+            <Heading name={t.entries.updated} sort={headings.updated} className="w-time" />
           </tr>
         </thead>
         <tbody role="rowgroup">
@@ -163,5 +163,27 @@ export function EntryTable({ rows, fieldLabels, pictures, detailLabel, dateLabel
       </table>
       {jump.dialog}
     </div>
+  );
+}
+
+/**
+ * A column's heading: a link that puts the list in the column's order, and turns it when it is in that
+ * order already. A link, so it works before the page's JavaScript has loaded. Below 768 px the headings
+ * are for a screen reader only and the link is hidden (app/styles), so the name is the cell's own.
+ */
+function Heading({ name, sort, className }: { name: string; sort?: SortHeading; className?: string }) {
+  if (!sort)
+    return (
+      <th role="columnheader" className={className}>
+        {name}
+      </th>
+    );
+  return (
+    <th role="columnheader" className={className} aria-label={name} aria-sort={sort.sorted ?? undefined}>
+      <Link href={sort.href} scroll={false} prefetch={false} className="th-sort">
+        {name}
+        <Icon name={sort.sorted === 'descending' ? 'chevronDown' : 'chevronUp'} />
+      </Link>
+    </th>
   );
 }

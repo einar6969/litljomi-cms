@@ -6,9 +6,11 @@ import { isSingleton } from '@litljomi/cms-schema';
 import { describeFields, formSections } from '@/editor/form/descriptors';
 import { titleInHeading } from '@/editor/form/title-in-heading';
 import { findingsOf } from '@/editor/publish/checks';
-import { anchor, byReadingOrder, locate, type Place } from '@/editor/publish/places';
+import { anchor, byReadingOrder, locate, type Step } from '@/editor/publish/places';
+import { readOpenChecks } from '@/editor/server/copy-checks';
 import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError, type EntryContext } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
+import { recordFriction } from '@/editor/server/friction';
 import { entrySiteLink, readSiteBase } from '@/editor/server/site-link';
 import { createEditorClient } from '@/lib/supabase/server';
 import { getModule } from '@/modules/registry';
@@ -28,16 +30,18 @@ const requestId = z.uuid();
 export type PublishError = 'invalid' | 'auth' | 'version_conflict' | 'tenant_inactive' | 'not_published' | 'error';
 /** One place the editor is asked about: its top-level field, its name („Dagskrá 2: Titill“), and the way to it in the form. */
 export type AskedPlace = { key: string; name: string; itemKeys: string[]; controlId: string; count: number };
+/** The first places in the form's order of reading (`MAX_ASKED_PLACES` at most); `more` counts the rest. */
+export type AskedPlaces = { places: AskedPlace[]; more: number };
 /**
- * „Ask first“ (WR-17): nothing was requested. The saved draft at `version` holds a placeholder in each
- * of `places`, the first of them in the form's order of reading (`MAX_ASKED_PLACES` at most; `more`
- * counts the rest); a request that names this version as confirmed publishes it.
+ * „Ask first“: nothing was requested. The saved draft at `version` holds a placeholder (WR-17), or is a copy
+ * with values from its source that nobody has looked over (WR-10), or both; a request that names this version
+ * as confirmed publishes it, and settles what the copy still had open.
  */
-export type PublishAsk = { ask: 'placeholder'; version: number; places: AskedPlace[]; more: number };
+export type PublishAsk = { ask: true; version: number; placeholder: AskedPlaces | null; copied: AskedPlaces | null };
 /** What a withdrawal and a send again answer: a request made, or why none was. */
 export type RequestResult = { requestId: string } | { error: PublishError };
-/** What a publish answers: the same, or the question that was asked first. */
-export type PublishActionResult = RequestResult | PublishAsk;
+/** What a publish answers: the same, or the question that was asked first. `copiedConfirmed`: what a copy had open was settled with the request. */
+export type PublishActionResult = RequestResult | { requestId: string; copiedConfirmed: true } | PublishAsk;
 
 /** The most places a question names: enough to see what it is about, and an answer that stays small. */
 const MAX_ASKED_PLACES = 20;
@@ -67,6 +71,7 @@ async function request<Stopped = never>(
   call: (client: Client, entry: string) => PromiseLike<RpcAnswer>,
   failure: (error: ApiError, status: number | undefined) => PublishError = errorOf,
   first?: (client: Client, context: EntryContext) => Promise<Stopped | { error: PublishError } | null>,
+  made?: (client: Client, entry: string) => Promise<void>,
 ): Promise<RequestResult | Stopped> {
   try {
     const client = await createEditorClient();
@@ -88,6 +93,7 @@ async function request<Stopped = never>(
         console.error('[cms-worker] the worker trigger failed; the sweep picks the request up', { requestId: newId }, error instanceof Error ? error.message : String(error));
       }
     });
+    await made?.(client, context.entryId);
     return { requestId: newId };
   } catch {
     return { error: 'error' };
@@ -95,16 +101,18 @@ async function request<Stopped = never>(
 }
 
 /**
- * The one ask-first step (WR-17; the first of `editor/publish/checks.ts`): the saved draft at the
- * version to be published, read with the editor's own session, is looked over, and when it has findings
- * the editor is asked instead of a request being made. Null: nothing to ask, go on.
+ * The one ask-first step: the saved draft at the version to be published, read with the editor's own session,
+ * is looked over for a placeholder (WR-17; `editor/publish/checks.ts`) and, in a copied entry, for values from
+ * its source that are as they were and unconfirmed (WR-10; `editor/form/copy-checks.ts`). With either, the
+ * editor is asked instead of a request being made. Null: nothing to ask, go on.
  *
  * - **It is advisory.** It refuses nothing and the database knows nothing of it: a caller that names the
  *   version as confirmed, or calls `api.request_publish` itself, publishes as before.
  * - **What is checked is what would be published.** A draft's data never changes within a version, the
  *   request is bound to this version, and the worker commits only a draft still at it (§6.2). A draft at
  *   another version is not looked at: the request answers that itself, as it always has.
- * - **A draft that cannot be read is not published unasked:** the request is answered as not sent.
+ * - **A draft that cannot be read is not published unasked,** nor one whose open places can't: the request is
+ *   answered as not sent.
  * - A draft of an older schema is left to the worker, which refuses it as outdated.
  */
 async function askFirst(client: Client, context: EntryContext, version: number): Promise<PublishAsk | { error: PublishError } | null> {
@@ -114,7 +122,6 @@ async function askFirst(client: Client, context: EntryContext, version: number):
   if (!draft || draft.draft_version !== version || draft.schema_version !== context.type.version) return null;
   const data = isObject(draft.data) ? draft.data : {};
   const fields = describeFields(context.type);
-  const findings = findingsOf(data, fields);
   // The form's order of reading, as the entry's page draws it: the title first where it is the heading,
   // then the sections' fields. Within a field the findings are in that order already, and the sort keeps
   // it. Only the places that are named are then located.
@@ -123,19 +130,25 @@ async function askFirst(client: Client, context: EntryContext, version: number):
   const inHeading = titleInHeading(fields, titleKey, module_ !== undefined && isSingleton(module_, context.type.name));
   const order = [...(inHeading ? [titleKey] : []), ...formSections(context.type, inHeading ? titleKey : '').flatMap((part) => part.keys)];
   const compare = byReadingOrder((key) => order.indexOf(key));
-  const top = (finding: (typeof findings)[number]): Pick<Place, 'key' | 'order'> => ({ key: String(finding.path[0]), order: [] });
-  findings.sort((a, b) => compare(top(a), top(b)));
-  const places: AskedPlace[] = [];
-  for (const finding of findings.slice(0, MAX_ASKED_PLACES)) {
-    const steps = anchor(finding.path, data);
-    const place = steps === null ? null : locate(fields, steps, data);
-    // Every finding is in a field the descriptors gave it; one that cannot be placed, or whose item's key is too long to repeat, is still asked about, by its field.
-    if (place === null || place === 'gone' || place.itemKeys.some((key) => key.length > MAX_ITEM_KEY_LENGTH)) {
-      const field = fields.find((f) => f.key === finding.path[0]);
-      if (field) places.push({ key: field.key, name: field.label, itemKeys: [], controlId: `field-${field.key}`, count: finding.count });
-    } else places.push({ key: place.key, name: place.name, itemKeys: place.itemKeys, controlId: place.controlId, count: finding.count });
-  }
-  return places.length > 0 ? { ask: 'placeholder', version, places, more: Math.max(0, findings.length - MAX_ASKED_PLACES) } : null;
+  const asked = (found: { key: string; steps: () => Step[] | null; count: number }[]): AskedPlaces | null => {
+    if (found.length === 0) return null;
+    found.sort((a, b) => compare({ key: a.key, order: [] }, { key: b.key, order: [] }));
+    const places: AskedPlace[] = [];
+    for (const { key, steps, count } of found.slice(0, MAX_ASKED_PLACES)) {
+      const at = steps();
+      const place = at === null ? null : locate(fields, at, data);
+      // Every finding is in a field the descriptors gave it; one that cannot be placed, or whose item's key is too long to repeat, is still asked about, by its field.
+      if (place === null || place === 'gone' || place.itemKeys.some((item) => item.length > MAX_ITEM_KEY_LENGTH)) {
+        const field = fields.find((f) => f.key === key);
+        if (field) places.push({ key: field.key, name: field.label, itemKeys: [], controlId: `field-${field.key}`, count });
+      } else places.push({ key: place.key, name: place.name, itemKeys: place.itemKeys, controlId: place.controlId, count });
+    }
+    return places.length > 0 ? { places, more: Math.max(0, found.length - MAX_ASKED_PLACES) } : null;
+  };
+  const placeholder = asked(findingsOf(data, fields).map(({ path, count }) => ({ key: String(path[0]), steps: () => anchor(path, data), count })));
+  const open = await readOpenChecks(client, context, data);
+  const copied = asked(open.map(({ steps }) => ({ key: String(steps[0]), steps: () => steps, count: 1 })));
+  return placeholder || copied ? { ask: true, version, placeholder, copied } : null;
 }
 
 /**
@@ -146,7 +159,8 @@ async function askFirst(client: Client, context: EntryContext, version: number):
  * Before the request, the saved draft is looked over for what an editor is asked about first
  * (`askFirst`); with findings the answer is `ask`, and nothing is requested. `confirmedVersion` is the
  * draft version the editor was asked about and chose to publish: only when it is this very version is
- * the question skipped, so a draft saved since is asked about afresh.
+ * the question skipped, so a draft saved since is asked about afresh. What a copied entry still had open is
+ * settled with it, once the request is made; should that fail, the editor is asked again another time.
  */
 export async function requestPublishAction(entryIdArg: string, expectedDraftVersion: number, confirmedVersion?: number): Promise<PublishActionResult> {
   const args = z
@@ -154,12 +168,36 @@ export async function requestPublishAction(entryIdArg: string, expectedDraftVers
     .safeParse({ id: entryIdArg, version: expectedDraftVersion, confirmed: confirmedVersion });
   if (!args.success) return { error: 'invalid' };
   const { version, confirmed } = args.data;
-  return request(
+  const asked = confirmed === version;
+  let copiedConfirmed = false;
+  const result = await request(
     args.data.id,
     (client, entry) => client.rpc('request_publish', { p_entry_id: entry, p_expected_draft_version: version }),
     errorOf,
-    confirmed === version ? undefined : (client, context) => askFirst(client, context, version),
+    asked ? undefined : (client, context) => askFirst(client, context, version),
+    asked
+      ? async (client, entry) => {
+          const settled = await client.rpc('confirm_copied', { p_entry_id: entry }).then(({ data, error }) => (error ? 0 : Number(data)), () => 0);
+          copiedConfirmed = settled > 0;
+        }
+      : undefined,
   );
+  return countRefusal('requestId' in result && copiedConfirmed ? { ...result, copiedConfirmed: true } : result);
+}
+
+/**
+ * Counts a publish that was not requested in the friction record (SV-10), by its code alone; the answer is
+ * passed on as it is. A lost session is not counted, since only a signed-in editor can add to the record, nor
+ * is the generic error: a service that failed refused nothing. What the worker refuses later is told by the page that asked (`editor/friction.ts`).
+ */
+async function countRefusal(answer: PublishActionResult): Promise<PublishActionResult> {
+  if (!('error' in answer) || answer.error === 'auth' || answer.error === 'error') return answer;
+  try {
+    recordFriction(await createEditorClient(), 'publish_refused', answer.error === 'version_conflict' ? 'version_conflict' : 'other');
+  } catch {
+    // Not counted.
+  }
+  return answer;
 }
 
 /**

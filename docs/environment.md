@@ -359,7 +359,7 @@ Sites hold no Supabase credentials and no API URL (§8.1): they read only public
 
 ## 10. Scripts that read the production env file
 
-`tools/cli` (`provision`, `boundary-check`, `migrate-drafts`, `backfill-list-details`) and the webhook-secret script of [operations.md](operations.md) section 3 need the hosted project's secret key, so they are Einar's to run, and they follow these rules.
+`tools/cli` (`provision`, `boundary-check`, `migrate-drafts`, `backfill-list-details`, `friction`) and the webhook-secret script of [operations.md](operations.md) section 3 need the hosted project's secret key, so they are Einar's to run, and they follow these rules.
 
 **Keeping secrets off command lines.** A command line is visible to every user of the machine (`ps`) and to process auditing; a pipe is not. So in a script curl reads its headers, URL and body as a configuration on standard input (`curl -q --config -`; `-q` first, so `~/.curlrc` is not read), written by `printf`, a shell builtin, so its arguments never become a program's command line; request bodies are built by `jq` from values it reads on standard input; responses stay in shell variables. The values read from `.env.production.local` stay in the script's own shell variables and are never exported, so no process's environment holds them either. The secret key therefore never appears on any command line, and nothing is written to a file (pipes only: no temporary files and no here-documents). Never run a script with `bash -x` or `set -x`. It prints only the target host, HTTP codes (or a curl error number), error codes and results that hold no secret.
 

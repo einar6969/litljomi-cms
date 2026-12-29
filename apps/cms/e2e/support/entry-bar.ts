@@ -59,6 +59,7 @@ export async function hasUnpublish(page: Page): Promise<boolean> {
  * and the state never changes. Nothing on the page says it, so React's own mark on the button is read.
  */
 export async function untilHydrated(page: Page): Promise<void> {
-  const button = page.getByRole('button', { name: t.publish.publish });
+  // Exactly „Birta“: the line that says what is missing ends in the same word (WR-05).
+  const button = page.getByRole('button', { name: t.publish.publish, exact: true });
   await expect.poll(() => button.evaluate((el) => Object.keys(el).some((key) => key.startsWith('__reactProps')))).toBe(true);
 }

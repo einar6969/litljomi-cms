@@ -6,7 +6,7 @@
 import { randomBytes } from 'node:crypto';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { applyEntryListFilter, type EntryListFilter } from '../../../apps/cms/src/editor/entry-list-filter.ts';
+import { applyEntryListFilter, orderEntryList, type EntryListFilter, type EntrySort } from '../../../apps/cms/src/editor/entry-list-filter.ts';
 import { editorClient } from './clients.ts';
 import { TENANT, type PersonaName } from './fixtures.ts';
 import { closeAll, ownerQuery, withTx } from './sql.ts';
@@ -121,6 +121,25 @@ describe('entry list search and status filter (M2-10)', () => {
         expect(await list(as, { q: token, status })).toEqual([]);
       }
     }
+  });
+
+  it('puts a list in Icelandic order, both ways, and a status in its rank (NV-02)', async () => {
+    const run = randomBytes(4).toString('hex');
+    for (const title of ['Örn', 'Azra', 'Þoka', 'Ásta', 'Zeta', 'Æska']) await entry('editor_labak', TENANT.labak, `${title} ${run}`);
+    const titles = async (q: string, sort: EntrySort) => {
+      const query = (await editorClient('editor_labak')).schema('api').from('entry_list').select('title, status').eq('type', 'news');
+      const { data, error } = await orderEntryList(applyEntryListFilter(query, { q, status: null }), { sort }, false).range(0, 199);
+      expect(error).toBeNull();
+      return data as { title: string; status: string }[];
+    };
+    const names = (rows: { title: string }[]) => rows.map((r) => r.title.split(' ')[0]);
+    const order = ['Azra', 'Ásta', 'Zeta', 'Þoka', 'Æska', 'Örn'];
+    expect(names(await titles(run, { key: 'title', dir: 'asc' }))).toEqual(order);
+    expect(names(await titles(run, { key: 'title', dir: 'desc' }))).toEqual([...order].reverse());
+    const byStatus = await titles(token, { key: 'status', dir: 'desc' });
+    expect(byStatus.map((r) => r.status)).toEqual(['published', 'changed', 'draft', 'draft', 'draft']);
+    // Withdrawn stands between what is on the site and what never was.
+    expect(byStatus[2]!.title).toContain('tekið af vef');
   });
 
   it('treats LIKE wildcards in the search as plain characters', async () => {

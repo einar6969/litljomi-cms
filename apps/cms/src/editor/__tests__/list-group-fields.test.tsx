@@ -546,7 +546,7 @@ describe('EntryForm with a list', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     saveDraftAction.mockResolvedValue({ ok: true, version: 2 });
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}
@@ -564,7 +564,7 @@ describe('EntryForm with a list', () => {
     await act(async () => vi.advanceTimersByTime(1500));
     expect(saveDraftAction).toHaveBeenCalledTimes(1);
     const reordered = [{ _key: 'k2', value: 'c' }, { _key: 'k0', value: 'a' }, { _key: 'k1', value: 'b' }];
-    expect(saveDraftAction).toHaveBeenCalledWith(ENTRY, 1, { title: 'Tónleikar', tags: reordered }, USER);
+    expect(saveDraftAction).toHaveBeenCalledWith(ENTRY, 1, { title: 'Tónleikar', tags: reordered }, USER, { schemaVersion: 1 });
     expect(list(text({ label: 'Merki' }), { label: 'Merki' }).draftSchema().safeParse(reordered).success).toBe(true);
   });
 
@@ -572,7 +572,7 @@ describe('EntryForm with a list', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     saveDraftAction.mockResolvedValue({ ok: true, version: 2 });
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}

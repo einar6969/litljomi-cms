@@ -15,6 +15,8 @@ const { ReferenceField } = await import('../form/fields/ReferenceField');
 const { EditorTenantProvider } = await import('../form/tenant-context');
 const { EntryForm } = await import('../form/EntryForm');
 const { describeFields } = await import('../form/descriptors');
+const { ReferenceCards } = await import('../form/lists/ReferenceCards');
+const { MAX_QUERY_LENGTH } = await import('../entry-list-filter');
 const { getType } = await import('@/modules/registry');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -154,13 +156,227 @@ describe('ReferenceField', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('does not call it missing when the entries were cut short, and the picker says they were', async () => {
-    loadReferenceOptions.mockResolvedValue({ ok: true, options: OPTIONS, truncated: true, facets: [] });
-    await show(to(GONE));
-    expect($('.entry-gone')).toBeNull();
-    expect(main().textContent).toContain(t.editor.reference.notListed);
+  it('takes no longer search than the server answers', async () => {
+    await show(undefined);
     await click(main());
-    expect(dialog()!.textContent).toContain(t.editor.reference.truncated);
+    expect(dialog()!.querySelector('input')!.maxLength).toBe(MAX_QUERY_LENGTH);
+  });
+
+  describe('with more entries than the field has read', () => {
+    const PAST = { ...OPTIONS[0]!, id: GONE, title: 'Aftarlega', detail: null };
+    const answers = (over: (ask: Record<string, unknown>) => unknown) =>
+      loadReferenceOptions.mockImplementation(async (_slug: string, _types: string[], ask?: Record<string, unknown>) => (ask ? over(ask) : { ok: true, options: OPTIONS, truncated: true, facets: [] }));
+    const found = (...options: unknown[]) => ({ ok: true, options, truncated: false, facets: [] });
+    const asks = () => loadReferenceOptions.mock.calls.flatMap(([, , ask]) => (ask ? [ask] : []));
+    const typed = (text: string) =>
+      act(async () => {
+        const input = dialog()!.querySelector('input')!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    const pressed = (name: string) => click([...dialog()!.querySelectorAll('button')].find((b) => b.textContent === name)!);
+    const titles = () => choices().map((o) => o.querySelector('.entry-title')!.textContent);
+    /** Past the pause after the last key, and its answer. */
+    const searched = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 230))));
+    const none = () => !dialog()!.querySelector<HTMLElement>('[role="note"]')!.hidden;
+
+    it('names the one it holds, asked for by its id', async () => {
+      answers(() => found(PAST));
+      await show(to(GONE));
+      expect(asks()).toEqual([{ ids: [GONE] }]);
+      expect(main().textContent).toContain('Aftarlega');
+    });
+
+    it('says it is gone only when that answer has come, and nothing when it fails', async () => {
+      answers(() => found());
+      await show(to(GONE));
+      expect($('.entry-gone')?.textContent).toBe(t.editor.reference.missing);
+      await act(async () => root.unmount());
+      root = createRoot(container);
+      answers(() => ({ ok: false, code: 'error' }));
+      await show(to(GONE));
+      expect($('.entry-gone')).toBeNull();
+      expect($('[role="alert"]')?.textContent).toBe(t.editor.reference.loadError);
+      answers(() => found(PAST));
+      await click([...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.retry)!);
+      expect($('[role="alert"]')).toBeNull();
+      expect(main().textContent).toContain('Aftarlega');
+    });
+
+    it('searches them all on the server, once the typing pauses, and what is chosen there is known to the field', async () => {
+      answers(() => found(PAST));
+      const onChange = await show(undefined);
+      await click(main());
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled]);
+      await typed('aft');
+      await typed('  aftar  lega ');
+      // Nothing is said to be missing while the answer is on its way.
+      expect(none()).toBe(false);
+      expect(dialog()!.querySelector('[role="status"]')?.textContent).toBe(t.editor.reference.loading);
+      await searched();
+      expect(titles()).toEqual(['Aftarlega']);
+      expect(asks()).toEqual([{ q: 'aftar lega', facet: '', page: 1 }]);
+      await click(choices()[0]!);
+      await pressed(words.choose);
+      expect(onChange).toHaveBeenLastCalledWith(to(GONE));
+      expect(main().textContent).toContain('Aftarlega');
+      // Known from the picker: not asked for again.
+      expect(asks()).toHaveLength(1);
+    });
+
+    it('drops an answer to an earlier question', async () => {
+      const waiting = new Map<string, (r: unknown) => void>();
+      answers((ask) => new Promise((resolve) => waiting.set(String(ask.q), resolve)));
+      await show(undefined);
+      await click(main());
+      await typed('a');
+      await until(() => expect(waiting.has('a')).toBe(true));
+      await typed('ab');
+      await until(() => expect(waiting.has('ab')).toBe(true));
+      await act(async () => waiting.get('ab')!(found(PAST)));
+      await act(async () => waiting.get('a')!(found(OPTIONS[0])));
+      expect(titles()).toEqual(['Aftarlega']);
+      // The first page again, unasked, when the search is cleared.
+      await typed('');
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled]);
+    });
+
+    it('says when nothing is found, and that a search failed, with a way to try again', async () => {
+      answers(() => found());
+      await show(undefined);
+      await click(main());
+      await typed('ekkert');
+      await searched();
+      expect(none()).toBe(true);
+      answers(() => ({ ok: false, code: 'error' }));
+      await typed('bilun');
+      await searched();
+      expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(t.editor.reference.loadError);
+      expect(none()).toBe(false);
+      expect(choices()).toEqual([]);
+      answers(() => found(PAST));
+      await pressed(t.editor.retry);
+      await searched();
+      expect(titles()).toEqual(['Aftarlega']);
+      expect(dialog()!.querySelector('[role="alert"]')).toBeNull();
+    });
+
+    it('„Sýna fleiri“ brings the next page with the ones before it, and goes on from the first new one', async () => {
+      answers((ask) => ({ ...found(...OPTIONS, PAST), truncated: ask.page === 5 }));
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      await searched();
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled, 'Aftarlega']);
+      expect(asks()).toEqual([{ q: '', facet: '', page: 2 }]);
+      expect(document.activeElement).toBe(choices()[2]);
+      expect([...dialog()!.querySelectorAll('button')].some((b) => b.textContent === t.library.more)).toBe(false);
+    });
+
+    const has = (name: string) => [...dialog()!.querySelectorAll('button')].some((b) => b.textContent === name);
+
+    it('leaves the focus in the search when the typing goes on before the next page has come', async () => {
+      answers((ask) => (ask.page === 2 ? new Promise(() => {}) : found(...OPTIONS, PAST)));
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      await act(async () => dialog()!.querySelector('input')!.focus());
+      await typed('aftar');
+      await searched();
+      expect(choices()).toHaveLength(3);
+      expect(document.activeElement).toBe(dialog()!.querySelector('input'));
+    });
+
+    it('leaves the focus on the categories when one is chosen before the next page has come', async () => {
+      loadReferenceOptions.mockImplementation(async (_slug: string, _types: string[], ask?: { page?: number }) =>
+        ask?.page === 2 ? new Promise(() => {}) : ask ? found(...OPTIONS, PAST) : { ok: true, options: OPTIONS, truncated: true, facets: ['Harpa'] },
+      );
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      const select = dialog()!.querySelector('select')!;
+      await act(async () => {
+        select.focus();
+        select.value = 'Harpa';
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await searched();
+      // The category is part of the question the server is asked.
+      expect(asks().at(-1)).toEqual({ q: '', facet: 'Harpa', page: 1 });
+      expect(choices()).toHaveLength(3);
+      expect(document.activeElement).toBe(select);
+    });
+
+    it('does not say that there is none while there are more to show', async () => {
+      answers((ask) => ({ ...found(), truncated: ask.page === 1 }));
+      await show(undefined);
+      await click(main());
+      await typed('ekkert');
+      await searched();
+      expect(has(t.library.more)).toBe(true);
+      expect(none()).toBe(false);
+      await pressed(t.library.more);
+      await searched();
+      expect(has(t.library.more)).toBe(false);
+      expect(none()).toBe(true);
+    });
+
+    it('keeps what is shown when a later page fails, and goes on from there once it comes', async () => {
+      answers(() => ({ ok: false, code: 'error' }));
+      await show(undefined);
+      await click(main());
+      await pressed(t.library.more);
+      await searched();
+      expect(dialog()!.querySelector('[role="alert"]')?.textContent).toContain(t.editor.reference.loadError);
+      expect(titles()).toEqual(['Tónleikar', t.entries.untitled]);
+      expect(has(t.library.more)).toBe(false);
+      answers(() => found(...OPTIONS, PAST));
+      await pressed(t.editor.retry);
+      await searched();
+      expect(asks().map((ask) => ask.page)).toEqual([2, 2]);
+      expect(document.activeElement).toBe(choices()[2]);
+    });
+
+    it('says on the last page that only a search reaches the rest', async () => {
+      answers((ask) => ({ ...found(...OPTIONS, PAST), truncated: true, page: ask.page }));
+      await show(undefined);
+      await click(main());
+      const capped = t.entries.capped.replace('{n}', '1000');
+      for (let page = 2; page <= 5; page += 1) {
+        expect(dialog()!.textContent).not.toContain(capped);
+        await pressed(t.library.more);
+        await searched();
+      }
+      expect(asks().map((ask) => ask.page)).toEqual([2, 3, 4, 5]);
+      expect(dialog()!.textContent).toContain(capped);
+      expect(has(t.library.more)).toBe(false);
+    });
+
+    // An entry past the first page is judged with the ones that were read, not left out of the count.
+    const TWIN = { ...PAST, title: 'Tónleikar', slug: 'tonleikar-2', media: GONE };
+
+    it('shows the address and the picture of one from past the first page', async () => {
+      answers(() => found(TWIN));
+      await show(to(GONE));
+      expect(main().textContent).toContain('/tonleikar-2');
+      expect($('.refc-picture .crop')).not.toBeNull();
+    });
+
+    it('shows its address on a card of a list too', async () => {
+      answers(() => found(TWIN));
+      await render(<ReferenceCards {...field} of={{ kind: 'reference', label: 'Viðburður', to: ['event'] } as never} value={[{ _key: 'k1', value: to(GONE) }]} onChange={() => {}} />);
+      await until(() => expect($('.entry-name')?.textContent).toContain('/tonleikar-2'));
+    });
+
+    it('shows the pictures of what a search found', async () => {
+      answers(() => found(TWIN));
+      await show(undefined);
+      await click(main());
+      expect(dialog()!.querySelector('.entry-grid .crop')).toBeNull();
+      await typed('tónl');
+      await searched();
+      expect(dialog()!.querySelectorAll('.entry-grid .crop')).toHaveLength(1);
+    });
   });
 
   it('shows a failed load as an alert with a retry that loads again, and keeps what is stored', async () => {
@@ -195,7 +411,7 @@ describe('EntryForm with a reference field', () => {
     const fields = describeFields(getType('demo', 'event')!);
     expect(fields.find((f) => f.key === 'related')).toMatchObject({ kind: 'reference', to: ['event'] });
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}

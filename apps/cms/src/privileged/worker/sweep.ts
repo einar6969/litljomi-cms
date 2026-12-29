@@ -63,6 +63,9 @@
 //      blocked item never holds up the rest. A deleted file's original and thumbnail are then
 //      objects with no assets row, which step 4 removes once they are a day old (as every file 30
 //      days in the trash is; one deleted for good from the trash goes by the next sweep after that).
+//   6b. Copies of replaced drafts past their seven days (decision 113.7; §5.5) are deleted, at most
+//      REPLACED_DRAFTS_PER_SWEEP per sweep, at the options' clock
+//      (api.worker_delete_expired_replaced_drafts). An editor stops seeing one the moment it expires.
 //   7. Editor mail (decision 113, point 3; mail/due.ts): the mail to an editor whose publish a site has
 //      still not confirmed an hour after its commit, the one when the site then confirms it, and another
 //      attempt at mails whose sending failed. Last, after the alerts for the steps that failed, so that
@@ -123,6 +126,9 @@ export const SHARED_STATE_MIN_INTERVAL_SECONDS = 60;
 
 /** Trash items purged per sweep at most (step 6); the database allows 1 to 100. */
 export const TRASH_PURGE_PER_SWEEP = 50;
+
+/** Expired copies of replaced drafts deleted per sweep at most (step 6b); the database allows 1 to 1000. */
+export const REPLACED_DRAFTS_PER_SWEEP = 200;
 
 /** A row of api.worker_purge_expired: an item the sweep tried to delete for good, and the outcome. */
 export type PurgedItem = { kind: 'entry' | 'asset'; id: string; tenant_id: string; result: string };
@@ -263,6 +269,7 @@ const STEP_LABELS = {
   private_orphans: 'removing orphaned originals',
   release_cleanup: 'removing expired release files',
   trash_purge: 'deleting expired trash',
+  replaced_drafts: 'deleting expired copies of replaced drafts',
 } as const;
 
 export type SweepStep = keyof typeof STEP_LABELS;
@@ -353,6 +360,9 @@ export async function runSweep(options: DeliveryOptions = {}): Promise<void> {
 
   // 6. The trash past its window.
   await purgeExpiredTrash(db, clockOf(options)).catch(failed('trash_purge'));
+
+  // 6b. The copies of replaced drafts past their seven days.
+  await callRpc(db, 'worker_delete_expired_replaced_drafts', { p_now: clockOf(options), p_limit: REPLACED_DRAFTS_PER_SWEEP }).catch(failed('replaced_drafts'));
 
   // One alert per failed step; alert() never rejects. Platform alerts: no tenant. Before the mail, which
   // can take what is left of the run.

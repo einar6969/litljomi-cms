@@ -3,7 +3,7 @@
 -- that need tables.
 begin;
 \ir _helpers.sql
-select plan(72);
+select plan(78);
 
 select has_schema('api');
 select has_schema('cms');
@@ -78,12 +78,13 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- functions of the sites' proofs, 130;
 -- worker_tenants_to_release_v2 from the automatic releases, 131; the nine of retention by expiry, 132;
 -- worker_sites_last_confirmed from the alert per outage, 137; worker_tenants_to_release_v3 from the
--- cleanup's first part, less worker_tenants_to_release and its _v2, which its second dropped, 139; the same counts as
+-- cleanup's first part, less worker_tenants_to_release and its _v2, which its second dropped, 139;
+-- worker_delete_expired_replaced_drafts from the replaced drafts, 147; admin_friction from the friction record, 149; the same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 72,
-  'api holds the 72 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 74,
+  'api holds the 74 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -170,22 +171,30 @@ select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid
 -- (decision 26): executable by authenticated and service_role, never by anon;
 -- and the trash's helpers, which its api functions call as their caller
 -- (20261203100000_trash): trash_window and trash_uses for both roles,
--- purge_refusal and purge_item for service_role only (pinned in 119_trash).
+-- purge_refusal and purge_item for service_role only (pinned in 119_trash);
+-- and extract_text, which the text trigger calls as the invoking role, as
+-- extract_refs (20261230102000_draft_text).
 select is_empty($$ select p.proname from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'private'
-    and p.oid not in ('private.extract_refs(jsonb)'::regprocedure, 'private.trash_window()'::regprocedure,
+    and p.oid not in ('private.extract_refs(jsonb)'::regprocedure, 'private.extract_text(jsonb)'::regprocedure,
+                      'private.trash_window()'::regprocedure,
                       'private.trash_uses(uuid, text, uuid)'::regprocedure,
                       'private.purge_refusal(text, uuid, uuid)'::regprocedure,
                       'private.purge_item(text, uuid, uuid)'::regprocedure)
     and (has_function_privilege('anon', p.oid, 'execute')
          or has_function_privilege('authenticated', p.oid, 'execute')
          or has_function_privilege('service_role', p.oid, 'execute')) $$,
-  'anon, authenticated and service_role execute nothing in private except extract_refs and the trash''s helpers');
+  'anon, authenticated and service_role execute nothing in private except extract_refs, extract_text and the trash''s helpers');
 select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
      from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
      where p.oid = 'private.extract_refs(jsonb)'::regprocedure $$,
   $$ values ('postgres', 'EXECUTE'), ('authenticated', 'EXECUTE'), ('service_role', 'EXECUTE') $$,
   'extract_refs grantees are exactly postgres, authenticated and service_role (not PUBLIC, anon)');
+select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end, a.privilege_type
+     from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
+     where p.oid = 'private.extract_text(jsonb)'::regprocedure $$,
+  $$ values ('postgres', 'EXECUTE'), ('authenticated', 'EXECUTE'), ('service_role', 'EXECUTE') $$,
+  'extract_text grantees are the same three');
 
 -- Tenant tables: the definitive list in §4.3, in one place. Tables that later
 -- tasks create are checked as soon as they exist.
@@ -196,12 +205,15 @@ as $$
   select array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
                'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
                'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
-               'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails']
+               'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails',
+               'draft_text', 'replaced_drafts', 'copy_checks']
 $$;
 -- Every cms table with a tenant_id column is in the list, so a new table cannot
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
 -- own policies) are audit_log (Task 10) and feature_switches, where no tenant
 -- means every tenant (20261220100000_feature_switches; pinned below).
+-- friction_counts (20261230120000_friction) has no tenant_id at all, on purpose: it is not a tenant
+-- table and names no tenant (Einar, 2026-12-29). Its columns, grants and policies are pinned in 149.
 select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
   where n.nspname = 'cms' and c.relkind in ('r', 'p')
@@ -220,8 +232,9 @@ select set_eq($$ select c.relname::text from pg_class c join pg_namespace n on n
   array['memberships', 'entries', 'drafts', 'revisions', 'draft_refs', 'revision_refs', 'assets',
         'publish_requests', 'releases', 'sites', 'site_deliveries', 'site_entry_checks', 'purged_items',
         'invitations', 'revoked_editors', 'type_orders', 'release_changes', 'activity',
-        'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails'],
-  'tenant tables created so far: all twenty-three of the §4.3 list');
+        'site_entry_proofs', 'site_order_proofs', 'release_expiries', 'invitation_sends', 'editor_mails',
+        'draft_text', 'replaced_drafts', 'copy_checks'],
+  'tenant tables created so far: all twenty-six of the §4.3 list');
 -- Every foreign key between two tenant tables (§4.1 rule 3, the §4.3 list) pairs
 -- tenant_id with tenant_id, so a cross-tenant reference cannot exist.
 select is_empty($$ select c.conname from pg_constraint c
@@ -268,6 +281,25 @@ as $$
   from pg_catalog.pg_proc p, pg_catalog.aclexplode(p.proacl) a
   where p.oid = p_function and a.privilege_type = 'EXECUTE'
 $$;
+
+-- draft_text (20261230102000): written by the drafts' trigger as whoever writes the draft; deleted by nobody.
+select set_eq($$ select * from tests.table_grants('cms.draft_text') $$,
+  $$ values ('authenticated', 'SELECT'), ('authenticated', 'INSERT'), ('authenticated', 'UPDATE'),
+            ('service_role', 'SELECT'), ('service_role', 'INSERT'), ('service_role', 'UPDATE') $$,
+  'draft_text: SELECT, INSERT and UPDATE for both roles, no DELETE, nothing for anon');
+select policies_are('cms', 'draft_text', array['draft_text_select_member', 'draft_text_insert_member', 'draft_text_update_member'],
+  'draft_text: the member policies, one per granted command');
+select is_empty($$ select policyname from pg_catalog.pg_policies where schemaname = 'cms' and tablename = 'draft_text'
+                   and (roles <> array['authenticated']::name[] or qual ilike '%platform_admins%' or with_check ilike '%platform_admins%') $$,
+  'draft_text: no policy for another role, and no platform-admin clause');
+-- Each of its predicates is draft_refs' own, but for the table's name.
+select is_empty($$ select t.p from (
+    select unnest(array[qual, with_check]) from pg_catalog.pg_policies where schemaname = 'cms' and tablename = 'draft_text') as t (p)
+  where t.p is not null and replace(t.p, 'draft_text', 'draft_refs') <> (
+    select r.qual from pg_catalog.pg_policies r where r.schemaname = 'cms' and r.tablename = 'draft_refs' and r.cmd = 'SELECT') $$,
+  'draft_text: the membership predicate of draft_refs, character for character');
+select set_eq($$ select * from tests.function_grantees('api.search_entries(uuid, text[], text, int)') $$, array['postgres', 'authenticated'],
+  'search_entries: executable by authenticated only');
 
 -- feature_switches: read by both roles, written by none, in any column.
 select set_eq($$ select * from tests.table_grants('cms.feature_switches') $$,

@@ -141,6 +141,30 @@ describe('oversized text is refused', () => {
   });
 });
 
+describe('a draft at its size limit', () => {
+  // No bound on the clock here: on a busy machine the same save took from 350 ms to 1,700 ms, of which the
+  // database's part is about 530 ms. What must hold is that it is saved at all, since the editor's statement
+  // timeout (3 s, the next test) would have cancelled it with 57014; the time is logged for whoever reads the run.
+  it('is saved inside the 3 s limit, its text with it (20261230102000_draft_text)', async () => {
+    const created = await call('create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
+    const id = created.data as string;
+    const text = 'Bakaríið opnar klukkan sjö á morgnana og býður upp á nýbakað brauð, snúða og vínarbrauð.';
+    const paragraph = (n: number) => ({ type: 'paragraph', content: [{ type: 'text', text: `${text} ` }, { type: 'text', text: `Nr. ${n}`, marks: [{ type: 'bold' }] }, { type: 'text', text: ' í röðinni.' }] });
+    const data = { title: 'Stórt', body: { type: 'doc', content: Array.from({ length: 3300 }, (_, n) => paragraph(n)) } };
+    const [size] = await ownerQuery<{ n: number }>('select octet_length($1::jsonb::text) as n', [JSON.stringify(data)]);
+    expect(size!.n).toBeGreaterThan(900_000);
+    const started = performance.now();
+    const saved = await call('save_draft', { p_entry_id: id, p_expected_version: 1, p_data: data, p_schema_version: 1, p_title: 'Stórt', p_sort_at: null });
+    const ms = performance.now() - started;
+    console.log(`editor limits: a save of ${size!.n} bytes: ${ms.toFixed(0)} ms`);
+    expect(saved.error).toBeNull();
+    const [row] = await ownerQuery<{ body: string }>('select body from cms.draft_text where entry_id = $1', [id]);
+    const lines = row!.body.split('\n');
+    expect([lines.length, lines[0], lines[3299], lines[3300]]).toEqual([3301, `${text} Nr. 0 í röðinni.`, `${text} Nr. 3299 í röðinni.`, 'Stórt']);
+    await ownerQuery('update cms.entries set archived_at = now() where id = $1', [id]);
+  });
+});
+
 describe('the editor statement timeout', () => {
   it('cancels an editor request at 3 s with 57014, before the 8 s lock timeout', async () => {
     const hold = await pgAs('owner');

@@ -1,17 +1,19 @@
 import { isSingleton } from '@litljomi/cms-schema';
 import type { Metadata } from 'next';
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { ANOTHER_PARAM, anotherNewHref, isAnother, NEW_KEY } from '@/editor/new-entry';
 import { tenantMetadata } from '@/editor/page-title';
+import { TAKEN_PARAM } from '@/editor/replaced';
 import { RESTORED_PARAM } from '@/editor/revisions';
-import { structureLabel } from '@/editor/structure';
-import { entryEditor, loadEntry, previewTitle, storedData } from '@/editor/server/entry-page';
+import { createLabel, structureLabel } from '@/editor/structure';
+import { entryEditor, loadEntry, newEntryEditor, previewTitle, storedData } from '@/editor/server/entry-page';
 import { requireUserId } from '@/lib/auth/session';
 import { createEditorClient } from '@/lib/supabase/server';
 import { currentTenant, isActive } from '@/lib/tenant';
 import { getModule, getType } from '@/modules/registry';
 
 type Props = {
-  /** `entry`: the entry's slug or id (editor/entry-url.ts). */
+  /** `entry`: the entry's slug or id (editor/entry-url.ts), or `_new` (editor/new-entry.ts). */
   params: Promise<{ tenant: string; type: string; entry: string }>;
   searchParams?: Promise<Record<string, string | string[] | undefined>>;
 };
@@ -27,6 +29,11 @@ const started = <T,>(promise: Promise<T>): Promise<T> => {
 // per request), started beside the tenant lookup.
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { tenant, type: typeName, entry: key } = await params;
+  if (key === NEW_KEY)
+    return tenantMetadata(tenant, (resolved) => {
+      const type = getType(resolved.slug, typeName);
+      return type && !isSingleton(getModule(resolved.slug)!, type.name) ? createLabel(getModule(resolved.slug)!, type.name) : null;
+    });
   const entry = started(loadEntry(tenant, typeName, key));
   return tenantMetadata(tenant, async (resolved) => {
     const type = getType(resolved.slug, typeName);
@@ -54,15 +61,24 @@ export default async function EntryPage({ params, searchParams }: Props) {
   const tenantRead = started(currentTenant(slug));
   // The form keeps unsaved changes under this user and names them in every save (M2-17).
   const userRead = started(requireUserId(client));
-  const entryRead = started(loadEntry(slug, typeName, key));
+  const fresh = key === NEW_KEY;
+  const entryRead = fresh ? null : started(loadEntry(slug, typeName, key));
   const tenant = await tenantRead;
   if (!tenant) notFound();
   if (!isActive(tenant)) return null;
   const type = getType(tenant.slug, typeName);
   if (!type) notFound();
+  // A new entry's form, for a type entries are made of: a single page has its one entry, at the type's address.
+  if (fresh && isSingleton(getModule(tenant.slug)!, type.name)) notFound();
   const userId = await userRead;
+  if (fresh) {
+    const another = (await searchParams)?.[ANOTHER_PARAM];
+    // Every new form has an address of its own, whichever way led here.
+    if (!isAnother(another)) redirect(anotherNewHref(tenant.slug, type.name));
+    return newEntryEditor({ tenant, type, client, userId, another });
+  }
   const loaded = await entryRead;
   if (!loaded) notFound();
-  const restored = (await searchParams)?.[RESTORED_PARAM];
-  return entryEditor({ tenant, type, client, userId, loaded, restored });
+  const query = await searchParams;
+  return entryEditor({ tenant, type, client, userId, loaded, restored: query?.[RESTORED_PARAM], taken: query?.[TAKEN_PARAM] });
 }

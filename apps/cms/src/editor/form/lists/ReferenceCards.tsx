@@ -22,7 +22,7 @@ import { refOf, useReferenceOptions, type ReferenceValue } from './use-reference
  * place to fill while there is room. A card opens the picker to choose another in its stead; its menu
  * moves it and takes it out. The entries come from the same route as the plain reference field's, read
  * once for all the form's fields that ask together, and nothing is claimed of a reference before they
- * are there: one they then don't hold is said to be gone, and stays until the editor decides.
+ * are there: one that is then known not to be there is said to be gone, and stays until the editor decides.
  */
 export function ReferenceCards({ id, label, required, value, onChange, of, min, max, words: given, help, notices }: FieldProps) {
   const tenant = useEditorTenant();
@@ -34,8 +34,9 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
   const focusItem = useFocusItem(root);
   const refused = useRefusedItems();
 
-  const { loaded, failure, retry } = useReferenceOptions(of?.to ?? []);
-  const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
+  const { loaded, failure, retry, keep } = useReferenceOptions(of?.to ?? [], list.items.map((item) => refOf(item.value)));
+  // Judged with the entries held from past the first page.
+  const shared = useMemo(() => sharedTitles([...(loaded?.byId.values() ?? [])]), [loaded]);
 
   /**
    * The place being filled: an item's key, or null for a new one. `opening` tells one opening of the
@@ -68,7 +69,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
         {list.items.map((item, index) => {
           const ref = refOf(item.value);
           const option = ref === null ? undefined : loaded?.byId.get(ref);
-          const gone = loaded !== null && ref !== null && !option;
+          const gone = ref !== null && loaded !== null && loaded.isGone(ref);
           return (
             <li
               key={item._key}
@@ -81,7 +82,7 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
                 type="button"
                 className="pic"
                 aria-haspopup="dialog"
-                aria-label={`${nameFor(index)}${gone ? `. ${loaded.truncated ? t.editor.reference.notListed : t.editor.cards.missing}` : ''}${option?.status === 'draft' ? `. ${t.editor.cards.unpublished}` : ''}. ${words.replace}`}
+                aria-label={`${nameFor(index)}${gone ? `. ${t.editor.cards.missing}` : ''}${option?.status === 'draft' ? `. ${t.editor.cards.unpublished}` : ''}. ${words.replace}`}
                 disabled={loaded === null}
                 onClick={(e) => {
                   if (!drag.justDragged()) pick(item._key, e.currentTarget);
@@ -94,8 +95,6 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
                 </AssetCrop>
                 {option ? (
                   <EntryName option={option} shared={shared} lines={3} />
-                ) : gone && loaded.truncated ? (
-                  <span className="entry-name entry-fact">{t.editor.reference.notListed}</span>
                 ) : gone || (loaded !== null && ref === null) ? (
                   <span className="entry-name entry-gone" title={t.editor.cards.missingHelp}>
                     {t.editor.cards.missing}
@@ -153,15 +152,15 @@ export function ReferenceCards({ id, label, required, value, onChange, of, min, 
           title={picking.key === null ? words.choose : words.replace}
           sub={picking.key === null ? label : `${label}, ${nameFor(list.items.findIndex((item) => item._key === picking.key))}`}
           words={words}
-          options={loaded.options}
-          facets={loaded.facets}
-          truncated={loaded.truncated}
+          types={of?.to ?? []}
+          loaded={loaded}
           taken={list.items.map((item) => refOf(item.value)).filter((ref): ref is string => ref !== null)}
           room={picking.key !== null || max === undefined ? 1 : max - list.items.length}
           returnFocus={opener}
           onClosed={() => setPicking((now) => (now?.opening === picking.opening ? null : now))}
-          onPick={(ids) => {
-            const values = ids.map((ref): ReferenceValue => ({ _ref: ref, _kind: 'entry' }));
+          onPick={(options) => {
+            keep(options);
+            const values = options.map(({ id: ref }): ReferenceValue => ({ _ref: ref, _kind: 'entry' }));
             if (picking.key !== null) list.replace(picking.key, values[0]!);
             else {
               const [first] = list.add(values);

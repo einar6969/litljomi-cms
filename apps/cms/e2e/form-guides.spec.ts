@@ -253,7 +253,7 @@ test('WR-17: „XX“ is marked while writing, and „Birta“ asks first', asyn
   await saved(page);
 
   const publish = page.getByRole('button', { name: t.publish.publish, exact: true });
-  const question = page.getByTestId('placeholder-question');
+  const question = page.getByTestId('ask-first');
   await publish.click();
   await expect(question).toBeVisible();
   await expect(question.getByRole('listitem')).toHaveText([TITLE, 'Description']);
@@ -289,7 +289,7 @@ test('WR-17: a publish pressed in „Birting“ asks in the panel\'s place, and 
   await page.getByRole('button', { name: new RegExp(`^${t.publish.controls.site}:`) }).click();
   const panel = page.getByTestId('publication-panel');
   await panel.getByRole('button', { name: t.publish.publish, exact: true }).click();
-  const question = page.getByTestId('placeholder-question');
+  const question = page.getByTestId('ask-first');
   await expect(question).toBeVisible();
   await expect(panel).toHaveCount(0);
   await question.getByRole('button', { name: p.goOne }).click();

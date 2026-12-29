@@ -1143,7 +1143,29 @@
     line-height: 16px;
   }
 
+  /* The line of an entry's text that was found: two lines of it at most. */
+  .search-snippet {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .search-snippet mark {
+    padding: 1px 2px;
+    border-radius: 3px;
+    background: var(--track);
+    color: var(--ink);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
   .search-status {
+    overflow-wrap: anywhere;
     padding: 0 20px;
     color: var(--ink-muted);
     font: 400 13px/20px var(--body);
@@ -1151,6 +1173,10 @@
 
   .search-status:not(:empty) {
     padding: 10px 20px 14px;
+  }
+
+  .search-status p + p {
+    margin-top: 6px;
   }
 
   @media (max-width: 767px) {
@@ -1184,6 +1210,28 @@
     padding-left: 20px;
     list-style: disc;
     font-weight: 500;
+  }
+
+  /* The two parts of one question: „XX“, and what came with a copy (WR-10). */
+  .dlg-parts {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* WR-10: under a field whose value came with a copied entry, the question whether it still applies. */
+  .copied-note {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 8px;
+    color: var(--ink-muted);
+    font: 400 13px/18px var(--body);
+  }
+
+  .copied-note .err {
+    flex-basis: 100%;
   }
 
   /* WR-15: the undo line beside a field, as a list's heading says it (`.lv-removed`): what was removed

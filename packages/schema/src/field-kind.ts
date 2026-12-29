@@ -12,6 +12,8 @@ export interface FieldOptionOverrides {
   help?: string;
   /** Help that stands only while a sibling field holds a value (`FieldKind.helpWhen`). */
   helpWhen?: readonly HelpWhen[];
+  /** Whether a copied entry asks the editor to look the value over (`FieldDisplayOptions.confirmOnCopy`). */
+  confirmOnCopy?: boolean;
 }
 
 /**
@@ -36,6 +38,11 @@ export interface FieldDisplayOptions {
   help?: string;
   /** Lines of help that stand only while a sibling field holds a value. */
   helpWhen?: readonly HelpWhen[];
+  /**
+   * In a copied entry the editor is asked to look over every date, number and rich text, and the title.
+   * `true` adds this field (a price written as text, a link to book); `false` leaves it out, with all it holds.
+   */
+  confirmOnCopy?: boolean;
 }
 
 /**
@@ -49,13 +56,13 @@ export type FieldRule = { kind: 'notBefore'; field: string; other: string };
 const blankText = (s: unknown): boolean => typeof s !== 'string' || s.trim() === '';
 
 /**
- * The display options of a field as its kind carries them (`FieldKind.help`, `helpWhen`): each only
+ * The display options of a field as its kind carries them (`FieldKind.help`, `helpWhen`, `confirmOnCopy`): each only
  * when given, so a field without them is exactly what it was before they existed. Every field
  * factory spreads this into its kind. Refuses a conditional line without its sibling, its value or
  * its words; whether the sibling exists is checked where the fields meet (`assertGuidance`).
  */
-export function displayOf(kind: string, o: FieldDisplayOptions): { help?: string; helpWhen?: readonly HelpWhen[] } {
-  const out: { help?: string; helpWhen?: readonly HelpWhen[] } = {};
+export function displayOf(kind: string, o: FieldDisplayOptions): Pick<FieldKind<unknown, unknown>, 'help' | 'helpWhen' | 'confirmOnCopy'> {
+  const out: Pick<FieldKind<unknown, unknown>, 'help' | 'helpWhen' | 'confirmOnCopy'> = {};
   if (o.help !== undefined && typeof o.help !== 'string') throw new Error(`${kind}: help must be text`);
   if (!blankText(o.help)) out.help = o.help;
   if (o.helpWhen !== undefined) {
@@ -66,6 +73,10 @@ export function displayOf(kind: string, o: FieldDisplayOptions): { help?: string
       if (blankText(line.help)) throw new Error(`${kind}: helpWhen on "${line.field}" has no help`);
     }
     if (o.helpWhen.length > 0) out.helpWhen = Object.freeze(o.helpWhen.map(({ field, equals, help }) => Object.freeze({ field, equals, help })));
+  }
+  if (o.confirmOnCopy !== undefined) {
+    if (typeof o.confirmOnCopy !== 'boolean') throw new Error(`${kind}: confirmOnCopy must be true or false`);
+    out.confirmOnCopy = o.confirmOnCopy;
   }
   return out;
 }
@@ -81,6 +92,8 @@ export interface FieldKind<TStored, TProjected> {
   help?: string;
   /** Help that stands only while a sibling field holds a value; checked where the fields meet. */
   helpWhen?: readonly HelpWhen[];
+  /** Whether a copied entry asks the editor to look the value over; absent: by the kind (dates, numbers, rich text). */
+  confirmOnCopy?: boolean;
   /** Lenient: types checked, empty allowed. */
   draftSchema(): z.ZodType<TStored | null | undefined>;
   /** Strict: required fields enforced. */

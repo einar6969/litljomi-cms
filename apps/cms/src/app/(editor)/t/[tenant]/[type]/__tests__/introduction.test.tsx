@@ -18,7 +18,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 }));
 vi.mock('next/headers', () => ({ cookies: async () => ({ get: () => undefined }) }));
 vi.mock('next/link', () => ({ useLinkStatus: () => ({ pending: false }), default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
-vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ openSingletonAction: vi.fn(), createEntryAction: vi.fn() }));
+vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ openSingletonAction: vi.fn() }));
 vi.mock('@/editor/form/EntryForm', () => ({
   EntryForm: (p: { entryId: string; userId: string; restored: string | null; fixedHeading: string; inline?: { publish: string }; initialData: { text?: string } }) => (
     <div data-form={p.entryId} data-user={p.userId} data-restored={String(p.restored)} data-name={p.fixedHeading} data-publish={p.inline?.publish}>
@@ -46,7 +46,7 @@ vi.mock('@/lib/supabase/server', () => ({
       let type = '';
       const answer = () => (table !== 'entry_list' ? { data: [], error: null, count: 0 } : type === 'lead' ? { data: db.introError ? null : db.intro, error: db.introError } : { data: db.list, error: null, count: 1 });
       const chain: Record<string, unknown> = { maybeSingle: async () => ({ data: null, error: null }), then: (resolve: (v: unknown) => void) => resolve(answer()) };
-      for (const m of ['select', 'is', 'not', 'in', 'order', 'limit', 'ilike']) chain[m] = () => chain;
+      for (const m of ['select', 'is', 'not', 'in', 'order', 'limit', 'range', 'ilike']) chain[m] = () => chain;
       chain.eq = (column: string, value: string) => {
         if (column === 'type') type = value;
         return chain;

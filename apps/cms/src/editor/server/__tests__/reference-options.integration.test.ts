@@ -75,6 +75,33 @@ describe("the reference picker's query (listReferenceOptions)", () => {
     }
   });
 
+  it('searches the title, the fact and the address, each word in any of them, with % and _ as themselves (NV-05)', async () => {
+    const client = await apiClient('editor_demo');
+    const run = randomUUID().slice(0, 8);
+    const found = async (q: string) => (await listReferenceOptions(client, TENANT.demo, ['event'], undefined, { q })).options.map((o) => o.title);
+    await entry('demo', 'event', `Þorrablót ${run}`);
+    const plain = await entry('demo', 'event', `Ágústhátíð ${run} 100%`);
+    await ownerQuery("update cms.drafts set preview_detail = 'Harpa, Norðurljós', version = version + 1 where entry_id = $1", [plain]);
+    expect(await found(run)).toEqual([`Ágústhátíð ${run} 100%`, `Þorrablót ${run}`]);
+    expect(await found(`${run} ÞORRA`)).toEqual([`Þorrablót ${run}`]);
+    expect(await found(`norðurljós ${run} ágúst`)).toEqual([`Ágústhátíð ${run} 100%`]);
+    expect(await found(`${run} 100%`)).toEqual([`Ágústhátíð ${run} 100%`]);
+    expect(await found(`${run} _`)).toEqual([]);
+    // A facet is a whole label of the fact.
+    const facet = async (label: string) => (await listReferenceOptions(client, TENANT.demo, ['event'], undefined, { q: run, facet: label })).options.length;
+    expect([await facet('Harpa'), await facet('Norður')]).toEqual([1, 0]);
+  });
+
+  it('answers ids of its own tenant and types only, and never one in the trash', async () => {
+    const trashed = await entry('demo', 'event', 'M2-08 eytt');
+    await ownerQuery('update cms.entries set archived_at = now() where id = $1', [trashed]);
+    const ask = { ids: [demoEvent, labakNews, trashed] };
+    expect(ids(await listReferenceOptions(await apiClient('editor_demo'), TENANT.demo, ['event', 'news'], undefined, ask))).toEqual([demoEvent]);
+    expect(ids(await listReferenceOptions(await apiClient('editor_demo'), TENANT.demo, ['news'], undefined, ask))).toEqual([]);
+    expect(ids(await listReferenceOptions(await apiClient('editor_demo'), TENANT.labak, ['event', 'news'], undefined, ask))).toEqual([]);
+    expect(ids(await listReferenceOptions(await apiClient('platform_admin'), TENANT.labak, ['news'], undefined, ask))).toEqual([]);
+  });
+
   it('leaves out archived entries', async () => {
     const archived = await entry('demo', 'event', 'M2-08 í skjalasafni');
     await ownerQuery('update cms.entries set archived_at = now() where id = $1', [archived]);

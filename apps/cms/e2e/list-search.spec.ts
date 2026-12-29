@@ -26,8 +26,8 @@ test.beforeAll(async ({ browser }) => {
   const page = await browser.newPage({ storageState: sessionState('editor_demo') });
   for (const name of [ONE, TWO]) {
     await page.goto(LIST);
-    await page.getByRole('button', { name: 'New partner' }).click();
-    await page.waitForURL(/\/partner\/[0-9a-f-]{36}$/);
+    await page.getByRole('link', { name: 'New partner' }).click();
+    await page.waitForURL(/\/_new\?n=/);
     await page.getByLabel('Name').fill(name);
     await expect(page.getByRole('status')).toHaveText(t.editor.saved, { timeout: 10_000 });
   }
@@ -98,8 +98,69 @@ test('a search stays within the page, and the address, the field, the rows and t
   });
 });
 
+test('a heading puts the list in its order, which the search and the status keep; a narrow list has a menu', async ({ page }) => {
+  const s = t.entries.sort;
+  const heading = (name: string) => page.getByRole('columnheader', { name, exact: true });
+  await page.goto(`${LIST}?q=${run}`);
+  await expect(page.locator('[data-handle]').first()).toBeEnabled();
+
+  await test.step('by title, one way and the other; the hand-made order can be reached again', async () => {
+    await heading(t.entries.title).getByRole('link').click();
+    await page.waitForURL(/sort=title-asc/);
+    await expect(heading(t.entries.title)).toHaveAttribute('aria-sort', 'ascending');
+    // Ý before Ö, whatever their code points.
+    await expect.poll(() => titles(page)).toEqual([ONE, TWO]);
+    await expect(page.locator('[data-handle]')).toHaveCount(0);
+    await expect(page.getByText(s.notSiteOrder)).toBeVisible();
+    await heading(t.entries.title).getByRole('link').click();
+    await page.waitForURL(/sort=title-desc/);
+    await expect.poll(() => titles(page)).toEqual([TWO, ONE]);
+    // The heading keeps the focus, so it can be pressed again.
+    await expect(heading(t.entries.title).getByRole('link')).toBeFocused();
+  });
+
+  await test.step('with a search and a status', async () => {
+    await statuses(page).getByRole('link', { name: new RegExp(`^${t.entries.statuses.draft}`) }).click();
+    await page.waitForURL(/status=draft/);
+    await expect(page).toHaveURL(/sort=title-desc/);
+    await search(page, ONE);
+    await expect(page).toHaveURL(/sort=title-desc/);
+    await expect.poll(() => titles(page)).toEqual([ONE]);
+    await search(page, run);
+    await expect.poll(() => titles(page)).toEqual([TWO, ONE]);
+  });
+
+  await test.step('the hand-made order again, with its handles', async () => {
+    await page.getByRole('link', { name: s.siteOrder }).click();
+    await page.waitForURL((url) => !url.searchParams.has('sort'));
+    await expect(page.locator('[data-handle]').first()).toBeEnabled();
+    await expect(page.getByText(s.notSiteOrder)).toHaveCount(0);
+  });
+
+  await test.step('at 375 px the menu does it, and no heading takes the focus', async () => {
+    // From 940 px of list the headings are all there.
+    await page.setViewportSize({ width: 1440, height: 800 });
+    await expect(page.getByLabel(s.label)).toBeHidden();
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.getByLabel(s.label).selectOption({ label: s.asc.replace('{label}', t.entries.title) });
+    await page.waitForURL(/sort=title-asc/);
+    await expect.poll(() => titles(page)).toEqual([ONE, TWO]);
+    await expect(page.getByLabel(s.label)).toHaveValue('title-asc');
+    await expect(page.locator('.th-sort').first()).toBeHidden();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  });
+});
+
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
+  test('a heading is a plain link, and a search keeps the order', async ({ page }) => {
+    await page.goto(LIST);
+    await page.getByRole('columnheader', { name: t.entries.title, exact: true }).getByRole('link').click();
+    await page.waitForURL(/sort=title-asc/);
+    await search(page, run);
+    await expect(page).toHaveURL(/sort=title-asc/);
+    expect(await titles(page)).toEqual([ONE, TWO]);
+  });
   test('the search is a plain GET', async ({ page }) => {
     await page.goto(`${LIST}?status=draft`);
     await search(page, ONE);

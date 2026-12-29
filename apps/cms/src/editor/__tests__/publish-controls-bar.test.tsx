@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 import type { PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { publishControls } from '../publish/controls';
+import type { EntryActionId, EntryActions } from '../entry-actions';
 import type { PublicationStatusRow } from '../publish/status';
 import type { Publication, PublicationOptions } from '../publish/use-publication';
 
@@ -19,6 +20,7 @@ vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishActi
 const { EditorBar } = await import('../form/EditorBar');
 const { HelpPageProvider } = await import('@/ui/HelpLink');
 const { usePublication } = await import('../publish/use-publication');
+const { findActions, runEntryAction, useOpenEntry } = await import('../entry-actions');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -536,7 +538,7 @@ describe('„Birting“', () => {
   });
 
   it('WR-17: a publish there that asks first gives its place to the question, whose focus goes back to what opened the panel', async () => {
-    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 }));
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: true, version: 5, copied: null, placeholder: { places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 } }));
     await renderBar({ status: () => row(), changed: true, publish });
     const pill = q('.bar-pill')!;
     await act(async () => pill.click());
@@ -547,7 +549,7 @@ describe('„Birting“', () => {
     await settle();
     // The panel would keep the form inert, and the question's other choice leads into the form.
     expect(panel()).toBeNull();
-    expect(current!.question?.places.map((place) => place.name)).toEqual(['Titill']);
+    expect(current!.question?.placeholder?.places.map((place) => place.name)).toEqual(['Titill']);
     // The button that was pressed went with the panel: the focus returns to the pill.
     expect(current!.question?.returnFocus.current).toBe(pill);
     // Nothing was requested and nothing is said to have failed.
@@ -556,7 +558,7 @@ describe('„Birting“', () => {
   });
 
   it('WR-17: the question gives the focus back to the button pressed, also where a click does not focus it (Safari)', async () => {
-    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: 'placeholder', version: 5, places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 }));
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ ask: true, version: 5, copied: null, placeholder: { places: [{ key: 'title', name: 'Titill', itemKeys: [], controlId: 'field-title', count: 1 }], more: 0 } }));
     await renderBar({ status: () => row(), changed: true, publish });
     const birta = buttons(t.publish.publish)[0]!;
     // jsdom, as Safari, leaves the focus where it was on a click.
@@ -906,5 +908,79 @@ describe('the site behind a request that ended before its commit', () => {
     await wait(3_000);
     expect(loadSite).toHaveBeenCalledOnce();
     expect(mark()).toBe(c.confirmed);
+  });
+});
+
+// ⌘K finds what the bar offers (editor/entry-actions.ts); the palette itself is ui/__tests__/search-palette.test.tsx.
+describe('the actions ⌘K finds', () => {
+  const available = () => findActionsOf(['birta', 'forskoða', 'opna á vef', 'afrita slóð', 'saga', 'fela', 'eyða']);
+  const findActionsOf = (words: string[]) => words.filter((word) => findActions(word, seen).found.length > 0);
+  let seen: EntryActions | null = null;
+  function Reader() {
+    seen = useOpenEntry();
+    return null;
+  }
+  const withReader = async (setup: Setup) => {
+    await act(async () =>
+      root.render(
+        <>
+          <Harness {...setup} />
+          <Reader />
+        </>,
+      ),
+    );
+    await settle();
+  };
+  const start = (id: EntryActionId) => act(async () => runEntryAction(id));
+
+  it('are those the bar has now: with nothing to publish no „Birta“, for a single page no „Eyða“', async () => {
+    await withReader({ status: () => row() });
+    expect(available()).toEqual(['forskoða', 'opna á vef', 'afrita slóð', 'saga', 'fela']);
+  });
+
+  it('for an entry never published: no address, no site, nothing to take down', async () => {
+    await withReader({ status: () => null, published: false, changed: true, siteUrl: null });
+    expect(available()).toEqual(['birta', 'forskoða', 'saga']);
+  });
+
+  it('„Birta“ opens „Birting“ and publishes nothing; „Taka af vef“ opens its question and withdraws nothing', async () => {
+    const publish = vi.fn(async (): Promise<PublishActionResult> => ({ requestId: SENT }));
+    await withReader({ status: () => row(), changed: true, publish });
+    await start('publish');
+    expect(all('[data-testid="publication-panel"]')).toHaveLength(1);
+    expect(publish).not.toHaveBeenCalled();
+    await start('unpublish');
+    expect(all('[data-testid="publication-panel"]')).toHaveLength(0);
+    expect(all('[data-testid="unpublish-dialog"]')).toHaveLength(1);
+    // While that question stands, nothing found in the search puts it away.
+    expect(available()).toEqual(['opna á vef', 'afrita slóð']);
+    await start('history');
+    expect(all('[data-testid="unpublish-dialog"]')).toHaveLength(1);
+    expect(current!.published).toBe(true);
+    expect(current!.publishing).toBe(false);
+  });
+
+  it('says that the address was copied, for a moment, and says so when it was not', async () => {
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal('navigator', Object.create(navigator, { clipboard: { value: { writeText } } }));
+    await withReader({ status: () => row() });
+    await start('copyLink');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(SITE);
+    expect(q('[role="alert"]')?.textContent).toBe(t.entries.linkCopied);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(4000)));
+    expect(q('[role="alert"]')).toBeNull();
+    writeText.mockRejectedValueOnce(new Error('refused'));
+    await start('copyLink');
+    expect(q('[role="alert"]')?.textContent).toBe(t.search.linkNotCopied);
+    vi.unstubAllGlobals();
+  });
+
+  it('go with the entry', async () => {
+    await withReader({ status: () => row() });
+    await act(async () => root.render(<Reader />));
+    expect(seen).toBeNull();
+    // Nothing is left to start.
+    await start('unpublish');
+    expect(all('[data-testid="unpublish-dialog"]')).toHaveLength(0);
   });
 });

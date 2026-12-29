@@ -11,9 +11,11 @@ const eventType = defineType({
     endDate: date({ label: 'End date', helpWhen: [{ field: 'category', equals: 'workshop', help: 'A workshop often runs over several days: add the day it ends.' }] }),
     location: text({ label: 'Location', help: 'Shown under the dates on the event’s own page.' }),
     description: richText({ label: 'Description', images: true }),
-    registration: link({ label: 'Registration' }),
+    // WR-10: a copied event's registration is another event's until somebody says otherwise.
+    registration: link({ label: 'Registration', confirmOnCopy: true }),
     // One optional field of each scalar kind (M2-03); optional, so existing events stay valid.
-    capacity: number({ label: 'Capacity', min: 0, integer: true }),
+    // A number, but the room is the same from one event to the next.
+    capacity: number({ label: 'Capacity', min: 0, integer: true, confirmOnCopy: false }),
     freeEntry: boolean({ label: 'Free entry' }),
     category: select({
       label: 'Category',

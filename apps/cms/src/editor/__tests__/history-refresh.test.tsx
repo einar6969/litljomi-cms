@@ -57,7 +57,7 @@ const settle = async () => {
 };
 async function render(initialStatus: PublicationStatusRow, loadHistory?: Load, history: HistoryPage | null = null) {
   await act(async () =>
-    root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published initialStatus={initialStatus} loadHistory={loadHistory} history={history} />),
+    root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt' }} initialVersion={1} published initialStatus={initialStatus} loadHistory={loadHistory} history={history} />),
   );
   await settle();
 }

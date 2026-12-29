@@ -468,13 +468,15 @@ describe('a link to another entry', () => {
     expect(entryLine()).toBe(r.entryLinkedOther);
   });
 
-  it('where the read was cut short, it is said to be not among those shown, and not to be missing', async () => {
-    references.loadReferenceOptions.mockResolvedValue({ ok: true, options: [option(E2, 'Vortónleikar')], truncated: true, facets: [] });
+  it('where there are more entries than were read, it is asked for by its id and named', async () => {
+    references.loadReferenceOptions.mockImplementation(async (_slug: string, _types: string[], ask?: { ids: string[] }) =>
+      ask ? { ok: true, options: ask.ids.map((id) => option(id, 'Aftarlega')), truncated: false, facets: [] } : { ok: true, options: [option(E2, 'Vortónleikar')], truncated: true, facets: [] },
+    );
     await mount(doc(text('Sjá '), text('verkin', toEntry(E1))), { links: ['event'] });
     await select(7);
     await openByButton();
-    await until(() => expect(entryState()).toBe(t.editor.reference.notListed));
-    expect(container.textContent).not.toContain(t.editor.reference.missing);
+    await until(() => expect(entryLine()).toBe(r.entryLinked.replace('{heiti}', '„Aftarlega“')));
+    expect(entryState()).toBeUndefined();
   });
 
   it('nothing is claimed where the entries could not be read, or where the field reads none', async () => {

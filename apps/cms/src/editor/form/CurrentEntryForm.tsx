@@ -2,13 +2,9 @@
 
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type ComponentProps } from 'react';
-import { t } from '@/i18n/is';
-import { Button } from '@/ui/Button';
 import { lastSeenVersion, saveOnItsWay } from '../seen-versions';
 import { EntryForm } from './EntryForm';
-
-/** How long the page may take to be read again before the editor is offered to load it anew. */
-const PATIENCE_MS = 6000;
+import { OpeningForm } from './OpeningForm';
 
 /**
  * The entry's form, opened only on a draft that is not older than one this browser tab has saved or
@@ -18,7 +14,7 @@ const PATIENCE_MS = 6000;
  * landed after that reading; while one is on its way, nothing is opened. Once open, the form stays: its own saves
  * move the version on, and nothing here replaces what is on the screen.
  */
-export function CurrentEntryForm(props: ComponentProps<typeof EntryForm>) {
+export function CurrentEntryForm(props: ComponentProps<typeof EntryForm> & { entryId: string }) {
   const { entryId, initialVersion } = props;
   const router = useRouter();
   const isCurrent = () => saveOnItsWay(entryId) === undefined && initialVersion >= lastSeenVersion(entryId);
@@ -45,25 +41,5 @@ export function CurrentEntryForm(props: ComponentProps<typeof EntryForm>) {
       here = false;
     };
   }, [open, current, initialVersion, answered, entryId, router]);
-  // A read that fails (no connection) answers nothing: the way on is then a plain reload.
-  const [late, setLate] = useState(false);
-  useEffect(() => {
-    if (current) return;
-    const timer = setTimeout(() => setLate(true), PATIENCE_MS);
-    return () => clearTimeout(timer);
-  }, [current]);
-  if (current) return <EntryForm {...props} />;
-  return (
-    <div className={props.inline ? 'intro intro-none' : 'card empty m-12'}>
-      <span className="spin" />
-      <p role="status" className="text-muted">
-        {t.singleton.opening}
-      </p>
-      {late ? (
-        <Button size="sm" onClick={() => window.location.reload()}>
-          {t.editor.reload}
-        </Button>
-      ) : null}
-    </div>
-  );
+  return current ? <EntryForm openPage={(href) => router.push(href)} {...props} /> : <OpeningForm inline={props.inline !== undefined} />;
 }

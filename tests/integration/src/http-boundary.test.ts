@@ -69,6 +69,45 @@ describe('A1: cms, private and public are not reachable over the Data API', () =
     expect(error?.code).toBe('PGRST205'); // relation not found in the schema cache
   });
 
+  it('A1: the searchable text of the drafts is reached by no path of the Data API (§4.5)', async () => {
+    for (const client of [anonClient(), await editorClient('editor_labak'), secretClient()]) {
+      expect((await client.schema('api').from('draft_text').select('*')).error).not.toBeNull();
+      expect((await client.schema('cms' as 'api').from('draft_text').select('*')).error?.code).toBe('PGRST106');
+      expect((await client.schema('private' as 'api').rpc('extract_text', { p_data: {} })).error?.code).toBe('PGRST106');
+    }
+    // Nor beside a view that is: no relation leads to it.
+    const embedded = await (await editorClient('editor_labak')).schema('api').from('entry_list').select('id, draft_text(body)').limit(1);
+    expect(embedded.error?.code).toBe('PGRST200');
+  });
+
+  it('A1: the friction record is reached by no path of the Data API but its two functions (SV-10, §4.5)', async () => {
+    const editor = await editorClient('editor_labak');
+    for (const client of [anonClient(), editor, secretClient()]) {
+      expect((await client.schema('api').from('friction_counts').select('*')).error?.code).toBe('PGRST205');
+      expect((await client.schema('cms' as 'api').from('friction_counts').select('*')).error?.code).toBe('PGRST106');
+      const write = await client.schema('cms' as 'api').from('friction_counts').insert({ day: '2026-12-30', kind: 'page_error', reason: 'page', count: 1 });
+      expect(write.error?.code).toBe('PGRST106');
+    }
+    const record = (client: typeof editor, p_reason: string) => client.schema('api').rpc('record_friction', { p_kind: 'search_empty', p_reason });
+    // The writer is an editor's and answers nothing; the reader is the operator's.
+    const today = async () => {
+      const { data, error } = await secretClient().schema('api').rpc('admin_friction', { p_since: '2026-01-01' });
+      expect(error).toBeNull();
+      return (data as { kind: string; count: number }[]).filter((r) => r.kind === 'search_empty').reduce((n, r) => n + r.count, 0);
+    };
+    const before = await today();
+    const written = await record(editor, 'none');
+    expect(written.error).toBeNull();
+    expect(written.data).toBeNull();
+    expect((await record(await editorClient('editor_demo'), 'none')).error).toBeNull();
+    expect(await today()).toBe(before + 2);
+    // Any other word is refused, and so is everyone who edits nothing.
+    expect((await record(editor, 'jól')).error?.code).toBe('23514');
+    for (const client of [anonClient(), secretClient(), await editorClient('outsider')]) expect((await record(client, 'none')).error?.code).toBe('42501');
+    for (const client of [anonClient(), editor]) expect((await client.schema('api').rpc('admin_friction', { p_since: '2026-01-01' })).error?.code).toBe('42501');
+    expect(await today()).toBe(before + 2);
+  });
+
   it('A1: GraphQL endpoint is unavailable', async () => {
     for (const headers of [await authHeaders('editor_labak'), await authHeaders('anon')]) {
       const res = await fetch(`${env.apiUrl}/graphql/v1`, {
@@ -299,6 +338,40 @@ describe('A3: worker and admin functions are for the secret key only', () => {
     expect((await anonClient().schema('api').rpc('restore_draft', args)).error?.code).toBe('42501');
     const { error } = await (await editorClient('editor_labak')).schema('api').rpc('restore_draft', args);
     expect([error?.code, error?.message]).toEqual(['P0001', 'not_found']);
+  });
+
+  // Decision 113.7 (20261230111000_replaced_drafts): the copies are documents.
+  it('A3: a replaced draft is read and taken back by its tenant’s editors alone, one at a time, and the list never carries it', async () => {
+    const c = (await editorClient('editor_labak')).schema('api');
+    const { data: entry } = await c.rpc('create_entry', { p_tenant_id: TENANT.labak, p_type: 'news' });
+    const save = (version: number, title: string) => ({ p_entry_id: entry, p_expected_version: version, p_data: { title }, p_schema_version: 1, p_title: title, p_sort_at: null, p_preview_detail: null });
+    expect((await c.rpc('save_draft', save(1, 'Leyndarmál'))).data).toBe(2);
+    expect((await c.rpc('save_draft_over', save(2, 'Mitt'))).data).toBe(3);
+    const { data: list } = await c.from('replaced_draft_list').select('*').eq('entry_id', entry);
+    expect(list).toHaveLength(1);
+    expect(Object.keys(list![0]!)).not.toContain('data');
+    expect((await c.from('replaced_draft_list').select('data').eq('entry_id', entry)).error?.code).toBe('42703');
+    const id = list![0]!.id as string;
+    expect((await c.rpc('replaced_draft_by_id', { p_id: id })).data).toMatchObject({ id, entry_id: entry, reason: 'conflict', data: { title: 'Leyndarmál' } });
+
+    const takeBack = { ...save(3, 'x'), p_replaced_id: id };
+    for (const persona of ['editor_demo', 'outsider', 'revoked', 'platform_admin'] as const) {
+      const other = (await editorClient(persona)).schema('api');
+      expect((await other.from('replaced_draft_list').select('id').eq('entry_id', entry)).data, persona).toEqual([]);
+      expect(await other.rpc('replaced_draft_by_id', { p_id: id }), persona).toMatchObject({ data: null, error: null });
+      expect((await other.rpc('take_back_draft', takeBack)).error?.message, persona).toBe('not_found');
+      expect((await other.rpc('save_draft_over', save(3, 'x'))).error?.message, persona).toBe('not_found');
+    }
+    for (const other of [anonClient(), secretClient()]) {
+      expect((await other.schema('api').from('replaced_draft_list').select('id')).error?.code).toBe('42501');
+      for (const [fn, args] of [['replaced_draft_by_id', { p_id: id }], ['take_back_draft', takeBack], ['save_draft_over', save(3, 'x')]] as const) {
+        expect((await other.schema('api').rpc(fn, args)).error?.code, fn).toBe('42501');
+      }
+    }
+    expect((await c.rpc('worker_delete_expired_replaced_drafts', { p_now: '2999-01-01', p_limit: 100 })).error?.code).toBe('42501');
+    // The declaration is a setting of the transaction, and nothing an editor calls sets it as they like.
+    expect((await c.rpc('set_config', { setting_name: 'cms.draft_write', new_value: 'edit', is_local: false })).error?.code).toBe('PGRST202');
+    expect((await c.rpc('take_back_draft', takeBack)).data).toBe(4);
   });
 });
 

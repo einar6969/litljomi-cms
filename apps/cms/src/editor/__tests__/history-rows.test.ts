@@ -2,8 +2,9 @@
 // put together, and what the newest row may claim of the site.
 import { describe, expect, it } from 'vitest';
 import { t } from '@/i18n/is';
-import { foldHistory, holdHistory, lastConfirmed, newestState, repeatsLine, repeatTime, whatHappened, withFirst, withOlder } from '../form/history-rows';
+import { foldHistory, holdHistory, lastConfirmed, newestState, onSiteLines, repeatsLine, repeatTime, whatHappened, withFirst, withOlder } from '../form/history-rows';
 import type { HistoryItem } from '../history';
+import type { PublicationStatusRow } from '../publish/status';
 import { historyPage, NOT_CONFIRMED, repeat, requestRow, version, withdrawal } from './history-fixtures';
 
 const h = t.editor.history;
@@ -157,5 +158,76 @@ describe('what the newest row claims of the site', () => {
     expect(lastConfirmed(foldHistory([newest, version('a', older.at)]), state)).toBeNull();
     expect(lastConfirmed(foldHistory([{ ...newest, after_withdrawal: true }, withdrawal('w', '2026-12-24T10:00:00Z'), older]), state)).toBeNull();
     expect(newestState(foldHistory([{ ...newest, first: true, fields: null }]), requestRow('b', { ...NOT_CONFIRMED, retries_exhausted: true }), null)?.detail).toBeNull();
+  });
+});
+
+describe('onSiteLines (TM-09)', () => {
+  const seen = (at: string | null, held: boolean | null = true) => ({ seen_at: at, seen_own: at !== null, held });
+  const A = version('a', '2026-12-10T18:18:00Z', { first: true, fields: null, ...seen('2026-12-10T18:19:00Z') });
+  const B = version('b', '2026-12-22T13:58:00Z', { published: true, ...seen('2026-12-22T13:59:00Z') });
+  const lines = (items: HistoryItem[], request = requestRow(items[0]!.id)) => {
+    const rows = foldHistory(items);
+    return Object.fromEntries(onSiteLines(rows, newestState(rows, request, null), NOW));
+  };
+  const FROM_B = 'Á vefnum frá 22. des. kl. 13:59';
+  const A_TO_B = 'Á vefnum frá 10. des. kl. 18:19 til 22. des. kl. 13:59';
+
+  it('from when it was first seen, to when what came after it was', () => {
+    expect(lines([B, A])).toEqual({ b: FROM_B, a: A_TO_B });
+  });
+
+  it('a withdrawal ends it, has no line of its own, and ends nothing it was not seen to end', () => {
+    const w = (over: Partial<HistoryItem>) => withdrawal('w', '2026-12-24T10:00:00Z', over);
+    const gone = { action: 'unpublish', latest_action: 'unpublish' } as const;
+    expect(lines([w({ seen_at: '2026-12-24T10:01:00Z', seen_own: true }), { ...B, published: false }], requestRow('w', gone))).toEqual({ b: 'Á vefnum frá 22. des. kl. 13:59 til 24. des. kl. 10:01' });
+    expect(lines([w({ seen_at: null }), { ...B, published: false }], requestRow('w', { ...gone, ...NOT_CONFIRMED }))).toEqual({});
+  });
+
+  it('the newest only while the site is proven to show it now', () => {
+    expect(lines([B, A], requestRow('b', NOT_CONFIRMED))).toEqual({ a: A_TO_B });
+    expect(lines([B, A], requestRow('b', { content_proof: 'pending' } as Partial<PublicationStatusRow>))).toEqual({ a: A_TO_B });
+    // What is known speaks of another request than the newest the list has.
+    expect(lines([B, A], requestRow('x'))).toEqual({ a: A_TO_B });
+  });
+
+  it.each([
+    ['its beginning was not seen', [B, { ...A, ...seen(null) }], { b: FROM_B }],
+    ['its end was not seen', [{ ...B, ...seen(null) }, A], {}],
+    ['a release left it out meanwhile', [B, { ...A, held: false }], { b: FROM_B }],
+    ['nothing is known of what was held', [B, { ...A, held: null }], { b: FROM_B }],
+    ['the answer is from a database that does not say', [version('b', B.at, { published: true }), version('a', A.at)], {}],
+  ])('says nothing where %s', (_name, items, expected) => {
+    expect(lines(items as HistoryItem[])).toEqual(expected);
+  });
+
+  // Each as api.entry_history answers it (148_history_on_site.test.sql, section 5).
+  it.each([
+    ['confirmed by a send again days after its delivery', { seen_at: '2026-12-25T09:00:00Z', seen_own: false }, 'Á vefnum frá 25. des. kl. 09:00'],
+    ['confirmed by a delivery retry hours later', { seen_at: '2026-12-22T19:30:00Z', seen_own: false }, 'Á vefnum frá 22. des. kl. 19:30'],
+    // Its own release's: `held` of the version is about its releases since, and here the send again's is the only one read.
+    ['left out of its own release, and confirmed by a send again', { seen_at: '2026-12-25T09:00:00Z', seen_own: false, held: false }, undefined],
+    ['of a database that does not say whose it was', { seen_own: undefined }, FROM_B],
+  ])('says nothing at all of a version whose successor was %s, and of that one only what a late sight can', (_name, over, newest) => {
+    expect(lines([{ ...B, ...over }, A])).toEqual(newest === undefined ? {} : { b: newest });
+  });
+
+  it('nor when a withdrawal was seen to be carried out only later', () => {
+    const w = withdrawal('w', '2026-12-24T10:00:00Z', { seen_at: '2026-12-24T12:00:00Z', seen_own: false });
+    expect(lines([w, { ...B, published: false }], requestRow('w', { action: 'unpublish', latest_action: 'unpublish' }))).toEqual({});
+  });
+
+  it('a late sight of the version itself only shortens what is said', () => {
+    expect(lines([B, { ...A, seen_at: '2026-12-12T09:00:00Z', seen_own: false }])).toEqual({ b: FROM_B, a: 'Á vefnum frá 12. des. kl. 09:00 til 22. des. kl. 13:59' });
+  });
+
+  it('a run of repeats counts from its first publication, and every one of them must have been held', () => {
+    const again = (over: Partial<HistoryItem> = {}) => repeat('b2', '2026-12-23T09:12:00Z', { published: true, ...seen('2026-12-23T09:13:00Z'), ...over });
+    const first = { ...B, published: false };
+    expect(lines([again(), first, A])).toEqual({ b: FROM_B, a: A_TO_B });
+    expect(lines([again({ held: false }), first, A])).toEqual({ a: A_TO_B });
+    // Only the repeat was seen: when the version first came is not known, nor when the one before it went.
+    expect(lines([again(), { ...first, seen_at: null }, A])).toEqual({});
+    // The run's beginning is further back than what was read.
+    expect(lines([again()])).toEqual({});
   });
 });

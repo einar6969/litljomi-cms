@@ -44,7 +44,7 @@ export function FetchField({ label, fetch }: { label: string; fetch: FieldFetch 
  * `other`: what the other side is called. `onSite`: it is the version proven to be on the site, so the
  * count of a list's pictures, and what is marked in it, may speak of „á vefnum“.
  */
-export function ComparedField({ field, a, b, other, onSite, compared, fetch = null }: { field: FieldDescriptor; a: unknown; b: unknown; other: string; onSite: boolean; compared: Compared; fetch?: FieldFetch | null }) {
+export function ComparedField({ field, a, b, other, onSite, compared, fetch = null }: { field: FieldDescriptor; a: unknown; b: unknown; other: string; onSite: boolean; compared: Pick<Compared, 'files' | 'entries'>; fetch?: FieldFetch | null }) {
   const refs = refsOf(a);
   const theirs = refsOf(b).images;
   const changes = imageChanges(refs.images, theirs);

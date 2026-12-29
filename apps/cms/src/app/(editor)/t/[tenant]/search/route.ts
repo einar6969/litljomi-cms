@@ -1,41 +1,50 @@
-import { previewMediaPath } from '@litljomi/cms-schema';
+import type { ContentType } from '@litljomi/cms-schema';
+import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { answering, badRequest, readAnswer, readRouteAccess } from '@/editor/server/read-route';
-import { searchEntries } from '@/editor/server/search';
+import { recordFriction } from '@/editor/server/friction';
+import { recentEntries, searchEntries, searchFiles, type SearchScope } from '@/editor/server/search';
 import { getModule, getType } from '@/modules/registry';
 
-// Universal search (Einar, 2026-12-18): `?q=` searches the titles of the tenant's entries, not in the
-// trash, across the module's types (single pages included), newest change first, at most eight.
-// Authorized like the editor's other read routes (editor/server/read-route.ts): another site's
-// request 403, no verified session 401, a tenant that doesn't exist, isn't the editor's or is
-// suspended 404, before anything is read. The query is validated (400) and read with the editor's
-// own session, so RLS decides the rows. Titles only: no full-text search (decision 10.2). Never
-// cached; no error text. `search` is a static segment, which no content type may be named
-// (RESERVED_TYPE_NAMES).
+// Universal search (Einar, 2026-12-18; decision 113.4). Two questions, one at a time: `?q=` searches
+// the titles and the text of the tenant's entries, single pages included, and its files, neither in
+// the trash; `?recent=1` answers the entries the signed-in editor saved last. Authorized like the
+// editor's other read routes (editor/server/read-route.ts): another site's request 403, no verified
+// session 401, a tenant that doesn't exist, isn't the editor's or is suspended 404, before anything is
+// read. The question is validated first (400) and read with the editor's own session, so RLS decides
+// the rows; whose the last entries are comes from that session, never from the address. If one of the
+// two searches fails, the answer is 500: half an answer would say that the other found nothing. Never
+// cached, and nothing here writes the question down (a search that finds nothing is counted, without it); no error text. `search` is a static segment, which no content type may be
+// named (RESERVED_TYPE_NAMES).
 export const dynamic = 'force-dynamic';
 
 const MIN = 2;
-const MAX = 200;
+
+/** What is asked: a text to search for, or null for the last entries; undefined for anything else. */
+function questionIn(params: URLSearchParams): string | null | undefined {
+  const [q, recent] = [params.getAll('q'), params.getAll('recent')];
+  if (q.length === 0 && recent.length === 1 && recent[0] === '1') return null;
+  if (q.length !== 1 || recent.length > 0) return undefined;
+  const text = q[0]!.trim();
+  return text.length < MIN || text.length > MAX_QUERY_LENGTH ? undefined : text;
+}
 
 export async function GET(req: Request, ctx: { params: Promise<{ tenant: string }> }): Promise<Response> {
-  const q = (new URL(req.url).searchParams.get('q') ?? '').trim();
-  if (q.length < MIN || q.length > MAX) return badRequest();
+  const question = questionIn(new URL(req.url).searchParams);
+  if (question === undefined) return badRequest();
   return answering(async () => {
     const access = await readRouteAccess(req, (await ctx.params).tenant);
     if (access instanceof Response) return access;
-    const manifest = getModule(access.tenant.slug);
-    if (!manifest) return readAnswer({ hits: [] });
-    const hits = await searchEntries(access.client, {
-      tenantId: access.tenant.id,
-      tenantSlug: access.tenant.slug,
-      structure: manifest.structure ?? [],
-      types: manifest.types.map((type) => type.name),
-      mediaPathOf: (type) => {
-        const found = getType(access.tenant.slug, type);
-        return found ? previewMediaPath(found) : null;
-      },
-      q,
-      signal: req.signal,
+    const { client, tenant, userId } = access;
+    const manifest = getModule(tenant.slug);
+    const types = (manifest?.types ?? []).flatMap(({ name }): [string, ContentType][] => {
+      const type = getType(tenant.slug, name);
+      return type ? [[name, type]] : [];
     });
-    return readAnswer({ hits });
+    const scope: SearchScope = { tenantId: tenant.id, tenantSlug: tenant.slug, structure: manifest?.structure ?? [], types: new Map(types), signal: req.signal };
+    if (question === null) return readAnswer({ hits: await recentEntries(client, scope, userId) });
+    const [entries, files] = await Promise.all([searchEntries(client, scope, question), searchFiles(client, scope, question)]);
+    // Counted, never what was asked (SV-10). A question the editor has already typed past is not.
+    if (entries.hits.length === 0 && files.files.length === 0 && !req.signal.aborted) recordFriction(client, 'search_empty', 'none');
+    return readAnswer({ ...entries, ...files });
   });
 }

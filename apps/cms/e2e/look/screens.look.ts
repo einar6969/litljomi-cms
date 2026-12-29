@@ -5,7 +5,8 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
 import { t } from '../../src/i18n/is';
-import { chooseFromMenu, openHistory, openVersion } from '../support/entry-bar';
+import { LEFT_WAIT_MS } from '../../src/editor/left-unsaved';
+import { chooseFromMenu, openHistory, openVersion, untilHydrated } from '../support/entry-bar';
 import { expect, test } from '../support/test';
 import { LOOK_DEMO_IDS, LOOK_DEMO_SESSION, LOOK_IDS, LOOK_SESSION, LOOK_SHOTS, type LookDemoIds, type LookIds } from './look';
 
@@ -53,6 +54,47 @@ const openJump = async (page: Page) => {
   await expect(page.getByRole('menuitem', { name: t.entries.order.toPlace, exact: true })).toBeVisible();
 };
 
+/** „Leita“ over the page, with this typed and answered. */
+const openSearch = async (page: Page, query = '') => {
+  await page.keyboard.press('ControlOrMeta+k');
+  const palette = page.getByTestId('search-palette');
+  await expect(palette.getByRole('combobox')).toBeFocused();
+  if (query) await palette.getByRole('combobox').fill(query);
+  await expect(palette.getByRole('status')).not.toContainText(t.search.loading);
+  if (!query) await expect(palette.getByText(t.search.recent)).toBeVisible();
+  // The entries' pictures come after their rows.
+  if (await palette.locator('.row-thumb').count()) await expect(palette.locator('.row-thumb img').first()).toBeVisible();
+  return palette;
+};
+
+/** „Afrita færslu“ in „Meira“, and the copy's page with what is left to look over. */
+const copyEntry = async (page: Page) => {
+  const from = page.url();
+  await chooseFromMenu(page, t.entries.copy);
+  await page.waitForURL((url) => url.href !== from);
+  await expect(page.getByTestId('copied')).toBeVisible();
+};
+
+/**
+ * Something typed into this entry in another tab, which is closed at once, as a person closes it; then the page
+ * read again when its save can no longer be on its way. `meanwhile` happens while that tab is open.
+ */
+const leftInAnotherTab = async (page: Page, { sends, meanwhile }: { sends: boolean; meanwhile?: () => Promise<void> }) => {
+  const tab = await page.context().newPage();
+  tab.on('dialog', (dialog) => void dialog.accept());
+  if (!sends) await tab.route('**/save-draft', (route) => route.abort());
+  await tab.goto(page.url());
+  await untilHydrated(tab);
+  await meanwhile?.();
+  await tab.locator('#field-title').fill('Það sem síðast var skrifað');
+  const closed = tab.waitForEvent('close');
+  await tab.close({ runBeforeUnload: true });
+  await closed;
+  await page.clock.setFixedTime(Date.now() + LEFT_WAIT_MS + 5000);
+  await page.reload();
+};
+const leftNotice = (page: Page) => page.getByTestId('left-unsaved');
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
   // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
@@ -93,6 +135,16 @@ const SCREENS: Record<string, Screen> = {
       await expect(page.getByText(t.search.creates)).toBeVisible();
     },
   },
+  // Phase V, increment 5: „Leita“ with nothing typed; a word found in texts (an image's alt text) and files;
+  // more files than are shown; nothing found; an open entry's action by another word for it, one it doesn't
+  // have now, and one named where no entry is open.
+  search: { path: '', open: (page) => openSearch(page) },
+  'search-text': { path: '', open: async (page) => expect((await openSearch(page, 'himinn')).locator('mark').first()).toBeVisible() },
+  'search-files': { path: '', open: async (page) => expect((await openSearch(page, 'landslag')).getByText(t.search.moreFiles)).toBeVisible() },
+  'search-none': { path: '', open: async (page) => expect((await openSearch(page, 'sundlaug')).getByRole('status')).toContainText('sundlaug') },
+  'search-action': { path: project, open: async (page) => expect((await openSearch(page, 'fela')).getByRole('option').first()).toHaveText(t.publish.unpublishMenu) },
+  'search-action-not-now': { path: ({ draft }) => `/project/${draft}`, open: async (page) => expect((await openSearch(page, 'fela')).getByRole('status')).toContainText('Taka af vef') },
+  'search-action-elsewhere': { path: '/project', open: async (page) => expect((await openSearch(page, 'fela')).getByRole('status')).toContainText('Taka af vef') },
   // „Hjálp“ with the request form (SV-01, the switch `help_request` on): opened from the start page's own
   // line, which is there at both widths, with a few words written and nothing sent.
   'help-request': {
@@ -105,6 +157,9 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   list: { path: '/project' },
+  // Phase V, increment 5: a hand-ordered list shown by its titles, and the same on cards, where the menu does it.
+  'list-sorted': { path: '/project?sort=title-asc' },
+  'list-cards-sorted': { path: '/project?sort=title-asc', open: (page) => page.getByRole('button', { name: t.library.view.grid }).click() },
   // NV-01: the menu of „Færa efst“ and „Færa í sæti…“ on a row of a hand-ordered list, the dialog that
   // asks for the place, and the same menu on the image cards (at 375 px, on the picture's corner).
   'list-jump': { path: '/project', open: (page) => openJump(page) },
@@ -207,7 +262,14 @@ const SCREENS: Record<string, Screen> = {
   'entry-changed': { path: ({ changed }) => `/project/${changed}` },
   'entry-draft': { path: ({ draft }) => `/project/${draft}` },
   'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
-  unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
+  // The front page shows this project: how many refer to it is read as the question opens (ST-06).
+  unpublish: {
+    path: project,
+    open: async (page) => {
+      await chooseFromMenu(page, t.publish.unpublishMenu);
+      await expect(page.getByTestId('unpublish-dialog').locator('[aria-live]')).not.toBeEmpty();
+    },
+  },
   // SV-02: the help page (its top, down to 2400 px), a task as a screen's link lands on it, and the
   // page's foot: whom to contact and what is included.
   help: { path: '/help' },
@@ -310,6 +372,16 @@ const SCREENS: Record<string, Screen> = {
       });
     },
   },
+  // WR-16: the drafts that something else replaced, above the versions, and one of them beside the draft.
+  'history-replaced': { path: ({ replaced }) => `/project/${replaced}`, open: openHistory },
+  'replaced-draft': {
+    path: ({ replaced }) => `/project/${replaced}`,
+    open: async (page) => {
+      const panel = await openHistory(page);
+      await panel.getByTestId('replaced-draft').first().getByRole('button').click();
+      await expect(panel.getByTestId('replaced-comparison')).toHaveAttribute('aria-busy', 'false');
+    },
+  },
   // And once pressed: the field in the form with its line and „Afturkalla“. It changes this project's
   // draft, so it is the last of this project's pictures; a full run makes the project anew.
   'field-fetched': {
@@ -327,9 +399,45 @@ const SCREENS: Record<string, Screen> = {
       await page.getByTestId('undo-line').first().scrollIntoViewIfNeeded();
     },
   },
+  // WR-13: what was typed as another tab was closed. It never reached the server and the draft is where it
+  // was: lost. And typed over a draft that this page has saved since, so that its save was refused: not known.
+  'left-unsaved-lost': {
+    path: ({ lost }) => `/project/${lost}`,
+    serial: true,
+    open: async (page) => {
+      await leftInAnotherTab(page, { sends: false });
+      await expect(leftNotice(page)).toContainText(t.editor.leftUnsaved.split('{when}')[0]!.trim());
+    },
+  },
+  'left-unsaved-unsure': {
+    path: ({ unsure }) => `/project/${unsure}`,
+    serial: true,
+    open: async (page) => {
+      const title = page.locator('#field-title');
+      const other = (await title.inputValue()) === 'Útsýnispallurinn' ? 'Útsýnispallurinn við fossinn' : 'Útsýnispallurinn';
+      const meanwhile = async () => {
+        await title.fill(other);
+        await expect(page.getByRole('status')).toHaveText(t.editor.saved);
+      };
+      await leftInAnotherTab(page, { sends: true, meanwhile });
+      await expect(leftNotice(page)).toContainText(t.editor.leftUnsavedUnsure.split('{when}')[0]!.trim());
+    },
+  },
+  // WR-12: a new entry before anything is written in it.
+  'entry-new': { path: '/project/_new', open: (page) => expect(page.getByTestId('not-made')).toBeVisible() },
+  // WR-10: „Meira“ with „Afrita færslu“, and the copy with what is left to look over. The lines under the
+  // fields and what „Birta“ asks first are on the demo tenant, whose event has dates (DEMO_SCREENS).
+  'entry-copy-menu': {
+    path: project,
+    open: async (page) => {
+      await page.getByRole('button', { name: t.entries.bar.more }).click();
+      await expect(page.getByRole('menuitem', { name: t.entries.copy })).toBeVisible();
+    },
+  },
+  copied: { path: project, serial: true, open: copyEntry },
   // WR-17: „XX“ typed into the title, its notice under the field, and the question „Birta“ asks first. Last,
   // since it leaves „XX“ in this draft's title; a full run makes the draft anew.
-  'placeholder-question': {
+  'ask-placeholder': {
     path: ({ draft }) => `/project/${draft}`,
     serial: true,
     open: async (page) => {
@@ -337,7 +445,7 @@ const SCREENS: Record<string, Screen> = {
       if (!(await title.inputValue()).includes(' XX')) await title.fill(`${await title.inputValue()} XX`);
       await expect(page.locator('.fnote[data-notice="placeholder"]').first()).toBeVisible();
       await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
-      await expect(page.getByTestId('placeholder-question')).toBeVisible();
+      await expect(page.getByTestId('ask-first')).toBeVisible();
     },
   },
 };
@@ -373,6 +481,36 @@ const DEMO_SCREENS: Record<string, Screen<LookDemoIds>> = {
     open: async (page) => {
       await expect(page.locator('#field-endDate-notice')).toBeVisible();
       await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  // WR-10: a copied event: what is left, the line under each date, and what „Birta“ asks first, alone and with
+  // „XX“. Each makes a copy, which stays an unpublished draft.
+  'copied-event': { path: ({ help }) => `/event/${help}`, serial: true, open: copyEntry },
+  'copied-notes': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await toTop(page.locator('[data-field="startDate"]'));
+    },
+  },
+  'ask-copied': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('ask-first')).toContainText(t.publish.copied.title);
+    },
+  },
+  'ask-both': {
+    path: ({ help }) => `/event/${help}`,
+    serial: true,
+    open: async (page) => {
+      await copyEntry(page);
+      await page.locator('#field-location').fill('Harpa, salur XX');
+      await page.getByRole('button', { name: t.publish.publish, exact: true }).first().click();
+      await expect(page.getByTestId('ask-first')).toContainText(t.publish.askBoth);
     },
   },
   // WR-03: a video's title, the demo tenant's one text with a limit (200): near it, and past it.

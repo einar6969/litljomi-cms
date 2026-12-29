@@ -3,6 +3,7 @@ import { dirname, resolve } from 'node:path';
 import { generateDeliveryTypes, type ModuleManifest } from '@litljomi/cms-schema';
 import { CHECK_SCHEMA_USAGE, runCheckSchema, type CheckSchemaDeps } from './check-schema.ts';
 import { BOUNDARY_CHECK_USAGE, runBoundaryCheck, type BoundaryCheckDeps } from './boundary-check.ts';
+import { FRICTION_USAGE, runFriction, type FrictionDeps } from './friction.ts';
 import { IMPORT_USAGE, runImport, type ImportDeps } from './import.ts';
 import { BACKFILL_LIST_DETAILS_USAGE, MIGRATE_DRAFTS_USAGE, runBackfillListDetails, runMigrateDrafts, type MigrateDraftsDeps } from './migrate-drafts.ts';
 import { PROVISION_USAGE, runProvision, type ProvisionDeps } from './provision.ts';
@@ -15,6 +16,7 @@ const USAGE = [
   BOUNDARY_CHECK_USAGE.replace(/^usage: /, '       '),
   MIGRATE_DRAFTS_USAGE.replace(/^usage: /, '       '),
   BACKFILL_LIST_DETAILS_USAGE.replace(/^usage: /, '       '),
+  FRICTION_USAGE.replace(/^usage: /, '       '),
   CHECK_SCHEMA_USAGE.replace(/^usage: /, '       '),
   IMPORT_USAGE.replace(/^usage: /, '       '),
 ].join('\n');
@@ -28,6 +30,8 @@ export interface CliIo {
   boundaryCheck?: BoundaryCheckDeps;
   /** The network and env-file access of `migrate-drafts`; main.ts passes Node's, tests inject fakes. */
   migrateDrafts?: Omit<MigrateDraftsDeps, 'loadModule'>;
+  /** The network and env-file access of `friction`; main.ts passes Node's, tests inject fakes. */
+  friction?: FrictionDeps;
   /** The modules/ folder access of `check-schema`; main.ts passes Node's, tests inject fakes. */
   checkSchema?: Omit<CheckSchemaDeps, 'loadModule'>;
   /** The network, file, clock and password access of `import`; main.ts passes Node's, tests inject fakes. */
@@ -83,6 +87,13 @@ export async function runCli(args: string[], io: CliIo): Promise<number> {
       return 1;
     }
     return runMigrateDrafts(rest, { log: io.log, error }, { ...io.migrateDrafts, loadModule });
+  }
+  if (command === 'friction') {
+    if (io.friction === undefined) {
+      error('friction: no network or file access was given (run it through main.ts)');
+      return 1;
+    }
+    return runFriction(rest, { log: io.log, error }, io.friction);
   }
   if (command === 'check-schema') {
     if (io.checkSchema === undefined) {

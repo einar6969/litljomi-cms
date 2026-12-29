@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { date, datetime, defineType, extendType, image, isManuallyOrdered, link, list, MANUAL_ORDER, previewMediaPath, select, text } from '../index.ts';
+import { date, datetime, defineType, extendType, group, image, isManuallyOrdered, link, list, MANUAL_ORDER, number, previewMediaPath, select, text } from '../index.ts';
 
 const t = defineType({
   name: 't',
@@ -179,6 +179,24 @@ describe('defineType field keys', () => {
   });
   it.each(['title', 'secondaryImage', 'a1', 'snake_case', 'A'])('accepts the key %s', (key) => {
     expect(() => build({ ...ok, [key]: text({ label: 'X' }) })).not.toThrow();
+  });
+  describe('the names the search in entries\' text leaves out (decision 113.4)', () => {
+    const plain = {
+      text: text({ label: 'X' }),
+      select: select({ label: 'X', options: [{ value: 'a', label: 'A' }] }),
+      date: date({ label: 'X' }),
+      datetime: datetime({ label: 'X' }),
+    };
+    const cases = Object.keys(plain).flatMap((kind) => ['type', 'href', 'url'].map((key) => [kind, key] as const));
+
+    it.each(cases)('refuses a %s field named %s, in a type and in a group', (kind, key) => {
+      const field = plain[kind as keyof typeof plain];
+      expect(() => defineType({ name: 'k', version: 1, label: 'K', fields: { ...ok, [key]: field }, preview: { title: 'title' }, orderBy: 'title' })).toThrow(`field "${key}"`);
+      expect(() => group({ label: 'G', fields: { [key]: field } })).toThrow(`field "${key}"`);
+    });
+    it('accepts them for a kind that stores no plain string', () => {
+      expect(() => defineType({ name: 'k', version: 1, label: 'K', fields: { ...ok, url: link({ label: 'X' }), type: number({ label: 'X' }), href: list(text({ label: 'X' }), { label: 'X' }) }, preview: { title: 'title' }, orderBy: 'title' })).not.toThrow();
+    });
   });
   it('rejects a fields object whose prototype is set, such as a literal __proto__ key', () => {
     const inherited = { extra: text({ label: 'X' }) };

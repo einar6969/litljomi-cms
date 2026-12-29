@@ -111,10 +111,15 @@ describe('a list of groups that start with a reference', () => {
     expect(titles()).toEqual(['Elva Dögg', t.editor.cards.missing, '2010']);
   });
 
-  it('does not call an entry gone when the entries were cut short', async () => {
-    loadReferenceOptions.mockResolvedValue({ ok: true, options: entries, truncated: true, facets: [] });
+  it('asks for an entry past the first page by its id, and calls it gone only once it is known to be', async () => {
+    let finish!: (r: unknown) => void;
+    loadReferenceOptions.mockImplementation((_slug: string, _types: string[], ask?: { ids: string[] }) =>
+      ask ? new Promise((resolve) => (finish = resolve)) : Promise.resolve({ ok: true, options: entries, truncated: true, facets: [] }),
+    );
     await render(of, people);
     expect(titles()).toEqual(['Elva Dögg', 'Lögmaður í hópi 2', '2010']);
+    await act(async () => finish({ ok: true, options: [], truncated: false, facets: [] }));
+    expect(titles()).toEqual(['Elva Dögg', t.editor.cards.missing, '2010']);
   });
 
   it('reads no entries for a list without references', async () => {

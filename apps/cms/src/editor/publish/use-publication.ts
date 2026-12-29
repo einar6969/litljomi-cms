@@ -2,15 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { PublishPreparation } from '@/editor/autosave';
-import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type AskedPlace, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
+import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type PublishActionResult, type PublishAsk } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { publishRefusalOf } from '../friction';
 import { usePolled } from '../media/use-polled';
+import { reportPublishRefused } from '../report-friction';
 import { nextPollDelay } from './poll-schedule';
 import { answers, displayState, endedBeforeCommit, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
 
 export type PublicationOptions = {
-  entryId: string;
+  /** Null: a new entry that isn't made yet (WR-12). Nothing is read of it; `prepare` makes it, and says which it is. */
+  entryId: string | null;
   /** The draft version the editor last saw (the autosave's): a publish request carries it. */
   version: number;
   /** True while the form cannot publish what is on the screen (a save conflict, a lost session). */
@@ -77,6 +80,8 @@ export type PublicationOptions = {
    * says the entry is also taken off the site). Before the first status read: as the page read it.
    */
   onSiteChange?: (onSite: boolean) => void;
+  /** Told when a publish settled what a copied entry still had to have looked over (WR-10). */
+  onCopiedConfirmed?: () => void;
 };
 
 /** The way to the site, as three segments under the status; only the steps that are on the way there have one. */
@@ -124,11 +129,11 @@ async function loadEntryTitles(ids: readonly string[]): Promise<Record<string, s
 }
 
 /**
- * What the editor is asked before a publish goes on (WR-17): the saved draft at `version` holds a
- * placeholder in each of `places`, and in `more` places beyond them. `id` tells one asking from the next; `returnFocus` is the control
- * the publish was asked from.
+ * What the editor is asked before a publish goes on: the saved draft at `version` holds a placeholder (WR-17),
+ * or what came with a copy and nobody has looked over (WR-10), or both. `id` tells one asking from the next;
+ * `returnFocus` is the control the publish was asked from.
  */
-export type PublishQuestion = { id: number; version: number; places: AskedPlace[]; more: number; returnFocus: RefObject<HTMLElement | null> };
+export type PublishQuestion = Omit<PublishAsk, 'ask'> & { id: number; returnFocus: RefObject<HTMLElement | null> };
 
 const requestNotice = (result: Extract<PublishActionResult, { error: unknown }>['error']): string => {
   switch (result) {
@@ -230,6 +235,7 @@ export function usePublication({
   loadPublishedVersion = loadEntryPublishedVersion,
   loadDraftStatus = loadEntryDraftStatus,
   onSiteChange,
+  onCopiedConfirmed,
   initialStatus,
   initialSite,
   loadSite,
@@ -268,6 +274,8 @@ export function usePublication({
   const requestedAtRef = useRef<number | null>(null);
   const awaitingRef = useRef(awaiting);
   awaitingRef.current = awaiting;
+  const copiedRef = useRef(onCopiedConfirmed);
+  copiedRef.current = onCopiedConfirmed;
   const labelsRef = useRef(fieldLabels);
   labelsRef.current = fieldLabels;
   const loadPublishedVersionRef = useRef(loadPublishedVersion);
@@ -280,7 +288,7 @@ export function usePublication({
   const [sameAsPublishedAt, setSameAsPublishedAt] = useState<number | null>(initiallySameAsPublished ? version : null);
   const askedAt = useRef<number | null>(initiallySameAsPublished ? version : null);
   useEffect(() => {
-    if (publishedVersion === null || version === publishedVersion || askedAt.current === version) return;
+    if (entryId === null || publishedVersion === null || version === publishedVersion || askedAt.current === version) return;
     askedAt.current = version;
     let live = true;
     loadDraftStatusRef.current(entryId)
@@ -299,6 +307,7 @@ export function usePublication({
   }, [entryId, version, publishedVersion]);
 
   useEffect(() => {
+    if (entryId === null) return;
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     // True while no read is in flight or scheduled because the tab is hidden: becoming visible reads
@@ -429,10 +438,11 @@ export function usePublication({
           // A read that answered while the question was out knows more, and its row is kept.
           setCommittedRow((now) => (now === undefined ? known : now));
           questionId.current += 1;
-          setQuestion({ id: questionId.current, version: result.version, places: result.places, more: result.more, returnFocus: askedFrom });
+          setQuestion({ id: questionId.current, version: result.version, placeholder: result.placeholder, copied: result.copied, returnFocus: askedFrom });
           return false;
         }
         if ('requestId' in result) {
+          if ('copiedConfirmed' in result) copiedRef.current?.();
           releaseHold();
           releaseRef.current = release;
           release = null;
@@ -466,10 +476,10 @@ export function usePublication({
     if (sendingRef.current) return;
     sendingRef.current = true;
     // Without a confirmation the request is the very call it has always been.
-    const request = (draftVersion: number) => (confirmed === undefined ? publish(entryId, draftVersion) : publish(entryId, draftVersion, confirmed));
+    const request = (id: string, draftVersion: number) => (confirmed === undefined ? publish(id, draftVersion) : publish(id, draftVersion, confirmed));
     try {
       if (!prepare) {
-        await send(() => request(version), version);
+        if (entryId !== null) await send(() => request(entryId, version), version);
         return;
       }
       setBusy(true);
@@ -489,8 +499,8 @@ export function usePublication({
         setBusy(false);
         return;
       }
-      const saved = prepared.version;
-      await send(() => request(saved), saved, prepared.release);
+      const { version: saved, entryId: savedId } = prepared;
+      await send(() => request(savedId, saved), saved, prepared.release);
     } finally {
       sendingRef.current = false;
     }
@@ -515,7 +525,7 @@ export function usePublication({
   // is read, unless it is known, and followed until its state is final (decision 111.4), on the same
   // schedule. The key makes an answer to an older question void: another request sent, or answered.
   const ended = loadSite !== undefined && sending === null && answering !== null && endedBeforeCommit(answering) ? answering.request_id : '';
-  const { value: site } = usePolled<PublicationStatusRow | null | undefined>(async () => loadSite?.(entryId, tenantId), {
+  const { value: site } = usePolled<PublicationStatusRow | null | undefined>(async () => (entryId === null ? undefined : loadSite?.(entryId, tenantId)), {
     run: 0,
     initial: committedRow,
     pace: (known) => (ended !== '' && (known === undefined || (known !== null && !isFinal(displayState(known)))) ? 'soon' : false),
@@ -527,6 +537,11 @@ export function usePublication({
   useEffect(() => {
     if (decided) releaseHold();
   }, [decided, releaseHold]);
+  // This page's own publish ended before its commit: its reason is counted, once per request (SV-10).
+  const refusal = answering !== null && answering.request_id === awaiting ? publishRefusalOf(answering) : null;
+  useEffect(() => {
+    if (refusal !== null) reportPublishRefused(refusal);
+  }, [awaiting, refusal]);
   // A refused publish names its references by title (A10): read once per refused request.
   const refused = refusedEntryIds(answering);
   const refusedKey = answering && refused.length > 0 ? `${answering.request_id}:${refused.join(',')}` : null;
@@ -575,14 +590,14 @@ export function usePublication({
   }
   const check = shownLabel === t.publish.live ? (seen.draw ? 'draw' : 'still') : undefined;
   const unpublishNow = useCallback(async () => {
-    await send(() => unpublish(entryId), null, null, 'unpublish');
+    if (entryId !== null) await send(() => unpublish(entryId), null, null, 'unpublish');
   }, [send, unpublish, entryId]);
   // A send again names the published version this page knows; the worker re-reads it when it settles
   // (no version is sent with it, so `settledVersion` is read again).
   // A refusal (another version published, a request on its way, the switch taken back) means what this
   // page knows is old: the published version is read again and so is the status.
   const redeliverNow = useCallback(async () => {
-    if (sendingRef.current || publishedVersion === null) return;
+    if (sendingRef.current || entryId === null || publishedVersion === null) return;
     sendingRef.current = true;
     try {
       const sent = await send(() => redeliver(entryId, publishedVersion), null, null, 'redeliver');

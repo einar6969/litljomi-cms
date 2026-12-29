@@ -13,6 +13,7 @@ pnpm --silent --filter ./tools/cli cli <command>
 | `migrate-drafts` | Applies a type's transforms to its drafts (architecture §5.3) | The secret key |
 | `backfill-list-details` | Writes each current draft's list detail (`preview.detail`) once, after the column arrives (decision 92); a second run writes nothing | The secret key |
 | `boundary-check` | Proves the tenant boundary on the hosted project ([environment.md](../../docs/environment.md), section 11) | The secret key |
+| `friction` | Prints how often editors were refused since a day, by reason (architecture §4.6, "The friction record"). Reads only; the record names nobody and no tenant. `--local` for a local stack | The secret key |
 | `gen-types` | Writes a module's delivery types, for its site | Nothing |
 | `check-schema` | Fails on a breaking change to a module without a version bump (`pnpm check:schema`) | Nothing |
 

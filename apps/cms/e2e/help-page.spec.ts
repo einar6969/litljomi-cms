@@ -39,10 +39,11 @@ async function landedOn(page: Page, topic: string) {
 /** Creates a partner from the Partners list, names it, and stays on its page. */
 async function createPartner(page: Page, name: string): Promise<void> {
   await page.goto('/t/demo/partner');
-  await page.getByRole('button', { name: 'New partner' }).click();
-  await page.waitForURL(PARTNER_URL);
+  await page.getByRole('link', { name: 'New partner' }).click();
+  await page.waitForURL(/\/_new\?n=/);
   await page.getByLabel('Name').fill(name);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  await page.waitForURL(PARTNER_URL);
 }
 
 test.describe('desktop', () => {

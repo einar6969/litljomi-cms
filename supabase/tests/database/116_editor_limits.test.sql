@@ -49,8 +49,8 @@ select is_empty($$ select v.relname::text
      join pg_catalog.pg_depend d on d.classid = 'pg_catalog.pg_rewrite'::regclass and d.objid = r.oid
      join pg_catalog.pg_attribute a on a.attrelid = d.refobjid and a.attnum = d.refobjsubid
      where n.nspname = 'api' and d.refclassid = 'pg_catalog.pg_class'::regclass
-       and d.refobjid in ('cms.drafts'::regclass, 'cms.revisions'::regclass) and a.attname = 'data' $$,
-  'no api view reads drafts.data or revisions.data');
+       and d.refobjid in ('cms.drafts'::regclass, 'cms.revisions'::regclass, 'cms.replaced_drafts'::regclass) and a.attname = 'data' $$,
+  'no api view reads the data of drafts, revisions or replaced drafts');
 select is_empty($$ select c.relname::text
      from pg_catalog.pg_attribute a
      join pg_catalog.pg_class c on c.oid = a.attrelid
@@ -173,7 +173,8 @@ select set_eq($$ select conname::text from pg_catalog.pg_constraint
             ('assets_caption_length'), ('assets_credit_length'), -- media library L1 (117_media_library)
             ('drafts_title_length'), ('entries_slug_length'), ('entries_type_length'), ('revisions_title_length'),
             ('drafts_preview_detail_length'), -- the list's contextual column (125_preview_detail)
-            ('type_orders_type_length'), ('activity_entry_type_length'), ('site_order_proofs_type_length') $$, -- entries.type's limit, where a type is copied (128, 129, 130)
+            ('type_orders_type_length'), ('activity_entry_type_length'), ('site_order_proofs_type_length'),
+            ('copy_checks_place_length') $$, -- (146) -- entries.type's limit, where a type is copied (128, 129, 130)
   'the length limits');
 
 -- ---------------------------------------------------------------------------

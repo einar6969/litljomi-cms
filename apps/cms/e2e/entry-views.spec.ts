@@ -33,8 +33,8 @@ const ready = (page: Page) => expect(page.locator('[data-handle]').first()).toBe
 
 async function make(page: Page, path: string, button: string, label: string, title: string) {
   await page.goto(path);
-  await page.getByRole('button', { name: button }).click();
-  await page.waitForURL((url) => url.pathname.startsWith(`${path}/`));
+  await page.getByRole('link', { name: button }).click();
+  await page.waitForURL((url) => url.pathname === `${path}/_new`);
   await page.getByLabel(label, { exact: true }).fill(title);
   await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
 }

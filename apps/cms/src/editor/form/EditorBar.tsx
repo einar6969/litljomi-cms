@@ -12,6 +12,7 @@ import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { useMedia } from '@/ui/use-media';
+import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
@@ -23,6 +24,9 @@ const DONE_MS = 2000;
 
 /** How long „Slóð afrituð“ shows in its menu item before the menu closes. */
 const COPIED_MS = 900;
+
+/** How long a copy asked for in ⌘K is said under the bar. */
+const COPY_SAID_MS = 4000;
 
 /** The way to the site, as the bar shows it: three steps, the last named by the state it is in. */
 const STEPS = [t.publish.inProgress, t.publish.revalidated, t.publish.live] as const;
@@ -214,6 +218,8 @@ type BarProps = {
   preview: PreviewOptions;
   /** The history panel (RevisionHistory), given what frames it here. */
   history: (frame: HistoryFrame) => ReactNode;
+  /** „Afrita færslu“ (WR-10), and how the last one goes; null for a single page and an entry not made yet. */
+  copy?: { run: () => void; state: 'busy' | 'failed' | null } | null;
   /** The entry's address on the site, for „Afrita slóð“ while it is published; null when it has none. */
   siteUrl: string | null;
   /** The address is known to be the one the site serves now (not a slug from before a first publish). */
@@ -245,6 +251,8 @@ type BarProps = {
    * its field; and its sentence for the phone's foot, which opens the panel. Absent when there is none.
    */
   readiness?: { line: (leave: () => void) => ReactNode; words: string } | null;
+  /** A new entry with nothing written in it (WR-12): there is nothing to publish yet. */
+  untouched?: boolean;
 };
 
 /** From here an entry's controls have their column (docs/design-system.md, "Breakpoints"). */
@@ -262,7 +270,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, copy = null, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false, readiness = null, untouched = false }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -312,17 +320,28 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     }, COPIED_MS);
     return () => clearTimeout(done);
   }, [copied]);
-  const copyLink = async (event: Event) => {
-    event.preventDefault();
+  const copyAddress = async (): Promise<boolean> => {
     try {
       if (!siteUrl || !navigator.clipboard?.writeText) throw new Error('no clipboard');
       await navigator.clipboard.writeText(siteUrl);
-      setCopied(true);
+      return true;
     } catch {
-      // Nothing was copied, and nothing claims it was.
-      setMenuOpen(false);
+      return false;
     }
   };
+  const copyLink = async (event: Event) => {
+    event.preventDefault();
+    // When nothing was copied, nothing claims it was.
+    if (await copyAddress()) setCopied(true);
+    else setMenuOpen(false);
+  };
+  // Asked for in ⌘K, which has closed by then: what came of it is said under the bar for a moment.
+  const [copySaid, setCopySaid] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (copySaid === null) return;
+    const done = setTimeout(() => setCopySaid(null), COPY_SAID_MS);
+    return () => clearTimeout(done);
+  }, [copySaid]);
   // ST-02: once the site has confirmed the publication, an entry with a page of its own offers its
   // address at the site line, to copy and to share. Meira's own „Afrita slóð“ then steps aside where
   // that line is in view beside it (the column), so the same action is never offered twice in one
@@ -333,16 +352,47 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // The way from the publishing controls to their task on the help page (SV-02), last in Meira: null
   // where the tenant has no help page to lead to.
   const helpHref = useHelpHref('publishing');
-  const acts = canCopy || published || trashQuestion !== null;
+  const acts = copy !== null || canCopy || published || trashQuestion !== null;
   const hasMenu = acts || helpHref !== null;
   // A menu item that opens a dialog: the menu gives focus back to its trigger as it closes, and the
   // dialog then takes it; closing the dialog gives it back to the trigger.
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
   const ask = (which: Open) => () => setOpen(which);
 
+  // ⌘K finds these here (editor/entry-actions.ts), each as available as its button and doing what it
+  // does; „Birta“ only opens „Birting“, where it is pressed. None that opens a dialog while another of
+  // the bar's is open: it would put that one away, its answer perhaps unsaid.
+  const free = open === null || open === 'publication';
+  const openBirting = () => {
+    const seen = [pillButton, summaryButton, historyButton].find((button) => (button.current?.getClientRects().length ?? 0) > 0);
+    openPublication(seen ?? pillButton)();
+  };
+  const openHistory = () => {
+    historyReturn.current = null;
+    setOpen('history');
+  };
+  const onSite = published && siteUrl !== null;
+  useEntryActions(
+    preview.entryId
+      ? {
+          publish: { available: free && !blocked && controls.action !== 'open', run: openBirting },
+          preview: { available: free && !blocked && !preview_.busy, run: () => void preview_.open() },
+          // Where the bar offers it; and while changes wait too, if the address is the one the site serves.
+          openSite: { available: siteLink !== null && (controls.action === 'open' || (onSite && addressSure)), run: () => void window.open(siteLink!, '_blank', 'noopener,noreferrer') },
+          copyLink: { available: onSite, run: () => void copyAddress().then((ok) => setCopySaid(ok ? 'copied' : 'failed')) },
+          copyEntry: { available: free && copy !== null && !blocked && copy.state !== 'busy', run: () => copy?.run() },
+          history: { available: free, run: openHistory },
+          unpublish: { available: free && published && !blocked && !publication.publishing, run: ask('unpublish') },
+          trash: { available: free && trashQuestion !== null && !blocked, run: ask('trash') },
+        }
+      : null,
+  );
+
+  // A new entry until its first save: no preview and no history, which are of an entry.
+  const unmade = preview.entryId === null;
   const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
   const previewButton = (
-    <Button variant="secondary" disabled={blocked || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
+    <Button variant="secondary" disabled={blocked || unmade || preview_.busy} aria-label={previewName} onClick={() => void preview_.open()}>
       {preview_.busy ? t.preview.opening : t.preview.open}
       <Icon name="arrowUpRight" />
     </Button>
@@ -362,7 +412,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     return (
       <>
         {previewButton}
-        <Button variant="primary" disabled={blocked || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
+        <Button variant="primary" disabled={blocked || untouched || publication.publishing} onClick={(e) => void publishNow(e.currentTarget)}>
           {words}
         </Button>
       </>
@@ -460,10 +510,8 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               title={t.entries.bar.history}
               aria-haspopup="dialog"
               aria-expanded={open === 'history'}
-              onClick={() => {
-                historyReturn.current = null;
-                setOpen('history');
-              }}
+              disabled={unmade}
+              onClick={openHistory}
             >
               <Icon name="clock" size={20} />
               <span className="bar-word">{t.editor.history.title}</span>
@@ -476,12 +524,17 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
                     <span className="bar-word">{t.entries.bar.more}</span>
                   </>
                 }>
+                  {copy ? (
+                    <MenuItem icon="layers" disabled={blocked || copy.state === 'busy'} onSelect={copy.run}>
+                      {t.entries.copy}
+                    </MenuItem>
+                  ) : null}
                   {canCopy ? (
                     <MenuItem icon={copied ? 'check' : 'copy'} onSelect={(e) => void copyLink(e)}>
                       <span aria-live="polite">{copied ? t.entries.linkCopied : t.entries.copyLink}</span>
                     </MenuItem>
                   ) : null}
-                  {canCopy && (published || trashQuestion) ? <MenuSeparator /> : null}
+                  {(copy || canCopy) && (published || trashQuestion) ? <MenuSeparator /> : null}
                   {published ? (
                     <MenuItem icon="eyeOff" danger disabled={blocked || publication.publishing} onSelect={ask('unpublish')}>
                       {t.publish.unpublishMenu}
@@ -537,8 +590,23 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               </span>
             </div>
           </div>
-          {preview_.notice || notes ? (
+          {preview_.notice || notes || copySaid || copy?.state ? (
             <div className="bar-notes">
+              {copy?.state === 'busy' ? (
+                <p className="copying" aria-live="polite">
+                  <span className="spin" />
+                  {t.entries.copying}
+                </p>
+              ) : copy?.state === 'failed' ? (
+                <Notice tone="error" role="alert">
+                  {t.entries.copyFailed}
+                </Notice>
+              ) : null}
+              {copySaid ? (
+                <Notice tone={copySaid === 'copied' ? 'success' : 'error'} role="alert">
+                  {copySaid === 'copied' ? t.entries.linkCopied : t.search.linkNotCopied}
+                </Notice>
+              ) : null}
               {preview_.notice ? (
                 <Notice tone="error" role="alert">
                   {preview_.notice}
@@ -574,6 +642,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               <button
                 type="button"
                 className="btn btn-quiet pub-sheet-hist"
+                disabled={unmade}
                 onClick={() => {
                   historyReturn.current = returnTo.current;
                   setOpen('history');

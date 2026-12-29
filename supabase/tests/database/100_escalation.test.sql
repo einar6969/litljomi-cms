@@ -86,11 +86,18 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- Stage 7's reads (20261228120000_history_reads, 141) added entry_history and tenant_activity.
 -- Editor mail (20261229120000_editor_mail, 142) added four editor_mail_* functions, service_role only like
 -- invitation_*.
+-- The replaced drafts (20261230111000_replaced_drafts, 147) added save_draft_over, take_back_draft and
+-- replaced_draft_by_id for editors, worker_delete_expired_replaced_drafts and the view replaced_draft_list.
 -- A task that adds an api function or view updates these counts (and 010's 45).
-select is((select count(*)::int from tests.api_functions()), 115, 'api holds 115 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 72,
-  '72 of them are worker_* or admin_*');
-select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
+-- Increment 5 of Phase V (20261230100000 and 20261230102000; 143, 145) added entry_uses and search_entries for editors;
+-- increment 6 (20261230111000; 147) save_draft_over, take_back_draft and replaced_draft_by_id for editors, the worker's
+-- delete of expired copies, and the view replaced_draft_list; and (20261230110000; 146) create_entry_with_draft and
+-- confirm_copied for editors, and the view copy_check_list.
+-- The friction record (20261230120000_friction, 149) added record_friction for editors and admin_friction.
+select is((select count(*)::int from tests.api_functions()), 125, 'api holds 125 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 74,
+  '74 of them are worker_* or admin_*');
+select is((select count(*)::int from tests.api_views()), 20, 'api holds 20 views');
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values

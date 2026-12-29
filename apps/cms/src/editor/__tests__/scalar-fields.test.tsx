@@ -97,7 +97,7 @@ describe('the field registry', () => {
 
   it("describes the demo event's scalar fields with their options", () => {
     const fields = Object.fromEntries(describeFields(getType('demo', 'event')!).map((f) => [f.key, f]));
-    expect(fields.capacity).toEqual({ key: 'capacity', kind: 'number', label: 'Capacity', required: false, min: 0, integer: true });
+    expect(fields.capacity).toEqual({ key: 'capacity', kind: 'number', label: 'Capacity', required: false, min: 0, integer: true, confirmOnCopy: false });
     expect(fields.freeEntry).toEqual({ key: 'freeEntry', kind: 'boolean', label: 'Free entry', required: false });
     expect(fields.category?.options).toEqual([
       { value: 'concert', label: 'Concert' },
@@ -422,7 +422,7 @@ describe('EntryForm with the scalar kinds', () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     saveDraftAction.mockResolvedValue({ ok: true, version: 2 });
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}
@@ -446,7 +446,7 @@ describe('EntryForm with the scalar kinds', () => {
       freeEntry: false,
       category: 'workshop',
       doorsOpen: '2026-11-14T19:30+00:00',
-    }, USER);
+    }, USER, { schemaVersion: 1 });
     // The event type's own draft validator accepts exactly what was sent.
     expect(getType('demo', 'event')!.draftValidator().safeParse(saveDraftAction.mock.calls[0]![2]).success).toBe(true);
   });

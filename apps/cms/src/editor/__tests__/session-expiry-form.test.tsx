@@ -90,7 +90,7 @@ async function type(input: HTMLInputElement | HTMLTextAreaElement, text: string)
 async function renderForm(initialVersion = 3) {
   await act(async () =>
     root.render(
-      <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={initialVersion} />,
+      <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={initialVersion} />,
     ),
   );
 }
@@ -107,12 +107,12 @@ describe('session expiry in the form (M2-17)', () => {
     expect(signIn?.getAttribute('href')).toBe('/login');
     expect(signIn?.getAttribute('target')).toBe('_blank');
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Nýr titill');
-    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill' }, schemaVersion: 1 });
 
     // Editing goes on while signed out; every edit is kept.
     await type($<HTMLTextAreaElement>('#field-excerpt')!, 'Inngangur');
     await pause();
-    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill', excerpt: 'Inngangur' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill', excerpt: 'Inngangur' }, schemaVersion: 1 });
     expect(localStorage.length).toBe(0);
   });
 
@@ -125,12 +125,12 @@ describe('session expiry in the form (M2-17)', () => {
     expect(alert()?.textContent).toContain(t.editor.error);
     expect(alert()?.textContent).not.toContain(t.editor.signedOut);
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Nýr titill');
-    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill' }, schemaVersion: 1 });
 
     // Editing goes on, and every edit is kept.
     await type($<HTMLTextAreaElement>('#field-excerpt')!, 'Inngangur');
     await pause();
-    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill', excerpt: 'Inngangur' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill', excerpt: 'Inngangur' }, schemaVersion: 1 });
   });
 
   it('after signing in in another tab, the save goes through by itself with every edit and the tab\'s copy is removed', async () => {
@@ -149,7 +149,7 @@ describe('session expiry in the form (M2-17)', () => {
     browser.user = USER;
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 4 });
     await pause(RESUME_POLL_MS);
-    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 3, { title: 'Nýr titill', excerpt: 'Inngangur' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 3, { title: 'Nýr titill', excerpt: 'Inngangur' }, USER, { schemaVersion: 1 });
     expect(alert()).toBeNull();
     expect(status()?.textContent).toBe(t.editor.saved);
     expect(stored()).toBeNull();
@@ -186,9 +186,9 @@ describe('session expiry in the form (M2-17)', () => {
     // Only the first, refused save: the check never lets another account's session save them.
     expect(actions.saveDraftAction).toHaveBeenCalledTimes(1);
     expect(alert()?.textContent).toContain(t.editor.signedOut);
-    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Nýr titill' }, schemaVersion: 1 });
     // Every save names the editor the page was rendered for, so the server refuses it for another account.
-    expect(actions.saveDraftAction).toHaveBeenCalledWith(ENTRY, 3, { title: 'Nýr titill' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledWith(ENTRY, 3, { title: 'Nýr titill' }, USER, { schemaVersion: 1 });
   });
 
   it('keeps each editor\'s copy under their own key: another user\'s copy is never shown or saved', async () => {
@@ -201,9 +201,9 @@ describe('session expiry in the form (M2-17)', () => {
     actions.saveDraftAction.mockResolvedValue({ ok: false, code: 'auth' });
     await type($<HTMLInputElement>('#field-title')!, 'Mitt');
     await pause();
-    expect(stored()).toEqual({ version: 3, data: { title: 'Mitt' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Mitt' }, schemaVersion: 1 });
     expect(JSON.parse(sessionStorage.getItem(unsavedKey(OTHER_USER, ENTRY))!)).toEqual({ version: 3, data: { title: 'Annars manns' } });
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Mitt' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Mitt' }, USER, { schemaVersion: 1 });
   });
 
   it('a reload of the tab brings the values back with a notice, and saves nothing until the editor chooses to', async () => {
@@ -218,14 +218,14 @@ describe('session expiry in the form (M2-17)', () => {
     await type($<HTMLTextAreaElement>('#field-excerpt')!, 'Óvistað, meira');
     await pause(RESUME_POLL_MS * 2);
     expect(actions.saveDraftAction).not.toHaveBeenCalled();
-    expect(stored()).toEqual({ version: 3, data: { title: 'Frá því áðan', excerpt: 'Óvistað, meira' } });
+    expect(stored()).toEqual({ version: 3, data: { title: 'Frá því áðan', excerpt: 'Óvistað, meira' }, schemaVersion: 1 });
     // Publishing waits for the choice too: it would publish the saved draft, not what is on the screen.
     const publish = [...container.querySelectorAll('button')].find((b) => b.textContent === t.publish.publish);
     expect(publish?.disabled).toBe(true);
 
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 4 });
     await click(t.editor.restoredCopySave);
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Frá því áðan', excerpt: 'Óvistað, meira' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Frá því áðan', excerpt: 'Óvistað, meira' }, USER, { schemaVersion: 1 });
     expect(status()?.textContent).toBe(t.editor.saved);
     expect(alert()).toBeNull();
     expect(stored()).toBeNull();
@@ -243,7 +243,7 @@ describe('session expiry in the form (M2-17)', () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 4 });
     await type($<HTMLInputElement>('#field-title')!, 'Nýtt');
     await pause();
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Nýtt' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Nýtt' }, USER, { schemaVersion: 1 });
   });
 
   it('a restored copy older than the draft, once the editor saves it, opens the conflict view instead of overwriting it', async () => {
@@ -254,7 +254,7 @@ describe('session expiry in the form (M2-17)', () => {
     await pause(0);
     expect(actions.saveDraftAction).not.toHaveBeenCalled();
     await click(t.editor.restoredCopySave);
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Frá því áðan' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Frá því áðan' }, USER, { schemaVersion: 1 });
     expect(alert()?.textContent).toContain(t.editor.conflict);
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Frá því áðan');
     expect(stored()).toEqual({ version: 3, data: { title: 'Frá því áðan' } });
@@ -312,7 +312,7 @@ describe('signing out (M2-17)', () => {
       root.render(
         <>
           <SignOutForm signOut={signOut} />
-          <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} />
+          <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} />
         </>,
       ),
     );

@@ -50,7 +50,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
   writing: {
     title: 'Skrifa og vista',
     lines: [
-      { when: 'lists', text: 'Opnaðu færslu úr lista til að breyta henni, eða stofnaðu nýja með hnappinum efst á listanum. Fyrir flesta lista er líka hægt að stofna færslu með „{entries.new}“ á síðunni „{tenant.home}“.' },
+      // Phase V, increment 6 (approved by Einar 2026-12-29), WR-10: the last two sentences.
+      { when: 'lists', text: 'Opnaðu færslu úr lista til að breyta henni, eða stofnaðu nýja með hnappinum efst á listanum. Fyrir flesta lista er líka hægt að stofna færslu með „{entries.new}“ á síðunni „{tenant.home}“. Með „{entries.copy}“ í „{entries.bar.more}“ býrðu til nýja færslu úr annarri. Afritið er alltaf uppkast og sýnir hvað þarf að yfirfara.' },
       { when: 'lists', text: 'Titill færslu er skrifaður efst á síðunni, þar sem stendur „{entries.untitled}“ á meðan hann vantar.' },
       'Það er enginn vistunarhnappur. Breytingar vistast sjálfkrafa á meðan þú skrifar: fyrst stendur „{editor.saving}“ og síðan „{editor.saved}“.',
       '„{editor.saved}“ merkir að uppkastið er geymt í vefstjórninni. Á vefinn fer það ekki fyrr en þú birtir.',
@@ -106,7 +107,8 @@ const tasks: Record<HelpTopic, HelpTask> = {
       'Þar er hver birt útgáfa, með því sem breyttist og hver birti. Aðeins birtar útgáfur eru geymdar, ekki hver vistun.',
       'Veldu útgáfu til að bera hana saman við það sem er á vefnum núna.',
       '„{editor.history.restore}“ setur útgáfuna í uppkastið. Ef óbirtar breytingar hverfa við það segir glugginn hverjar þær eru og hnappurinn heitir „{editor.history.replace}“.',
-      'Óbirtar breytingar sem hverfa við endurheimt koma ekki aftur.',
+      // Phase V, increment 6 (approved by Einar 2026-12-29), WR-16.
+      'Uppkast sem víkur er geymt í sjö daga undir „{editor.history.title}“ og hægt er að taka það aftur.',
       'Endurheimt breytir ekki vefnum. Birtu færsluna til að setja útgáfuna þangað.',
     ],
   },

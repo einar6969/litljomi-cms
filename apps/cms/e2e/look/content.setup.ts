@@ -102,7 +102,18 @@ test('content', async ({ page }) => {
   const [mine] = await apiRows<{ updated_by: string }>(editor, `entry_list?select=updated_by&id=eq.${projects[2]}`);
   await lookHistory({ entries, others, assets: assets.map((a) => a.id), me: mine!.updated_by });
 
-  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
+  // Increment 6: a draft that „Halda minni útgáfu“ replaced, and the one that replaced it, taken over in its turn.
+  const replaced = await bare('Bryggjusvæðið', 2);
+  const over = (version: number, data: object, title: string) =>
+    rpc('save_draft_over', { p_entry_id: replaced, p_expected_version: version, p_data: data, p_schema_version: 1, p_title: title, p_sort_at: null, p_preview_detail: null });
+  await over(2, { title: 'Bryggjusvæðið við gömlu höfnina', images: items([image(3), image(4)]) }, 'Bryggjusvæðið við gömlu höfnina');
+  await over(3, { title: 'Bryggjan', images: items([image(3)]) }, 'Bryggjan');
+
+  // WR-13: one project for each notice about what was left unsaved.
+  const lost = await bare('Göngustígurinn', 4);
+  const unsure = await bare('Útsýnispallurinn', 5);
+
+  writeFileSync(LOOK_IDS, JSON.stringify({ ...entries, replaced, lost, unsure, project: projects[0]!, asset: assets[0]!.id, changed: projects[1]!, draft: projects[2]!, bare: projects.at(-1)!, pending: assets[2]!.id } satisfies LookIds));
 });
 
 test('content on demo', async ({ page }) => {

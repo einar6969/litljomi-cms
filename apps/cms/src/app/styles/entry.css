@@ -582,6 +582,59 @@
     letter-spacing: -0.035em;
   }
 
+  /* The history of a new entry, which has none until it is made. */
+  .bar-icon:disabled,
+  .pub-sheet-hist:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  /* A new entry says that it isn't there yet (WR-12). Its line keeps its room once something is written. */
+  .ed-not-made {
+    margin-top: 6px;
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .ed-not-made[data-over] {
+    visibility: hidden;
+  }
+
+  /* What a copied entry still has to have looked over (WR-10): a card over the form, with a way to each. */
+  .copied {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 18px 26px 20px;
+    border-radius: var(--r-surface);
+    background: var(--surface);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .copied h2 {
+    font-weight: 500;
+  }
+
+  .copied p {
+    color: var(--ink-muted);
+  }
+
+  .copied .ready-list {
+    margin-top: 6px;
+    font-size: 13px;
+  }
+
+  .copying {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--ink-muted);
+    font-size: 13px;
+  }
+
   /* The title is the heading: the field itself, as wide as its words, with a line under them and the
      pencil after them. Being typed in, it is a field like any other. */
   .ed-title-row {
@@ -676,6 +729,39 @@
     flex-direction: column;
     gap: 22px;
     min-width: 0;
+  }
+
+  /* „Færslur sem vísa hingað“ (ST-06): one row per entry, as a file's „Notkun“ in the library. */
+  .uses li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px 16px;
+    min-height: 52px;
+    padding: 6px 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .uses li:first-child {
+    border-top: 0;
+  }
+
+  .uses li > span:first-child {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .uses a.t {
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .uses-failed {
+    padding: 0 26px;
   }
 
   /* A name already said by the section's heading: kept for a screen reader. */
@@ -1013,6 +1099,11 @@
 
   .rev > time {
     padding: 12px 0;
+  }
+
+  /* A replaced draft: its name says when, so it has no column for the time. */
+  .rev[data-draft] {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* A withdrawal: on grey a little wider than the column, with nothing to open. */

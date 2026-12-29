@@ -281,12 +281,13 @@ select set_eq($$ select case when a.grantee = 0 then 'PUBLIC' else a.grantee::re
        and a.grantee::regrole::text <> 'postgres' $$,
   $$ values ('authenticated', 'SELECT') $$, 'trash_list: SELECT for authenticated only');
 
--- service_role: DELETE on entries and assets, and nothing the cascade reaches.
+-- service_role: DELETE on entries and assets, and nothing the cascade reaches but the copies of replaced
+-- drafts, whose expired rows the sweep deletes (147).
 select set_eq($$ select t from unnest(array['cms.entries', 'cms.assets', 'cms.revisions', 'cms.revision_refs', 'cms.drafts',
-                   'cms.publish_requests', 'cms.site_entry_checks', 'cms.audit_log', 'cms.purged_items']) t
+                   'cms.publish_requests', 'cms.site_entry_checks', 'cms.audit_log', 'cms.purged_items', 'cms.replaced_drafts']) t
      where has_table_privilege('service_role', t, 'DELETE') or has_table_privilege('service_role', t, 'TRUNCATE') $$,
-  $$ values ('cms.entries'), ('cms.assets') $$,
-  'service_role deletes from entries and assets only (none on revisions, revision_refs, drafts, publish_requests, site checks, audit_log, purged_items)');
+  $$ values ('cms.entries'), ('cms.assets'), ('cms.replaced_drafts') $$,
+  'service_role deletes from entries and assets, and the expired copies of replaced drafts (none on revisions, revision_refs, drafts, publish_requests, site checks, audit_log, purged_items)');
 select is_empty($$ select t from unnest(array['cms.entries', 'cms.assets', 'cms.purged_items']) t
      where has_table_privilege('authenticated', t, 'DELETE') or has_table_privilege('anon', t, 'DELETE') $$,
   'authenticated and anon delete nothing there');
