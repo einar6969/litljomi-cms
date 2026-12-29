@@ -144,6 +144,45 @@ describe('conflict resolution with two sessions (M2-11)', () => {
     expect((await kept()).slice(copies)).toEqual([{ draft_version: start + 2, reason: 'conflict', data: { title: 'B tvö' } }]);
   });
 
+  it('a closed tab\'s request and an ordinary save at once, at one version: one lands, and the other changes nothing', async () => {
+    const { POST } = await import('@/app/(editor)/t/[tenant]/save-draft/route');
+    const version = getType('labak', 'news')!.version;
+    const leave = (expectedVersion: number, set: Record<string, unknown>, tenant = 'labak', user: string = PERSONAS.editor_labak.id) =>
+      POST(
+        new Request(`http://localhost/t/${tenant}/save-draft`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' },
+          body: JSON.stringify({ user, schemaVersion: version, entry: { id: entryId, expectedVersion }, set, unset: [] }),
+        }),
+        { params: Promise.resolve({ tenant }) },
+      );
+    session.current = first;
+    const start = (await draftVersion(entryId))!;
+    const saved = await saveDraftAction(entryId, start, { title: 'Grunnur', excerpt: 'Stendur' }, PERSONAS.editor_labak.id);
+    expect(saved).toMatchObject({ ok: true, version: start + 1 });
+
+    for (let round = 0; round < 5; round += 1) {
+      const now = (await draftVersion(entryId))!;
+      const [exit, ordinary] = await Promise.all([
+        leave(now, { title: `Lokað ${round}` }).then((response) => response.json() as Promise<{ ok: boolean; code?: string }>),
+        saveDraftAction(entryId, now, { title: `Vistað ${round}`, excerpt: 'Stendur' }, PERSONAS.editor_labak.id),
+      ]);
+      expect([exit.ok, ordinary.ok].sort()).toEqual([false, true]);
+      expect(exit.ok ? ordinary : exit).toEqual({ ok: false, code: 'version_conflict' });
+      expect(await draftVersion(entryId)).toBe(now + 1);
+      // The fields that were not named are the stored draft's, never lost.
+      expect(await draftData()).toEqual({ title: exit.ok ? `Lokað ${round}` : `Vistað ${round}`, excerpt: 'Stendur' });
+    }
+
+    // Another tenant's editor, by this tenant's address and by their own, and a user the session is not of.
+    session.current = await signIn('editor_demo');
+    const now = (await draftVersion(entryId))!;
+    expect((await leave(now, { title: 'x' }, 'labak', PERSONAS.editor_demo.id)).status).toBe(404);
+    expect((await leave(now, { title: 'x' }, 'demo', PERSONAS.editor_demo.id)).status).toBe(404);
+    expect((await leave(now, { title: 'x' })).status).toBe(401);
+    expect(await draftVersion(entryId)).toBe(now);
+  });
+
   it('loadDraftAction does not read another tenant\'s entry', async () => {
     session.current = await signIn('editor_demo');
     await expect(loadDraftAction(entryId)).resolves.toEqual({ ok: false, code: 'error' });

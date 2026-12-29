@@ -3,6 +3,7 @@ import { act, createElement, type ReactElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutosaveController, PUBLISH_HOLD_MS, RESUME_POLL_MS, useAutosave } from '../autosave';
+import type { LeftStore, LeftUnsaved } from '../left-unsaved';
 import type { UnsavedCopy, UnsavedStore } from '../unsaved';
 
 type Save = Parameters<typeof useAutosave>[0]['save'];
@@ -1324,5 +1325,223 @@ describe('a form of another version of the type (`outdated`)', () => {
     const after = controllerFor(saveAnswering(), { store, schemaVersion: 2, onRestore });
     after.start();
     expect([after.getSnapshot().state, onRestore.mock.calls.length, copies.size]).toEqual(['idle', 1, 0]);
+  });
+});
+
+describe('a request that outlives the page (WR-13)', () => {
+  type Exit = NonNullable<ConstructorParameters<typeof AutosaveController>[0]['exit']>;
+  const STORED = { title: 'Upphaf', excerpt: 'Inngangur' };
+  const AT = '2026-12-28T12:00:00.000Z';
+  const exitAnswering = (...results: Result[]) => {
+    const queue = [...results];
+    return vi.fn<Exit>(async () => queue.shift() ?? { ok: false, code: 'error' });
+  };
+  const marks = (initial: LeftUnsaved | null = null) => {
+    let held = initial;
+    const store: LeftStore = { read: () => held, write: (_id, mark) => void (held = mark), clear: () => void (held = null) };
+    return { store, held: () => held };
+  };
+  beforeEach(() => vi.setSystemTime(new Date(AT)));
+
+  it('a hidden tab sends only what changed since the draft it holds, and its answer is a save\'s', async () => {
+    const save = saveAnswering({ ok: true, version: 6 });
+    const exit = exitAnswering({ ok: true, version: 4 }, { ok: true, version: 5 });
+    const c = controllerFor(save, { exit, initialData: STORED });
+    c.schedule({ title: 'Nýtt', excerpt: 'Inngangur' });
+    c.flushNow();
+    await pause(0);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { set: { title: 'Nýtt' }, unset: [] });
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+    // What is changed next is said from what that save stored, at its version.
+    c.schedule({ title: 'Nýtt' });
+    c.flushNow();
+    await pause(0);
+    expect(exit).toHaveBeenLastCalledWith(ENTRY, 4, { set: {}, unset: ['excerpt'] });
+    // Back in the tab, the autosave goes on with the whole document.
+    c.schedule({ title: 'Nýrra' });
+    await pause();
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 5, { title: 'Nýrra' });
+  });
+
+  it('⌘S, the debounce and leaving inside the CMS send the ordinary save', async () => {
+    const save = saveAnswering({ ok: true, version: 4 }, { ok: true, version: 5 }, { ok: true, version: 6 });
+    const exit = exitAnswering();
+    const c = controllerFor(save, { exit, initialData: STORED });
+    c.schedule({ n: 1 });
+    c.saveNow();
+    await pause(0);
+    c.schedule({ n: 2 });
+    await pause();
+    c.schedule({ n: 3 });
+    c.dispose();
+    await pause(0);
+    expect([save.mock.calls.length, exit.mock.calls.length]).toEqual([3, 0]);
+  });
+
+  it('more than such a request can carry goes as an ordinary save', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save, { exit: () => null, initialData: STORED });
+    c.schedule({ title: 'Langt' });
+    c.flushNow();
+    await pause(0);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Langt' });
+  });
+
+  it('after a conflict the changes are said from the version kept over, and the save says that it goes over it', async () => {
+    const save = saveAnswering({ ok: false, code: 'version_conflict' }, { ok: false, code: 'error' });
+    const exit = exitAnswering({ ok: true, version: 6 });
+    const c = controllerFor(save, { exit, initialData: STORED, loadLatest: async () => ({ ok: true, version: 5, data: { title: 'Þeirra', excerpt: 'Annar' } }) });
+    c.schedule({ title: 'Mitt', excerpt: 'Inngangur' });
+    await pause();
+    c.keepMine();
+    await pause(0); // fails
+    c.schedule({ title: 'Mitt', excerpt: 'Annar' });
+    c.flushNow();
+    await pause(0);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(ENTRY, 5, { set: { title: 'Mitt' }, unset: [] }, true);
+  });
+
+  it('a restored copy of an older version, whose draft is not known here, is sent whole', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const exit = exitAnswering();
+    const store = { read: () => ({ version: 2, data: { title: 'Geymt' } }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    const c = controllerFor(save, { exit, store, initialData: STORED });
+    c.start();
+    c.saveRestored();
+    await pause(0);
+    expect([save.mock.calls[0]![2], exit.mock.calls.length]).toEqual([{ title: 'Geymt' }, 0]);
+  });
+
+  it('leave() also sends edits held for a publish request, which hiding does not', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const exit = exitAnswering({ ok: true, version: 5 });
+    const c = controllerFor(save, { exit, initialData: STORED });
+    c.schedule({ title: 'Birt' });
+    expect(await c.prepareToPublish()).toMatchObject({ ok: true, version: 4 });
+    c.schedule({ title: 'Birt, og meira' });
+    c.flushNow();
+    await pause(0);
+    expect(exit).not.toHaveBeenCalled();
+    c.leave();
+    await pause(0);
+    expect(exit).toHaveBeenCalledExactlyOnceWith(ENTRY, 4, { set: { title: 'Birt, og meira' }, unset: [] });
+  });
+
+  it('notes a save on its way at its version, and its landing removes the note', async () => {
+    let finish!: (r: Result) => void;
+    const { store: left, held } = marks();
+    const c = controllerFor(saveAnswering(), { exit: () => new Promise<Result>((resolve) => (finish = resolve)), initialData: STORED, left });
+    c.leave();
+    expect(held()).toBeNull(); // nothing unsaved, nothing to note
+    c.schedule({ title: 'x' });
+    c.leave();
+    expect(held()).toEqual({ version: 3, at: AT });
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    expect(held()).toBeNull();
+  });
+
+  it('notes as lost what no save on its way holds: typed during one, in a conflict, after a failure', async () => {
+    const during = marks();
+    const a = controllerFor(vi.fn<Save>(() => new Promise<Result>(() => undefined)), { exit: exitAnswering(), initialData: STORED, left: during.store });
+    a.schedule({ n: 1 });
+    await pause();
+    a.schedule({ n: 2 });
+    a.leave();
+    expect(during.held()).toMatchObject({ version: null });
+    for (const code of ['version_conflict', 'error', 'auth', 'outdated'] as const) {
+      const { store: left, held } = marks();
+      const c = controllerFor(saveAnswering({ ok: false, code }), { exit: exitAnswering(), initialData: STORED, left });
+      c.schedule({ n: 1 });
+      await pause();
+      c.leave();
+      expect(held(), code).toMatchObject({ version: null });
+    }
+  });
+
+  it('a page that comes back, a sign-out and an entry put in the trash take the note away', async () => {
+    for (const act of ['returned', 'close', 'abandon'] as const) {
+      const { store: left, held } = marks();
+      const c = controllerFor(saveAnswering(), { left });
+      c.schedule({ n: 1 });
+      await pause();
+      c.leave();
+      expect(held()).not.toBeNull();
+      c[act]();
+      expect(held(), act).toBeNull();
+    }
+  });
+
+  it('says once at the next visit that it did not land, and nothing when it did or when the tab still has it', () => {
+    const visit = (mark: LeftUnsaved, extra: Partial<ConstructorParameters<typeof AutosaveController>[0]>) => {
+      const { store: left, held } = marks(mark);
+      const onLeftUnsaved = vi.fn();
+      const c = controllerFor(saveAnswering(), { left, onLeftUnsaved, initialData: STORED, ...extra });
+      c.start();
+      expect(held()).toBeNull();
+      return onLeftUnsaved.mock.calls;
+    };
+    expect(visit({ version: 3, at: AT }, { initialVersion: 3, savedByMe: true })).toEqual([[AT]]);
+    expect(visit({ version: 3, at: AT }, { initialVersion: 4, savedByMe: true })).toEqual([]);
+    // A colleague's save took the version: this editor's was refused.
+    expect(visit({ version: 3, at: AT }, { initialVersion: 4, savedByMe: false })).toEqual([[AT]]);
+    expect(visit({ version: null, at: AT }, { initialVersion: 4, savedByMe: true })).toEqual([[AT]]);
+    const store = { read: () => ({ version: 3, data: { title: 'Geymt' } }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    expect(visit({ version: null, at: AT }, { store })).toEqual([]);
+    // The tab's copy is of another version of the type: it can't be shown, so it is said to be lost.
+    const older = { read: () => ({ version: 3, data: { heading: 'Geymt' }, schemaVersion: 1 }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    expect(visit({ version: null, at: AT }, { store: older, schemaVersion: 2 })).toEqual([[AT]]);
+  });
+
+  it('a reload whose last save landed restores nothing: the draft holds what the tab kept', () => {
+    const store = { read: () => ({ version: 3, data: { excerpt: 'Inngangur', title: 'Upphaf' } }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    const onRestore = vi.fn();
+    const c = controllerFor(saveAnswering(), { store, onRestore, initialVersion: 4, initialData: STORED });
+    c.start();
+    expect([c.getSnapshot(), onRestore.mock.calls.length, store.clear.mock.calls.length]).toEqual([{ version: 4, state: 'idle' }, 0, 1]);
+  });
+
+  describe('a save whose answer never came', () => {
+    const lost = (...then: Result[]) => {
+      const queue = [...then];
+      return vi.fn<Save>().mockRejectedValueOnce(new Error('network')).mockImplementation(async () => queue.shift() ?? { ok: false, code: 'error' });
+    };
+
+    it('had landed: the retry\'s refusal is no conflict, and what was typed since goes on top of it', async () => {
+      const save = lost({ ok: false, code: 'version_conflict' }, { ok: true, version: 5 });
+      const seen: string[] = [];
+      const c = controllerFor(save, { loadLatest: async () => ({ ok: true, version: 4, data: { title: 'Mitt' } }) });
+      c.subscribe(() => seen.push(c.getSnapshot().state));
+      c.schedule({ title: 'Mitt' });
+      await pause();
+      expect(c.getSnapshot().state).toBe('error');
+      c.schedule({ title: 'Mitt, meira' });
+      await pause();
+      expect(save).toHaveBeenLastCalledWith(ENTRY, 4, { title: 'Mitt, meira' });
+      expect(c.getSnapshot()).toEqual({ version: 5, state: 'saved' });
+      expect(seen).not.toContain('conflict');
+    });
+
+    it('had landed, with nothing typed since: it is saved, and nothing is sent again', async () => {
+      const save = lost({ ok: false, code: 'version_conflict' });
+      const c = controllerFor(save, { loadLatest: async () => ({ ok: true, version: 4, data: { title: 'Mitt' } }) });
+      c.schedule({ title: 'Mitt' });
+      await pause();
+      c.retry();
+      await pause(0);
+      expect([c.getSnapshot(), c.pendingData(), save.mock.calls.length]).toEqual([{ version: 4, state: 'saved' }, null, 2]);
+    });
+
+    it.each([
+      ['a colleague\'s text', { version: 4, data: { title: 'Þeirra' } }],
+      ['a later version, though it holds the same', { version: 5, data: { title: 'Mitt' } }],
+    ])('is a conflict as ever when the newer draft is %s', async (_name, theirs) => {
+      const c = controllerFor(lost({ ok: false, code: 'version_conflict' }), { loadLatest: async () => ({ ok: true, ...theirs }) });
+      c.schedule({ title: 'Mitt' });
+      await pause();
+      c.retry();
+      await pause(0);
+      expect(c.getSnapshot()).toMatchObject({ version: 3, state: 'conflict', theirs: { status: 'ready', ...theirs } });
+    });
   });
 });

@@ -495,6 +495,9 @@ export const is = {
       title: 'Formið er af eldri gerð',
       body: 'Vefstjórnin var uppfærð á meðan síðan var opin og ekki er hægt að vista héðan. Síðustu breytingarnar þínar eru enn á skjánum. Afritaðu það sem þú vilt halda og hladdu síðan síðunni aftur.',
     },
+    // The same batch (DRAFT), WR-13: said once, at the next visit after a page was closed with something
+    // unsaved that did not land (editor/left-unsaved.ts).
+    leftUnsaved: 'Síðustu breytingarnar þínar hér náðu ekki að vistast þegar þú lokaðir síðunni {when}.',
     unsupportedField: 'Þennan reit er ekki hægt að breyta hér ennþá. Gildi hans helst óbreytt.',
     entryLink: 'Tengill á aðra færslu. Honum er ekki breytt hér og hann helst óbreyttur.',
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's

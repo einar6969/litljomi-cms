@@ -1,3 +1,5 @@
+import { clearLeftUnsaved } from './left-unsaved';
+
 /**
  * The tab's copy of an entry's unsaved changes (M2-17, spec §4.4: "a failed save keeps local state
  * until re-authentication"). It lives in `sessionStorage`, so it belongs to this tab only and ends
@@ -121,6 +123,7 @@ let channel: BroadcastChannel | null = null;
 
 function notifySignedOut(): void {
   clearUnsavedCopies();
+  clearLeftUnsaved();
   for (const listener of [...signOutListeners]) {
     try {
       listener();

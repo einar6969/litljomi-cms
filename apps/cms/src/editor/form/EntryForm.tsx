@@ -17,13 +17,15 @@ import { SignOutForm } from '@/ui/SignOutForm';
 import { useAutosave, type AutosaveState, type SaveDraft, type TheirVersion } from '../autosave';
 import { refusalCount, refusedFields, renumbered, type RefusedField } from '../publish/refusal';
 import { isFinal, referenceLine, type PublicationStatusRow } from '../publish/status';
-import { publishControls, restoredLine, takenLine } from '../publish/controls';
+import { publishControls, restoredLine, siteTime, takenLine } from '../publish/controls';
 import type { Gap } from '../publish/gaps';
 import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
 import { PlaceholderQuestion } from '../publish/PlaceholderQuestion';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
+import { exitSave, type ExitSave } from '../exit-save';
+import { leftStore } from '../left-unsaved';
 import { onSignOut, unsavedStore } from '../unsaved';
 import type { HistoryPage } from '../history';
 import { keepsVersion, type ReplacedDraft } from '../replaced';
@@ -211,23 +213,40 @@ export function EntryForm({
   // The draft a restore or a take-back replaced, when the page was opened right after it: the version just
   // before the one the page read, and nothing has been saved since.
   const keptBefore = (restored !== null || taken !== null) && keepsVersion(initialReplaced, initialVersion - 1);
-  const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown, over?: true) =>
-    noteSave(
-      id,
-      saveDraftAction(id, version, values, userId, over ? { schemaVersion, over } : { schemaVersion }).then((result) => {
-        // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
-        if (result.ok) {
-          noteVersion(id, result.version);
-          nameSaved(values as Record<string, unknown>);
-          gapsSaved(result.version, result.gaps, values as Record<string, unknown>);
-          if (over) void readReplaced(version);
-        }
-        return result;
-      }),
-    ),
+  // What every save of this form does with its answer, whichever way it was sent.
+  const answered = useCallback(
+    (id: string, sending: ReturnType<SaveDraft>, values: Record<string, unknown>, version: number, over?: true) =>
+      noteSave(
+        id,
+        sending.then((result) => {
+          // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
+          if (result.ok) {
+            noteVersion(id, result.version);
+            nameSaved(values);
+            gapsSaved(result.version, result.gaps, values);
+            if (over) void readReplaced(version);
+          }
+          return result;
+        }),
+      ),
+    [nameSaved, gapsSaved, readReplaced],
   );
+  const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown, over?: true) =>
+    answered(id, saveDraftAction(id, version, values, userId, over ? { schemaVersion, over } : { schemaVersion }), values as Record<string, unknown>, version, over),
+  );
+  // WR-13: the save of a tab that is hidden or closed. What it holds is what the form holds then.
+  const [exit] = useState(() => {
+    const send = exitSave({ tenantSlug: tenant.slug, userId, schemaVersion });
+    const saving: ExitSave = (id, version, change, over) => {
+      const sending = send(id, version, change, over);
+      return sending === null ? null : answered(id, sending, latest.current, version, over);
+    };
+    return saving;
+  });
+  const [left] = useState(() => leftStore(userId));
+  const [leftUnsaved, setLeftUnsaved] = useState<string | null>(null);
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
-  const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues });
+  const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues, initialData, exit, left, savedByMe: initialHistory?.draft?.saved_by === userId, onLeftUnsaved: setLeftUnsaved });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, abandon } = autosave;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
@@ -537,6 +556,11 @@ export function EntryForm({
             {restoredLine(restored, { published: publication.published, changed: publication.changed || pending || autosave.state === 'saving' }, new Date())}
           </span>
           {keptBefore ? ` ${t.editor.history.replaced.kept}` : null}
+        </Notice>
+      ) : null}
+      {leftUnsaved !== null ? (
+        <Notice tone="warning" aria-live="polite" data-testid="left-unsaved">
+          {t.editor.leftUnsaved.replace('{when}', siteTime(leftUnsaved, new Date()))}
         </Notice>
       ) : null}
       {keptOver && !blocked ? (
