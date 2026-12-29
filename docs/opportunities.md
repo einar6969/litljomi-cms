@@ -269,8 +269,8 @@ Seven observations from Phase I, each a fix or a check, not a capability.
 | OB-03 | After an upload the library returns to newest-first and drops the filter in use | Read | **Pursue** |
 | OB-04 | „skráð/ur“ appears in several strings; a neutral phrasing would read better | Read | **Pursue** |
 | OB-05 | A failed delivery says „Kerfisstjóra hefur verið gert viðvart“ and gives the editor no expectation of when | Read; related to SV-04 | **Pursue** |
-| OB-06 | DLD’s list thumbnails did not load in the browser pane used for the review, none of 58 after three seconds. Probably the pane, not the product | Hypothesis; one look in an ordinary browser settles it | Verify in an ordinary browser before it is treated as a defect |
-| OB-07 | Markdown-style typing (` ##  `, ` -  `) did not convert in the test. The code leaves those rules on, so the test input probably bypassed them | Hypothesis | Verify in an ordinary browser before it is treated as a defect |
+| OB-06 | DLD’s list thumbnails did not load in the browser pane used for the review, none of 58 after three seconds. Probably the pane, not the product | Hypothesis; one look in an ordinary browser settles it | **Not a defect** (2026-12-29): all 58 load, each as it comes into view, with the pane showing; the two preview requests answer 200 |
+| OB-07 | Markdown-style typing (` ##  `, ` -  `) did not convert in the test. The code leaves those rules on, so the test input probably bypassed them | Hypothesis | **Not a defect** (2026-12-29): typed key by key in a browser, `## `, `### `, `- ` and `1. ` each convert (`apps/cms/e2e/editing.spec.ts`) |
 
 ### Design rules that came out of the research
 
