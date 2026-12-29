@@ -14,7 +14,7 @@
 --      of attempts and three times. **No address, no subject line, no body and no text anyone typed.**
 --      Unique on (kind, subject_id, user_id): a mail is claimed once. RLS on and no policy, as
 --      cms.invitation_sends: only service_role reaches it, through the functions below.
---   3. api.editor_mail_due(p_now, p_limit): what the sweep's mail step may have to send now. For each
+--   3. api.editor_mail_due(p_now, p_limit): what the sweep's mail step has to send now. For each
 --      publish it lists, api.publication_status's own columns, by that view's own rules, so that the
 --      worker decides what the state means with the editor's own code (editor/publish/status.ts) and
 --      mail and page cannot disagree. The view answers only a member (it filters on auth.uid()), so
@@ -26,8 +26,8 @@
 --   6. api.editor_mail_finish(p_id, p_attempt, p_sent, p_now): records how the sending went.
 --
 -- **Dark.** Every claim is refused (`feature_off`) until its switch has a row for the tenant or for
--- all, and api.editor_mail_due lists nothing for a tenant without one. A switch is one statement by
--- the database's owner, on Einar's word (docs/operations.md, section 12).
+-- all, and api.editor_mail_due lists nothing, a publish or a receipt, for a tenant without one. A
+-- switch is one statement by the database's owner, on Einar's word (docs/operations.md, section 12).
 --
 -- **The recipient is never the caller's to name.** A publish mail goes to the account that asked for
 -- the publish (cms.publish_requests.requested_by), a receipt to the account whose request it answers:
@@ -47,20 +47,38 @@
 -- **Which publishes.** A committed publish that is the newest request of its entry (decision 108: by
 -- requested_at, then id), in an active tenant with the switch on, asked for by an account that is
 -- still a member. A send again and a withdrawal have no mail.
---   first mail   its commit is at least 60 minutes and less than 3 hours old at p_now, and it has no
---                mail yet. The upper bound is what keeps a state that changes later (a site connected
+--   first mail   its commit is at least 60 minutes and less than 3 hours old at p_now, it has no mail
+--                yet, and its state calls for one. The upper bound is what keeps a state that changes later (a site connected
 --                the next day, say) from mailing about old publishes; a sweep that was away for more
 --                than two hours leaves the publishes of that time without a mail.
---   second mail  its first mail was sent, and it has no second yet.
---   again        either mail failed, has attempts left and is due.
+--   second mail  its first mail was sent, it has no second yet, and it now reads confirmed.
+--   again        either mail failed, has attempts left and is due, and the state still calls for it.
 -- Nothing is listed for a publish committed 72 hours before p_now or earlier: by then the system has
 -- long stopped trying (§7.4: 24 hours), and the editor's page says what became of it.
--- Whether a listed publish is in fact unconfirmed, or confirmed, is the caller's to decide from the
--- columns. Each kind is listed up to p_limit (1 to 50).
+-- "Its state calls for one": for the first mail, the tenant has an active site and some active site has
+-- not confirmed the publish's own delivery (or the entry was left out of its release), and it is not
+-- only waiting for the check of an entry published before the site was connected. For the second,
+-- every active site has confirmed it, a page was checked, and no later content waits for its proof.
+-- That is what the caller decides from the columns, and it still does, with the page's own code. Here it
+-- decides what may take a place in the list: a publish that is confirmed never gets a mail and so never
+-- a row, and would otherwise keep its place until its three hours were over.
+--
+-- **The limit, and fairness between tenants.** p_limit (1 to 50) is applied last, to what is due, over
+-- both mails together. Each tenant's publishes are numbered, first mails before second ones and then the
+-- oldest commit first; every tenant's first comes before any tenant's second, and so on. So a tenant
+-- with a hundred due takes one place in turn with the others', and the caller, which sends a few in one
+-- run and in this order, does the same.
+--
+-- **Which receipts.** Only what api.editor_mail_claim would give out: the request's own mail was sent,
+-- the switch is on, the tenant is active, its sender is still a member, and an attempt is left and due.
+-- A receipt is tried again for 24 hours after it was first tried; after that it says nothing new.
 --
 -- **The limits on requests for help:** 5 per account in an hour and 20 per tenant in 24 hours, every
 -- claim counted whether or not its mail went out, by created_at, which is the database's own clock and
--- which no role can set.
+-- which no role can set. The tenant's row is locked while they are counted, so requests at once in one
+-- tenant are counted one after the other and both limits hold there. **Known slack:** one account that
+-- asks in several tenants at the same instant is counted in each without seeing the others' uncommitted
+-- request, so it can pass its 5 by one for each further tenant it is an editor of. Each tenant's 20 holds.
 --
 -- Deploy order and compatibility. This migration first, then the code that calls these functions.
 -- Deployed code calls none of them and reads no new name; it reads cms.feature_switches by the six
@@ -121,16 +139,16 @@ grant insert (tenant_id, user_id, kind, subject_id, attempted_at) on cms.editor_
 grant update (state, attempts, attempted_at, sent_at) on cms.editor_mails to service_role;
 
 -- ---------------------------------------------------------------------------
--- 3. What the sweep's mail step may have to send at p_now:
+-- 3. What the sweep's mail step has to send at p_now:
 --   { "publishes": [ { "mail": 'publish_unconfirmed' | 'publish_resolved', …api.publication_status's columns } ],
 --     "receipts":  [ { "subject_id": … } ] }
--- `publishes` holds the listed publishes ("Which publishes", above), each with the columns the view
--- has for it (20261227100000_status_by_content_proofs.sql), computed as the view computes them for an
+-- `publishes` holds the listed publishes ("Which publishes", above) in the order they are to be sent,
+-- each with the columns the view has for it (20261227100000_status_by_content_proofs.sql), computed as the view computes them for an
 -- entry whose newest request is a committed publish, which is then the request the view shows: so
 -- latest_request_id is the request itself, missing_assets is null and content_requested_at is
 -- requested_at. The view's clock is this function's p_now. That the two agree is tested
--- (tests/database/142_editor_mail.test.sql). `receipts` holds the receipts of requests for help whose
--- sending failed, with attempts left and due.
+-- (tests/database/142_editor_mail.test.sql). `receipts` holds the receipts of requests for help
+-- that are to be tried again ("Which receipts", above).
 create function api.editor_mail_due(p_now timestamptz, p_limit int default 20)
 returns jsonb
 language sql
@@ -160,39 +178,34 @@ as $$
                       where x.tenant_id = r.tenant_id and x.entry_id = r.entry_id
                         and (x.requested_at, x.id) > (r.requested_at, r.id))
   ),
-  first_due as (
-    select e.id as request_id, 'publish_unconfirmed'::text as mail, e.committed_at as ord
+  -- What each mail's own record and the clock allow, whatever the state says: no limit is applied here.
+  first_mail as (
+    select e.id as request_id, 'publish_unconfirmed'::text as mail, e.committed_at
     from eligible e
     where e.committed_at <= p_now - interval '60 minutes' and e.committed_at > p_now - interval '3 hours'
       and not exists (select 1 from cms.editor_mails m
                       where m.kind = 'publish_unconfirmed' and m.subject_id = e.id and m.user_id = e.requested_by)
-    order by e.committed_at
-    limit (select n from size)
   ),
-  second_due as (
-    select e.id as request_id, 'publish_resolved'::text as mail, m.sent_at as ord
+  second_mail as (
+    select e.id as request_id, 'publish_resolved'::text as mail, e.committed_at
     from eligible e
     join cms.editor_mails m on m.kind = 'publish_unconfirmed' and m.subject_id = e.id and m.user_id = e.requested_by
     where m.state = 'sent'
       and not exists (select 1 from cms.editor_mails s
                       where s.kind = 'publish_resolved' and s.subject_id = e.id and s.user_id = e.requested_by)
-    order by m.sent_at desc
-    limit (select n from size)
   ),
-  again_due as (
-    select e.id as request_id, m.kind as mail, m.attempted_at as ord
+  again as (
+    select e.id as request_id, m.kind as mail, e.committed_at
     from eligible e
     join cms.editor_mails m on m.kind in ('publish_unconfirmed', 'publish_resolved') and m.subject_id = e.id and m.user_id = e.requested_by
     where m.state = 'failed' and m.attempts < 3
       and m.attempted_at <= p_now - m.attempts * interval '10 minutes'
-    order by m.attempted_at
-    limit (select n from size)
   ),
-  listed as (
-    select * from first_due union all select * from second_due union all select * from again_due
+  candidates as (
+    select * from first_mail union all select * from second_mail union all select * from again
   ),
   publishes as (
-    select l.mail, l.ord,
+    select l.mail, l.committed_at,
            r.id as request_id, r.tenant_id, r.entry_id, r.action, r.status, r.error, r.requested_at,
            rel.number as release_number, rel.status as release_status,
            coalesce(failed.in_request_release
@@ -251,7 +264,7 @@ as $$
                     and (first_delivery.by_site ->> s.id::text)::bigint <= changed.number
                 ) as x)
            end as content_proof
-    from listed l
+    from candidates l
     join cms.publish_requests r on r.id = l.request_id
     left join cms.releases rel on rel.tenant_id = r.tenant_id and rel.id = r.release_id
     left join lateral (
@@ -349,15 +362,49 @@ as $$
       ) as sd
       where s.tenant_id = r.tenant_id and s.active
     ) as d
+  ),
+  due as (
+    -- Those whose state calls for the mail ("Its state calls for one", above), as displayState
+    -- (editor/publish/status.ts) and publishMailState (privileged/mail/publish-mail.ts) read the same
+    -- columns; and each tenant's own order, which the limit and the caller take in turn.
+    select p.*, pg_catalog.row_number() over (partition by p.tenant_id
+                                              order by p.mail = 'publish_resolved', p.committed_at, p.request_id) as turn
+    from publishes p
+    cross join lateral (
+      select p.release_status is not distinct from 'delivered' and not p.omitted as delivered,
+             p.sites_live_ok = p.site_count as all_live
+    ) as s
+    where p.site_count > 0
+      and case p.mail
+            when 'publish_resolved' then s.delivered and s.all_live and not p.nothing_checked and p.content_proof is null
+            else not (s.delivered
+                      and (s.all_live
+                           -- Every site is settled, and those that have not confirmed it are all sites the
+                           -- entry was published before: the sweep's own check there, and no failed delivery.
+                           or (not p.retries_exhausted
+                               and p.sites_live_ok + p.sites_not_confirmed = p.site_count
+                               and p.sites_check_pending + p.sites_check_unconfirmed = p.sites_not_confirmed)))
+          end
+    order by turn, p.committed_at, p.request_id
+    limit (select n from size)
   )
   select pg_catalog.jsonb_build_object(
-    'publishes', coalesce((select pg_catalog.jsonb_agg(pg_catalog.to_jsonb(p) - 'ord' order by p.mail, p.ord, p.request_id) from publishes p), '[]'::jsonb),
+    'publishes', coalesce((select pg_catalog.jsonb_agg(pg_catalog.to_jsonb(p) - 'committed_at' - 'turn' order by p.turn, p.committed_at, p.request_id) from due p), '[]'::jsonb),
     'receipts', coalesce((
       select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object('subject_id', q.subject_id) order by q.attempted_at, q.subject_id)
       from (select m.subject_id, m.attempted_at
             from cms.editor_mails m
+            join cms.tenants t on t.id = m.tenant_id
             where m.kind = 'help_receipt' and m.state = 'failed' and m.attempts < 3
               and m.attempted_at <= p_now - m.attempts * interval '10 minutes'
+              and m.created_at > p_now - interval '24 hours'
+              -- What the claim checks.
+              and t.status = 'active'
+              and exists (select 1 from cms.feature_switches f
+                          where f.feature = 'help_request' and (f.tenant_id is null or f.tenant_id = m.tenant_id))
+              and exists (select 1 from cms.memberships mb where mb.tenant_id = m.tenant_id and mb.user_id = m.user_id)
+              and exists (select 1 from cms.editor_mails q
+                          where q.kind = 'help_request' and q.subject_id = m.subject_id and q.state = 'sent')
             order by m.attempted_at
             limit (select n from size)) as q), '[]'::jsonb))
 $$;

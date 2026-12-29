@@ -8,9 +8,12 @@
 --   4. How a sending is recorded, and what may be claimed again.
 --   5. The receipt: only for a request whose mail was sent, and to its own sender.
 --   6. A publish's mails: the recipient is the request's own editor; every refusal; once.
---   7. What is due: the hour, the three hours, the newest request, the second mail, the 72 hours.
---   8. The state: api.publication_status's own columns, in every state a publish can be in.
--- Two claims at once are in tests/integration/src/editor-mail.test.ts.
+--   7. What is due: the hour, the three hours, the newest request, the second mail, the 72 hours; that
+--      nothing takes a place which can't be due; and the tenants in turn.
+--   8. The state: which mail each state a publish can be in calls for, if any, and that what is listed
+--      has api.publication_status's own columns.
+-- Claims at once are in apps/cms/src/privileged/mail/__tests__: a publish's in
+-- publish-mail.integration.test.ts, requests for help and their limits in help.integration.test.ts.
 --
 -- Fixtures (owner context; tests.k('xxxx') = 00000000-0000-4000-8000-00000000xxxx), tenant labak with
 -- one active site, 5c01. Times are minutes before now(), which is the transaction's start and so the
@@ -62,6 +65,24 @@ language sql set search_path = '' as $$
   from cms.sites s where s.tenant_id = tests.tenant(p_tenant) and s.active;
 $$;
 
+-- The site has, or has not, confirmed a publish's own delivery.
+create function tests.live(p_n int, p_ok boolean) returns void language sql set search_path = '' as $$
+  update cms.site_deliveries set live_status = case when p_ok then 'ok' else 'not_confirmed' end,
+         live_confirmed_at = case when p_ok then tests.ago(1) end
+  where release_id = tests.nn('b', p_n)
+$$;
+-- A publish's first mail, sent.
+create function tests.sent(p_n int) returns void language sql set search_path = '' as $$
+  insert into cms.editor_mails (tenant_id, user_id, kind, subject_id, state, attempted_at, sent_at)
+  select r.tenant_id, r.requested_by, 'publish_unconfirmed', r.id, 'sent', tests.ago(20), tests.ago(20)
+  from cms.publish_requests r where r.id = tests.nn('e', p_n)
+$$;
+-- The ids of what is due now, in the order it is to be sent.
+create function tests.turns(p_limit int default 20) returns text
+language sql set search_path = '' as $$
+  select coalesce(pg_catalog.string_agg(pg_catalog.right(p.value ->> 'request_id', 4), ' ' order by p.ordinality), '')
+  from pg_catalog.jsonb_array_elements(api.editor_mail_due(pg_catalog.now(), p_limit) -> 'publishes') with ordinality as p
+$$;
 -- What is due now, or `p_later` minutes from now: 'e901:publish_unconfirmed e902:publish_resolved', or ''.
 create function tests.due(p_later numeric default 0) returns text
 language sql set search_path = '' as $$
@@ -102,22 +123,35 @@ begin
 exception when sqlstate 'ZZ001' then
   return sqlerrm;
 end $$;
--- After a change by the owner: whether the worker's columns for a publish equal the view's as its editor
--- reads them, and which request that is. 'same' or what differs; both are undone.
+-- After a change by the owner: the mail a publish's state calls for, and whether the worker's columns for
+-- it equal the view's as its editor reads them. 'first: same' for the first mail; 'second: same' for the
+-- second, once the first was sent; 'neither'; or what differs. All of it is undone.
 create function tests.parity(p_sql text, p_n int default 60, p_tenant text default 'labak', p_by text default 'editor_labak') returns text
 language plpgsql set search_path = '' as $$
-declare v_worker jsonb; v_view jsonb; v text;
+declare v_worker jsonb; v_view jsonb; v_mail text := 'first'; v text;
 begin
   perform tests.act_as_owner();
   execute p_sql;
   perform tests.act_as_service();
-  select p - 'mail' into v_worker from pg_catalog.jsonb_array_elements(api.editor_mail_due(pg_catalog.now()) -> 'publishes') as p
+  select p into v_worker from pg_catalog.jsonb_array_elements(api.editor_mail_due(pg_catalog.now()) -> 'publishes') as p
   where (p ->> 'request_id')::uuid = tests.nn('e', p_n);
+  if v_worker is null then
+    v_mail := 'second';
+    perform tests.act_as_owner();
+    perform tests.sent(p_n);
+    perform tests.act_as_service();
+    select p into v_worker from pg_catalog.jsonb_array_elements(api.editor_mail_due(pg_catalog.now()) -> 'publishes') as p
+    where (p ->> 'request_id')::uuid = tests.nn('e', p_n);
+  end if;
+  if v_worker ->> 'mail' is distinct from (case v_mail when 'first' then 'publish_unconfirmed' else 'publish_resolved' end) and v_worker is not null then
+    v_mail := 'the wrong mail, ' || (v_worker ->> 'mail');
+  end if;
+  v_worker := v_worker - 'mail';
   perform tests.act_as(tests.persona(p_by));
   select pg_catalog.to_jsonb(s) into v_view from api.publication_status s where s.entry_id = tests.nn('c', p_n);
-  v := case when v_worker is null then 'not listed'
+  v := case when v_worker is null then 'neither'
             when v_view is null then 'the view has no row'
-            when v_worker = v_view then 'same'
+            when v_worker = v_view then v_mail || ': same'
             else (select pg_catalog.string_agg(w.key || ': ' || w.value::text || ' <> ' || coalesce((v_view -> w.key)::text, 'absent'), '; ' order by w.key)
                   from pg_catalog.jsonb_each(v_worker) w where w.value is distinct from v_view -> w.key)
                  || coalesce('; only in the view: ' || (select pg_catalog.string_agg(k, ', ') from pg_catalog.jsonb_object_keys(v_view) k where not v_worker ? k), '') end;
@@ -302,6 +336,24 @@ select is(tests.finish('help_receipt', tests.asked('a'), false), 'retry', 'its s
 select is(tests.claim('help_receipt', tests.asked('a'), 9), 'duplicate', 'not claimed again nine minutes later');
 select is(api.editor_mail_due(tests.ago(-9)) -> 'receipts', '[]'::jsonb, 'nor listed');
 select is(api.editor_mail_due(tests.ago(-10)) -> 'receipts', jsonb_build_array(jsonb_build_object('subject_id', tests.asked('a'))), 'listed ten minutes later');
+-- Only what the claim would give out is listed: each refusal of the claim's, and the retry's own end.
+select tests.act_as_owner();
+create function tests.receipts(p_later numeric, p_limit int default 20) returns text language sql set search_path = ''
+as $$ select (api.editor_mail_due(tests.ago(-p_later), p_limit) -> 'receipts')::text $$;
+grant execute on function tests.receipts(numeric, int) to service_role;
+select tests.act_as_service();
+select is(tests.given('select 1', 'tests.receipts(10) <> ''[]'''), 'true', 'listed, before anything is changed');
+select is(tests.given($$ delete from cms.feature_switches where feature = 'help_request' $$, 'tests.receipts(10)'), '[]', 'the switch taken back: not listed');
+select is(tests.given($$ update cms.tenants set status = 'suspended' where id = tests.tenant('labak') $$, 'tests.receipts(10)'), '[]', 'the tenant suspended: not listed');
+select is(tests.given($$ delete from cms.memberships where user_id = tests.persona('editor_labak') $$, 'tests.receipts(10)'), '[]', 'the sender no longer a member: not listed');
+select is(tests.given($$ update cms.editor_mails set state = 'failed', sent_at = null where kind = 'help_request' and subject_id = tests.asked('a') $$, 'tests.receipts(10)'), '[]',
+  'the request''s own mail not sent: not listed');
+select is(tests.given($$ update cms.editor_mails set created_at = tests.ago(24 * 60 - 11) where kind = 'help_receipt' $$, 'tests.receipts(10) <> ''[]'''), 'true', 'still tried a minute before 24 hours');
+select is(tests.given($$ update cms.editor_mails set created_at = tests.ago(24 * 60 - 10) where kind = 'help_receipt' $$, 'tests.receipts(10)'), '[]', 'and not from then on');
+select is(tests.given($$ insert into cms.editor_mails (tenant_id, user_id, kind, subject_id, state, attempted_at)
+                         select tests.tenant('demo'), tests.persona('editor_demo'), k, tests.nn('c', n), case k when 'help_request' then 'sent' else 'failed' end, tests.ago(300)
+                         from generate_series(1, 25) n, unnest(array['help_request', 'help_receipt']) k $$, 'tests.receipts(10)'),
+  jsonb_build_array(jsonb_build_object('subject_id', tests.asked('a')))::text, 'twenty-five older ones that can never be claimed hold none back');
 select is(api.editor_mail_claim('help_receipt', tests.asked('a'), tests.ago(-10)) ->> 'attempt', '2', 'and claimed for a second attempt');
 select is(tests.claim('help_receipt', tests.asked('a'), 10), 'duplicate', 'which is claimed once too');
 select is(api.editor_mail_due(tests.ago(-60)) -> 'receipts', '[]'::jsonb, 'a mail being sent is never listed, however long ago: whether it went out is not known');
@@ -383,15 +435,22 @@ select tests.publish(3, 60);
 select tests.publish(4, 179);
 select tests.publish(5, 180);
 select tests.act_as_service();
+select is(tests.due(), '', 'confirmed on the site, each of them: no mail is due');
+select tests.act_as_owner();
+select tests.live(n, false) from generate_series(1, 5) n;
+select tests.act_as_service();
 select is(tests.due(), 'e901:publish_unconfirmed e903:publish_unconfirmed e904:publish_unconfirmed',
   'the first mail is due from the sixtieth minute after the commit and before the third hour; never for a tenant with its switch off');
 select is(tests.due(1), 'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed',
   'a minute later the next has had its hour, and the oldest is past three');
-select is(jsonb_array_length(api.editor_mail_due(now(), 2) -> 'publishes'), 2, 'at most p_limit of a kind');
+select is(jsonb_array_length(api.editor_mail_due(now(), 2) -> 'publishes'), 2, 'at most p_limit');
 select is(jsonb_array_length(api.editor_mail_due(now(), 0) -> 'publishes'), 1, 'and at least one');
 select is(tests.given($$ delete from cms.feature_switches where feature = 'publish_mail' $$, $$ tests.due() $$), '', 'the switch taken back: nothing is due');
 select is(tests.given($$ delete from cms.feature_switches; insert into cms.feature_switches (feature) values ('publish_mail') $$, $$ tests.due() $$),
-  'e901:publish_unconfirmed e903:publish_unconfirmed e904:publish_unconfirmed e951:publish_unconfirmed', 'on for all: every tenant''s');
+  'e901:publish_unconfirmed e903:publish_unconfirmed e904:publish_unconfirmed', 'on for all: every tenant''s, but none for one with no active site');
+select is(tests.given($$ delete from cms.feature_switches; insert into cms.feature_switches (feature) values ('publish_mail');
+                         insert into cms.sites (tenant_id, base_url, revalidate_url, webhook_secret_ref, active) values (tests.tenant('demo'), 'https://d.example.is', 'https://d.example.is/api', gen_random_uuid(), true) $$, $$ tests.due() $$),
+  'e901:publish_unconfirmed e903:publish_unconfirmed e904:publish_unconfirmed e951:publish_unconfirmed', 'and once it has a site that has not confirmed it, its too');
 select is(tests.given($$ update cms.tenants set status = 'suspended' where id = tests.tenant('labak') $$, $$ tests.due() $$), '', 'a suspended tenant: nothing');
 select is(tests.given($$ delete from cms.memberships where user_id = tests.persona('editor_labak') $$, $$ tests.due() $$), '', 'an editor who no longer edits the tenant: nothing');
 select is(tests.given($$ insert into cms.publish_requests (tenant_id, entry_id, action, requested_by, requested_at, status)
@@ -405,10 +464,17 @@ select is(tests.finish('publish_unconfirmed', tests.nn('e', 4), false), 'retry',
 select is(tests.due(9), 'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed', 'not due again nine minutes later');
 select is(tests.due(10), 'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed e904:publish_unconfirmed',
   'due again after ten, though its three hours are over by then: a mail that was tried is tried to its end');
+select is(tests.given($$ select tests.live(4, true) $$, $$ tests.due(10) $$), 'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed',
+  'but not once the site has confirmed it: the first mail would no longer be true');
 select is(tests.claim('publish_unconfirmed', tests.nn('e', 4), 10), 'claimed', 'claimed again');
 select is(tests.finish('publish_unconfirmed', tests.nn('e', 4), true, 10), 'sent', 'and sent');
+select is(tests.due(11), 'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed',
+  'a publish whose first mail was sent has no second while the site has not confirmed it');
+select tests.act_as_owner();
+select tests.live(4, true);
+select tests.act_as_service();
 select is(tests.due(11), 'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed e904:publish_resolved',
-  'a publish whose first mail was sent is listed for its second: whether the site has confirmed it is the caller''s to read');
+  'and is due for its second once it has');
 select is(tests.given($$ insert into cms.publish_requests (tenant_id, entry_id, action, requested_by, requested_at, status)
                          values (tests.tenant('labak'), tests.nn('c', 4), 'unpublish', tests.persona('editor_labak'), tests.ago(1), 'committed') $$, $$ tests.due(11) $$),
   'e901:publish_unconfirmed e902:publish_unconfirmed e903:publish_unconfirmed', 'not once a withdrawal has followed it');
@@ -424,40 +490,80 @@ select is(tests.due(2000), '', 'nothing more is ever due for it, or for the publ
 select tests.act_as_owner();
 delete from cms.editor_mails;
 
+-- Nothing takes a place that can't be due, and no tenant takes another's. In demo, with a site of its own
+-- (5c09) and the switch on, one publish; ahead of it in labak, more than the limit of twenty.
+-- p_ok: whether labak's are confirmed; p_first: whether their first mails were sent.
+create function tests.crowd(p_ok boolean, p_first boolean) returns void language plpgsql set search_path = '' as $$
+begin
+  insert into cms.sites (id, tenant_id, base_url, revalidate_url, webhook_secret_ref, active)
+  values (tests.k('5c09'), tests.tenant('demo'), 'https://d.example.is', 'https://d.example.is/api', gen_random_uuid(), true);
+  insert into cms.feature_switches (feature, tenant_id) values ('publish_mail', tests.tenant('demo'));
+  for n in 61 .. 85 loop
+    perform tests.publish(n, 200 - n), tests.live(n, p_ok);
+    if p_first then perform tests.sent(n); end if;
+  end loop;
+  perform tests.publish(90, 70, 'demo', 'editor_demo'), tests.live(90, false);
+  -- The three of the section above, out of the way.
+  perform tests.live(n, true) from generate_series(1, 5) n;
+  -- And demo's from before its site, as if withdrawn since.
+  update cms.publish_requests set action = 'unpublish' where id = tests.nn('e', 51);
+end $$;
+select tests.act_as_service();
+select is(tests.given('select tests.crowd(true, false)', 'tests.turns()'), 'e990',
+  'twenty-five confirmed publishes in one tenant hold back no unconfirmed one of another''s');
+select is(tests.given('select tests.crowd(false, true), tests.sent(90), tests.live(90, true)', 'tests.turns()'), 'e990',
+  'nor do twenty-five that were mailed about and are still unconfirmed hold back another''s second mail');
+select is(tests.given($$ select tests.crowd(false, false); update cms.sites set active = false where id = tests.k('5c01') $$, 'tests.turns()'), 'e990',
+  'a tenant with no active site takes no place');
+select is(tests.given($$ select tests.crowd(false, false); update cms.sites set active = false where id = tests.k('5c01');
+                         update cms.releases set status = 'building', delivered_at = null where tenant_id = tests.tenant('labak') and number = 85 $$, 'tests.turns()'), 'e990',
+  'nor does it while a release of its own is still to be delivered');
+select is(tests.given('select tests.crowd(true, true); update cms.editor_mails set state = ''failed'', sent_at = null, attempted_at = tests.ago(30)', 'tests.turns()'), 'e990',
+  'nor does a first mail that failed, about a publish confirmed since');
+select is(tests.given('select tests.crowd(false, false), tests.publish(91, 65, ''demo'', ''editor_demo''), tests.live(91, false)', 'tests.turns(5)'), 'e961 e990 e962 e991 e963',
+  'with twenty-five due in one tenant and two in another, the tenants take turns, each from its oldest: what is sent first is not one tenant''s alone');
+select is(tests.given('select tests.crowd(false, false)', 'pg_catalog.cardinality(pg_catalog.string_to_array(tests.turns(), '' ''))'), '20', 'twenty in all by default');
+select is(tests.given('select tests.crowd(true, true)', 'tests.turns(3)'), 'e961 e990 e962',
+  'a tenant''s waiting second mails hold back no other tenant''s first');
+select is(tests.given('select tests.crowd(true, true), tests.live(85, false); delete from cms.editor_mails where subject_id = tests.nn(''e'', 85)', 'tests.turns(3)'), 'e985 e990 e961',
+  'and within a tenant a first mail, which has an end, goes before the second ones');
+select tests.act_as_owner();
+
 -- ---------------------------------------------------------------------------
--- 8. The state. The worker's columns are the view's, as the publish's own editor reads it.
+-- 8. The state: which mail it calls for, and that the worker's columns are the view's, as the publish's
+-- own editor reads it.
 -- e960 is the tenant's newest release, so nothing has replaced its delivery until a scenario says so.
 select tests.publish(60, 90);
 insert into cms.feature_switches (feature, tenant_id) values ('publish_mail', tests.tenant('demo'));
-select is(tests.parity('select 1'), 'same', 'confirmed on the site');
-select is(tests.col('select 1', 'sites_live_ok'), '1', 'which the worker reads as one site of one confirmed');
-select is(tests.parity($$ update cms.site_deliveries set live_status = 'pending', live_confirmed_at = null $$), 'same', 'notified, the check still running');
-select is(tests.parity($$ update cms.site_deliveries set notify_status = 'pending', live_status = 'pending', notified_at = null, live_confirmed_at = null $$), 'same', 'not yet notified');
+select is(tests.parity('select 1'), 'second: same', 'confirmed on the site');
+select is(tests.col('select tests.sent(60)', 'sites_live_ok'), '1', 'which the worker reads as one site of one confirmed');
+select is(tests.parity($$ update cms.site_deliveries set live_status = 'pending', live_confirmed_at = null $$), 'first: same', 'notified, the check still running');
+select is(tests.parity($$ update cms.site_deliveries set notify_status = 'pending', live_status = 'pending', notified_at = null, live_confirmed_at = null $$), 'first: same', 'not yet notified');
 select is(tests.parity($$ update cms.site_deliveries set live_status = 'not_confirmed', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = tests.ago(-3) $$),
-  'same', 'not confirmed, to be checked again');
+  'first: same', 'not confirmed, to be checked again');
 select is(tests.col($$ update cms.site_deliveries set live_status = 'not_confirmed', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = tests.ago(-3) $$, 'live_retrying'),
   'true', 'which the worker reads as retrying');
 select is(tests.parity($$ update cms.site_deliveries set live_status = 'not_confirmed', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = null $$),
-  'same', 'not confirmed, the retries run out');
+  'first: same', 'not confirmed, the retries run out');
 select is(tests.col($$ update cms.site_deliveries set live_status = 'not_confirmed', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = null $$, 'retries_exhausted'),
   'true', 'which the worker reads as given up');
 select is(tests.parity($$ update cms.site_deliveries set notify_status = 'failed', live_status = 'pending', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = null $$),
-  'same', 'the notification failed for good');
-select is(tests.parity($$ delete from cms.site_deliveries $$), 'same', 'delivered, and no delivery recorded for the site');
+  'first: same', 'the notification failed for good');
+select is(tests.parity($$ delete from cms.site_deliveries $$), 'first: same', 'delivered, and no delivery recorded for the site');
 select is(tests.parity($$ delete from cms.site_deliveries; update cms.publish_requests set release_id = null where id = tests.nn('e', 60); update cms.releases set status = 'failed', delivered_at = null, bundle_path = null, next_attempt_at = tests.ago(-1) $$),
-  'same', 'in no release yet, the build to be tried again');
+  'first: same', 'in no release yet, the build to be tried again');
 select is(tests.parity($$ delete from cms.site_deliveries; update cms.publish_requests set release_id = null where id = tests.nn('e', 60); update cms.releases set status = 'failed', delivered_at = null, bundle_path = null; update cms.releases set next_attempt_at = null $$),
-  'same', 'in no release, the builds given up on');
+  'first: same', 'in no release, the builds given up on');
 select is(tests.col($$ delete from cms.site_deliveries; update cms.publish_requests set release_id = null where id = tests.nn('e', 60); update cms.releases set status = 'failed', delivered_at = null, bundle_path = null; update cms.releases set next_attempt_at = null $$, 'retries_exhausted'),
   'true', 'which the worker reads as given up');
 select is(tests.parity($$ update cms.releases set error = jsonb_build_object('omitted', jsonb_build_array(jsonb_build_object('entryId', tests.nn('c', 60)))) $$),
-  'same', 'left out of its release');
+  'first: same', 'left out of its release');
 select is(tests.col($$ update cms.releases set error = jsonb_build_object('omitted', jsonb_build_array(jsonb_build_object('entryId', tests.nn('c', 60)))) $$, 'omitted'),
   'true', 'which the worker reads as left out');
 select is(tests.parity($$ update cms.releases set error = jsonb_build_object('nothingChecked', jsonb_build_array(jsonb_build_object('entryId', tests.nn('c', 60)))) $$),
-  'same', 'no page checked for it');
-select is(tests.parity($$ update cms.sites set active = false $$), 'same', 'no active site');
-select is(tests.parity('select 1', 51, 'demo', 'editor_demo'), 'same', 'a tenant that never had a site');
+  'neither', 'no page checked for it');
+select is(tests.parity($$ update cms.sites set active = false $$), 'neither', 'no active site');
+select is(tests.parity('select 1', 51, 'demo', 'editor_demo'), 'neither', 'a tenant that never had a site');
 -- A newer delivered release of the tenant: the request's own delivery is read as the view reads it.
 create function tests.newer(p_error jsonb default null) returns void language sql set search_path = '' as $$
   insert into cms.releases (id, tenant_id, number, status, bundle_path, created_at, delivered_at, error)
@@ -465,37 +571,66 @@ create function tests.newer(p_error jsonb default null) returns void language sq
   insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at)
   values (tests.k('b999'), tests.k('5c01'), tests.tenant('labak'), 'ok', 1, tests.ago(29.5), 'ok', tests.ago(29));
 $$;
-select is(tests.parity($$ select tests.newer() $$), 'same', 'confirmed, and a newer release since');
+select is(tests.parity($$ select tests.newer() $$), 'second: same', 'confirmed, and a newer release since');
 select is(tests.parity($$ select tests.newer(); update cms.site_deliveries set live_status = 'not_confirmed', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = tests.ago(-3) where release_id = tests.nn('b', 60) $$),
-  'same', 'not confirmed when a newer release replaced its own');
+  'first: same', 'not confirmed when a newer release replaced its own');
 select is(tests.col($$ select tests.newer(); update cms.site_deliveries set live_status = 'not_confirmed', live_confirmed_at = null, first_failed_at = tests.ago(80), next_attempt_at = tests.ago(-3) where release_id = tests.nn('b', 60) $$, 'live_retrying'),
   'false', 'which nothing retries any more');
 select is(tests.parity($$ select tests.newer(jsonb_build_object('fallback', jsonb_build_array(jsonb_build_object('entryId', tests.nn('c', 60))))) $$),
-  'same', 'served from its older version by a newer release');
-select is(tests.parity($$ select tests.newer(); delete from cms.site_deliveries where release_id <> tests.k('b999') $$), 'same',
+  'first: same', 'served from its older version by a newer release');
+select is(tests.parity($$ select tests.newer(); delete from cms.site_deliveries where release_id <> tests.k('b999') $$), 'neither',
   'published before the site had any delivery of its own: its check there is still to come');
 select is(tests.parity($$ select tests.newer(); delete from cms.site_deliveries where release_id <> tests.k('b999');
                           insert into cms.site_entry_checks (tenant_id, site_id, entry_id, request_id, revision_id, status) values (tests.tenant('labak'), tests.k('5c01'), tests.nn('c', 60), tests.nn('e', 60), tests.nn('d', 60), 'unconfirmed') $$),
-  'same', 'published before the site, the check run out');
+  'neither', 'published before the site, the check run out');
 select is(tests.parity($$ select tests.newer(); delete from cms.site_deliveries where release_id <> tests.k('b999');
                           insert into cms.site_entry_checks (tenant_id, site_id, entry_id, request_id, revision_id, status) values (tests.tenant('labak'), tests.k('5c01'), tests.nn('c', 60), tests.nn('e', 60), tests.nn('d', 60), 'confirmed') $$),
-  'same', 'published before the site, and confirmed there');
+  'second: same', 'published before the site, and confirmed there');
 -- (A trigger schedules the next build when a release fails, so the scenario above clears it afterwards.)
 -- The content a later release gave the entry (stage 2b).
 select is(tests.parity($$ insert into cms.feature_switches (feature) values ('status_by_content'); select tests.newer();
                           insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash) values (tests.tenant('labak'), tests.k('b999'), tests.nn('c', 60), 'changed', 'h') $$),
-  'same', 'changed by a later release, its proof not opened');
-select is(tests.col($$ insert into cms.feature_switches (feature) values ('status_by_content'); select tests.newer();
+  'neither', 'changed by a later release, its proof not opened');
+-- The same with the publish's own delivery unconfirmed too, so that the row is listed and its proof read.
+select is(tests.parity($$ insert into cms.feature_switches (feature) values ('status_by_content'); select tests.newer(), tests.live(60, false);
+                          insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash) values (tests.tenant('labak'), tests.k('b999'), tests.nn('c', 60), 'changed', 'h') $$),
+  'first: same', 'not confirmed, and changed by a later release whose proof is not opened');
+select is(tests.col($$ insert into cms.feature_switches (feature) values ('status_by_content'); select tests.newer(), tests.live(60, false);
                        insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash) values (tests.tenant('labak'), tests.k('b999'), tests.nn('c', 60), 'changed', 'h') $$, 'content_proof'),
   'pending', 'which the worker reads as pending');
+select is(tests.parity($$ select tests.live(60, false); update cms.releases set error = jsonb_build_object('nothingChecked', jsonb_build_array(jsonb_build_object('entryId', tests.nn('c', 60)))) $$),
+  'first: same', 'not confirmed, and no page checked for it');
 select is(tests.parity($$ insert into cms.feature_switches (feature) values ('status_by_content'); select tests.newer();
                           insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash) values (tests.tenant('labak'), tests.k('b999'), tests.nn('c', 60), 'changed', 'h');
                           insert into cms.site_entry_proofs (site_id, entry_id, tenant_id, release_id, release_number, expect, content_hash, status)
                           values (tests.k('5c01'), tests.nn('c', 60), tests.tenant('labak'), tests.k('b999'), 99, 'present', 'h', 'unconfirmed') $$),
-  'same', 'changed by a later release, its proof run out');
+  'neither', 'changed by a later release, its proof run out');
 select is(tests.parity($$ select tests.newer();
                           insert into cms.release_changes (tenant_id, release_id, entry_id, change, content_hash) values (tests.tenant('labak'), tests.k('b999'), tests.nn('c', 60), 'changed', 'h') $$),
-  'same', 'the same with the switch `status_by_content` off');
+  'second: same', 'the same with the switch `status_by_content` off');
+-- Two active sites (5c02 beside 5c01): one that has not confirmed it is enough for the first mail, and the
+-- second waits for both.
+create function tests.second_site(p_live text) returns void language sql set search_path = '' as $$
+  insert into cms.sites (id, tenant_id, base_url, revalidate_url, webhook_secret_ref, active)
+  values (tests.k('5c02'), tests.tenant('labak'), 'https://b.example.is', 'https://b.example.is/api', gen_random_uuid(), true);
+  insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at)
+  select tests.nn('b', 60), tests.k('5c02'), tests.tenant('labak'), 'ok', 1, tests.ago(89), p_live, case when p_live = 'ok' then tests.ago(88) end
+  where p_live is not null;
+$$;
+select is(tests.parity($$ select tests.second_site('ok') $$), 'second: same', 'two sites, both confirmed');
+select is(tests.parity($$ select tests.second_site('not_confirmed') $$), 'first: same', 'two sites, one confirmed and one not');
+select is(tests.col($$ select tests.second_site('not_confirmed') $$, 'sites_live_ok') || ' of ' || tests.col($$ select tests.second_site('not_confirmed') $$, 'site_count'),
+  '1 of 2', 'which the worker reads as one of two');
+select is(tests.parity($$ select tests.second_site('pending') $$), 'first: same', 'two sites, the check still running on one');
+select is(tests.parity($$ select tests.second_site(null) $$), 'first: same', 'two sites, nothing recorded of one');
+select is(tests.parity($$ select tests.second_site(null), tests.newer();
+                          insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at)
+                          values (tests.k('b999'), tests.k('5c02'), tests.tenant('labak'), 'ok', 1, tests.ago(29.5), 'ok', tests.ago(29)) $$),
+  'neither', 'confirmed on one, and published before the other was connected: only its check there is to come');
+select is(tests.parity($$ select tests.second_site(null), tests.newer(), tests.live(60, false);
+                          insert into cms.site_deliveries (release_id, site_id, tenant_id, notify_status, notify_attempts, notified_at, live_status, live_confirmed_at)
+                          values (tests.k('b999'), tests.k('5c02'), tests.tenant('labak'), 'ok', 1, tests.ago(29.5), 'ok', tests.ago(29)) $$),
+  'first: same', 'not confirmed on one, and published before the other was connected');
 -- Within its worker's run (420 s) the view reads a delivery as still being made; the hour a mail waits
 -- is long past that, at the worker's clock as at the view's.
 select is(tests.col($$ select tests.newer(); update cms.site_deliveries set live_status = 'pending', live_confirmed_at = null where release_id = tests.nn('b', 60) $$, 'sites_not_confirmed'),
