@@ -2,13 +2,12 @@
 
 import { isSingleton } from '@litljomi/cms-schema';
 import { z } from 'zod';
-import { syncSlug } from '@/editor/server/auto-slug';
 import { compareRevision, type CompareRevisionResult } from '@/editor/server/compare-revision';
-import { authOrError, failureAmong, hasSession, loadEntryContext, sessionUserId } from '@/editor/server/entry-context';
+import { authOrError, hasSession, loadEntryContext } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
-import { gapsOf, type Gap } from '@/editor/publish/gaps';
 import { compareReplaced, takeBackDraft, type CompareReplacedResult, type TakeBackDraftResult } from '@/editor/server/replaced-drafts';
 import { restoreRevision, type RestoreRevisionResult } from '@/editor/server/restore-revision';
+import { saveDraft, type SaveDraftResult } from '@/editor/server/save-draft';
 import { openSingleton, type OpenSingletonResult } from '@/editor/server/singleton';
 import { updateDraftSchema, type UpdateDraftSchemaResult } from '@/editor/server/update-draft-schema';
 import { createEditorClient } from '@/lib/supabase/server';
@@ -23,19 +22,11 @@ const entryId = z.uuid();
 const draftVersion = z.number().int().min(1).max(2_147_483_647);
 const MAX_NAME_LENGTH = 100;
 
-export type SaveDraftResult =
-  /**
-   * `gaps`: what the publish validator has against the draft as it was just saved (WR-05, `gapsOf`);
-   * null or absent when that is not known. It says nothing of what else publishing checks.
-   */
-  | { ok: true; version: number; gaps?: Gap[] | null }
-  | { ok: false; code: 'version_conflict' | 'auth' | 'invalid' | 'error'; issues?: { path: (string | number)[]; message: string }[] };
-
 export type LoadDraftResult =
   | { ok: true; version: number; data: Record<string, unknown> }
   | { ok: false; code: 'auth' | 'invalid' | 'error' };
 
-export type { CompareReplacedResult, CompareRevisionResult, RestoreRevisionResult, TakeBackDraftResult, UpdateDraftSchemaResult };
+export type { CompareReplacedResult, CompareRevisionResult, RestoreRevisionResult, SaveDraftResult, TakeBackDraftResult, UpdateDraftSchemaResult };
 
 /**
  * Creates an entry and its empty draft in a tenant the editor is a member of. The tenant comes
@@ -79,53 +70,28 @@ export async function openSingletonAction(tenantSlug: string, type: string): Pro
 }
 
 /**
- * Autosave (§5.5). The data is checked with the type's lenient draft validator, which also strips
- * keys the type does not define (§5.3); `title` and `sort_at` come from the same type. The caller's
- * version is passed through, so a stale save is `version_conflict`. A field kind the form cannot
- * edit yet is saved unchanged because the form sends it back as it received it. `expectedUserId`
- * is the user the form was opened for; a session of any other user is answered `auth`. A saved
- * draft also brings the entry's slug in step with its title: nobody sets a slug by hand.
- *
- * The answer to a save that was made also says what the publish validator has against the document
- * that was saved (WR-05): the parsed draft, the very object given to `save_draft`, checked under this
- * same session by the validator the worker and the preview run. It informs the form's readiness line
- * and decides nothing: publishing is exactly as strict as before, and `gapsOf` never throws, so it
- * cannot turn a save that was made into one answered as failed.
- *
- * `over`: the editor was shown a newer version and chose „Halda minni útgáfu“ over it. The same save, by
- * the same version rule, through `api.save_draft_over`, which keeps the draft it replaces for seven days.
+ * Autosave (§5.5): one save of a form's whole document, as `saveDraft` does it (editor/server/save-draft.ts,
+ * which the exit endpoint shares). `options.over`: „Halda minni útgáfu“. `options.schemaVersion`: the type's
+ * version the form was rendered with; a form of code before that was sent names none, and is saved as it was.
  */
-export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string, options: { over?: boolean } = {}): Promise<SaveDraftResult> {
+export async function saveDraftAction(id: string, expectedVersion: number, data: unknown, expectedUserId: string, options: { over?: boolean; schemaVersion?: number } = {}): Promise<SaveDraftResult> {
   const args = z
-    .object({ id: entryId, expectedVersion: draftVersion, expectedUserId: z.uuid(), options: z.object({ over: z.boolean().optional() }) })
+    .object({
+      id: entryId,
+      expectedVersion: draftVersion,
+      expectedUserId: z.uuid(),
+      options: z.object({ over: z.boolean().optional(), schemaVersion: draftVersion.optional() }),
+    })
     .safeParse({ id, expectedVersion, expectedUserId, options });
   if (!args.success) return { ok: false, code: 'invalid' };
+  const { over, schemaVersion } = args.data.options;
   try {
-    const client = await createEditorClient();
-    // The edits belong to the user the form was opened for: another account's session (signed in
-    // in another tab since) is answered like no session, so it never saves them.
-    if ((await sessionUserId(client)) !== args.data.expectedUserId) return { ok: false, code: 'auth' };
-    const context = await loadEntryContext(client, args.data.id);
-    if (!context) return { ok: false, code: 'error' };
-    const parsed = context.type.draftValidator().safeParse(data);
-    if (!parsed.success) {
-      const issues = parsed.error.issues.map((i) => ({ path: i.path.map((p) => (typeof p === 'number' ? p : String(p))), message: i.message }));
-      return { ok: false, code: 'invalid', issues };
-    }
-    const { title, sortAt, detail } = context.type.queryColumns(parsed.data);
-    const result = await client.rpc(args.data.options.over === true ? 'save_draft_over' : 'save_draft', {
-      p_entry_id: context.entryId,
-      p_expected_version: args.data.expectedVersion,
-      p_data: parsed.data,
-      p_schema_version: context.type.version,
-      p_title: title,
-      p_sort_at: sortAt,
-      p_preview_detail: detail,
+    return await saveDraft(await createEditorClient(), {
+      entry: { id: args.data.id, expectedVersion: args.data.expectedVersion, over },
+      data,
+      expectedUserId: args.data.expectedUserId,
+      schemaVersion,
     });
-    if (result.error) return { ok: false, code: failureAmong({ error: result.error, status: result.status }, ['version_conflict']) };
-    if (typeof result.data !== 'number') return { ok: false, code: 'error' };
-    await syncSlug(client, context.entryId, context.slug, title);
-    return { ok: true, version: result.data, gaps: gapsOf(context.type, parsed.data) };
   } catch {
     return { ok: false, code: 'error' };
   }

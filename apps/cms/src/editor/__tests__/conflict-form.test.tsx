@@ -81,7 +81,7 @@ async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þei
   actions.loadDraftAction.mockResolvedValue({ ok: true, version: 5, data: theirs });
   await act(async () =>
     root.render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}
@@ -101,7 +101,7 @@ async function renderInConflict(theirs: Record<string, unknown> = { title: 'Þei
 describe('the conflict view (M2-11)', () => {
   it('keeps the editor\'s values and shows only the differing fields, theirs next to mine', async () => {
     await renderInConflict();
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Minn titill', excerpt: 'Inngangur' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Minn titill', excerpt: 'Inngangur' }, USER, { schemaVersion: 1 });
     expect(actions.loadDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY);
     expect(alert()?.textContent).toContain(t.editor.conflict);
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Minn titill');
@@ -143,7 +143,7 @@ describe('the conflict view (M2-11)', () => {
     actions.loadDraftAction.mockResolvedValue({ ok: true, version: 5, data: { title: 'Upphaf', tags: [{ _key: 'key-theirs-1', value: 'Brauð' }] } });
     await act(async () =>
       root.render(
-        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIST_FIELDS} titleKey="title" initialData={{ title: 'Upphaf', tags: [{ _key: 'key-mine-1', value: 'Kaka' }] }} initialVersion={3} />,
+        <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={LIST_FIELDS} titleKey="title" initialData={{ title: 'Upphaf', tags: [{ _key: 'key-mine-1', value: 'Kaka' }] }} initialVersion={3} />,
       ),
     );
     await type($<HTMLInputElement>('#field-title')!, 'Upphaf!');
@@ -167,7 +167,7 @@ describe('the conflict view (M2-11)', () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await act(async () => button(r.keepMine)!.click());
     await pause(0);
-    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, { title: 'Minn titill', excerpt: 'Inngangur' }, USER, { over: true });
+    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, { title: 'Minn titill', excerpt: 'Inngangur' }, USER, { schemaVersion: 1, over: true });
     expect(alert()).toBeNull();
     expect(container.querySelector('[role="status"]')?.textContent).toBe(t.editor.saved);
     expect($<HTMLInputElement>('#field-title')!.value).toBe('Minn titill');
@@ -186,7 +186,7 @@ describe('the conflict view (M2-11)', () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await act(async () => button(t.editor.retry)!.click());
     await pause(0);
-    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, expect.anything(), USER, { over: true });
+    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, expect.anything(), USER, { schemaVersion: 1, over: true });
     expect(said()).toBe(t.editor.history.replaced.kept);
   });
 
@@ -211,7 +211,7 @@ describe('the conflict view (M2-11)', () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: true, version: 6 });
     await type($<HTMLInputElement>('#field-title')!, 'Þeirra titill, breytt');
     await pause();
-    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, { title: 'Þeirra titill, breytt', excerpt: 'Inngangur' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenLastCalledWith(ENTRY, 5, { title: 'Þeirra titill, breytt', excerpt: 'Inngangur' }, USER, { schemaVersion: 1 });
   });
 
   it('says when the versions are the same in every field', async () => {
@@ -225,7 +225,7 @@ describe('the conflict view (M2-11)', () => {
     actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'version_conflict' });
     actions.loadDraftAction.mockResolvedValueOnce({ ok: false, code: 'error' }).mockResolvedValueOnce({ ok: true, version: 5, data: { title: 'Þeirra titill' } });
     await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} />),
+      root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} />),
     );
     await type($<HTMLInputElement>('#field-title')!, 'Minn titill');
     await pause();
@@ -262,7 +262,7 @@ describe('a version opened from the form', () => {
   });
 
   it('knows of an edit not saved yet, and saves it when asked to settle', async () => {
-    await act(async () => root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} history={HISTORY} />));
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} history={HISTORY} />));
     await type($<HTMLInputElement>('#field-title')!, 'Óvistað');
     await openVersion();
     expect(opened().unsaved).toBe(true);
@@ -270,15 +270,28 @@ describe('a version opened from the form', () => {
     let settled: boolean | undefined;
     await act(async () => void (settled = await opened().settle()));
     expect(settled).toBe(true);
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Óvistað' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Óvistað' }, USER, { schemaVersion: 1 });
     expect(opened().unsaved).toBe(false);
   });
 
   it('says once which version was restored, when the page was opened after a restore', async () => {
     vi.setSystemTime(new Date('2026-12-28T12:00:00Z'));
     await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={4} restored="2026-12-21T16:31:00Z" />),
+      root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={4} restored="2026-12-21T16:31:00Z" />),
     );
     expect([...container.querySelectorAll('[role="status"]')].map((e) => e.textContent)).toContain('Útgáfan frá 21. des. kl. 16:31 er komin í uppkastið. Birtu til að setja hana á vefinn.');
+  });
+
+  it('a form of another version of the type says so, keeps the text on the screen and offers only to load the page again', async () => {
+    actions.saveDraftAction.mockResolvedValueOnce({ ok: false, code: 'outdated' });
+    await act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Upphaf' }} initialVersion={3} />));
+    await type($<HTMLInputElement>('#field-title')!, 'Minn titill');
+    await pause();
+    expect(alert()!.textContent).toBe(`${t.editor.outdatedForm.title}${t.editor.outdatedForm.body}${t.editor.reload}`);
+    expect($<HTMLInputElement>('#field-title')!.value).toBe('Minn titill');
+    expect(container.textContent).toContain(t.editor.notSaved);
+    await type($<HTMLInputElement>('#field-title')!, 'Minn titill, meira');
+    await pause();
+    expect(actions.saveDraftAction).toHaveBeenCalledTimes(1);
   });
 });

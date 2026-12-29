@@ -58,6 +58,8 @@ type Props = {
   userId: string;
   entryId: string;
   fields: FieldDescriptor[];
+  /** The type's version the page was rendered with, which every save names (`saveDraft`: another is `outdated`). */
+  schemaVersion: number;
   /** The field the list title comes from: it is set larger than the rest. */
   titleKey: string;
   initialData: Record<string, unknown>;
@@ -140,6 +142,7 @@ export function EntryForm({
   userId,
   entryId,
   fields,
+  schemaVersion,
   titleKey,
   initialData,
   initialVersion,
@@ -211,7 +214,7 @@ export function EntryForm({
   const [save] = useState<SaveDraft>(() => (id: string, version: number, values: unknown, over?: true) =>
     noteSave(
       id,
-      (over ? saveDraftAction(id, version, values, userId, { over }) : saveDraftAction(id, version, values, userId)).then((result) => {
+      saveDraftAction(id, version, values, userId, over ? { schemaVersion, over } : { schemaVersion }).then((result) => {
         // Here too, for the save a form sends as it is left: its answer comes when the form is gone.
         if (result.ok) {
           noteVersion(id, result.version);
@@ -224,7 +227,7 @@ export function EntryForm({
     ),
   );
   const [sessionIsValid] = useState(() => () => sessionIsUser(userId));
-  const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, onRestore: replaceValues });
+  const autosave = useAutosave({ entryId, initialVersion, save, sessionIsValid, loadLatest: loadDraftAction, store, schemaVersion, onRestore: replaceValues });
   const { schedule, takeTheirs, pendingData, close, discardRestored, settle, saveNow, abandon } = autosave;
   // The form renders again on every edit, so whether one waits to be saved is read here.
   const pending = pendingData() !== null;
@@ -241,7 +244,7 @@ export function EntryForm({
     saveNow();
     setSaveAsked((n) => n + 1);
   }, [saveNow]);
-  const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored';
+  const blocked = autosave.state === 'conflict' || autosave.state === 'signed_out' || autosave.state === 'restored' || autosave.state === 'outdated';
   const reloadTheirs = useCallback(() => {
     const theirs = takeTheirs();
     if (theirs === null) return;
@@ -919,6 +922,19 @@ function SaveProblem({ state, retry }: { state: ReturnType<typeof useAutosave>['
             {/* "Skrá út" is on the account page, which needs the session that has just lapsed: here
                 the editor can still sign out, which removes the tab's copy of the changes (M2-17). */}
             <SignOutForm signOut={signOut} className={buttonClasses('secondary', 'sm')} />
+          </div>
+        </Notice>
+      );
+    case 'outdated':
+      // Nothing can be saved from here: the page has to be opened again, once what was typed is copied.
+      return (
+        <Notice as="div" tone="error" role="alert">
+          <strong>{t.editor.outdatedForm.title}</strong>
+          <p>{t.editor.outdatedForm.body}</p>
+          <div className="note-acts">
+            <Button size="sm" onClick={() => window.location.reload()}>
+              {t.editor.reload}
+            </Button>
           </div>
         </Notice>
       );

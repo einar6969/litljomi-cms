@@ -8,6 +8,9 @@ import type { AutosaveState } from '../autosave';
 /** How long „Vistað“ stands out after the editor asked for a save (⌘S, WR-14). */
 export const CONFIRM_MS = 2000;
 
+/** A save did not land, and the notice above the form says why. */
+const notLanded = (state: AutosaveState): boolean => state === 'error' || state === 'signed_out' || state === 'conflict' || state === 'outdated';
+
 /**
  * Whether the entry is saved, in a quiet word beside the publication's state: „Vistar…“ from the first
  * keystroke until the save has landed, „Vistað“ with a check when nothing waits, and „Ekki vistað“ in
@@ -26,7 +29,7 @@ export const CONFIRM_MS = 2000;
  * answers the ask with nothing: the line and the notice say that instead.
  */
 export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; pending: boolean; asked?: number }) {
-  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+  const bad = notLanded(state);
   const rest = state === 'idle' && !pending;
   const saved = rest || state === 'saved';
   // The ask last answered, and the one whose „Vistað“ was last written (it never goes back, so the
@@ -77,7 +80,7 @@ export function SaveLine({ state, pending, asked = 0 }: { state: AutosaveState; 
  * status (SaveLine) and nothing finds its word twice.
  */
 export function SaveWord({ state, pending }: { state: AutosaveState; pending: boolean }) {
-  const bad = state === 'error' || state === 'signed_out' || state === 'conflict';
+  const bad = notLanded(state);
   const saved = (state === 'idle' && !pending) || state === 'saved';
   const word = saved ? t.editor.saved : bad || state === 'restored' ? t.editor.notSaved : t.editor.saving;
   return (

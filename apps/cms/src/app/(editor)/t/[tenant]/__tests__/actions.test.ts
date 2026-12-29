@@ -170,6 +170,16 @@ describe('saveDraftAction', () => {
     expect(state.calls).toEqual([]);
   });
 
+  it('a form of another version of the type is outdated, older or newer, and saves nothing; one that names none is saved', async () => {
+    for (const schemaVersion of [TYPE.version + 1, TYPE.version + 7]) {
+      await expect(saveDraftAs(ENTRY, 3, { [title]: 'x' }, USER, { schemaVersion })).resolves.toEqual({ ok: false, code: 'outdated' });
+    }
+    expect(state.calls).toEqual([]);
+    await expect(saveDraftAs(ENTRY, 3, { [title]: 'x' }, USER, { schemaVersion: TYPE.version })).resolves.toMatchObject({ ok: true });
+    await expect(saveDraftAs(ENTRY, 3, { [title]: 'x' }, USER)).resolves.toMatchObject({ ok: true });
+    await expect(saveDraftAs(ENTRY, 3, {}, USER, { schemaVersion: 0 })).resolves.toEqual({ ok: false, code: 'invalid' });
+  });
+
   it('WR-05: the gaps are of the parsed draft that was saved, by code and path only, and a save that fails carries none', async () => {
     const result = await saveDraftAction(ENTRY, 3, { notAField: 'x' });
     if (!result.ok) throw new Error('expected a save');

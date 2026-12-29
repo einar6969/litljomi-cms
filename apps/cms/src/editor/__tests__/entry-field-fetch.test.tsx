@@ -62,7 +62,7 @@ afterEach(async () => {
 
 const render = () =>
   act(async () =>
-    root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={DRAFT} initialVersion={3} initialGaps={[]} initialStatus={null} history={HISTORY} published publishedVersion={3} />),
+    root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={DRAFT} initialVersion={3} initialGaps={[]} initialStatus={null} history={HISTORY} published publishedVersion={3} />),
   );
 const settle = () => act(async () => void (await vi.advanceTimersByTimeAsync(0)));
 const panel = () => document.querySelector<HTMLElement>('[data-testid="history-panel"]');

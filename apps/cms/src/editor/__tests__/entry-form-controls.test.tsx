@@ -57,7 +57,7 @@ beforeEach(async () => {
   root = createRoot(container);
   await act(async () =>
     root.render(
-      <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} />,
+      <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} />,
     ),
   );
   await pause(0);
@@ -137,7 +137,7 @@ describe('⌘S in the form', () => {
     await type('Nýr inngangur');
     expect(actions.saveDraftAction).not.toHaveBeenCalled();
     expect(await pressSave(container.querySelector('#field-excerpt')!)).toBe(true);
-    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 1, { title: 'Frétt', excerpt: 'Nýr inngangur' }, USER);
+    expect(actions.saveDraftAction).toHaveBeenCalledExactlyOnceWith(ENTRY, 1, { title: 'Frétt', excerpt: 'Nýr inngangur' }, USER, { schemaVersion: 1 });
     expect(save().textContent).toBe(t.editor.saving);
     expect(save().hasAttribute('data-asked')).toBe(false);
     await act(async () => finish({ ok: true, version: 2 }));
@@ -205,7 +205,7 @@ describe('the line after a restore', () => {
     root = createRoot(container);
     await act(async () =>
       root.render(
-        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} restored={AT} {...props} />,
+        <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} published publishedVersion={1} initialStatus={ROW} siteUrl={SITE} restored={AT} {...props} />,
       ),
     );
     await pause(0);
@@ -247,7 +247,7 @@ describe("the entry's address on the site after its first publish", () => {
     // Opened before its first publish: nothing published, the publish already committed when read.
     await act(async () =>
       root.render(
-        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published={false} publishedVersion={null} initialStatus={ROW} siteUrl={null} readSiteLink={readSiteLink} />,
+        <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published={false} publishedVersion={null} initialStatus={ROW} siteUrl={null} readSiteLink={readSiteLink} />,
       ),
     );
     for (let i = 0; i < 5; i++) await pause(10);
@@ -265,7 +265,7 @@ describe("the entry's address on the site after its first publish", () => {
     const readSiteLink = vi.fn<(id: string) => Promise<string | null>>().mockResolvedValue(null);
     await act(async () =>
       root.render(
-        <EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published={false} publishedVersion={null} initialStatus={ROW} siteUrl={null} readSiteLink={readSiteLink} />,
+        <EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published={false} publishedVersion={null} initialStatus={ROW} siteUrl={null} readSiteLink={readSiteLink} />,
       ),
     );
     for (let i = 0; i < 5; i++) await pause(10);
@@ -281,7 +281,7 @@ describe('„Taka af vef…“ while a delivery is retried', () => {
     const retrying = { ...ROW, sites_live_ok: 0, sites_not_confirmed: 1, live_retrying: true } as PublicationStatusRow;
     db.status = retrying;
     await act(async () =>
-      root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={retrying} siteUrl={SITE} />),
+      root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={{ title: 'Frétt', excerpt: 'Inngangur' }} initialVersion={1} published publishedVersion={1} initialStatus={retrying} siteUrl={SITE} />),
     );
     await pause(0);
     const more = [...document.body.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === t.entries.bar.more || b.textContent === t.entries.bar.more)!;

@@ -128,6 +128,8 @@ async function readForm({ tenant, type, client, userId, loaded, restored, taken 
     entryId,
     // With the types a link in a text may lead to: those with a page of their own on the site.
     fields: describeFields(type, (name) => getType(tenant.slug, name)?.preview.media !== undefined, linkableTypes(tenant.slug)),
+    // The type's version now: a save from this form names it, so one left open across a change of the type is refused.
+    schemaVersion: type.version,
     titleKey: type.preview.title,
     initialData: storedData(entry),
     initialVersion: entry.draft_version,

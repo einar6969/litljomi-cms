@@ -12,6 +12,7 @@ One line per change an editor can see, newest first, written in the change that 
 
 | Date | Change | What an editor sees |
 |---|---|---|
+| 2026-12-29 | A form left open across an update | **Every tenant, rarely:** when an update has changed the kind of content while its form was open, the form says that it is of an older kind and can't save, and keeps the text on the screen to copy. Before, what the new form had no field for was dropped with nothing said |
 | 2026-12-29 | When a version was on the site | **Every tenant, „Fyrri útgáfur“:** a version says „Á vefnum frá 10. des. kl. 18:19 til 22. des. kl. 13:59“, on its row and when it is opened, and the one on the site now „Á vefnum frá …“. Only where the site was seen to show it, and what came after it: many older versions say nothing |
 | 2026-12-29 | A draft that was replaced can be taken back | **Every tenant, „Fyrri útgáfur“:** when a restore, „Halda minni útgáfu“ or a take-back replaces a draft with unpublished text, that draft is kept for seven days under „Uppköst sem var skipt út“, above the versions. Opened, it stands beside the draft as it is now, with „Taka uppkastið aftur“. The warning before a restore now says so; it said that nothing could be undone |
 | 2026-12-29 | „Halda minni útgáfu“ loses nothing | **Every tenant:** when another editor's save is replaced after „Annar notandi breytti færslunni“, that save is kept for seven days, and the choice says so |

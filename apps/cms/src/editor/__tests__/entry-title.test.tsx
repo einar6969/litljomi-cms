@@ -44,7 +44,7 @@ afterEach(async () => {
 const render = (props: Partial<ComponentProps<typeof EntryForm>> = {}) =>
   act(async () =>
     root.render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={{ id: '00000000-0000-4000-8000-0000000000f1', slug: 'acme' }}
         userId="00000000-0000-4000-8000-0000000000b1"
         entryId="00000000-0000-4000-8000-0000000000e1"

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import type { loadDraftAction, SaveDraftResult } from '@/app/(editor)/t/[tenant]/actions';
 import type { UnsavedStore } from './unsaved';
 
-export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored';
+/** `outdated`: the type has changed since the form was opened (a deploy), so nothing can be saved from it any more. */
+export type AutosaveState = 'idle' | 'saving' | 'saved' | 'conflict' | 'signed_out' | 'error' | 'restored' | 'outdated';
 
 /**
  * One save of the entry's draft: `saveDraftAction` with the form's user bound to it. `over`: the editor
@@ -31,6 +32,8 @@ export type AutosaveOptions = {
    * meets M2-11's conflict flow instead of being overwritten, or `discardRestored()`.
    */
   store?: UnsavedStore;
+  /** The type's version the form was rendered with: the tab's copy says it, and a copy of another is not restored. */
+  schemaVersion?: number;
   /** Shows a restored copy's data in the form. */
   onRestore?: (data: Record<string, unknown>) => void;
 };
@@ -130,7 +133,8 @@ export class AutosaveController {
     this.seq += 1;
     this.persist();
     // A restored copy is saved only when the editor chooses to (saveRestored): edits are kept until then.
-    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
+    // Nor can anything be saved from an outdated form: they stay on the screen, to be copied.
+    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
     if (this.snapshot.state === 'saved') this.set({ state: 'idle' });
     // Something waits now though the snapshot is the same: who watches `unsettled()` is told.
     else if (first) this.notify();
@@ -144,7 +148,7 @@ export class AutosaveController {
    * nothing: it reads the newer version again if that failed.
    */
   retry(): void {
-    if (this.closed || this.snapshot.state === 'restored') return;
+    if (this.closed || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
     if (this.snapshot.state === 'conflict') {
       if (this.snapshot.theirs?.status === 'failed') void this.loadTheirs();
       return;
@@ -193,7 +197,7 @@ export class AutosaveController {
    */
   saveNow(): void {
     const s = this.snapshot.state;
-    if (this.closed || s === 'conflict' || s === 'restored') return;
+    if (this.closed || s === 'conflict' || s === 'restored' || s === 'outdated') return;
     if ((s === 'error' || s === 'signed_out') && this.pending !== null && !this.inFlight) this.retry();
     else this.flushNow();
   }
@@ -255,6 +259,11 @@ export class AutosaveController {
     this.restoreChecked = true;
     const copy = this.o.store?.read(this.o.entryId);
     if (!copy) return;
+    // Made in a form of another version of the type: it can be neither shown in this one nor saved.
+    if (copy.schemaVersion !== undefined && this.o.schemaVersion !== undefined && copy.schemaVersion !== this.o.schemaVersion) {
+      this.o.store?.clear(this.o.entryId);
+      return;
+    }
     this.pending = { data: copy.data };
     this.over = copy.over === true;
     this.seq += 1;
@@ -396,7 +405,7 @@ export class AutosaveController {
 
   private blockedState(): boolean {
     const s = this.snapshot.state;
-    return s === 'conflict' || s === 'signed_out' || s === 'restored';
+    return s === 'conflict' || s === 'signed_out' || s === 'restored' || s === 'outdated';
   }
 
   private releaseHold(id: number): void {
@@ -446,7 +455,8 @@ export class AutosaveController {
 
   /** `force`: also after unmount, for the edits `dispose` sends once (directly or after a save in flight). */
   private async save(force = false, only?: { data: unknown; seq: number }): Promise<void> {
-    if (this.closed || (this.disposed && !force) || this.pending === null || this.snapshot.state === 'conflict' || this.snapshot.state === 'restored') return;
+    if (this.closed || (this.disposed && !force) || this.pending === null) return;
+    if (this.snapshot.state === 'conflict' || this.snapshot.state === 'restored' || this.snapshot.state === 'outdated') return;
     // A later pending document stays pending (`clean` is false): it is held, then saved.
     const { data } = only ?? this.pending;
     const sent = only?.seq ?? this.seq;
@@ -469,6 +479,8 @@ export class AutosaveController {
         persistAfter = true;
       } else if (result.code === 'version_conflict') {
         next = { state: 'conflict' };
+      } else if (result.code === 'outdated') {
+        next = { state: 'outdated' };
       } else if (result.code === 'auth') {
         next = { state: 'signed_out' };
       } else {
@@ -514,7 +526,7 @@ export class AutosaveController {
     if (!store || this.closed) return;
     const data = this.pending?.data;
     if (typeof data === 'object' && data !== null && !Array.isArray(data)) {
-      store.write(this.o.entryId, { version: this.snapshot.version, data: data as Record<string, unknown>, ...(this.over ? { over: true as const } : {}) });
+      store.write(this.o.entryId, { version: this.snapshot.version, data: data as Record<string, unknown>, ...(this.over ? { over: true as const } : {}), ...(this.o.schemaVersion === undefined ? {} : { schemaVersion: this.o.schemaVersion }) });
     } else {
       store.clear(this.o.entryId);
     }

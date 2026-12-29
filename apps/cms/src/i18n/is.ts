@@ -489,6 +489,12 @@ export const is = {
     restoredCopyDiscard: 'Henda þeim og opna vistuðu útgáfuna',
     retry: 'Reyna aftur',
     error: 'Ekki tókst að vista. Breytingarnar þínar eru enn á skjánum.',
+    // Phase V, increment 6 (DRAFT until Einar approves the batch): the type of the entry was changed by an
+    // update while the form was open, so what is on the screen can't be saved from it (`outdated`).
+    outdatedForm: {
+      title: 'Formið er af eldri gerð',
+      body: 'Vefstjórnin var uppfærð á meðan síðan var opin og ekki er hægt að vista héðan. Síðustu breytingarnar þínar eru enn á skjánum. Afritaðu það sem þú vilt halda og hladdu síðan síðunni aftur.',
+    },
     unsupportedField: 'Þennan reit er ekki hægt að breyta hér ennþá. Gildi hans helst óbreytt.',
     entryLink: 'Tengill á aðra færslu. Honum er ekki breytt hér og hann helst óbreyttur.',
     // Approved by Einar, 2026-12-15: the link field and the rich-text link input share both. No client's

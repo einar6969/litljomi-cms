@@ -1291,3 +1291,38 @@ describe('saveNow(): the editor asks for a save (WR-14)', () => {
     expect(save).toHaveBeenLastCalledWith(ENTRY, 5, { n: 3 });
   });
 });
+
+describe('a form of another version of the type (`outdated`)', () => {
+  it('sends nothing more, keeps what is typed, and lets nothing be published', async () => {
+    const save = saveAnswering({ ok: false, code: 'outdated' }, { ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ title: 'Gamalt snið' });
+    await pause();
+    expect(c.getSnapshot()).toEqual({ version: 3, state: 'outdated' });
+    c.schedule({ title: 'Gamalt snið, meira' });
+    c.retry();
+    c.saveNow();
+    c.flushNow();
+    await pause();
+    c.dispose();
+    await pause();
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(c.pendingData()).toEqual({ title: 'Gamalt snið, meira' });
+    expect([c.unsettled(), await c.settle(), await c.prepareToPublish()]).toEqual([true, false, { ok: false }]);
+  });
+
+  it('the tab\'s copy says which version it was made in, and one of another is never put into this form', async () => {
+    const copies = new Map<string, UnsavedCopy>();
+    const store: UnsavedStore = { read: (id) => copies.get(id) ?? null, write: (id, copy) => void copies.set(id, copy), clear: (id) => void copies.delete(id) };
+    const before = controllerFor(saveAnswering(), { store, schemaVersion: 1 });
+    before.schedule({ heading: 'Gamalt snið' });
+    expect(copies.get(ENTRY)).toEqual({ version: 3, data: { heading: 'Gamalt snið' }, schemaVersion: 1 });
+    const onRestore = vi.fn();
+    const same = controllerFor(saveAnswering(), { store, schemaVersion: 1, onRestore });
+    same.start();
+    expect([same.getSnapshot().state, onRestore.mock.calls.length]).toEqual(['restored', 1]);
+    const after = controllerFor(saveAnswering(), { store, schemaVersion: 2, onRestore });
+    after.start();
+    expect([after.getSnapshot().state, onRestore.mock.calls.length, copies.size]).toEqual(['idle', 1, 0]);
+  });
+});

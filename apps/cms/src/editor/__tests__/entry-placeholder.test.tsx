@@ -65,7 +65,7 @@ afterEach(async () => {
 });
 
 const render = () =>
-  act(async () => root.render(<EntryForm tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={DATA} initialVersion={3} initialGaps={[]} initialStatus={null} />));
+  act(async () => root.render(<EntryForm schemaVersion={1} tenant={TENANT} userId={USER} entryId={ENTRY} fields={FIELDS} titleKey="title" initialData={DATA} initialVersion={3} initialGaps={[]} initialStatus={null} />));
 const publishButtons = () => [...container.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent === t.publish.publish);
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="placeholder-question"]');
 const inDialog = (name: string) => [...dialog()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === name)!;

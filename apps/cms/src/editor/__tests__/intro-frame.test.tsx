@@ -59,7 +59,7 @@ const render = async (over: Partial<React.ComponentProps<typeof EntryForm>> = {}
   rows.status = over.initialStatus === undefined ? LIVE : over.initialStatus;
   await act(async () =>
     root.render(
-      <EntryForm tenant={TENANT} userId="00000000-0000-4000-8000-0000000000b1" entryId={ENTRY} fields={[{ key: 'text', kind: 'text', label: 'Inngangur', required: true, multiline: true }]} titleKey="text" initialData={{ text: 'Við hjálpum' }} initialVersion={1} published publishedVersion={1} initialStatus={LIVE} fixedHeading="Inngangur að starfssviðum" inline={{ publish: 'Birta inngang' }} {...over} />,
+      <EntryForm schemaVersion={1} tenant={TENANT} userId="00000000-0000-4000-8000-0000000000b1" entryId={ENTRY} fields={[{ key: 'text', kind: 'text', label: 'Inngangur', required: true, multiline: true }]} titleKey="text" initialData={{ text: 'Við hjálpum' }} initialVersion={1} published publishedVersion={1} initialStatus={LIVE} fixedHeading="Inngangur að starfssviðum" inline={{ publish: 'Birta inngang' }} {...over} />,
     ),
   );
   await wait();

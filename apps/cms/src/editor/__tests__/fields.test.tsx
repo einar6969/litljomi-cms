@@ -725,7 +725,7 @@ describe('RichTextField', () => {
 describe('EntryForm', () => {
   it('shows a field kind without a component as a notice, next to the fields that have one (decision 37.6)', async () => {
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}
@@ -745,7 +745,7 @@ describe('EntryForm', () => {
 
   it("renders labak's news form with the sourceLabel text field, generated from the type (decision 42.2, Q2)", async () => {
     await render(
-      <EntryForm
+      <EntryForm schemaVersion={1}
         tenant={TENANT}
         userId={USER}
         entryId={ENTRY}
