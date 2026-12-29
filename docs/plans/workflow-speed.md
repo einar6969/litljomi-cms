@@ -17,9 +17,13 @@ The rules are applied to the next two initiatives of several parts and to one sm
 
 | Initiative | Full runs | Length of a run | Rehearsals | CI's database suites | Ready to live | Faults found late |
 |---|---|---|---|---|---|---|
-| | | | | | | |
+| The small change: a page read just before the last words landed (2026-12-29, [286](https://github.com/einar6969/litljomi-cms/pull/286)) | 1 | 6 min 39 s and 10 min 40 s for its halves, at once; 245 tests, none failed | 0, no migration | 4 min 22 s, its slowest part | Not released yet | None so far |
 
 **The first readings, from the change that brought this file:** CI's database suites 4 min 47 s and 4 min 28 s, in three parts. The split browser run took 9 and 10 minutes for its halves, on used databases while reviews ran on the same machine; the target is still to be shown.
+
+**The small change** took one review, which failed on two points, and one re-check of the difference. The slower half of its browser run is over the target of 9 minutes: Playwright splits by the number of tests, not by how long they take, and the halves were four minutes apart.
+
+**Einar confirmed on 2026-12-29** that decision 115 says what he meant.
 
 ## The trial: the browser suite on GitHub
 
@@ -31,6 +35,7 @@ The rules are applied to the next two initiatives of several parts and to one sm
 
 | Date | Commit | GitHub | Slowest part | Local | Local time | A difference, and why |
 |---|---|---|---|---|---|---|
-| 2026-12-29 | `1dc16764`, GitHub; `732ac58e`, local (the same application; test files differ) | Failed: 2 tests. 10 min 10 s | 10 min 8 s | Failed: 3 tests | 10 min 7 s, both halves at once, on used databases | **None failed on both.** GitHub: a reload that read the page before the last save landed, and a list 2 to 6 px too wide in Linux's fonts (both in [status.md](../status.md), open issues). Local: two tests that data from the integration suites broke and one with a loose label, all three fixed in the change that brought this file |
+| 2026-12-29 | `1dc16764`, GitHub; `732ac58e`, local (the same application; test files differ) | Failed: 2 tests. 10 min 10 s | 10 min 8 s | Failed: 3 tests | 10 min 7 s, both halves at once, on used databases | **None failed on both.** GitHub: a reload that read the page before the last save landed, and a list 2 to 6 px too wide in Linux's fonts (the first fixed the same day, see the run on `41805f2e`; the second in [status.md](../status.md), open issues). Local: two tests that data from the integration suites broke and one with a loose label, all three fixed in the change that brought this file |
 | 2026-12-29 | `c72abce6` | Failed: the same 2 tests. 9 min 1 s | 9 min 1 s | Not run in full on this commit: no application code had changed | | The same two, so they are repeatable there and are no accident of the runner |
 | 2026-12-29 | `0bedaddb` | Failed: the same 2 tests. 10 min 13 s | 10 min 12 s | Not run in full on this commit, as above | | The same two again |
+| 2026-12-29 | `41805f2e` | Failed: 1 test. 9 min 48 s | 9 min 40 s | Passed: 245 tests | 10 min 40 s, both halves at once, on databases just reset | The list a few pixels too wide in Linux's fonts, as before. The reload that had failed in all three runs passes with its fix |
