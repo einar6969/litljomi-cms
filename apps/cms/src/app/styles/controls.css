@@ -1143,7 +1143,29 @@
     line-height: 16px;
   }
 
+  /* The line of an entry's text that was found: two lines of it at most. */
+  .search-snippet {
+    display: -webkit-box;
+    overflow: hidden;
+    color: var(--ink-muted);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  .search-snippet mark {
+    padding: 1px 2px;
+    border-radius: 3px;
+    background: var(--track);
+    color: var(--ink);
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
   .search-status {
+    overflow-wrap: anywhere;
     padding: 0 20px;
     color: var(--ink-muted);
     font: 400 13px/20px var(--body);

@@ -12,6 +12,7 @@ import { Menu, MenuItem, MenuLink, MenuSeparator } from '@/ui/Menu';
 import { Notice } from '@/ui/Notice';
 import { StatusBadge } from '@/ui/StatusBadge';
 import { useMedia } from '@/ui/use-media';
+import { useEntryActions } from '../entry-actions';
 import type { Controls, Mark } from '../publish/controls';
 import { usePreview, type PreviewOptions } from '../publish/PreviewButton';
 import type { Publication } from '../publish/use-publication';
@@ -23,6 +24,9 @@ const DONE_MS = 2000;
 
 /** How long „Slóð afrituð“ shows in its menu item before the menu closes. */
 const COPIED_MS = 900;
+
+/** How long a copy asked for in ⌘K is said under the bar. */
+const COPY_SAID_MS = 4000;
 
 /** The way to the site, as the bar shows it: three steps, the last named by the state it is in. */
 const STEPS = [t.publish.inProgress, t.publish.revalidated, t.publish.live] as const;
@@ -312,17 +316,28 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
     }, COPIED_MS);
     return () => clearTimeout(done);
   }, [copied]);
-  const copyLink = async (event: Event) => {
-    event.preventDefault();
+  const copyAddress = async (): Promise<boolean> => {
     try {
       if (!siteUrl || !navigator.clipboard?.writeText) throw new Error('no clipboard');
       await navigator.clipboard.writeText(siteUrl);
-      setCopied(true);
+      return true;
     } catch {
-      // Nothing was copied, and nothing claims it was.
-      setMenuOpen(false);
+      return false;
     }
   };
+  const copyLink = async (event: Event) => {
+    event.preventDefault();
+    // When nothing was copied, nothing claims it was.
+    if (await copyAddress()) setCopied(true);
+    else setMenuOpen(false);
+  };
+  // Asked for in ⌘K, which has closed by then: what came of it is said under the bar for a moment.
+  const [copySaid, setCopySaid] = useState<'copied' | 'failed' | null>(null);
+  useEffect(() => {
+    if (copySaid === null) return;
+    const done = setTimeout(() => setCopySaid(null), COPY_SAID_MS);
+    return () => clearTimeout(done);
+  }, [copySaid]);
   // ST-02: once the site has confirmed the publication, an entry with a page of its own offers its
   // address at the site line, to copy and to share. Meira's own „Afrita slóð“ then steps aside where
   // that line is in view beside it (the column), so the same action is never offered twice in one
@@ -339,6 +354,34 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // dialog then takes it; closing the dialog gives it back to the trigger.
   const menuTrigger = { get current() { return menuWrap.current?.querySelector('button') ?? null; } };
   const ask = (which: Open) => () => setOpen(which);
+
+  // ⌘K finds these here (editor/entry-actions.ts), each as available as its button and doing what it
+  // does; „Birta“ only opens „Birting“, where it is pressed. None that opens a dialog while another of
+  // the bar's is open: it would put that one away, its answer perhaps unsaid.
+  const free = open === null || open === 'publication';
+  const openBirting = () => {
+    const seen = [pillButton, summaryButton, historyButton].find((button) => (button.current?.getClientRects().length ?? 0) > 0);
+    openPublication(seen ?? pillButton)();
+  };
+  const openHistory = () => {
+    historyReturn.current = null;
+    setOpen('history');
+  };
+  const onSite = published && siteUrl !== null;
+  useEntryActions(
+    preview.entryId
+      ? {
+          publish: { available: free && !blocked && controls.action !== 'open', run: openBirting },
+          preview: { available: free && !blocked && !preview_.busy, run: () => void preview_.open() },
+          // Where the bar offers it; and while changes wait too, if the address is the one the site serves.
+          openSite: { available: siteLink !== null && (controls.action === 'open' || (onSite && addressSure)), run: () => void window.open(siteLink!, '_blank', 'noopener,noreferrer') },
+          copyLink: { available: onSite, run: () => void copyAddress().then((ok) => setCopySaid(ok ? 'copied' : 'failed')) },
+          history: { available: free, run: openHistory },
+          unpublish: { available: free && published && !blocked && !publication.publishing, run: ask('unpublish') },
+          trash: { available: free && trashQuestion !== null && !blocked, run: ask('trash') },
+        }
+      : null,
+  );
 
   const previewName = preview_.busy ? t.preview.openingLabel : t.preview.openLabel;
   const previewButton = (
@@ -460,10 +503,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               title={t.entries.bar.history}
               aria-haspopup="dialog"
               aria-expanded={open === 'history'}
-              onClick={() => {
-                historyReturn.current = null;
-                setOpen('history');
-              }}
+              onClick={openHistory}
             >
               <Icon name="clock" size={20} />
               <span className="bar-word">{t.editor.history.title}</span>
@@ -537,8 +577,13 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
               </span>
             </div>
           </div>
-          {preview_.notice || notes ? (
+          {preview_.notice || notes || copySaid ? (
             <div className="bar-notes">
+              {copySaid ? (
+                <Notice tone={copySaid === 'copied' ? 'success' : 'error'} role="alert">
+                  {copySaid === 'copied' ? t.entries.linkCopied : t.search.linkNotCopied}
+                </Notice>
+              ) : null}
               {preview_.notice ? (
                 <Notice tone="error" role="alert">
                   {preview_.notice}
