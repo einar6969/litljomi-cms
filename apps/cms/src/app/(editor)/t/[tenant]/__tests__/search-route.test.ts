@@ -45,6 +45,9 @@ const fake = {
     return chain;
   },
 };
+// What the friction record is told (SV-10): the kind and the reason, without the client.
+const counted = vi.hoisted(() => [] as unknown[][]);
+vi.mock('@/editor/server/friction', () => ({ recordFriction: (_client: unknown, ...pair: unknown[]) => void counted.push(pair) }));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 vi.mock('@/modules/registry', () => ({
   getModule: () =>
@@ -81,6 +84,7 @@ const get = (q: string | null, headers: Record<string, string> = {}) => ask(q ==
 const found = (n: number, patch: object = {}) => ({ id: ID(n), type: 'news', slug: null, title: `Jól ${n}`, status: 'draft', first_published_at: null, archived_at: null, updated_at: '2026-12-01T00:00:00Z', in_title: true, snippet: null, ...patch });
 
 beforeEach(() => {
+  counted.length = 0;
   state.users = 0;
   state.user = { id: 'u1' };
   state.queries = [];
@@ -250,6 +254,26 @@ describe('the search route', () => {
         ['abortSignal'],
       ],
     });
+  });
+
+  it('counts a search that finds neither an entry nor a file, without the question; not the last entries, nor one that found something (SV-10)', async () => {
+    await get('jól');
+    state.found = { data: [] };
+    await get('jól');
+    state.list = { data: [] };
+    await ask('?recent=1');
+    expect(counted).toEqual([]);
+    state.files = { data: [] };
+    expect(await (await get('leyndarmál')).json()).toMatchObject({ hits: [], files: [] });
+    expect(counted).toEqual([['search_empty', 'none']]);
+  });
+
+  it('counts no search the browser has left', async () => {
+    state.found = state.files = { data: [] };
+    const gone = new AbortController();
+    gone.abort();
+    await GET(new Request(`http://localhost/t/${SLUG}/search?q=abc`, { signal: gone.signal }), { params: Promise.resolve({ tenant: SLUG }) });
+    expect(counted).toEqual([]);
   });
 
   it('answers 500 when the last entries cannot be read', async () => {

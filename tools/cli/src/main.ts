@@ -11,6 +11,7 @@ import { readPassword } from './password.ts';
 import type { BoundaryCheckDeps } from './boundary-check.ts';
 import { runCli } from './cli.ts';
 import type { MigrateDraftsDeps } from './migrate-drafts.ts';
+import type { FrictionDeps } from './friction.ts';
 import type { ProvisionDeps } from './provision.ts';
 import { readStdinSync } from './stdin.ts';
 
@@ -26,6 +27,11 @@ const boundaryCheck: BoundaryCheckDeps = {
 };
 
 const migrateDrafts: Omit<MigrateDraftsDeps, 'loadModule'> = {
+  fetch: (url, init) => fetch(url, init),
+  readTextFile: (path) => readFile(path, 'utf8'),
+};
+
+const friction: FrictionDeps = {
   fetch: (url, init) => fetch(url, init),
   readTextFile: (path) => readFile(path, 'utf8'),
 };

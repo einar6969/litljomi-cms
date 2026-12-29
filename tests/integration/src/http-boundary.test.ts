@@ -80,6 +80,34 @@ describe('A1: cms, private and public are not reachable over the Data API', () =
     expect(embedded.error?.code).toBe('PGRST200');
   });
 
+  it('A1: the friction record is reached by no path of the Data API but its two functions (SV-10, §4.5)', async () => {
+    const editor = await editorClient('editor_labak');
+    for (const client of [anonClient(), editor, secretClient()]) {
+      expect((await client.schema('api').from('friction_counts').select('*')).error?.code).toBe('PGRST205');
+      expect((await client.schema('cms' as 'api').from('friction_counts').select('*')).error?.code).toBe('PGRST106');
+      const write = await client.schema('cms' as 'api').from('friction_counts').insert({ day: '2026-12-30', kind: 'page_error', reason: 'page', count: 1 });
+      expect(write.error?.code).toBe('PGRST106');
+    }
+    const record = (client: typeof editor, p_reason: string) => client.schema('api').rpc('record_friction', { p_kind: 'search_empty', p_reason });
+    // The writer is an editor's and answers nothing; the reader is the operator's.
+    const today = async () => {
+      const { data, error } = await secretClient().schema('api').rpc('admin_friction', { p_since: '2026-01-01' });
+      expect(error).toBeNull();
+      return (data as { kind: string; count: number }[]).filter((r) => r.kind === 'search_empty').reduce((n, r) => n + r.count, 0);
+    };
+    const before = await today();
+    const written = await record(editor, 'none');
+    expect(written.error).toBeNull();
+    expect(written.data).toBeNull();
+    expect((await record(await editorClient('editor_demo'), 'none')).error).toBeNull();
+    expect(await today()).toBe(before + 2);
+    // Any other word is refused, and so is everyone who edits nothing.
+    expect((await record(editor, 'jól')).error?.code).toBe('23514');
+    for (const client of [anonClient(), secretClient(), await editorClient('outsider')]) expect((await record(client, 'none')).error?.code).toBe('42501');
+    for (const client of [anonClient(), editor]) expect((await client.schema('api').rpc('admin_friction', { p_since: '2026-01-01' })).error?.code).toBe('42501');
+    expect(await today()).toBe(before + 2);
+  });
+
   it('A1: GraphQL endpoint is unavailable', async () => {
     for (const headers of [await authHeaders('editor_labak'), await authHeaders('anon')]) {
       const res = await fetch(`${env.apiUrl}/graphql/v1`, {

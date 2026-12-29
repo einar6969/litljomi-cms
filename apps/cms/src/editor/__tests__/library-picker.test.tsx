@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   uploadWithProgress: vi.fn(),
 }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => mocks);
+const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
+vi.mock('../report-friction', () => reports);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('../upload', async (importOriginal) => ({ ...(await importOriginal<typeof import('../upload')>()), uploadWithProgress: mocks.uploadWithProgress }));
 

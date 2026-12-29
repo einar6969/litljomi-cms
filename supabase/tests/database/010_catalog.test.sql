@@ -78,12 +78,12 @@ select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_names
 -- functions of the sites' proofs, 130;
 -- worker_tenants_to_release_v2 from the automatic releases, 131; the nine of retention by expiry, 132;
 -- worker_sites_last_confirmed from the alert per outage, 137; worker_tenants_to_release_v3 from the
--- cleanup's first part, less worker_tenants_to_release and its _v2, which its second dropped, 139; the same counts as
+-- cleanup's first part, less worker_tenants_to_release and its _v2, which its second dropped, 139; admin_friction from the friction record, 149; the same counts as
 -- 100_escalation); a task that adds
 -- one updates both files.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 72,
-  'api holds the 72 worker_* and admin_* functions (so the checks below are not vacuous)');
+           where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'), 73,
+  'api holds the 73 worker_* and admin_* functions (so the checks below are not vacuous)');
 select is_empty($$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'api' and p.proname ~ '^(worker|admin)_'
     and (not has_function_privilege('service_role', p.oid, 'execute')
@@ -211,6 +211,8 @@ $$;
 -- escape the checks below. The two exceptions (§4.3: nullable tenant_id, their
 -- own policies) are audit_log (Task 10) and feature_switches, where no tenant
 -- means every tenant (20261220100000_feature_switches; pinned below).
+-- friction_counts (20261230120000_friction) has no tenant_id at all, on purpose: it is not a tenant
+-- table and names no tenant (Einar, 2026-12-29). Its columns, grants and policies are pinned in 149.
 select is_empty($$ select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
   join pg_attribute a on a.attrelid = c.oid and a.attname = 'tenant_id' and not a.attisdropped
   where n.nspname = 'cms' and c.relkind in ('r', 'p')

@@ -88,9 +88,10 @@ grant execute on function tests.api_functions(), tests.api_views(), tests.sqlsta
 -- invitation_*.
 -- A task that adds an api function or view updates these counts (and 010's 45).
 -- Increment 5 of Phase V (20261230100000 and 20261230102000; 143, 145) added entry_uses and search_entries for editors.
-select is((select count(*)::int from tests.api_functions()), 117, 'api holds 117 functions');
-select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 72,
-  '72 of them are worker_* or admin_*');
+-- The friction record (20261230120000_friction, 149) added record_friction for editors and admin_friction.
+select is((select count(*)::int from tests.api_functions()), 119, 'api holds 119 functions');
+select is((select count(*)::int from tests.api_functions() where name ~ '^(worker|admin)_'), 73,
+  '73 of them are worker_* or admin_*');
 select is((select count(*)::int from tests.api_views()), 18, 'api holds 18 views');
 
 select tests.seed();

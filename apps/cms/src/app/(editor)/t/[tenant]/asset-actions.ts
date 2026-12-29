@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { MAX_QUERY_LENGTH } from '@/editor/entry-list-filter';
 import { MAX_LIBRARY_PAGE } from '@/editor/media/library-filter';
 import { authOrError, failureAmong, hasSession } from '@/editor/server/entry-context';
+import { recordFriction } from '@/editor/server/friction';
 import { countLibraryFiles, loadPickerFiles, type PickerFilter } from '@/editor/server/library';
 import { inspectImage } from '@/editor/server/image-metadata';
 import { ensureThumbnail } from '@/editor/server/thumbnail';
@@ -91,13 +92,19 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
     const object = await client.storage.from(MEDIA_PRIVATE_BUCKET).download(args.data.path);
     if (object.error || !object.data) return { ok: false, code: 'error' };
     const bytes = new Uint8Array(await object.data.arrayBuffer());
+    // Each refusal of the file is counted by its reason alone (SV-10). A locked PDF counts as `type`:
+    // few modules take documents, so a reason of its own would point at their tenants.
+    const refuse = (code: 'type' | 'size' | 'locked'): RegisterAssetResult => {
+      recordFriction(client, 'upload_rejected', code === 'size' ? 'size' : 'type');
+      return { ok: false, code };
+    };
     // A PDF only where the tenant's module takes documents (LB-32): enforced here, whatever the
     // browser offered. The database and the bucket allow PDFs for every tenant.
     const pdf = looksLikePdf(bytes);
-    if (pdf && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return { ok: false, code: 'type' };
+    if (pdf && !supportsDocuments(getModule(tenant.slug) ?? { types: [] })) return refuse('type');
     const image = pdf ? await inspectPdf(bytes) : await inspectImage(bytes);
-    if (!image.ok) return { ok: false, code: image.reason };
-    if (!args.data.filename.endsWith(`.${EXTENSION_BY_MIME[image.mime]}`)) return { ok: false, code: 'type' };
+    if (!image.ok) return refuse(image.reason);
+    if (!args.data.filename.endsWith(`.${EXTENSION_BY_MIME[image.mime]}`)) return refuse('type');
 
     const result = await client.rpc('register_asset', {
       p_asset_id: args.data.assetId,
@@ -110,7 +117,11 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
       p_height: image.height,
       p_sha256: image.sha256,
     });
-    if (result.error) return { ok: false, code: authOrError(result) };
+    if (result.error) {
+      const code = authOrError(result);
+      if (code !== 'auth') recordFriction(client, 'upload_rejected', 'other');
+      return { ok: false, code };
+    }
     // A PDF has no thumbnail (no page is drawn); the library shows a document's own symbol.
     if (!pdf) {
       const asset = { id: args.data.assetId, tenant_id: tenant.id, original_path: args.data.path, thumb_path: null };

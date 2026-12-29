@@ -2576,3 +2576,13 @@ echo "checked $files files, $bad failed"; [ "$bad" = 0 ]
 ```
 
 **Verify:** it ends `checked <n> files, 0 failed`. On 2026-12-27 that was DLD 837 files, TORT 23, LABAK 171. The demo site renders no images, so there it names none: ask Storage for the file itself instead.
+
+## 13. The friction record
+
+**HOSTED, read-only.** Owner: Einar, since the command reads the secret key ([environment.md](environment.md), section 10). It prints how often editors were refused since a day, by reason: publishes, uploads, searches that found nothing, and pages that failed. What each reason means, and what isn't counted, is in [architecture.md](architecture.md), §4.6. The record is anonymous, so there is no way to ask whose refusals they were.
+
+```sh
+cd ~/litljomi-cms && pnpm --silent --filter ./tools/cli cli friction --since '<YYYY-MM-DD>' --expect-ref '<project-ref>'
+```
+
+It prints a line per day, kind and reason, then the totals, the greatest first. **It succeeded only if it printed `RESULT: <n> counted since <day>`.** The numbers rank work and prove nothing by themselves: a search is counted at each pause in the typing, and a count that failed is missing.

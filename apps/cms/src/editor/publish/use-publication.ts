@@ -5,7 +5,9 @@ import type { PublishPreparation } from '@/editor/autosave';
 import { requestPublishAction, requestRedeliverAction, requestUnpublishAction, type AskedPlace, type PublishActionResult } from '@/app/(editor)/t/[tenant]/publish-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
+import { publishRefusalOf } from '../friction';
 import { usePolled } from '../media/use-polled';
+import { reportPublishRefused } from '../report-friction';
 import { nextPollDelay } from './poll-schedule';
 import { answers, displayState, endedBeforeCommit, IN_PROGRESS, isFinal, PUBLICATION_STATUS_COLUMNS, refusedEntryIds, type DisplayState, type PublicationStatusRow, type RequestAction } from './status';
 
@@ -527,6 +529,11 @@ export function usePublication({
   useEffect(() => {
     if (decided) releaseHold();
   }, [decided, releaseHold]);
+  // This page's own publish ended before its commit: its reason is counted, once per request (SV-10).
+  const refusal = answering !== null && answering.request_id === awaiting ? publishRefusalOf(answering) : null;
+  useEffect(() => {
+    if (refusal !== null) reportPublishRefused(refusal);
+  }, [awaiting, refusal]);
   // A refused publish names its references by title (A10): read once per refused request.
   const refused = refusedEntryIds(answering);
   const refusedKey = answering && refused.length > 0 ? `${answering.request_id}:${refused.join(',')}` : null;

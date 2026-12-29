@@ -9,6 +9,7 @@ import { findingsOf } from '@/editor/publish/checks';
 import { anchor, byReadingOrder, locate, type Place } from '@/editor/publish/places';
 import { authOrError, failureAmong, hasSession, loadEntryContext, type ApiError, type EntryContext } from '@/editor/server/entry-context';
 import { readEntryDetail } from '@/editor/server/entry-detail';
+import { recordFriction } from '@/editor/server/friction';
 import { entrySiteLink, readSiteBase } from '@/editor/server/site-link';
 import { createEditorClient } from '@/lib/supabase/server';
 import { getModule } from '@/modules/registry';
@@ -159,7 +160,22 @@ export async function requestPublishAction(entryIdArg: string, expectedDraftVers
     (client, entry) => client.rpc('request_publish', { p_entry_id: entry, p_expected_draft_version: version }),
     errorOf,
     confirmed === version ? undefined : (client, context) => askFirst(client, context, version),
-  );
+  ).then(countRefusal);
+}
+
+/**
+ * Counts a publish that was not requested in the friction record (SV-10), by its code alone; the answer is
+ * passed on as it is. A lost session is not counted: only a signed-in editor can add to the record. What the
+ * worker refuses later is told by the page that asked (`editor/friction.ts`).
+ */
+async function countRefusal(answer: PublishActionResult): Promise<PublishActionResult> {
+  if (!('error' in answer) || answer.error === 'auth') return answer;
+  try {
+    recordFriction(await createEditorClient(), 'publish_refused', answer.error === 'version_conflict' ? 'version_conflict' : 'other');
+  } catch {
+    // Not counted.
+  }
+  return answer;
 }
 
 /**

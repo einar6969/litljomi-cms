@@ -17,6 +17,8 @@ vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => actions);
 const loader = vi.hoisted(() => ({ loadAssetPreview: vi.fn() }));
 vi.mock('@/editor/media/preview-loader', () => loader);
 // The browser client is only passed to uploadOriginal, which is replaced below.
+const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
+vi.mock('../report-friction', () => reports);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/actions', () => ({ saveDraftAction: vi.fn(), loadDraftAction: vi.fn(), setSlugAction: vi.fn(), restoreRevisionAction: vi.fn() }));
 // The form's publish panel (Task 25) is tested in publish-panel.test.tsx.
@@ -529,6 +531,7 @@ describe('ImageField', () => {
       libraryButton().focus();
       await paste([new File([new Uint8Array(10)], 'a.gif', { type: 'image/gif' })]);
       expect($('[data-testid="field-x-notice"]')?.textContent).toBe(t.editor.image.type);
+      expect(reports.reportUploadRejected.mock.lastCall).toEqual(['type']);
       expect(uploadOriginal).not.toHaveBeenCalled();
     });
 

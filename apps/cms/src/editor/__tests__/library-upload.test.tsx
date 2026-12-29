@@ -11,6 +11,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
 }));
 vi.mock('@/app/(editor)/t/[tenant]/asset-actions', () => ({ registerAssetAction: mocks.registerAssetAction }));
+const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
+vi.mock('../report-friction', () => reports);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }) }));
 vi.mock('next/link', () => ({ default: ({ href, children, prefetch: _p, ...rest }: { href: string; children: React.ReactNode; prefetch?: boolean }) => <a href={href} {...rest}>{children}</a> }));
@@ -78,6 +80,8 @@ describe('LibraryUpload', () => {
     await render(upload);
     await choose([new File([new Uint8Array(4)], 'Rúgbrauð.jpg', { type: 'image/jpeg' }), new File([new Uint8Array(4)], 'skjal.pdf', { type: 'application/pdf' })]);
 
+    // The refused one is counted by its reason alone (SV-10).
+    expect(reports.reportUploadRejected.mock.calls).toEqual([['type']]);
     const rows = () => [...container.querySelectorAll('[data-testid="upload-queue"] li')].map((li) => li.textContent);
     expect(rows()[0]).toContain('Rúgbrauð.jpg');
     expect(rows()[0]).toContain(t.upload.uploading.replace('{p}', '25'));

@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 import { displayState, type PublicationStatusRow } from '../publish/status';
 
+const reports = vi.hoisted(() => ({ reportUploadRejected: vi.fn(), reportPublishRefused: vi.fn(), reportPageError: vi.fn() }));
+vi.mock('../report-friction', () => reports);
 vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({}) }));
 vi.mock('@/app/(editor)/t/[tenant]/publish-actions', () => ({ requestPublishAction: vi.fn(), requestUnpublishAction: vi.fn() , requestRedeliverAction: vi.fn(), entrySiteLinkAction: vi.fn(async () => null)}));
 
@@ -255,6 +257,21 @@ describe('PublishPanel', () => {
     const loadStatus = vi.fn(async () => row({ status: 'failed_validation', error: { code: 'invalid_data', issues: [{ path: ['title'] }] } }));
     await renderPanel({ loadStatus });
     expect(stateText()).toBe('Ekki hægt að birta: Titill');
+  });
+
+  it('tells the friction record why its own publish was refused, once; never of a refusal it only finds (SV-10)', async () => {
+    reports.reportPublishRefused.mockClear();
+    const refusal = { status: 'failed_validation' as const, error: { code: 'invalid_data', issues: [{ code: 'too_big', path: ['title'], message: 'x' }] } };
+    const OTHER = '00000000-0000-4000-8000-0000000000d9';
+    let shown = row({ request_id: OTHER, ...refusal });
+    await renderPanel({ loadStatus: async () => shown });
+    expect(stateText()).toContain('Titill');
+    expect(reports.reportPublishRefused).not.toHaveBeenCalled();
+    shown = row(refusal);
+    await act(async () => button(t.publish.publish)!.click());
+    await advance(POLL_MS * 3);
+    expect(stateText()).toContain('Titill');
+    expect(reports.reportPublishRefused.mock.calls).toEqual([['too_long']]);
   });
 
   // M5-01: a panel opened before the withdrawal still offers it. The refusal changes nothing else.

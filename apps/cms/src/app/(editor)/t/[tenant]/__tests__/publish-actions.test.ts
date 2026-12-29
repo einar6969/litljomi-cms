@@ -32,6 +32,9 @@ const fake = {
     return { data: null, error: null, status: 200, ...state.rpc[name] };
   },
 };
+// What the friction record is told (SV-10): the kind and the reason, without the client.
+const counted = vi.hoisted(() => [] as unknown[][]);
+vi.mock('@/editor/server/friction', () => ({ recordFriction: (_client: unknown, ...pair: unknown[]) => void counted.push(pair) }));
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 vi.mock('next/server', () => ({ after: (fn: () => unknown) => void state.after.push(fn) }));
@@ -59,6 +62,7 @@ beforeEach(() => {
   state.calls = [];
   state.queries = [];
   state.after = [];
+  counted.length = 0;
   state.triggered = [];
   state.trigger = async () => undefined;
   state.tables = {
@@ -148,6 +152,32 @@ describe('requestPublishAction', () => {
       await expect(requestPublishAction(ENTRY, 3)).resolves.toEqual({ error: code });
     }
     expect(state.after).toEqual([]);
+  });
+
+  it('counts each refused publish once, by its code alone; not a lost session, a request made, or a withdrawal (SV-10)', async () => {
+    const answers: Answer[] = [
+      { error: { code: 'P0001', message: 'version_conflict' } },
+      { error: { code: 'P0001', message: 'tenant_inactive' } },
+      { error: { code: '42501', message: 'new row violates row-level security policy' } },
+      { error: { code: 'PGRST303', message: 'JWT expired' }, status: 401 },
+      { data: REQUEST },
+    ];
+    for (const answer of answers) {
+      state.rpc.request_publish = answer;
+      await requestPublishAction(ENTRY, 3);
+    }
+    expect(counted).toEqual([['publish_refused', 'version_conflict'], ['publish_refused', 'other'], ['publish_refused', 'other']]);
+    state.rpc.request_unpublish = { error: { code: 'P0001', message: 'not_published' } };
+    await requestUnpublishAction(ENTRY);
+    expect(counted).toHaveLength(3);
+  });
+
+  it('answers the editor the same when the refusal cannot be counted', async () => {
+    const { createEditorClient } = await import('@/lib/supabase/server');
+    state.rpc.request_publish = { error: { code: 'P0001', message: 'version_conflict' } };
+    vi.mocked(createEditorClient).mockResolvedValueOnce(fake as never).mockRejectedValueOnce(new Error('cookies'));
+    await expect(requestPublishAction(ENTRY, 3)).resolves.toEqual({ error: 'version_conflict' });
+    expect(counted).toEqual([]);
   });
 
   it('a database error reading the entry is the generic error', async () => {
