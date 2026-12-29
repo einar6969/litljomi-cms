@@ -108,7 +108,7 @@ Known, and accepted or bounded. Not work unless something changes.
 
 Ideas and deferred work. Each starts only at Einar's word.
 
-**The wider inventory is [opportunities.md](opportunities.md):** 103 product opportunities from the discovery of 2026-12-28, evaluated by Einar on 2026-12-28 and 29. Its dispositions say what belongs in the product; none of them starts work (decision 113). The rows below were named before it and keep their IDs. Some are also records there: links to other entries in rich text is WR-02, tags and folders (B5, B6) were rejected in favour of MD-05 (NR-04), and an export (B12) on SV-07.
+**The wider inventory is [opportunities.md](opportunities.md):** 103 product opportunities from the discovery of 2026-12-28, evaluated by Einar on 2026-12-28 and 29. Its dispositions say what belongs in the product; none of them starts work (decision 113). **The Phase V programme** ([plans/phase-v-programme.md](plans/phase-v-programme.md)) orders the approved ones into eleven increments; Einar approved it on 2026-12-29 and authorized increments 0 to 4, each still subject to its open rulings and to his look, copy and deploy approvals. The rows below were named before it and keep their IDs. Some are also records there: links to other entries in rich text is WR-02, tags and folders (B5, B6) were rejected in favour of MD-05 (NR-04), and an export (B12) on SV-07.
 
 | ID | What | Note |
 |---|---|---|
