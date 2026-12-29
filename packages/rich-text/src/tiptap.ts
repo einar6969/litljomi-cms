@@ -1,6 +1,6 @@
 import { combineTransactionSteps, findChildrenInRange, getChangedRanges, getMarksBetween, PasteRule, type Editor, type Extensions } from '@tiptap/core';
 import Image from '@tiptap/extension-image';
-import Link from '@tiptap/extension-link';
+import Link, { type LinkOptions } from '@tiptap/extension-link';
 import { OrderedList } from '@tiptap/extension-list';
 import { isHistoryTransaction } from '@tiptap/pm/history';
 import type { MarkType, Node as ProseMirrorNode, Slice } from '@tiptap/pm/model';
@@ -62,25 +62,29 @@ const NOT_ASCII = /[^\u0000-\u007f]/;
 const STARTS_WITH_CAPITAL = /^\p{Lu}/u;
 
 /**
- * Whether an address is one to link unasked. As Tiptap's own `shouldAutoLink` decides: one written
- * with its scheme always; without it, only a host with a dot in it that is not an IP number. And
- * stricter than it, for a sentence whose full stop has no space after it („það.Er“, „satt.Is“:
- * `.er` and `.is` are top-level domains): without a scheme or `www.`, a host that has letters beyond
- * a to z, or whose last label starts with a capital, is words and not an address.
+ * Whether an address is one to link. As Tiptap's own `shouldAutoLink` decides: one written with its
+ * scheme always; without it, only a host with a dot in it that is not an IP number. Where the
+ * address is `guessed` at in running text, typed or pasted, it is stricter than that, for a sentence
+ * whose full stop has no space after it („það.Er“, „satt.Is“: `.er` and `.is` are top-level domains):
+ * without a scheme or `www.`, a host that has letters beyond a to z, or whose last label starts with
+ * a capital, is words and not an address. One written on purpose is not held to that.
  */
-function worthLinking(value: string): boolean {
+function worthLinking(value: string, guessed: boolean): boolean {
   if (SLASHED_SCHEME.test(value) || (SCHEME.test(value) && !value.includes('@'))) return true;
   const host = (value.includes('@') ? value.split('@').pop()! : value).split(/[/?#:]/)[0]!;
   if (!host.includes('.') || IPV4.test(host)) return false;
-  if (WWW.test(value)) return true;
+  if (!guessed || WWW.test(value)) return true;
   return !NOT_ASCII.test(host) && !STARTS_WITH_CAPITAL.test(host.split('.').pop()!);
 }
 
-/** The addresses in a text, each with the href the one rule stores for it; one that rule refuses is no address. */
-function addressesIn(text: string): FoundAddress[] {
+/**
+ * The addresses in a text, each with the href the one rule stores for it; one that rule refuses is
+ * no address. `guessed`: the text is running text, where an address is guessed at (`worthLinking`).
+ */
+function addressesIn(text: string, guessed = true): FoundAddress[] {
   if (text === '') return [];
   return find(text, { defaultProtocol: 'https' }).flatMap((match) => {
-    if (!match.isLink || !worthLinking(match.value)) return [];
+    if (!match.isLink || !worthLinking(match.value, guessed)) return [];
     const href = canonicalHref(match.href);
     return href === null ? [] : [{ start: match.start, end: match.end, value: match.value, href }];
   });
@@ -91,10 +95,12 @@ function addressesIn(text: string): FoundAddress[] {
  * `https://` where it has no scheme (`www.x.is`, `x.is`), `mailto:` for an email address, and in the
  * canonical form of the one rule for links (`canonicalHref`). Null for anything else: several words,
  * an address that rule refuses (credentials, another scheme), a host with no dot, an IP number, a
- * path on the site.
+ * path on the site. `deliberate`: the text was written as an address on purpose (the link control's
+ * address field), so it is not held to the care taken where an address is guessed at in running
+ * text: `þjóðskrá.is` and `X.IS` are addresses there.
  */
-export function addressHref(text: string): string | null {
-  const [only, ...rest] = addressesIn(text);
+export function addressHref(text: string, { deliberate = false }: { deliberate?: boolean } = {}): string | null {
+  const [only, ...rest] = addressesIn(text, !deliberate);
   return only !== undefined && rest.length === 0 && only.value === text ? only.href : null;
 }
 
@@ -175,6 +181,16 @@ function linkOfSlice(slice: Slice, type: MarkType): string | null | false {
   return typeof href === 'string' ? (canonicalHref(href) ?? false) : false;
 }
 
+/** The keys held at the last key press: Shift, and which key it was (its `keyCode`, as ProseMirror keeps it). */
+type PasteKeys = { shift: boolean; last: number };
+
+/**
+ * Whether a paste now is one „as plain text“ (⇧⌘V), by ProseMirror's own test (Shift held, and not
+ * Shift+Insert, which is an ordinary paste). The clipboard may then hold HTML all the same, and the
+ * pasted words carry the marks of where they land, as plain text does: no link on them is their own.
+ */
+const pastedAsPlainText = (keys: PasteKeys): boolean => keys.shift && keys.last !== 45;
+
 /**
  * One address pasted over selected words links them, through `setLink`, so the link has that one
  * target whatever the words linked to before. A copied link whose words are an address (the
@@ -185,16 +201,28 @@ function linkOfSlice(slice: Slice, type: MarkType): string | null | false {
  * an image or holds no words, and a selection that is itself an address, which the pasted one
  * replaces (linked instead, its words would say one address and lead to another).
  */
-function pasteOverSelection(editor: Editor, type: MarkType): Plugin {
+function pasteOverSelection(editor: Editor, type: MarkType, keys: PasteKeys): Plugin {
   return new Plugin({
     key: new PluginKey('hubPasteLink'),
     props: {
+      // The keys held at a paste, read as ProseMirror reads them for the same question.
+      handleDOMEvents: {
+        keydown: (_view, event) => {
+          keys.shift = event.keyCode === 16 || event.shiftKey;
+          keys.last = event.keyCode;
+          return false;
+        },
+        keyup: (_view, event) => {
+          if (event.keyCode === 16) keys.shift = false;
+          return false;
+        },
+      },
       handlePaste: (view, event, slice) => {
         const { selection, doc } = view.state;
         if (selection.empty || selection instanceof NodeSelection) return false;
         const written = addressHref(slice.content.textBetween(0, slice.content.size, '\n').trim());
         if (written === null) return false;
-        const copied = (event as Partial<ClipboardEvent>).clipboardData?.getData('text/html') ? linkOfSlice(slice, type) : null;
+        const copied = !pastedAsPlainText(keys) && (event as Partial<ClipboardEvent>).clipboardData?.getData('text/html') ? linkOfSlice(slice, type) : null;
         if (copied === false) return false;
         const selected = doc.textBetween(selection.from, selection.to, ' ').trim();
         if (selected === '' || addressHref(selected) !== null) return false;
@@ -208,10 +236,13 @@ function pasteOverSelection(editor: Editor, type: MarkType): Plugin {
 // from pasted HTML. `setLink` and
 // `toggleLink` refuse a new link with neither target: the schema would reject it on save
 // (Task 14 security r2). `toggleLink` without one still removes an existing link.
-const HubLink = Link.extend({
+const HubLink = Link.extend<LinkOptions, { keys: PasteKeys }>({
   // Never inclusive, whatever `autolink` is: what is typed after a link is not part of it.
   inclusive() {
     return false;
+  },
+  addStorage() {
+    return { keys: { shift: false, last: 0 } };
   },
   addAttributes() {
     return {
@@ -235,15 +266,17 @@ const HubLink = Link.extend({
   // leads where it did. That is told by the clipboard holding HTML; plain text has no links of its
   // own, so a link on it is the one it was pasted into (ProseMirror gives pasted plain text the
   // caret's marks), and the address takes its place there: its words never lead somewhere else.
+  // The same for HTML pasted as plain text (⇧⌘V).
   addPasteRules() {
     const type = this.type;
+    const { keys } = this.storage;
     return [
       new PasteRule({
         find: (text) => addressesIn(text).map(({ start, value, href }) => ({ index: start, text: value, data: { href } })),
         handler: ({ state, range, match, pasteEvent, dropEvent }) => {
           const href = (match.data as { href?: unknown } | undefined)?.href;
           if (typeof href !== 'string') return;
-          const ownLinks = [pasteEvent?.clipboardData, dropEvent?.dataTransfer].some((data) => Boolean(data?.getData('text/html')));
+          const ownLinks = !pastedAsPlainText(keys) && [pasteEvent?.clipboardData, dropEvent?.dataTransfer].some((data) => Boolean(data?.getData('text/html')));
           if (ownLinks && hasLink(state.doc, range.from, range.to, type)) return;
           state.tr.addMark(range.from, range.to, type.create({ href })).removeStoredMark(type);
         },
@@ -251,7 +284,7 @@ const HubLink = Link.extend({
     ];
   },
   addProseMirrorPlugins() {
-    return [...(this.parent?.() ?? []), typedLinks(this.type), pasteOverSelection(this.editor, this.type)];
+    return [...(this.parent?.() ?? []), typedLinks(this.type), pasteOverSelection(this.editor, this.type, this.storage.keys)];
   },
 });
 

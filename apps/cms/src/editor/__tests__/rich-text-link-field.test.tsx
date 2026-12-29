@@ -36,6 +36,7 @@ const { EditorTenantProvider } = await import('../form/tenant-context');
 const { linkKeyApplies, typedHref } = await import('../form/rich-text-links');
 const { Sidebar } = await import('@/ui/Sidebar');
 const { richTextDocSchema } = await import('@litljomi/rich-text');
+const { GapCursor } = await import('@tiptap/pm/gapcursor');
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
@@ -332,10 +333,26 @@ describe('the control', () => {
     expect(saved(onChange)).toEqual([['Sjá ', null], ['verkin', { href }]]);
   });
 
+  // Written on purpose: the care taken where an address is guessed at in running text („það.Er“) is not taken here.
+  it.each([
+    ['þjóðskrá.is', 'https://xn--jskr-8na0gua0g.is/'],
+    ['X.IS', 'https://x.is/'],
+  ])('takes an address with letters beyond a to z, or in capitals: %s', async (typed, href) => {
+    const onChange = await mount(doc(text('Sjá verkin')));
+    await select(5, 11);
+    await openByButton();
+    await type(address()!, typed);
+    await press('Enter', {}, address()!);
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+    expect(saved(onChange)).toEqual([['Sjá ', null], ['verkin', { href }]]);
+  });
+
   it('typedHref takes what the link rule takes and a bare address, and nothing else', () => {
     expect(typedHref('/verk/ð')).toBe('/verk/%C3%B0');
     expect(typedHref('mailto:a@b.is')).toBe('mailto:a@b.is');
     expect(typedHref('x.is')).toBe('https://x.is/');
+    expect(typedHref('þjóðskrá.is')).toBe('https://xn--jskr-8na0gua0g.is/');
+    expect(typedHref('X.IS')).toBe('https://x.is/');
     for (const refused of ['', 'verk/x', '//evil.example', 'javascript:alert(1)', 'https://a.is@evil.example/', 'orð', 'tvö orð']) expect(typedHref(refused)).toBeNull();
   });
 
@@ -624,6 +641,48 @@ describe('with nothing selected, the link brings its own words', () => {
     expect(editorOf().state.storedMarks ?? []).toEqual([]);
     await typeLetters('s');
     expect(saved(onChange)).toEqual([['Sjá ', null], ['reglur.pdf', toFile(F1)], ['shér', null]]);
+  });
+
+  // A gap cursor: the caret above a leading image, or between two, where there is no text block. The
+  // words go into a paragraph made for them, one position further in than the caret was.
+  describe('at a gap cursor', () => {
+    const image = { type: 'image', attrs: { asset: { _ref: IMAGE, _kind: 'asset' }, alt: '' } };
+    const paragraph = (words: string) => ({ type: 'paragraph', content: [text(words)] });
+    /** The saved blocks: an image by its name, a paragraph by its text nodes and their links. */
+    const blocks = (onChange: ReturnType<typeof vi.fn>) => {
+      const parsed = richTextDocSchema.safeParse(onChange.mock.lastCall?.[0]);
+      expect(parsed.success, JSON.stringify(parsed.error?.issues)).toBe(true);
+      const stored = JSON.parse(JSON.stringify(parsed.data)) as { content: { type: string; content?: Inline[] }[] };
+      return stored.content.map((block) => (block.type === 'paragraph' ? (block.content ?? []).map((node) => [node.text, node.marks?.[0]?.attrs ?? null]) : block.type));
+    };
+    const gap = (pos: number) =>
+      act(async () => {
+        const { state, view } = editorOf();
+        view.dispatch(state.tr.setSelection(new GapCursor(state.doc.resolve(pos))));
+      });
+
+    it('above a leading image, a chosen entry goes in whole, linked, with the caret after it', async () => {
+      const onChange = await mount({ type: 'doc', content: [image, paragraph('Texti')] }, { images: true, links: ['event'] });
+      await gap(0);
+      expect(editorOf().state.selection).toBeInstanceOf(GapCursor);
+      await openByButton();
+      await until(() => expect(button(r.linkEntry)!.disabled).toBe(false));
+      await act(async () => button(r.linkEntry)!.click());
+      await chooseEntry('Opið hús');
+      expect(blocks(onChange)).toEqual([[['Opið hús', toEntry(E1)]], 'image', [['Texti', null]]]);
+      await typeLetters('!');
+      expect(blocks(onChange)).toEqual([[['Opið hús', toEntry(E1)], ['!', null]], 'image', [['Texti', null]]]);
+    });
+
+    it('between two images, an address goes in whole, linked', async () => {
+      const onChange = await mount({ type: 'doc', content: [image, image, paragraph('Texti')] }, { images: true });
+      await gap(1);
+      await openByButton();
+      await type(address()!, 'www.x.is');
+      await press('Enter', {}, address()!);
+      expect(blocks(onChange)).toEqual(['image', [['www.x.is', { href: 'https://www.x.is/' }]], 'image', [['Texti', null]]]);
+      expect(editorOf().state.storedMarks ?? []).toEqual([]);
+    });
   });
 
   it('with the caret in a link nothing is inserted: that link is the one changed', async () => {

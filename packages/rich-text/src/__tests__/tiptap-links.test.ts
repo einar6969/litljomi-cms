@@ -99,6 +99,29 @@ describe('addressHref: what a typed or pasted text is the address of', () => {
   });
 });
 
+// In running text an address is guessed at, so the guess is careful („það.Er“ is words). An address
+// written on purpose, into the link control, is taken as the link rule takes it.
+describe('addressHref of an address written on purpose', () => {
+  it.each([
+    ['þjóðskrá.is', 'https://xn--jskr-8na0gua0g.is/'],
+    ['X.IS', 'https://x.is/'],
+    ['x.Is/verk', 'https://x.is/verk'],
+    ['a@b.Is', 'mailto:a@b.Is'],
+    ['www.x.is', 'https://www.x.is/'],
+    ['x.is', 'https://x.is/'],
+  ])('%s is %s', (written, href) => {
+    expect(addressHref(written, { deliberate: true })).toBe(href);
+  });
+
+  it.each(['þjóðskrá.is', 'X.IS', 'x.Is/verk', 'a@b.Is'])('%s is still no address where it is guessed at', (written) => {
+    expect(addressHref(written)).toBeNull();
+  });
+
+  it.each(['https://labak.is@evil.com/x', 'ftp://x.is', 'javascript:alert(1)', 'localhost', '192.168.1.1', 'orð', 'tvö orð', 'x.is og', 'skjal.pdf', ''])('%j is refused on purpose too', (written) => {
+    expect(addressHref(written, { deliberate: true })).toBeNull();
+  });
+});
+
 describe('condition 1: the normalised href is what is checked, and parsing and rendering accept no more than before', () => {
   it.each([
     ['www.x.is', 'https://www.x.is/'],
@@ -396,6 +419,53 @@ describe('condition 3: an address pasted over a selection goes through setLink, 
     paste(editor, { plain: 'www.x.is' });
     expect(runs(editor)).toEqual([['lesa ', { href: 'https://old.example/' }], ['meira', { href: 'https://www.x.is/' }], [' hér', { href: 'https://old.example/' }]]);
     editor.destroy();
+  });
+
+  // ⇧⌘V: the clipboard holds a copied link, and it is pasted as plain text. The pasted words then carry
+  // the marks of the selection's start, which are no link of the clipboard's.
+  describe('pasted as plain text (⇧⌘V) from a clipboard that also holds HTML', () => {
+    const key = (editor: Editor, type: 'keydown' | 'keyup', init: KeyboardEventInit) => editor.view.dom.dispatchEvent(new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init }));
+    const copied = { html: '<a href="https://visir.is/g/2026123/grein">www.x.is</a>', plain: 'www.x.is' };
+
+    it('over words inside an address link, the pasted address is the target, not the link the words had', () => {
+      const editor = editorWith(doc(text('lesa meira hér', { href: 'https://old.example/' })));
+      editor.commands.setTextSelection({ from: 6, to: 11 });
+      key(editor, 'keydown', { key: 'Shift', keyCode: 16, shiftKey: true });
+      key(editor, 'keydown', { key: 'V', keyCode: 86, shiftKey: true, metaKey: true });
+      paste(editor, copied);
+      expect(runs(editor)).toEqual([['lesa ', { href: 'https://old.example/' }], ['meira', { href: 'https://www.x.is/' }], [' hér', { href: 'https://old.example/' }]]);
+      editor.destroy();
+    });
+
+    it('with nothing selected inside an address link, the pasted address is a link of itself', () => {
+      const editor = editorWith(doc(text('lesa meira', { href: 'https://old.example/' })));
+      editor.commands.setTextSelection(6);
+      key(editor, 'keydown', { key: 'Shift', keyCode: 16, shiftKey: true });
+      key(editor, 'keydown', { key: 'V', keyCode: 86, shiftKey: true, metaKey: true });
+      paste(editor, copied);
+      expect(runs(editor)).toEqual([['lesa ', { href: 'https://old.example/' }], ['www.x.is', { href: 'https://www.x.is/' }], ['meira', { href: 'https://old.example/' }]]);
+      editor.destroy();
+    });
+
+    it('once Shift is let go, a paste is an ordinary one again: the copied link gives its own address', () => {
+      const editor = editorWith(doc(text('lesa meira hér', { href: 'https://old.example/' })));
+      editor.commands.setTextSelection({ from: 6, to: 11 });
+      key(editor, 'keydown', { key: 'Shift', keyCode: 16, shiftKey: true });
+      key(editor, 'keyup', { key: 'Shift', keyCode: 16 });
+      key(editor, 'keydown', { key: 'v', keyCode: 86, metaKey: true });
+      paste(editor, copied);
+      expect(runs(editor)).toEqual([['lesa ', { href: 'https://old.example/' }], ['meira', { href: 'https://visir.is/g/2026123/grein' }], [' hér', { href: 'https://old.example/' }]]);
+      editor.destroy();
+    });
+
+    it('Shift+Insert is an ordinary paste, as the editor itself takes it', () => {
+      const editor = editorWith('<p>orð hér</p>');
+      editor.commands.setTextSelection({ from: 1, to: 4 });
+      key(editor, 'keydown', { key: 'Insert', keyCode: 45, shiftKey: true });
+      paste(editor, copied);
+      expect(runs(editor)).toEqual([['orð', { href: 'https://visir.is/g/2026123/grein' }], [' hér', null]]);
+      editor.destroy();
+    });
   });
 
   it("what Tiptap's handler would have done: setMark keeps the old target beside the new", () => {

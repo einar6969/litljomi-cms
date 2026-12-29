@@ -66,10 +66,11 @@ export function linkTarget(editor: Editor): LinkTarget {
 /**
  * The href for what was typed into the control's address input: as the one rule for links takes it
  * (a whole address, `mailto:`, or a path on the site), or, for an address written as it is said
- * (`www.x.is`, `x.is/verk`, `a@b.is`), the href a typed address gets in the text. Null when it is
- * neither; `setLink` then refuses it and the control says so.
+ * (`www.x.is`, `x.is/verk`, `a@b.is`), that address with `https://` or `mailto:`. It is written here on
+ * purpose, so it is not held to the care with which an address is guessed at in running text
+ * (`þjóðskrá.is` and `X.IS` are taken). Null when it is neither; the control then says so.
  */
 export function typedHref(text: string): string | null {
   const typed = text.trim();
-  return canonicalHref(typed) ?? addressHref(typed);
+  return canonicalHref(typed) ?? addressHref(typed, { deliberate: true });
 }
