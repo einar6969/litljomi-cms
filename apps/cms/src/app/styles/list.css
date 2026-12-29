@@ -415,7 +415,16 @@
       }
 
       .tbl.jumps .order-tools .order-more {
+        position: relative;
         height: 28px;
+      }
+
+      /* 44 px to press, as the phone's is: 8 px over the blank foot of the button above it and
+         8 px into the cell's own space below. */
+      .tbl.jumps .order-tools .order-more::before {
+        content: '';
+        position: absolute;
+        inset: -8px 0;
       }
     }
   }

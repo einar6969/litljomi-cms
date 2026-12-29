@@ -582,7 +582,7 @@ test.describe('the tenant overview', () => {
   const showAll = (page: Page) => page.getByRole('link', { name: t.overview.showAll });
   const viewSite = (page: Page) => page.getByRole('link', { name: new RegExp(`^${t.overview.viewSite}: `) });
   const waitingRows = (page: Page) => page.locator('.home-work-row').filter({ hasNot: page.locator('.home-tag-draft') });
-  const clear = (page: Page) => page.getByRole('link', { name: t.entries.filter.clear });
+  const clear = (page: Page) => page.getByRole('link', { name: t.overview.showFewer });
   /** The lines of „Virkni“ (decision 111.5): each a link, or a button that opens to its entries. */
   const activity = (page: Page) => page.locator('.home-activity');
   const activityLines = (page: Page) => activity(page).locator('[data-line] > :is(a, button, div)');

@@ -190,7 +190,9 @@ describe('LibraryUpload', () => {
     expect((await paste(picture(), search)).defaultPrevented).toBe(false);
     $<HTMLButtonElement>('dialog button')!.focus();
     expect((await paste(picture())).defaultPrevented).toBe(false);
+    // A dialog is open and the focus is on the body: the paste is still the dialog's, not the page's.
     (document.activeElement as HTMLElement).blur();
+    expect((await paste(picture())).defaultPrevented).toBe(false);
     expect((await paste([])).defaultPrevented).toBe(false);
     expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
     expect($('[data-testid="upload-queue"]')).toBeNull();

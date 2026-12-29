@@ -280,7 +280,7 @@ describe('LibraryPicker', () => {
       await until(() => expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1));
     });
 
-    it('is left to the search field when the clipboard also holds text, and to the alt text always', async () => {
+    it('is left to the search field when the clipboard also holds text', async () => {
       await open('many');
       const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
       search.focus();
