@@ -5,6 +5,7 @@
 import { NodeSelection, type Selection } from '@tiptap/pm/state';
 import type { Editor } from '@tiptap/react';
 import type { PickedFile } from '@/editor/media/picker-selection';
+import { focusText } from './rich-text-links';
 
 /** The image node a selection holds: where it is, its file, and this use's alt text and caption ('' for none). */
 export type SelectedImage = { pos: number; ref: string; alt: string; caption: string };
@@ -116,9 +117,8 @@ export function setImageCaption(editor: Editor, pos: number, caption: string): b
 
 /** Removes the image at `pos`, and gives the text the focus where it was. */
 export function removeImage(editor: Editor, pos: number): boolean {
-  return editor
+  const removed = editor
     .chain()
-    .focus()
     .command(({ tr }) => {
       const node = tr.doc.nodeAt(pos);
       if (!node || node.type.name !== 'image') return false;
@@ -126,6 +126,9 @@ export function removeImage(editor: Editor, pos: number): boolean {
       return true;
     })
     .run();
+  // The focus after the change, so that the selection it left is the one kept (Safari: `focusText`).
+  if (removed) focusText(editor);
+  return removed;
 }
 
 /**

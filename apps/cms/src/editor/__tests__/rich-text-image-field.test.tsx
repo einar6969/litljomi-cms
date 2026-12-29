@@ -125,6 +125,39 @@ describe('RichTextField without the images option', () => {
 });
 
 describe('RichTextField with the images option', () => {
+  // Safari gives a text that takes the focus a caret at its start, a moment after the editor's own
+  // selection (`focusText`): after an image is taken out, and after it is put back.
+  it('removing an image and taking that back keep the selection where a stray caret jumps to the start', async () => {
+    // jsdom lays nothing out: the focus scrolls the caret into view, which measures it.
+    const noRect = { top: 0, bottom: 0, left: 0, right: 0, width: 0, height: 0, x: 0, y: 0, toJSON: () => ({}) } as DOMRect;
+    Range.prototype.getBoundingClientRect ??= () => noRect;
+    Range.prototype.getClientRects ??= () => Object.assign([noRect], { item: () => noRect }) as unknown as DOMRectList;
+    const { TextSelection } = await import('@tiptap/pm/state');
+    await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, 'Brauð'), para('b')] }} onChange={vi.fn()} />);
+    await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
+    const at = () => [editorOf().state.selection.from, editorOf().state.selection.to];
+    const jumpToStart = () => setTimeout(() => editorOf().view.dispatch(editorOf().state.tr.setSelection(TextSelection.create(editorOf().state.doc, 1))), 5);
+    const frames = () => act(async () => void (await new Promise((resolve) => setTimeout(resolve, 200))));
+
+    await act(async () => void editorOf().commands.setNodeSelection(3));
+    let left!: number[];
+    await act(async () => {
+      button(t.editor.image.remove)!.click();
+      left = at();
+      jumpToStart();
+    });
+    await frames();
+    expect(left).not.toEqual([1, 1]);
+    expect(at()).toEqual(left);
+
+    await act(async () => {
+      button(t.editor.list.undo)!.click();
+      jumpToStart();
+    });
+    await frames();
+    expect(at()).toEqual([3, 4]);
+  });
+
   it('a paste the alt text or caption had no room for is said of that image only', async () => {
     await render(<RichTextField {...field} images value={{ type: 'doc', content: [para('a'), img(A, ''), img(B, ''), para('b')] }} onChange={vi.fn()} />);
     await until(() => expect(container.querySelector('.ProseMirror')).not.toBeNull());
