@@ -81,7 +81,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [69](#69) | M5 accepted | History | Acceptance |
 | [70](#70) | PR #60 merged before CI finished | History | One-time exception |
 | [71](#71) | Restrictions dropped for UI work | History | UI build rules of November; replaced by 73 and 75 |
-| [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17) |
+| [72](#72) | Password sign-in replaces the magic link | Active | 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17). "No password rules" is to change by 113.8 once built |
 | [73](#73) | Working rules for speed | Active in part | Working practice, now kept in `CLAUDE.md` and the working guide; the staging gates (item 2) are replaced by 75. Item 5 stands: no auto-merge, because it is the session that judges whether a PASS holds for the commit merged (97) |
 | [74](#74) | Production: the current project, a new domain, and a new client before M6 | Active in part | LABAK is no longer parked: it was onboarded in November 2026. The project is on Supabase Pro since 2026-12-11, with daily backups of the database. The rest stands |
 | [75](#75) | Agent autonomy; the original restrictions removed | Active in part | GitHub's ruleset holds only while the repository is public or on GitHub Pro: treat `main` as unprotected; force-pushing or deleting it stays forbidden (Einar, 2026-12-11). Production deployments need his authorization, which may cover a whole approved scope: `CLAUDE.md` (Einar, 2026-12-11) |
@@ -99,20 +99,20 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [87](#87) | The check after a deploy follows what changed; `demo`, its site and its tests stay; `m4-probe` is retired | Active | Point 5 corrected: a skipped Vercel status can appear on a pull request (2026-12-15) |
 | [88](#88) | A heartbeat at an outside service watches the sweep; a failed step's alert carries an error code | Active | Retrying a failed call to the database is deferred |
 | [89](#89) | A move reaches the site without a publish: the sweep builds a release 30 s after the last move; the worker reads four columns of the audit log | Active in part | The behaviour stands where `shared_releases` is on. How a move is found is replaced at the cleanup by 107.5: by its order version, no longer from the audit log (migration `20261227110000_selection_without_audit`). Point 2's grant is revoked at the cleanup's second part (109.3; migration `20261227120000_audit_log_grant`) |
-| [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active |  |
+| [90](#90) | PDF documents: opt-in per rich-text field, linked from text; a public copy without metadata; 50 MB | Active | A document field, a page count and a text-layer check are to come by 113.6, once built; the exclusions stand |
 | [91](#91) | The presentation lane: verification follows the risk of a visual change | Active | CI's skip of the database job also applies to pushes to `main` (93) |
 | [92](#92) | The list's contextual column: `preview_detail` on drafts, writable by `authenticated` and `service_role` | Active |  |
 | [93](#93) | CI: no run on `production`, the lane's skip on pushes to `main`, superseded PR runs cancelled; the check before a deploy reads `main`'s run | Active in part | Point 2 is widened by 98: a pull request's run can be the check before a deploy. `main` is still tested after each merge (point 5), but a deploy needn't wait for it. Architecture §8.5 says what a deploy needs |
 | [94](#94) | Editors invite editors | Active | The history and the start page may show a name without its address, and Litljómi's mark also chooses what they say of a publication (95, 102) |
 | [95](#95) | Publication history names who published, without addresses | Active | Extended by 111: also who withdrew, and who last saved the draft |
-| [96](#96) | A preview follows its entry's latest saved draft until its token expires | Active |  |
+| [96](#96) | A preview follows its entry's latest saved draft until its token expires | Active | A link shared with someone outside is to show the version shared, by 113.2, once built |
 | [97](#97) | Agent Workflow 2.0: agents finish what is authorized; a PASS holds while its conclusions do; the advisor runs with the database suite | Active | Point 7: what counts as the suite having passed is widened by 98 |
 | [98](#98) | A release doesn't wait for CI to test the same files twice; waiting for a deployment by its commit; rolling back | Active |  |
 | [99](#99) | Links to other sites open in a new tab; the destination alone decides | Active |  |
 | [100](#100) | The site's figures in the editor: read from Litljómi's Umami on request, for DLD as the pilot | Active in part | Point 2's "no cache" is narrowed by 101: the view may hold what it read in the browser's memory while it is open. Point 4 is narrowed by 102: the start page reads a 30 days' summary. The rest stands. How it works now: architecture §2.3 |
-| [102](#102) | The start page I.2, a shared visual foundation, and universal search | Active in part | That lists and editing keep how they work is narrowed by 103: lists gain views, and the editor's pages a new layout. The rest stands. How it works now: architecture §2.4; how it looks: design-system.md |
+| [102](#102) | The start page I.2, a shared visual foundation, and universal search | Active in part | That lists and editing keep how they work is narrowed by 103: lists gain views, and the editor's pages a new layout. The rest stands. How it works now: architecture §2.4; how it looks: design-system.md. Search is to reach beyond titles (102.5) by 113.4, once built |
 | [101](#101) | „Tölfræði“ may hold its figures in the view's memory, briefly, while it is open | Active in part | Points 1 and 2 stand. Point 3's read-ahead is superseded by the entry's addendum of 2026-12-18: each period is one result, read on intent or choice. How it works now: architecture §2.3 |
-| [103](#103) | Phase II: every page in the start page's design; a list's views are the module's; order by hand in every view | Active | Released 2026-12-18. How it looks: [design-system.md](design-system.md); a module's `views`, `create` and `icon`: [architecture.md](architecture.md) §3.2 |
+| [103](#103) | Phase II: every page in the start page's design; a list's views are the module's; order by hand in every view | Active | Released 2026-12-18. How it looks: [design-system.md](design-system.md); a module's `views`, `create` and `icon`: [architecture.md](architecture.md) §3.2. „Tölfræði“ (103.7) may change its wording and grouping by 113.5, once built |
 | [104](#104) | Phase II.1: three kinds of overlay, the pickers in the library's design, icons on questions, solid red for what can't be undone | Active | How it looks: [design-system.md](design-system.md), "Overlays" |
 | [105](#105) | The sidebar, P.2 · A: the tenant in type with its website, the wordmark above the foot, 288 px, an account menu | Active | Changes the sidebar of 102 and 103; the platform console is out of scope. How it looks: [design-system.md](design-system.md) |
 | [106](#106) | The account page in three cards, D „Þrjú spjöld“ | Active | How it looks: [design-system.md](design-system.md), "Account" |
@@ -122,6 +122,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 | [110](#110) | Stage 6, the editor's publishing: the site and the draft as two lines, recovery without „Senda aftur“, feedback in the line, badges for what is on its way or wrong, undo beside the field | Active | The design on the canvas pages „V · Birting (stig 6)“ and „V.2 · Birting, fágun“. Released 2026-12-28; on Einar's approval `asset_undo` is on for every tenant since 05:27:18 UTC and `send_again` since 05:35:04 (the entry's addendum). How it looks: [design-system.md](design-system.md) |
 | [111](#111) | Stage 7, „Fyrri útgáfur“ and „Virkni“: versions by what changed, a restore from a comparison, a diary with „Sýna eldri“, nothing claimed that isn't recorded | Active | Extends 95 and 102.4 (item 6) and amends the Guarantee in architecture §4.4 (item 7); lifts the exclusion in 107.11 |
 | [112](#112) | The platform's mail addresses at `vefstjorn.is`: one each for mail to clients' people, internal mail, its recipient, and correspondence | Active | Switched in production on 2026-12-28 ([environment.md](environment.md), section 6) |
+| [113](#113) | The product evaluation: what "Pursue" means, the rulings it reopens (scheduling, preview, search, „Tölfræði“, PDF documents, a replaced draft, passwords), the principle for mail, and three initiatives set apart | Active | The changed rulings take effect as each is built; until then the earlier ones bind as written. The dispositions: [opportunities.md](opportunities.md) |
 
 ## The decisions
 
@@ -850,7 +851,7 @@ Einar's numbered decisions: what he ruled, in his words where he gave them. The 
 
 ### 72
 
-*Active. 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17).*
+*Active. 72.1 changes the hook described here: it allows `otp`, and magic links are stopped in the email. 72.3's one-hour link lifetime is now 24 hours (Einar, 2026-11-17). "No password rules" is to change by 113.8 once built.*
 
 72. **Password sign-in replaces the magic link (Einar, 2026-11-12).** Einar in chat, verbatim: "i want to implement account passwords auth, instead of the current system." Asked whether sign-in should include a CAPTCHA (Cloudflare Turnstile) or rely on Auth’s per-IP limit alone: "no CAPTCHA. also, no password rules." Asked "Do you approve the spec change and the plan?" after both were drafted on `auth/passwords` (`8c5d024`): "Approve both". Spec §4.4, §4.5, §10.1, §11.1 and §11.2 are amended; the plan is `docs/plans/passwords.md` (PW-01 to PW-04, run in order, security review on PW-01 to PW-03, the KING merges under decision 61). The hook of decision 18 is replaced by `private.sign_in_access_token`, which refuses `magiclink` and `otp` instead of `password`; decision 20’s check is inverted; decision 43’s "magic link only" is withdrawn; M5 finding 7, parked by decision 66, is resolved by keying Auth’s limits on the editor’s address. Accepted: no CAPTCHA, no password rules beyond Auth’s minimum of 6, the leaked-password check off, and unlimited guesses spread over many addresses. Hosted rollout needs its own approval.
 
@@ -1141,7 +1142,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 90
 
-*Active.*
+*Active. A document field, a page count and a text-layer check are to come by 113.6, once built; the exclusions stand.*
 
 90. **PDF documents in the library, linked from text (Einar, 2026-12-12).** On DLD's request to put several-page PDFs on their pages (LB-32). Einar in chat, verbatim: "I agree with the proposed scope: PDF assets within the existing media library, incorporated into content through native file references in rich-text links. No viewer, page extraction, thumbnails or unnecessary SDK changes." "D1: Approve PDF support only." "D2: I agree in principle with the proposed metadata-handling policy, including the documented limitation regarding embedded-image metadata. Establish a reliable and proportionate PDF validation and rewriting approach. A file signature check alone is insufficient. Avoid developing custom PDF processing infrastructure." "D3: Recommend a sensible PDF-specific file size limit based on actual storage and processing constraints. Do not automatically inherit the existing 20 MB image limit." And on the proposal: "Approve the proposed libraries, processing approach, metadata policy and 50 MB PDF limit. Verify the production storage configuration and resource consumption near that limit. Retain the existing 20 MB image limit." "PDF support should, however, be an opt-in module capability, following the existing conventions for rich-text images." "Enforce these capabilities server-side, not merely through conditional UI controls." "Keep this generic and lightweight, without tenant-specific logic or a broader capability-management framework."
 
@@ -1219,7 +1220,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 96
 
-*Active.*
+*Active. A link shared with someone outside is to show the version shared, by 113.2, once built.*
 
 96. **A preview follows the latest saved draft (Einar, 2026-12-15).** A token named one version of a draft, so the first save after „Forskoða“ made it invalid, and the site then failed on every page in that browser (R21). On the investigation he asked for, verbatim: "Approved. Amend the architectural guarantee to allow a valid preview token to access the latest eligible saved draft of its designated entry. I explicitly accept that this includes subsequent edits until the token's original expiration." "Retain the existing token format, ten-minute lifetime, tenant and entry scope, validation requirements and caching safeguards. Do not introduce token renewal or additional session infrastructure."
 
@@ -1295,7 +1296,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 102
 
-*Active in part. That lists and editing keep how they work is narrowed by 103: lists gain views, and the editor's pages a new layout. „Virkni“ (102.4) is extended by 111: more events, and Litljómi named for a withdrawal too. The rest stands.*
+*Active in part. That lists and editing keep how they work is narrowed by 103: lists gain views, and the editor's pages a new layout. „Virkni“ (102.4) is extended by 111: more events, and Litljómi named for a withdrawal too. The rest stands. Search is to reach beyond titles (102.5) by 113.4, once built.*
 
 102. **The start page I.2, a shared visual foundation, and universal search (Einar, 2026-12-18).** After design directions A to I on the canvas „DLD start page: three design directions“, Einar approved I.2 „Vefstofa — hlutlaus“ as the reference for the start page, and the same foundation across the editor: the floating white sidebar with a quiet active state, the neutral grey ground with white surfaces, Bricolage Grotesque beside Geist for headings, the editor's tooltips, and data colours of their own, on „Tölfræði“ too, with the publishing, pending, warning and error colours kept apart from them. Editing, lists and workflows keep how they work; the platform console is out of scope. The start page: a greeting with the site's status, shortcuts to a new entry, what waits with publishing in place, the activity timeline, the figures against the period before, the most viewed content, the editors when there are several, reminders about alt text and the trash, help, and universal search. Refinements he asked for, in chat (summarised): subtle date and value axes, both series with enough contrast, the featured entry kept apart from the ranking, no time of last publication among the editors, the signed-in editor's real identity, no changelog or handbook. On performance: no new dependency, no reads added to the shell's navigation, search loaded and queried only on demand, the figures streamed on their own from three parallel Umami requests, no manufactured history, no speculative caching or database tuning, publishing as fast as before. Approving the plan, verbatim: "Use `/search` instead of `/leit`, consistent with our English route naming convention." "Ensure timeline publication events represent confirmed successful publications, not merely publication requests." "Match analytics paths against published content and published URLs, accounting for unpublished changes to titles or slugs." "Ensure tenant authorization precedes all privileged editor lookups."
 
@@ -1311,7 +1312,7 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 
 ### 103
 
-*Active. Released 2026-12-18. How it looks: [design-system.md](design-system.md); a module's `views`, `create` and `icon`: [architecture.md](architecture.md) §3.2.*
+*Active. Released 2026-12-18. How it looks: [design-system.md](design-system.md); a module's `views`, `create` and `icon`: [architecture.md](architecture.md) §3.2. „Tölfræði“ (103.7) may change its wording and grouping by 113.5, once built.*
 
 103. **Phase II: every page in the start page's design (Einar, 2026-12-18).** After the exploration „II · Sjónræn fágun“ and the final boards „II · Lokahönnun“ on 102's canvas, Einar approved the direction for all of the tenant-facing editor; the platform console stays out of scope. On the pages, verbatim: "Remove the full-height white main window and redundant top-level breadcrumbs." "Establish three shared page archetypes: dashboards, collections and editing workspaces." "Reserve white surfaces for actual content." On views: "Make multiple collection views available for all suitable content types through module-level configuration, rather than restricting the functionality to Verk." "Remember the editor's selected view locally, independently per tenant and collection, without additional server requests." "Use existing optimised thumbnails rather than full-resolution originals." "Preserve Fréttir's existing last-modified sorting behaviour." On order: "Retain permanently discoverable, visually subdued ordering controls. Do not make them hover-only." "Do not rewrite the table's existing drag implementation or introduce new server logic, database changes or dependencies specifically for this functionality." On the whole: "I want Phase II to represent a coherent evolution of Litljómi vefstjórn, not merely another layer of styling."
 
@@ -1344,6 +1345,25 @@ Superseded on 2026-11-17 (Einar): Email OTP Expiration is 86400 seconds (24 hour
 ### 106
 
 106. **The account page in three cards, D „Þrjú spjöld“ (Einar, 2026-12-20).** From the page „IV · Aðgangur“ on 102's canvas, where four directions were drawn, Einar approved D: the reader's two cards, then one for the website with its editors. Verbatim: "Let the editor list occupy the available width when there are no pending invitations." "Keep „Bjóða ritstjóra“ consistently positioned near the website header, including on mobile." "Reuse our existing avatar styling and preserve tenant logos." "Preserve the sign-out row as designed, along with all existing account functionality, permissions and authentication behaviour. Invitation states must accurately reflect existing data." Not taken: four cards, a profile page, two columns. Who sees whom is unchanged (94): an editor's name stands with the address, and Litljómi's accounts are not listed. The page waits for the website's address, the sidebar's own read shared within the request, beside its slower reads; the sidebar still streams it (105).
+
+### 113
+
+*Active. Items 1, 2 and 4 to 8 change what earlier decisions and the architecture say only once each is built (item 11); until then the earlier text binds as it stands.*
+
+113. **The product evaluation, and the rulings it changes (Einar, 2026-12-29).** Einar evaluated the 103 opportunities in `docs/opportunities.md`, where each disposition is recorded. "Pursue" means that an opportunity belongs in the product. It starts no work: "Do not begin implementation or change architectural decisions without my explicit authorization."
+
+    What this settles:
+    1. **Scheduling is reopened (§10.2).** An entry can be published and withdrawn at chosen times, set alone or together. "Ensure that editing a scheduled draft never silently cancels its schedule." What was scheduled is exactly what is published.
+    2. **Preview is widened (§7.5).** An unfinished draft can be previewed with its gaps marked; publishing stays as strict as it is. Someone without an account can be given a link to one entry, for seven days at most, which the editor can close. They see "the specific version intentionally shared with them, rather than automatically exposing every subsequent draft edit". "Ensure that expired or revoked previews never silently display published content." The site's token keeps its format and its ten minutes (96).
+    3. **Mail.** The CMS mails someone only about the outcome of something they started themselves, when they would otherwise miss it. Approved: a failed scheduled publication or withdrawal, a publish still unconfirmed after an hour and its resolution, a reviewer's answer, and a request received. "This does not authorize a general notification system." Any other mail is a new decision.
+    4. **Search** reaches the text of entries, files and actions (102.5, §10.2).
+    5. **„Tölfræði“** may change its wording and grouping, with no new figures (103.7).
+    6. **PDF documents** may have a field of their own, a page count and a check for a text layer (90). "Keep the existing exclusions regarding PDF viewers, thumbnails and page extraction. The presence of a text layer must not be represented as proof of accessibility."
+    7. **A replaced draft** is kept as one safety copy for a few days, a narrow exception to §10.2's rule against history inside a draft.
+    8. **Passwords** get a longer minimum for new ones and a check against known leaked ones, which changes 72's "no password rules". Einar approves the change to production's settings separately.
+    9. **Presence** is "informational presence only, without locking or real-time collaboration". §10.2 stands on both.
+    10. **Three initiatives of their own:** Editorial Intelligence & Assistance; Content Lifecycle & Freshness; and Data Resilience, Portability & Business Continuity. Their opportunities are kept, not rejected, and are planned there. Decision 56 on export stands until the third takes it up.
+    11. **The present rules hold until each change is built.** The architecture, its Guarantees included, is amended in the change that makes the new statement true.
 
 ### 112
 

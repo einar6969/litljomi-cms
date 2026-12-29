@@ -891,7 +891,7 @@ The platform admin has the read-only console, alerts by email and the CLI.
 
 Scheduled publishing · approval workflows and more roles · several languages per tenant · real-time collaboration · history inside a draft · changing a slug after publishing, and redirects · cropping per use · uploaded video, and documents other than PDF (decision 90) · full-text search · tenant self-service and web-based provisioning · branding of emails per tenant · copyable public file addresses · runtime-loaded modules, custom pages and tenant tables · more than one bundle per release · a separate artifact host outside Supabase · a database role of the worker's own · `pg_jsonschema` and GIN indexes · application data of any kind (§1.3).
 
-These are decisions, not gaps. Each is reopened when a client needs it.
+These are decisions, not gaps. Each is reopened when a client needs it. **Decision 113 has reopened three:** scheduled publishing, search in the text of entries, and one safety copy of a replaced draft. None is built, and this section holds until each is.
 
 ---
 

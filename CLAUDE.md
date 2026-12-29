@@ -28,7 +28,7 @@ The rest of the documentation describes and advises. The code, the migrations, t
 | How Supabase Auth, Vercel, mail, secrets and variables are set | [docs/environment.md](docs/environment.md) |
 | How to bring in a new client | [docs/onboarding.md](docs/onboarding.md) |
 | How the editor should look, read and move | [docs/design-system.md](docs/design-system.md) |
-| What the product could become: every known opportunity, each undecided until Einar sets its disposition | [docs/opportunities.md](docs/opportunities.md) |
+| What the product could become: every known opportunity, with Einar's disposition. "Pursue" means it belongs in the product and authorizes no work (decision 113) | [docs/opportunities.md](docs/opportunities.md) |
 | A client: its site, workspace, rules and model | `modules/<client>/README.md` |
 | Site analytics („Tölfræði“, Umami): how it works, and giving a tenant it | [docs/architecture.md](docs/architecture.md) §2.3; [docs/operations.md](docs/operations.md), section 11 |
 | The operator's commands and the import | [tools/cli/README.md](tools/cli/README.md) |

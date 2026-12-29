@@ -108,13 +108,13 @@ Known, and accepted or bounded. Not work unless something changes.
 
 Ideas and deferred work. Each starts only at Einar's word.
 
-**The wider inventory is [opportunities.md](opportunities.md):** 103 product opportunities from the discovery of 2026-12-28, every one undecided until Einar sets its disposition there. The rows below were named before it and keep their IDs. Some are also records there: links to other entries in rich text is WR-02, tags and folders (B5, B6) bear on MD-05, and an export (B12) on SV-07.
+**The wider inventory is [opportunities.md](opportunities.md):** 103 product opportunities from the discovery of 2026-12-28, evaluated by Einar on 2026-12-28 and 29. Its dispositions say what belongs in the product; none of them starts work (decision 113). The rows below were named before it and keep their IDs. Some are also records there: links to other entries in rich text is WR-02, tags and folders (B5, B6) were rejected in favour of MD-05 (NR-04), and an export (B12) on SV-07.
 
 | ID | What | Note |
 |---|---|---|
 | B3 | **A web-sized public copy of each image,** in place of the full-size one | The clients' sites resize what they show with Vercel's optimiser (DLD's since 2026-12-18), so page weight no longer calls for it; the full-size file is still public, without its metadata. Small leftovers: imported images last published before 2026-12-11 are served `no-cache`, and Storage marks its files `x-robots-tag: none`, which the resized copies don't carry. The design: `docs-1.0:docs/plans/media-library.md`, §7.2; the figures of 2026-12-11: `git show 23867f2d:docs/plans/media-delivery.md` |
 | B2 | A corrected caption or focal point reaching the site without a publish | Done: on for every tenant since 2026-12-27 (decision 107, stage 4b) |
-| B5, B6 | Tags and folders in the library | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
+| B5, B6 | Tags and folders in the library (rejected 2026-12-29 in favour of a view grouped by entry, MD-05) | The same design, §7. Documents (B4) are built for PDFs: decision 90 |
 | A5 | Moving a site to another address, or retiring it, without SQL | DLD's move to `dld.is` was one SQL statement, 2026-12-16: `git show 647cb3cf:docs/plans/dld-address.md` (its way back needs the old address, which is deleted) |
 | A9 | The editor in a second language | Only if a client asks |
 | — | Links to other entries in rich text, in the editor | The format has them |
