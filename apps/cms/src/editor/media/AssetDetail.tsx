@@ -280,16 +280,19 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
 
   const nameChanged = name.typed.trim() !== name.saved;
 
-  /** Renames the file; the files beside the panel are read again, to show it. */
-  const rename = async () => {
+  /** Renames the file; the files beside the panel are read again, to show it. `alone`: no text is saved after it. */
+  const rename = async (alone: boolean) => {
+    const sent = name.typed;
     setInFlight((n) => n + 1);
     try {
-      const result = await renameAssetAction(file.id, name.typed);
+      const result = await renameAssetAction(file.id, sent);
       if (result.ok) {
-        setName({ saved: result.name, typed: result.name });
+        // What was typed on while the name was on its way stays.
+        setName((n) => ({ saved: result.name, typed: n.typed === sent ? result.name : n.typed }));
         setNotice(null);
-        // A change of the details still on its way keeps its line.
-        setLast((l) => l ?? { version: null, undone: false });
+        // The line is this save's, said once all of it is saved; a change of the details still on its way
+        // to the site keeps its place in it.
+        if (alone) setLast((l) => ({ version: l?.version ?? null, undone: false }));
         router.refresh();
       } else setNotice(result.code === 'auth' ? 'auth' : 'updateError');
       return result.ok;
@@ -302,7 +305,7 @@ export function AssetDetail({ file, url: initialUrl, usage, originalHref, closeH
   };
 
   const saveForm = async () => {
-    if (nameChanged && !(await rename())) return;
+    if (nameChanged && !(await rename(changedTexts.length === 0))) return;
     if (changedTexts.length > 0) await saveTexts();
   };
 

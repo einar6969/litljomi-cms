@@ -185,7 +185,7 @@ export function ImageControls({ id, label, required, help, notices: given = [], 
     setNotice('uploading');
     try {
       const hash = anyway ? null : await hashOf(file);
-      const existing = hash === null ? null : await identicalFile(createBrowserEditorClient(), tenant.id, hash);
+      const existing = hash === null ? null : await identicalFile(createBrowserEditorClient(), tenant.id, hash, 'image');
       if (existing) {
         setNotice(null);
         setTwin({ file, existing });

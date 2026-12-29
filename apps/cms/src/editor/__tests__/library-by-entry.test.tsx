@@ -43,6 +43,13 @@ describe('loadLibraryByEntry', () => {
   it('shows an entry longer than the page as far as it was read, without a count', async () => {
     expect(await load(rows('a', 61))).toMatchObject({ entries: [['a', 60, false]], hasMore: true });
   });
+  it('shows more on every page, also where a long entry is not the first', async () => {
+    const all = [...rows('a', 59), ...rows('b', 70), ...rows('c', 3)];
+    const page = (n: number) => load(all.slice(0, n * LIBRARY_PAGE_SIZE + 1), n);
+    expect(await page(1)).toMatchObject({ entries: [['a', 59, true]], hasMore: true });
+    expect(await page(2)).toMatchObject({ entries: [['a', 59, true], ['b', 61, false]], hasMore: true });
+    expect(await page(3)).toMatchObject({ entries: [['a', 59, true], ['b', 70, true], ['c', 3, true]], hasMore: false });
+  });
 });
 
 describe('LibraryByEntry', () => {
@@ -80,6 +87,11 @@ describe('LibraryByEntry', () => {
     expect(new Set(ids).size).toBe(ids.length);
     for (const card of container.querySelectorAll('a[data-file-id]'))
       for (const id of card.getAttribute('aria-describedby')!.split(' ')) expect(card.querySelector(`[id="${id}"]`), id).not.toBeNull();
+  });
+  it('gives the focus to the first card of a file that was open as the page loaded', async () => {
+    await show('a');
+    await show(null);
+    expect(document.activeElement).toBe(container.querySelector('a[data-file-id="a"]'));
   });
   it('gives the focus back to the card that was opened, in its own entry', async () => {
     await show(null);

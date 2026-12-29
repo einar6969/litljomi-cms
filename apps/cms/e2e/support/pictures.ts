@@ -12,7 +12,8 @@ export function withComment(jpeg: Buffer, text: string): Buffer {
   return Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xfe]), length, comment, jpeg.subarray(2)]);
 }
 
-const RUGBRAUD = readFileSync(join(import.meta.dirname, '..', 'fixtures', 'rugbraud.jpg'));
+/** The fixture itself, as a public copy of it is: without any upload's comment. */
+export const RUGBRAUD = readFileSync(join(import.meta.dirname, '..', 'fixtures', 'rugbraud.jpg'));
 
 /** The fixture as a file no test or run has uploaded before; each call gives another. */
 export const rugbraud = (): Buffer => withComment(RUGBRAUD, randomUUID());

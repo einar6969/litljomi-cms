@@ -61,14 +61,19 @@ export function safeFilename(name: string, mime: FileMime): string {
 export const MAX_NAME_LENGTH = 200;
 
 /**
- * A file's name as the editors see it (MD-07): one line, without control characters or marks that turn
- * the reading direction, trimmed, at most `MAX_NAME_LENGTH` characters as the database counts them, or
+ * A text that came with a file, as one line: without control characters or marks that turn the reading
+ * direction, trimmed, and composed (NFC).
+ */
+export const cleanLine = (text: string): string =>
+  text.normalize('NFC').replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ').replace(/\s+/g, ' ').trim();
+
+/**
+ * A file's name as the editors see it (MD-07): one line (`cleanLine`), at most `MAX_NAME_LENGTH` characters as the database counts them, or
  * null when nothing is left. Composed (NFC): a Mac hands over „ö“ as two characters, which a search
  * for „ö“ would not find.
  */
 export function cleanName(name: string): string | null {
-  const line = name.normalize('NFC').replace(/[\p{Cc}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]+/gu, ' ').replace(/ {2,}/g, ' ').trim();
-  return [...line].slice(0, MAX_NAME_LENGTH).join('').trim() || null;
+  return [...cleanLine(name)].slice(0, MAX_NAME_LENGTH).join('').trim() || null;
 }
 
 export type PreparedUpload = { ok: true; assetId: string; filename: string; name: string | null; path: string } | { ok: false; reason: 'type' | 'size' };

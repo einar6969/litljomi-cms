@@ -1303,7 +1303,7 @@ export const is = {
       back: 'Til baka í safnið',
       // Phase V, increment 7 (MD-07), DRAFT: the name editors see, and the file's own beside it where they differ.
       name: 'Heiti',
-      nameHelp: 'Birtist aðeins hér í kerfinu. Slóð skrárinnar á vefnum breytist ekki.',
+      nameHelp: 'Heitið sem þið sjáið í kerfinu. Slóð skrárinnar á vefnum breytist ekki.',
       ownName: 'Skráarheiti',
       alt: 'Alt-texti',
       // Phase C WS2 (DRAFT, shortened): the default alt text's note.

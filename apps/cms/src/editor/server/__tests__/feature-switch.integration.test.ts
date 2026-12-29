@@ -5,7 +5,7 @@
 // otherwise, a refused question included.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { editorApiClient } from '../../../../../../tests/integration/src/clients.ts';
 import { TENANT } from '../../../../../../tests/integration/src/fixtures.ts';
 import { closeAll, ownerQuery } from '../../../../../../tests/integration/src/sql.ts';
@@ -13,6 +13,9 @@ import { t } from '@/i18n/is';
 import type { SupabaseClient as ApiClient } from '@/lib/supabase/types';
 import { AssetDetail, type AssetUse } from '../../media/AssetDetail';
 import { featureEnabled } from '../feature-switch';
+
+// The panel reads the files beside it again after a rename; rendered here alone, it has no router.
+vi.mock('next/navigation', async (importOriginal) => ({ ...(await importOriginal<typeof import('next/navigation')>()), useRouter: () => ({ refresh: () => {} }) }));
 
 const ASSET = '00000000-0000-4000-8000-0000000000a1';
 const LIVE: AssetUse[] = [{ entryId: ASSET, href: '/t/demo/news/x', title: 'Frétt', typeLabel: 'Fréttir', live: true, state: { label: t.library.usage.live, tone: 'ok' } }];

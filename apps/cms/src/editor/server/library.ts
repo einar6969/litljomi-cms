@@ -99,7 +99,8 @@ type UseRow = ListedFile & { entry_id: string; type: string; title: string | nul
  * The files the state lists under the entries that use them (MD-05, `api.asset_use_list`): a row per
  * entry and file, the entry changed last first, every page up to the state's. An entry whose files
  * go on past what was read waits for the next page, so that none is shown with some of its files
- * missing; an entry longer than that is shown as far as it was read, without a count.
+ * missing; one with a page's worth read already is shown as far as it was read, without a count, so
+ * that every page shows more than the one before.
  */
 export async function loadLibraryByEntry(
   client: SupabaseClient,
@@ -120,7 +121,7 @@ export async function loadLibraryByEntry(
   const next = read[rows.length]?.entry_id;
   const byEntry = new Map<string, UseRow[]>();
   for (const row of rows) byEntry.set(row.entry_id, [...(byEntry.get(row.entry_id) ?? []), row]);
-  if (next !== undefined && byEntry.size > 1) byEntry.delete(next);
+  if (next !== undefined && (byEntry.get(next)?.length ?? 0) < LIBRARY_PAGE_SIZE) byEntry.delete(next);
   const entries = [...byEntry].map(([entryId, files]) => ({ entryId, type: files[0]!.type, title: files[0]!.title, whole: entryId !== next, files }));
   return { entries, hasMore: read.length > rows.length, thumbUrls: await signThumbnails(client, entries.flatMap((e) => e.files)) };
 }

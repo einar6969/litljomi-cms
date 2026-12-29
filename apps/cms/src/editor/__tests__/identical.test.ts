@@ -28,6 +28,14 @@ describe('identicalFile', () => {
     await expect(identicalFile(client, 'tenant-1', 'h')).resolves.toEqual({ id: 'a1', filename: 'Rúgbrauð', defaultAlt: 'Brauð', caption: null, width: 8, height: 8, bytes: 3, thumbUrl: 'http://signed' });
     expect(calls).toEqual(expect.arrayContaining([['from', 'asset_list'], ['eq', 'tenant_id', 'tenant-1'], ['eq', 'sha256', 'h'], ['is', 'archived_at', null]]));
   });
+  it('answers only with a file of the kind asked for', async () => {
+    const { client, calls } = clientOf({ data: [], error: null });
+    await identicalFile(client, 't', 'h', 'image');
+    expect(calls).toContainEqual(['eq', 'kind', 'image']);
+    const any = clientOf({ data: [], error: null });
+    await identicalFile(any.client, 't', 'h');
+    expect(any.calls.some((c) => c[1] === 'kind')).toBe(false);
+  });
   it('is null for no file, and for an answer that failed: the upload then goes on', async () => {
     await expect(identicalFile(clientOf({ data: [], error: null }).client, 't', 'h')).resolves.toBeNull();
     await expect(identicalFile(clientOf({ data: null, error: { code: '500' } }).client, 't', 'h')).resolves.toBeNull();

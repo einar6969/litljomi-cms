@@ -17,17 +17,20 @@ export async function hashOf(file: Blob): Promise<string | null> {
   }
 }
 
-/** The tenant's file with this hash, the newest if there are several, or null: none outside the trash, or no answer. */
-export async function identicalFile(client: SupabaseClient, tenantId: string, hash: string): Promise<PickerFile | null> {
+/**
+ * The tenant's file with this hash, the newest if there are several, or null: none outside the trash, or no
+ * answer. `kind`: the only kind the place takes. A PDF that calls itself a picture is a PDF in the library,
+ * and is left to the server to refuse.
+ */
+export async function identicalFile(client: SupabaseClient, tenantId: string, hash: string, kind?: 'image' | 'document'): Promise<PickerFile | null> {
   try {
-    const { data, error } = await client
+    const files = client
       .from('asset_list')
       .select('id, filename:name, default_alt, caption, width, height, bytes, thumb_path')
       .eq('tenant_id', tenantId)
       .eq('sha256', hash)
-      .is('archived_at', null)
-      .order('created_at', { ascending: false })
-      .limit(1);
+      .is('archived_at', null);
+    const { data, error } = await (kind ? files.eq('kind', kind) : files).order('created_at', { ascending: false }).limit(1);
     const row = (data ?? [])[0] as unknown as
       | { id: string; filename: string; default_alt: string | null; caption: string | null; width: number | null; height: number | null; bytes: number; thumb_path: string | null }
       | undefined;

@@ -342,3 +342,18 @@ it('keeps a PDF without text on the list once it has arrived, until it is taken 
   h.queue.remove(h.queue.snapshot().items[0]!.key);
   expect(h.queue.snapshot().items).toEqual([]);
 });
+
+it('counts a file that arrived and was taken off the list before the batch ended', async () => {
+  const h = harness();
+  h.queue.add([file('a.jpg'), file('b.jpg')]);
+  await flush();
+  await h.finish('a.jpg', 'ok', { ok: true, scanned: true });
+  h.queue.remove(h.queue.snapshot().items.find((i) => i.name === 'a.jpg')!.key);
+  expect(h.queue.snapshot().progress).toEqual({ done: 1, total: 2 });
+  await h.finish('b.jpg', 'error');
+  expect(h.queue.snapshot().result).toEqual({ done: 1, failed: 1, identical: 0 });
+  // The next batch starts from nothing.
+  h.queue.add([file('c.jpg')]);
+  await flush();
+  expect(h.queue.snapshot().progress).toEqual({ done: 0, total: 1 });
+});

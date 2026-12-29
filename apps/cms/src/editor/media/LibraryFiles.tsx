@@ -46,6 +46,8 @@ type Props = {
   badges?: ReadonlyMap<string, Badge>;
   /** One of several lists on the page, in which a file may be more than once (LibraryByEntry): what tells its ids apart. */
   group?: string;
+  /** Among several lists: this one takes the focus back from a file that was open when the page loaded. */
+  reopened?: boolean;
 };
 
 /**
@@ -97,12 +99,13 @@ function Pick({ file, selection, tabIndex, onFocus }: { file: LibraryFile; selec
  * a pointer a checkbox shows on hover and focus, and on every card once one is ticked; on a touch
  * screen it always shows (app/styles). When a file's details close, focus goes back to its card.
  */
-export function LibraryFiles({ view, files, activeId, selection, badges, group }: Props) {
+export function LibraryFiles({ view, files, activeId, selection, badges, group, reopened = false }: Props) {
   const idOf = (file: LibraryFile, part: string) => `file-${group ? `${group}-` : ''}${file.id}-${part}`;
   const list = useRef<HTMLElement>(null);
   const opened = useRef(activeId);
-  // Among several lists, the one whose card was opened is the one that takes the focus back.
-  const visited = useRef(group === undefined);
+  // Among several lists, the one whose card was opened is the one that takes the focus back; for a file
+  // that was open when the page loaded, the first list that has it.
+  const visited = useRef(group === undefined || reopened);
   const activeIndex = Math.max(0, files.findIndex((f) => f.id === activeId));
   const [current, setCurrent] = useState(activeIndex);
 

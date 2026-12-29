@@ -292,7 +292,14 @@ test('a file the library already has is found at once, a file is renamed, and th
     }
   });
 
-  await test.step('by entry: the file stands under the news that uses it', async () => {
+  await test.step('by entry: the file stands under the news that uses it, found by its title too', async () => {
+    // No file is named after the news. By entry the tabs count nothing: the sections do.
+    const all = page.getByRole('navigation', { name: t.library.filter.label }).getByRole('link', { name: new RegExp(`^${t.entries.filter.all}`) });
+    await page.goto(`/t/labak/assets?q=${encodeURIComponent(`Bollufrétt ${token}`)}`);
+    await expect(all).toHaveAccessibleName(`${t.entries.filter.all} 0`);
+    await page.getByRole('link', { name: t.library.view.entries }).click();
+    await expect(page.getByRole('region', { name: `Bollufrétt ${token}` })).toBeVisible();
+    await expect(all).toHaveAccessibleName(t.entries.filter.all);
     await page.goto(`/t/labak/assets?q=${token}`);
     await page.getByRole('link', { name: t.library.view.entries }).click();
     await expect(page).toHaveURL(/view=entries/);

@@ -21,7 +21,7 @@ import { createNews } from './support/editor';
 import { apiRows, editorHeadersOf, entryDetail, type EditorHeaders } from './support/editor-api';
 import { requireLoopback, SUPABASE_URL } from './support/local';
 import { unpublishFromBar } from './support/entry-bar';
-import { rugbraud } from './support/pictures';
+import { RUGBRAUD, rugbraud } from './support/pictures';
 import { sessionState } from './support/session';
 import { expect, newLoopbackContext, test } from './support/test';
 
@@ -178,7 +178,8 @@ test('a rich-text field with images: insert, alt text, replace and remove, then 
     // The public copy (§5.6): the worker copied the file to media-public at publish.
     const copy = await fetch(requireLoopback(src), { redirect: 'error' });
     expect(copy.status).toBe(200);
-    expect(Buffer.from(await copy.arrayBuffer()).equals(rugbraud())).toBe(true);
+    // Without what the upload's own comment said (decision 82): the picture as it was before one was added.
+    expect(Buffer.from(await copy.arrayBuffer()).equals(RUGBRAUD)).toBe(true);
     // The demo site renders the projection with the renderer's RichText.
     const site = await fetch(requireLoopback(`${DEMO_SITE_URL}/events/${slug}`), { redirect: 'manual', cache: 'no-store' });
     expect(site.status).toBe(200);

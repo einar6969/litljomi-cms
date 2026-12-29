@@ -175,6 +175,30 @@ describe('AssetDetail', () => {
     expect($('[data-testid="asset-own-name"]')).toBeNull();
   });
 
+  it('keeps what is typed on in the name while it is saved', async () => {
+    let answer = (_: unknown) => {};
+    actions.renameAssetAction.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    await render(detail());
+    await type($<HTMLInputElement>('#asset-name')!, 'Nýtt');
+    await act(async () => button(t.library.detail.save).click());
+    await type($<HTMLInputElement>('#asset-name')!, 'Nýtt heiti');
+    await act(async () => answer({ ok: true, name: 'Nýtt' }));
+    expect($('[data-testid="asset-filename"]')?.textContent).toBe('Nýtt');
+    expect($<HTMLInputElement>('#asset-name')!.value).toBe('Nýtt heiti');
+    expect(button(t.library.detail.save).disabled).toBe(false);
+  });
+
+  it('does not say „Vistað“ when the name was saved and the texts were refused', async () => {
+    actions.renameAssetAction.mockResolvedValue({ ok: true, name: 'Nýtt' });
+    actions.saveAssetDetailsAction.mockResolvedValue({ ok: false, code: 'error' });
+    await render(detail());
+    await type($<HTMLInputElement>('#asset-name')!, 'Nýtt');
+    await type($<HTMLTextAreaElement>('#asset-caption')!, 'Nýbakað');
+    await act(async () => button(t.library.detail.save).click());
+    expect($('[role="alert"]')?.textContent).toBe(t.editor.image.updateError);
+    expect($('[data-testid="asset-line"]')?.textContent ?? '').toBe('');
+  });
+
   it('keeps a typed name whose save fails, says why, and does not go on to the texts', async () => {
     actions.renameAssetAction.mockResolvedValue({ ok: false, code: 'error' });
     await render(detail());
@@ -427,6 +451,11 @@ describe('AssetDetail, stage 6: the line (I) and the undo beside the field (U2)'
     expect(undo('caption')).toBeNull();
     expect(line()).toBe(t.library.undo.undone);
     expect(document.activeElement).toBe($('#asset-caption'));
+    // A rename after it is a save, and says so.
+    actions.renameAssetAction.mockResolvedValue({ ok: true, name: 'Nýtt' });
+    await type($<HTMLInputElement>('#asset-name')!, 'Nýtt');
+    await act(async () => button(t.library.detail.save).click());
+    expect(line()).toBe(t.editor.saved);
     // The credit's undo goes on, guarded by the undo's version.
     await act(async () => undo('credit')!.click());
     expect(actions.restoreAssetDetailsAction).toHaveBeenLastCalledWith(ASSET, 4, { focal: null, defaultAlt: 'Brauð', caption: null, credit: 'Þóra' });

@@ -146,6 +146,12 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const chosen = useRef<File[]>([]);
   const fileOfPath = useRef(new Map<string, File>());
   const idOfFile = useRef(new Map<File, string>());
+  /** The default alt text each upload's registration answered: a file can be chosen before a list that has it is read. */
+  const registeredAlt = useRef(new Map<string, string | null>());
+  const defaultAltOf = (id: string): string | null => {
+    const file = known.current.get(id);
+    return file ? file.defaultAlt : (registeredAlt.current.get(id) ?? null);
+  };
   const arrived = useRef(() => {});
   arrived.current = () => {
     const ids = chosen.current.flatMap((f) => (idOfFile.current.has(f) ? [idOfFile.current.get(f)!] : []));
@@ -184,12 +190,13 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
         register: async (prepared) => {
           const result = await registerAssetAction(tenant.slug, prepared.assetId, prepared.path, prepared.filename, prepared.name);
           const file = fileOfPath.current.get(prepared.path);
+          if (result.ok) registeredAlt.current.set(result.assetId, result.defaultAlt);
           if (result.ok && file) idOfFile.current.set(file, result.assetId);
           return result;
         },
         hash: hashOf,
         identical: async (hash) => {
-          const file = await identicalFile(client, tenant.id, hash);
+          const file = await identicalFile(client, tenant.id, hash, documents ? 'document' : 'image');
           if (file) known.current.set(file.id, file);
           return file;
         },
@@ -229,7 +236,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   /** The file as the form receives it; an image the pane showed carries the alt text it left. */
   const picked = (id: string): PickedFile => {
     const file = known.current.get(id);
-    const base: PickedFile = { id, defaultAlt: file?.defaultAlt ?? null, ...(documents && file ? { filename: file.filename } : {}) };
+    const base: PickedFile = { id, defaultAlt: defaultAltOf(id), ...(documents && file ? { filename: file.filename } : {}) };
     if (documents) return base;
     // With the file's own caption where it has one: an image put into a text starts from it (MD-06).
     return { ...base, alt: altOf(id), ...(file?.caption ? { caption: file.caption } : {}) };
@@ -303,7 +310,7 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   const inDetails = phone && detailsAsked && paneFile !== null;
   detailsOpen.current = inDetails;
   /** This use's alt text for a chosen image: as typed here, else as it starts. */
-  const altOf = (id: string) => alts.get(id) ?? startingAlt({ defaultAlt: known.current.get(id)?.defaultAlt ?? null }, currentAlt);
+  const altOf = (id: string) => alts.get(id) ?? startingAlt({ defaultAlt: defaultAltOf(id) }, currentAlt);
   const withoutAlt = documents ? 0 : selected.filter((id) => altOf(id).trim() === '').length;
 
   // Back from the details, the bar that opened them takes the focus.

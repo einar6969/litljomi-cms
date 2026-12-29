@@ -1,6 +1,7 @@
 import 'server-only';
 import sharp from 'sharp';
 import { MAX_ALT_LENGTH } from '../media/asset-metadata';
+import { cleanLine } from '../upload';
 
 // The alt text a picture's file carries, read at upload (MD-09, decision 116.2). One field only: IPTC's
 // "Alt Text (Accessibility)", which is made for it and lives in XMP. A caption, a title, a description, a
@@ -51,7 +52,7 @@ export function altTextOfXmp(xmp: string): string | null {
     const language = /xml:lang\s{0,8}=\s{0,8}["']([\w-]{1,35})["']/.exec(item.inner.slice(0, Math.min(tag, 200)))?.[1] ?? 'x-default';
     const inner = item.inner.slice(tag + 1);
     // Markup inside the text is not a text.
-    const text = inner.includes('<') ? '' : decode(inner).replace(/\s+/g, ' ').trim();
+    const text = inner.includes('<') ? '' : cleanLine(decode(inner));
     if (text !== '') texts.push({ language: language.toLowerCase(), text });
   }
   const chosen = texts.find((t) => t.language === 'is' || t.language.startsWith('is-')) ?? texts.find((t) => t.language === 'x-default') ?? texts[0];

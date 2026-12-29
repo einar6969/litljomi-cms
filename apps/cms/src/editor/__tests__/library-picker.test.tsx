@@ -355,6 +355,20 @@ describe('LibraryPicker', () => {
     expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' }]);
   });
 
+  it("hands an uploaded picture over with its file's own alt text, also before a list that has it is read (decision 116.2)", async () => {
+    const { onPick } = await open('one');
+    const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+    mocks.uploadWithProgress.mockResolvedValue('ok');
+    mocks.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId, defaultAlt: 'Úr skránni' }));
+    // The list is asked for again, and does not answer.
+    mocks.pickerFilesAction.mockReturnValue(new Promise(() => {}));
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([new Uint8Array(64)], 'a.png', { type: 'image/png' })] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    await until(() => expect(dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.disabled).toBe(false));
+    await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+    expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: 'Úr skránni', alt: 'Úr skránni' }]);
+  });
+
   it.each(['one', 'many'] as const)("on a phone, an upload that finishes while an image's details are open leaves them, the search and the typed text as they were (%s)", async (mode) => {
     const phone = vi.fn((query: string) => ({ matches: query === '(max-width: 767px)', addEventListener: vi.fn(), removeEventListener: vi.fn() }));
     vi.stubGlobal('matchMedia', phone);

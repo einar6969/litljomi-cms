@@ -34,6 +34,10 @@ describe('altTextOfXmp', () => {
     expect(altTextOfXmp(xmp(alt(li('Brauð'))).replace('iptc.org', 'example.com'))).toBeNull();
     expect(altTextOfXmp('')).toBeNull();
   });
+  it('leaves out control characters and marks that turn the reading direction', () => {
+    expect(altTextOfXmp(xmp(alt(li('Brauð\u0000 á &#x202E;borði'))))).toBe('Brauð á borði');
+    expect(altTextOfXmp(xmp(alt(li('\u0000'))))).toBeNull();
+  });
   it('reads a hostile packet in linear time', () => {
     const started = performance.now();
     altTextOfXmp(xmp(`<Iptc4xmpCore:AltTextAccessibility>${'<rdf:li'.repeat(140_000)}`));

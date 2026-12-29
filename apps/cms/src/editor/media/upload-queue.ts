@@ -112,6 +112,8 @@ export class UploadQueue {
   private dropped = 0;
   /** The entries of the current batch (by key), including the ones that failed. */
   private batch = new Set<number>();
+  /** Files of the current batch that arrived and were taken off the list before it ended: they count all the same. */
+  private takenOff = 0;
   /** The files on their way, by hash: each settles once its file has arrived or not. */
   private readonly onTheWay = new Map<string, Promise<void>>();
   private result: QueueSnapshot['result'] = null;
@@ -124,7 +126,7 @@ export class UploadQueue {
       items: this.entries.map(({ key, file, state, progress, reason, identical, scanned }) => ({ key, name: file.name, state, progress, reason, identical, scanned })),
       signedOut: this.signedOut,
       dropped: this.dropped,
-      progress: { done: batch.filter((e) => e.state === 'done').length, total: this.batch.size },
+      progress: { done: batch.filter((e) => e.state === 'done').length + this.takenOff, total: this.batch.size },
       result: this.result,
     };
   }
@@ -178,7 +180,9 @@ export class UploadQueue {
     const entry = this.entries.find((e) => e.key === key);
     if (!entry || entry.state === 'uploading' || entry.state === 'processing') return;
     this.entries = this.entries.filter((e) => e !== entry);
-    this.batch.delete(key);
+    // One that has arrived is in the library, listed or not: the batch still has it.
+    if (entry.state === 'done' && this.batch.has(key)) this.takenOff += 1;
+    else this.batch.delete(key);
     this.changed();
     this.pump();
   }
@@ -275,9 +279,10 @@ export class UploadQueue {
   private endBatchIfIdle(): void {
     if (this.batch.size === 0 || this.running > 0 || this.entries.some((e) => e.state === 'waiting' && this.batch.has(e.key))) return;
     const batch = this.entries.filter((e) => this.batch.has(e.key));
-    const result = { done: batch.filter((e) => e.state === 'done').length, failed: batch.filter((e) => e.state === 'failed').length, identical: batch.filter((e) => e.state === 'identical').length };
+    const result = { done: batch.filter((e) => e.state === 'done').length + this.takenOff, failed: batch.filter((e) => e.state === 'failed').length, identical: batch.filter((e) => e.state === 'identical').length };
     this.entries = this.entries.filter((e) => e.state !== 'done' || e.scanned);
     this.batch.clear();
+    this.takenOff = 0;
     this.result = result;
     this.changed();
     this.deps.onBatchEnd?.(result);

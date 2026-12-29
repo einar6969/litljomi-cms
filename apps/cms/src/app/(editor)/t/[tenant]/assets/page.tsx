@@ -82,7 +82,9 @@ export default async function LibraryPage({ params, searchParams }: Props) {
     loadLibrarySummary(client, tenant.id),
     byEntry ? loadLibraryByEntry(client, tenant.id, state) : loadLibraryFiles(client, tenant.id, state),
     state.file === null ? null : loadLibraryFile(client, tenant.id, state.file),
-    countLibraryFiles(client, tenant.id, state.q, tabFilters),
+    // By entry, a search also finds a file by its entry's title and a file stands under each of its
+    // entries, which a count of files does not follow: the tabs then have none, the sections their own.
+    byEntry ? tabFilters.map(() => null) : countLibraryFiles(client, tenant.id, state.q, tabFilters),
     featureEnabled(client, 'shared_releases', tenant.id),
     state.file === null ? false : featureEnabled(client, 'asset_undo', tenant.id),
     readFilePublication(client, tenant.id).catch(() => null),

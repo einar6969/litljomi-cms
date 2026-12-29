@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { t } from '@/i18n/is';
 import { LibraryFiles, type LibraryFile } from './LibraryFiles';
 import { filesLine } from './library-format';
@@ -28,6 +28,8 @@ const NO_ROWS: FileRow[] = [];
  */
 export function LibraryByEntry({ entries, activeId, publication }: Props) {
   const badges = useLibraryBadges(publication?.tenantId ?? null, publication?.rows ?? NO_ROWS);
+  // The file open as the page loaded: no card was opened for it, so its first one takes the focus back.
+  const [first] = useState(() => (activeId === null ? undefined : entries.find((entry) => entry.files.some((file) => file.id === activeId))?.entryId));
   return (
     <div className="lib-entries" data-testid="library-entries">
       {entries.map((entry) => (
@@ -38,7 +40,7 @@ export function LibraryByEntry({ entries, activeId, publication }: Props) {
             </h2>
             <span className="help">{[entry.typeLabel, entry.count === null ? null : filesLine(entry.count)].filter(Boolean).join(' · ')}</span>
           </div>
-          <LibraryFiles view="grid" files={entry.files} activeId={activeId} badges={badges} group={entry.entryId} />
+          <LibraryFiles view="grid" files={entry.files} activeId={activeId} badges={badges} group={entry.entryId} reopened={entry.entryId === first} />
         </section>
       ))}
     </div>
