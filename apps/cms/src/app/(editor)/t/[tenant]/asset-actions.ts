@@ -118,9 +118,9 @@ export async function registerAssetAction(tenantSlug: string, assetId: string, p
       p_sha256: image.sha256,
     });
     if (result.error) {
-      const code = authOrError(result);
-      if (code !== 'auth') recordFriction(client, 'upload_rejected', 'other');
-      return { ok: false, code };
+      // Only what the database itself refused: a service that failed refused nothing.
+      if (result.error.code === 'P0001') recordFriction(client, 'upload_rejected', 'other');
+      return { ok: false, code: authOrError(result) };
     }
     // A PDF has no thumbnail (no page is drawn); the library shows a document's own symbol.
     if (!pdf) {

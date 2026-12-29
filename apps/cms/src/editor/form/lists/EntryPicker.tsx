@@ -10,6 +10,7 @@ import { Dialog } from '@/ui/Dialog';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import { SearchField } from '@/ui/SearchField';
+import { MAX_QUERY_LENGTH } from '../../entry-list-filter';
 import { useEditorTenant } from '../tenant-context';
 import { fill } from './list-items';
 import { hasPictures, sharedTitles } from './reference-cards';
@@ -55,13 +56,15 @@ export function EntryPicker({ title, sub, words, types, loaded, taken, room, onP
   const list = useRef<HTMLUListElement>(null);
   const { options, facets, truncated } = loaded;
   const { found, searching, failure, retry, more, capped } = useEntrySearch(tenant.slug, types, loaded, query, facet);
-  const shared = useMemo(() => sharedTitles(truncated ? found : options), [truncated, found, options]);
-  const pictured = hasPictures(options);
+  const judged = truncated ? found : options;
+  const shared = useMemo(() => sharedTitles(judged), [judged]);
+  const pictured = hasPictures(judged);
   const one = room === 1;
   const picked = chosen[0];
   const isTaken = (id: string) => taken.includes(id);
 
   // „Sýna fleiri“ goes on from the first entry it brings: the button may be gone, and the focus with it.
+  // Not once another question is asked: the focus is then where that is typed or chosen.
   const from = useRef<number | null>(null);
   useEffect(() => {
     if (from.current === null || searching || failure !== null) return;
@@ -118,8 +121,10 @@ export function EntryPicker({ title, sub, words, types, loaded, taken, room, onP
               data-autofocus="pointer"
               label={words.search}
               placeholder={words.search}
+              maxLength={MAX_QUERY_LENGTH}
               value={query}
               onChange={(e) => {
+                from.current = null;
                 setQuery(e.target.value);
                 setAt(0);
               }}
@@ -130,6 +135,7 @@ export function EntryPicker({ title, sub, words, types, loaded, taken, room, onP
                 aria-label={t.editor.cards.facet}
                 value={facet}
                 onChange={(e) => {
+                  from.current = null;
                   setFacet(e.target.value);
                   setAt(0);
                 }}
@@ -160,7 +166,8 @@ export function EntryPicker({ title, sub, words, types, loaded, taken, room, onP
                   {searching ? t.editor.reference.loading : ''}
                 </p>
               ) : null}
-              <p className="help" role="note" hidden={found.length > 0 || searching || failure !== null}>
+              {/* A category is narrowed once more after the database's own limit: there may be some on a later page. */}
+              <p className="help" role="note" hidden={found.length > 0 || searching || failure !== null || more !== null}>
                 {words.none}
               </p>
               <ul ref={list} role="listbox" aria-label={title} aria-busy={searching || undefined} aria-multiselectable={one ? undefined : true} className="entry-grid" data-plain={pictured ? undefined : ''} onKeyDown={(e) => onKeyDown(e, close)}>

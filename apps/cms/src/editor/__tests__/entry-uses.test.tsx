@@ -12,6 +12,10 @@ vi.mock('@/modules/registry', () => ({
   getModule: () => ({ structure: [{ type: 'news', label: 'Fréttir' }, { type: 'home', label: 'Forsíða', singleton: true }] }),
 }));
 
+// The browser's own client, with which a question reads them again.
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/supabase/browser', () => ({ createBrowserEditorClient: () => ({ rpc }) }));
+
 const { readEntryUses } = await import('../server/entry-uses');
 const { EntryUses, UsesLine } = await import('../form/EntryUses');
 type EntryUse = NonNullable<Awaited<ReturnType<typeof readEntryUses>>>[number];
@@ -33,6 +37,7 @@ afterEach(async () => {
   await act(async () => root.unmount());
   container.remove();
   vi.restoreAllMocks();
+  rpc.mockReset();
 });
 
 const client = (answer: unknown) => ({ rpc: vi.fn(async () => answer) }) as unknown as SupabaseClient;
@@ -98,6 +103,9 @@ describe('EntryUses', () => {
     await act(async () => more.click());
     expect(container.querySelectorAll('li')).toHaveLength(11);
     expect(container.querySelector('button')).toBeNull();
+    // The button is gone: the focus is on the first row it brought.
+    await act(async () => void (await new Promise((resolve) => requestAnimationFrame(resolve))));
+    expect(document.activeElement).toBe(container.querySelectorAll('li a')[8]);
   });
 
   it('is no card when nothing refers here, and a line when it could not be read', async () => {
@@ -110,21 +118,51 @@ describe('EntryUses', () => {
 });
 
 describe('UsesLine', () => {
+  const answer = (rows: unknown, error: unknown = null) => rpc.mockResolvedValueOnce({ data: rows, error });
+  const rowsOf = (n: number) => Array.from({ length: n }, (_, i) => ({ entry_id: id(i + 1), type: 'news', title: null, where: 'draft' }));
+
   it.each([
     [1, '1 færsla vísar í þessa.'],
     [2, '2 færslur vísa í þessa.'],
     [11, '11 færslur vísa í þessa.'],
     [21, '21 færsla vísar í þessa.'],
   ])('counts %i', async (n, words) => {
-    await show(<UsesLine uses={Array.from({ length: n }, (_, i) => use(i + 1))} />);
+    answer(rowsOf(n));
+    await show(<UsesLine entryId={ME} />);
+    expect(rpc).toHaveBeenCalledExactlyOnceWith('entry_uses', { p_entry_id: ME });
     expect(container.textContent).toBe(words);
   });
-  it('says nothing for none or when not asked, and that it does not know when the read failed', async () => {
-    await show(<UsesLine uses={[]} />);
+
+  it('counts an entry once, whichever of its versions refers here, and never the entry itself', async () => {
+    answer([...rowsOf(2), { entry_id: id(1), type: 'news', title: null, where: 'published' }, { entry_id: ME, type: 'news', title: null, where: 'draft' }]);
+    await show(<UsesLine entryId={ME} />);
+    expect(container.textContent).toBe('2 færslur vísa í þessa.');
+  });
+
+  it('says nothing until the answer comes, and then says it politely', async () => {
+    let come: (value: unknown) => void = () => undefined;
+    rpc.mockReturnValueOnce(new Promise((resolve) => (come = resolve)));
+    await show(<UsesLine entryId={ME} />);
     expect(container.textContent).toBe('');
-    await show(<UsesLine uses={undefined} />);
-    expect(container.textContent).toBe('');
-    await show(<UsesLine uses={null} />);
-    expect(container.textContent).toBe(u.failed);
+    const region = container.querySelector('[aria-live="polite"]');
+    expect(region).not.toBeNull();
+    await act(async () => come({ data: rowsOf(1), error: null }));
+    expect(region!.textContent).toBe('1 færsla vísar í þessa.');
+  });
+
+  it('says nothing for none, nor when the read fails, answers something else or throws', async () => {
+    const answers = [
+      () => answer([]),
+      () => answer(null, { code: 'P0001' }),
+      () => answer(null),
+      () => answer([{ type: 'news' }]),
+      () => rpc.mockRejectedValueOnce(new Error('offline')),
+    ];
+    for (const [i, next] of answers.entries()) {
+      next();
+      await show(<UsesLine key={i} entryId={ME} />);
+      expect(container.textContent).toBe('');
+    }
+    expect(rpc).toHaveBeenCalledTimes(answers.length);
   });
 });

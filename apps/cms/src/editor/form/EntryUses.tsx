@@ -1,10 +1,11 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { t } from '@/i18n/is';
 import { Button } from '@/ui/Button';
 import type { EntryUse } from '../server/entry-uses';
+import { loadUsesCount } from './uses-loader';
 
 /** How many entries the card shows before „Sýna allar“. */
 const FIRST = 8;
@@ -59,13 +60,24 @@ export function EntryUses({ uses }: { uses: readonly EntryUse[] | null }) {
 }
 
 /**
- * The line „Taka af vef“ and „Eyða færslu“ add to their question when other entries refer to this
- * one, or when that could not be read. Nothing when none do, or where the page didn't ask.
+ * The line „Taka af vef“ and „Eyða færslu“ add to their question when other entries refer to this one:
+ * how many do now, read as the question opens, since a colleague may have changed that since the page was
+ * read. Nothing until the answer comes, when none do, or when it can't be read.
  */
-export function UsesLine({ uses }: { uses: readonly EntryUse[] | null | undefined }) {
+export function UsesLine({ entryId }: { entryId: string }) {
   const u = t.entries.uses;
-  if (uses === undefined || uses?.length === 0) return null;
-  if (uses === null) return <p>{u.failed}</p>;
-  const n = uses.length;
-  return <p>{(n % 10 === 1 && n % 100 !== 11 ? u.askOne : u.askMany).replace('{n}', String(n))}</p>;
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let live = true;
+    void loadUsesCount(entryId).then((count) => live && setN(count ?? 0));
+    return () => {
+      live = false;
+    };
+  }, [entryId]);
+  // There from the start, so that what comes into it is read out; empty, it takes no room in the question.
+  return (
+    <p aria-live="polite" className="empty:-mt-4">
+      {n === 0 ? null : (n % 10 === 1 && n % 100 !== 11 ? u.askOne : u.askMany).replace('{n}', String(n))}
+    </p>
+  );
 }

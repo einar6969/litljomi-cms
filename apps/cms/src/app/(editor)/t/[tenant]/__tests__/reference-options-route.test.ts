@@ -90,6 +90,43 @@ describe('the reference-options route', () => {
     expect(refs.calls).toEqual([['eq', 'tenant_id', TENANT_ID], ['in', 'type', ['project']], ['in', 'path', [media]], ['limit', 1000]]);
   });
 
+  describe('the pictures of a searched page', () => {
+    const media = '$."images"[0]."value"';
+    const refs = () => state.queries.filter((q) => q.table === 'draft_asset_refs').map((q) => q.calls);
+    const byIds = (ids: string[]) => [['eq', 'tenant_id', TENANT_ID], ['in', 'type', ['project']], ['in', 'path', [media]], ['in', 'entry_id', ids], ['limit', 1000]];
+    beforeEach(() => {
+      state.tenant = { data: { id: TENANT_ID, slug: 'dld', name: 'DLD', status: 'active' } };
+      state.list = { data: [1, 2].map((n) => ({ ...row(n), type: 'project', preview_detail: n === 1 ? 'Hönnun' : 'Vöruhönnun' })) };
+      state.refs = { data: [{ entry_id: row(1).id, asset_id: 'a1', type: 'project', path: media }] };
+    });
+
+    it.each([
+      ['a search', '&q=a', [row(1).id, row(2).id]],
+      ['a later page', '&page=2', [row(1).id, row(2).id]],
+      ['a category, for those it keeps', `&facet=${encodeURIComponent('Hönnun')}`, [row(1).id]],
+    ])('are read by the ids it found: %s', async (_name, ask, ids) => {
+      const body = (await (await get('project', 'dld', ask)).json()) as { options: { media: string | null }[] };
+      expect(refs()).toEqual([byIds(ids)]);
+      expect(body.options[0]!.media).toBe('a1');
+    });
+
+    it('are asked for 200 at a time, and not at all when nothing is found', async () => {
+      state.list = { data: Array.from({ length: 450 }, (_, i) => ({ ...row(i), type: 'project' })) };
+      await get('project', 'dld', '&page=3');
+      expect(refs().map((calls) => (calls.find(([, column]) => column === 'entry_id')![2] as string[]).length)).toEqual([200, 200, 50]);
+      state.queries = [];
+      state.list = { data: [] };
+      await get('project', 'dld', '&q=ekkert');
+      expect(refs()).toEqual([]);
+    });
+
+    it('are read by id for the first page too, when the type has more than one read gives', async () => {
+      state.refs = { data: Array.from({ length: 1000 }, (_, i) => ({ entry_id: row(5000 + i).id, asset_id: 'x', type: 'project', path: media })) };
+      await get('project', 'dld');
+      expect(refs().map((calls) => calls.some(([, column]) => column === 'entry_id'))).toEqual([false, true]);
+    });
+  });
+
   it('lists the entries without pictures when those cannot be read', async () => {
     state.tenant = { data: { id: TENANT_ID, slug: 'dld', name: 'DLD', status: 'active' } };
     state.list = { data: [{ ...row(1), type: 'project' }] };

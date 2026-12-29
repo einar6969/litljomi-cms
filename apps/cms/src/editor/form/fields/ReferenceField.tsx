@@ -29,7 +29,11 @@ export function ReferenceField({ id, label, required, value, onChange, to = [], 
   const words = given ?? t.editor.cards.words;
   const ref = refOf(value);
   const { loaded, failure, retry, keep } = useReferenceOptions(to, [ref]);
-  const shared = useMemo(() => sharedTitles(loaded?.options ?? []), [loaded]);
+  // Judged with the entry held from past the first page.
+  const [shared, pictured] = useMemo(() => {
+    const known = [...(loaded?.byId.values() ?? [])];
+    return [sharedTitles(known), hasPictures(known)];
+  }, [loaded]);
   const [picking, setPicking] = useState(false);
   // One button, whether the field is empty or not, so the focus stays on it as that changes.
   const button = useRef<HTMLButtonElement>(null);
@@ -69,7 +73,7 @@ export function ReferenceField({ id, label, required, value, onChange, to = [], 
             </>
           ) : (
             <>
-              {chosen && hasPictures(loaded!.options) ? (
+              {chosen && pictured ? (
                 <span className="refc-picture">
                   <AssetCrop tenantSlug={tenant.slug} id={chosen.media ?? null} ratio={CARD_RATIO} />
                 </span>
