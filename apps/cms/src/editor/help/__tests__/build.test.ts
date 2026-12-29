@@ -1,4 +1,4 @@
-import { defineModule, defineType, HELP_TOPICS, image, list, richText, text, type ContentType, type HelpTopic, type ModuleManifest } from '@litljomi/cms-schema';
+import { defineModule, defineType, HELP_TOPICS, image, list, richText, structureItems, text, type ContentType, type HelpTopic, type ModuleManifest } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import { helpText, type HelpWhen } from '@/i18n/help';
 import { is, PASSWORD_MIN_LENGTH } from '@/i18n/is';
@@ -103,6 +103,24 @@ describe('which lines of a task are said', () => {
     expect(task(buildHelp(news, ON), 'writing').lines.join(' ')).toContain(`„${is.entries.new}“`);
     expect(task(buildHelp(page, ON), 'writing').lines.join(' ')).not.toContain(is.entries.new);
     expect(task(buildHelp(page, ON), 'writing').lines.join(' ')).not.toContain(is.entries.untitled);
+  });
+
+  // „Fyrir flesta lista“: a module may leave a list out of the start page's „Ný færsla“ (`createOnHome: false`).
+  it('says of the start page\'s „Ný færsla“ what is true of every client: most of its lists are there', () => {
+    expect(task(buildHelp(news, ON), 'writing').lines[0]).toContain(`Fyrir flesta lista er líka hægt að stofna færslu með „${is.entries.new}“`);
+    for (const m of modules) {
+      const lists = structureItems(m).filter((item) => item.singleton !== true);
+      if (lists.length > 0) expect(lists.filter((item) => item.createOnHome !== false).length, m.tenant).toBeGreaterThan(lists.length / 2);
+    }
+  });
+
+  // A withdrawal is asked for, delivered and proven like a publication (§7.4), and a deletion for good is
+  // refused while a public copy may remain (`still_public`): the page promises neither at once.
+  it('promises no instant withdrawal and no instant deletion for good, and says the trash\'s own sentence', () => {
+    const lines = task(buildHelp(news, ON), 'trash').lines;
+    expect(lines.join(' ')).toContain('Birt færsla verður líka tekin af vef.');
+    expect(lines.join(' ')).toContain(is.trash.page.stillPublic);
+    for (const line of lines) expect(line).not.toMatch(/strax|um leið/);
   });
 
   it('says that each page is published by itself only where pages are worked on in tabs', () => {

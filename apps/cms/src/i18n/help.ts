@@ -49,7 +49,7 @@ const tasks: Record<HelpTopic, HelpTask> = {
   writing: {
     title: 'Skrifa og vista',
     lines: [
-      { when: 'lists', text: 'Opnaðu færslu úr lista til að breyta henni, eða stofnaðu nýja með hnappinum efst á listanum eða með „{entries.new}“ á síðunni „{tenant.home}“.' },
+      { when: 'lists', text: 'Opnaðu færslu úr lista til að breyta henni, eða stofnaðu nýja með hnappinum efst á listanum. Fyrir flesta lista er líka hægt að stofna færslu með „{entries.new}“ á síðunni „{tenant.home}“.' },
       { when: 'lists', text: 'Titill færslu er skrifaður efst á síðunni, þar sem stendur „{entries.untitled}“ á meðan hann vantar.' },
       'Það er enginn vistunarhnappur. Breytingar vistast sjálfkrafa á meðan þú skrifar: fyrst stendur „{editor.saving}“ og síðan „{editor.saved}“.',
       '„{editor.saved}“ merkir að uppkastið er geymt í vefstjórninni. Á vefinn fer það ekki fyrr en þú birtir.',
@@ -167,9 +167,9 @@ const tasks: Record<HelpTopic, HelpTask> = {
     lines: [
       'Færslu eyðirðu með „{entries.bar.more}“ og „{trash.entry.menu}“ og skrá með „{trash.delete}“ í safninu. Hvort tveggja fer í ruslakörfuna.',
       'Þar er það geymt í 30 daga og eyðist síðan sjálfkrafa.',
-      'Birt færsla er tekin af vefnum um leið og henni er eytt.',
+      'Birt færsla verður líka tekin af vef. Það getur tekið stund og færslan getur sést þar þangað til vefurinn hefur tekið við breytingunni.',
       'Í „{trash.title}“ færðu færslu eða skrá til baka með „{trash.restore}“. Endurheimt færsla er óbirt þar til þú birtir hana aftur.',
-      '„{trash.purge}“ eyðir strax og fyrir fullt og allt. Það er ekki hægt að afturkalla.',
+      '„{trash.purge}“ eyðir fyrir fullt og allt og það er ekki hægt að afturkalla. Ef stutt er síðan efnið var á vefnum getur þurft að bíða, og þá stendur: {trash.page.stillPublic}',
       { when: 'singletons', text: 'Stökum síðum, sem aðeins er til eitt eintak af, er ekki hægt að eyða.' },
     ],
   },
