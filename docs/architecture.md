@@ -360,7 +360,7 @@ Supabase Auth, with one pool of users for editors and platform admins.
 
 - **The database names the recipient,** from the row the mail is about: the account that asked for the publish, or that sent the request. No caller passes an address. The address is read from Auth at sending, by that account's id, and a mail goes only to an address Auth has confirmed.
 - **It goes only if that account is a member of that tenant and the tenant is active at that moment,** and the switch is on: the database checks all three when it gives the mail out.
-- **Once.** The mail is recorded before it is sent (`editor_mails`, §4.3) and given out one time. A sending that definitely failed is tried again by the sweep, three times in all (ten and then twenty minutes apart), and then the platform admin is alerted, with ids and a code. One whose outcome isn't known (the process ended in between) is never sent again.
+- **Once.** The mail is recorded before it is sent (`editor_mails`, §4.3) and given out one time. A sending that definitely failed is tried again by the sweep, three times in all (ten and then twenty minutes apart), and then the platform admin is alerted, with ids and a code. A request for help itself is tried once: its words aren't kept, so nothing could send it again, and its failure is alerted at once. A mail whose outcome isn't known (the process ended in between) is never sent again.
 - **A mail that fails never fails what it reports:** not the sweep, and not a publish.
 - **The record holds no address, no subject line and no text,** and nothing logs one. Litljómi's own accounts are editors like any other here: the mark above decides nothing for mail.
 
@@ -836,7 +836,7 @@ Every secret can be rotated. A site accepts two webhook secrets during a rotatio
 
 ### 8.3 Data protection
 
-**Guarantee.** Data is held in an EU region, under data processing agreements with Supabase and Vercel. The personal data held is editors' names and addresses, the address of an invited person while the invitation is open, the address of someone whose editing was ended, the audit history, the record of mail to editors (which account was sent which kind of mail, about which publish or request, and when: no address, subject or text), and whatever a client enters or uploads, published or not. Litljómi is the processor for each client.
+**Guarantee.** Data is held in an EU region, under data processing agreements with Supabase and Vercel. The personal data held is editors' names and addresses, the address of an invited person while the invitation is open, the address of someone whose editing was ended, the audit history, the record of mail to editors (which account, which kind of mail, about which publish or request, and when: no address, subject or text), and whatever a client enters or uploads, published or not. Litljómi is the processor for each client.
 
 **Guarantee: a revoked editor's address** is kept only so that they aren't invited back, and only while the tenant is here; offboarding deletes it. No editor or client ever sees it: only `service_role` and the owner can read `revoked_editors`, and the functions answer with account ids and yes or no, never with an address from it.
 
