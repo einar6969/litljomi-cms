@@ -162,7 +162,7 @@ describe('a publish the site does not confirm', () => {
     expect(more).toEqual([]);
     expect(mail!.Subject).toBe(UNCONFIRMED);
     expect(mail!.To.map((to) => to.Address)).toEqual([ME.email]);
-    expect(mail!.Text).toContain(`Þú birtir „${e.title}“ á vefnum Vefur ${tenant.slug}, en vefurinn hefur ekki enn staðfest að færslan birtist þar.`);
+    expect(mail!.Text).toContain(`Þú baðst um að birta „${e.title}“ á vefnum Vefur ${tenant.slug}, en vefurinn hefur ekki enn staðfest að færslan hafi birst þar.`);
     expect(mail!.Text).toContain(`${stack.cmsUrl}/t/${tenant.slug}/event/${e.id}`);
     expect(mail!.HTML).toContain(`href="${stack.cmsUrl}/t/${tenant.slug}/event/${e.id}"`);
     expect(await record(e)).toEqual([{ kind: 'publish_unconfirmed', state: 'sent', attempts: 1, user_id: ME.id, tenant_id: tenant.id }]);

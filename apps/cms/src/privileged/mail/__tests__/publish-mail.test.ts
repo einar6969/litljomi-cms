@@ -126,10 +126,10 @@ describe('the mails', () => {
     expect(mail!.to).toBe('account');
     expect(mail!.subject).toBe('Vefurinn hefur ekki staðfest birtinguna');
     expect(mail!.text).toBe(
-      'Þú birtir „Jólaopnun <b>& fleira</b>“ á vefnum Bakaríið, en vefurinn hefur ekki enn staðfest að færslan birtist þar.\n\n' +
+      'Þú baðst um að birta „Jólaopnun <b>& fleira</b>“ á vefnum Bakaríið, en vefurinn hefur ekki enn staðfest að færslan hafi birst þar.\n\n' +
         'Kerfið reynir áfram sjálfkrafa. Þú getur fylgst með stöðunni á færslunni í vefstjórninni.\n\n' +
         `${LINK}\n\n` +
-        'Þú færð þennan póst vegna þess að þú birtir færsluna.\nLitljómi vefstjórn. Þessi póstur var sendur sjálfvirkt; ekki svara honum.\n',
+        'Þú færð þennan póst vegna þess að þú baðst um birtinguna.\nLitljómi vefstjórn. Þessi póstur var sendur sjálfvirkt; ekki svara honum.\n',
     );
   });
 
@@ -144,7 +144,7 @@ describe('the mails', () => {
     expect(all[2]!.text).toBe(
       'Vefurinn Bakaríið hefur nú staðfest birtinguna á „Jólaopnun <b>& fleira</b>“. Þú þarft ekkert að gera.\n\n' +
         `${LINK}\n\n` +
-        'Þú færð þennan póst vegna þess að þú birtir færsluna.\nLitljómi vefstjórn. Þessi póstur var sendur sjálfvirkt; ekki svara honum.\n',
+        'Þú færð þennan póst vegna þess að þú baðst um birtinguna.\nLitljómi vefstjórn. Þessi póstur var sendur sjálfvirkt; ekki svara honum.\n',
     );
   });
 
@@ -174,7 +174,7 @@ describe('the mails', () => {
 
   it('an entry without a title is named as the lists name it', () => {
     const mail = publishMail('publish_unconfirmed', 'trying', { ...claim, entry: { ...ENTRY, title: null } }, ORIGIN);
-    expect(mail.text).toContain('Þú birtir „Án titils“ á vefnum Bakaríið');
+    expect(mail.text).toContain('Þú baðst um að birta „Án titils“ á vefnum Bakaríið');
   });
 
   it('is not written without the entry it is about', () => {

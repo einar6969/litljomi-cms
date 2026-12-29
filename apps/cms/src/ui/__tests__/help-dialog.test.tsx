@@ -48,7 +48,7 @@ describe('the help dialog', () => {
     const d = dialog()!;
     expect(d.open).toBe(true);
     expect(d.querySelector('h2')!.textContent).toBe('Vantar þig aðstoð?');
-    expect(d.textContent).toContain('Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent mér tölvupóst.');
+    expect(d.textContent).toContain('Ef þú þarft aðstoð við vefstjórnina eða vilt breyta einhverju sem ekki er hægt að breyta hér, geturðu sent Litljóma tölvupóst.');
     expect(d.querySelector('code')!.textContent).toBe(EMAIL);
     const link = d.querySelector('a')!;
     expect(link.textContent).toBe('Senda tölvupóst');

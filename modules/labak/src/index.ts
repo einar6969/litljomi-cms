@@ -348,7 +348,7 @@ export default defineModule({
     },
   },
   // The help page's notes on this site (SV-02): what the constants above and the README's reasons
-  // make of the model that an editor can't see in the form. DRAFT until Einar approves the batch. A
+  // make of the model that an editor can't see in the form. Approved by Einar, 2026-12-29. A
   // name in „ “ is a label of this module's, as the editor shows it. The numbers are HOME_CAKE_COUNT,
   // HOME_MEMBER_COUNT, HOME_LATEST_COUNT and NEWS_PAGE_SIZE: the module's tests hold the notes to them.
   help: {

@@ -60,10 +60,11 @@ export function publishMailState(row: PublicationStatusRow): PublishMailState {
 export const mailIsDue = (kind: PublishMailKind, state: PublishMailState): boolean =>
   kind === 'publish_unconfirmed' ? state === 'trying' || state === 'gave_up' : state === 'confirmed';
 
-const WHY = 'Þú færð þennan póst vegna þess að þú birtir færsluna.';
+const WHY = 'Þú færð þennan póst vegna þess að þú baðst um birtinguna.';
 
 /**
- * The mail's words (DRAFT until Einar approves the batch). It names the entry by the title that was
+ * The mail's words (approved by Einar, 2026-12-29). The first speaks of a publish that was asked for, never of one
+ * that has happened: whether it has is what the site has not confirmed. It names the entry by the title that was
  * published and the site by the tenant's name, says what the site has or has not confirmed and what the
  * system does, and links to the entry in the CMS. Nothing of browsers, CDNs or search engines, and no
  * address, token or draft text.
@@ -85,7 +86,7 @@ export function publishMail(kind: PublishMailKind, state: PublishMailState, clai
           subject: 'Vefurinn hefur ekki staðfest birtinguna',
           eyebrow: 'Birting',
           paragraphs: [
-            `Þú birtir „${title}“ á vefnum ${claim.tenantName}, en vefurinn hefur ekki enn staðfest að færslan birtist þar.`,
+            `Þú baðst um að birta „${title}“ á vefnum ${claim.tenantName}, en vefurinn hefur ekki enn staðfest að færslan hafi birst þar.`,
             state === 'gave_up'
               ? 'Kerfið reynir ekki aftur sjálfkrafa. Opnaðu færsluna í vefstjórninni til að sjá stöðuna.'
               : 'Kerfið reynir áfram sjálfkrafa. Þú getur fylgst með stöðunni á færslunni í vefstjórninni.',

@@ -273,7 +273,7 @@ export default defineModule({
     privacy: { checks: shownOn('/personuvernd') },
   },
   // The help page's notes on this site (SV-02): what the README's reasons make of the model that an
-  // editor can't see in the form. DRAFT until Einar approves the batch. A name in „ “ is a label of
+  // editor can't see in the form. Approved by Einar, 2026-12-29. A name in „ “ is a label of
   // this module's, as the editor shows it; a page of the site is named without quotes.
   help: {
     notes: [

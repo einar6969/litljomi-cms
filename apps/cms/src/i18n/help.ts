@@ -1,8 +1,9 @@
 // The help page's own text (`/t/<tenant>/help`, SV-02), in Icelandic like the rest of the interface.
 // It is long, so it stands beside is.ts and not in it; the page's short labels are `is.help`.
 //
-// DRAFT, all of it, until Einar approves the batch. „Hvað er innifalið“ (`included`) is the studio's
-// promise to its clients and his to word: the same for every client, and never an agreement's terms.
+// Approved by Einar, 2026-12-29, with one voice throughout: the studio is „Litljómi“, and nobody says
+// „ég“ or „við“. „Hvað er innifalið“ (`included`) is the studio's promise to its clients, in his own
+// words: the same for every client, and never an agreement's terms.
 //
 // How a line is written:
 // - A control is named by its key in is.ts, in braces and inside „ “: „{publish.publish}“. The page
@@ -226,15 +227,8 @@ export const helpText = {
     after: 'Segðu hvaða síðu eða færslu málið varðar, hvað þú ætlaðir að gera og hvað gerðist. Skjámynd hjálpar oft.',
   },
   /**
-   * „Hvað er innifalið“. DRAFT FOR EINAR TO REWRITE OR APPROVE WORD BY WORD: the studio's promise,
-   * general and the same for every client, with no terms, prices or times. Each line is true of the
-   * product as it is built; nothing here is taken from an agreement.
+   * „Hvað er innifalið“, in Einar's own words (2026-12-29): the studio's promise, general and the same
+   * for every client, with no terms, prices or times. Change it only on his word.
    */
-  included: [
-    'Vefstjórnin er þar sem þú breytir efni vefsins þíns og birtir það.',
-    'Það sem þú birtir fer á þinn eigin vef.',
-    'Litljómi rekur vefstjórnina og sér um viðhald hennar.',
-    'Aðstoð við notkun vefstjórnarinnar færðu hjá Litljóma.',
-    'Það sem samið hefur verið um sérstaklega stendur í samningi við Litljóma, ekki hér.',
-  ],
+  included: ['Litljómi sér um rekstur og viðhald vefstjórnarkerfisins og veitir aðstoð við notkun þess. Önnur þjónusta fer eftir samkomulagi.'],
 } as const;
