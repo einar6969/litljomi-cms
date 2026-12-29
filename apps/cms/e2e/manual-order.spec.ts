@@ -232,22 +232,25 @@ test('the jumps of a manually ordered list: to the top and to a numbered place, 
   });
 
   await test.step('by keyboard alone: the menu, the dialog, the number, Enter; Escape leaves the list as it was', async () => {
+    // The menu puts the focus on its first item a moment after it opens: an arrow pressed before
+    // that is the trigger's, so each key waits for what the one before it did.
+    const toPlaceByKeys = async () => {
+      await page.keyboard.press('Enter');
+      await expect(item(o.toTop)).toBeFocused();
+      await page.keyboard.press('ArrowDown');
+      await expect(item(o.toPlace)).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(place).toBeFocused();
+    };
     await more(b).focus();
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowDown');
-    await expect(item(o.toPlace)).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(place).toBeFocused();
+    await toPlaceByKeys();
     await page.keyboard.type('1');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(more(b)).toBeFocused();
     await expect.poll(async () => (await titles(page)).slice(0, 3)).toEqual([c, b, a]);
 
-    await page.keyboard.press('Enter');
-    await page.keyboard.press('ArrowDown');
-    await page.keyboard.press('Enter');
-    await expect(place).toBeFocused();
+    await toPlaceByKeys();
     await page.keyboard.type('1');
     await page.keyboard.press('Enter');
     await expect(dialog).toBeHidden();

@@ -70,9 +70,10 @@ export const SERVICE_KEYS: readonly ServiceKey[] = SERVICES.map((service) => ser
 
 const BY_HOST = new Map<string, ServiceKey>(SERVICES.flatMap((service: Service & { key: ServiceKey }) => (service.hosts ?? []).map((host) => [host, service.key] as const)));
 const BY_DOMAIN: readonly (readonly [string, ServiceKey])[] = SERVICES.flatMap((service: Service & { key: ServiceKey }) => (service.domains ?? []).map((domain) => [domain, service.key] as const));
-// `google.is`, `google.co.uk`, `google.com.au`, and anything before them; never `google.example.com`.
+// `google.is`, `google.co.uk`, `google.com.au`, and anything before them; never `google.example.com`,
+// and never a look-alike under an ending that is no country's (`google.top`, `pinterest.xyz`).
 const BY_BRAND: readonly (readonly [RegExp, ServiceKey])[] = SERVICES.flatMap((service: Service & { key: ServiceKey }) =>
-  (service.brands ?? []).map((brand) => [new RegExp(`(^|\\.)${brand}\\.([a-z]{2,3}|com?\\.[a-z]{2})$`), service.key] as const),
+  (service.brands ?? []).map((brand) => [new RegExp(`(^|\\.)${brand}\\.([a-z]{2}|com|net|org|com?\\.[a-z]{2})$`), service.key] as const),
 );
 
 /** The service a referring host belongs to, or null: by its whole name, then its domain, then its name under any country ending. */

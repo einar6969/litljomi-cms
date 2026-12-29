@@ -28,6 +28,7 @@ export function takesText(node: unknown): boolean {
 type Clipboard = {
   files?: ArrayLike<File> | null;
   items?: ArrayLike<{ kind: string; getAsFile(): File | null }> | null;
+  types?: ArrayLike<string> | null;
 };
 
 /** The files a clipboard holds, in its order: its `files`, or its items of the kind `file` where a browser lists none. */
@@ -51,4 +52,19 @@ export function pasteOf(event: ClipboardEvent): { files: File[]; focus: Element 
   if (takesText(event.target) || takesText(focus)) return null;
   const files = pastedFiles(event.clipboardData);
   return files.length > 0 ? { files, focus } : null;
+}
+
+/**
+ * The files of a paste made into `field`, a text field that an upload has made its own (the picker's
+ * search, which holds the focus as the picker opens), or null. Only a clipboard with files and no
+ * text is taken: one that also holds text is the field's, as a paste of words always is.
+ */
+export function pasteInto(event: ClipboardEvent, field: Element | null): File[] | null {
+  if (field === null) return null;
+  const focus = typeof document === 'undefined' ? null : document.activeElement;
+  if (event.target !== field && focus !== field) return null;
+  const data: Clipboard | null = event.clipboardData;
+  if (Array.from(data?.types ?? []).includes('text/plain')) return null;
+  const files = pastedFiles(data);
+  return files.length > 0 ? files : null;
 }

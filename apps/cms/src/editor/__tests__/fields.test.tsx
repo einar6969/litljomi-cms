@@ -512,16 +512,15 @@ describe('ImageField', () => {
       expect(document.activeElement).toBe(box);
     });
 
-    it('replaces the image and keeps the alt text of this use', async () => {
+    it('never replaces an image: a paste into a filled field is left alone, as a drop is', async () => {
       loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
-      uploadOriginal.mockResolvedValue(true);
-      actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
       const onChange = vi.fn();
       await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð á borði' }} onChange={onChange} />);
+      // Where the focus is left after a picture is chosen from the library.
       libraryButton().focus();
-      await paste([png()]);
-      await until(() => expect(onChange).toHaveBeenCalled());
-      expect(onChange).toHaveBeenCalledWith({ _ref: (uploadOriginal.mock.calls[0]![1] as string).split('/')[1], _kind: 'asset', alt: 'Brauð á borði' });
+      expect((await paste([png()])).defaultPrevented).toBe(false);
+      expect(uploadOriginal).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
     });
 
     it('says why a pasted file of the wrong type is refused', async () => {

@@ -37,7 +37,10 @@ export type OrderJump = {
  * cards the first place is „fremst“, as their buttons say „framar“ and „aftar“.
  */
 export function useOrderJump(moves: EntryMoves | null, rows: readonly ListRow[], offered: boolean, front = false): OrderJump {
-  const [asking, setAsking] = useState<string | null>(null);
+  // The entry asked about, and which asking it is: a dialog closes after its exit has run, so one
+  // that is still leaving must not clear the request that was made meanwhile (the keyboard is that fast).
+  const [ask, setAsk] = useState<{ id: string; n: number } | null>(null);
+  const asking = ask?.id ?? null;
   if (moves === null || !offered || rows.length < 2) return { offered: false, menu: () => null, dialog: null };
   const nameOf = (row: ListRow) => row.title ?? t.entries.untitled;
   const at = asking === null ? -1 : rows.findIndex((row) => row.id === asking);
@@ -55,13 +58,13 @@ export function useOrderJump(moves: EntryMoves | null, rows: readonly ListRow[],
         <MenuItem icon="chevronUp" disabled={index === 0} onSelect={() => moves.toTop(index)}>
           {front ? o.toFront : o.toTop}
         </MenuItem>
-        <MenuItem icon="reorder" onSelect={() => setAsking(row.id)}>
+        <MenuItem icon="reorder" onSelect={() => setAsk((was) => ({ id: row.id, n: (was?.n ?? 0) + 1 }))}>
           {o.toPlace}
         </MenuItem>
       </Menu>
     ),
     dialog: asked ? (
-      <Dialog title={o.placeTitle} sub={`„${nameOf(asked)}“`} icon={{ name: 'reorder' }} onClosed={() => setAsking(null)} returnFocus={trigger} testId="order-place-dialog">
+      <Dialog key={ask!.n} title={o.placeTitle} sub={`„${nameOf(asked)}“`} icon={{ name: 'reorder' }} onClosed={((n) => () => setAsk((now) => (now?.n === n ? null : now)))(ask!.n)} returnFocus={trigger} testId="order-place-dialog">
         {(close, lock) => <PlaceForm current={at + 1} count={rows.length} ready={moves.ready} move={(place) => moves.toPlace(at, place)} close={close} lock={lock} />}
       </Dialog>
     ) : null,

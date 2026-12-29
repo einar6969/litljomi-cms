@@ -363,6 +363,10 @@ export function EntryForm({
   // the first publish locks it (decision 81), so once this page sees its first publish committed the
   // address is read again, and then stays.
   const [siteAddress, setSiteAddress] = useState(siteUrl);
+  // The address is the one the site serves: read when the entry was already published, or read again
+  // after its first publish. Until then it may still be the slug from before that publish, so it is
+  // not offered to share (ST-02).
+  const [addressSure, setAddressSure] = useState(published);
   // Read once it has answered; a read that fails (or answers nothing) is tried once more.
   const addressRead = useRef(published);
   const addressTries = useRef(0);
@@ -378,6 +382,7 @@ export function EntryForm({
         if (url === null) return again();
         addressRead.current = true;
         setSiteAddress(url);
+        setAddressSure(true);
       })
       .catch(again);
     return () => {
@@ -512,6 +517,7 @@ export function EntryForm({
           controls={controls}
           saveWord={<SaveWord state={autosave.state} pending={pending} />}
           siteUrl={siteAddress}
+          addressSure={addressSure}
           siteLink={siteAddress ?? siteHome}
           column={frame === 'entry'}
           // What the two lines say themselves (a delivery not confirmed, a publish failed before its

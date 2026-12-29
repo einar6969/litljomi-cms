@@ -69,6 +69,10 @@ describe('serviceOf', () => {
     'ax.com',
     'at.co',
     'bing.example',
+    // A service's name under an ending that is no country's.
+    'google.top',
+    'pinterest.xyz',
+    'google.app',
     'com.example.facebook',
     'com.google.android.apps.maps',
     'microsoft.com',

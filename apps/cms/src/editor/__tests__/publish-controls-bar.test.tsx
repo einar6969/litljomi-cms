@@ -89,6 +89,8 @@ type Setup = {
   loadSite?: () => Promise<PublicationStatusRow | null>;
   /** The entry's own address on the site (EditorBar's `siteUrl`); null for a type with no page of its own. */
   siteUrl?: string | null;
+  /** EditorBar's `addressSure`: false while the address may still be the slug from before a first publish. */
+  addressSure?: boolean;
   /** An entry of a list, whose controls have a column of their own from 1280 px (EditorBar's `column`). */
   column?: boolean;
 };
@@ -149,6 +151,7 @@ function Harness(setup: Setup) {
       preview={{ entryId: ENTRY, version: 4, unsaved: () => false }}
       history={() => null}
       siteUrl={setup.siteUrl === undefined ? SITE : setup.siteUrl}
+      addressSure={setup.addressSure}
       column={setup.column}
       siteLink={siteLink}
       unpublishQuestion={() => null}
@@ -403,6 +406,12 @@ describe('„Afrita slóð“ and „Deila“ at the site line', () => {
     expect(inLine(c.share)).toHaveLength(0);
   });
 
+
+  it('are not offered while the address may still be the one from before a first publish', async () => {
+    await renderBar({ status: () => row(), addressSure: false });
+    expect(line().textContent).toContain(c.confirmed);
+    expect(line().querySelector('.pub-share')).toBeNull();
+  });
   it('are not offered for an entry with no page of its own, though the site confirmed it', async () => {
     await renderBar({ status: () => row(), siteUrl: null });
     expect(line().textContent).toContain(c.confirmed);

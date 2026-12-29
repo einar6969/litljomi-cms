@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // MD-08: which pastes bring files to an upload, and which are text's own.
 import { afterEach, describe, expect, it } from 'vitest';
-import { pastedFiles, pasteOf, takesText } from '../paste-files';
+import { pastedFiles, pasteInto, pasteOf, takesText } from '../paste-files';
 
 const png = () => new File([new Uint8Array(4)], 'image.png', { type: 'image/png' });
 
@@ -99,5 +99,33 @@ describe('pasteOf', () => {
 
   it('is nothing for a paste without files', () => {
     expect(pasteOf(paste(document.body, { files: [] }) as ClipboardEvent)).toBeNull();
+  });
+});
+
+describe('pasteInto', () => {
+  it('gives the files of a paste into the named text field when the clipboard holds no text', () => {
+    const search = el('<input type="search">');
+    search.focus();
+    const file = png();
+    expect(pasteInto(paste(search, { files: [file], types: ['Files'] }) as ClipboardEvent, search)).toEqual([file]);
+    // The event came to the body while the field holds the focus.
+    expect(pasteInto(paste(document.body, { files: [file] }) as ClipboardEvent, search)).toEqual([file]);
+  });
+
+  it('leaves a clipboard that also holds text to the field', () => {
+    const search = el('<input type="search">');
+    search.focus();
+    expect(pasteInto(paste(search, { files: [png()], types: ['Files', 'text/plain'] }) as ClipboardEvent, search)).toBeNull();
+  });
+
+  it('is nothing for another field, for no field, and without files', () => {
+    const both = el('<div><input type="search"><input type="text"></div>');
+    const search = both.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const other = both.querySelector<HTMLInputElement>('input[type="text"]')!;
+    other.focus();
+    expect(pasteInto(paste(other, { files: [png()] }) as ClipboardEvent, search)).toBeNull();
+    expect(pasteInto(paste(other, { files: [png()] }) as ClipboardEvent, null)).toBeNull();
+    search.focus();
+    expect(pasteInto(paste(search, { files: [] }) as ClipboardEvent, search)).toBeNull();
   });
 });

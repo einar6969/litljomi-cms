@@ -247,9 +247,9 @@ describe('LibraryPicker', () => {
   });
 
   describe('a pasted picture (MD-08)', () => {
-    const paste = async (files: File[], target: EventTarget = document.body) => {
+    const paste = async (files: File[], target: EventTarget = document.body, types: string[] = ['Files']) => {
       const event = new Event('paste', { bubbles: true, cancelable: true });
-      Object.defineProperty(event, 'clipboardData', { value: { files } });
+      Object.defineProperty(event, 'clipboardData', { value: { files, types } });
       await act(async () => void target.dispatchEvent(event));
       return event;
     };
@@ -270,11 +270,21 @@ describe('LibraryPicker', () => {
       expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' }]);
     });
 
-    it('is left to the search field it was aimed at', async () => {
+    it('is taken in the search field, where the focus is as the picker opens, when the clipboard holds a picture and no text', async () => {
+      await open('many');
+      mocks.uploadWithProgress.mockResolvedValue('ok');
+      mocks.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+      search.focus();
+      expect((await paste([png('image.png')], search)).defaultPrevented).toBe(true);
+      await until(() => expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1));
+    });
+
+    it('is left to the search field when the clipboard also holds text, and to the alt text always', async () => {
       await open('many');
       const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
       search.focus();
-      expect((await paste([png('image.png')], search)).defaultPrevented).toBe(false);
+      expect((await paste([png('image.png')], search, ['Files', 'text/plain'])).defaultPrevented).toBe(false);
       expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
     });
 

@@ -210,6 +210,8 @@ type BarProps = {
   history: (frame: HistoryFrame) => ReactNode;
   /** The entry's address on the site, for „Afrita slóð“ while it is published; null when it has none. */
   siteUrl: string | null;
+  /** The address is known to be the one the site serves now (not a slug from before a first publish). */
+  addressSure?: boolean;
   /** The question „Taka af vef…“ asks, given its close. */
   unpublishQuestion: (close: () => void, lock: (locked: boolean) => void) => ReactNode;
   /** The question „Eyða færslu…“ asks, given its close; null for a single page. */
@@ -249,7 +251,7 @@ type Open = 'history' | 'unpublish' | 'trash' | 'publication' | null;
  * history and Meira), and pinned at the bottom are one line about the site, which opens „Birting“ as a
  * sheet, and the action under it (stage 6, B.2; `publishControls` says what each shows).
  */
-export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false }: BarProps) {
+export function EditorBar({ back, title, heading, publication, save, blocked, preview, history, siteUrl, addressSure = true, unpublishQuestion, trashQuestion, notes, scope, sections, controls, saveWord, siteLink, column = false }: BarProps) {
   // „Taka af vef…“ and the action wait only until a request is committed (`publishing`): the database takes
   // a withdrawal or a publish while a delivery is retried (api.request_unpublish, api.request_publish),
   // and retries are a state, not a block (stage 6).
@@ -305,7 +307,7 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   // address at the site line, to copy and to share. Meira's own „Afrita slóð“ then steps aside where
   // that line is in view beside it (the column), so the same action is never offered twice in one
   // place; where the lines are behind the pill, and until the site confirms, Meira keeps it.
-  const share = controls.site.share && siteUrl !== null ? <SiteShare url={siteUrl} title={title} /> : null;
+  const share = controls.site.share && siteUrl !== null && addressSure ? <SiteShare url={siteUrl} title={title} /> : null;
   const linesInView = useMedia(COLUMN) && column;
   const canCopy = published && siteUrl !== null && !(share !== null && linesInView);
   const hasMenu = canCopy || published || trashQuestion !== null;

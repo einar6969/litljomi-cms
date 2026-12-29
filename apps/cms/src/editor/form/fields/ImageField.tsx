@@ -76,8 +76,9 @@ const imageOf = (value: unknown): ImageValue | null => {
  * chosen file arrives with its default alt text. A file dropped on the empty field's dashed box is
  * uploaded as a chosen one is, and so is a picture pasted while one of the field's own controls has
  * the focus (never its alt text, which takes a paste as text; `paste-files.ts`). The dashed box takes
- * the focus when it is pressed, so a press and a paste fill an empty field. Replacing an image, by
- * upload, by paste or from the library, keeps the alt text this use already has.
+ * the focus when it is pressed, so a press and a paste fill an empty field. A paste, like a drop, fills
+ * an empty field only: it never replaces an image, which a stray ⌘V could otherwise do unasked.
+ * Replacing an image, by upload or from the library, keeps the alt text this use already has.
  *
  * An image with a fixed place on the site (`slot`) is a card that opens these controls in a panel.
  */
@@ -223,16 +224,19 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
   };
 
   // A picture pasted while the focus is in this field (MD-08): the first file, as a drop takes it,
-  // and none while an upload is on its way. Heard on the window, where the browser sends a paste made
-  // outside text; a paste elsewhere on the page, or into this field's alt text, is not this field's.
+  // none while an upload is on its way, and only into an empty field. Heard on the window, where the
+  // browser sends a paste made outside text; a paste elsewhere on the page, or into this field's alt
+  // text, is not this field's.
   const pasted = useRef((_file: File) => {});
   pasted.current = (file) => {
     if (!busy) void upload(file);
   };
+  const empty = useRef(ref === null);
+  empty.current = ref === null;
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const found = pasteOf(event);
-      if (found === null || found.focus === null || !root.current?.contains(found.focus)) return;
+      if (found === null || found.focus === null || !root.current?.contains(found.focus) || !empty.current) return;
       event.preventDefault();
       pasted.current(found.files[0]!);
     };

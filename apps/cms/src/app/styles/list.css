@@ -398,6 +398,28 @@
     }
   }
 
+  /* NV-01 in a narrow list, at a table's widths: a fourth control beside the three would take the
+     room the column gives up to a long title (it shrinks to its content there), so the menu stands
+     on a second line under the move buttons, as on a phone's stacked rows: 44 px wide, 28 high. The
+     column is then exactly as wide as without it. Below 768 px: responsive.css. */
+  @media (min-width: 768px) {
+    @container entry-list (max-width: 939px) {
+      .tbl.jumps .w-order {
+        width: 164px;
+      }
+
+      .tbl.jumps .order-tools {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        width: 136px;
+      }
+
+      .tbl.jumps .order-tools .order-more {
+        height: 28px;
+      }
+    }
+  }
+
   /* The time keeps to one line below 1024 px, a phone's stacked rows included. */
   @media (max-width: 1023px) {
     .entry-table td.c-time {

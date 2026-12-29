@@ -124,7 +124,7 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, show
     // A picture pasted on the page. A dialog over the page has the paste to itself.
     const paste = (event: ClipboardEvent) => {
       const found = pasteOf(event);
-      if (found === null || found.focus?.closest('dialog')) return;
+      if (found === null || found.focus?.closest('dialog') || document.querySelector('dialog[open]')) return;
       event.preventDefault();
       getQueue().add(found.files);
     };

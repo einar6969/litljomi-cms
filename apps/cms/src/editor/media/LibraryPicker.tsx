@@ -12,7 +12,7 @@ import { Notice } from '@/ui/Notice';
 import { SearchField } from '@/ui/SearchField';
 import { PHONE, useMedia } from '@/ui/use-media';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
-import { pasteOf } from '../paste-files';
+import { pasteInto, pasteOf } from '../paste-files';
 import { useEditorTenant } from '../form/tenant-context';
 import { StatusTabs } from '../StatusTabs';
 import { MAX_ALT_LENGTH } from './asset-metadata';
@@ -200,19 +200,21 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
   };
 
   // A picture pasted while the picker is open (MD-08). The dialog is modal, so the focus is inside it
-  // or nowhere; a paste into its search or its alt text is the text's.
+  // or nowhere. The search holds the focus as the picker opens, so a clipboard with a picture and no
+  // text is taken there too; a paste of text into the search, and any paste into the alt text, is the
+  // text's.
   const pasted = useRef(upload);
   pasted.current = upload;
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
-      const found = pasteOf(event);
-      if (found === null) return;
+      const files = pasteOf(event)?.files ?? pasteInto(event, document.getElementById(`${uid}-search`));
+      if (!files) return;
       event.preventDefault();
-      pasted.current(found.files);
+      pasted.current(files);
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
-  }, []);
+  }, [uid]);
 
   /** The file as the form receives it; an image the pane showed carries the alt text it left. */
   const picked = (id: string): PickedFile => {
