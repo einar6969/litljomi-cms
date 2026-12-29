@@ -464,9 +464,11 @@ export function usePublication({
   const publishDraft = useCallback(async (confirmed?: number) => {
     if (sendingRef.current) return;
     sendingRef.current = true;
+    // Without a confirmation the request is the very call it has always been.
+    const request = (draftVersion: number) => (confirmed === undefined ? publish(entryId, draftVersion) : publish(entryId, draftVersion, confirmed));
     try {
       if (!prepare) {
-        await send(() => publish(entryId, version, confirmed), version);
+        await send(() => request(version), version);
         return;
       }
       setBusy(true);
@@ -487,7 +489,7 @@ export function usePublication({
         return;
       }
       const saved = prepared.version;
-      await send(() => publish(entryId, saved, confirmed), saved, prepared.release);
+      await send(() => request(saved), saved, prepared.release);
     } finally {
       sendingRef.current = false;
     }

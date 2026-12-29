@@ -86,7 +86,7 @@ describe('„XX“ and publishing, in the form (WR-17)', () => {
     requestPublishAction.mockResolvedValue(ASK);
     await render();
     await act(async () => publishButtons()[0]!.click());
-    expect(requestPublishAction).toHaveBeenCalledWith(ENTRY, 3, undefined);
+    expect(requestPublishAction).toHaveBeenCalledWith(ENTRY, 3);
     expect(document.querySelectorAll('[data-testid="placeholder-question"]')).toHaveLength(1);
     expect([...dialog()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Dagskrá 2: Fyrirsögn', 'Titill']);
     const item = container.querySelector<HTMLElement>('[data-item-key="b"]')!;

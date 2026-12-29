@@ -65,7 +65,8 @@ function Harness(setup: Setup) {
     loadStatus: async () => live,
     loadPublishedVersion: async () => 4,
     loadDraftStatus: async () => ({ draftVersion: 5, status: 'changed' }),
-    publish: ((id, version, confirmed) => ref.current.publish(id, version, confirmed)) as Publish,
+    // The arguments as the hook gives them: an unconfirmed publish names no third one.
+    publish: ((...args: Parameters<Publish>) => ref.current.publish(...args)) as Publish,
     prepare: setup.prepare && (() => ref.current.prepare!()),
   }));
   const publication = usePublication({ entryId: ENTRY, version: setup.version ?? 5, initiallyPublished: true, publishedVersion: 4, fieldLabels: {}, initialStatus: live, ...fns });
@@ -106,7 +107,7 @@ describe('a publish that asks first (WR-17)', () => {
     await render({ publish });
     await press();
     expect(publish).toHaveBeenCalledTimes(1);
-    expect(publish).toHaveBeenCalledWith(ENTRY, 5, undefined);
+    expect(publish).toHaveBeenCalledWith(ENTRY, 5);
     expect(dialog()?.textContent).toContain(p.title);
     expect(dialog()?.textContent).toContain(p.bodyMany);
     expect([...dialog()!.querySelectorAll('li')].map((li) => li.textContent)).toEqual(['Titill', 'Dagskrá 2: Fyrirsögn']);
@@ -168,7 +169,7 @@ describe('a publish that asks first (WR-17)', () => {
     const publish = vi.fn<Publish>(async (_id, version, confirmed) => (confirmed === version ? { requestId: SENT } : ask(version, TITLE)));
     await render({ publish, prepare });
     await press();
-    expect(publish).toHaveBeenCalledWith(ENTRY, 6, undefined);
+    expect(publish).toHaveBeenCalledWith(ENTRY, 6);
     expect(release).toHaveBeenCalledTimes(1);
     await act(async () => button(p.confirm).click());
     // The confirm saves what waits too, and publishes the version that save answered.
