@@ -969,6 +969,22 @@ export const is = {
       toFix: '{n} atriði þarf að laga til að birta',
       within: '{outer}: {inner}',
     },
+    // The same batch, WR-17: „XX“ typed where a fact is missing. The spot is marked while writing
+    // (`note`, `noteIn` under a field that cannot mark it in the text), and publishing with one left asks
+    // first, in a dialog (editor/publish/PlaceholderQuestion.tsx). It asks and never refuses: „XX“ can be
+    // a Roman numeral.
+    placeholder: {
+      note: 'Hér stendur „XX“. Spurt verður áður en birt er.',
+      noteIn: '„XX“ stendur í: {places}. Spurt verður áður en birt er.',
+      title: 'Birta með „XX“ í textanum?',
+      bodyOne: '„XX“ stendur enn í þessum reit:',
+      bodyMany: '„XX“ stendur enn í þessum reitum:',
+      about: '„XX“ er oft sett þar sem upplýsingar vantar. Ef það á að standa, til dæmis sem rómversk tala, getur þú birt.',
+      goOne: 'Fara í reitinn',
+      goMany: 'Fara í fyrsta reitinn',
+      open: 'Opna færsluna',
+      confirm: 'Birta samt',
+    },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
     // action (editor/publish/controls.ts). „Vefurinn“ is what visitors see and its proof; „Uppkast“
     // what is saved here. `{when}` is `at`, or `today`/`yesterday` of the overview with the time

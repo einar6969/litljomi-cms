@@ -275,6 +275,15 @@ export function EditorBar({ back, title, heading, publication, save, blocked, pr
   };
   const menuWrap = useRef<HTMLSpanElement>(null);
   const preview_ = usePreview(preview);
+  // WR-17: a publish pressed in „Birting“ that asks first. The question takes the panel's place, so its
+  // other choice can lead into the form, which the panel would keep inert; and since the button that
+  // was pressed goes with the panel, the question gives the focus back to what opened the panel.
+  const { question } = publication;
+  useEffect(() => {
+    if (question === null || open !== 'publication') return;
+    if (returnTo.current) question.returnFocus.current = returnTo.current;
+    setOpen(null);
+  }, [question, open]);
 
   // The title joins the bar once the heading has left the screen.
   const [scrolled, setScrolled] = useState(false);

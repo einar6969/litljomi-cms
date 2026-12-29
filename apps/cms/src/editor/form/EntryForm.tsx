@@ -22,6 +22,7 @@ import { publishControls, restoredLine } from '../publish/controls';
 import type { Gap } from '../publish/gaps';
 import { readinessLine, readinessOf, useSavedGaps } from '../publish/readiness';
 import { ReadinessLine } from '../publish/ReadinessLine';
+import { PlaceholderQuestion } from '../publish/PlaceholderQuestion';
 import { usePublication, type Publication } from '../publish/use-publication';
 import { noteSave, noteVersion } from '../seen-versions';
 import { onSignOut, unsavedStore } from '../unsaved';
@@ -36,6 +37,7 @@ import { loadCommittedRequest, loadHistoryPage } from './revision-loader';
 import { goToField } from './go-to-field';
 import { NONE, RefusedItems } from './refused-items';
 import { FieldInput } from './FieldInput';
+import { PlaceholderNote } from './PlaceholderNote';
 import { FormKeys } from './FormKeys';
 import { FormPart, isWide, SectionNav } from './FormParts';
 import { ImageShortcut, type FormShortcut } from './ImageShortcut';
@@ -503,6 +505,7 @@ export function EntryForm({
         >
           {/* ⌘S saves the introduction too; the list of keys belongs to an entry's own page. */}
           <FormKeys onSave={askSave} help={false} />
+          <PlaceholderQuestion publication={publication} go={goToField} />
           <div className="intro-notices">{notices}</div>
           <form onSubmit={(e) => e.preventDefault()} className="intro-form">
             {fields.map((f) => field(f.key))}
@@ -537,6 +540,8 @@ export function EntryForm({
       <LeavingProvider value={leaving}>
         {browserTitle}
         <FormKeys onSave={askSave} />
+        {/* WR-17: what a publish asks first, whichever of this entry's controls it was pressed in. */}
+        <PlaceholderQuestion publication={publication} go={goToField} />
         {header}
         <EditorBar
           {...actions}
@@ -590,6 +595,7 @@ export function EntryForm({
                         {p.line}
                       </p>
                     ))}
+                    <PlaceholderNote field={titleField} value={data[titleKey]} />
                   </>
                 ) : (
                   <h1>{fixedHeading ?? title}</h1>

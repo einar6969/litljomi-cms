@@ -4,6 +4,7 @@ import { t } from '@/i18n/is';
 import { Notice } from '@/ui/Notice';
 import type { FieldDescriptor } from './descriptors';
 import { fieldRegistry } from './field-registry';
+import { PlaceholderNote } from './PlaceholderNote';
 
 type Props = {
   field: FieldDescriptor;
@@ -30,7 +31,7 @@ export function FieldInput({ field, id, label = field.label, value, onChange }: 
       </div>
     );
   }
-  return (
+  const input = (
     <Component
       id={id}
       label={label}
@@ -56,5 +57,12 @@ export function FieldInput({ field, id, label = field.label, value, onChange }: 
       value={value}
       onChange={onChange}
     />
+  );
+  // WR-17: „XX“ in a field that cannot mark it in its text gets one quiet line under it.
+  return (
+    <>
+      {input}
+      <PlaceholderNote field={field} value={value} />
+    </>
   );
 }

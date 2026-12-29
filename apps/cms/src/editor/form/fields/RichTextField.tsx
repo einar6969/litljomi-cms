@@ -15,6 +15,7 @@ import { RequiredMarker } from '@/ui/Field';
 import { Notice } from '@/ui/Notice';
 import type { FieldProps } from '../field-registry';
 import { droppedNotice, normalizePastedHtml, type Dropped } from '../paste';
+import { withPlaceholderMarks } from '../placeholder-marks';
 import { useOptionalEditorTenant } from '../tenant-context';
 import { altOnReplace, imageAt, insertImage, removeImage, replaceImage, selectedImage, setImageAlt, setImageCaption, type SelectedImage } from '../rich-text-images';
 import { withLinkKey } from '../rich-text-links';
@@ -93,7 +94,8 @@ function RichTextEditor({ id, label, required, initial, onChange, images, docume
     return imagePreviews((ref) => loadAssetPreview(slug, ref));
   });
   const editor = useEditor({
-    extensions: withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain)),
+    // WR-17: a standalone „XX“ is marked where it stands (a decoration; the document is as it was).
+    extensions: withPlaceholderMarks(withLinkKey(previews ? withImageView(richTextExtensions(), previews) : richTextExtensions(), () => setLinkAsked(askAgain))),
     content: (initial ?? undefined) as Record<string, unknown> | undefined,
     // Rendered on the server too; the editor mounts in the browser.
     immediatelyRender: false,
