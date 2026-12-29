@@ -24,8 +24,7 @@ function questionIn(params: URLSearchParams): string | null | undefined {
   const [q, recent] = [params.getAll('q'), params.getAll('recent')];
   if (q.length === 0 && recent.length === 1 && recent[0] === '1') return null;
   if (q.length !== 1 || recent.length > 0) return undefined;
-  // A letter and its accent as one character, as the text searched is kept (§4.3).
-  const text = q[0]!.trim().normalize('NFC');
+  const text = q[0]!.trim();
   return text.length < MIN || text.length > MAX_QUERY_LENGTH ? undefined : text;
 }
 

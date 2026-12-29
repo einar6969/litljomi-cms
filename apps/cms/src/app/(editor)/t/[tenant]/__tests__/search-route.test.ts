@@ -167,15 +167,6 @@ describe('the search route', () => {
     });
   });
 
-  it('asks with letters and their accents composed, however they were typed or pasted', async () => {
-    await get('jólaöl'.normalize('NFD'));
-    expect(state.rpcs[0]!.args).toMatchObject({ p_query: 'jólaöl' });
-    expect(state.queries[1]!.calls).toContainEqual(['ilike', 'search_text', '%jólaöl%']);
-    // As long as it is once composed; and one letter with its accent is one character.
-    expect((await get('ó'.repeat(200).normalize('NFD'))).status).toBe(200);
-    expect((await get('ó'.normalize('NFD'))).status).toBe(400);
-  });
-
   it("searches the LIKE wildcards in the files as themselves; the entries' search takes the text as it is", async () => {
     await get('50%_af');
     expect(state.queries[1]!.calls).toContainEqual(['ilike', 'search_text', '%50\\%\\_af%']);

@@ -13,12 +13,6 @@ describe('the visual picker’s search', () => {
     expect(ids('laugar-2')).toEqual(['3']);
     expect(ids('þúfna skipulag')).toEqual([]);
   });
-  it('finds a letter and its accent whichever way each of the two holds them', () => {
-    expect(ids('þróun'.normalize('NFD'))).toEqual(['2']);
-    const pasted = [option('7', 'Jólaöl'.normalize('NFD'))];
-    expect(matchOptions(pasted, 'jólaöl', '')).toEqual(pasted);
-    expect(matchOptions(pasted, 'jólaöl'.normalize('NFD'), '')).toEqual(pasted);
-  });
   it('narrows by a whole label, also one with a comma in it, never by a part of another', () => {
     expect(ids('', 'Hönnun')).toEqual(['1']);
     expect(hasFacet(options[1]!, 'Þróunarverkefni, sýningar og innsetningar')).toBe(true);

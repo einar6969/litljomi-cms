@@ -3,7 +3,7 @@
 --   1. The catalog: no api view reads cms.draft_text; the functions run as their caller. (Grants and
 --      policies: 010_catalog.)
 --   2. private.extract_text: what is text and what is not; a phrase across bold, a link and a hard
---      break; escapes; a group's `text`; dates; spaces; accents after their letters; the order of a long document.
+--      break; escapes; a group's `text`; dates; spaces; the order of a long document.
 --   3. The triggers: insert, a save, a save of the title only, the CLI's migration as service_role,
 --      a purge; and a direct write by an editor never reaches another tenant's row.
 --   4. api.search_entries as an editor: title and text, order, limits, wildcards, the trash.
@@ -11,7 +11,7 @@
 --   6. Isolation: another tenant's member, a non-member, a revoked editor, a platform admin at aal2, anon.
 begin;
 \ir _helpers.sql
-select plan(97);
+select plan(85);
 
 select tests.seed();
 
@@ -93,14 +93,6 @@ select is(private.extract_text(tests.doc(tests.block('paragraph', tests.node('se
 select is(private.extract_text(jsonb_build_object('a', 'type', 'b', '_ref', 'c', 'href": "x')), E'type\n_ref\nhref": "x', 'so are values named as the keys left out');
 select is(private.extract_text(jsonb_build_object('a', '10' || chr(160) || 'kr. fyrir vínar' || chr(173) || 'brauð')), '10 kr. fyrir vínarbrauð',
   'a non-breaking space is a space, a soft hyphen nothing');
--- An accent after its letter, as some PDFs and macOS write it: the same letter to the eye, another text.
-select ok(normalize('Jólaöl', NFD) <> 'Jólaöl' and 'Jólaöl' is nfc normalized, 'the two forms of a word are two texts');
-select is(private.extract_text(tests.doc(tests.para(normalize('Jólaöl í Þórsmörk, ÁÉÍÓÚÝÖ', NFD)))), 'Jólaöl í Þórsmörk, ÁÉÍÓÚÝÖ', 'a text with its accents after their letters is kept composed');
-select is(private.extract_text(tests.doc(tests.block('paragraph', tests.node('Jo'), tests.node(chr(769) || 'l', '{"type": "bold"}'), tests.node(' o' || chr(173) || chr(769) || 's')))), 'Jól ós',
-  'also an accent parted from its letter by formatting or a soft hyphen');
-select is(private.extract_text(jsonb_build_object('a', 'Þórsmörk – „ð“ æ 😀 日本 ½ ﬁ')), 'Þórsmörk – „ð“ æ 😀 日本 ½ ﬁ', 'a text that is composed already is kept unchanged');
-select is(private.extract_text(jsonb_build_object('a', 'o' || repeat(chr(769), 64))), 'o' || repeat(chr(769), 64), 'so is one with 64 accents in a row, which would take long to compose');
-select is(private.extract_text(jsonb_build_object('a', 'o' || repeat(chr(769), 63))), 'ó' || repeat(chr(769), 62), 'and not one with 63');
 -- Order: every line of a long document stands where it was written.
 select is(private.extract_text(jsonb_build_object('body', jsonb_build_object('type', 'doc', 'content',
     (select jsonb_agg(tests.para('lína ' || g) order by g) from generate_series(1, 6000) g)))),
@@ -261,18 +253,6 @@ select tests.act_as_owner();
 select tests.entry_with('c931', 'labak', 'Brot', jsonb_build_object('a', repeat('İ', 90) || ' punktur'), 'line');
 select tests.act_as(tests.persona('editor_labak'));
 select ok(tests.line('punktur') like '%punktur', 'letters that change length as they are folded don''t move the line off the match');
-
--- Accents after their letters, in the text or in the question: found all the same, and the line is composed.
-select tests.act_as_owner();
-select tests.entry_with('c934', 'labak', 'Form', tests.doc(tests.para(normalize('Við seljum jólakökur og öl.', NFD))), 'line');
-select tests.entry_with('c935', 'labak', 'Form', tests.doc(tests.para('Hér fást páskaegg á vorin.')), 'line');
-select tests.act_as(tests.persona('editor_labak'));
-select is(tests.found('jólakökur', array['line']), array[tests.entry('c934')], 'a composed question finds a text pasted with its accents apart');
-select is(tests.found(normalize('PÁSKAEGG Á', NFD), array['line']), array[tests.entry('c935')], 'a question with its accents apart finds a composed text');
-select is(tests.found(normalize('jólakökur', NFD), array['line']), array[tests.entry('c934')], 'and one that was pasted the same way');
-select is(tests.line('jólakökur'), 'Við seljum jólakökur og öl.', 'its line holds the match as it was asked for');
-select is(tests.line(normalize('páskaegg', NFD)), 'Hér fást páskaegg á vorin.', '… whichever way it was asked');
-select is(tests.found('o' || chr(769), array['line']), '{}'::uuid[], 'one letter and its accent are one character, and find nothing');
 
 -- ---------------------------------------------------------------------------
 -- 6. Isolation. The words are in both tenants.

@@ -24,7 +24,7 @@ const lower = (text: string) => text.toLocaleLowerCase('is');
  * for its stored value), or where lower case changes the text's length, so that nothing else is marked.
  */
 export function aroundMatch(text: string, query: string): [string, string, string] | null {
-  const needle = lower(query.replace(/[\u00a0\t\r\n]/g, ' ').replace(/\u00ad/g, '').trim().normalize('NFC'));
+  const needle = lower(query.replace(/[\u00a0\t\r\n]/g, ' ').replace(/\u00ad/g, '').trim());
   const folded = lower(text);
   const at = needle === '' || folded.length !== text.length ? -1 : folded.indexOf(needle);
   return at < 0 ? null : [text.slice(0, at), text.slice(at, at + needle.length), text.slice(at + needle.length)];
