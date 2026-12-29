@@ -14,6 +14,7 @@
 --      membership, a platform admin at aal2, or anon. service_role never reads the document.
 --   8. Expiry: hidden at once, not to be taken back, and deleted by the sweep, bounded.
 --   9. An entry's permanent deletion takes its copies.
+--   10. A copy is never what the search in entries' text (145) reads, and neither trigger needs the other.
 --
 -- Fixtures (owner context), drafts at version 1:
 --   c301 labak  „Eitt“, never published      c302 labak  published as it stands (revision d302)
@@ -21,7 +22,7 @@
 --   c305 labak  „Fimm“, with revision d305 of an older version 9 (not this draft's)
 begin;
 \ir _helpers.sql
-select plan(78);
+select plan(84);
 
 select tests.seed();
 insert into cms.entries (id, tenant_id, type, created_by) values
@@ -251,6 +252,32 @@ insert into cms.replaced_drafts (tenant_id, entry_id, draft_version, schema_vers
 values (tests.tenant('labak'), tests.entry('c303'), 1, 1, '{"title": "x"}', 'other', now());
 delete from cms.entries where id = tests.entry('c303');
 select is_empty($$ select 1 from cms.replaced_drafts where entry_id = tests.entry('c303') $$, 'an entry deleted for good takes its copies with it');
+
+-- ---------------------------------------------------------------------------
+-- 10. The search in entries' text (20261230102000_draft_text.sql) reads the draft and never a copy of one.
+insert into cms.entries (id, tenant_id, type, created_by) values (tests.entry('c306'), tests.tenant('labak'), 'news', tests.persona('editor_labak'));
+insert into cms.drafts (entry_id, tenant_id, schema_version, data, title, updated_by) values
+  (tests.entry('c306'), tests.tenant('labak'), 1, '{"body": "Hvalaskoðun"}', 'Sex', tests.persona('editor_labak'));
+create function tests.finds(p_query text) returns int
+language sql
+set search_path = ''
+as $$ select count(*)::int from api.search_entries(tests.tenant('labak'), array['news'], p_query) $$;
+grant execute on function tests.finds(text) to authenticated;
+select tests.act_as(tests.persona('editor_labak'));
+select is(api.save_draft_over(tests.entry('c306'), 1, '{"body": "Jöklaferð"}', 1, 'Sex', null, null), 2, 'a draft another replaces');
+select is(array[tests.finds('hvalaskoðun'), tests.finds('jöklaferð')], array[0, 1], 'is no longer found by its text; the one in its place is');
+select is((select count(*)::int from api.replaced_draft_list where entry_id = tests.entry('c306')), 1, 'though it is kept');
+select tests.act_as_owner();
+select results_eq($$ select body like '%Hvalaskoðun%', body like '%Jöklaferð%' from cms.draft_text where entry_id = tests.entry('c306') $$, $$ values (false, true) $$,
+  'the text held for the search is the draft''s alone');
+alter table cms.drafts disable trigger drafts_sync_text_on_update;
+update cms.drafts set data = '{"body": "Eitt"}' where entry_id = tests.entry('c306');
+select is((select count(*)::int from cms.replaced_drafts where entry_id = tests.entry('c306')), 2, 'the copy is taken with no trigger for the search');
+alter table cms.drafts enable trigger drafts_sync_text_on_update;
+alter table cms.drafts disable trigger drafts_keep_replaced;
+update cms.drafts set data = '{"body": "Tvö"}' where entry_id = tests.entry('c306');
+select ok((select body like '%Tvö%' from cms.draft_text where entry_id = tests.entry('c306')), 'and the search follows with none for the copy');
+alter table cms.drafts enable trigger drafts_keep_replaced;
 
 select * from finish();
 rollback;
