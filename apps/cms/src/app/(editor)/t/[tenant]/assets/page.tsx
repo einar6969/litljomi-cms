@@ -8,7 +8,7 @@ import { SubmitOnChange } from '@/editor/media/SubmitOnChange';
 import { AssetPanel } from '@/editor/media/AssetPanel';
 import type { LibraryFile } from '@/editor/media/LibraryFiles';
 import { LibrarySelect } from '@/editor/media/LibrarySelect';
-import { libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, MAX_LIBRARY_PAGE, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
+import { libraryHref, LIBRARY_PAGE_SIZE, LIBRARY_SORTS, mayHideNewest, MAX_LIBRARY_PAGE, newestHref, parseLibraryState, SELECTION_SLOT_ID, type LibraryFilter, type LibraryState } from '@/editor/media/library-filter';
 import { filesLine, formatBytes, formatUploadDate, unusedLine } from '@/editor/media/library-format';
 import { LibraryUpload, UploadTrigger } from '@/editor/media/LibraryUpload';
 import { featureEnabled } from '@/editor/server/feature-switch';
@@ -51,7 +51,7 @@ const libraryTitle = (slug: string) => (takesDocuments(slug) ? t.library.titleDo
 // The media library (docs-1.0:docs/plans/media-library.md section 6, slices L4 and L5): all of a tenant's
 // files, newest first, in a grid or a table, with a search, two quick filters, a sort and a page
 // of 60 at a time; a file's details in a panel beside them (`?file=`), and an upload of several
-// files at once. Rendered on the server with the state in the URL, like the entry list, so a view
+// files at once, after which the view in use is read again as it was. Rendered on the server with the state in the URL, like the entry list, so a view
 // can be reloaded and shared and the search works before JavaScript loads. The tenant is resolved
 // through api.my_tenants; every read uses the editor's session and names the tenant, so RLS
 // decides what is listed (editor/server/library.ts). Rendering never writes: thumbnails a file
@@ -116,7 +116,16 @@ export default async function LibraryPage({ params, searchParams }: Props) {
         <SearchShortcut inputId="library-search" />
         <PageHeader
           title={title}
-          actions={<LibraryUpload tenantId={tenant.id} tenantSlug={tenant.slug} documents={documents} newestHref={libraryHref(base, { ...state, q: '', filter: null, sort: 'newest', page: 1, file: null })} showButton={!empty} />}
+          actions={
+            <LibraryUpload
+              tenantId={tenant.id}
+              tenantSlug={tenant.slug}
+              documents={documents}
+              newestHref={newestHref(base, state)}
+              narrowed={mayHideNewest(state)}
+              showButton={!empty}
+            />
+          }
         >
           {empty ? null : (
             <p className="lede" data-testid="library-summary">

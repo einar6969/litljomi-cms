@@ -1222,6 +1222,15 @@
     margin-top: 8px;
   }
 
+  /* „Afrita slóð“ and „Deila“ under a confirmed site line (SiteShare): quiet, their words in line with
+     the line's own. */
+  .pub-share {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-left: -10px;
+  }
+
   /* Below 1024 px the bar's foot (responsive.css); from it, the action stays in the bar's row. */
   .bar-dock {
     display: contents;

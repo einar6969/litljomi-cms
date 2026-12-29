@@ -81,7 +81,7 @@ Set by hand. The local equivalents are in `supabase/config.toml` and pinned by `
 | Email provider | **On** | `[auth.email] enable_signup = true` | Turning it off disables email and password sign-in altogether (decision 17). It also keeps magic links and codes available, which the templates and the code length stop (decisions 72.1, 72.3) |
 | Other providers | All off: phone, anonymous, OAuth, SAML, WebAuthn, passkeys | defaults | Enabling any needs the hook's allow-list revisited |
 | Confirm email; secure email change | **On**, both | `enable_confirmations`, `double_confirm_changes` | An email change needs both addresses (decision 19). Without the first, the second has no effect |
-| Minimum password length | **6** | `minimum_password_length = 6` | No rules beyond Auth's minimum (decision 72) |
+| Minimum password length | **6** | `minimum_password_length = 10`: the local stack is ahead of the hosted project until Einar changes the hosted setting (decision 113.8) | No rules beyond Auth's minimum (decision 72) |
 | Password requirements; leaked password protection | None; off | `password_requirements = ""` | Decision 72 |
 | Secure password change | **On** | `secure_password_change = true` | Decision 21; the behaviour is below |
 | Email OTP length | **10** | `otp_length = 10` | The longest Auth allows (decision 72.3) |

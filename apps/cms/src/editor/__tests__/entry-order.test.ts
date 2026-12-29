@@ -1,6 +1,6 @@
 // A12: the moves of a manually ordered type's list, as pure functions (spec §5.1).
 import { describe, expect, it } from 'vitest';
-import { applyMove, dropPlace, isNoMove, shiftMove, stepMove } from '../entry-order';
+import { applyMove, dropPlace, isNoMove, parsePlace, placeMove, shiftMove, stepMove, topMove } from '../entry-order';
 
 const ids = ['a', 'b', 'c', 'd'];
 
@@ -18,6 +18,69 @@ describe('shiftMove', () => {
     expect(shiftMove(ids, 0, 4)).toBeNull();
     expect(shiftMove(ids, 0, -1)).toBeNull();
     expect(shiftMove(ids, 4, 0)).toBeNull();
+  });
+});
+
+describe('topMove', () => {
+  it('is one move before the entry now first, from any place but the first', () => {
+    expect(topMove(ids, 3)).toEqual({ entryId: 'd', targetId: 'a', place: 'before' });
+    for (let from = 1; from < ids.length; from += 1) expect(applyMove(ids, topMove(ids, from)!)[0]).toBe(ids[from]);
+  });
+
+  it('is none for the first entry, and outside the list', () => {
+    expect(topMove(ids, 0)).toBeNull();
+    expect(topMove(ids, 4)).toBeNull();
+    expect(topMove(ids, -1)).toBeNull();
+    expect(topMove([], 0)).toBeNull();
+  });
+});
+
+describe('placeMove', () => {
+  it('is one move, relative to the entry now at that place, that puts the entry there', () => {
+    // Towards the last: after the entry that stands there. Towards the first: before it.
+    expect(placeMove(ids, 0, 3)).toEqual({ entryId: 'a', targetId: 'c', place: 'after' });
+    expect(placeMove(ids, 3, 2)).toEqual({ entryId: 'd', targetId: 'b', place: 'before' });
+    for (let from = 0; from < ids.length; from += 1)
+      for (let place = 1; place <= ids.length; place += 1) {
+        const move = placeMove(ids, from, place);
+        if (place === from + 1) expect(move).toBeNull();
+        else {
+          const next = applyMove(ids, move!);
+          expect(next.indexOf(ids[from]!)).toBe(place - 1);
+          // The others keep their order among themselves.
+          expect(next.filter((id) => id !== ids[from])).toEqual(ids.filter((id) => id !== ids[from]));
+        }
+      }
+  });
+
+  it('holds in a list of 200, the most a list shows', () => {
+    const many = Array.from({ length: 200 }, (_, i) => `e${i + 1}`);
+    expect(applyMove(many, placeMove(many, 199, 1)!).slice(0, 2)).toEqual(['e200', 'e1']);
+    expect(applyMove(many, placeMove(many, 0, 200)!).slice(-2)).toEqual(['e200', 'e1']);
+    expect(applyMove(many, placeMove(many, 57, 12)!)[11]).toBe('e58');
+  });
+
+  it('is none for a place outside the list, a place that is no whole number, and outside the list', () => {
+    expect(placeMove(ids, 1, 0)).toBeNull();
+    expect(placeMove(ids, 1, 5)).toBeNull();
+    expect(placeMove(ids, 1, -1)).toBeNull();
+    expect(placeMove(ids, 1, 2.5)).toBeNull();
+    expect(placeMove(ids, 1, Number.NaN)).toBeNull();
+    expect(placeMove(ids, 9, 1)).toBeNull();
+  });
+});
+
+describe('parsePlace', () => {
+  it('is the whole number typed, from 1 to the count', () => {
+    expect(parsePlace('1', 58)).toBe(1);
+    expect(parsePlace(' 12 ', 58)).toBe(12);
+    expect(parsePlace('58', 58)).toBe(58);
+    expect(parsePlace('007', 58)).toBe(7);
+  });
+
+  it('is none for anything else', () => {
+    for (const text of ['', ' ', '0', '59', '-3', '2,5', '2.5', '1e1', 'þrjú', '3.', '+4', '١٢']) expect(parsePlace(text, 58)).toBeNull();
+    expect(parsePlace('1', 0)).toBeNull();
   });
 });
 

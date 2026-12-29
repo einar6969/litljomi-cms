@@ -87,6 +87,12 @@ type Setup = {
   /** The last committed request as the page read it with the history, and what reading it again answers. */
   initialSite?: PublicationStatusRow | null;
   loadSite?: () => Promise<PublicationStatusRow | null>;
+  /** The entry's own address on the site (EditorBar's `siteUrl`); null for a type with no page of its own. */
+  siteUrl?: string | null;
+  /** EditorBar's `addressSure`: false while the address may still be the slug from before a first publish. */
+  addressSure?: boolean;
+  /** An entry of a list, whose controls have a column of their own from 1280 px (EditorBar's `column`). */
+  column?: boolean;
 };
 
 let current: Publication | null = null;
@@ -144,7 +150,9 @@ function Harness(setup: Setup) {
       blocked={false}
       preview={{ entryId: ENTRY, version: 4, unsaved: () => false }}
       history={() => null}
-      siteUrl={SITE}
+      siteUrl={setup.siteUrl === undefined ? SITE : setup.siteUrl}
+      addressSure={setup.addressSure}
+      column={setup.column}
       siteLink={siteLink}
       unpublishQuestion={() => null}
       trashQuestion={null}
@@ -249,7 +257,11 @@ describe('while a request is on its way', () => {
     await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
     expect(q('[data-testid="publish-state"]')).toBe(spoken);
     expect(spoken.textContent).toBe(t.publish.live);
-    expect(container.querySelectorAll('[aria-live]')).toHaveLength(1);
+    // No other live region says anything: the one beside „Afrita slóð“ (ST-02), which came with the
+    // site's confirmation, is empty until an address is copied.
+    const regions = [...container.querySelectorAll('[aria-live]')];
+    expect(regions.filter((region) => region.textContent !== '')).toEqual([spoken]);
+    expect(regions.filter((region) => region !== spoken).every((region) => region.closest('.pub-share') !== null)).toBe(true);
   });
 });
 
@@ -257,7 +269,7 @@ describe('„Reyna aftur“ at the site line', () => {
   it('sends again at the published version when the system gave up, from the column and the phone’s foot alike', async () => {
     const redeliver = vi.fn(async (): Promise<PublishActionResult> => ({ requestId: SENT }));
     await renderBar({ status: () => exhausted, redeliver });
-    expect(q('[data-testid="pub-site"]')!.textContent).toContain(c.exhaustedDetail);
+    expect(q('[data-testid="pub-site"]')!.textContent).toContain(c.exhaustedRetryDetail);
     const again = buttons(c.retry);
     expect(again).toHaveLength(2);
     expect(again.every((b) => b.className.includes('btn-line'))).toBe(true);
@@ -295,6 +307,150 @@ describe('„Reyna aftur“ at the site line', () => {
     expect(buttons(t.publish.publish)).toHaveLength(1);
     await fresh({ status: () => row({ omitted: true }) });
     expect(buttons(c.retry)).toHaveLength(0);
+  });
+});
+
+// ST-02: once the site has confirmed, the address is offered where the confirmation is said.
+describe('„Afrita slóð“ and „Deila“ at the site line', () => {
+  const share = vi.fn(async () => undefined);
+  const writeText = vi.fn(async () => undefined);
+  const media = (wide: boolean) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: wide && query.includes('1280'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+  beforeEach(() => {
+    share.mockClear();
+    writeText.mockClear();
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: undefined, configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    vi.unstubAllGlobals();
+  });
+  const line = () => q('[data-testid="pub-site"]')!;
+  const inLine = (name: string) => [...line().querySelectorAll('button')].filter((b) => b.textContent === name);
+  const openMenu = async () => {
+    const more = all('button').find((b) => b.getAttribute('aria-label') === t.entries.bar.more || b.textContent === t.entries.bar.more)!;
+    await act(async () => void more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
+    await settle();
+    return all('[role="menuitem"]').map((item) => item.textContent ?? '');
+  };
+
+  it('are quiet buttons under the confirmed line, and the view keeps its one filled action', async () => {
+    await renderBar({ status: () => row() });
+    expect(line().textContent).toContain(c.confirmed);
+    expect(line().querySelector('.pub-share [aria-live]')!.textContent).toBe('');
+    const [copy] = inLine(t.entries.copyLink);
+    const [send] = inLine(c.share);
+    expect(copy!.className).toContain('btn-quiet');
+    expect(send!.className).toContain('btn-quiet');
+    expect(all('.btn-go, .btn-ink')).toHaveLength(0);
+  });
+
+  it('„Afrita slóð“ copies the entry\'s address and says so in place, for a moment', async () => {
+    await renderBar({ status: () => row() });
+    const [copy] = inLine(t.entries.copyLink);
+    await act(async () => copy!.click());
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(SITE);
+    expect(copy!.textContent).toBe(t.entries.linkCopied);
+    // Said politely beside the button, in a region that was empty until now.
+    const said = line().querySelector('.pub-share [aria-live="polite"]')!;
+    expect(said.textContent).toBe(t.entries.linkCopied);
+    expect(copy!.contains(said)).toBe(false);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(2_000)));
+    expect(copy!.textContent).toBe(t.entries.copyLink);
+    expect(said.textContent).toBe('');
+  });
+
+  it('a clipboard that refuses copies nothing, and nothing says it did', async () => {
+    writeText.mockRejectedValueOnce(new Error('denied'));
+    await renderBar({ status: () => row() });
+    const [copy] = inLine(t.entries.copyLink);
+    await act(async () => copy!.click());
+    expect(copy!.textContent).toBe(t.entries.copyLink);
+    expect(line().textContent).not.toContain(t.entries.linkCopied);
+  });
+
+  it('„Deila“ hands the browser the address and the entry\'s title; closing its sheet is no error', async () => {
+    await renderBar({ status: () => row() });
+    const [send] = inLine(c.share);
+    await act(async () => send!.click());
+    expect(share).toHaveBeenCalledExactlyOnceWith({ title: 'Torgið', url: SITE });
+    share.mockRejectedValueOnce(new DOMException('closed', 'AbortError'));
+    await act(async () => send!.click());
+    expect(share).toHaveBeenCalledTimes(2);
+    expect(inLine(c.share)).toHaveLength(1);
+  });
+
+  it('„Deila“ is not shown where the browser cannot share, or says it cannot share an address', async () => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true });
+    await renderBar({ status: () => row() });
+    expect(inLine(t.entries.copyLink)).toHaveLength(1);
+    expect(inLine(c.share)).toHaveLength(0);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    Object.defineProperty(navigator, 'canShare', { value: () => false, configurable: true });
+    await renderBar({ status: () => row() });
+    expect(inLine(c.share)).toHaveLength(0);
+  });
+
+  it.each([
+    ['on its way', building],
+    ['retried', retrying],
+    ['given up on', exhausted],
+  ])('are not offered while the publication is %s: only the site\'s confirmation brings them', async (_name, state) => {
+    await renderBar({ status: () => state });
+    expect(inLine(t.entries.copyLink)).toHaveLength(0);
+    expect(inLine(c.share)).toHaveLength(0);
+  });
+
+
+  it('are not offered while the address may still be the one from before a first publish', async () => {
+    await renderBar({ status: () => row(), addressSure: false });
+    expect(line().textContent).toContain(c.confirmed);
+    expect(line().querySelector('.pub-share')).toBeNull();
+  });
+  it('are not offered for an entry with no page of its own, though the site confirmed it', async () => {
+    await renderBar({ status: () => row(), siteUrl: null });
+    expect(line().textContent).toContain(c.confirmed);
+    expect(inLine(t.entries.copyLink)).toHaveLength(0);
+    expect(inLine(c.share)).toHaveLength(0);
+  });
+
+  it('come when the page sees the site confirm, without a reload', async () => {
+    let answer = building;
+    await renderBar({ status: () => answer });
+    expect(inLine(t.entries.copyLink)).toHaveLength(0);
+    answer = row();
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10_000)));
+    expect(inLine(t.entries.copyLink)).toHaveLength(1);
+  });
+
+  it('„Meira“ gives its own „Afrita slóð“ up only where the line with one is in view: the column', async () => {
+    media(true);
+    await renderBar({ status: () => row(), column: true });
+    expect(inLine(t.entries.copyLink)).toHaveLength(1);
+    expect(await openMenu()).not.toContain(t.entries.copyLink);
+  });
+
+  it('„Meira“ keeps „Afrita slóð“ where the lines are behind the pill: a narrower window, a single page', async () => {
+    media(false);
+    await renderBar({ status: () => row(), column: true });
+    expect(await openMenu()).toContain(t.entries.copyLink);
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    media(true);
+    await renderBar({ status: () => row(), column: false });
+    expect(await openMenu()).toContain(t.entries.copyLink);
+  });
+
+  it('„Meira“ keeps „Afrita slóð“ in the column while the site has not confirmed, where the line offers none', async () => {
+    media(true);
+    await renderBar({ status: () => retrying, column: true });
+    expect(inLine(t.entries.copyLink)).toHaveLength(0);
+    expect(await openMenu()).toContain(t.entries.copyLink);
   });
 });
 

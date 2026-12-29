@@ -381,6 +381,16 @@
     font-weight: 500;
   }
 
+  /* ⌘S (WR-14): „Vistað“ stands out for a moment, in the text's own colour, then eases back to grey.
+     A colour only: nothing moves, and with reduced motion it changes at once. */
+  .save {
+    transition: color var(--t-2) var(--ease-out);
+  }
+
+  .save[data-asked] {
+    color: var(--ink);
+  }
+
   /* What is seen while the status text is empty (SaveLine): never announced. */
   .save[data-word]::after {
     content: attr(data-word) / '';

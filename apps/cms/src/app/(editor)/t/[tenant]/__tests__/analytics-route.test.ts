@@ -25,9 +25,18 @@ const fake = {
 vi.mock('@/lib/supabase/server', () => ({ createEditorClient: vi.fn(async () => fake) }));
 const loadAnalytics = vi.hoisted(() => vi.fn(async () => state.result));
 vi.mock('@/lib/analytics/umami', () => ({ loadAnalytics }));
+// The match of a period's pages to published entries (ST-05), which the page makes too: here it is
+// seen to be asked, with what; what it does is in top-pages.test.ts.
+const titles = vi.hoisted(() => ({ calls: [] as unknown[][], answer: null as unknown }));
+vi.mock('@/editor/server/top-pages', () => ({
+  withPageTitles: vi.fn(async (...args: unknown[]) => {
+    titles.calls.push(args);
+    return titles.answer ?? args[2];
+  }),
+}));
 
 const { GET } = await import('../analytics/data/route');
-const { getAnalyticsWebsiteId } = await import('@/modules/registry');
+const { getAnalyticsWebsiteId, getModule } = await import('@/modules/registry');
 
 // DLD is the tenant whose module names a website in Umami (decision 100); demo's names none.
 const SLUG = 'dld';
@@ -44,6 +53,8 @@ beforeEach(() => {
   state.queries = [];
   state.tenant = member();
   state.result = { status: 'ok', data: DATA };
+  titles.calls = [];
+  titles.answer = null;
   loadAnalytics.mockClear();
   vi.stubGlobal(
     'fetch',
@@ -63,6 +74,27 @@ describe('the analytics route', () => {
     expect(loadAnalytics).toHaveBeenCalledTimes(1);
     expect(loadAnalytics).toHaveBeenCalledWith(WEBSITE, 7, expect.any(Date), expect.any(AbortSignal));
     expect(state.queries).toEqual([{ table: 'my_tenants', calls: [['eq', 'slug', SLUG]] }]);
+  });
+
+  it("hands the period's pages to the match with published entries, as the page does, and answers what comes back", async () => {
+    const titled = { status: 'ok', data: { ...DATA, pages: [{ name: '/frettir/a', visitors: 3, title: 'Frétt' }] } };
+    titles.answer = titled;
+    const response = await get('?dagar=7');
+    expect(await response.json()).toEqual(titled);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    // The editor's own client, the tenant resolved for the request, and its module: never the request's.
+    expect(titles.calls).toEqual([[fake, { tenantId: TENANT_ID, module: getModule(SLUG) }, { status: 'ok', data: DATA }]]);
+    expect(loadAnalytics).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes no match for a read the browser has abandoned', async () => {
+    const abandoned = new AbortController();
+    loadAnalytics.mockImplementationOnce(async () => {
+      abandoned.abort();
+      return state.result;
+    });
+    await GET(new Request('http://localhost/t/dld/analytics/data?dagar=7', { headers: { 'sec-fetch-site': 'same-origin' }, signal: abandoned.signal }), { params: Promise.resolve({ tenant: SLUG }) });
+    expect(titles.calls).toEqual([]);
   });
 
   it.each([

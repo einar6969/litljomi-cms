@@ -169,6 +169,91 @@ test('the library at 1440, 768 and 375 px: search, filters, both views, details,
   });
 });
 
+// OB-03 and MD-08 (Phase V, increment 1). A picture can't be put on the system's clipboard from here, so
+// a paste is the event a browser sends, with the file in its clipboard data.
+/**
+ * Sends a paste with a JPEG named `name` to the page's body, where a browser sends a paste made outside
+ * text, or (`toFocus`) to the element that has the focus, as it does for a text field. Answers whether
+ * the page took it.
+ */
+async function pastePicture(page: Page, name: string, toFocus = false): Promise<boolean> {
+  return page.evaluate(
+    ({ bytes, name, toFocus }) => {
+      const data = new DataTransfer();
+      data.items.add(new File([Uint8Array.from(atob(bytes), (ch) => ch.charCodeAt(0))], name, { type: 'image/jpeg' }));
+      const event = new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true });
+      ((toFocus ? document.activeElement : null) ?? document.body).dispatchEvent(event);
+      return event.defaultPrevented;
+    },
+    { bytes: JPEG.toString('base64'), name, toFocus },
+  );
+}
+
+test('an upload keeps the view in use and offers the newest files; a pasted picture is uploaded, a paste into text is not', async ({ page }) => {
+  const token = randomBytes(3).toString('hex');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/t/labak/assets');
+  await uploadInLibrary(page, [jpeg(`Fyrri ${token}.jpg`)], '1 skrá er komin í safnið.');
+  // Newest first with nothing narrowed shows it already: no way elsewhere is offered.
+  await expect(page.getByRole('link', { name: t.upload.showNewest })).toHaveCount(0);
+
+  await test.step('the search, the filter and the sort in use stay after an upload', async () => {
+    await page.goto(`/t/labak/assets?q=${token}&filter=unused&sort=name&view=list`);
+    await expect(page.getByRole('table').getByRole('row')).toHaveCount(2);
+    await uploadInLibrary(page, [jpeg(`Annar ${token}.jpg`), jpeg(`Utan leitar.jpg`)], '2 skrár eru komnar í safnið.');
+    await expect(page).toHaveURL(new RegExp(`q=${token}&filter=unused&sort=name&view=list$`));
+    await expect(page.getByRole('searchbox', { name: t.library.search })).toHaveValue(token);
+    // The one that matches the search has joined the rows, in the sort in use; the other is not shown here.
+    await expect(page.getByRole('table').getByRole('row')).toHaveCount(3);
+    await expect(page.getByRole('table')).not.toContainText('utan-leitar');
+  });
+
+  await test.step('the way to the newest files leads to newest first with nothing narrowed, in the same view', async () => {
+    await page.getByTestId('upload-queue').getByRole('link', { name: t.upload.showNewest }).click();
+    await expect(page).toHaveURL(/\/t\/labak\/assets\?view=list$/);
+    await expect(page.getByRole('table').getByRole('row').nth(1)).toContainText(/utan-leitar|annar-/);
+    await expect(page.getByTestId('upload-summary')).toHaveText('2 skrár eru komnar í safnið.');
+    await expect(page.getByRole('link', { name: t.upload.showNewest })).toHaveCount(0);
+  });
+
+  await test.step('a picture pasted on the library page goes through the upload', async () => {
+    await page.goto('/t/labak/assets');
+    await expect(page.getByRole('button', { name: t.library.upload })).toBeVisible();
+    await expect(async () => {
+      // Until the page's script has loaded, nothing hears a paste.
+      expect(await pastePicture(page, 'image.jpg')).toBe(true);
+    }).toPass();
+    await expect(page.getByTestId('upload-summary')).toHaveText(/skrá(r)? (er komin|eru komnar) í safnið\./, SAVED);
+    await expect(cards(page).first()).toHaveAccessibleName(/^image\.jpg/);
+  });
+
+  await test.step('a paste aimed at the search is the text field’s own', async () => {
+    await page.goto('/t/labak/assets');
+    await page.getByRole('searchbox', { name: t.library.search }).focus();
+    expect(await pastePicture(page, 'image.jpg', true)).toBe(false);
+    await expect(page.getByTestId('upload-queue')).toHaveCount(0);
+  });
+
+  await test.step('an image field takes a pasted picture while one of its controls has the focus, and never from a text field', async () => {
+    await createNews(page);
+    await page.getByLabel(TITLE).fill(`Límd mynd ${token}`);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+    // The focus in the title: the paste is the title's, and the image field stays empty.
+    await page.getByLabel(TITLE).focus();
+    expect(await pastePicture(page, 'image.jpg', true)).toBe(false);
+    // The focus in the text: what the editor does with a paste is its own, and the image field stays empty.
+    await page.locator('[contenteditable="true"]').first().click();
+    await pastePicture(page, 'image.jpg', true);
+    await expect(page.getByTestId('field-image-preview')).toHaveCount(0);
+    // The focus on the field's own button: the picture is uploaded into the field.
+    const image = page.locator('fieldset').filter({ has: page.locator('#field-image') });
+    await image.getByRole('button', { name: t.editor.image.fromLibrary }).focus();
+    expect(await pastePicture(page, 'image.jpg')).toBe(true);
+    await expect(page.getByTestId('field-image-preview')).toBeVisible(SAVED);
+    await expect(page.getByRole('status')).toHaveText(t.editor.saved, SAVED);
+  });
+});
+
 test('the library with the keyboard only', async ({ page }) => {
   const token = randomBytes(3).toString('hex');
   await page.setViewportSize({ width: 1440, height: 900 });

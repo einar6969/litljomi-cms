@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { t } from '@/i18n/is';
 
@@ -109,6 +110,48 @@ describe('TextField and DateField', () => {
     await type(input, '2025-03-04');
     await type(input, '');
     expect(onChange.mock.calls).toEqual([['2025-03-04'], [undefined]]);
+  });
+
+  // WR-08: beside a date, its weekday and how far away it is.
+  it('says the weekday and how far away the date is, in the help the input is described by', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T12:00:00Z') });
+    try {
+      await render(<DateField {...field} value="2026-12-08" onChange={() => {}} />);
+      const far = $('[data-far]')!;
+      expect(far.textContent).toBe('þriðjudagur, fyrir 3 vikum');
+      const help = $('#field-x-help')!;
+      expect(help.contains(far)).toBe(true);
+      expect(help.textContent).toBe('þriðjudagur, fyrir 3 vikum');
+      expect($('#field-x')!.getAttribute('aria-describedby')).toBe('field-x-help');
+      // Quiet text, never a notice or an announcement.
+      expect(far.closest('[role]')).toBeNull();
+      expect(far.hasAttribute('aria-live')).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('counts a date from today in Reykjavík, not where the computer is', async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = 'Asia/Tokyo';
+    // 23:30 on the 29th in Reykjavík: already the 30th in Tokyo.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T23:30:00Z') });
+    try {
+      await render(<DateField {...field} value="2026-12-30" onChange={() => {}} />);
+      expect($('[data-far]')!.textContent).toBe('miðvikudagur, á morgun');
+    } finally {
+      vi.useRealTimers();
+      process.env.TZ = tz;
+    }
+  });
+
+  it('says no distance for an empty date, one that is no day, or on the server', async () => {
+    await render(<DateField {...field} value={undefined} onChange={() => {}} />);
+    expect($('[data-far]')).toBeNull();
+    expect($('#field-x')!.hasAttribute('aria-describedby')).toBe(false);
+    await render(<DateField {...field} value="2026-02-30" onChange={() => {}} />);
+    expect($('[data-far]')).toBeNull();
+    expect(renderToStaticMarkup(<DateField {...field} value="2026-12-08" onChange={() => {}} />)).not.toContain('data-far');
   });
 });
 
@@ -433,6 +476,103 @@ describe('ImageField', () => {
     await act(async () => void $('.drop')!.dispatchEvent(drop));
     expect($('[data-testid="field-x-notice"]')?.textContent).toBe(t.editor.image.type);
     expect(uploadOriginal).not.toHaveBeenCalled();
+  });
+
+  describe('a pasted picture (MD-08)', () => {
+    /** A paste as the browser sends it outside text: to the body, with the clipboard's files. */
+    const paste = async (files: File[], target: EventTarget = document.body) => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { files } });
+      await act(async () => void target.dispatchEvent(event));
+      return event;
+    };
+    const libraryButton = () => [...container.querySelectorAll('button')].find((b) => b.textContent === t.editor.image.fromLibrary)!;
+
+    it("is uploaded as a chosen file is, when one of the field's controls has the focus", async () => {
+      uploadOriginal.mockResolvedValue(true);
+      actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const onChange = vi.fn();
+      await render(<ImageField {...field} value={undefined} onChange={onChange} />);
+      libraryButton().focus();
+      const event = await paste([new File([new Uint8Array(10)], 'image.png', { type: 'image/png' }), png()]);
+      expect(event.defaultPrevented).toBe(true);
+      await until(() => expect(onChange).toHaveBeenCalled());
+      // One image, the first, under the name any upload of that file gets.
+      expect(uploadOriginal).toHaveBeenCalledTimes(1);
+      const [, path] = uploadOriginal.mock.calls[0]!;
+      expect(path).toMatch(new RegExp(`^${TENANT.id}/[0-9a-f-]{36}/image\\.png$`));
+      expect(onChange).toHaveBeenCalledWith({ _ref: (path as string).split('/')[1], _kind: 'asset', alt: '' });
+    });
+
+    it('takes the focus of the dashed box when it is pressed, so a paste can follow', async () => {
+      await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+      const box = $('.drop')!;
+      expect(box.tabIndex).toBe(-1);
+      box.focus();
+      expect(document.activeElement).toBe(box);
+    });
+
+    it('never replaces an image: a paste into a filled field is left alone, as a drop is', async () => {
+      loader.loadAssetPreview.mockResolvedValue({ ok: true, url: 'http://127.0.0.1:54321/x', defaultAlt: null, focalX: null, focalY: null });
+      const onChange = vi.fn();
+      await render(<ImageField {...field} value={{ _ref: ASSET, _kind: 'asset', alt: 'Brauð á borði' }} onChange={onChange} />);
+      // Where the focus is left after a picture is chosen from the library.
+      libraryButton().focus();
+      expect((await paste([png()])).defaultPrevented).toBe(false);
+      expect(uploadOriginal).not.toHaveBeenCalled();
+      expect(onChange).not.toHaveBeenCalled();
+    });
+
+    it('says why a pasted file of the wrong type is refused', async () => {
+      await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+      libraryButton().focus();
+      await paste([new File([new Uint8Array(10)], 'a.gif', { type: 'image/gif' })]);
+      expect($('[data-testid="field-x-notice"]')?.textContent).toBe(t.editor.image.type);
+      expect(uploadOriginal).not.toHaveBeenCalled();
+    });
+
+    it('goes to the one field that holds the focus: not with the focus elsewhere, and never to another empty field', async () => {
+      uploadOriginal.mockResolvedValue(true);
+      actions.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const first = vi.fn();
+      const second = vi.fn();
+      await render(
+        <>
+          <ImageField {...field} value={undefined} onChange={first} />
+          <ImageField {...field} id="field-y" value={undefined} onChange={second} />
+          <button type="button" id="elsewhere">
+            Annað
+          </button>
+        </>,
+      );
+      // Nothing has the focus.
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect((await paste([png()])).defaultPrevented).toBe(false);
+      // A control outside both fields.
+      $('#elsewhere')!.focus();
+      expect((await paste([png()])).defaultPrevented).toBe(false);
+      expect(uploadOriginal).not.toHaveBeenCalled();
+      // A control of the first field: one upload, to that field alone.
+      libraryButton().focus();
+      expect((await paste([png()])).defaultPrevented).toBe(true);
+      await until(() => expect(first).toHaveBeenCalledTimes(1));
+      expect(uploadOriginal).toHaveBeenCalledTimes(1);
+      expect(second).not.toHaveBeenCalled();
+    });
+
+    it('is not taken twice while one upload is on its way', async () => {
+      let done: (ok: boolean) => void = () => {};
+      uploadOriginal.mockImplementation(() => new Promise<boolean>((resolve) => (done = resolve)));
+      await render(<ImageField {...field} value={undefined} onChange={vi.fn()} />);
+      libraryButton().focus();
+      await paste([png()]);
+      // The button is disabled while the upload runs; the field's file input still holds no text.
+      $('.drop')!.focus();
+      const second = await paste([png()]);
+      expect(second.defaultPrevented).toBe(true);
+      expect(uploadOriginal).toHaveBeenCalledTimes(1);
+      await act(async () => done(false));
+    });
   });
 
   it('removes the image', async () => {

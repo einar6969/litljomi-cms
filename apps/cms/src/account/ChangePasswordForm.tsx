@@ -45,7 +45,8 @@ type Props = {
  *
  * A refusal is said under the field it is about, anything else for the whole form (outcome.ts); the
  * field is emptied and takes the focus. Each password field has a "Sýna lykilorð" button
- * (ui/PasswordField.tsx). Auth's minimum of 6 is the only rule and Auth enforces it.
+ * (ui/PasswordField.tsx). The new password's rules are Auth's alone (spec §4.4; decision 113.8): the
+ * help says the minimum, and Auth enforces it.
  * As the sign-in form: disabled until hydrated, a POST, and one attempt at a time.
  */
 export function ChangePasswordForm({ email, hasAuthenticator, onChanged, onCancel, onForgot }: Props) {

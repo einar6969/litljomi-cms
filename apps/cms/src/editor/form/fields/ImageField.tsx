@@ -10,6 +10,7 @@ import { useFileLine } from '@/editor/media/use-file-line';
 import { LibraryPicker } from '@/editor/media/LibraryPicker';
 import { imageValueOf, type ImageValue } from '@/editor/media/picker-selection';
 import { loadAssetPreview } from '@/editor/media/preview-loader';
+import { pasteOf } from '@/editor/paste-files';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
 import { prepareUpload, uploadOriginal } from '../../upload';
@@ -73,8 +74,11 @@ const imageOf = (value: unknown): ImageValue | null => {
  *
  * "Velja úr safni" opens the library in pick mode (docs-1.0:docs/plans/media-library.md section 6.3): a
  * chosen file arrives with its default alt text. A file dropped on the empty field's dashed box is
- * uploaded as a chosen one is. Replacing an image, by upload or from the library, keeps the alt
- * text this use already has.
+ * uploaded as a chosen one is, and so is a picture pasted while one of the field's own controls has
+ * the focus (never its alt text, which takes a paste as text; `paste-files.ts`). The dashed box takes
+ * the focus when it is pressed, so a press and a paste fill an empty field. A paste, like a drop, fills
+ * an empty field only: it never replaces an image, which a stray ⌘V could otherwise do unasked.
+ * Replacing an image, by upload or from the library, keeps the alt text this use already has.
  *
  * An image with a fixed place on the site (`slot`) is a card that opens these controls in a panel.
  */
@@ -105,6 +109,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
   const alt = useRef(image?.alt ?? '');
   alt.current = image?.alt ?? '';
   const libraryButton = useRef<HTMLButtonElement>(null);
+  const root = useRef<HTMLFieldSetElement>(null);
   // The focal point belongs to the file: after its save, the line says where the change is (stage 6).
   const fileLine = useFileLine(tenant.id, ref, tenant.autoReleases === true);
 
@@ -217,6 +222,27 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
       setNotice('updateError');
     }
   };
+
+  // A picture pasted while the focus is in this field (MD-08): the first file, as a drop takes it,
+  // none while an upload is on its way, and only into an empty field. Heard on the window, where the
+  // browser sends a paste made outside text; a paste elsewhere on the page, or into this field's alt
+  // text, is not this field's.
+  const pasted = useRef((_file: File) => {});
+  pasted.current = (file) => {
+    if (!busy) void upload(file);
+  };
+  const empty = useRef(ref === null);
+  empty.current = ref === null;
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const found = pasteOf(event);
+      if (found === null || found.focus === null || !root.current?.contains(found.focus) || !empty.current) return;
+      event.preventDefault();
+      pasted.current(found.files[0]!);
+    };
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  }, []);
 
   const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
   const drop = {
@@ -340,7 +366,7 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
     </NoticeBox>
   ) : null;
   return (
-    <fieldset className={panel ? 'fld imgp-set' : 'fld'} aria-describedby={help ? fieldHelpId(id) : undefined}>
+    <fieldset ref={root} className={panel ? 'fld imgp-set' : 'fld'} aria-describedby={help ? fieldHelpId(id) : undefined}>
       <legend className={panel ? 'sr-only' : 'lab mb-1.5'}>{label}</legend>
       {/* The module's help text (FieldKind.help), in Field's help slot and style, under the label. */}
       {help ? (
@@ -391,7 +417,8 @@ export function ImageControls({ id, label, required, help, value, onChange, fram
           </div>
         </div>
       ) : (
-        <div className="drop" data-over={over || undefined} {...drop}>
+        // Pressed, the box holds the focus (no stop of its own in the tab order), so a paste finds the field.
+        <div className="drop" tabIndex={-1} data-over={over || undefined} {...drop}>
           <Icon name="images" size={20} />
           <div className="acts justify-center">
             {picker}

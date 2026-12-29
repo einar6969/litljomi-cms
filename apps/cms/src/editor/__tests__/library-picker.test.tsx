@@ -246,6 +246,57 @@ describe('LibraryPicker', () => {
     ]);
   });
 
+  describe('a pasted picture (MD-08)', () => {
+    const paste = async (files: File[], target: EventTarget = document.body, types: string[] = ['Files']) => {
+      const event = new Event('paste', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'clipboardData', { value: { files, types } });
+      await act(async () => void target.dispatchEvent(event));
+      return event;
+    };
+    const png = (name: string) => new File([new Uint8Array(64)], name, { type: 'image/png' });
+
+    it('goes through the dialog\'s own upload and arrives selected', async () => {
+      const { onPick } = await open('one');
+      mocks.uploadWithProgress.mockResolvedValue('ok');
+      mocks.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      options()[0]!.focus();
+      const event = await paste([png('image.png'), png('onnur.png')]);
+      expect(event.defaultPrevented).toBe(true);
+      // One file in one-file mode, as from the chooser.
+      await until(() => expect(mocks.registerAssetAction).toHaveBeenCalledTimes(1));
+      expect(mocks.registerAssetAction.mock.calls[0]![3]).toBe('image.png');
+      await until(() => expect(dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.disabled).toBe(false));
+      await act(async () => dialog().querySelector<HTMLButtonElement>('[data-testid="picker-confirm"]')!.click());
+      expect(onPick).toHaveBeenCalledWith([{ id: mocks.registerAssetAction.mock.calls[0]![1], defaultAlt: null, alt: '' }]);
+    });
+
+    it('is taken in the search field, where the focus is as the picker opens, when the clipboard holds a picture and no text', async () => {
+      await open('many');
+      mocks.uploadWithProgress.mockResolvedValue('ok');
+      mocks.registerAssetAction.mockImplementation(async (_slug: string, assetId: string) => ({ ok: true, assetId }));
+      const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+      search.focus();
+      expect((await paste([png('image.png')], search)).defaultPrevented).toBe(true);
+      await until(() => expect(mocks.uploadWithProgress).toHaveBeenCalledTimes(1));
+    });
+
+    it('is left to the search field when the clipboard also holds text', async () => {
+      await open('many');
+      const search = dialog().querySelector<HTMLInputElement>('input[type="search"]')!;
+      search.focus();
+      expect((await paste([png('image.png')], search, ['Files', 'text/plain'])).defaultPrevented).toBe(false);
+      expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
+    });
+
+    it('is no longer heard once the dialog has closed', async () => {
+      await open('many');
+      await render(<></>);
+      expect(document.querySelector('dialog')).toBeNull();
+      expect((await paste([png('image.png')])).defaultPrevented).toBe(false);
+      expect(mocks.uploadWithProgress).not.toHaveBeenCalled();
+    });
+  });
+
   it('takes one file to upload in one-file mode, and selects it', async () => {
     const { onPick } = await open('one');
     const input = dialog().querySelector<HTMLInputElement>('input[type="file"]')!;

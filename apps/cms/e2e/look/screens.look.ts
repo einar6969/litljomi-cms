@@ -45,8 +45,19 @@ const openCompared = async (page: Page, row: number, end = false) => {
   if (end) await panel.locator('.dlg-body').evaluate((el) => el.scrollTo(0, el.scrollHeight));
 };
 
+/** Opens the order menu of the third row or card of a hand-ordered list (its controls wait for the page to be ready). */
+const openJump = async (page: Page) => {
+  const menu = page.locator('[data-order-more]').nth(2);
+  await expect(menu).toBeEnabled();
+  await menu.click();
+  await expect(page.getByRole('menuitem', { name: t.entries.order.toPlace, exact: true })).toBeVisible();
+};
+
 const SCREENS: Record<string, Screen> = {
   start: { path: '' },
+  // „Tölfræði“: without Umami configured for the local CMS (UMAMI_API_URL and UMAMI_API_KEY at a
+  // stand-in on 127.0.0.1) it is the page's own "not set up" state.
+  analytics: { path: '/analytics' },
   // „Virkni“ with a line opened to its entries, where one is about several (decision 111.5).
   'start-activity': {
     path: '',
@@ -83,6 +94,24 @@ const SCREENS: Record<string, Screen> = {
     },
   },
   list: { path: '/project' },
+  // NV-01: the menu of „Færa efst“ and „Færa í sæti…“ on a row of a hand-ordered list, the dialog that
+  // asks for the place, and the same menu on the image cards (at 375 px, on the picture's corner).
+  'list-jump': { path: '/project', open: (page) => openJump(page) },
+  'list-place': {
+    path: '/project',
+    open: async (page) => {
+      await openJump(page);
+      await page.getByRole('menuitem', { name: t.entries.order.toPlace, exact: true }).click();
+      await expect(page.getByTestId('order-place-dialog')).toBeVisible();
+    },
+  },
+  'list-cards-jump': {
+    path: '/project',
+    open: async (page) => {
+      await page.getByRole('button', { name: t.library.view.grid }).click();
+      await openJump(page);
+    },
+  },
   entry: { path: project },
   workspace: { path: '/home' },
   // Stage 6: two changes on their way and one not seen on the site in time carry badges (content.setup.ts).
@@ -168,6 +197,15 @@ const SCREENS: Record<string, Screen> = {
   'entry-draft': { path: ({ draft }) => `/project/${draft}` },
   'entry-publication': { path: ({ changed }) => `/project/${changed}`, open: openPublication },
   unpublish: { path: project, open: (page) => chooseFromMenu(page, t.publish.unpublishMenu) },
+  // „?“ in an entry: the list of keys (Phase V, WR-14).
+  'entry-keys': {
+    path: ({ draft }) => `/project/${draft}`,
+    open: async (page) => {
+      await page.getByRole('button', { name: t.entries.bar.history }).focus();
+      await page.keyboard.press('?');
+      await expect(page.getByTestId('keys-dialog')).toBeVisible();
+    },
+  },
 };
 
 test.use({ storageState: LOOK_SESSION });

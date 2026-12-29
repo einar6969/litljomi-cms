@@ -1,6 +1,7 @@
 import 'server-only';
 import { z } from 'zod';
 import { CONTACT_EVENTS, umamiDateRange, windowDates, type AnalyticsResult, type Day, type RangeDays, type Ranked, type SummaryResult, type Totals } from './range';
+import { groupSources } from './sources';
 
 // The site's figures for the editor's „Tölfræði“ page (decision 100, §1.3), read from Litljómi's
 // own Umami on each request and never stored here: no cache, no table. Server-only, and without the
@@ -32,6 +33,10 @@ export const TIMEZONE = 'Atlantic/Reykjavik';
 const TIMEOUT_MS = 10_000;
 /** How many pages and referring sites are listed. */
 const TOP = 10;
+// Referring hosts are asked for widely and gathered by service before the list is cut to TOP
+// (sources.ts), so a service's smaller hosts are not lost to the cut. Still one request. Fewer rows
+// than this in the answer means Umami gave every host it has for the period.
+const REFERRERS_ASKED = 100;
 // Custom events are asked for widely, so the three contact events are never cut off by others.
 const EVENTS_LIMIT = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -104,7 +109,9 @@ const ranked = (rows: z.infer<typeof rowsSchema>): Ranked[] => rows.filter((row)
 /**
  * The website's figures for the last `range` days, as one result: the totals and the days (stats and
  * pageviews) and the lists and contact actions (metrics by path, by referrer and by event), all five
- * requests sent at once. It settles when all five are in, or at the first failure, and never rejects.
+ * requests sent at once. The referring hosts are gathered by service (sources.ts); the pages are
+ * Umami's addresses, which the page and its route match to published entries' titles. It settles
+ * when all five are in, or at the first failure, and never rejects.
  *
  * `websiteId` must come from the module of the tenant resolved for the request, never from the
  * request. Not configured: the address or key is missing, and nothing is asked. Error: any one
@@ -126,7 +133,7 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
     ask(base, key, path('stats'), window, statsSchema, abandoned),
     ask(base, key, path('pageviews'), { ...window, unit: 'day' }, seriesSchema, abandoned),
     ask(base, key, path('metrics'), { ...window, type: 'path', limit: String(TOP) }, rowsSchema, abandoned),
-    ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(TOP) }, rowsSchema, abandoned),
+    ask(base, key, path('metrics'), { ...window, type: 'referrer', limit: String(REFERRERS_ASKED) }, rowsSchema, abandoned),
     ask(base, key, path('metrics'), { ...window, type: 'event', limit: String(EVENTS_LIMIT) }, rowsSchema, abandoned),
   ] as const;
   // Once one has failed the others are read by no one; their failures are then nobody's.
@@ -146,7 +153,17 @@ export async function loadAnalytics(websiteId: string, range: RangeDays, now: Da
     const contacts = CONTACT_EVENTS.map((event) => ({ event, count: events.filter((row) => row.x === event).reduce((sum, row) => sum + row.y, 0) }));
     return {
       status: 'ok',
-      data: { range, totals: pick(stats), previous: pick(stats.comparison), days: [...byDay.values()], pages: ranked(pages), referrers: ranked(referrers), contacts },
+      data: {
+        range,
+        totals: pick(stats),
+        previous: pick(stats.comparison),
+        days: [...byDay.values()],
+        pages: ranked(pages),
+        referrers: ranked(referrers).slice(0, TOP),
+        // Gathered by service, with no figure Umami did not give: `complete` from the rows as Umami sent them.
+        sources: groupSources(ranked(referrers), { limit: TOP, complete: referrers.length < REFERRERS_ASKED }),
+        contacts,
+      },
     };
   } catch (error) {
     // The first failure is the period's, logged by which request and why only.

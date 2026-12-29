@@ -840,3 +840,394 @@ describe('settle(): before the editor goes to another form of the workspace', ()
     expect(save).toHaveBeenLastCalledWith(ENTRY, 4, { a: 2 });
   });
 });
+
+// WR-13, first half: the last sentence before a laptop closes is sent, not left to the debounce.
+describe('the tab is hidden or left (WR-13)', () => {
+  it('flushNow() sends what waits for the debounce at once, and the debounce then sends nothing more', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ title: 'Síðasta setningin' });
+    await pause(200);
+    expect(save).not.toHaveBeenCalled();
+    c.flushNow();
+    await pause(0);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'Síðasta setningin' });
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushNow() sends nothing when nothing waits', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.flushNow();
+    await pause(0);
+    c.schedule({ a: 1 });
+    await pause();
+    c.flushNow();
+    await pause(DEBOUNCE);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushNow() starts no second save while one is in flight: the edit goes after it, with the version it returned', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 });
+    c.flushNow();
+    c.flushNow();
+    await pause(0);
+    // Still the one save, at version 3: nothing was sent beside it.
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { n: 1 });
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    // At once, not after the rest of the debounce.
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 4, { n: 2 });
+    expect(c.getSnapshot()).toEqual({ version: 5, state: 'saved' });
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(2);
+  });
+
+  it('flushNow() while the save in flight is the only thing waiting sends it once', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => (finish = resolve)));
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.flushNow();
+    finish({ ok: true, version: 4 });
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+  });
+
+  it('flushNow() during a save that fails leaves the edit to the debounce, as before', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValueOnce({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 });
+    c.flushNow();
+    finish({ ok: false, code: 'error' });
+    await pause(0);
+    expect(c.getSnapshot().state).toBe('error');
+    expect(save).toHaveBeenCalledTimes(1);
+    await pause();
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 3, { n: 2 });
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+  });
+
+  it('flushNow() never sends edits held for a publish request (§5.5): they go on release', async () => {
+    const save = saveAnswering({ ok: true, version: 4 }, { ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ title: 'Birt' });
+    const prepared = await c.prepareToPublish();
+    expect(prepared).toMatchObject({ ok: true, version: 4 });
+    c.schedule({ title: 'Birt, og meira' });
+    c.flushNow();
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(1);
+    if (prepared.ok) prepared.release();
+    await pause(0);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 4, { title: 'Birt, og meira' });
+  });
+
+  it('flushNow() saves nothing in a conflict, for a restored copy, after sign-out or after unmount', async () => {
+    const conflicted = saveAnswering({ ok: false, code: 'version_conflict' });
+    const a = controllerFor(conflicted);
+    a.schedule({ n: 1 });
+    await pause();
+    a.schedule({ n: 2 });
+    a.flushNow();
+    await pause(DEBOUNCE);
+    expect(conflicted).toHaveBeenCalledTimes(1);
+
+    const store = { read: () => ({ version: 3, data: { title: 'Geymt' } }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    const restoredSave = saveAnswering({ ok: true, version: 4 });
+    const b = controllerFor(restoredSave, { store });
+    b.start();
+    b.schedule({ title: 'Geymt og breytt' });
+    b.flushNow();
+    await pause(DEBOUNCE);
+    expect(restoredSave).not.toHaveBeenCalled();
+
+    const closedSave = saveAnswering({ ok: true, version: 4 });
+    const d = controllerFor(closedSave);
+    d.schedule({ n: 1 });
+    d.close();
+    d.flushNow();
+    await pause(DEBOUNCE);
+    expect(closedSave).not.toHaveBeenCalled();
+
+    const goneSave = saveAnswering({ ok: true, version: 4 });
+    const e = controllerFor(goneSave);
+    e.schedule({ n: 1 });
+    e.dispose(); // sends it once, itself
+    e.flushNow();
+    await pause(DEBOUNCE);
+    expect(goneSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('unsettled() is true from the first edit until its save has landed, and while one is in flight', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => (finish = resolve)));
+    const c = controllerFor(save);
+    expect(c.unsettled()).toBe(false);
+    c.schedule({ n: 1 });
+    expect(c.unsettled()).toBe(true);
+    await pause();
+    expect(c.getSnapshot().state).toBe('saving');
+    expect(c.unsettled()).toBe(true);
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    expect(c.unsettled()).toBe(false);
+  });
+
+  it('unsettled() stays true while changes are kept and not saved: an error, a conflict, a lost session, a restored copy', async () => {
+    for (const code of ['error', 'version_conflict', 'auth'] as const) {
+      const c = controllerFor(saveAnswering({ ok: false, code }));
+      c.schedule({ n: 1 });
+      await pause();
+      expect(c.unsettled()).toBe(true);
+    }
+    const store = { read: () => ({ version: 3, data: { title: 'Geymt' } }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    const restored = controllerFor(saveAnswering(), { store });
+    restored.start();
+    expect(restored.unsettled()).toBe(true);
+    restored.discardRestored();
+    expect(restored.unsettled()).toBe(false);
+  });
+
+  it('unsettled() is false after sign-out, which drops the changes for good', async () => {
+    const c = controllerFor(saveAnswering({ ok: true, version: 4 }));
+    c.schedule({ n: 1 });
+    c.close();
+    expect(c.unsettled()).toBe(false);
+  });
+
+  it('abandon() (the entry went to the trash) drops what waits and the tab\'s copy, sends nothing more and keeps the state', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>(() => new Promise<Result>((resolve) => (finish = resolve)));
+    const store = { read: () => null, write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    const c = controllerFor(save, { store });
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 });
+    expect(c.unsettled()).toBe(true);
+    store.clear.mockClear();
+    c.abandon();
+    expect(c.unsettled()).toBe(false);
+    expect(c.pendingData()).toBeNull();
+    expect(store.clear).toHaveBeenCalledWith(ENTRY);
+    // Not „signed out“: the page is on its way to the list.
+    expect(c.getSnapshot().state).toBe('saving');
+    store.write.mockClear();
+    finish({ ok: true, version: 4 });
+    c.flushNow();
+    c.saveNow();
+    c.schedule({ n: 3 });
+    await pause(DEBOUNCE * 2);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(store.write).not.toHaveBeenCalled();
+    expect(c.unsettled()).toBe(false);
+  });
+
+  describe('the hook', () => {
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    let hidden = false;
+    beforeEach(() => {
+      hidden = false;
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    });
+    afterEach(() => {
+      delete (document as { visibilityState?: unknown }).visibilityState;
+    });
+
+    const mount = async (save: Save) => {
+      let seen: ReturnType<typeof useAutosave> | undefined;
+      const Probe = (): ReactElement => {
+        seen = useAutosave({ entryId: ENTRY, initialVersion: 3, save });
+        return createElement('p', null, seen.state);
+      };
+      const host = document.createElement('div');
+      const root = createRoot(host);
+      await act(async () => root.render(createElement(Probe)));
+      return { host, root, schedule: (data: unknown) => act(async () => seen!.schedule(data)) };
+    };
+    /** Whether the browser would ask before leaving: a `beforeunload` that is cancelled. */
+    const leaving = () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    it('saves what waits when the tab is hidden, and nothing when it is shown again', async () => {
+      const save = saveAnswering({ ok: true, version: 4 }, { ok: true, version: 5 });
+      const { host, root, schedule } = await mount(save);
+      await schedule({ title: 'x' });
+      hidden = true;
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await pause(0);
+      });
+      expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'x' });
+      expect(host.textContent).toBe('saved');
+      await schedule({ title: 'xy' });
+      hidden = false;
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'));
+        await pause(0);
+      });
+      expect(save).toHaveBeenCalledTimes(1);
+      await act(async () => root.unmount());
+    });
+
+    it('saves what waits when the page is hidden for good (pagehide)', async () => {
+      const save = saveAnswering({ ok: true, version: 4 });
+      const { root, schedule } = await mount(save);
+      await schedule({ title: 'x' });
+      await act(async () => {
+        window.dispatchEvent(new Event('pagehide'));
+        await pause(0);
+      });
+      expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'x' });
+      await act(async () => root.unmount());
+    });
+
+    it('asks before the tab is left only while a save is pending or in flight, and sends the save as it asks', async () => {
+      let finish!: (r: Result) => void;
+      const save = vi.fn<Save>(() => new Promise<Result>((resolve) => (finish = resolve)));
+      const { host, root, schedule } = await mount(save);
+      // Nothing typed: the tab closes without a question.
+      expect(leaving()).toBe(false);
+      await schedule({ title: 'x' });
+      // Pending: asked, and the save goes at once.
+      await act(async () => {
+        expect(leaving()).toBe(true);
+        await pause(0);
+      });
+      expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { title: 'x' });
+      // In flight: still asked, and no second save.
+      expect(host.textContent).toBe('saving');
+      expect(leaving()).toBe(true);
+      expect(save).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        finish({ ok: true, version: 4 });
+        await pause(0);
+      });
+      // Saved: no question.
+      expect(host.textContent).toBe('saved');
+      expect(leaving()).toBe(false);
+      await act(async () => root.unmount());
+    });
+
+    it('listens for the tab being left only while something is unsaved, and never after the form is gone', async () => {
+      const added = vi.spyOn(window, 'addEventListener');
+      const removed = vi.spyOn(window, 'removeEventListener');
+      const count = (spy: typeof added | typeof removed) => spy.mock.calls.filter(([type]) => type === 'beforeunload').length;
+      const save = saveAnswering({ ok: true, version: 4 });
+      const { root, schedule } = await mount(save);
+      expect(count(added)).toBe(0);
+      await schedule({ title: 'x' });
+      expect(count(added)).toBe(1);
+      expect(count(removed)).toBe(0);
+      await act(async () => {
+        await pause();
+      });
+      expect(count(removed)).toBe(1);
+      await schedule({ title: 'xy' });
+      expect(count(added)).toBe(2);
+      await act(async () => root.unmount());
+      expect(count(removed)).toBe(2);
+      expect(leaving()).toBe(false);
+      added.mockRestore();
+      removed.mockRestore();
+    });
+  });
+});
+
+// WR-14: ⌘S saves now.
+describe('saveNow(): the editor asks for a save (WR-14)', () => {
+  it('sends what waits at once', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    c.saveNow();
+    await pause(0);
+    expect(save).toHaveBeenCalledExactlyOnceWith(ENTRY, 3, { n: 1 });
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+  });
+
+  it('with nothing waiting, sends nothing', async () => {
+    const save = saveAnswering({ ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.saveNow();
+    await pause(DEBOUNCE);
+    expect(save).not.toHaveBeenCalled();
+    expect(c.getSnapshot()).toEqual({ version: 3, state: 'idle' });
+  });
+
+  it.each(['error', 'auth'] as const)('after a save that answered %s, tries again with what is kept', async (code) => {
+    const save = saveAnswering({ ok: false, code }, { ok: true, version: 4 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    expect(save).toHaveBeenCalledTimes(1);
+    c.saveNow();
+    await pause(0);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 3, { n: 1 });
+    expect(c.getSnapshot()).toEqual({ version: 4, state: 'saved' });
+  });
+
+  it('decides nothing in a conflict or for a restored copy: the notice asks the editor', async () => {
+    const conflicted = saveAnswering({ ok: false, code: 'version_conflict' }, { ok: true, version: 9 });
+    const a = controllerFor(conflicted);
+    a.schedule({ n: 1 });
+    await pause();
+    a.saveNow();
+    await pause(DEBOUNCE);
+    expect(conflicted).toHaveBeenCalledTimes(1);
+    expect(a.getSnapshot().state).toBe('conflict');
+
+    const store = { read: () => ({ version: 3, data: { title: 'Geymt' } }), write: vi.fn(), clear: vi.fn() } satisfies UnsavedStore;
+    const restoredSave = saveAnswering({ ok: true, version: 4 });
+    const b = controllerFor(restoredSave, { store });
+    b.start();
+    b.saveNow();
+    await pause(DEBOUNCE);
+    expect(restoredSave).not.toHaveBeenCalled();
+    expect(b.getSnapshot().state).toBe('restored');
+  });
+
+  it('starts no second save while one is in flight, and never sends edits held for a publish request', async () => {
+    let finish!: (r: Result) => void;
+    const save = vi.fn<Save>().mockImplementationOnce(() => new Promise<Result>((resolve) => (finish = resolve)));
+    save.mockResolvedValue({ ok: true, version: 5 });
+    const c = controllerFor(save);
+    c.schedule({ n: 1 });
+    await pause();
+    c.schedule({ n: 2 });
+    c.saveNow();
+    await pause(0);
+    expect(save).toHaveBeenCalledTimes(1);
+    finish({ ok: true, version: 4 });
+    await pause(0);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 4, { n: 2 });
+
+    const prepared = await c.prepareToPublish();
+    expect(prepared).toMatchObject({ ok: true, version: 5 });
+    c.schedule({ n: 3 });
+    c.saveNow();
+    await pause(DEBOUNCE);
+    expect(save).toHaveBeenCalledTimes(2);
+    if (prepared.ok) prepared.release();
+    await pause(0);
+    expect(save).toHaveBeenLastCalledWith(ENTRY, 5, { n: 3 });
+  });
+});

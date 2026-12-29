@@ -24,7 +24,9 @@ const CURRENT = 'gamla lykilorðið 7';
 const NEXT = 'nýtt lykilorð 42';
 const CODE = '123456';
 const FACTOR = { id: 'f-1', factor_type: 'totp', status: 'verified' };
-const refusal = (status: number, code: string) => ({ data: {}, error: { name: 'AuthApiError', status, code, message: `refused ${CURRENT} ${NEXT}` } });
+const refusal = (status: number, code: string, more: object = {}) => ({ data: {}, error: { name: 'AuthApiError', status, code, message: `refused ${CURRENT} ${NEXT}`, ...more } });
+/** Auth's refusal of a new password as weak, with its reasons as auth-js gives them. */
+const weak = (...reasons: string[]) => refusal(422, 'weak_password', { name: 'AuthWeakPasswordError', reasons });
 
 /** The calls to Auth, in order. */
 const ran: string[] = [];
@@ -88,7 +90,7 @@ describe('<ChangePasswordForm />', () => {
     expect(next().type).toBe('password');
     expect(next().autocomplete).toBe('new-password');
     expect(next().required).toBe(true);
-    // No rule of its own: Auth's minimum of 6 is said in the help and enforced by Auth.
+    // No rule of its own: Auth's minimum is said in the help and enforced by Auth.
     expect(next().minLength).toBe(-1);
     expect(document.getElementById('new-password-help')?.textContent).toBe(t.password.help);
     const username = document.querySelector('input[autocomplete="username"]') as HTMLInputElement;
@@ -153,7 +155,7 @@ describe('<ChangePasswordForm />', () => {
   });
 
   it('with a too-short new password: says so under that field and keeps the current password', async () => {
-    auth.updateUser.mockResolvedValue(refusal(422, 'weak_password'));
+    auth.updateUser.mockResolvedValue(weak('length'));
     await render();
     await submit({ next: 'abc' });
     expect(errorUnder('new-password')).toBe(t.password.tooShort);
@@ -163,6 +165,39 @@ describe('<ChangePasswordForm />', () => {
     expect(document.activeElement).toBe(next());
     expect(current().value).toBe(CURRENT);
     expect(status()).toBe('');
+  });
+
+  // Decision 113.8: Auth's check against known leaked passwords, and a refusal with no reason given.
+  it.each([
+    ['a password found among known leaked ones', weak('pwned'), t.password.leaked],
+    ['a weak password with no reason given', refusal(422, 'weak_password'), t.password.weak],
+  ])('with %s: says so under the new password and keeps the current one', async (_case, answer, message) => {
+    auth.updateUser.mockResolvedValue(answer);
+    await render();
+    await submit();
+    expect(errorUnder('new-password')).toBe(message);
+    expect(next().getAttribute('aria-invalid')).toBe('true');
+    expect(next().value).toBe('');
+    expect(document.activeElement).toBe(next());
+    expect(current().value).toBe(CURRENT);
+    expect(formAlert()).toBeNull();
+    expect(status()).toBe('');
+  });
+
+  // Auth checks the password at sign-in too once its rules are stricter than when the password was
+  // chosen, and then only says so beside the session (`weakPassword`): the current password still
+  // proves itself, and the form goes on to set the new one.
+  it('accepts a current password that Auth now calls weak, and sets the new one', async () => {
+    auth.signInWithPassword.mockImplementation(
+      async () => (ran.push('sign in'), { data: { session: {}, user: {}, weakPassword: { reasons: ['length', 'pwned'], message: 'x' } }, error: null }),
+    );
+    await render();
+    await submit({ current: 'abc123' });
+    expect(ran).toEqual(['sign in', 'end previous', 'update']);
+    expect(auth.updateUser).toHaveBeenCalledExactlyOnceWith({ password: NEXT });
+    expect(status()).toBe(t.account.changed);
+    expect(errorUnder('current-password')).toBeNull();
+    expect(formAlert()).toBeNull();
   });
 
   it('with the same password again: says to choose another', async () => {

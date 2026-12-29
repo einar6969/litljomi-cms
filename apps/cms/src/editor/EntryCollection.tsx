@@ -27,7 +27,7 @@ type Props = {
   tenantSlug: string;
   /** A type ordered by hand. */
   manual: boolean;
-  /** A search or a status narrows the rows. */
+  /** A search or a status narrows the rows: a hand-ordered list then keeps its step moves and offers no jump to a numbered place. */
   filtered: boolean;
   fieldLabels: Readonly<Record<string, string>>;
   detailLabel: string | null;
@@ -83,9 +83,9 @@ export function EntryCollection({ rows, views, view: drawn, path, tenantSlug, ma
         <>
           {moves ? <OrderHelp filtered={filtered} /> : null}
           {view === 'table' ? (
-            <EntryTable rows={shown} fieldLabels={fieldLabels} pictures={pictures} detailLabel={detailLabel} dateLabel={dateLabel} moves={moves} />
+            <EntryTable rows={shown} fieldLabels={fieldLabels} pictures={pictures} detailLabel={detailLabel} dateLabel={dateLabel} moves={moves} jumps={!filtered} />
           ) : (
-            <EntryTiles view={view} rows={shown} pictures={pictures} icon={icon} moves={moves} />
+            <EntryTiles view={view} rows={shown} pictures={pictures} icon={icon} moves={moves} jumps={!filtered} />
           )}
           {moves ? <OrderStatus status={moves.status} /> : null}
         </>

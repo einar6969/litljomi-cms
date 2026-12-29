@@ -43,6 +43,31 @@ export function windowDates(startAt: number, endAt: number): string[] {
 export type Totals = { visitors: number; visits: number; pageviews: number };
 export type Day = { date: string; visitors: number; pageviews: number };
 export type Ranked = { name: string; visitors: number };
+/**
+ * A page by its address, as Umami lists it, and the title of the published entry whose address on the
+ * site it is, where there is one (editor/server/top-pages.ts `titlePages`). Two addresses of one entry
+ * are two rows.
+ */
+export type PageRow = Ranked & { title?: string };
+/**
+ * One row of „Hvaðan gestir koma“: a host of no service, or a service with the hosts Umami listed for
+ * it (sources.ts `groupSources`, which says why a service has no sum).
+ */
+export type Source = {
+  /**
+   * The service's key (sources.ts; its plain name is `t.analytics.sources[service]`), or null for a
+   * host that is no service's: the row is that host.
+   */
+  service: string | null;
+  /** The hosts, each with Umami's own figure for it, the largest first. Exactly one for a host of no service. */
+  hosts: Ranked[];
+  /**
+   * The row's one figure, only where Umami counted it for the whole row: the host's own, for a host of
+   * no service, or for a service that has no other host. Null: each host carries its own figure under
+   * the service's name, and the service has none.
+   */
+  visitors: number | null;
+};
 /** One period's figures, read at once (umami.ts). */
 export type AnalyticsData = {
   range: RangeDays;
@@ -51,9 +76,19 @@ export type AnalyticsData = {
   previous: Totals;
   /** Every day of the range, oldest first, with zeros where Umami has none. `date` is `YYYY-MM-DD`. */
   days: Day[];
-  /** Up to 10 pages and referring sites, by visitors, as Umami ranks them. */
-  pages: Ranked[];
+  /** Up to 10 pages, by visitors, as Umami ranks them; the page and its route add the titles. */
+  pages: PageRow[];
+  /**
+   * Up to 10 referring hosts, by visitors, as Umami ranks them: the list as it was before the hosts were
+   * gathered by service. The view reads `sources`; this stays so that a view opened before `sources`
+   * existed, and still open, goes on showing true rows when it reads another period.
+   */
   referrers: Ranked[];
+  /**
+   * Up to 10 referring sites: a host with its own figure, or a service with its hosts gathered under it,
+   * each host with its own figure and the service with none (sources.ts `groupSources`).
+   */
+  sources: Source[];
   /** The contact actions, each counted, in `CONTACT_EVENTS` order. */
   contacts: { event: ContactEvent; count: number }[];
 };

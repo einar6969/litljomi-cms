@@ -158,6 +158,12 @@
     white-space: nowrap;
   }
 
+  /* A title or a service's name, set as text on the line a path or a host has. */
+  .stats-name:not(.mono) {
+    font-size: 14px;
+    line-height: 18px;
+  }
+
   .stats-bar {
     display: block;
     height: 3px;
@@ -171,6 +177,31 @@
     height: 100%;
     border-radius: 2px;
     background: var(--viz-bar);
+  }
+
+  /* A list's heading, with an (i) beside it where the list has something to explain (ST-05). */
+  .stats-h-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  /* A service's name over its hosts: no figure and no bar of its own. Its hosts stand under it, set in,
+     each with its own figure. */
+  .stats-rank .stats-group th {
+    padding-bottom: 0;
+  }
+
+  .stats-rank .stats-host th {
+    padding: 4px 0 8px 14px;
+  }
+
+  .stats-rank .stats-host td {
+    padding-top: 4px;
+  }
+
+  .stats-rank .stats-host .stats-name {
+    color: var(--ink-muted);
   }
 
   .stats-rank td {

@@ -271,6 +271,11 @@
     color: var(--ink-muted);
   }
 
+  /* A date's weekday and how far away it is (WR-08): a line of its own in the field's help. */
+  .help-far {
+    display: block;
+  }
+
   .err {
     font-size: 13px;
     line-height: 18px;
@@ -394,6 +399,12 @@
     border-style: solid;
     border-color: var(--ink);
     background: var(--muted);
+  }
+
+  /* Pressed, the box holds the focus, and a pasted picture lands in it (MD-08): its edge says so. */
+  .drop:focus {
+    outline: none;
+    border-color: var(--ink);
   }
 
   .imgf {
@@ -1082,6 +1093,52 @@
     display: flex;
     flex-direction: column;
     gap: 16px;
+  }
+
+  /* „?“ in an entry: the keys there are (editor/form/FormKeys), a name with its keys on each line. */
+  .keys {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .keys section {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .keys dl {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+  }
+
+  .keys-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    min-height: 32px;
+    border-top: 1px solid var(--border);
+  }
+
+  .keys-row dt {
+    color: var(--ink-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .keys-row dd {
+    display: flex;
+    flex: none;
+    gap: 10px;
+    margin: 0;
+  }
+
+  .keys-combo {
+    display: inline-flex;
+    gap: 3px;
   }
 
   .dlg-acts {

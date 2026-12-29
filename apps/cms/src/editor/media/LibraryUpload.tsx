@@ -1,7 +1,8 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { registerAssetAction } from '@/app/(editor)/t/[tenant]/asset-actions';
 import { t } from '@/i18n/is';
 import { createBrowserEditorClient } from '@/lib/supabase/browser';
@@ -9,6 +10,7 @@ import { Button } from '@/ui/Button';
 import { Icon } from '@/ui/Icon';
 import { Notice } from '@/ui/Notice';
 import type { UploadReason } from './upload-queue';
+import { pasteOf } from '../paste-files';
 import { acceptFor, prepareUpload, uploadWithProgress } from '../upload';
 import { uploadResult } from './library-format';
 import { MAX_BATCH, UploadQueue, type QueueSnapshot, type UploadItem } from './upload-queue';
@@ -20,8 +22,10 @@ export const UPLOAD_INPUT_ID = 'library-upload';
 type Props = {
   tenantId: string;
   tenantSlug: string;
-  /** The library's URL with the newest files first, loaded when a batch has brought files. */
+  /** The library's URL with the newest files first and nothing narrowed: where a batch's files are sure to show. */
   newestHref: string;
+  /** The view in use may hide new files: a search, a filter, or another sort than newest first. */
+  narrowed: boolean;
   /** False while the library is empty: its empty state carries the button instead. */
   showButton: boolean;
   /** The module takes PDFs (LB-32): the chooser offers them and the check before upload takes them. */
@@ -67,20 +71,21 @@ function stateText(item: UploadItem, documents: boolean): string {
  * Each file is checked, uploaded straight to storage with the editor's session (three at a time,
  * with its percentage) and registered by the server, which makes its thumbnail (`UploadQueue`).
  * Each row shows its state, or its reason and "Reyna aftur". The progress is one polite live
- * region; a failure is an alert. When a batch has brought files, the library loads again, newest
- * first, and one sentence says how many arrived and how many failed.
+ * region; a failure is an alert. When a batch has brought files, the library reads the view in use
+ * again (its search, filter, sort and open file stay), and one sentence says how many arrived and
+ * how many failed; where that view may hide them, a link beside the sentence shows the newest files.
+ * A picture pasted on the page (not into a text field, and not while a dialog is open) is taken as a
+ * dropped one is (`paste-files.ts`).
  */
-export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton, documents = false }: Props) {
+export function LibraryUpload({ tenantId, tenantSlug, newestHref, narrowed, showButton, documents = false }: Props) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [snapshot, setSnapshot] = useState(EMPTY);
   const [dragging, setDragging] = useState(false);
   const queue = useRef<UploadQueue | null>(null);
+  // The same address again: the counts, the tabs and the files as the view in use lists them now.
   const reload = useRef(() => {});
-  reload.current = () => {
-    if (`${location.pathname}${location.search}` === newestHref) router.refresh();
-    else router.push(newestHref);
-  };
+  reload.current = () => router.refresh();
 
   /** The queue, made on first use: only in the browser, which its client needs. */
   const getQueue = (): UploadQueue => {
@@ -116,13 +121,22 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton, do
       setDragging(false);
       getQueue().add(event.dataTransfer?.files ?? []);
     };
+    // A picture pasted on the page. A dialog over the page has the paste to itself.
+    const paste = (event: ClipboardEvent) => {
+      const found = pasteOf(event);
+      if (found === null || found.focus?.closest('dialog') || document.querySelector('dialog[open]')) return;
+      event.preventDefault();
+      getQueue().add(found.files);
+    };
     window.addEventListener('dragover', over);
     window.addEventListener('dragleave', leave);
     window.addEventListener('drop', drop);
+    window.addEventListener('paste', paste);
     return () => {
       window.removeEventListener('dragover', over);
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
+      window.removeEventListener('paste', paste);
     };
   }, []);
 
@@ -160,7 +174,21 @@ export function LibraryUpload({ tenantId, tenantSlug, newestHref, showButton, do
       {shown ? (
         <section className="card sub lib-queue" aria-labelledby="upload-title" data-testid="upload-queue">
           <h2 id="upload-title">{t.upload.title}</h2>
-          <UploadQueueView snapshot={snapshot} queue={getQueue} documents={documents} />
+          <UploadQueueView
+            snapshot={snapshot}
+            queue={getQueue}
+            documents={documents}
+            // The files arrived, and the search, the filter or the sort in use may not show them.
+            note={
+              narrowed && result !== null && result.done > 0 ? (
+                <p className="lib-newest">
+                  <Link href={newestHref} className="lnk">
+                    {t.upload.showNewest}
+                  </Link>
+                </p>
+              ) : null
+            }
+          />
         </section>
       ) : null}
     </>
@@ -180,9 +208,10 @@ export function UploadTrigger() {
 /**
  * A queue's state (plan section 6.2): the live summary ("3 af 12", then the batch's sentence), the
  * files left out of a batch, the lost session with its way back, and a row per file with its state,
- * or its reason and "Reyna aftur". The library's upload and the picker's show the same.
+ * or its reason and "Reyna aftur". The library's upload and the picker's show the same. `note`: what
+ * the library adds under the summary (the way to the newest files).
  */
-export function UploadQueueView({ snapshot, queue, documents = false }: { snapshot: QueueSnapshot; queue: () => UploadQueue; documents?: boolean }) {
+export function UploadQueueView({ snapshot, queue, documents = false, note }: { snapshot: QueueSnapshot; queue: () => UploadQueue; documents?: boolean; note?: ReactNode }) {
   const { items, signedOut, dropped, progress, result } = snapshot;
   const running = progress.total > 0 && result === null;
   return (
@@ -194,6 +223,7 @@ export function UploadQueueView({ snapshot, queue, documents = false }: { snapsh
             ? uploadResult(result.done, result.failed)
             : ''}
       </p>
+      {note}
       {dropped > 0 ? <Notice tone="warning">{t.upload.tooMany.replace('{max}', String(MAX_BATCH))}</Notice> : null}
       {signedOut ? (
         <Notice as="div" tone="error" role="alert">

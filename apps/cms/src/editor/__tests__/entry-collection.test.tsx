@@ -293,6 +293,167 @@ describe.each<EntryView>(['grid', 'cards'])('the manually ordered list as %s', (
   });
 });
 
+// NV-01: „Færa efst“ and „Færa í sæti…“, from a menu on every row or card of the whole list.
+describe.each<[EntryView, string]>([
+  ['table', o.toTop],
+  ['grid', o.toFront],
+  ['cards', o.toFront],
+])('the jumps of a manually ordered list as %s', (view, toTop) => {
+  const shown: Shown = { views: [view] };
+  const order = () => [...container.querySelectorAll('[data-entry-row]')].map((el) => el.getAttribute('data-entry-row'));
+  const more = (title: string) => button(label(o.more, title));
+  /** Opens a row's menu with the keyboard, as Radix listens for it, and gives its items. */
+  const menuOf = async (title: string) => {
+    const trigger = more(title)!;
+    await act(async () => {
+      trigger.focus();
+      trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    });
+    return [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+  };
+  const choose = async (title: string, item: string) => click((await menuOf(title)).find((m) => m.textContent === item)!);
+  const dialog = () => document.querySelector<HTMLDialogElement>('[data-testid="order-place-dialog"]');
+  const field = () => dialog()!.querySelector<HTMLInputElement>('input')!;
+  const type = async (text: string) => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => {
+      setter.call(field(), text);
+      field().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  const submit = async () => click([...dialog()!.querySelectorAll('button')].find((b) => b.textContent === o.placeMove || b.textContent === o.placeMoving)!);
+  const FIVE = [row(1, 'Alfa'), row(2, 'Beta'), row(3, 'Gamma'), row(4, 'Delta'), row(5, null)];
+
+  it('offers the menu on every row of the whole list, and never under a search or a status, or for one entry', async () => {
+    await render(ROWS, false, shown);
+    expect(container.querySelectorAll('[data-order-more]')).toHaveLength(3);
+    expect(more('Alfa')).toBeDefined();
+    expect(more(t.entries.untitled)).toBeDefined();
+    expect((await menuOf('Beta')).map((m) => m.textContent)).toEqual([toTop, o.toPlace]);
+    await render(ROWS, true, shown);
+    expect(container.querySelectorAll('[data-order-more]')).toHaveLength(0);
+    // The step moves stay, relative to the rows shown.
+    expect(container.querySelectorAll('[data-handle]')).toHaveLength(3);
+    await render([row(1, 'Alfa')], false, shown);
+    expect(container.querySelectorAll('[data-order-more]')).toHaveLength(0);
+    await render(ROWS, false, { ...shown, manual: false });
+    expect(container.querySelectorAll('[data-order-more]')).toHaveLength(0);
+  });
+
+  it('moves an entry to the top in one move, says where it is, and marks its row', async () => {
+    await render(FIVE, false, shown);
+    await choose('Delta', toTop);
+    expect(moveEntryAction).toHaveBeenCalledExactlyOnceWith(id(4), id(1), 'before');
+    expect(order()).toEqual([id(4), id(1), id(2), id(3), id(5)]);
+    expect(statusText()).toBe(label(o.moved, 'Delta').replace('{n}', '1').replace('{total}', '5'));
+    expect(container.querySelector(`[data-entry-row="${id(4)}"]`)!.hasAttribute('data-return')).toBe(true);
+    expect(container.querySelectorAll('[data-return]')).toHaveLength(1);
+  });
+
+  it('does not offer the top to the entry already there', async () => {
+    await render(ROWS, false, shown);
+    const top = (await menuOf('Alfa')).find((m) => m.textContent === toTop)!;
+    expect(top.hasAttribute('data-disabled')).toBe(true);
+    await click(top);
+    expect(moveEntryAction).not.toHaveBeenCalled();
+  });
+
+  it('asks for the place in a dialog that names the entry and says where it stands', async () => {
+    await render(FIVE, false, shown);
+    await choose('Delta', o.toPlace);
+    expect(dialog()).not.toBeNull();
+    const [titleId, subId] = dialog()!.getAttribute('aria-labelledby')!.split(' ');
+    expect(document.getElementById(titleId!)!.textContent).toBe(o.placeTitle);
+    expect(document.getElementById(subId!)!.textContent).toBe('„Delta“');
+    expect(dialog()!.querySelector('label')!.textContent).toBe(o.placeLabel);
+    expect(dialog()!.textContent).toContain(o.placeHelp.replace('{total}', '5').replace('{n}', '4'));
+    // The field is the one the dialog gives the focus as it opens (ui/Dialog). That it holds it is the
+    // browser spec's to see: jsdom has no modal dialog, so the closing menu's focus trap still pulls.
+    expect(dialog()!.querySelector('[data-autofocus]')).toBe(field());
+    expect(field().getAttribute('inputmode')).toBe('numeric');
+  });
+
+  it('refuses a place outside the list, anything that is no whole number, and the place it has, and asks for nothing', async () => {
+    await render(FIVE, false, shown);
+    await choose('Delta', o.toPlace);
+    const alert = () => dialog()!.querySelector('[role="alert"]')?.textContent;
+    for (const wrong of ['', '0', '6', '2,5', 'tvö', '-1']) {
+      await type(wrong);
+      await submit();
+      expect(alert()).toBe(o.placeInvalid.replace('{total}', '5'));
+      expect(field().getAttribute('aria-invalid')).toBe('true');
+    }
+    await type('4');
+    // Typing takes the message away until the next attempt.
+    expect(alert()).toBeUndefined();
+    await submit();
+    expect(alert()).toBe(o.placeSame.replace('{n}', '4'));
+    expect(moveEntryAction).not.toHaveBeenCalled();
+    expect(dialog()).not.toBeNull();
+  });
+
+  it('moves the entry to the place typed in one move, relative to the entry that stands there, and says where it went', async () => {
+    await render(FIVE, false, shown);
+    await choose('Delta', o.toPlace);
+    await type('2');
+    await submit();
+    // Towards the first: before the entry now at place 2.
+    expect(moveEntryAction).toHaveBeenCalledExactlyOnceWith(id(4), id(2), 'before');
+    expect(order()).toEqual([id(1), id(4), id(2), id(3), id(5)]);
+    expect(dialog()).toBeNull();
+    expect(statusText()).toBe(label(o.moved, 'Delta').replace('{n}', '2').replace('{total}', '5'));
+    expect(container.querySelector(`[data-entry-row="${id(4)}"]`)!.hasAttribute('data-return')).toBe(true);
+    // The focus comes back to the entry's menu, in its new place.
+    expect(document.activeElement).toBe(more('Delta'));
+
+    // Towards the last: after the entry now at that place.
+    moveEntryAction.mockClear();
+    await choose('Alfa', o.toPlace);
+    await type(' 5 ');
+    await act(async () => void field().form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(moveEntryAction).toHaveBeenCalledExactlyOnceWith(id(1), id(5), 'after');
+    expect(order()).toEqual([id(4), id(2), id(3), id(5), id(1)]);
+    expect(statusText()).toBe(label(o.moved, 'Alfa').replace('{n}', '5').replace('{total}', '5'));
+  });
+
+  it('stays open and locked while the move is saved, and says a failure inside, with the list put back', async () => {
+    let answer: (v: { ok: boolean }) => void = () => {};
+    moveEntryAction.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    await render(FIVE, false, shown);
+    await choose('Delta', o.toPlace);
+    await type('1');
+    await submit();
+    const buttons = () => [...dialog()!.querySelectorAll<HTMLButtonElement>('.dlg-acts button')];
+    expect(buttons().map((b) => [b.textContent, b.disabled])).toEqual([
+      [t.trash.cancel, true],
+      [o.placeMoving, true],
+    ]);
+    expect(dialog()!.querySelector<HTMLButtonElement>(`[aria-label="${t.app.helpDialog.close}"]`)!.disabled).toBe(true);
+    expect(order()[0]).toBe(id(4));
+    await act(async () => answer({ ok: false }));
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.querySelector('[role="alert"]')!.textContent).toBe(o.failed);
+    expect(order()).toEqual(FIVE.map((r) => r.id));
+    expect(container.querySelector('[data-return]')).toBeNull();
+    expect(buttons().map((b) => b.disabled)).toEqual([false, false]);
+    // Again, and it goes through.
+    await submit();
+    expect(moveEntryAction).toHaveBeenCalledTimes(2);
+    expect(dialog()).toBeNull();
+    expect(order()[0]).toBe(id(4));
+  });
+
+  it('changes nothing when the dialog is left', async () => {
+    await render(FIVE, false, shown);
+    await choose('Delta', o.toPlace);
+    await type('1');
+    await click([...dialog()!.querySelectorAll('button')].find((b) => b.textContent === t.trash.cancel)!);
+    expect(dialog()).toBeNull();
+    expect(moveEntryAction).not.toHaveBeenCalled();
+    expect(order()).toEqual(FIVE.map((r) => r.id));
+  });
+});
+
 it('keeps a moved entry’s place, and a move still being saved, when the view changes', async () => {
   let answer: (v: { ok: boolean }) => void = () => {};
   moveEntryAction.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));

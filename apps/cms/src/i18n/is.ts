@@ -1,4 +1,13 @@
 // The editor's interface text, in Icelandic for every tenant in v1 (spec §3.2). Later tasks add keys.
+
+/**
+ * The fewest characters in a new password (decision 113.8), as `password.help` and
+ * `password.tooShort` say it. Auth enforces it, not the CMS: this is the number in Auth's
+ * "Minimum password length" (docs/environment.md, section 2; locally `minimum_password_length` in
+ * supabase/config.toml, which a repository check holds to this). Change the three together.
+ */
+export const PASSWORD_MIN_LENGTH = 10;
+
 export const is = {
   app: {
     title: 'Litljómi vefstjórn',
@@ -48,16 +57,21 @@ export const is = {
     sent: 'Ef netfangið er skráð færðu póst með hlekk innan skamms. Ef enginn póstur berst skaltu athuga netfangið og reyna aftur.',
     back: 'Til baka í innskráningu',
   },
-  // The set-password page after an invitation or a reset link (PW-03). Auth's own minimum of 6 is
-  // the only rule (spec §4.4).
+  // The set-password page after an invitation or a reset link (PW-03). Auth's rules for a new
+  // password are the only ones (spec §4.4; decision 113.8): a minimum length, `PASSWORD_MIN_LENGTH`
+  // above, and not being among known leaked passwords. No rule about which characters.
   password: {
     title: 'Veldu lykilorð',
-    account: 'Þú ert skráð/ur inn sem',
+    account: 'Þú hefur skráð þig inn sem', // the address follows; reworded without „skráð/ur“ (OB-04)
     intro: 'Veldu lykilorð til að halda áfram. Framvegis skráir þú þig inn með netfanginu og lykilorðinu.',
     label: 'Nýtt lykilorð',
-    help: 'Að minnsta kosti 6 stafir.',
+    help: `Að minnsta kosti ${PASSWORD_MIN_LENGTH} stafir.`,
     submit: 'Vista lykilorð',
-    tooShort: 'Lykilorðið þarf að vera að minnsta kosti 6 stafir.',
+    tooShort: `Lykilorðið þarf að vera að minnsta kosti ${PASSWORD_MIN_LENGTH} stafir.`,
+    // Auth's check against known leaked passwords refused it (a hosted setting; outcome.ts).
+    leaked: 'Þetta lykilorð hefur fundist í þekktum gagnalekum. Veldu annað lykilorð.',
+    // Auth refused it as weak without a reason this page has a sentence for.
+    weak: 'Þetta lykilorð er ekki nógu öruggt. Veldu annað lykilorð.',
     same: 'Veldu annað lykilorð en það sem þú ert með núna.',
     // Auth's reauthentication refusal: the link's session is more than a day old.
     stale: 'Of langt er liðið frá því að hlekkurinn var opnaður. Biddu um nýjan með „Gleymt lykilorð?“.',
@@ -78,8 +92,9 @@ export const is = {
     submitInvite: 'Halda áfram',
   },
   // The account page (Einar, 2026-11-17): who is signed in, changing the password, and "Skrá út".
-  // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `same`, `failed`,
-  // `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17.
+  // The password form reuses `password.label`, `help`, `submit`, `tooShort`, `leaked`, `weak`, `same`,
+  // `failed`, `codeLabel` and `codeRefused`. Einar approved every string here as written on 2026-11-17;
+  // `changed` was reworded without „skráð/ur“ since (OB-04).
   account: {
     title: 'Aðgangur', // the sidebar entry, the page's heading and browser title
     site: 'Vefur', // the heading over an only site, outside a tenant; several have `tenants.title`
@@ -88,7 +103,7 @@ export const is = {
     currentPassword: 'Núverandi lykilorð', // the first field's label
     wrongCurrent: 'Núverandi lykilorð er ekki rétt.', // under the first field
     codeHelp: 'Aðgangurinn þinn er varinn með auðkenningarappi. Sláðu inn kóðann sem appið sýnir.', // under the code field, accounts with an authenticator only
-    changed: 'Lykilorðinu hefur verið breytt. Þú hefur verið skráð/ur út á öðrum tækjum.', // after a change
+    changed: 'Lykilorðinu hefur verið breytt. Búið er að skrá þig út á öðrum tækjum.', // after a change
     // „Gleymt lykilorð?“ (`login.forgotLink`) in the password form, approved by Einar on 2026-12-15:
     // the question, whose second button reuses `trash.cancel`, then what to do next. The same words
     // whatever Auth answers, so they never say that a mail was sent. `{email}` is the account's address.
@@ -157,12 +172,12 @@ export const is = {
     title: 'Ljúka innskráningu',
     intro: 'Smelltu á hnappinn til að skrá þig inn í Litljómi vefstjórn.',
     submit: 'Halda áfram',
-    signedIn: 'Þú ert þegar skráð/ur inn',
+    signedIn: 'Þú hefur þegar skráð þig inn',
     // M3-14: the question asked before a link replaces the visitor's session.
     signedInDetail: 'Áður en skipt er um aðgang sérðu hvaða aðgangi hlekkurinn tilheyrir.',
     replaceTitle: 'Skipta um aðgang?',
     replaceAccount: 'Þessi hlekkur skráir inn sem',
-    replaceDetail: 'Ef þú skiptir verður þú skráð/ur út af aðganginum sem er innskráður núna.',
+    replaceDetail: 'Ef þú skiptir skráist þú út af aðganginum sem er innskráður núna.',
     replace: 'Skipta um aðgang',
     keep: 'Hætta við',
     emailChangeTitle: 'Staðfestu breytingu á netfangi',
@@ -207,6 +222,8 @@ export const is = {
     // Phase C WS3 copy batch, approved by Einar on 2026-12-14: the start page's D1. „Sýna allar“ opens every waiting entry;
     // the nudge beside the content types appears only when images lack alt text.
     showAll: 'Sýna allar',
+    // Phase V, increment 1 (OB-02), DRAFT for Einar's batch: the way back from the full waiting list.
+    showFewer: 'Sýna færri',
     altMissingOne: '{n} mynd vantar alt-texta.',
     altMissingMany: '{n} myndir vantar alt-texta.',
   },
@@ -405,6 +422,20 @@ export const is = {
       // FOR EINAR'S APPROVAL (stage 6 fixes): `notSeen` without its last clause, for an order whose proof ran
       // out, where nothing tries again and „Kerfið reynir aftur.“ would not be true.
       notSeenFinal: 'Nýja röðin hefur ekki enn sést á vefnum.',
+      // Phase V, increment 1 (NV-01), DRAFT for Einar's batch: „Færa efst“ and „Færa í sæti…“. `more` names
+      // the menu on a row or card; `toFront` is `toTop` on cards, whose buttons say „framar“ and „aftar“.
+      // The dialog: its heading, the field with the line under it, what a wrong number answers, its button.
+      more: 'Fleiri leiðir til að færa „{title}“',
+      toTop: 'Færa efst',
+      toFront: 'Færa fremst',
+      toPlace: 'Færa í sæti…',
+      placeTitle: 'Færa í sæti',
+      placeLabel: 'Sæti',
+      placeHelp: 'Tala frá 1 til {total}. Færslan er nú í sæti {n}.',
+      placeInvalid: 'Sláðu inn tölu frá 1 til {total}.',
+      placeSame: 'Færslan er þegar í sæti {n}.',
+      placeMove: 'Færa',
+      placeMoving: 'Færi…',
     },
   },
   editor: {
@@ -468,8 +499,57 @@ export const is = {
       placeholder: 'Veldu…',
       unknown: 'Gildið „{value}“ er ekki lengur í boði. Veldu annað.',
     },
+    // Phase V, increment 1 (DRAFT until Einar approves the batch), WR-07: a date and time is typed and
+    // shown on the site's clock, Reykjavík's, wherever the editor's computer is.
     datetime: {
-      help: 'Tími í tímabelti tölvunnar þinnar ({zone}).',
+      help: 'Íslenskur tími, hvar sem þú ert.',
+    },
+    // The same batch, WR-08: beside a date, its weekday and how far away it is (editor/form/date-distance.ts).
+    // „eftir“ takes the accusative and „fyrir“ the dative; 1, 21, 31 … take `one`, every other number
+    // `many`. „um“ stands where the count is rounded.
+    date: {
+      line: '{weekday}, {distance}',
+      today: 'í dag',
+      tomorrow: 'á morgun',
+      yesterday: 'í gær',
+      ahead: 'eftir {amount}',
+      ago: 'fyrir {amount}',
+      aheadAbout: 'eftir um {amount}',
+      agoAbout: 'fyrir um {amount}',
+      // In lower case, inside a line; `analytics.weekdays` heads a tooltip with a capital.
+      weekdays: {
+        sun: 'sunnudagur',
+        mon: 'mánudagur',
+        tue: 'þriðjudagur',
+        wed: 'miðvikudagur',
+        thu: 'fimmtudagur',
+        fri: 'föstudagur',
+        sat: 'laugardagur',
+      },
+      units: {
+        day: { accusative: { one: 'dag', many: 'daga' }, dative: { one: 'degi', many: 'dögum' } },
+        week: { accusative: { one: 'viku', many: 'vikur' }, dative: { one: 'viku', many: 'vikum' } },
+        month: { accusative: { one: 'mánuð', many: 'mánuði' }, dative: { one: 'mánuði', many: 'mánuðum' } },
+        year: { accusative: { one: 'ár', many: 'ár' }, dative: { one: 'ári', many: 'árum' } },
+      },
+    },
+    // The same batch (DRAFT), WR-14: „?“ in an entry opens the list of keys (editor/form/FormKeys.tsx). The
+    // rich text's rows use `richText`'s own words. `space` is the space bar's name on its key.
+    keys: {
+      title: 'Flýtilyklar',
+      general: 'Almennt',
+      search: 'Leita',
+      listSearch: 'Leita í lista',
+      save: 'Vista strax',
+      show: 'Sýna flýtilykla',
+      text: 'Í texta',
+      undo: 'Afturkalla',
+      redo: 'Endurgera',
+      typed: 'Í texta, slegið inn í byrjun línu',
+      space: 'bil',
+      lists: 'Í listum',
+      moveItem: 'Færa atriði, á handfanginu',
+      moveLine: 'Færa línu',
     },
     // M2-15: the list input. `{label}`, `{n}`, `{total}`, `{min}` and `{max}` are filled in by the field.
     list: {
@@ -632,6 +712,10 @@ export const is = {
       siteUnchanged: 'Vefurinn breytist ekki fyrr en þú birtir.',
       restoring: 'Endurheimtir…',
       restored: 'Útgáfan frá {when} er komin í uppkastið. Birtu til að setja hana á vefinn.',
+      // Phase V, increment 1 (DRAFT until Einar approves the batch), OB-01: the same line when the restored
+      // draft is what is published, so there is nothing to publish. It says nothing of the site: whether the
+      // site has it is the publication status's to say (§7.4).
+      restoredSame: 'Útgáfan frá {when} er komin í uppkastið. Uppkastið er nú eins og birta útgáfan og ekkert þarf að birta.',
       nothingToRestore: 'Uppkastið er eins og þessi útgáfa. Ekkert er að endurheimta.',
       sameAsDraft: 'Uppkastið er eins og þessi útgáfa.',
       // What the version refers to that is not there.
@@ -807,7 +891,10 @@ export const is = {
     rejected: 'Ekki heimilt að birta',
     failed: 'Birting mistókst. Reyndu aftur síðar.',
     deliveryFailed: 'Birting á vef mistókst',
-    deliveryFailedDetail: 'Kerfisstjóra hefur verið gert viðvart.',
+    // Phase V, increment 1 (DRAFT until Einar approves the batch), OB-05: said only once the system has
+    // given up (24 hours of retries, privileged/worker/deliver.ts) or left the entry out of a release, so it
+    // says that nothing more is tried by itself. No time is promised for the administrator's answer.
+    deliveryFailedDetail: 'Kerfið reynir ekki aftur sjálfkrafa. Kerfisstjóra hefur verið gert viðvart.',
     notConfirmed: 'Ekki staðfest á vef',
     notConfirmedDetail: 'Færslan var send á vefinn en ekki tókst að staðfesta að hún birtist þar.',
     // Thread E: the same, for an unpublish (the entry must be gone, not shown).
@@ -853,7 +940,7 @@ export const is = {
       videoStill: 'Myndbandið þarf kyrrmynd til að geta birt.',
       invalidLink: 'Slóðin er ekki gild. Notaðu fulla vefslóð (https://…), netfang (mailto:…) eða slóð á vefnum sjálfum sem byrjar á /.',
       generic: 'Athugaðu þennan reit og birtu aftur.',
-      // After „Kerfisstjóra hefur verið gert viðvart.“ when the delivery failed.
+      // After `deliveryFailedDetail` when the delivery failed.
       draftUnchanged: 'Uppkastið er óbreytt.',
     },
     // Stage 6, approved by Einar 2026-12-28: the publishing controls of B.2, two lines and one
@@ -874,13 +961,19 @@ export const is = {
       notConfirmed: 'Ekki staðfest',
       leftOut: 'Komst ekki',
       retryingDetail: 'Vefurinn hefur ekki staðfest hana. Kerfið reynir aftur sjálfkrafa.',
-      exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs. Kerfisstjóra var gert viðvart.',
+      // OB-05 (DRAFT, the same batch): `exhaustedDetail` and `leftOutDetail` reworded, and
+      // `exhaustedRetryDetail` for where „Reyna aftur“ stands at the line.
+      exhaustedDetail: 'Kerfið reyndi í sólarhring án árangurs og reynir ekki aftur sjálfkrafa. Kerfisstjóra var gert viðvart.',
+      exhaustedRetryDetail: 'Kerfið reyndi í sólarhring án árangurs og reynir ekki aftur sjálfkrafa. Veldu „Reyna aftur“ til að senda útgáfuna aftur. Kerfisstjóra var gert viðvart.',
       publishResolves: 'Birting sendir nýju útgáfuna á vefinn.',
       nothingChanged: 'Ekkert breyttist, hvorki uppkastið né vefurinn.',
-      leftOutDetail: 'Nýja útgáfan komst ekki á vefinn vegna efnis hennar. Kerfisstjóra var gert viðvart.',
+      leftOutDetail: 'Nýja útgáfan komst ekki á vefinn vegna efnis hennar og kerfið reynir ekki aftur sjálfkrafa. Kerfisstjóra var gert viðvart.',
       failed: 'Birting mistókst',
       retry: 'Reyna aftur',
       open: 'Opna á vef',
+      // Phase V, increment 1 (DRAFT until Einar approves the batch), ST-02: beside „Afrita slóð“
+      // (`entries.copyLink`) at the site line once the site has confirmed: the browser's own share sheet.
+      share: 'Deila',
       fieldsOne: '{n} reitur',
       fieldsMany: '{n} reitir',
       // The pill in the bar below 1280 px and on a single page: the site's state wins when it is not
@@ -942,7 +1035,8 @@ export const is = {
     // Phase C, workstream 2 copy batch (DRAFT): the search field's placeholder; its label is the line above.
     searchShort: 'Leita',
     // Phase C WS2 (DRAFT): the end of the summary line under the heading, where files can be dropped.
-    dropHint: 'dragðu skrár hingað',
+    // Phase V, increment 1 (MD-08), DRAFT for Einar's batch: was „dragðu skrár hingað“.
+    dropHint: 'dragðu skrár hingað eða límdu mynd',
     sort: {
       // The sort menu's name, read by screen readers only. Not in the plan's list.
       label: 'Röðun',
@@ -1124,6 +1218,9 @@ export const is = {
     failedOne: 'Ekki tókst að hlaða upp {f} skrá.',
     failedMany: 'Ekki tókst að hlaða upp {f} skrám.',
     tooMany: 'Mest er hægt að hlaða upp {max} skrám í einu. Þeim sem voru umfram var sleppt.',
+    // Phase V, increment 1 (OB-03), DRAFT for Einar's batch: after the sentence that says how many arrived,
+    // where the search, the filter or the sort in use may hide the new files. Leads to the library, newest first.
+    showNewest: 'Sýna nýjustu skrárnar',
   },
   // Media library L6: the library picker in forms, DRAFT. `{n}` is filled in by the code; which of
   // a pair of words applies is decided in editor/media/picker-selection.ts.
@@ -1194,6 +1291,45 @@ export const is = {
     referrers: 'Hvaðan gestir koma',
     referrer: 'Vefur',
     noReferrers: 'Engir gestir komu af öðrum vefjum á tímabilinu.',
+    // Phase V, increment 1 (ST-05), DRAFT for Einar's batch. A service that sends visitors from several
+    // hosts (its website, its mobile site, its app) is one row under its plain name, with each host and
+    // its own figure beneath, and no total: Umami's figure for a host is its distinct visitors, so two
+    // hosts' figures can count one visitor twice (lib/analytics/sources.ts). The (i) beside the heading,
+    // shown only when such a row is on the page: its button's name, and what it says.
+    groupedAbout: 'Af hverju er engin samtala?',
+    groupedExplain: 'Sumar þjónustur senda gesti eftir fleiri en einni leið, til dæmis frá vef og úr appi. Hver leið er sýnd með sinni tölu undir heiti þjónustunnar. Sami gestur getur komið eftir fleiri en einni leið og því eru tölurnar ekki lagðar saman.',
+    // The services' plain names, by the key of lib/analytics/sources.ts: proper names, as each service writes its own.
+    sources: {
+      google: 'Google',
+      gmail: 'Gmail',
+      gemini: 'Gemini',
+      youtube: 'YouTube',
+      bing: 'Bing',
+      duckduckgo: 'DuckDuckGo',
+      yahoo: 'Yahoo',
+      ecosia: 'Ecosia',
+      brave: 'Brave',
+      yandex: 'Yandex',
+      baidu: 'Baidu',
+      facebook: 'Facebook',
+      messenger: 'Messenger',
+      instagram: 'Instagram',
+      threads: 'Threads',
+      whatsapp: 'WhatsApp',
+      linkedin: 'LinkedIn',
+      x: 'X (Twitter)',
+      pinterest: 'Pinterest',
+      reddit: 'Reddit',
+      tiktok: 'TikTok',
+      snapchat: 'Snapchat',
+      telegram: 'Telegram',
+      bluesky: 'Bluesky',
+      chatgpt: 'ChatGPT',
+      perplexity: 'Perplexity',
+      claude: 'Claude',
+      copilot: 'Microsoft Copilot',
+      outlook: 'Outlook',
+    },
     contacts: 'Haft samband',
     contactEvents: {
       'form-submit': 'Fyrirspurn send',

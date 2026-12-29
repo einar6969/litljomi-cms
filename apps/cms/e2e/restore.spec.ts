@@ -11,7 +11,7 @@ import { t } from '../src/i18n/is';
 import { demoPointer, ensureDemoSite, getJson, newDemoEvent, TITLE } from './support/demo-release';
 import { DEMO_DELIVERY_BASE_URL } from './support/demo-site';
 import { sessionState } from './support/session';
-import { closeHistory, openHistory, openVersion, RESTORED, unpublishFromBar } from './support/entry-bar';
+import { closeHistory, openHistory, openVersion, RESTORED, RESTORED_SAME, unpublishFromBar } from './support/entry-bar';
 import { expect, test } from './support/test';
 
 test.use({ storageState: sessionState('editor_demo') });
@@ -96,6 +96,25 @@ test('publish twice, restore the first publication, publish: the site gets the f
   await expect(revisions(page)).toHaveCount(3);
   await expect(revisions(page).nth(0)).toContainText(h.restoredFrom.replace('{when}', '').trim());
   await closeHistory(page);
+
+  // OB-01: an edit that is not published, then the version that is live restored over it. The draft is
+  // then what is published: the line says there is nothing to publish, as the draft's line beside it
+  // does, and never „Birtu til að setja hana á vefinn“.
+  await page.getByLabel(TITLE).fill(`${first}, breytt`);
+  await expect(page.getByRole('status').filter({ hasText: t.editor.saved })).toHaveText(t.editor.saved, SAVED);
+  await expect(page.getByTestId('pub-draft').first()).toContainText(t.publish.changed);
+  await openHistory(page);
+  const live = (await openVersion(page, revisions(page).nth(0))).getByTestId('version-comparison');
+  // It takes the edit from the draft, and says so first: the button reads „Skipta uppkastinu út“.
+  await expect(live.getByTestId('version-lost')).toBeVisible();
+  await live.getByRole('button', { name: h.replace }).click();
+  await expect(page).toHaveURL(/[?&]restored=[0-9a-f-]+$/);
+  await expect(page.getByText(RESTORED_SAME)).toBeVisible();
+  await expect(page.getByText(RESTORED)).toHaveCount(0);
+  await expect(page.getByLabel(TITLE)).toHaveValue(first);
+  await expect(page.getByTestId('pub-draft').first()).toContainText(t.publish.controls.noChanges);
+  await expect(page.getByRole('button', { name: t.publish.publish, exact: true })).toHaveCount(0);
+  expect(await delivered(entryId)).toMatchObject({ title: first });
 
   // Taken down again, so later specs do not see it.
   await unpublishFromBar(page);

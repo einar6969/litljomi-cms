@@ -12,6 +12,7 @@ import { Notice } from '@/ui/Notice';
 import { SearchField } from '@/ui/SearchField';
 import { PHONE, useMedia } from '@/ui/use-media';
 import { MAX_QUERY_LENGTH } from '../entry-list-filter';
+import { pasteInto, pasteOf } from '../paste-files';
 import { useEditorTenant } from '../form/tenant-context';
 import { StatusTabs } from '../StatusTabs';
 import { MAX_ALT_LENGTH } from './asset-metadata';
@@ -74,7 +75,8 @@ const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files
  * Documents are rows with their whole names, and have no pane.
  *
  * The dialog can upload too, through the library's queue: files that arrive come selected, in the
- * order they were chosen, and the list shows them first. Focus goes back to the control that opened
+ * order they were chosen, and the list shows them first. A picture pasted while the dialog is open is
+ * uploaded the same way, unless the paste was aimed at its search or alt text (`paste-files.ts`). Focus goes back to the control that opened
  * it as it closes, and `onClose` is called once its exit has run.
  */
 export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image', currentAlt = '', returnFocus }: Props) {
@@ -196,6 +198,23 @@ export function LibraryPicker({ mode, fieldLabel, onPick, onClose, kind = 'image
     chosen.current.push(...taken);
     getQueue().add(taken);
   };
+
+  // A picture pasted while the picker is open (MD-08). The dialog is modal, so the focus is inside it
+  // or nowhere. The search holds the focus as the picker opens, so a clipboard with a picture and no
+  // text is taken there too; a paste of text into the search, and any paste into the alt text, is the
+  // text's.
+  const pasted = useRef(upload);
+  pasted.current = upload;
+  useEffect(() => {
+    const paste = (event: ClipboardEvent) => {
+      const files = pasteOf(event)?.files ?? pasteInto(event, document.getElementById(`${uid}-search`));
+      if (!files) return;
+      event.preventDefault();
+      pasted.current(files);
+    };
+    window.addEventListener('paste', paste);
+    return () => window.removeEventListener('paste', paste);
+  }, [uid]);
 
   /** The file as the form receives it; an image the pane showed carries the alt text it left. */
   const picked = (id: string): PickedFile => {

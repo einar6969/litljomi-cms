@@ -62,3 +62,47 @@ export const formatTime = (moment: Moment): string => format(moment, (p) => `${p
 
 /** "16. nóv. 2026, 04:30" */
 export const formatDateTime = (moment: Moment): string => format(moment, (p) => `${p.day}. ${MONTHS[p.month - 1]} ${p.year}, ${pad(p.hour)}:${pad(p.minute)}`);
+
+// A date and time in a form (WR-07) is entered and shown on the site's clock, not the computer's: an
+// editor abroad types the hour visitors will read. The site's zone is a constant for every tenant,
+// Atlantic/Reykjavik, which is UTC+0 with no daylight saving and has been since 1968. The form reads
+// it as exactly that, by arithmetic and not from the browser's time-zone data, so one stored value
+// reads the same on the server and in every browser, whatever its data says of earlier years.
+
+/** A day of the calendar. `month` counts from 1. */
+export type CalendarDay = { year: number; month: number; day: number };
+
+/** The site's offset from UTC as a stored date-time writes it. */
+const SITE_OFFSET = '+00:00';
+
+const padYear = (year: number) => String(year).padStart(4, '0');
+
+/** The day of the site's calendar that a moment falls on, or null for a Date that holds none. */
+export function siteDay(date: Date): CalendarDay | null {
+  return Number.isNaN(date.getTime()) ? null : { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1, day: date.getUTCDate() };
+}
+
+/** `YYYY-MM-DDTHH:MM` of a moment on the site's clock, as a datetime-local input takes it; '' for a Date that holds none or a year the input cannot write. */
+export function toSiteInput(date: Date): string {
+  const day = siteDay(date);
+  if (day === null || day.year < 1 || day.year > 9999) return '';
+  return `${padYear(day.year)}-${pad(day.month)}-${pad(day.day)}T${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}`;
+}
+
+/**
+ * A datetime-local input's value (`YYYY-MM-DDTHH:MM`, seconds dropped), read on the site's clock, as
+ * the ISO date-time with the site's offset that the `datetime` kind stores; undefined for '' or a
+ * value it cannot read. A day the month does not have moves on as the calendar does (the 30th of
+ * February is the 2nd of March), so what is stored is always a real day.
+ */
+export function fromSiteInput(local: string): string | undefined {
+  const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(local);
+  if (m === null) return undefined;
+  const [, year, month, day, hour, minute] = m.map(Number) as [number, number, number, number, number, number];
+  // Not `Date.UTC`, which reads a year under 100 as one of the 1900s.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
+  date.setUTCHours(hour, minute, 0, 0);
+  const written = toSiteInput(date);
+  return written === '' ? undefined : `${written}${SITE_OFFSET}`;
+}

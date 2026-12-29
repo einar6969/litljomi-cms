@@ -10,7 +10,7 @@ import { useHydrated } from '@/ui/useHydrated';
 import { readOrderPublication } from './media/publication-reads';
 import { orderStep, type OrderRow, type OrderStep } from './media/publication-state';
 import { usePolled } from './media/use-polled';
-import { applyMove, isNoMove, shiftMove, stepMove, type Move } from './entry-order';
+import { applyMove, isNoMove, placeMove, shiftMove, stepMove, topMove, type Move } from './entry-order';
 import type { ListRow } from './EntryCells';
 
 const o = t.entries.order;
@@ -27,6 +27,12 @@ export type OrderFollow = { tenantId: string; type: string };
 
 const NO_READ: { run: number; row: OrderRow | undefined } = { run: 0, row: undefined };
 
+/** How a move asked for went: saved, refused or failed (the list is put back), or not begun (another is being saved, or it changes nothing). */
+export type MoveResult = 'moved' | 'failed' | 'ignored';
+
+/** How long the row of an entry that jumped stays marked (app/styles, `hub-return`, the mark of the row one comes back to). */
+const MARK_MS = 1400;
+
 export type EntryMoves = {
   /** The rows in the order they now have. */
   order: ListRow[];
@@ -36,11 +42,15 @@ export type EntryMoves = {
   ready: boolean;
   /** True until the page is hydrated. While a move is saved the controls stay focusable, and wait. */
   disabled: boolean;
-  save: (move: Move) => Promise<void>;
+  save: (move: Move) => Promise<MoveResult>;
   /** One place towards the first (-1) or the last (1). */
   step: (index: number, delta: -1 | 1) => void;
   /** From one place to another, as a drag ends. */
   shift: (from: number, to: number) => void;
+  /** To the top in one move („Færa efst“). Its row is marked once the move is saved. */
+  toTop: (index: number) => void;
+  /** To a numbered place, counted from 1, in one move („Færa í sæti…“); answers how it went, for the dialog that asked. */
+  toPlace: (index: number, place: number) => Promise<MoveResult>;
   status: Status;
 };
 
@@ -50,6 +60,10 @@ export type EntryMoves = {
  * handle, and the status line says where it now is; a refused or failed move puts the list back and
  * says so. One move at a time: one asked for while another is being saved is ignored. In a filtered
  * list, a move is relative to the entries shown (`entry-order.ts`).
+ *
+ * A jump (`toTop`, `toPlace`) is one such move, relative to the entry that stands where it lands. It
+ * can take the entry out of sight, so once it is saved its row is marked briefly, as the row one
+ * comes back to is; the view scrolls to it with the focus.
  */
 export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null): EntryMoves {
   const hydrated = useHydrated();
@@ -90,9 +104,23 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
     root.current?.querySelector<HTMLElement>(`[data-entry-row="${focusId}"] [data-handle]`)?.focus();
   }, [focusId]);
 
-  const save = async (move: Move) => {
+  // The row of an entry that jumped, marked while `MARK_MS` runs. Set on the node, as the return mark is.
+  const [marked, setMarked] = useState<{ id: string; n: number } | null>(null);
+  useEffect(() => {
+    if (marked === null) return;
+    const row = root.current?.querySelector<HTMLElement>(`[data-entry-row="${marked.id}"]`);
+    if (!row) return;
+    row.setAttribute('data-return', '');
+    const done = setTimeout(() => row.removeAttribute('data-return'), MARK_MS);
+    return () => {
+      clearTimeout(done);
+      row.removeAttribute('data-return');
+    };
+  }, [marked]);
+
+  const save = async (move: Move, jump = false): Promise<MoveResult> => {
     const ids = order.map((r) => r.id);
-    if (busy || isNoMove(ids, move)) return;
+    if (busy || isNoMove(ids, move)) return 'ignored';
     const before = order;
     const byId = new Map(order.map((r) => [r.id, r]));
     const next = applyMove(ids, move).map((id) => byId.get(id)!);
@@ -118,11 +146,13 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
       const follows = follow !== null && moved.published === true;
       setFollowed(follows);
       if (follows) setRun((r) => r + 1);
-    } else {
-      setOrder(before);
-      setStatus({ kind: 'failed' });
-      setFocusId(move.entryId);
+      if (jump) setMarked((m) => ({ id: move.entryId, n: (m?.n ?? 0) + 1 }));
+      return 'moved';
     }
+    setOrder(before);
+    setStatus({ kind: 'failed' });
+    setFocusId(move.entryId);
+    return 'failed';
   };
   const ids = order.map((r) => r.id);
   const asked = (move: Move | null) => {
@@ -133,9 +163,17 @@ export function useEntryMoves(rows: ListRow[], follow: OrderFollow | null = null
     root,
     ready: hydrated && !busy,
     disabled: !hydrated,
-    save,
+    save: (move) => save(move),
     step: (index, delta) => asked(stepMove(ids, index, delta)),
     shift: (from, to) => asked(shiftMove(ids, from, to)),
+    toTop: (index) => {
+      const move = topMove(ids, index);
+      if (move) void save(move, true);
+    },
+    toPlace: async (index, place) => {
+      const move = placeMove(ids, index, place);
+      return move ? save(move, true) : 'ignored';
+    },
     status: status.kind === 'moved' && step !== null ? { ...status, step } : status,
   };
 }

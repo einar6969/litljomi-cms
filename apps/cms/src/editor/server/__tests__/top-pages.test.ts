@@ -3,7 +3,8 @@
 import type { ModuleManifest } from '@litljomi/cms-schema';
 import { describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@/lib/supabase/types';
-import { normalizePath, resolveTopPages, slugCandidate } from '../top-pages';
+import type { AnalyticsResult } from '@/lib/analytics/range';
+import { normalizePath, resolveTopPages, slugCandidate, titlePages, withPageTitles } from '../top-pages';
 
 type Call = { table: string; columns: string; eq: Record<string, unknown>; is: Record<string, unknown>; in: Record<string, unknown[]>; or: string[]; limit?: number };
 type Answer = { data?: unknown; error?: { code: string } | null };
@@ -156,5 +157,101 @@ describe('resolveTopPages', () => {
     const broken = { site: { news: { path: () => { throw new Error('no slug'); } } } } as unknown as ModuleManifest;
     const { client } = fakeClient(() => ({ data: [row('n1', 'news', 'a', 'A')] }));
     expect((await resolve(client, [{ name: '/frettir/a', visitors: 1 }], broken))[0]!.entry).toBeNull();
+  });
+});
+
+// ST-05: „Tölfræði“'s pages by the title of the published entry at each address.
+describe('titlePages', () => {
+  const titled = (client: SupabaseClient, pages: { name: string; visitors: number }[], module: ModuleManifest = MODULE) => titlePages(client, { tenantId: TENANT, module }, pages);
+  const published = [row('n1', 'news', 'a', 'Birti titillinn'), row('p2', 'project', 'b', 'Verkefni 2024', '2024-05-01T00:00:00Z'), row('h1', 'home', null, 'Forsíða'), row('n2', 'news', 'c', '  ')];
+
+  it("gives each address its published entry's title, and leaves an address that is no entry's as it is", async () => {
+    const { client } = fakeClient(() => ({ data: published }));
+    expect(
+      await titled(client, [
+        { name: '/frettir/a', visitors: 9 },
+        { name: '/verk/2024/b', visitors: 4 },
+        { name: '/', visitors: 3 },
+        { name: '/um-okkur', visitors: 2 },
+        { name: '/verk/2023/b', visitors: 1 },
+      ]),
+    ).toEqual([
+      { name: '/frettir/a', visitors: 9, title: 'Birti titillinn' },
+      { name: '/verk/2024/b', visitors: 4, title: 'Verkefni 2024' },
+      { name: '/', visitors: 3, title: 'Forsíða' },
+      { name: '/um-okkur', visitors: 2 },
+      { name: '/verk/2023/b', visitors: 1 },
+    ]);
+  });
+
+  it("keeps every row, its address and its figure, in Umami's order: two addresses of one entry stay two rows", async () => {
+    const { client } = fakeClient(() => ({ data: published }));
+    const pages = [
+      { name: '/frettir/a', visitors: 9 },
+      { name: '/frettir/a/', visitors: 4 },
+      { name: '/frettir/a?utm_source=x', visitors: 1 },
+    ];
+    const rows = await titled(client, pages);
+    expect(rows.map(({ name, visitors }) => ({ name, visitors }))).toEqual(pages);
+    expect(rows.map((r) => r.title)).toEqual(['Birti titillinn', 'Birti titillinn', 'Birti titillinn']);
+  });
+
+  it('gives no title for an entry whose published title is empty: its address says more', async () => {
+    const { client } = fakeClient(() => ({ data: published }));
+    expect(await titled(client, [{ name: '/frettir/c', visitors: 2 }])).toEqual([{ name: '/frettir/c', visitors: 2 }]);
+  });
+
+  it('matches every page it is given with one read, and no read of pictures', async () => {
+    const { client, calls } = fakeClient(() => ({ data: published }));
+    const pages = Array.from({ length: 10 }, (_, i) => ({ name: i === 0 ? '/frettir/a' : `/frettir/x${i}`, visitors: 20 - i }));
+    const rows = await titled(client, pages);
+    expect(rows).toHaveLength(10);
+    expect(rows[0]!.title).toBe('Birti titillinn');
+    expect(calls.map((c) => c.table)).toEqual(['revision_list']);
+    expect(calls[0]).toMatchObject({ eq: { tenant_id: TENANT, is_published: true }, is: { archived_at: null } });
+    expect(calls[0]!.or).toEqual([`slug.in.(a,${Array.from({ length: 9 }, (_, i) => `x${i + 1}`).join(',')}),slug.is.null`]);
+  });
+
+  it('reads nothing without pages or for a module that writes no address, and leaves the addresses when the read fails or throws', async () => {
+    const none = fakeClient(() => ({ data: published }));
+    expect(await titled(none.client, [])).toEqual([]);
+    expect(await titled(none.client, [{ name: '/frettir/a', visitors: 3 }], { site: { staff: {} } } as unknown as ModuleManifest)).toEqual([{ name: '/frettir/a', visitors: 3 }]);
+    expect(none.calls).toEqual([]);
+    const failed = fakeClient(() => ({ error: { code: '42501' } }));
+    expect(await titled(failed.client, [{ name: '/frettir/a', visitors: 3 }])).toEqual([{ name: '/frettir/a', visitors: 3 }]);
+    const thrown = fakeClient(() => {
+      throw new Error('network');
+    });
+    expect(await titled(thrown.client, [{ name: '/frettir/a', visitors: 3 }])).toEqual([{ name: '/frettir/a', visitors: 3 }]);
+  });
+});
+
+describe('withPageTitles', () => {
+  const DATA = { range: 7 as const, totals: { visitors: 1, visits: 1, pageviews: 2 }, previous: { visitors: 0, visits: 0, pageviews: 0 }, days: [], referrers: [], sources: [], contacts: [] };
+  const ok = (pages: { name: string; visitors: number }[]): AnalyticsResult => ({ status: 'ok', data: { ...DATA, pages } });
+
+  it("adds the titles to a period's pages and changes nothing else of it", async () => {
+    const { client } = fakeClient(() => ({ data: [row('n1', 'news', 'a', 'Birti titillinn')] }));
+    const result = await withPageTitles(client, { tenantId: TENANT, module: MODULE }, ok([{ name: '/frettir/a', visitors: 9 }, { name: '/x', visitors: 1 }]));
+    expect(result).toEqual({ status: 'ok', data: { ...DATA, pages: [{ name: '/frettir/a', visitors: 9, title: 'Birti titillinn' }, { name: '/x', visitors: 1 }] } });
+  });
+
+  it('passes on a period without figures as it is, and reads nothing for it, for no module, or for no pages', async () => {
+    const { client, calls } = fakeClient(() => ({ data: [] }));
+    for (const result of [{ status: 'error' }, { status: 'not-configured' }] as AnalyticsResult[]) expect(await withPageTitles(client, { tenantId: TENANT, module: MODULE }, result)).toBe(result);
+    const figures = ok([{ name: '/frettir/a', visitors: 9 }]);
+    expect(await withPageTitles(client, { tenantId: TENANT, module: undefined }, figures)).toBe(figures);
+    const empty = ok([]);
+    expect(await withPageTitles(client, { tenantId: TENANT, module: MODULE }, empty)).toBe(empty);
+    // A period read by an older loader, or mocked, may have no pages at all.
+    const bare = { status: 'ok', data: { range: 7 } } as unknown as AnalyticsResult;
+    expect(await withPageTitles(client, { tenantId: TENANT, module: MODULE }, bare)).toBe(bare);
+    expect(calls).toEqual([]);
+  });
+
+  it('never fails the period: whatever the match throws, the figures are passed on with their addresses', async () => {
+    const figures = ok([{ name: '/frettir/a', visitors: 9 }]);
+    const broken = { from: () => { throw new Error('no client'); } } as unknown as SupabaseClient;
+    expect(await withPageTitles(broken, { tenantId: TENANT, module: MODULE }, figures)).toEqual(figures);
   });
 });

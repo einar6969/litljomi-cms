@@ -675,6 +675,35 @@
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    /* Two image cards side by side have no room for a fourth control under them: the menu of „Færa
+       fremst“ and „Færa í sæti…“ (NV-01) stands on the picture's corner, as a picture's tools do in a
+       form. 28 px to look at, 44 px to touch. The status keeps clear of it. */
+    .tiles-grid.jumps > li {
+      position: relative;
+    }
+
+    .tiles-grid .tile-tools .order-more {
+      position: absolute;
+      z-index: 1;
+      top: 14px;
+      right: 14px;
+      width: 28px;
+      height: 28px;
+      background: var(--canvas);
+      box-shadow: var(--sh-1);
+      color: var(--ink);
+    }
+
+    .tiles-grid .tile-tools .order-more::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+    }
+
+    .tiles-grid.jumps .tile-p .pill {
+      max-width: calc(100% - 56px);
+    }
+
     .tiles-grid .tile-t {
       padding-inline: 4px;
     }
@@ -965,6 +994,30 @@
     .entry-table.ordered td.c-time {
       flex: none;
       text-align: right;
+    }
+
+    /* The menu of „Færa efst“ and „Færa í sæti…“ (NV-01) ends the second line, under the move buttons,
+       so the title keeps the room it had: 28 px to look at, 44 px to touch, and the time steps aside. */
+    .entry-table.ordered.jumps tr {
+      position: relative;
+    }
+
+    .entry-table.ordered .order-tools .order-more {
+      position: absolute;
+      right: 22px;
+      bottom: 10px;
+      width: 28px;
+      height: 28px;
+    }
+
+    .entry-table.ordered .order-tools .order-more::before {
+      content: '';
+      position: absolute;
+      inset: -8px;
+    }
+
+    .entry-table.ordered.jumps td.c-time {
+      padding-right: 42px;
     }
 
     /* As on a touch screen, the row's quiet actions are on the entry's page: beside the move
